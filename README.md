@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/forge.svg" alt="NEX FORGE 002 — graphite drafting plate of a Fibonacci call forest generated with NEX" width="100%"></p>
+<p align="center"><img src="assets/forge-graphite.svg" alt="NEX FORGE 002 — graphite drafting plate of a Fibonacci call forest generated with NEX" width="100%"></p>
 
 <h1 align="center">NEX</h1>
 <p align="center"><b>Program beyond limits.</b></p>
