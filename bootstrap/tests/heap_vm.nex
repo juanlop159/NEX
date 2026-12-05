@@ -1,0 +1,3 @@
+use "../rt_vm.nex";
+use "heap_test.nex";
+fn main() { let m = mem_new(); heap_tests(m); return 0; }

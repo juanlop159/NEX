@@ -1,0 +1,174 @@
+# Stage-0 prelude: the NEX-0 intrinsics and runtime functions implemented on
+# the hosted NEX VM, so nexc0 can run there before any native compiler exists.
+#
+# The arena is a VM array with one integer per cell. NEX-0 programs keep byte
+# regions (ld8/st8) and word regions (ld64/st64) apart, so a word occupies a
+# single cell here and eight bytes natively; both observe identical values.
+# All values used by nexc0 stay below 2^53, where VM numbers are exact.
+# Command-line arguments come from the file `nexc0.args` (one per line,
+# the first line standing for the program name): the VM's arg() is numeric.
+use "../lib/sha256.nex";
+
+fn mem_new() { return array(16000000); }
+fn ld8(m, a) { return m[a]; }
+fn st8(m, a, v) {
+  if a < 0 || a >= 15999992 || v < 0 || v > 255 || v != floor(v) { error("st8: arena bounds or byte value"); }
+  put(m, a, v);
+  return 0;
+}
+fn ld64(m, a) {
+  if a < 0 || a > 15999992 { error("ld64: arena bounds"); }
+  return m[a];
+}
+fn st64(m, a, v) {
+  if a < 0 || a > 15999984 { error("st64: arena bounds"); }
+  put(m, a, v);
+  return 0;
+}
+# Truncating division, like ARM64 SDIV.
+fn div(a, b) {
+  if b == 0 { error("division by zero"); }
+  let q = a / b;
+  let f = floor(q);
+  if q < 0 && f != q { f = f + 1; }
+  return f;
+}
+fn sbyte(s, i) { return s[i]; }
+fn slen(s) { return len(s); }
+
+fn args_text() { return read("nexc0.args"); }
+fn sys_argc(m) {
+  let s = args_text();
+  let n = 0;
+  let i = 0;
+  while i < len(s) { if s[i] == 10 { n = n + 1; } i = i + 1; }
+  return n;
+}
+fn sys_arg(m, k, dst, max) {
+  let s = args_text();
+  let line = 0;
+  let i = 0;
+  while line < k { if s[i] == 10 { line = line + 1; } i = i + 1; }
+  let n = 0;
+  while s[i + n] != 10 { n = n + 1; }
+  if n > max - 1 { st8(m, dst, 0); return 0 - 1; }
+  let j = 0;
+  while j < n { st8(m, dst + j, s[i + j]); j = j + 1; }
+  st8(m, dst + n, 0);
+  return n;
+}
+
+# Arena bytes as a VM string, via \xHH escapes (balanced concatenation).
+fn hex_digit(v) { return slice("0123456789abcdef", v, v + 1); }
+fn hex_run(m, a, b) {
+  if b - a > 256 {
+    let mid = a + floor((b - a) / 2);
+    return concat(hex_run(m, a, mid), hex_run(m, mid, b));
+  }
+  let s = "";
+  while a < b {
+    let v = m[a];
+    s = concat(s, concat("\\x", concat(hex_digit(floor(v / 16)), hex_digit(v % 16))));
+    a = a + 1;
+  }
+  return s;
+}
+fn mem_string(m, a, n) { return unquote(concat("\"", concat(hex_run(m, a, a + n), "\""))); }
+fn mem_cstring(m, a) {
+  let n = 0;
+  while m[a + n] != 0 { n = n + 1; }
+  return mem_string(m, a, n);
+}
+
+fn fs_read(m, path, dst, max) {
+  let s = read(mem_cstring(m, path));
+  if len(s) > max { return 0 - 2; }
+  let i = 0;
+  while i < len(s) { put(m, dst + i, s[i]); i = i + 1; }
+  return len(s);
+}
+fn fs_write(m, path, src, n) {
+  write_text(mem_cstring(m, path), mem_string(m, src, n));
+  return 0;
+}
+fn out(m, fd, addr, n) {
+  if n > 0 && m[addr + n - 1] == 10 { n = n - 1; }
+  print(mem_string(m, addr, n));
+  return 0;
+}
+
+fn sha256_region(m, src, n, dst) {
+  let h = sha256(mem_string(m, src, n));
+  let i = 0;
+  while i < 32 {
+    let hi = h[2 * i];
+    let lo = h[2 * i + 1];
+    let a = hi - 48;
+    if hi >= 97 { a = hi - 87; }
+    let b = lo - 48;
+    if lo >= 97 { b = lo - 87; }
+    st8(m, dst + i, a * 16 + b);
+    i = i + 1;
+  }
+  return 0;
+}
+
+# Bit operations on the VM are exact for non-negative values below 2^53;
+# anything else stops stage 0 with an error instead of diverging silently.
+fn bit_op(a, b, kind) {
+  if a < 0 || b < 0 || a >= 9007199254740992 || b >= 9007199254740992 { error("bit operation outside the exact stage-0 range"); }
+  let r = 0;
+  let bit = 1;
+  while a > 0 || b > 0 {
+    let x = a % 2;
+    let y = b % 2;
+    let z = 0;
+    if kind == 0 { z = x * y; }
+    if kind == 1 && x + y > 0 { z = 1; }
+    if kind == 2 { z = (x + y) % 2; }
+    r = r + z * bit;
+    a = floor(a / 2);
+    b = floor(b / 2);
+    bit = bit * 2;
+  }
+  return r;
+}
+fn band(a, b) { return bit_op(a, b, 0); }
+fn bor(a, b) { return bit_op(a, b, 1); }
+fn bxor(a, b) { return bit_op(a, b, 2); }
+fn shl(a, n) {
+  if n < 0 || n > 63 { error("shift amount out of range"); }
+  let r = a;
+  let i = 0;
+  while i < n { r = r * 2; i = i + 1; }
+  if r < 0 || r >= 9007199254740992 { error("shl outside the exact stage-0 range"); }
+  return r;
+}
+fn shr(a, n) {
+  if n < 0 || n > 63 { error("shift amount out of range"); }
+  if a < 0 || a >= 9007199254740992 { error("shr outside the exact stage-0 range"); }
+  let r = a;
+  let i = 0;
+  while i < n { r = floor(r / 2); i = i + 1; }
+  return r;
+}
+
+# IEEE-754 binary64: VM numbers are float64, so these are the hosted
+# operations themselves (Go and ARM64 both round to nearest, ties to even).
+fn f_int(i) { return i; }
+fn f_trunc(f) {
+  if f != f || f >= 9223372036854775808 || f < 0 - 9223372036854775808 { error("f_trunc: NaN or outside i64"); }
+  if f < 0 { return 0 - floor(0 - f); }
+  return floor(f);
+}
+fn f_add(a, b) { return a + b; }
+fn f_sub(a, b) { return a - b; }
+fn f_mul(a, b) { return a * b; }
+fn f_div(a, b) { return a / b; }
+fn f_sqrt(a) { return sqrt(a); }
+fn f_floor(a) { return floor(a); }
+fn f_neg(a) { return -a; }
+fn f_abs(a) { return abs(a); }
+fn f_lt(a, b) { return a < b; }
+fn f_le(a, b) { return a <= b; }
+fn f_eq(a, b) { return a == b; }

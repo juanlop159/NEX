@@ -1,0 +1,7 @@
+# Native entry point of the seed compiler: `nexc0 <target> <out> bootstrap/main.nex`.
+use "nexc0.nex";
+use "rt_native.nex";
+fn main() {
+  let m = mem_new();
+  return nexc0_main(m);
+}

@@ -79,3 +79,27 @@ The research hypothesis is that language-level contracts combined with
 multi-rate adaptive policies can yield measurable advantages on
 selected workloads. These fields already exist; no novelty or global
 superiority claim follows from this prototype.
+
+## R03 — first runtime integration: heap pacing (December 2026)
+
+`bootstrap/heap.nex` applies the three kernels to a real decision of the
+native runtime: when a copying collector should run and how it should fail.
+The regulated variable is the soft limit of the active semispace; the signal
+is post-collection occupancy (live bytes per mille of the limit). The rules
+are transcriptions, with one documented inversion: in `bio_budget_step` a
+larger budget raises pressure, while a larger heap limit lowers occupancy,
+so the limit grows above the band and shrinks below it. Protection and
+recovery are `bio_protect_mode` and `bio_recovery_mode` with essential =
+live + request, capacity = space size and reserve = 1/16 of the space.
+
+Constraints kept from R01/R02: decisions are taken only at a safe point (the
+collection), use no clock, never change program semantics, never free a live
+object, and fall back to a fixed limit when adaptation is off. Exhaustion is
+reported as a null allocation the program can handle; nothing is retried
+silently.
+
+Measured on one deterministic workload (see `bootstrap/README.md`): the
+adaptive limit used 4× less peak headroom than the fixed full-space policy
+at the cost of 29 collections instead of 1. That is a trade-off, not an
+improvement claim; a cost model (copy volume versus resident memory) and
+workloads beyond synthetic ones are needed before choosing defaults.

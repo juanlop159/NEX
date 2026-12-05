@@ -1,0 +1,137 @@
+# NEX-0 conformance program. It runs unchanged on the hosted VM (with
+# rt_vm.nex) and natively (compiled by nexc0 with rt_native.nex); the two
+# outputs must be identical. Each check also verifies an expected value.
+use "floats.nex";
+
+fn emit_line(m, k) { st8(m, k, 10); out(m, 1, 15900000, k + 1 - 15900000); return 0; }
+fn put_text(m, k, s) {
+  let i = 0;
+  while i < slen(s) { st8(m, k + i, sbyte(s, i)); i = i + 1; }
+  return k + slen(s);
+}
+# Signed decimal, including the most negative i64 (digits from negative remainders).
+fn put_int(m, k, v) {
+  if v < 0 {
+    st8(m, k, 45);
+    k = k + 1;
+  } else { v = 0 - v; }
+  if v < 0 && v > 0 - 10 { st8(m, k, 48 - v); return k + 1; }
+  if v == 0 { st8(m, k, 48); return k + 1; }
+  k = put_int_neg(m, k, div(v, 10));
+  st8(m, k, 48 - v % 10);
+  return k + 1;
+}
+fn put_int_neg(m, k, v) {
+  if v == 0 { return k; }
+  k = put_int_neg(m, k, div(v, 10));
+  st8(m, k, 48 - v % 10);
+  return k + 1;
+}
+fn check(m, name, got, want) {
+  let k = put_text(m, 15900000, name);
+  k = put_text(m, k, " = ");
+  k = put_int(m, k, got);
+  if got != want {
+    k = put_text(m, k, "  FAIL expected ");
+    k = put_int(m, k, want);
+    st64(m, 15990000, ld64(m, 15990000) + 1);
+  }
+  emit_line(m, k);
+  return 0;
+}
+
+fn fib(n) { if n < 2 { return n; } return fib(n - 1) + fib(n - 2); }
+fn ack(m, n) {
+  if m == 0 { return n + 1; }
+  if n == 0 { return ack(m - 1, 1); }
+  return ack(m - 1, ack(m, n - 1));
+}
+fn sum8(a, b, c, d, e, f, g, h) { return a + 2 * b + 3 * c + 4 * d + 5 * e + 6 * f + 7 * g + 8 * h; }
+fn is_even(n) { if n == 0 { return 1; } return is_odd(n - 1); }
+fn is_odd(n) { if n == 0 { return 0; } return is_even(n - 1); }
+fn bump(m, cell) { st64(m, cell, ld64(m, cell) + 1); return 1; }
+fn gcd(a, b) {
+  while b != 0 {
+    let t = a % b;
+    a = b;
+    b = t;
+  }
+  return a;
+}
+fn collatz(n) {
+  let steps = 0;
+  while n != 1 {
+    if n % 2 == 0 { n = div(n, 2); } else { n = 3 * n + 1; }
+    steps = steps + 1;
+  }
+  return steps;
+}
+fn sieve(m, base, n) {
+  let i = 2;
+  while i < n { st8(m, base + i, 1); i = i + 1; }
+  i = 2;
+  while i * i < n {
+    if ld8(m, base + i) == 1 {
+      let j = i * i;
+      while j < n { st8(m, base + j, 0); j = j + i; }
+    }
+    i = i + 1;
+  }
+  let count = 0;
+  i = 2;
+  while i < n { count = count + ld8(m, base + i); i = i + 1; }
+  return count;
+}
+fn str_sum(s) {
+  let i = 0;
+  let total = 0;
+  while i < slen(s) { total = total + sbyte(s, i) * (i + 1); i = i + 1; }
+  return total;
+}
+
+fn conformance(m) {
+  st64(m, 15990000, 0);
+  check(m, "precedence", 2 + 3 * 4 - div(10, 3) % 2, 13);
+  check(m, "parentheses", (2 + 3) * (4 - 10), 0 - 30);
+  check(m, "unary minus", -7 + -(-3), 0 - 4);
+  check(m, "left associative minus", 20 - 5 - 3, 12);
+  check(m, "truncating div", div(0 - 7, 2), 0 - 3);
+  check(m, "remainder sign", (0 - 7) % 3, 0 - 1);
+  check(m, "remainder positive", 7 % (0 - 3), 1);
+  check(m, "comparisons", (1 < 2) + (2 <= 2) * 2 + (3 > 4) * 4 + (4 >= 5) * 8 + (5 == 5) * 16 + (5 != 5) * 32, 19);
+  check(m, "logical values", (3 && 4) + (0 || 7) * 2 + (0 && 1) * 4 + !5 * 8 + !0 * 16, 19);
+  st64(m, 15990008, 0);
+  let skipped = 0 && bump(m, 15990008);
+  let taken = 1 || bump(m, 15990008);
+  check(m, "short circuit", ld64(m, 15990008) * 10 + skipped + taken, 1);
+  check(m, "fib", fib(20), 6765);
+  check(m, "ackermann", ack(2, 3), 9);
+  check(m, "eight arguments", sum8(1, 2, 3, 4, 5, 6, 7, 8), 204);
+  check(m, "mutual recursion", is_even(31) * 2 + is_odd(31), 1);
+  check(m, "gcd", gcd(1071, 462), 21);
+  check(m, "collatz", collatz(27), 111);
+  check(m, "sieve", sieve(m, 15000000, 10000), 1229);
+  check(m, "string bytes", str_sum("NEX\n\t\"\\\x7f"), 2429);
+  check(m, "string length", slen("") + slen("abc") * 10, 30);
+  st64(m, 15991000, 1234567890123);
+  check(m, "word memory", ld64(m, 15991000), 1234567890123);
+  st8(m, 15991100, 255);
+  check(m, "byte memory", ld8(m, 15991100) + ld8(m, 15991101), 255);
+  check(m, "bit and", band(12345678, 255), 78);
+  check(m, "bit or", bor(4096, 15), 4111);
+  check(m, "bit xor", bxor(4294967295, 65535), 4294901760);
+  check(m, "shifts", shr(shl(1, 40), 38), 4);
+  let x = 0;
+  let i = 0;
+  while i < 10 {
+    if i % 3 == 0 { x = x + i; } else { if i % 3 == 1 { x = x - 1; } else { x = x * 2; } }
+    i = i + 1;
+  }
+  check(m, "control flow", x, 19);
+  floats(m);
+  let failures = ld64(m, 15990000);
+  let k = put_text(m, 15900000, "failures = ");
+  k = put_int(m, k, failures);
+  emit_line(m, k);
+  return failures;
+}

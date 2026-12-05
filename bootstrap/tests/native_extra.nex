@@ -1,0 +1,14 @@
+# Native-only checks: full 64-bit values and the `/` operator, which the
+# stage-0 VM cannot represent exactly. Uses helpers from conformance.nex.
+fn native_extra(m) {
+  check(m, "operator div", (0 - 7) / 2, 0 - 3);
+  check(m, "operator precedence", 2 + 3 * 4 - 10 / 3 % 2, 13);
+  check(m, "large literal", 9223372036854775807 - 9223372036854775806, 1);
+  check(m, "large product", 3037000499 * 3037000499, 9223372030926249001);
+  check(m, "most negative", 0 - 9223372036854775807 - 1, 0 - 9223372036854775807 - 1);
+  check(m, "wide shift", shr(shl(1, 63), 63), 1);
+  check(m, "wide xor", bxor(0 - 1, 9223372036854775807), 0 - 9223372036854775807 - 1);
+  check(m, "min div", (0 - 9223372036854775807 - 1) / 2, 0 - 4611686018427387904);
+  check(m, "min rem minus one", (0 - 9223372036854775807 - 1) % (0 - 1), 0);
+  return ld64(m, 15990000);
+}

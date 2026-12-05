@@ -1,0 +1,36 @@
+# Float conformance, shared by the VM and native runs. Values are compared
+# and printed only through integer conversions of exact or rounded results.
+fn fl(v) { return f_int(v); }
+fn ratio(a, b) { return f_div(f_int(a), f_int(b)); }
+fn floats(m) {
+  let tenth = ratio(1, 10);
+  let s = f_add(f_add(tenth, tenth), tenth);
+  check(m, "0.1+0.1+0.1 != 0.3", !f_eq(s, ratio(3, 10)), 1);
+  check(m, "0.1+0.2 > 0.3", f_lt(ratio(3, 10), f_add(tenth, ratio(2, 10))), 1);
+  check(m, "sqrt 2 * 1e15", f_trunc(f_mul(f_sqrt(fl(2)), fl(1000000000000000))), 1414213562373095);
+  check(m, "floor -2.5", f_trunc(f_floor(ratio(0 - 5, 2))), 0 - 3);
+  check(m, "trunc -2.5", f_trunc(ratio(0 - 5, 2)), 0 - 2);
+  check(m, "abs neg", f_trunc(f_abs(f_neg(fl(7)))), 7);
+  check(m, "2^53 + 1 rounds", f_trunc(f_add(fl(9007199254740992), fl(1))), 9007199254740992);
+  check(m, "large exact", f_trunc(fl(4503599627370497)), 4503599627370497);
+  let inf = f_div(fl(1), fl(0));
+  let nan = f_sub(inf, inf);
+  check(m, "inf > max", f_lt(fl(9007199254740992), inf), 1);
+  check(m, "nan unordered", f_lt(nan, fl(0)) + f_le(nan, nan) + f_eq(nan, nan), 0);
+  check(m, "nan not equal to itself", !f_eq(nan, nan), 1);
+  check(m, "negative zero", f_eq(f_neg(fl(0)), fl(0)), 1);
+  check(m, "one over neg zero", f_lt(f_div(fl(1), f_neg(fl(0))), fl(0)), 1);
+  let x = fl(1);
+  let i = 0;
+  while i < 60 {
+    x = f_add(x, f_div(f_int(2), x));
+    x = f_div(x, f_int(2));
+    i = i + 1;
+  }
+  check(m, "newton sqrt 2 * 1e15", f_trunc(f_mul(x, fl(1000000000000000))), 1414213562373095);
+  let h = fl(0);
+  let k = 1;
+  while k <= 1000 { h = f_add(h, ratio(1, k)); k = k + 1; }
+  check(m, "harmonic 1000 * 1e12", f_trunc(f_mul(h, fl(1000000000000))), 7485470860550);
+  return ld64(m, 15990000);
+}

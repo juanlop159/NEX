@@ -1,0 +1,351 @@
+# heap.nex — a precise, moving, garbage-collected heap for NEX-0 programs,
+# paced by a homeostatic supervisor.
+#
+# Objects live in one of two semispaces inside the arena. References are
+# arena addresses of an object header (0 is null). Each object declares how
+# many leading fields are references, so the collector never mistakes data
+# for a pointer (precise GC) and data can never be forged into a reference
+# through this API. Collection is Cheney's copying algorithm: live objects
+# move, so a program keeps references that must survive an allocation in
+# root slots (handles) and reloads them afterwards. Every accessor checks
+# that its argument is a live object of the current space and that the field
+# index is in range; a stale or forged reference traps.
+#
+# Regulation (deterministic, driven only by allocation volume):
+#   feedback     after each collection the soft limit L moves toward the
+#                occupancy band [low, high] per mille by at most `step`
+#                (cf. bio_budget_step in lib/systems.nex; here a larger
+#                budget lowers the pressure, so the direction is inverted);
+#   protection   mode 1 is entered when occupancy reaches `high` even at
+#                full capacity, and left only after `hold` consecutive quiet
+#                collections at or below `low` (cf. bio_protect_mode);
+#   recovery     when live data plus the request cannot fit, the heap is
+#                critical (mode 2): the allocation returns null instead of
+#                aborting, and the state stays latched until the reserve is
+#                available again, passing through recovering (mode 3)
+#                (cf. bio_recovery_mode / bio_recovery_quiet).
+# Programs may query heap_optional(m) to shed optional work (caches) while
+# the heap is protecting or recovering (cf. bio_optional_budget).
+
+# Heap state: 32 words at `h`.
+#  0 space A   1 space B   2 capacity (bytes per space)   3 from-space
+#  4 to-space  5 alloc pointer   6 soft limit (bytes)   7 roots base
+#  8 roots used   9 roots capacity  10 collections  11 mode  12 quiet count
+# 13 live bytes after last collection  14 bytes allocated  15 bytes copied
+# 16 low  17 high  18 step  19 minimum limit  20 hold  21 reserve
+# 22 peak limit  23 mode changes  24 failed allocations  25 adaptive (0/1)
+# 26 start map A  27 start map B  28 from-map  29 to-map
+# A start map has one byte per word of its space: 1 marks an object header.
+# Only addresses marked there are references, so a forged address into the
+# middle of an object is rejected even if the word there looks like a header.
+fn hp(m, h, k) { return ld64(m, h + k * 8); }
+fn hps(m, h, k, v) { st64(m, h + k * 8, v); return 0; }
+fn heap_fault(m) { return ld8(m, 0 - 1); }
+
+# Region [base, base + bytes) is split into the state block, roots and two
+# semispaces. Returns the heap handle (base).
+fn heap_init(m, base, bytes, roots, adaptive) {
+  let state = 256;
+  let rootbytes = roots * 8;
+  let space = div((bytes - state - rootbytes) * 4, 9 * 64) * 64;
+  let maps = div(space, 8);
+  if space < 4096 || roots < 1 { heap_fault(m); }
+  let i = 0;
+  while i < 32 { hps(m, base, i, 0); i = i + 1; }
+  let mapa = base + state + rootbytes;
+  let a = mapa + 2 * maps;
+  hps(m, base, 26, mapa);
+  hps(m, base, 27, mapa + maps);
+  hps(m, base, 28, mapa);
+  hps(m, base, 29, mapa + maps);
+  hps(m, base, 0, a);
+  hps(m, base, 1, a + space);
+  hps(m, base, 2, space);
+  hps(m, base, 3, a);
+  hps(m, base, 4, a + space);
+  hps(m, base, 5, a);
+  hps(m, base, 7, base + state);
+  hps(m, base, 9, roots);
+  hps(m, base, 16, 250);
+  hps(m, base, 17, 600);
+  hps(m, base, 18, div(space, 8));
+  hps(m, base, 19, div(space, 16));
+  hps(m, base, 20, 3);
+  hps(m, base, 21, div(space, 16));
+  hps(m, base, 25, adaptive);
+  if adaptive { hps(m, base, 6, div(space, 4)); } else { hps(m, base, 6, space); }
+  hps(m, base, 22, hp(m, base, 6));
+  i = 0;
+  while i < roots { st64(m, base + state + i * 8, 0); i = i + 1; }
+  i = 0;
+  while i < 2 * maps { st8(m, mapa + i, 0); i = i + 1; }
+  return base;
+}
+
+# ------------------------------------------------------------------ objects
+# Header of a record with r reference fields and w data words:
+#   1 + 2 r + 2097152 w          (odd, below 2^42)
+# Header of a byte string of n bytes: 4398046511104 + n   (2^42 + n)
+# A forwarded object has header -1 and its new address in the next word.
+fn hd_is_bytes(hd) { return hd >= 4398046511104; }
+fn hd_refs(hd) { if hd_is_bytes(hd) { return 0; } return div(hd % 2097152, 2); }
+fn hd_raw(hd) { if hd_is_bytes(hd) { return 0; } return div(hd, 2097152); }
+fn hd_words(hd) {
+  let w = 0;
+  if hd_is_bytes(hd) { w = 1 + div(hd - 4398046511104 + 7, 8); }
+  else { w = 1 + hd_refs(hd) + hd_raw(hd); }
+  if w < 2 { w = 2; }
+  return w;
+}
+
+# A reference is valid if it is an aligned address of a live header in the
+# current from-space.
+fn heap_check(m, h, obj) {
+  let from = hp(m, h, 3);
+  if obj < from || obj >= hp(m, h, 5) || (obj - from) % 8 != 0 { heap_fault(m); }
+  if ld8(m, hp(m, h, 28) + div(obj - from, 8)) != 1 { heap_fault(m); }
+  if ld64(m, obj) <= 0 { heap_fault(m); }
+  return ld64(m, obj);
+}
+fn heap_ref(m, h, obj, i) {
+  let hd = heap_check(m, h, obj);
+  if hd_is_bytes(hd) || i < 0 || i >= hd_refs(hd) { heap_fault(m); }
+  return ld64(m, obj + 8 + i * 8);
+}
+fn heap_set_ref(m, h, obj, i, ref) {
+  let hd = heap_check(m, h, obj);
+  if hd_is_bytes(hd) || i < 0 || i >= hd_refs(hd) { heap_fault(m); }
+  if ref != 0 { heap_check(m, h, ref); }
+  st64(m, obj + 8 + i * 8, ref);
+  return 0;
+}
+fn heap_raw(m, h, obj, i) {
+  let hd = heap_check(m, h, obj);
+  if hd_is_bytes(hd) || i < 0 || i >= hd_raw(hd) { heap_fault(m); }
+  return ld64(m, obj + 8 + (hd_refs(hd) + i) * 8);
+}
+fn heap_set_raw(m, h, obj, i, v) {
+  let hd = heap_check(m, h, obj);
+  if hd_is_bytes(hd) || i < 0 || i >= hd_raw(hd) { heap_fault(m); }
+  st64(m, obj + 8 + (hd_refs(hd) + i) * 8, v);
+  return 0;
+}
+fn heap_len(m, h, obj) {
+  let hd = heap_check(m, h, obj);
+  if !hd_is_bytes(hd) { heap_fault(m); }
+  return hd - 4398046511104;
+}
+fn heap_byte(m, h, obj, i) {
+  if i < 0 || i >= heap_len(m, h, obj) { heap_fault(m); }
+  return ld8(m, obj + 8 + i);
+}
+fn heap_set_byte(m, h, obj, i, v) {
+  if i < 0 || i >= heap_len(m, h, obj) { heap_fault(m); }
+  st8(m, obj + 8 + i, v);
+  return 0;
+}
+
+# ------------------------------------------------------------------ roots
+fn heap_root(m, h, i) {
+  if i < 0 || i >= hp(m, h, 8) { heap_fault(m); }
+  return ld64(m, hp(m, h, 7) + i * 8);
+}
+fn heap_set_root(m, h, i, ref) {
+  if i < 0 || i >= hp(m, h, 8) { heap_fault(m); }
+  if ref != 0 { heap_check(m, h, ref); }
+  st64(m, hp(m, h, 7) + i * 8, ref);
+  return 0;
+}
+# Reserve a root slot holding ref; returns its index.
+fn heap_push_root(m, h, ref) {
+  let n = hp(m, h, 8);
+  if n >= hp(m, h, 9) { heap_fault(m); }
+  hps(m, h, 8, n + 1);
+  heap_set_root(m, h, n, ref);
+  return n;
+}
+# Release root slots down to count n (stack discipline).
+fn heap_pop_roots(m, h, n) {
+  if n < 0 || n > hp(m, h, 8) { heap_fault(m); }
+  let i = n;
+  while i < hp(m, h, 8) { st64(m, hp(m, h, 7) + i * 8, 0); i = i + 1; }
+  hps(m, h, 8, n);
+  return 0;
+}
+
+# ------------------------------------------------------------------ collection
+# Copy one object to to-space (or follow its forwarding address).
+fn gc_copy(m, h, obj) {
+  if obj == 0 { return 0; }
+  let hd = ld64(m, obj);
+  if hd == 0 - 1 { return ld64(m, obj + 8); }
+  let words = hd_words(hd);
+  let dst = hp(m, h, 5);
+  hps(m, h, 5, dst + words * 8);
+  st8(m, hp(m, h, 29) + div(dst - hp(m, h, 4), 8), 1);
+  if hd_is_bytes(hd) {
+    st64(m, dst, hd);
+    let n = hd - 4398046511104;
+    let i = 0;
+    while i < n { st8(m, dst + 8 + i, ld8(m, obj + 8 + i)); i = i + 1; }
+  } else {
+    let k = 0;
+    while k < words { st64(m, dst + k * 8, ld64(m, obj + k * 8)); k = k + 1; }
+  }
+  st64(m, obj, 0 - 1);
+  st64(m, obj + 8, dst);
+  return dst;
+}
+
+fn gc_collect(m, h) {
+  let from = hp(m, h, 3);
+  let to = hp(m, h, 4);
+  let used = hp(m, h, 5) - from;
+  hps(m, h, 5, to);
+  let i = 0;
+  while i < hp(m, h, 8) {
+    let slot = hp(m, h, 7) + i * 8;
+    st64(m, slot, gc_copy(m, h, ld64(m, slot)));
+    i = i + 1;
+  }
+  let scan = to;
+  while scan < hp(m, h, 5) {
+    let hd = ld64(m, scan);
+    let r = hd_refs(hd);
+    let j = 0;
+    while j < r {
+      let field = scan + 8 + j * 8;
+      st64(m, field, gc_copy(m, h, ld64(m, field)));
+      j = j + 1;
+    }
+    scan = scan + hd_words(hd) * 8;
+  }
+  # Poison the old space: a stale reference now fails heap_check.
+  let p = from;
+  let end = from + used;
+  while p < end { st64(m, p, 0); p = p + 8; }
+  let fmap = hp(m, h, 28);
+  let q = 0;
+  while q < div(used, 8) { st8(m, fmap + q, 0); q = q + 1; }
+  hps(m, h, 28, hp(m, h, 29));
+  hps(m, h, 29, fmap);
+  hps(m, h, 3, to);
+  hps(m, h, 4, from);
+  hps(m, h, 10, hp(m, h, 10) + 1);
+  hps(m, h, 13, hp(m, h, 5) - to);
+  hps(m, h, 15, hp(m, h, 15) + hp(m, h, 5) - to);
+  return 0;
+}
+
+# ------------------------------------------------------------------ regulation
+# Next soft limit: move toward the band, at most `step`, within [minimum, cap].
+fn pace_limit(limit, pressure, low, high, step, minimum, cap) {
+  if pressure > high {
+    if step >= cap - limit { return cap; }
+    return limit + step;
+  }
+  if pressure < low {
+    if step >= limit - minimum { return minimum; }
+    return limit - step;
+  }
+  return limit;
+}
+# Supervisor modes: 0 normal, 1 protecting, 2 critical, 3 recovering.
+# zone = low * 4096 + high (both per mille).
+fn pace_mode(mode, capacity, essential, reserve, pressure, zone, quiet, hold) {
+  let low = div(zone, 4096);
+  let high = zone % 4096;
+  if capacity < essential { return 2; }
+  let safe = capacity - essential >= reserve && pressure <= low;
+  if mode == 2 || mode == 3 {
+    if !safe { return 2; }
+    if quiet >= hold { return 0; }
+    return 3;
+  }
+  if pressure >= high || capacity - essential < reserve { return 1; }
+  if mode == 1 {
+    if safe && quiet >= hold { return 0; }
+    return 1;
+  }
+  return 0;
+}
+fn pace_quiet(previous, capacity, essential, reserve, pressure, low, hold) {
+  if capacity < essential { return 0; }
+  if capacity - essential < reserve || pressure > low { return 0; }
+  if previous >= hold { return hold; }
+  return previous + 1;
+}
+
+# Collect, then regulate. `need` is the pending request in bytes.
+fn heap_regulate(m, h, need) {
+  gc_collect(m, h);
+  let cap = hp(m, h, 2);
+  let live = hp(m, h, 13);
+  let essential = live + need;
+  let limit = hp(m, h, 6);
+  let pressure = div(live * 1000, limit);
+  let old = hp(m, h, 11);
+  let quiet = pace_quiet(hp(m, h, 12), cap, essential, hp(m, h, 21), pressure, hp(m, h, 16), hp(m, h, 20));
+  let mode = pace_mode(old, cap, essential, hp(m, h, 21), pressure, hp(m, h, 16) * 4096 + hp(m, h, 17), quiet, hp(m, h, 20));
+  hps(m, h, 12, quiet);
+  hps(m, h, 11, mode);
+  if mode != old { hps(m, h, 23, hp(m, h, 23) + 1); }
+  if hp(m, h, 25) {
+    limit = pace_limit(limit, pressure, hp(m, h, 16), hp(m, h, 17), hp(m, h, 18), hp(m, h, 19), cap);
+  }
+  # The limit never blocks a request that fits in the space.
+  if limit < essential && essential <= cap { limit = essential; }
+  hps(m, h, 6, limit);
+  if limit > hp(m, h, 22) { hps(m, h, 22, limit); }
+  return 0;
+}
+
+# Allocate a record (refs reference fields, raw data words), or a byte string
+# when refs is -1 (raw = byte count). Fields start null / zero. Returns 0
+# when live data plus the request exceed the space: the caller decides how
+# to degrade. May move every object.
+fn heap_alloc(m, h, refs, raw) {
+  let hd = 0;
+  if refs == 0 - 1 {
+    if raw < 0 || raw >= 4294967296 { heap_fault(m); }
+    hd = 4398046511104 + raw;
+  } else {
+    if refs < 0 || raw < 0 || refs >= 1048576 || raw >= 1048576 { heap_fault(m); }
+    hd = 1 + 2 * refs + 2097152 * raw;
+  }
+  let need = hd_words(hd) * 8;
+  let from = hp(m, h, 3);
+  if hp(m, h, 5) + need > from + hp(m, h, 6) {
+    heap_regulate(m, h, need);
+    from = hp(m, h, 3);
+    if hp(m, h, 11) == 2 || hp(m, h, 5) + need > from + hp(m, h, 2) {
+      hps(m, h, 24, hp(m, h, 24) + 1);
+      return 0;
+    }
+  }
+  let obj = hp(m, h, 5);
+  hps(m, h, 5, obj + need);
+  st8(m, hp(m, h, 28) + div(obj - from, 8), 1);
+  hps(m, h, 14, hp(m, h, 14) + need);
+  st64(m, obj, hd);
+  let i = 1;
+  if hd_is_bytes(hd) {
+    let b = 0;
+    while b < raw { st8(m, obj + 8 + b, 0); b = b + 1; }
+  } else {
+    while i < div(need, 8) { st64(m, obj + i * 8, 0); i = i + 1; }
+  }
+  return obj;
+}
+
+fn heap_mode(m, h) { return hp(m, h, 11); }
+# Bytes available for optional work (caches); zero while protecting or
+# recovering, as in bio_optional_budget.
+fn heap_optional(m, h) {
+  let mode = hp(m, h, 11);
+  if mode != 0 { return 0; }
+  let free = hp(m, h, 2) - hp(m, h, 13);
+  if free < hp(m, h, 21) { return 0; }
+  return free - hp(m, h, 21);
+}
+fn heap_stat(m, h, k) { return hp(m, h, k); }

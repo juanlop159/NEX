@@ -47,6 +47,8 @@ jobs:
       - name: Install AArch64 Linux execution emulator
         if: matrix.target == 'linux-amd64'
         run: sudo apt-get update && sudo apt-get install -y qemu-user
+      - name: Native self-hosting fixed point and seed-compiler conformance
+        run: python3 tests/bootstrap_native.py
       - name: Independent SHA-256 vectors
         run: python3 tests/sha256.py
       - name: Direct executable structure and execution without a static linker

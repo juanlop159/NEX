@@ -94,3 +94,22 @@ numbers, before porting the parser.
 ### Cross-domain systems research
 
 See [NEX systems research](docs/SYSTEMS_RESEARCH.md) for a proposed shared model of biological regulation, physical systems, music and adaptive computation. The initial bounded control and conserved-exchange library is a candidate with dual-VM tests. It is not a clinical model or an adaptive runtime. Native self-hosting remains the critical path.
+
+### Native self-hosting seed (verified, 5 December 2026)
+
+[`bootstrap/`](bootstrap/README.md) contains `nexc0`, a compiler for NEX-0 (the
+bootstrap subset: i64 functions, control flow, string literals and a checked
+arena) written in NEX-0. The hosted VM runs it once (stage 0); from then on the
+native compiler rebuilds itself without Go, a C toolchain, an assembler or a
+linker, and `nexc1 = nexc2 = nexc3` byte for byte on macOS (Mach-O, ad-hoc
+signature computed in NEX) and Linux (static ELF). `tests/bootstrap_native.py`
+checks the fixed point, cross-target agreement between the VM and native code,
+independent image parsing and page hashes, differential conformance, a Python
+i64 oracle, trap and diagnostic behaviour.
+
+This is a seed, not the language. The full NEX compiler still runs on the Go
+host. Next gates, in order: (1) structured data in NEX-0 (records over the
+arena, byte strings as values) so the compiler stops encoding layouts by hand;
+(2) modules instead of a file list; (3) port `core/compiler.nex` and the VM
+runtime so complete NEX programs compile natively; (4) a recoverable,
+OS-backed heap with lifetime rules; (5) libSystem binding on macOS.
