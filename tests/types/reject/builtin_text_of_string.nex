@@ -1,0 +1,4 @@
+# error: builtin_text_of_string.nex:3: argument 1 of text: expected num or i64, found str
+fn main() {
+ print(text("already"));
+}

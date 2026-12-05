@@ -32,11 +32,11 @@
         },
         {
           "id": "types",
-          "en": "General static types",
-          "es": "Tipos estáticos generales",
-          "status": "planned",
-          "criterion": "Specify structs, generics, effects and conformance",
-          "evidence": "ROADMAP.md",
+          "en": "Static types: structs, generics, purity",
+          "es": "Tipos estáticos: estructuras, genéricos, pureza",
+          "status": "verified",
+          "criterion": "Checked at compile time and erased; 85-case conformance suite, Go host = nexvm; unannotated bytecode unchanged",
+          "evidence": "pull/44",
           "requires": [
             "integer"
           ]
@@ -62,6 +62,17 @@
           "requires": [
             "types",
             "optimizer"
+          ]
+        },
+        {
+          "id": "variants",
+          "en": "Optional and sum types",
+          "es": "Tipos opcionales y de suma",
+          "status": "planned",
+          "criterion": "Optionals, tagged unions with exhaustive matching, trait conformance",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "types"
           ]
         }
       ]

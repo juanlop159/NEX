@@ -1,0 +1,6 @@
+# error: field_on_any.nex:4: field .x needs a value of a known struct type, found any; annotate it
+struct Vec { x: num, y: num }
+fn pick(v) {
+ return v.x;
+}
+fn main() { print(pick(Vec(1, 2))); }

@@ -1,0 +1,6 @@
+# error: generic_result.nex:5: cannot initialize n: num with a value of type str
+fn first[T](xs: list[T]) -> T { return xs[0]; }
+fn main() {
+ let xs: list[str] = list();
+ let n: num = first(xs);
+}

@@ -1,0 +1,6 @@
+# error: index_a_struct.nex:5: cannot index a value of type Vec
+struct Vec { x: num, y: num }
+fn main() {
+ let v = Vec(1, 2);
+ print(v[0]);
+}

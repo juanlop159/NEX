@@ -1,0 +1,5 @@
+# error: new_too_many.nex:4: Vec has 2 fields, found more values
+struct Vec { x: num, y: num }
+fn main() {
+ let v = Vec(1, 2, 3);
+}

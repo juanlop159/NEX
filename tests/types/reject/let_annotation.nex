@@ -1,0 +1,4 @@
+# error: let_annotation.nex:3: cannot initialize n: num with a value of type str
+fn main() {
+ let n: num = "one";
+}

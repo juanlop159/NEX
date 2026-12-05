@@ -1,0 +1,5 @@
+# error: index_with_string.nex:4: an index must be num, found str
+fn main() {
+ let xs = list();
+ print(xs["0"]);
+}

@@ -1,0 +1,34 @@
+#> 6
+#> ab
+#> 3
+#> 5
+#> 1
+#> 0
+#> 2.5
+# Local types are inferred from the initializer; any is the dynamic type and
+# flows both ways without a check.
+fn untyped(a, b) { return a + b; }
+fn label(n: num) -> str { return text(n); }
+fn main() {
+ let n = 1;
+ n = n + 5;
+ print(n);
+ let s = "a";
+ s = concat(s, "b");
+ print(s);
+ let xs = list();
+ push(xs, 1); push(xs, "two"); push(xs, list());
+ print(len(xs));
+ let d = untyped(2, 3);
+ let k: num = d;
+ print(k);
+ let dynamic: any = 1;
+ print(dynamic);
+ dynamic = "now a string";
+ dynamic = 0;
+ print(dynamic);
+ let a = array(2);
+ a[0] = 2.5;
+ let first: num = a[0];
+ print(label(first));
+}

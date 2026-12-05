@@ -2,9 +2,9 @@
 # Only closed functions with precisely the recognized pure loop are replaced.
 # Guards preserve the original loop for every input outside the proven domain.
 fn opt_template(src) {
- let p=quad(lex_nex(src),0,list(),list());push(p,0);
+ let p=parser_new(lex_nex(src),triple(list(),list(),0),"optimizer");
  want(p,"fn");let name=name_nex(p);want(p,"(");let argc=0;
- if !symbol(p,")") {slot(p,name_nex(p),1);argc=1;while accept(p,",") {slot(p,name_nex(p),1);argc=argc+1;}}
+ if !symbol(p,")") {let more=1;while more {let t=take(p);declare_var(p,t,t[1],"any",0);argc=argc+1;more=accept(p,",");}}
  want(p,")");block_nex(p);op_nex(p,0);op_nex(p,20);assert(symbol(p,"<EOF>"));
  return quad(name,argc,p[4],p[2]);
 }

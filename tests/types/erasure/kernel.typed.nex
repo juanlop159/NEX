@@ -1,0 +1,22 @@
+# The same program with and without annotations: tests/types_conformance.py
+# requires both files to compile to byte-identical bytecode.
+pure fn clamp(x: num, lo: num, hi: num) -> num { if x < lo { return lo; } if x > hi { return hi; } return x; }
+pure fn first[T](xs: list[T]) -> T { return xs[0]; }
+pure fn mean(xs: list[num]) -> num {
+ let s: num = 0; let i = 0;
+ while i < len(xs) { s = s + xs[i]; i = i + 1; }
+ return s / len(xs);
+}
+fn fill[T](xs: list[T], v: T, n: num) -> list[T] {
+ let i = 0;
+ while i < n { push(xs, v); i = i + 1; }
+ return xs;
+}
+fn main() {
+ let xs: list[num] = fill(list(), 3, 4);
+ xs[1] = clamp(9, 0, 5);
+ let label: str = concat("mean ", text(mean(xs)));
+ print(label);
+ print(first(xs) + i64_demo());
+}
+fn i64_demo() -> num { let n: i64 = i64(2) * i64(21); return f64(n); }

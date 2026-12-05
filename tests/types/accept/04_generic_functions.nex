@@ -1,0 +1,34 @@
+#> 7
+#> b
+#> b
+#> 2
+#> 1
+#> 0
+#> 9
+#> 4
+# Type parameters of functions are inferred from the arguments.
+struct Pair[A, B] { first: A, second: B }
+
+pure fn first[T](xs: list[T]) -> T { return xs[0]; }
+pure fn last[T](xs: list[T]) -> T { return xs[len(xs)-1]; }
+pure fn swap[A, B](p: Pair[A, B]) -> Pair[B, A] { return Pair(p.second, p.first); }
+pure fn choose[T](c: num, a: T, b: T) -> T { if c { return a; } return b; }
+pure fn same[T](a: T, b: T) -> num { return a == b; }
+pure fn repeat[T](v: T, n: num) -> list[T] {
+ let out: list[T] = list(); let i = 0;
+ while i < n { push(out, v); i = i + 1; }
+ return out;
+}
+fn main() {
+ let nums: list[num] = list(); push(nums, 7); push(nums, 8);
+ let strs: list[str] = list(); push(strs, "a"); push(strs, "b");
+ print(first(nums));
+ print(last(strs));
+ let p = swap(Pair(2, "b"));
+ print(p.first);
+ print(p.second);
+ print(same("x", "x"));
+ print(same(1, 2));
+ print(choose(0, 3, 9));
+ print(len(repeat(first(nums), 4)));
+}

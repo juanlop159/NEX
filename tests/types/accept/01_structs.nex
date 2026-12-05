@@ -1,0 +1,36 @@
+#> 11
+#> 10
+#> 2
+#> 9
+#> 21
+#> 3
+#> 7
+#> 4
+# Construction by position and by name, field read and write, structs inside
+# structs and lists, and the erased representation seen from untyped code.
+struct Vec { x: num, y: num }
+struct Segment { a: Vec, b: Vec, label: str }
+struct Empty { }
+
+fn second(raw) { return raw[1]; }
+fn main() {
+ let v = Vec(3, 4);
+ let w = Vec(y: 2, x: 1);
+ print(v.x*w.x + v.y*w.y);
+ v.x = 10;
+ print(v.x);
+ let s = Segment(v, w, "edge");
+ print(s.b.y);
+ s.b.y = 9;
+ print(w.y);
+ let path: list[Vec] = list();
+ push(path, v); push(path, w); push(path, Vec(1, 1));
+ path[2].x = path[0].x + path[1].x + path[2].x + 9;
+ print(path[2].x);
+ print(len(path));
+ let e = Empty();
+ let t = Vec(x: 7, y: 8);
+ print(second(pair_of(t.y, t.x)));
+ print(second(Vec(0, 4)));
+}
+fn pair_of(a, b) { let l = list(); push(l, a); push(l, b); return l; }

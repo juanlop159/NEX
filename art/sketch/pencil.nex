@@ -1,7 +1,7 @@
 # Graphite on paper, in NEX.
 #
-# State: D is the darkness layer (0 = bare paper, 1 = solid graphite), T the
-# paper tooth (graphite only catches where the tooth is high), cov a scratch
+# A Sheet holds the darkness layer (0 = bare paper, 1 = solid graphite), the
+# paper tooth (graphite only catches where the tooth is high) and a scratch
 # layer so a stroke never darkens itself twice. Every random-looking quantity
 # comes from integer hashes, so the same program draws the same sheet.
 use "font.nex";
@@ -16,7 +16,7 @@ fn pc_noise(seed,t) {
  return pc_hash(seed*131+i)*(1-f)+pc_hash(seed*131+i+1)*f;
 }
 # Paper tooth: two scales of hashed grain.
-fn pc_tooth(w,h) {
+fn pc_tooth(w: num,h: num) -> array {
  let t=array(w*h);let y=0;
  while y<h {
   let x=0;
@@ -29,18 +29,19 @@ fn pc_tooth(w,h) {
  return t;
 }
 
-# Pencil state travels in one list: [D, T, cov, w, h, bbox x0, y0, x1, y1].
-fn pc_new(w,h) {
- let s=list();push(s,array(w*h));push(s,pc_tooth(w,h));push(s,array(w*h));push(s,w);push(s,h);
- push(s,w);push(s,h);push(s,0);push(s,0);return s;
+# The sheet being drawn. x0..y1 is the bounding box of the strokes waiting in
+# the scratch layer; it starts empty (x0 > x1).
+struct Sheet { dark: array, tooth: array, scratch: array, w: num, h: num, x0: num, y0: num, x1: num, y1: num }
+fn pc_new(w: num, h: num) -> Sheet {
+ return Sheet(array(w*h), pc_tooth(w,h), array(w*h), w, h, w, h, 0, 0);
 }
 # One anti-aliased segment into the scratch layer; max, so joins stay clean.
 # pr is pressure 0..1: lighter strokes break up on the tooth.
-fn pc_seg(s,x0,y0,x1,y1,hw,pr) {
- let w=s[3];let h=s[4];let cov=s[2];let tooth=s[1];
+fn pc_seg(s: Sheet,x0,y0,x1,y1,hw,pr) {
+ let w=s.w;let h=s.h;let cov=s.scratch;let tooth=s.tooth;
  let ax=max(0,floor(min(x0,x1)-hw-1));let bx=min(w-1,floor(max(x0,x1)+hw+2));
  let ay=max(0,floor(min(y0,y1)-hw-1));let by=min(h-1,floor(max(y0,y1)+hw+2));
- if ax<s[5] {s[5]=ax;}if ay<s[6] {s[6]=ay;}if bx>s[7] {s[7]=bx;}if by>s[8] {s[8]=by;}
+ if ax<s.x0 {s.x0=ax;}if ay<s.y0 {s.y0=ay;}if bx>s.x1 {s.x1=bx;}if by>s.y1 {s.y1=by;}
  let dx=x1-x0;let dy=y1-y0;let l2=dx*dx+dy*dy;let y=ay;
  while y<=by {
   let x=ax;let qy=y+0.5-y0;
@@ -60,18 +61,18 @@ fn pc_seg(s,x0,y0,x1,y1,hw,pr) {
  return 0;
 }
 # Fold the scratch layer into the sheet (darkness accumulates) and clear it.
-fn pc_commit(s,gain) {
- let w=s[3];let d=s[0];let cov=s[2];let y=s[6];
- while y<=s[8] {
-  let x=s[5];
-  while x<=s[7] {
+fn pc_commit(s: Sheet,gain) {
+ let w=s.w;let d=s.dark;let cov=s.scratch;let y=s.y0;
+ while y<=s.y1 {
+  let x=s.x0;
+  while x<=s.x1 {
    let p=y*w+x;let a=cov[p];
    if a>0 {d[p]=d[p]+(1-d[p])*a*gain;cov[p]=0;}
    x=x+1;
   }
   y=y+1;
  }
- s[5]=s[3];s[6]=s[4];s[7]=0;s[8]=0;return 0;
+ s.x0=s.w;s.y0=s.h;s.x1=0;s.y1=0;return 0;
 }
 
 # A hand-drawn line: resampled every ~9 px, each point nudged sideways by

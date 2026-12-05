@@ -1,0 +1,5 @@
+# error: assign_list_to_num.nex:4: cannot assign a value of type list[any] to out: num
+fn main() {
+ let out = 0;
+ out = list();
+}

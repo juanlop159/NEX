@@ -1,0 +1,6 @@
+# error: pure_output.nex:3: a pure function cannot call print (input or output)
+pure fn shout(n: num) -> num {
+ print(n);
+ return n;
+}
+fn main() { shout(1); }

@@ -1,0 +1,3 @@
+# error: duplicate_field.nex:2: duplicate field x
+struct Vec { x: num, x: num }
+fn main() { }

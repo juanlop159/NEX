@@ -1,0 +1,5 @@
+# error: new_named_missing.nex:4: Vec: field x is missing
+struct Vec { x: num, y: num }
+fn main() {
+ let v = Vec(y: 1);
+}

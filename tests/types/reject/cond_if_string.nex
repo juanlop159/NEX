@@ -1,0 +1,4 @@
+# error: cond_if_string.nex:3: a condition must be num (0 or 1), found str
+fn main() {
+ if "yes" { print(1); }
+}

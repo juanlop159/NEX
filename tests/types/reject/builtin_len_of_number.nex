@@ -1,0 +1,4 @@
+# error: builtin_len_of_number.nex:3: argument 1 of len: expected a string, array or list, found num
+fn main() {
+ print(len(5));
+}

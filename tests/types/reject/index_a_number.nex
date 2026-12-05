@@ -1,0 +1,5 @@
+# error: index_a_number.nex:4: cannot index a value of type num
+fn main() {
+ let n = 5;
+ print(n[0]);
+}

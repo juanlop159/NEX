@@ -1,0 +1,6 @@
+# error: field_unknown.nex:5: Vec has no field z
+struct Vec { x: num, y: num }
+fn main() {
+ let v = Vec(1, 2);
+ print(v.z);
+}

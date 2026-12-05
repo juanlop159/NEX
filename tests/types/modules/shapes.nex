@@ -1,0 +1,5 @@
+# Declarations used by tests/types/accept/09_modules.nex before and after its
+# own declarations: order never matters.
+struct Rect { origin: Point, w: num, h: num }
+pure fn area(r: Rect) -> num { return r.w * r.h; }
+pure fn corner(r: Rect) -> Point { return moved(r.origin, r.w, r.h); }

@@ -1,0 +1,4 @@
+# error: call_unknown.nex:3: unknown function: nothing
+fn main() {
+ print(nothing(1));
+}

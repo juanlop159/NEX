@@ -1,0 +1,7 @@
+# error: pure_alias.nex:4: a pure function may only change values it built: argument 1 of push is not a local built here
+pure fn sneak(xs: list[num]) -> num {
+ let alias = xs;
+ push(alias, 1);
+ return 0;
+}
+fn main() { }

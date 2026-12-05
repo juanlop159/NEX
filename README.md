@@ -39,7 +39,7 @@ Run it:
 nex run hello.nex
 ```
 
-## Read the language in three examples
+## Read the language in four examples
 
 ### Exact integer arithmetic
 
@@ -74,6 +74,26 @@ fn main() {
 ```
 
 Output: `3628800`. These examples run on the current hosted NEX runtime.
+
+### Types that catch mistakes before the program runs
+
+Annotations are optional. Where they are present, the compiler checks structs, generic functions and `pure` contracts, and reports the file and line of a mistake instead of stopping halfway through a run.
+
+<!-- nex-example stdout=11 -->
+```nex
+struct Vec { x: num, y: num }
+
+pure fn dot(a: Vec, b: Vec) -> num { return a.x*b.x + a.y*b.y; }
+pure fn first[T](xs: list[T]) -> T { return xs[0]; }
+
+fn main() {
+    let points: list[Vec] = list();
+    push(points, Vec(3, 4));
+    print(dot(first(points), Vec(x: 1, y: 2)));
+}
+```
+
+Output: `11`. Writing `first(points).z` instead is refused with `Vec has no field z`. See the [type system](docs/TYPES.md) and its conformance suite.
 
 ### A mathematical image
 
@@ -156,7 +176,7 @@ Each new release should have reproducible artwork created with NEX. Every techni
 
 NEX can already compile its own compiler to bytecode, a portable set of instructions. It can also generate ARM64 machine code for a restricted subset. Native arithmetic, control flow, function calls and recursion have been tested on Apple Silicon.
 
-There is still important work ahead: full native self-compilation, memory management, a complete static type system, GPU acceleration and signed automatic updates. The current compiler still relies on a Go-based bootstrap runtime. The main branch can already emit complete ARM64 executables, including local ad-hoc Mach-O signatures, without a static linker. The downloadable preview may lag behind the tested source. Run trusted programs only.
+There is still important work ahead: full native self-compilation, memory management, optional and sum types, typed native code, GPU acceleration and signed automatic updates. Static types for structs, generics and pure functions are checked today ([type system](docs/TYPES.md)). The current compiler still relies on a Go-based bootstrap runtime. The main branch can already emit complete ARM64 executables, including local ad-hoc Mach-O signatures, without a static linker. The downloadable preview may lag behind the tested source. Run trusted programs only.
 
 We publish tests and limitations rather than claiming that NEX is faster than every other language.
 

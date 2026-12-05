@@ -1,0 +1,5 @@
+# error: syntax_expected.nex:4: expected ;, found print
+fn main() {
+ let n = 1
+ print(n);
+}

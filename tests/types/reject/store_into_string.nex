@@ -1,0 +1,5 @@
+# error: store_into_string.nex:4: a string cannot be changed; build a new one with concat and slice
+fn main() {
+ let s = "abc";
+ s[0] = 65;
+}

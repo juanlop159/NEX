@@ -1,0 +1,5 @@
+# error: assign_other_type.nex:4: cannot assign a value of type str to n: num
+fn main() {
+ let n = 1;
+ n = "one";
+}

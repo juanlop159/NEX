@@ -1,0 +1,55 @@
+#> 30
+#> 3
+#> 12
+#> 6
+#> 8
+#> 4
+# A pure function does no input or output, calls only pure functions and
+# changes only values it built itself.
+struct Vec { x: num, y: num }
+struct Acc { sum: num, seen: list[num] }
+
+pure fn squares(n: num) -> list[num] {
+ let out: list[num] = list(); let i = 1;
+ while i <= n { push(out, i*i); i = i + 1; }
+ return out;
+}
+pure fn total(xs: list[num]) -> num {
+ let s = 0; let i = 0;
+ while i < len(xs) { s = s + xs[i]; i = i + 1; }
+ return s;
+}
+pure fn summary(xs: list[num]) -> Acc {
+ let acc = Acc(0, list());
+ acc.sum = total(xs);
+ acc.seen = list();
+ return acc;
+}
+pure fn scaled(v: Vec, k: num) -> Vec {
+ let out = Vec(v.x, v.y);
+ out.x = out.x * k; out.y = out.y * k;
+ return out;
+}
+pure fn ramp(n: num) -> array {
+ let a = array(n); let i = 0;
+ while i < n { a[i] = i * 2; i = i + 1; }
+ return a;
+}
+pure fn fact(n: num) -> num { if n <= 1 { return 1; } return n * fact(n - 1); }
+pure fn rebuilt(n: num) -> list[num] {
+ let out: list[num] = list();
+ push(out, 1);
+ out = list();
+ push(out, n); push(out, n); push(out, n); push(out, n);
+ return out;
+}
+fn main() {
+ print(total(squares(4)));
+ print(len(squares(3)));
+ print(scaled(Vec(3, 4), 3).y);
+ print(fact(3));
+ print(ramp(5)[4]);
+ print(len(rebuilt(2)));
+ let acc = summary(squares(2));
+ assert(acc.sum == 5);
+}

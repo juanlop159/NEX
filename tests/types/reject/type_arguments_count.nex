@@ -1,0 +1,4 @@
+# error: type_arguments_count.nex:3: Pair takes 2 type argument(s), found 1
+struct Pair[A, B] { first: A, second: B }
+fn first(p: Pair[num]) -> num { return p.first; }
+fn main() { }

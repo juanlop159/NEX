@@ -1,0 +1,4 @@
+# error: op_not_string.nex:3: a condition must be num (0 or 1), found str
+fn main() {
+ print(!"a");
+}

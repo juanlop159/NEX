@@ -1,5 +1,8 @@
 # Feature sweep for the VM differential: every line must match the Go host.
 fn show(x) { print(x); return 0; }
+# Values of different kinds compare unequal; the comparison is made on untyped
+# parameters because comparing a num with a str literal is a type error.
+fn same(a, b) { return a == b; }
 fn depth(n) { if n == 0 { return 0; } return 1 + depth(n - 1); }
 fn main() {
   show(0.1); show(-0.0); show(1e21); show(1e20); show(123456789); show(1234567); show(0.000001); show(0.0000001);
@@ -14,7 +17,7 @@ fn main() {
   show(len(s)); show(s[5]); show(slice(s, 0, 3)); show(concat(s, "!"));
   show(unquote("`raw\\n`")); show(parse_number("6.02e23")); show(parse_number("-0.5")); show(parse_number("1e-320"));
   let l = list(); push(l, 1); push(l, "two"); push(l, list()); push(l[2], 3);
-  show(len(l)); show(l[1]); show(l[2][0]); show(l == l); show(l[2] == list()); show("a" == "a"); show("a" != "b"); show(1 == "1");
+  show(len(l)); show(l[1]); show(l[2][0]); show(l == l); show(l[2] == list()); show("a" == "a"); show("a" != "b"); show(same(1, "1"));
   show(pop(l[2])); show(len(l[2])); put(l, 0, 9); show(l[0]);
   let a = array(4); a[0] = 1.5; a[3] = -2; show(a); show(len(a)); show(a[3]);
   show(arity("push")); show(arity("nothing")); show(primitive("concat", l2("x", "y")));

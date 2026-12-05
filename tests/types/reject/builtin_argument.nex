@@ -1,0 +1,4 @@
+# error: builtin_argument.nex:3: argument 1 of sqrt: expected num, found str
+fn main() {
+ print(sqrt("four"));
+}

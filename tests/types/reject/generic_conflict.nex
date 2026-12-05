@@ -1,0 +1,5 @@
+# error: generic_conflict.nex:4: argument 2 of same: expected num, found str
+fn same[T](a: T, b: T) -> num { return a == b; }
+fn main() {
+ print(same(1, "one"));
+}

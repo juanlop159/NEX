@@ -1,0 +1,5 @@
+# error: return_missing_else.nex:2: function pick must return a value of type str on every path
+fn pick(n: num) -> str {
+ if n { return "a"; } else { print(n); }
+}
+fn main() { print(pick(1)); }

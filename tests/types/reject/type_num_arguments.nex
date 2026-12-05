@@ -1,0 +1,3 @@
+# error: type_num_arguments.nex:2: num takes no type arguments
+fn f(n: num[str]) -> num { return n; }
+fn main() { }

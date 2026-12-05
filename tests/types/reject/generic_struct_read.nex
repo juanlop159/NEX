@@ -1,0 +1,6 @@
+# error: generic_struct_read.nex:5: operator + needs num or i64, found str
+struct Box[T] { item: T }
+fn main() {
+ let b: Box[str] = Box("x");
+ print(b.item + 1);
+}

@@ -1,0 +1,28 @@
+#> 5
+#> 9
+#> 8
+#> 2
+#> 1
+# Assignment through any chain of indexes and fields.
+struct Cell { value: num, tags: list[str] }
+struct Board { rows: list[list[Cell]], name: str }
+fn main() {
+ let b = Board(list(), "b");
+ let row: list[Cell] = list();
+ push(row, Cell(1, list())); push(row, Cell(2, list()));
+ push(b.rows, row);
+ b.rows[0][1].value = 5;
+ print(row[1].value);
+ let grid = list();
+ push(grid, list()); push(grid[0], 0); push(grid[0], 0);
+ grid[0][1] = 9;
+ print(grid[0][1]);
+ let m: list[list[num]] = list();
+ push(m, list()); push(m[0], 7);
+ m[0][0] = m[0][0] + 1;
+ print(m[0][0]);
+ push(b.rows[0][0].tags, "x"); push(b.rows[0][0].tags, "y");
+ print(len(row[0].tags));
+ b.name = "renamed";
+ print(len(b.rows));
+}

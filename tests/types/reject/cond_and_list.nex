@@ -1,0 +1,5 @@
+# error: cond_and_list.nex:4: a condition must be num (0 or 1), found list[any]
+fn main() {
+ let xs = list();
+ if xs && 1 { print(1); }
+}

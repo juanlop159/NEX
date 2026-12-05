@@ -1,0 +1,5 @@
+# error: call_argument_type.nex:4: argument 1 of half: expected num, found str
+fn half(n: num) -> num { return n / 2; }
+fn main() {
+ print(half("ten"));
+}

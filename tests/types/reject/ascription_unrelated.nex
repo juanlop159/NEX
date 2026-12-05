@@ -1,0 +1,5 @@
+# error: ascription_unrelated.nex:4: a value of type num cannot be treated as str
+fn main() {
+ let n = 1;
+ print((n: str));
+}

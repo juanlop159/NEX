@@ -1,0 +1,4 @@
+# error: unknown_variable.nex:3: unknown variable missing
+fn main() {
+ print(missing);
+}

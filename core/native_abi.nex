@@ -39,7 +39,7 @@ fn abi_function(p,fs) {
 fn abi_file(path,fs,seen) {
  path=absolute(path);let j=0;
  while j<len(seen) {if seen[j]==path {return 0;}j=j+1;}push(seen,path);
- let p=quad(lex_nex(read(path)),0,list(),list());push(p,0);
+ let p=parser_untyped(lex_nex(read(path)),base_name(path));
  while !symbol(p,"<EOF>") {
   if accept(p,"use") {
    let t=take(p);if t[0]!=3 {error("expected import path");}

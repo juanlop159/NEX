@@ -1,0 +1,7 @@
+# error: pure_field_parameter.nex:4: a pure function may only change values it built: v is not a local built here
+struct Vec { x: num, y: num }
+pure fn reset(v: Vec) -> Vec {
+ v.x = 0;
+ return v;
+}
+fn main() { }
