@@ -54,3 +54,15 @@ fn native_compile_unit_large(src:bytes,n:i64,out:bytes):i64 {
  let ir=byte_buffer_large(i64(1024));let size=native_parse_unit(src,n,ir);
  if size<i64(0) {return size;}return ne_compile_ir_large(ir,size,out);
 }
+
+# diag = [stage, near-byte, line]. Caller supplies three initialized i64s.
+# 1: parse; 2: lowering/image. Only parse errors have a source location.
+fn native_compile_unit_diagnostic(src:bytes,n:i64,out:bytes,diag:list):i64 {
+ diag[i64(0)]=i64(1);diag[i64(1)]=i64(0);diag[i64(2)]=i64(1);
+ if n<i64(0) || n>i64(len(src)) {return i64(-2);}
+ let ir=byte_buffer_large(i64(1024));let p=list();
+ let size=native_parse_unit_state(src,n,ir,p);
+ if size<i64(0) {diag[i64(1)]=p[i64(2)];diag[i64(2)]=p[i64(1)];return size;}
+ diag[i64(0)]=i64(2);diag[i64(1)]=i64(-1);diag[i64(2)]=i64(-1);
+ return ne_compile_ir_large(ir,size,out);
+}
