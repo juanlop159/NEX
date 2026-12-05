@@ -1,0 +1,40 @@
+# Allocation churn: many collections must not change any observable value.
+fn build(n) {
+  let l = list();
+  let i = 0;
+  while i < n { push(l, concat("item-", text(i))); i = i + 1; }
+  return l;
+}
+fn checksum(l) {
+  let total = 0;
+  let i = 0;
+  while i < len(l) {
+    let s = l[i];
+    let j = 0;
+    while j < len(s) { total = (total * 31 + s[j]) % 1000003; j = j + 1; }
+    i = i + 1;
+  }
+  return total;
+}
+fn main() {
+  let keep = build(20000);
+  let round = 0;
+  let acc = 0;
+  while round < 60 {
+    let junk = build(20000);
+    acc = (acc + checksum(junk)) % 1000003;
+    let big = array(200000);
+    big[round] = round;
+    acc = acc + big[round];
+    round = round + 1;
+  }
+  print(acc);
+  print(checksum(keep));
+  print(len(keep));
+  let nested = list();
+  let d = 0;
+  while d < 200 { let inner = list(); push(inner, nested); push(inner, i64(d)); nested = inner; d = d + 1; }
+  let depth = 0;
+  while len(nested) > 0 { depth = depth + 1; nested = nested[0]; }
+  print(depth);
+}

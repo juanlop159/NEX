@@ -1,0 +1,41 @@
+# fmt <file>: format each 8-byte binary64 in file; parse <file>: parse each line.
+use "../core.nex";
+use "../numfmt.nex";
+use "../../rt_native.nex";
+fn main() {
+  let m = mem_new();
+  sys_arg(m, 1, A_TMP() + 4096, 64);
+  sys_arg(m, 2, A_TMP() + 4200, 1024);
+  let n = fs_read(m, A_TMP() + 4200, A_FILE(), FILE_MAX());
+  if n < 0 { return 1; }
+  let line = 2000000;
+  if ld8(m, A_TMP() + 4096) == 102 {
+    let i = 0;
+    while i < n {
+      let k = fmt_float(m, line, ld64(m, A_FILE() + i));
+      st8(m, k, 10);
+      out_bytes(m, line, k + 1 - line);
+      i = i + 8;
+    }
+  } else {
+    let start = 0;
+    let j = 0;
+    while j < n {
+      if ld8(m, A_FILE() + j) == 10 {
+        let bits = parse_decimal(m, A_FILE() + start, j - start);
+        let k2 = put_dec(m, line, g(m, 32));
+        st8(m, k2, 32);
+        k2 = put_dec(m, k2 + 1, bits);
+        st8(m, k2, 10);
+        out_bytes(m, line, k2 + 1 - line);
+        start = j + 1;
+      }
+      j = j + 1;
+    }
+  }
+  out_flush(m);
+  return 0;
+}
+fn pace_quiet(a, b, c, d, e, f, h) { return 0; }
+fn pace_mode(a, b, c, d, e, f, h, i) { return 0; }
+fn pace_limit(a, b, c, d, e, f, h) { return 0; }

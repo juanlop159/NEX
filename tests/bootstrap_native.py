@@ -31,7 +31,7 @@ HOST_TARGET = "macos" if MAC else "linux"
 NEX = os.environ.get("NEX") or str(ROOT / "bin" / ("nex-darwin-arm64" if MAC else ("nex-linux-arm64" if ARM else "nex-linux-amd64")))
 EXEC = os.environ.get("NEX_EXEC", "" if ARM else "qemu-aarch64").split()
 SOURCES = [BOOT / "main.nex"]
-MEM = 16000000
+MEM = 268435456
 TRAP = (-signal.SIGTRAP, 128 + signal.SIGTRAP)
 
 
@@ -295,6 +295,68 @@ def check_float_fuzz(nexc, work, count=600, seed=7):
     print(f"PASS {count} IEEE-754 binary64 operations bit-identical to a Python oracle")
 
 
+# ------------------------------------------------------------------ wide and fused operations
+def check_wide(nexc, work, count=400, seed=23):
+    from fractions import Fraction
+    rng = random.Random(seed)
+    M = 1 << 64
+
+    def signed(v):
+        v %= M
+        return v - M if v >= 1 << 63 else v
+
+    def lit(v):
+        return str(v) if v >= 0 else f"(0 - {-v - 1} - 1)"
+
+    lines, want = [], []
+    for i in range(count):
+        a, b = signed(rng.getrandbits(64)), signed(rng.getrandbits(64))
+        op = rng.choice(["wadd", "wsub", "wmul", "umulh", "ult", "clz", "f_fma"])
+        if op == "clz":
+            a = signed(rng.getrandbits(rng.randrange(0, 65)))
+            lines.append(f'  check(m, "w{i}", clz({lit(a)}), 0);')
+            want.append(64 - (a % M).bit_length())
+        elif op == "f_fma":
+            x, y, z = (rng.uniform(-1e3, 1e3) * 10.0 ** rng.randrange(-200, 200) for _ in range(3))
+            if rng.random() < 0.3:
+                z = -x * y  # cancellation exposes the single rounding
+            if not all(map(math.isfinite, (x, y, z))):
+                continue
+            exact = Fraction(x) * Fraction(y) + Fraction(z)
+            try:
+                r = float(exact)
+            except OverflowError:
+                continue
+            if r == 0 or abs(r) < 2.3e-308:
+                continue  # signed zero and subnormal ties are covered by the Go-identical math suite
+            lines.append(f'  check(m, "w{i}", f_fma({lit(bits(x))}, {lit(bits(y))}, {lit(bits(z))}), 0);')
+            want.append(bits(r))
+        else:
+            ua, ub = a % M, b % M
+            value = {"wadd": signed(ua + ub), "wsub": signed(ua - ub), "wmul": signed(ua * ub), "umulh": signed((ua * ub) >> 64), "ult": int(ua < ub)}[op]
+            lines.append(f'  check(m, "w{i}", {op}({lit(a)}, {lit(b)}), 0);')
+            want.append(value)
+    prog = work / "wide.nex"
+    prog.write_text("fn main() {\n  let m = mem_new();\n  st64(m, 15990000, 0);\n" + "\n".join(lines) + "\n  return 0;\n}\n")
+    exe = work / "wide"
+    r = compile_program(nexc, HOST_TARGET, exe, [BOOT / "tests" / "conformance.nex", BOOT / "rt_native.nex", prog])
+    assert r.returncode == 0, r.stderr
+    got = run_native(exe).stdout.decode().splitlines()
+    assert len(got) == len(want), (len(got), len(want))
+    for src, line, value in zip(lines, got, want):
+        assert int(line.split(" = ")[1].split()[0]) == value, (src, line, value)
+    # Clock and working directory: monotonic ticks, a real absolute path.
+    probe = work / "probe.nex"
+    probe.write_text("fn main() {\n  let m = mem_new();\n  let a = sys_ticks(m);\n  let b = sys_ticks(m);\n"
+                     "  if b < a || sys_tick_hz(m) < 1000 { return 1; }\n  if sys_cwd(m, 1000, 2000) < 0 { return 2; }\n"
+                     "  let n = 0;\n  while ld8(m, 1000 + n) != 0 { n = n + 1; }\n  sys_write(m, 1, 1000, n);\n  return 0;\n}\n")
+    exe = work / "probe"
+    assert compile_program(nexc, HOST_TARGET, exe, [probe]).returncode == 0
+    r = run_native(exe, cwd=os.path.realpath(work))
+    assert r.returncode == 0 and r.stdout.decode() == os.path.realpath(work), (r.returncode, r.stdout)
+    print(f"PASS {len(want)} wrapping, unsigned and fused multiply-add results match exact Python arithmetic; clock and cwd intrinsics work")
+
+
 # ------------------------------------------------------------------ heap
 HEAP_FAULTS = [
     # stale: an unrooted reference survives a moving collection
@@ -538,6 +600,7 @@ def main():
         check_conformance(nexc, work)
         check_fuzz(nexc, work)
         check_float_fuzz(nexc, work)
+        check_wide(nexc, work)
         check_heap(nexc, work)
         check_heap_fuzz(nexc, work)
         check_traps(nexc, work)

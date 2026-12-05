@@ -1,0 +1,140 @@
+# nexvm — the NEX virtual machine, compiled natively by nexc0.
+#   nexvm exec PROGRAM.nxb [args]        run NEXBC1 bytecode
+#   nexvm run CORE.json FILE.nex [args]   compile FILE with the NEX compiler
+#                                         (CORE.json = cmd/nex/core.json)
+#                                         inside nexvm, then run it
+# No Go host participates in either command.
+use "core.nex";
+use "numfmt.nex";
+use "loader.nex";
+use "interp.nex";
+use "builtins.nex";
+use "mathlib.nex";
+use "../heap.nex";
+use "../rt_native.nex";
+
+fn read_into_file(m, argi) {
+  if sys_arg(m, argi, A_TMP() + 2048, 4096) < 0 { vm_fail(m, "path too long"); return 0 - 1; }
+  let n = fs_read(m, A_TMP() + 2048, A_FILE(), FILE_MAX() - 1);
+  if n < 0 {
+    let k = err_begin(m);
+    if k < 0 { return 0 - 1; }
+    k = put_lit(m, k, "open ");
+    let i = 0;
+    while ld8(m, A_TMP() + 2048 + i) != 0 { st8(m, k, ld8(m, A_TMP() + 2048 + i)); k = k + 1; i = i + 1; }
+    k = put_lit(m, k, ": no such file or directory");
+    err_end(m, k);
+    return 0 - 1;
+  }
+  return n;
+}
+
+fn find_named(m, s) {
+  let i = 0;
+  while i < g(m, 2) {
+    let r = fn_rec(i);
+    if span_eq(m, A_NAME() + ld64(m, r), ld64(m, r + 8), s) { return i; }
+    i = i + 1;
+  }
+  return 0 - 1;
+}
+
+fn run_main(m) {
+  let f = find_named(m, "main");
+  if f < 0 { vm_fail(m, "invalid program: fn main() required"); return 0; }
+  gs(m, 6, 0);
+  gs(m, 7, 1);
+  exec(m, f, 0);
+  return 0;
+}
+
+# Rebuild the program tables from the compiler's list form:
+# [[name, params, slots, [[op, a, n, s]...]]...]
+fn unpack(m, prog) {
+  if kind(prog) != 3 { vm_fail(m, "expected list"); return 0; }
+  prog_reset(m);
+  let n = list_len(m, prog);
+  let i = 0;
+  while i < n && !failed(m) {
+    let fv = list_at(m, prog, i);
+    if kind(fv) != 3 || list_len(m, fv) < 4 { vm_fail(m, "expected list"); return 0; }
+    let name = list_at(m, fv, 0);
+    if !need_str(m, name) { return 0; }
+    let params = to_int(m, list_at(m, fv, 1));
+    let slots = to_int(m, list_at(m, fv, 2));
+    let code = list_at(m, fv, 3);
+    if failed(m) || !need_list(m, code) { return 0; }
+    let nn = slen_of(m, name);
+    if nn > 4000 { vm_fail(m, "program too large"); return 0; }
+    let j = 0;
+    while j < nn { st8(m, A_TMP() + 2048 + j, sbyte_of(m, name, j)); j = j + 1; }
+    let f = fn_define(m, A_TMP() + 2048, nn, params, slots);
+    if f < 0 { return 0; }
+    let c = 0;
+    while c < list_len(m, code) && !failed(m) {
+      let iv = list_at(m, code, c);
+      if kind(iv) != 3 || list_len(m, iv) < 4 { vm_fail(m, "expected list"); return 0; }
+      let op = to_int(m, list_at(m, iv, 0));
+      let x = to_int(m, list_at(m, iv, 1));
+      let nb = need_num(m, list_at(m, iv, 2));
+      let sv = list_at(m, iv, 3);
+      if failed(m) || !need_str(m, sv) { return 0; }
+      ins_add(m, f, op, x, nb, static_string(m, sdata(m, sv), slen_of(m, sv)));
+      c = c + 1;
+    }
+    i = i + 1;
+  }
+  if !failed(m) { prog_check(m); }
+  return 0;
+}
+
+fn vm_main(m) {
+  heap_setup(m);
+  gs(m, 21, sys_ticks(m));
+  cwd_setup(m);
+  let argc = sys_argc(m);
+  gs(m, 16, argc);
+  if argc < 3 { vm_fail(m, "usage: nexvm exec PROGRAM.nxb [args] | nexvm run CORE.json FILE.nex [args]"); return 0; }
+  sys_arg(m, 1, A_TMP(), 64);
+  if span_eq(m, A_TMP(), 4, "exec") && ld8(m, A_TMP() + 4) == 0 {
+    let n = read_into_file(m, 2);
+    if n < 0 { return 0; }
+    gs(m, 15, 3);
+    load_json(m, n);
+    if !failed(m) { run_main(m); }
+    return 0;
+  }
+  if span_eq(m, A_TMP(), 3, "run") && ld8(m, A_TMP() + 3) == 0 && argc >= 4 {
+    let n2 = read_into_file(m, 2);
+    if n2 < 0 { return 0; }
+    load_json(m, n2);
+    if failed(m) { return 0; }
+    let compiler = find_named(m, "compile_nex");
+    if compiler < 0 { vm_fail(m, "core: compile_nex missing"); return 0; }
+    let pn = sys_arg(m, 3, A_TMP() + 2048, 4096);
+    gs(m, 6, 0);
+    push(m, new_string(m, A_TMP() + 2048, pn));
+    gs(m, 7, 1);
+    exec(m, compiler, 0);
+    if failed(m) { return 0; }
+    gs(m, 15, 4);
+    unpack(m, sget(m, 0));
+    if !failed(m) { run_main(m); }
+    return 0;
+  }
+  vm_fail(m, "usage: nexvm exec PROGRAM.nxb [args] | nexvm run CORE.json FILE.nex [args]");
+  return 0;
+}
+
+fn main() {
+  let m = mem_new();
+  vm_main(m);
+  out_flush(m);
+  if failed(m) {
+    let k = A_ERR() + g(m, 18);
+    st8(m, k, 10);
+    out(m, 2, A_ERR(), g(m, 18) + 1);
+    return 1;
+  }
+  return 0;
+}

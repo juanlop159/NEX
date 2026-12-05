@@ -1,0 +1,28 @@
+# Feature sweep for the VM differential: every line must match the Go host.
+fn show(x) { print(x); return 0; }
+fn depth(n) { if n == 0 { return 0; } return 1 + depth(n - 1); }
+fn main() {
+  show(0.1); show(-0.0); show(1e21); show(1e20); show(123456789); show(1234567); show(0.000001); show(0.0000001);
+  show(1/0); show(-1/0); show(0/0); show(5e-324); show(1.7976931348623157e308); show(2.5e-5); show(100); show(1e6);
+  show(text(3)); show(text(0.1 + 0.2)); show(text(i64("-9223372036854775808")));
+  show(i64(7) * i64(6)); show(i64(-7) / i64(2)); show(i64(-7) % i64(2)); show(-i64(5)); show(i64(3) < i64(4));
+  show(f64(i64("9007199254740992"))); show(is_i64(i64(1))); show(is_number(1)); show(is_number("a"));
+  show(7 % 3); show(-7 % 3); show(7.5 % 2); show(1e300 % 7); show(5 % -3);
+  show(floor(-2.5)); show(abs(-3)); show(sqrt(2)); show(min(3, 4)); show(max(-0, 0)); show(min(0/0, 1));
+  show(sin(1)); show(cos(1)); show(exp(1)); show(log(10)); show(exp(-745.2)); show(log(0));
+  let s = unquote("\"a\\tb\\x41\\u00e9\\n\"");
+  show(len(s)); show(s[5]); show(slice(s, 0, 3)); show(concat(s, "!"));
+  show(unquote("`raw\\n`")); show(parse_number("6.02e23")); show(parse_number("-0.5")); show(parse_number("1e-320"));
+  let l = list(); push(l, 1); push(l, "two"); push(l, list()); push(l[2], 3);
+  show(len(l)); show(l[1]); show(l[2][0]); show(l == l); show(l[2] == list()); show("a" == "a"); show("a" != "b"); show(1 == "1");
+  show(pop(l[2])); show(len(l[2])); put(l, 0, 9); show(l[0]);
+  let a = array(4); a[0] = 1.5; a[3] = -2; show(a); show(len(a)); show(a[3]);
+  show(arity("push")); show(arity("nothing")); show(primitive("concat", l2("x", "y")));
+  show(is_absolute("/a")); show(is_absolute("a")); show(resolve("dir/file.nex", "../lib/x.nex")); show(absolute("a/./b/../c"));
+  show(depth(500));
+  let i = 0; let acc = 0;
+  while i < 100000 { acc = acc + i * i % 7; i = i + 1; }
+  show(acc);
+  show(!0); show(!3); show(1 && 0); show(0 || 2); show(3 > 2 && 2 > 1);
+}
+fn l2(a, b) { let x = list(); push(x, a); push(x, b); return x; }

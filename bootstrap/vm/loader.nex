@@ -1,0 +1,431 @@
+# Program tables for nexvm: loading NEXBC1 bytecode (JSON), unpacking the
+# list form produced by the NEX compiler, call resolution and verification
+# (the same checks as the Go host's check() and verifyStack()).
+#
+# Function record (64 bytes): name offset, name length, params, slots,
+#   first instruction, instruction count, maximum operand height.
+# Instruction (32 bytes): op, A, N (binary64 bits), S (string constant, or
+#   after resolution of a Call: function index >= 0 / -builtin id).
+
+fn fn_rec(f) { return A_FUN() + f * 64; }
+fn ins_at(i) { return A_CODE() + i * 32; }
+
+# ---------------------------------------------------------------- builtins
+fn builtin_id(m, a, n) {
+  if n < 3 || n > 12 { return 0; }
+  if span_eq(m, a, n, "array") { return 1; }
+  if span_eq(m, a, n, "len") { return 2; }
+  if span_eq(m, a, n, "sqrt") { return 3; }
+  if span_eq(m, a, n, "sin") { return 4; }
+  if span_eq(m, a, n, "cos") { return 5; }
+  if span_eq(m, a, n, "exp") { return 6; }
+  if span_eq(m, a, n, "log") { return 7; }
+  if span_eq(m, a, n, "abs") { return 8; }
+  if span_eq(m, a, n, "floor") { return 9; }
+  if span_eq(m, a, n, "min") { return 10; }
+  if span_eq(m, a, n, "max") { return 11; }
+  if span_eq(m, a, n, "print") { return 12; }
+  if span_eq(m, a, n, "ppm") { return 13; }
+  if span_eq(m, a, n, "png") { return 14; }
+  if span_eq(m, a, n, "assert") { return 15; }
+  if span_eq(m, a, n, "seconds") { return 16; }
+  if span_eq(m, a, n, "arg") { return 17; }
+  if span_eq(m, a, n, "list") { return 18; }
+  if span_eq(m, a, n, "push") { return 19; }
+  if span_eq(m, a, n, "pop") { return 20; }
+  if span_eq(m, a, n, "put") { return 21; }
+  if span_eq(m, a, n, "slice") { return 22; }
+  if span_eq(m, a, n, "concat") { return 23; }
+  if span_eq(m, a, n, "text") { return 24; }
+  if span_eq(m, a, n, "parse_number") { return 25; }
+  if span_eq(m, a, n, "unquote") { return 26; }
+  if span_eq(m, a, n, "read") { return 27; }
+  if span_eq(m, a, n, "resolve") { return 28; }
+  if span_eq(m, a, n, "absolute") { return 29; }
+  if span_eq(m, a, n, "is_absolute") { return 30; }
+  if span_eq(m, a, n, "error") { return 31; }
+  if span_eq(m, a, n, "arity") { return 32; }
+  if span_eq(m, a, n, "primitive") { return 33; }
+  if span_eq(m, a, n, "wav") { return 34; }
+  if span_eq(m, a, n, "write_text") { return 35; }
+  if span_eq(m, a, n, "is_number") { return 36; }
+  if span_eq(m, a, n, "i64") { return 37; }
+  if span_eq(m, a, n, "f64") { return 38; }
+  if span_eq(m, a, n, "is_i64") { return 39; }
+  return 0;
+}
+fn builtin_arity(id) {
+  if id == 16 || id == 18 { return 0; }
+  if id == 10 || id == 11 || id == 19 || id == 28 || id == 33 || id == 35 { return 2; }
+  if id == 21 || id == 22 || id == 34 { return 3; }
+  if id == 13 || id == 14 { return 4; }
+  if id == 23 { return 2; }
+  return 1;
+}
+fn span_eq(m, a, n, s) {
+  if n != slen(s) { return 0; }
+  let i = 0;
+  while i < n {
+    if ld8(m, a + i) != sbyte(s, i) { return 0; }
+    i = i + 1;
+  }
+  return 1;
+}
+
+# ---------------------------------------------------------------- functions
+fn name_hash(m, a, n) {
+  let h = 5381;
+  let i = 0;
+  while i < n { h = band(h * 33 + ld8(m, a + i), 16777215); i = i + 1; }
+  return h % 16384;
+}
+fn prog_reset(m) {
+  gs(m, 2, 0);
+  gs(m, 3, 0);
+  gs(m, 5, 0);
+  let i = 0;
+  while i < 16384 { st64(m, A_FHASH() + i * 8, 0); i = i + 1; }
+  return 0;
+}
+fn fn_lookup(m, a, n) {
+  let h = name_hash(m, a, n);
+  let going = 1;
+  while going {
+    let e = ld64(m, A_FHASH() + h * 8);
+    if e == 0 { return 0 - 1; }
+    let r = fn_rec(e - 1);
+    if ld64(m, r + 8) == n {
+      let i = 0;
+      let same = 1;
+      while same && i < n { if ld8(m, A_NAME() + ld64(m, r) + i) != ld8(m, a + i) { same = 0; } i = i + 1; }
+      if same { return e - 1; }
+    }
+    h = (h + 1) % 16384;
+  }
+  return 0 - 1;
+}
+# Define a function named by n bytes at a. Returns its index or -1.
+fn fn_define(m, a, n, params, slots) {
+  if fn_lookup(m, a, n) >= 0 { vm_fail(m, "duplicate function"); return 0 - 1; }
+  let f = g(m, 2);
+  if f >= FUN_MAX() || g(m, 5) + n > NAME_MAX() { vm_fail(m, "program too large"); return 0 - 1; }
+  let r = fn_rec(f);
+  st64(m, r, g(m, 5));
+  st64(m, r + 8, n);
+  let i = 0;
+  while i < n { st8(m, A_NAME() + g(m, 5) + i, ld8(m, a + i)); i = i + 1; }
+  gs(m, 5, g(m, 5) + n);
+  st64(m, r + 16, params);
+  st64(m, r + 24, slots);
+  st64(m, r + 32, g(m, 3));
+  st64(m, r + 40, 0);
+  gs(m, 2, f + 1);
+  let h = name_hash(m, a, n);
+  while ld64(m, A_FHASH() + h * 8) != 0 { h = (h + 1) % 16384; }
+  st64(m, A_FHASH() + h * 8, f + 1);
+  return f;
+}
+fn ins_add(m, f, op, x, nbits, sval) {
+  let i = g(m, 3);
+  if i >= CODE_MAX() { vm_fail(m, "program too large"); return 0; }
+  let p = ins_at(i);
+  st64(m, p, op); st64(m, p + 8, x); st64(m, p + 16, nbits); st64(m, p + 24, sval);
+  gs(m, 3, i + 1);
+  st64(m, fn_rec(f) + 40, ld64(m, fn_rec(f) + 40) + 1);
+  return 0;
+}
+
+# ---------------------------------------------------------------- verification
+# Resolve calls and check every function like the Go host: opcode range,
+# local slots, jump targets, arities, reserved names, main(), and a
+# consistent operand height on every path (no underflow, no fallthrough).
+fn prog_check(m) {
+  let main_found = 0;
+  let f = 0;
+  while f < g(m, 2) && !failed(m) {
+    let r = fn_rec(f);
+    let na = A_NAME() + ld64(m, r);
+    let nn = ld64(m, r + 8);
+    if builtin_id(m, na, nn) > 0 { vm_fail(m, "reserved function"); return 0; }
+    let params = ld64(m, r + 16);
+    let slots = ld64(m, r + 24);
+    if params < 0 || slots < params || slots > 100000 { vm_fail(m, "bad slots"); return 0; }
+    if span_eq(m, na, nn, "main") { if params != 0 { vm_fail(m, "invalid program: fn main() required"); return 0; } main_found = 1; }
+    let start = ld64(m, r + 32);
+    let count = ld64(m, r + 40);
+    if count == 0 { vm_fail(m, "empty bytecode"); return 0; }
+    let i = 0;
+    while i < count && !failed(m) {
+      let p = ins_at(start + i);
+      let op = ld64(m, p);
+      let x = ld64(m, p + 8);
+      if op < 0 || op > 25 { vm_fail(m, "invalid opcode"); return 0; }
+      if (op == 2 || op == 3) && (x < 0 || x >= slots) { vm_fail(m, "bad local slot"); return 0; }
+      if (op == 17 || op == 18 || op == 25) && (x < 0 || x >= count) { vm_fail(m, "bad jump"); return 0; }
+      if op == 19 {
+        let sv = ld64(m, p + 24);
+        let sa = sdata(m, sv);
+        let sn = slen_of(m, sv);
+        let b = builtin_id(m, sa, sn);
+        let want = 0;
+        if b > 0 { want = builtin_arity(b); st64(m, p + 24, 0 - b); }
+        else {
+          let target = fn_lookup(m, sa, sn);
+          if target < 0 { vm_fail(m, "unknown function"); return 0; }
+          want = ld64(m, fn_rec(target) + 16);
+          st64(m, p + 24, target);
+        }
+        if x != want { vm_fail(m, "wrong number of arguments"); return 0; }
+      }
+      i = i + 1;
+    }
+    verify_stack(m, f);
+    f = f + 1;
+  }
+  if !main_found && !failed(m) { vm_fail(m, "invalid program: fn main() required"); }
+  return 0;
+}
+
+# Height scratch: one word per instruction at A_FILE (free after loading).
+fn verify_stack(m, f) {
+  let r = fn_rec(f);
+  let start = ld64(m, r + 32);
+  let count = ld64(m, r + 40);
+  let hs = A_FILE();
+  let work = A_FILE() + count * 8;
+  let i = 0;
+  while i < count { st64(m, hs + i * 8, 0 - 1); i = i + 1; }
+  st64(m, hs, 0);
+  st64(m, work, 0);
+  let nwork = 1;
+  let peak = 0;
+  while nwork > 0 {
+    nwork = nwork - 1;
+    let pc = ld64(m, work + nwork * 8);
+    let p = ins_at(start + pc);
+    let op = ld64(m, p);
+    let h = ld64(m, hs + pc * 8);
+    let need = 0;
+    let delta = 0;
+    if op == 0 || op == 1 || op == 2 { delta = 1; }
+    if op == 3 || op == 21 || op == 18 || op == 25 { need = 1; delta = 0 - 1; }
+    if op == 24 { need = 1; delta = 1; }
+    if op == 9 || op == 10 { need = 1; }
+    if (op >= 4 && op <= 8) || (op >= 11 && op <= 16) || op == 22 { need = 2; delta = 0 - 1; }
+    if op == 23 { need = 3; delta = 0 - 3; }
+    if op == 19 { need = ld64(m, p + 8); delta = 1 - need; }
+    if op == 20 { need = 1; }
+    if h < need { vm_fail(m, "stack underflow in bytecode"); return 0; }
+    let nh = h + delta;
+    if nh > peak { peak = nh; }
+    if op != 20 {
+      if op == 17 { nwork = visit(m, hs, work, nwork, count, ld64(m, p + 8), nh); }
+      else {
+        if op == 18 || op == 25 { nwork = visit(m, hs, work, nwork, count, ld64(m, p + 8), nh); }
+        nwork = visit(m, hs, work, nwork, count, pc + 1, nh);
+      }
+    }
+    if nwork < 0 { return 0; }
+  }
+  st64(m, r + 48, peak);
+  return 0;
+}
+fn visit(m, hs, work, nwork, count, pc, h) {
+  if pc < 0 || pc >= count { vm_fail(m, "reachable fallthrough"); return 0 - 1; }
+  let old = ld64(m, hs + pc * 8);
+  if old >= 0 {
+    if old != h { vm_fail(m, "inconsistent stack height"); return 0 - 1; }
+    return nwork;
+  }
+  st64(m, hs + pc * 8, h);
+  st64(m, work + nwork * 8, pc);
+  return nwork + 1;
+}
+
+# ---------------------------------------------------------------- JSON
+# Cursor in global 40 over the file buffer [A_FILE, A_FILE + global 41).
+fn jc(m) { if g(m, 40) >= g(m, 41) { return 0; } return ld8(m, A_FILE() + g(m, 40)); }
+fn jskip(m) {
+  while g(m, 40) < g(m, 41) && (jc(m) == 32 || jc(m) == 10 || jc(m) == 9 || jc(m) == 13) { gs(m, 40, g(m, 40) + 1); }
+  return 0;
+}
+fn jwant(m, c) {
+  jskip(m);
+  if jc(m) != c { vm_fail(m, "invalid bytecode file"); return 0; }
+  gs(m, 40, g(m, 40) + 1);
+  return 1;
+}
+fn jpeek(m, c) { jskip(m); return jc(m) == c; }
+fn hexd(c) {
+  if c >= 48 && c <= 57 { return c - 48; }
+  if c >= 97 && c <= 102 { return c - 87; }
+  if c >= 65 && c <= 70 { return c - 55; }
+  return 0 - 1;
+}
+fn j4hex(m) {
+  let v = 0;
+  let i = 0;
+  while i < 4 {
+    let d = hexd(jc(m));
+    if d < 0 { vm_fail(m, "invalid bytecode file"); return 0; }
+    v = v * 16 + d;
+    gs(m, 40, g(m, 40) + 1);
+    i = i + 1;
+  }
+  return v;
+}
+fn utf8_put(m, k, cp) {
+  if cp < 128 { st8(m, k, cp); return k + 1; }
+  if cp < 2048 { st8(m, k, 192 + shr(cp, 6)); st8(m, k + 1, 128 + band(cp, 63)); return k + 2; }
+  if cp < 65536 {
+    st8(m, k, 224 + shr(cp, 12)); st8(m, k + 1, 128 + band(shr(cp, 6), 63)); st8(m, k + 2, 128 + band(cp, 63));
+    return k + 3;
+  }
+  st8(m, k, 240 + shr(cp, 18)); st8(m, k + 1, 128 + band(shr(cp, 12), 63));
+  st8(m, k + 2, 128 + band(shr(cp, 6), 63)); st8(m, k + 3, 128 + band(cp, 63));
+  return k + 4;
+}
+# Decode a JSON string into dst; returns its length.
+fn jstring(m, dst) {
+  if !jwant(m, 34) { return 0; }
+  let k = dst;
+  let going = 1;
+  while going && !failed(m) {
+    if g(m, 40) >= g(m, 41) { vm_fail(m, "invalid bytecode file"); return 0; }
+    let c = jc(m);
+    gs(m, 40, g(m, 40) + 1);
+    if c == 34 { going = 0; }
+    else {
+      if c != 92 { st8(m, k, c); k = k + 1; }
+      else {
+        let e = jc(m);
+        gs(m, 40, g(m, 40) + 1);
+        if e == 110 { st8(m, k, 10); k = k + 1; }
+        else { if e == 116 { st8(m, k, 9); k = k + 1; }
+        else { if e == 114 { st8(m, k, 13); k = k + 1; }
+        else { if e == 98 { st8(m, k, 8); k = k + 1; }
+        else { if e == 102 { st8(m, k, 12); k = k + 1; }
+        else { if e == 117 {
+          let cp = j4hex(m);
+          if cp >= 55296 && cp < 56320 && jc(m) == 92 {
+            gs(m, 40, g(m, 40) + 2);
+            let lo = j4hex(m);
+            cp = 65536 + (cp - 55296) * 1024 + (lo - 56320);
+          }
+          k = utf8_put(m, k, cp);
+        } else { st8(m, k, e); k = k + 1; } } } } } }
+      }
+    }
+  }
+  return k - dst;
+}
+# Number token: returns binary64 bits.
+fn jnumber(m) {
+  jskip(m);
+  let a = g(m, 40);
+  while g(m, 40) < g(m, 41) && (jc(m) == 45 || jc(m) == 43 || jc(m) == 46 || jc(m) == 101 || jc(m) == 69 || (jc(m) >= 48 && jc(m) <= 57)) {
+    gs(m, 40, g(m, 40) + 1);
+  }
+  let bits = parse_decimal(m, A_FILE() + a, g(m, 40) - a);
+  if g(m, 32) != 0 { vm_fail(m, "invalid bytecode file"); return 0; }
+  return bits;
+}
+fn jint(m) {
+  let bits = jnumber(m);
+  if failed(m) { return 0; }
+  if !f_eq(bits, bits) || !f_eq(f_int(f_trunc(f_floor(bits))), bits) { vm_fail(m, "invalid bytecode file"); return 0; }
+  return f_trunc(bits);
+}
+
+# Load NEXBC1 JSON already read into the file buffer (n bytes).
+fn load_json(m, n) {
+  gs(m, 40, 0);
+  gs(m, 41, n);
+  prog_reset(m);
+  jwant(m, 123);
+  let more = 1;
+  while more && !failed(m) {
+    let kn = jstring(m, A_TMP());
+    jwant(m, 58);
+    if span_eq(m, A_TMP(), kn, "Magic") {
+      let mn = jstring(m, A_TMP());
+      if !span_eq(m, A_TMP(), mn, "NEXBC1") { vm_fail(m, "invalid program: fn main() required"); return 0; }
+    } else {
+      if span_eq(m, A_TMP(), kn, "Functions") { load_functions(m); }
+      else { vm_fail(m, "invalid bytecode file"); return 0; }
+    }
+    if jpeek(m, 44) { jwant(m, 44); } else { more = 0; }
+  }
+  jwant(m, 125);
+  if !failed(m) { prog_check(m); }
+  return 0;
+}
+fn load_functions(m) {
+  jwant(m, 123);
+  if jpeek(m, 125) { jwant(m, 125); return 0; }
+  let more = 1;
+  while more && !failed(m) {
+    let nlen = jstring(m, A_TMP() + 2048);
+    jwant(m, 58);
+    load_function(m, A_TMP() + 2048, nlen);
+    if jpeek(m, 44) { jwant(m, 44); } else { more = 0; }
+  }
+  jwant(m, 125);
+  return 0;
+}
+# Fields in Go's order: Name, Params, Slots, Code.
+fn load_function(m, name, nlen) {
+  jwant(m, 123);
+  let params = 0;
+  let slots = 0;
+  let f = 0 - 1;
+  let more = 1;
+  while more && !failed(m) {
+    let kn = jstring(m, A_TMP());
+    jwant(m, 58);
+    if span_eq(m, A_TMP(), kn, "Name") {
+      let vn = jstring(m, A_TMP() + 1024);
+      if vn != nlen { vm_fail(m, "invalid function metadata"); return 0; }
+    } else { if span_eq(m, A_TMP(), kn, "Params") { params = jint(m); }
+    else { if span_eq(m, A_TMP(), kn, "Slots") { slots = jint(m); }
+    else { if span_eq(m, A_TMP(), kn, "Code") {
+      f = fn_define(m, name, nlen, params, slots);
+      if f < 0 { return 0; }
+      load_code(m, f);
+    } else { vm_fail(m, "invalid bytecode file"); return 0; } } } }
+    if jpeek(m, 44) { jwant(m, 44); } else { more = 0; }
+  }
+  jwant(m, 125);
+  if f < 0 && !failed(m) { vm_fail(m, "invalid bytecode file"); }
+  return 0;
+}
+fn load_code(m, f) {
+  jwant(m, 91);
+  if jpeek(m, 93) { jwant(m, 93); return 0; }
+  let more = 1;
+  while more && !failed(m) {
+    jwant(m, 123);
+    let op = 0;
+    let x = 0;
+    let nbits = 0;
+    let sval = 0;
+    let fields = 1;
+    while fields && !failed(m) {
+      let kn = jstring(m, A_TMP());
+      jwant(m, 58);
+      if span_eq(m, A_TMP(), kn, "Op") { op = jint(m); }
+      else { if span_eq(m, A_TMP(), kn, "A") { x = jint(m); }
+      else { if span_eq(m, A_TMP(), kn, "N") { nbits = jnumber(m); }
+      else { if span_eq(m, A_TMP(), kn, "S") {
+        let sn = jstring(m, A_TMP() + 4096);
+        sval = static_string(m, A_TMP() + 4096, sn);
+      } else { vm_fail(m, "invalid bytecode file"); return 0; } } } }
+      if jpeek(m, 44) { jwant(m, 44); } else { fields = 0; }
+    }
+    jwant(m, 125);
+    ins_add(m, f, op, x, nbits, sval);
+    if jpeek(m, 44) { jwant(m, 44); } else { more = 0; }
+  }
+  jwant(m, 93);
+  return 0;
+}

@@ -172,3 +172,23 @@ fn f_abs(a) { return abs(a); }
 fn f_lt(a, b) { return a < b; }
 fn f_le(a, b) { return a <= b; }
 fn f_eq(a, b) { return a == b; }
+
+# Native-only intrinsics: stage 0 never needs them, and the VM cannot
+# reproduce single-rounding FMA or 64-bit wrapping arithmetic exactly.
+fn f_fma(a, b, c) { error("f_fma is native-only"); return 0; }
+fn wadd(a, b) { error("wadd is native-only"); return 0; }
+fn wsub(a, b) { error("wsub is native-only"); return 0; }
+fn wmul(a, b) { error("wmul is native-only"); return 0; }
+fn umulh(a, b) { error("umulh is native-only"); return 0; }
+fn ult(a, b) { error("ult is native-only"); return 0; }
+fn clz(a) { error("clz is native-only"); return 0; }
+fn sys_ticks(m) { return floor(seconds() * 1000000000); }
+fn sys_tick_hz(m) { return 1000000000; }
+fn sys_cwd(m, dst, max) {
+  let s = absolute(".");
+  if len(s) + 1 > max { return 0 - 34; }
+  let i = 0;
+  while i < len(s) { st8(m, dst + i, s[i]); i = i + 1; }
+  st8(m, dst + len(s), 0);
+  return 0;
+}
