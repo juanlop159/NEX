@@ -1,0 +1,60 @@
+# NEX / ATLAS 001 — deterministic generative identity, SVG artwork.
+# Torus-knot centerline, rotating cross-section, orthographic projection.
+# Visual geometry is computed in NEX, not sampled from a generated image.
+fn add(a,b) {return concat(a,b);}
+fn intstr(x) {return text(i64(floor(x+0.5)));}
+fn point(t,v) {
+ let r=1.55+0.56*cos(3*t);
+ let cx=r*cos(2*t); let cy=r*sin(2*t); let cz=0.56*sin(3*t);
+ let dx=-1.68*sin(3*t)*cos(2*t)-2*r*sin(2*t);
+ let dy=-1.68*sin(3*t)*sin(2*t)+2*r*cos(2*t);
+ let dz=1.68*cos(3*t);
+ let d=sqrt(dx*dx+dy*dy+dz*dz);dx=dx/d;dy=dy/d;dz=dz/d;
+ let nx=dy;let ny=-dx;let n=sqrt(nx*nx+ny*ny);nx=nx/n;ny=ny/n;
+ let bx=-dz*ny;let by=dz*nx;let bz=dx*ny-dy*nx;
+ let a=v+0.65*sin(3*t)+t;
+ let rr=0.39+0.075*cos(6*t)+0.035*cos(3*v+5*t);
+ let x=cx+rr*(cos(a)*nx+sin(a)*bx);
+ let y=cy+rr*(cos(a)*ny+sin(a)*by);
+ let z=cz+rr*sin(a)*bz;
+ let out=array(2);
+ out[0]=1060+109*(0.9396926*x-0.3420201*y);
+ out[1]=347-109*(0.1573787*x+0.4323836*y+0.8870108*z);
+ return out;
+}
+fn pstr(p) {return add(add(intstr(p[0]*10)," "),intstr(p[1]*10));}
+fn curve(v) {
+ let s="M";let i=0;
+ while i<=240 {if i>0 {s=add(s," ");}s=add(s,pstr(point(i*6.283185307179586/240,v)));i=i+1;}
+ return add(s,"Z");
+}
+fn ring(t) {
+ let s="M";let i=0;
+ while i<=64 {if i>0 {s=add(s," ");}s=add(s,pstr(point(t,i*6.283185307179586/64)));i=i+1;}
+ return add(s,"Z");
+}
+fn main() {
+ let s="<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1500\" height=\"700\" viewBox=\"0 0 1500 700\" role=\"img\" aria-label=\"NEX Atlas 001, mathematical knot and editorial wordmark\">\n";
+ s=add(s,"<rect width=\"1500\" height=\"700\" fill=\"#eeeae1\"/><path d=\"M52 52H1448V648H52Z M52 105H1448 M52 595H1448 M738 105V595\" fill=\"none\" stroke=\"#a9aaa2\" stroke-width=\"1\"/>\n");
+ s=add(s,"<g fill=\"#252c29\" font-family=\"monospace\" font-size=\"15\" letter-spacing=\"2\"><text x=\"73\" y=\"83\">NEX / LANGUAGE RESEARCH</text><text x=\"1427\" y=\"83\" text-anchor=\"end\">ATLAS 001 — AXIOM</text><text x=\"73\" y=\"628\">EXPERIMENTAL / 0.0.9</text><text x=\"1427\" y=\"628\" text-anchor=\"end\">GEOMETRY COMPUTED IN NEX</text></g>\n");
+ s=add(s,"<g fill=\"none\" stroke=\"#b7b8ad\" stroke-width=\"0.7\"><circle cx=\"1060\" cy=\"347\" r=\"235\"/><circle cx=\"1060\" cy=\"347\" r=\"195\" stroke-dasharray=\"2 5\"/><path d=\"M780 347H1340M1060 116V578 M800 155L1320 539 M800 539L1320 155\" stroke-dasharray=\"2 7\"/></g>\n");
+ s=add(s,"<g transform=\"scale(.1)\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\">\n");
+ let j=0;
+ while j<64 {
+  let color="#263d40";let opacity=".42";let width="6";
+  if j%8==0 {color="#bf4329";opacity=".92";width="14";}
+  if j%8==4 {color="#a46b3d";opacity=".70";width="9";}
+  s=add(s,add(add(add(add(add(add(add("<path stroke=\"",color),"\" opacity=\""),opacity),"\" stroke-width=\""),width),"\" d=\""),curve(j*6.283185307179586/64)));
+  s=add(s,"\"/>\n");j=j+1;
+ }
+ j=0;
+ while j<120 {
+  let color="#324946";let opacity=".25";let width="5";
+  if j%12==0 {color="#ba452e";opacity=".72";width="11";}
+  s=add(s,add(add(add(add(add(add(add("<path stroke=\"",color),"\" opacity=\""),opacity),"\" stroke-width=\""),width),"\" d=\""),ring(j*6.283185307179586/120)));
+  s=add(s,"\"/>\n");j=j+1;
+ }
+ s=add(s,"</g>\n<g fill=\"#192e30\"><path d=\"M79 204H116L197 303V204H234V356H197L116 257V356H79Z M254 204H386V238H292V263H375V296H292V322H386V356H254Z M403 204H448L479 251L511 204H556L501 278L559 356H513L479 306L445 356H400L457 278Z\"/><rect x=\"577\" y=\"327\" width=\"29\" height=\"29\" fill=\"#c4462d\"/></g>\n");
+ s=add(s,"<g fill=\"#192e30\" font-family=\"sans-serif\"><text x=\"80\" y=\"418\" font-size=\"31\" font-weight=\"600\">Program beyond limits.</text><text x=\"81\" y=\"457\" font-size=\"20\">An experimental general-purpose language.</text><text x=\"81\" y=\"486\" font-size=\"20\">Mathematics. Computation. Intelligence.</text></g><path d=\"M81 521H135\" stroke=\"#c4462d\" stroke-width=\"4\"/><g fill=\"#3e514f\" font-family=\"monospace\" font-size=\"13\"><text x=\"81\" y=\"550\">01 / SEMANTIC COMPUTING</text><text x=\"81\" y=\"572\">02 / SELF-HOSTED COMPILER</text><text x=\"757\" y=\"128\">FIG. 01</text><text x=\"1427\" y=\"572\" text-anchor=\"end\">(2,3) TORUS KNOT / PARAMETRIC FIELD</text></g></svg>\n");
+ write_text("atlas.svg",s); print(len(s));
+}
