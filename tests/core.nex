@@ -1,0 +1,8 @@
+fn fib(n) { if n<2 { return n; } return fib(n-1)+fib(n-2); }
+fn main() {
+    assert(2+3*4==14); assert(fib(10)==55);
+    assert(0 && 1/0==0 || 1); assert(1 || 0);
+    let a=array(3); a[2]=42; assert(a[2]==42); assert(len(a)==3);
+    let x=0; while x<3 { let y=x*2; assert(y==x+x); x=x+1; }
+    let y=9; assert(y==9); print("PASS core");
+}

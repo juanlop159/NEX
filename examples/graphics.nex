@@ -1,0 +1,7 @@
+use "../lib/graphics.nex";
+fn main() {
+    let start = seconds();
+    let img = mandelbrot(400, 260, 100, -0.65, 0, 3.1);
+    png("graphics.png", 400, 260, img);
+    print("Graphics seconds:"); print(seconds()-start);
+}

@@ -1,0 +1,6 @@
+fn main() {
+ assert(2+3*4==14);assert(1000*1000==1000000);assert(1-2==-1);
+ assert("NEX"==concat("N","EX"));let a=list();push(a,"NEX");push(a,42);assert(a[0]=="NEX");assert(pop(a)==42);assert(len(a)==1);
+ let b=array(2);b[0]=5;b[1]=b[0]+7;assert(b[1]==12);assert(0 && b[3]==0 || 1);
+ print("PASS advanced");
+}

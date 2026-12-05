@@ -1,0 +1,102 @@
+?   	nexlang/cmd/release	[no test files]
+ok  	nexlang/cmd/nex	0.071s
+NEX 0.0.9 bytecode NEXBC1
+9007199254740993
+PASS checked i64
+Built bin/nex-linux-amd64
+PASS core
+PASS core
+PASS advanced
+PASS advanced
+PASS self-host fixed point (native and NEX reference VM)
+folded.nxb
+PASS constant folding execution
+Generated aurora.png
+Generated aurora.png
+PASS aurora native/reference pixel bytes identical
+1.1176497749999998
+0.3598565760000001
+PASS: 115200 RGB channels identical
+Graphics seconds:
+0.975314638
+graphics.nxb
+Graphics seconds:
+0.96592422
+Max relative energy drift:
+2.1256969788229984e-05
+XOR predictions [00,01,10,11]:
+0.00032801893187896664
+0.9990250384828443
+0.9984843134594401
+0.0028657666103266703
+Correct: 4/4
+Attention output:
+[1.3395230986533138 1.3209538026933725 0.6604769013466862 2.6790461973066275]
+Train and attention seconds:
+0.212391519
+nex: index 1 out of range
+PASS rejected bad_index
+nex: unknown function: missing
+PASS rejected bad_call
+nex: unknown variable hidden
+PASS rejected bad_scope
+PASS audio exact equality, stereo samples:
+144000
+Reference seconds:
+1.7762785159999999
+Sparse seconds:
+1.433247309
+Speedup:
+1.2393384622779011
+PASS world and media
+Rendered PNG frames + stereo PCM WAV
+0.025999762
+test.avi
+PASS native AVI mux smoke test
+PASS physical optics, pitch, stiffness, ray intersections and bounded image
+0.07683754
+0.063557334
+0.327104085
+optical.avi
+PASS PHYSIS smoke tests
+1.55563889038886e+14
+PASS matter and exact math
+PASS matter and web smoke tests
+raw.nxb
+opt.nxb
+2 semantic rewrites; raw mode still folds constants
+PASS semantic rewrites
+9007199254740993
+PASS checked i64
+nex: i64 overflow
+nex: i64 overflow
+nex: i64 overflow
+nex: i64 overflow
+nex: i64 division by zero
+nex: i64 division by zero
+nex: mixed i64/f64: explicit conversion required
+nex: mixed i64/f64: explicit conversion required
+nex: f64: inexact conversion
+nex: f64: inexact conversion
+nex: i64: use a decimal string for large integers
+nex: i64: use a decimal string for large integers
+PASS integer traps native/reference
+PASS all tests
+NEX 0.0.9 bytecode NEXBC1
+9007199254740993
+PASS checked i64
+
+Installed: /tmp/tmp.BCbdcCgGga/.local/bin/nex
+Examples: /tmp/tmp.BCbdcCgGga/.local/share/nex/0.0.9/examples
+For this shell: export PATH="$HOME/.local/bin:$PATH"
+Automatic updates require a trusted release URL and public key (see docs/RELEASE.md).
+NEX 0.0.9
+OS: linux
+Arch: amd64
+CPUs: 5
+Compiler: NEX (self-hosted core)
+Backend: native bootstrap VM + NEX reference VM (CPU)
+C compiler: not needed
+Metal: not implemented
+9007199254740993
+PASS checked i64

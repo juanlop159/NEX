@@ -1,0 +1,40 @@
+use "optics.nex";
+fn fract(x) {return x-floor(x);}
+fn hash2(x,y) {return fract(sin(x*127.1+y*311.7)*43758.5453123);}
+fn smooth01(x) {x=clamp01(x);return x*x*(3-2*x);}
+fn smoothnoise(x,y) {let ix=floor(x);let iy=floor(y);let a=smooth01(fract(x));let b=smooth01(fract(y));return (1-b)*((1-a)*hash2(ix,iy)+a*hash2(ix+1,iy))+b*((1-a)*hash2(ix,iy+1)+a*hash2(ix+1,iy+1));}
+fn planet_sample(x,y,px,py) {
+ # Background: procedural star field, faint galactic dust. Units are planetary radii.
+ let dust=exp(-sqr((y-0.35*x-0.35)/0.48));let n=smoothnoise(x*3+12,y*3-6);let n2=smoothnoise(x*10,y*10);
+ let star=hash2(px,py);let s=0;if star>0.9975 {s=0.12+2.8*sqr((star-0.9975)/0.0025);}
+ let r=0.0018+0.015*dust*n*n2+s*0.80;let g=0.0032+0.010*dust*n+s*0.89;let b=0.009+0.035*dust*n+s;
+ # Ring plane tilted relative to orthographic camera. z positive towards camera.
+ let xp=x*0.965+y*0.262;let yp=-x*0.262+y*0.965;let rz=yp/0.39;
+ let rr=sqrt(xp*xp+yp*yp+rz*rz);let d2=x*x+y*y;let z=-100;
+ if d2<1 {z=sqrt(1-d2);}
+ # Optical depth approximation: transmitted background plus lit ring particles.
+ let ring=0;let alpha=0;let rl=0;
+ if rr>1.26 && rr<2.18 {
+  let edge=smooth01((rr-1.26)*60)*smooth01((2.18-rr)*60);
+  let bands=0.55+0.18*sin(rr*121)+0.12*sin(rr*351)+0.08*sin(rr*731);
+  let gap=1-0.97*exp(-sqr((rr-1.82)/0.028));
+  ring=0.5+0.3*sin(rr*18)+0.18*sin(rr*51);alpha=1-exp(-max(0,bands)*gap*edge*1.8);
+  # Shadow of sphere on the ring: ray toward directional sun.
+  let dot=x*(-0.68)+y*0.46+rz*0.57;let dist=x*x+y*y+rz*rz-dot*dot;
+  rl=1;if dot<0 && dist<1 {rl=0.08;}
+ }
+ if alpha>0 && rz<z {alpha=0;}
+ if d2<1 {
+  let lat=y*0.965-x*0.262;let noise=smoothnoise(x*7+z*2,lat*18);let warp=0.055*sin(x*7+z*2)+0.028*noise;
+  let stripe=0.5+0.22*sin((lat+warp)*36)+0.16*sin((lat+warp)*86)+0.09*sin((lat+warp)*155);
+  let fine=0.86+0.14*smoothnoise(x*26+z*2,lat*65);let nd=x*(-0.68)+y*0.46+z*0.57;let sunlight=max(0,nd);
+  # Ring shadow on sphere, project point along sun to ring plane.
+  let denom=0.46*0.965+0.68*0.262-0.39*0.57;let u=-(yp-0.39*z)/denom;
+  if u>0 {let ax=x-u*0.68;let ay=y+u*0.46;let az=z+u*0.57;let ar=sqrt(ax*ax+ay*ay+az*az);if ar>1.26 && ar<2.18 {sunlight=sunlight*(0.40+0.6*exp(-sqr((ar-1.82)/0.028)));}}
+  let lit=0.035+1.65*sunlight;let rim=sqr(1-z)*max(0,nd+0.15);
+  r=(0.23+0.52*stripe)*fine*lit+0.13*rim;g=(0.12+0.39*stripe)*fine*lit+0.25*rim;b=(0.06+0.23*stripe)*fine*lit+0.50*rim;
+ }else {let d=sqrt(d2)-1;let glow=exp(-d*48)*max(0,-0.68*x+0.46*y+0.4);r=r+0.035*glow;g=g+0.10*glow;b=b+0.22*glow;}
+ if alpha>0 {let ir=(0.58+0.48*ring)*rl;let ig=(0.38+0.40*ring)*rl;let ib=(0.20+0.27*ring)*rl;r=r*(1-alpha)+ir*alpha;g=g*(1-alpha)+ig*alpha;b=b*(1-alpha)+ib*alpha;}
+ return rgb(r,g,b);
+}
+fn render_planet(w,h,samples) {let img=array(w*h*3);let y=0;while y<h {let x=0;while x<w {let r=0;let g=0;let b=0;let i=0;while i<samples {let j=0;while j<samples {let xx=(x+(j+0.5)/samples-w*0.52)/(h*0.31);let yy=-(y+(i+0.5)/samples-h*0.48)/(h*0.31);let c=planet_sample(xx,yy,x,y);r=r+c[0];g=g+c[1];b=b+c[2];j=j+1;}i=i+1;}let p=(y*w+x)*3;let k=1/(samples*samples);img[p]=srgb(r*k);img[p+1]=srgb(g*k);img[p+2]=srgb(b*k);x=x+1;}y=y+1;}return img;}

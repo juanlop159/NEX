@@ -1,0 +1,22 @@
+# SI density kg/m^3 and longitudinal Young modulus Pa; illustrative profiles.
+fn material(name) {
+ let m=array(2);
+ if name=="steel" {m[0]=7850;m[1]=200000000000;return m;}
+ if name=="nylon" {m[0]=1150;m[1]=2500000000;return m;}
+ if name=="spruce" {m[0]=420;m[1]=11000000000;return m;}
+ if name=="maple" {m[0]=650;m[1]=12000000000;return m;}
+ error("unknown material");return m;
+}
+fn physical_string(name,length,radius,tension) {
+ assert(length>0 && radius>0 && tension>0);let mat=material(name);let pi=3.141592653589793;
+ let mu=mat[0]*pi*radius*radius;let inertia=pi*radius*radius*radius*radius/4;
+ let b=pi*pi*mat[1]*inertia/(tension*length*length);let f=sqrt(tension/mu)/(2*length)*sqrt(1+b);
+ let s=array(7);s[0]=length;s[1]=radius;s[2]=tension;s[3]=mu;s[4]=b;s[5]=f;s[6]=sqrt(tension*mu);return s;
+}
+fn tuned_string(name,length,radius,note) {
+ let mat=material(name);let pi=3.141592653589793;let mu=mat[0]*pi*radius*radius;let inertia=pi*radius*radius*radius*radius/4;
+ let f=440*exp(log(2)*(note-69)/12);let t=4*length*length*mu*f*f-pi*pi*mat[1]*inertia/(length*length);
+ assert(t>0);return physical_string(name,length,radius,t);
+}
+fn string_mode(s,k) {return k*s[5]*sqrt((1+s[4]*k*k)/(1+s[4]));}
+fn beam_mode(name,length,thickness,k) {assert(length>0 && thickness>0 && k>=1);let m=material(name);return 3.141592653589793*k*k/(2*length*length)*thickness*sqrt(m[1]/(12*m[0]));}

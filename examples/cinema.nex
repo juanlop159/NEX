@@ -1,0 +1,4 @@
+use "../lib/world.nex";
+use "../lib/sonic.nex";
+use "../lib/cinema.nex";
+fn main() {let w=arg(0);let h=arg(1);let frames=arg(2);let fps=24;let rate=24000;assert(w>=16 && h>=16 && w<=1920 && h<=1920 && floor(w)==w && floor(h)==h && frames>=1 && frames<=240 && floor(frames)==frames);let events=event_table();let f=0;while f<frames {let img=render_world(w,h,f/fps);png(frame_name(f),w,h,img);f=f+1;}wav("resonance.wav",rate,sound_sparse(frames,fps,rate,events));print("Rendered PNG frames + stereo PCM WAV");print(seconds());}

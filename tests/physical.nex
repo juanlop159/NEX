@@ -1,0 +1,17 @@
+use "../lib/optics.nex";
+use "../lib/acoustics.nex";
+fn main() {
+ assert(abs(midi_hz(69)-440)<0.00000001);assert(abs(midi_hz(81)-880)<0.00000001);
+ assert(abs(midi_hz(60)-261.6255653)<0.000001);
+ assert(abs(string_hz(0.5,100,0.01)-100)<0.00000001);
+ assert(abs(partial_hz(440,1,0.001)-440)<0.00000001);
+ assert(partial_hz(440,2,0.001)>880);
+ assert(abs(fresnel(1,0.04)-0.04)<0.00000001);assert(fresnel(0,0.04)==1);
+ assert(abs(sphere_t(0,0,-3,0,0,1,0,0,0,1)-2)<0.00000001);
+ assert(abs(sphere_t(0,0,0,1,0,0,0,0,0,1)-1)<0.00000001);
+ assert(sphere_t(0,0,-3,0,1,0,0,0,0,1)==-1);
+ let v=refract(0.6,-0.8,0,0,1,0,1/1.5);assert(abs(v[0]-0.4)<0.00000001);assert(abs(v[0]*v[0]+v[1]*v[1]-1)<0.00000001);let tir=refract(0.8,-0.6,0,0,1,0,1.5);assert(tir[0]==0 && tir[1]==0 && tir[2]==0);
+ let img=render_optics(32,24,2,0);assert(len(img)==32*24*3);let i=0;while i<len(img) {assert(img[i]>=0 && img[i]<=255);i=i+1;}
+ let audio=array(48000*2);pluck(audio,48000,0,1,69,0.5,0,0.0003,0.22);wav("a4_test.wav",48000,audio);
+ print("PASS physical optics, pitch, stiffness, ray intersections and bounded image");
+}

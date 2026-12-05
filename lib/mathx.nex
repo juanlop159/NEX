@@ -1,0 +1,20 @@
+# Exact integer operations within binary64 bounds. Not constant-time crypto.
+fn gcd_exact(a,b) {assert(a>=0 && b>=0 && a<=4503599627370496 && b<=4503599627370496 && floor(a)==a && floor(b)==b);while b!=0 {let t=a%b;a=b;b=t;}return a;}
+fn mod_mul(a,b,m) {assert(m>=1 && m<=4503599627370496 && floor(m)==m && a>=0 && a<m && b>=0 && b<m && floor(a)==a && floor(b)==b);let r=0;while b>0 {if b%2==1 {r=(r+a)%m;}a=(a+a)%m;b=floor(b/2);}return r;}
+fn mod_pow(a,e,m) {assert(e>=0 && e<=4503599627370496 && floor(e)==e && m>=1 && m<=4503599627370496 && floor(m)==m && a>=0 && a<=4503599627370496 && floor(a)==a);let r=1%m;a=a%m;while e>0 {if e%2==1 {r=mod_mul(r,a,m);}a=mod_mul(a,a,m);e=floor(e/2);}return r;}
+fn square_multiples(n,d) {assert(n>=0 && n<=100000 && floor(n)==n && d>=1 && floor(d)==d && d<=100000);let k=floor(n/d);if k==0 {return 0;}let a=k;let b=k+1;let c=2*k+1;if a%2==0 {a=a/2;}else {b=b/2;}if a%3==0 {a=a/3;}else {if b%3==0 {b=b/3;}else {c=c/3;}}return d*d*a*b*c;}
+fn square_union(n,a,b) {let g=gcd_exact(a,b);assert(a>=1 && b>=1 && a<=100000 && b<=100000);let l=(a/g)*b;let common=0;if l<=n {common=square_multiples(n,l);}return square_multiples(n,a)+square_multiples(n,b)-common;}
+fn square_union_loop(n,a,b) {let s=0;let i=1;while i<=n {if i%a==0 || i%b==0 {s=s+i*i;}i=i+1;}return s;}
+# Dense Gaussian elimination with partial pivoting, explicit absolute pivot cutoff.
+# A flattened row-major n*n array, rhs length n. Does not mutate inputs.
+fn linear_solve(a,b,n,tol) {
+ assert(n>=1 && n<=256 && floor(n)==n && len(a)==n*n && len(b)==n && tol>0);
+ let m=array(n*n);let y=array(n);let i=0;while i<n*n {m[i]=a[i];i=i+1;}i=0;while i<n {y[i]=b[i];i=i+1;}
+ let k=0;while k<n {let pivot=k;i=k+1;while i<n {if abs(m[i*n+k])>abs(m[pivot*n+k]) {pivot=i;}i=i+1;}assert(abs(m[pivot*n+k])>tol);
+ let j=k;while j<n {let tmp=m[k*n+j];m[k*n+j]=m[pivot*n+j];m[pivot*n+j]=tmp;j=j+1;}let tmpy=y[k];y[k]=y[pivot];y[pivot]=tmpy;
+ i=k+1;while i<n {let q=m[i*n+k]/m[k*n+k];m[i*n+k]=0;j=k+1;while j<n {m[i*n+j]=m[i*n+j]-q*m[k*n+j];j=j+1;}y[i]=y[i]-q*y[k];i=i+1;}k=k+1;}
+ let x=array(n);i=n-1;while i>=0 {let v=y[i];let j=i+1;while j<n {v=v-m[i*n+j]*x[j];j=j+1;}x[i]=v/m[i*n+i];i=i-1;}return x;
+}
+# Conservation of atoms: matrix elements x species; negative coefficients for reactants.
+# Verifies stoichiometric balance only, cannot predict actual reactions.
+fn atoms_conserved(composition,coeff,elements,species) {assert(elements>=1 && species>=1 && len(composition)==elements*species && len(coeff)==species);let i=0;while i<elements {let v=0;let j=0;while j<species {let a=composition[i*species+j];let b=coeff[j];assert(a>=0 && a<=1000000 && floor(a)==a && abs(b)<=1000000 && floor(b)==b && species<=1000);v=v+a*b;j=j+1;}if v!=0 {return 0;}i=i+1;}return 1;}

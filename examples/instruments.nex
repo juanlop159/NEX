@@ -1,0 +1,13 @@
+use "../lib/instruments.nex";
+fn main() {
+ let rate=48000;let note=69;
+ let piano=tuned_string("steel",0.65,0.00028,note);
+ let guitar=tuned_string("nylon",0.325,0.00050,note);
+ let electric=tuned_string("steel",0.45,0.00012,note);
+ let violin=tuned_string("steel",0.328,0.00013,note);
+ wav("piano.wav",rate,stereo_voice(body_filter(excite_string(piano,rate,1.5,0.12,1,2,0.009,90000,0.2),rate,"spruce",0.65,0.009),0));
+ wav("guitar.wav",rate,stereo_voice(body_filter(excite_string(guitar,rate,1.5,0.22,0,0.001,0.009,18000,0.2),rate,"spruce",0.45,0.003),0));
+ wav("electric.wav",rate,stereo_voice(excite_string(electric,rate,1.5,0.18,2,0.001,0.009,18000,0.14),0));
+ wav("violin.wav",rate,stereo_voice(body_filter(bow_string(violin,rate,1.5,0.12,0.22,0.6,0.8,0.24),rate,"spruce",0.35,0.003),0));
+ print(piano[2]);print(guitar[2]);print(electric[2]);print(violin[2]);
+}

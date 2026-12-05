@@ -1,0 +1,4 @@
+use "compiler.nex";
+use "runtime.nex";
+use "optimizer.nex";
+fn main() {print("NEX self-hosted compiler and reference VM");}

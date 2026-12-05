@@ -1,0 +1,2 @@
+fn sumsq(n,a,b) {let s=0;let i=1;while i<=n {if i%a==0 || i%b==0 {s=s+i*i;}i=i+1;}return s;}
+fn main() {print(sumsq(0,"x",list()));print(sumsq(5,1,"x"));print(sumsq(5,1,list()));print(sumsq(10,0,3));print(sumsq(10,-3,5));print(sumsq(10,2.5,3));print(sumsq(8.9,2,5));}

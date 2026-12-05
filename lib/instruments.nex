@@ -1,0 +1,41 @@
+use "matter.nex";
+# pluck=0, strike=1, magnetic pickup=2; simplified finite contact impulse.
+fn excite_string(s,rate,duration,position,kind,gesture,mass,contact,pickup) {
+ assert(rate>=8000 && rate<=96000 && duration>0 && duration<=10 && position>0 && position<1 && gesture>=0 && kind>=0 && kind<=2);
+ assert(mass>0 && contact>0 && pickup>0 && pickup<1);
+ let out=array(floor(rate*duration));let pi=3.141592653589793;let k=1;let tau=pi*sqrt(mass/contact);let stringmass=s[3]*s[0]/2;
+ while k<=64 && string_mode(s,k)<rate*0.45 {
+  let f=string_mode(s,k);let omega=2*pi*f;let shape=sin(pi*k*position);let a=gesture*2*shape/(pi*pi*k*k*position*(1-position));let b=0;
+  if kind==1 {let impulse=2*mass*gesture;let z=omega*tau/4;a=0;b=impulse*shape*exp(-0.5*z*z)/(stringmass*omega);}
+  let weight=1;if kind==2 {weight=sin(pi*k*pickup)*omega/(2*pi*s[5]);}else {weight=sqrt(k);}
+  let decay=exp(-(1.2+0.16*k+0.0007*f)/rate);let th=omega/rate;let c=2*decay*cos(th);let d=decay*decay;
+  let prev=a;let curr=decay*(a*cos(th)+b*sin(th));let i=0;
+  while i<len(out) {out[i]=out[i]+prev*weight;let next=c*curr-d*prev;prev=curr;curr=next;i=i+1;}
+  k=k+1;
+ }return out;
+}
+# Two traveling-wave paths, fixed end reflections, approximate Coulomb friction.
+fn delayed(buf,p,delay) {let n=len(buf);let q=p-delay;while q<0 {q=q+n;}let j=floor(q);let u=q-j;return buf[j]*(1-u)+buf[(j+1)%n]*u;}
+fn bow_string(s,rate,duration,pos,speed,normal,static_mu,kinetic_mu) {
+ assert(rate>=8000 && rate<=96000 && duration>0 && duration<=10 && pos>0 && pos<1 && speed>0 && normal>0 && static_mu>=kinetic_mu && kinetic_mu>=0);
+ let period=rate*2*s[0]*sqrt(s[3]/s[2]);let dl=period*pos;let dr=period*(1-pos);assert(dl>=2 && dr>=2);
+ let l=array(floor(dl)+3);let r=array(floor(dr)+3);let pl=0;let pr=0;let n=floor(duration*rate);let out=array(n);let i=0;let z=s[6];
+ let loss_l=exp(-1.5*dl/rate);let loss_r=exp(-1.5*dr/rate);
+ while i<n {
+  let incoming_l=-loss_l*delayed(l,pl,dl);let incoming_r=-loss_r*delayed(r,pr,dr);
+  let env=min(1,i/(0.04*rate))*min(1,(n-i)/(0.10*rate));let vb=speed*env;let rel=vb-incoming_l-incoming_r;let need=2*z*rel;let force=need;
+  if abs(need)>static_mu*normal*env {force=kinetic_mu*normal*env;if rel<0 {force=-force;}}
+  l[pl]=incoming_r+force/(2*z);r[pr]=incoming_l+force/(2*z);
+  out[i]=2*z*delayed(r,pr,dr/2);pl=(pl+1)%len(l);pr=(pr+1)%len(r);i=i+1;
+ }return out;
+}
+# Dry path + damped beam resonators; not a full soundboard solver.
+fn body_filter(dry,rate,name,length,thickness) {
+ let out=array(len(dry));let i=0;while i<len(dry) {out[i]=0.6*dry[i];i=i+1;}
+ let k=2;while k<=4 {let f=beam_mode(name,length,thickness,k);if f<rate*0.45 {
+  let decay=exp(-(32+8*k)/rate);let theta=6.283185307179586*f/rate;let c=2*decay*cos(theta);let d=decay*decay;let a=0;let b=0;i=0;
+  while i<len(dry) {let next=c*b-d*a+(1-decay)*sin(theta)*dry[i];out[i]=out[i]+0.24*next;a=b;b=next;i=i+1;}
+ }k=k+1;}return out;
+}
+fn stereo_voice(mono,pan) {assert(abs(pan)<=1);let out=array(len(mono)*2);let peak=0;let i=0;while i<len(mono) {peak=max(peak,abs(mono[i]));i=i+1;}
+ let gain=0.75/max(peak,0.000000001);let l=sqrt((1-pan)/2);let r=sqrt((1+pan)/2);i=0;while i<len(mono) {let env=min(1,i/96)*min(1,(len(mono)-i)/480);out[2*i]=mono[i]*gain*l*env;out[2*i+1]=mono[i]*gain*r*env;i=i+1;}return out;}

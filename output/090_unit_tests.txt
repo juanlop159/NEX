@@ -1,0 +1,41 @@
+?   	nexlang/cmd/release	[no test files]
+=== RUN   TestIntegerDifferential
+--- PASS: TestIntegerDifferential (0.01s)
+=== RUN   TestSignedManifest
+--- PASS: TestSignedManifest (0.00s)
+=== RUN   TestArchiveTraversal
+--- PASS: TestArchiveTraversal (0.00s)
+=== RUN   TestInstallAndRollback
+NEX update available: 0.0.10
+NEX update available: 0.0.10
+Installed 0.0.10 ; next invocation uses the new executable
+Previous executable restored; automatic updates disabled
+--- PASS: TestInstallAndRollback (0.03s)
+=== RUN   TestStackVerification
+=== RUN   TestStackVerification/return
+=== RUN   TestStackVerification/balanced_branch
+=== RUN   TestStackVerification/unreachable_underflow
+=== RUN   TestStackVerification/empty
+=== RUN   TestStackVerification/underflow
+=== RUN   TestStackVerification/return_empty
+=== RUN   TestStackVerification/return_extra
+=== RUN   TestStackVerification/fallthrough
+=== RUN   TestStackVerification/join_mismatch
+=== RUN   TestStackVerification/loop_stack_growth
+=== RUN   TestStackVerification/store_underflow
+=== RUN   TestStackVerification/call_underflow
+--- PASS: TestStackVerification (0.00s)
+    --- PASS: TestStackVerification/return (0.00s)
+    --- PASS: TestStackVerification/balanced_branch (0.00s)
+    --- PASS: TestStackVerification/unreachable_underflow (0.00s)
+    --- PASS: TestStackVerification/empty (0.00s)
+    --- PASS: TestStackVerification/underflow (0.00s)
+    --- PASS: TestStackVerification/return_empty (0.00s)
+    --- PASS: TestStackVerification/return_extra (0.00s)
+    --- PASS: TestStackVerification/fallthrough (0.00s)
+    --- PASS: TestStackVerification/join_mismatch (0.00s)
+    --- PASS: TestStackVerification/loop_stack_growth (0.00s)
+    --- PASS: TestStackVerification/store_underflow (0.00s)
+    --- PASS: TestStackVerification/call_underflow (0.00s)
+PASS
+ok  	nexlang/cmd/nex	0.047s

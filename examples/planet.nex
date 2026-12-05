@@ -1,0 +1,2 @@
+use "../lib/planet.nex";
+fn main() {let w=arg(0);let h=arg(1);let s=arg(2);assert(w>=16 && h>=16 && w<=1920 && h<=1920 && floor(w)==w && floor(h)==h && s>=1 && s<=4 && floor(s)==s);png("planet.png",w,h,render_planet(w,h,s));print(seconds());}

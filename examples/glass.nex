@@ -1,0 +1,2 @@
+use "../lib/optics.nex";
+fn main() {let w=arg(0);let h=arg(1);let samples=arg(2);assert(w>=16 && h>=16 && w<=1920 && h<=1920 && floor(w)==w && floor(h)==h && samples>=1 && samples<=4 && floor(samples)==samples);png("glass.png",w,h,render_material(w,h,samples,0.6,1));print(seconds());}

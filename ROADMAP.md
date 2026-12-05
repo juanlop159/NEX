@@ -1,0 +1,46 @@
+# NEX roadmap — measurable gates, not release promises
+
+North star: a general-purpose language with typed numerical kernels, a semantic scene graph and one deterministic timeline for image, motion, physics and sound. An AI assistant generates editable NEX source, not opaque pixels; neural models may later become optional operators. Do not claim superiority without independent reproducible benchmarks.
+
+| Milestone | Deliverables | Acceptance gate |
+|---|---|---|
+| 0.0.5 Resonance | analytic ray/sphere, approximate reflection/shading, ballistic motion, modal stereo audio, AVI export | self-host fixed point; matching baseline/sparse audio; 72 decoded video frames and identical PCM |
+| 0.0.6 Physis | stratified sampling, Fresnel, Snell, Beer-Lambert, planetary scene, tuned stiff-string synthesis | analytic ray and frequency tests, rendered images, PCM pitch check, video smoke test |
+| 0.0.7 Distribution | public repo (owner approval), tagged releases, macOS CI, checksums, transactional updates and rollback | install/run on physical M4; verify signed release manifest; rollback test |
+| 0.1 Language core | explicit i64/f32/f64, shape types, effect contracts, structured diagnostics, defined overflow | specification and conformance suite; no silent precision changes |
+| 0.2 Native compute | typed SSA IR, ARM64 machine code and ABI, SIMD; Metal compute lowering for pure kernels | compare identical kernels CPU/GPU with device time, compilation time, peak memory and precision |
+| 0.3 Media graph | declarative scenes, reusable assets, camera/lights, acceleration structures, path tracing, vertical templates, audio DSP graph | deterministic frames and sound, 1080p vertical demo, measured quality and time against comparable engines |
+| 0.4 World | scene graph with fixed timebase, collision solver, materials, modal sound and spatialization; cache static nodes and re-render dirty nodes | measured contact timing, energy drift, reproducibility, audio/video alignment |
+| 0.5 Neural | tensor operations, autodiff, checkpoint format, quantization, constrained model inference and training small networks | compare output against reference and memory/throughput; use licensed weights/data |
+| 0.6 Synthesis | AI-assisted candidate kernels and equivalence checks; restricted symbolic rewrite engine | exact integer rules proved or checked independently; fallback on unsupported transformations; no general optimality promise |
+| 1.0 | bootstrap compiler/runtime in NEX, documentation, tooling, stability and interoperability | reproducible bootstrap, independent tests, stable ABI and release audit |
+
+Prior art: Remotion (https://www.remotion.dev/docs/), Taichi (https://docs.taichi-lang.org/), Apple Metal (https://developer.apple.com/documentation/metal/performing-calculations-on-a-gpu). Competitors already exist; investigate Blender, Faust, MLX and others before any comparative claims. Distinguish programming language from trained generative model; frontier visual quality requires models/data/compute or sophisticated rendering and assets.
+
+### Physical law registry design (next)
+- Every law has units, domain, assumptions, numerical error bound or validation reference. No claim to encode all laws or prove all theorems.
+- Add unit-aware quantities (m, s, kg, Hz, Pa, K) and dimensional checks to the typed IR. Store exact integer/rational expressions separately from floating point approximations.
+- Optics: energy-conserving BSDFs, spectral sampling, light transport equation, multiple importance sampling, BVH; validate against reference scenes and convergence curves.
+- Acoustics: wave equation, digital waveguides, measured instrument/room impulse responses where licensed, radiation, nonlinear reed models, fractional delays and anti-aliasing; compare pitch, spectra, decay, transient and listening tests.
+- Physics: Newtonian mechanics, symplectic integrators, contact dynamics and stability; fluid/thermal/electromagnetic solvers only where the problem requires them, with explicit boundary conditions and error tests.
+- Numerics: automatic symbolic simplification with verified rules, interval arithmetic, FFT, linear algebra, adaptive solvers and error budgets. GPU/ARM64 lowering before attempting high-resolution video at interactive speed.
+- Neural: distinguish trained model quality from rendering accuracy; optional learned operators conditioned on explicit scene state. Assess on held-out tasks, not cherry-picked examples.
+
+## 0.0.7 MATTER and revised general-purpose direction
+- Delivered: material/string parameter model, strike/pluck/bow/pickup, bounded exact math, linear solver, conservation-of-atoms checker, text file output, static web example. Regression passes on Linux.
+- Gate A (foundation): verify actual M4 install, reproducible builds, publish after owner review, license, CI, signed releases and rollback. No claim of completed distribution.
+- Gate B (general purpose): exact integer types, floats with defined semantics, structs, generics, effects, memory safety, modules, package manager, native ARM64 and WASM, debugger/LSP. Tests: conformance and differential testing, fuzzing, memory and runtime benchmarks.
+- Gate C (scientific semantics): dimensions/units, reusable equations + validity domain, numerical error estimates, sparse/dense solvers, symbolic rewrites with proof obligations. Material parameters with provenance/uncertainty. Test conserved quantities and convergence against analytical cases.
+- Gate D (systems/web/security): file/network APIs, HTTP/TLS via audited implementations or system APIs, sandboxing, explicit capabilities, standard cryptography (not homemade production crypto), data formats, web compilation; benchmark comparable workloads and security audit.
+- Gate E (creative): Metal/SIMD, path tracing, coupled structural/acoustic solvers, scene timeline, procedural and neural generation, physically calibrated instruments; compare image/audio/video against reference datasets and professional engines under equal resources.
+- Gate F (AI): tensors, autodiff, quantization, inference, import open weights with license review; small reproducible training, hardware-aware optimization and verified agent-suggested rewrites. Compare accuracy, throughput, RAM and energy. Frontier training requires resources outside a 16GB M4.
+- Adoption: honest documentation, examples, compatibility, developer ergonomics, published benchmarks and external review. No universal superiority claims.
+
+## LOGOS 0.0.8 — delivered experimental branch
+- Two guarded semantic loop rewrites in the NEX frontend; no change to floating evaluation outside proven domain; raw build and explain; stack-flow validation. Tests, independent differential oracle, fixed point and benchmark passed on Linux.
+- Next core gate: explicit i64/f64 with documented overflow, literal representation, typed IR and conformance tests; then direct ARM64 lowering. macOS install and release infrastructure remain outstanding.
+
+## 0.0.9 — AXIOM (experimental)
+- Delivered: checked signed i64 runtime values, explicit exact f64 conversion, dual-VM regression and differential oracle. Signed-release updater with manual check/install, opt-in automatic command-triggered updates and rollback, release packaging tool and CI template.
+- Not yet delivered: static types, typed SSA, native ARM64 backend, Metal. The Go host still implements checked primitives and update infrastructure.
+- Next gates: physical M4 install and full tests, integrate Codex changes, public repository and owner-controlled release key; then typed signatures/type checker, IR verification, ARM64 lowering and SIMD. No public release until CI and licensing review.

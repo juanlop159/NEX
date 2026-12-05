@@ -1,0 +1,13 @@
+use "../lib/instruments.nex";
+use "../lib/mathx.nex";
+fn main() {
+ let s=tuned_string("steel",0.65,0.00042,69);assert(abs(s[5]-440)<0.000001);let s2=physical_string("steel",s[0],s[1],s[2]*2);assert(s2[5]>s[5]);assert(string_mode(s,2)>880);
+ assert(beam_mode("spruce",0.5,0.003,2)>beam_mode("spruce",0.5,0.003,1));
+ let v=excite_string(s,16000,0.06,0.12,1,2,0.009,18000,0.2);let w=excite_string(s,16000,0.06,0.12,1,4,0.009,18000,0.2);let i=0;let energy=0;while i<len(v) {assert(abs(w[i]-2*v[i])<0.00000001);energy=energy+v[i]*v[i];i=i+1;}assert(energy>0);
+ let bow=bow_string(tuned_string("steel",0.328,0.00013,69),16000,0.1,0.15,0.22,0.6,0.8,0.24);i=0;energy=0;while i<len(bow) {assert(abs(bow[i])<10);energy=energy+bow[i]*bow[i];i=i+1;}assert(energy>0);
+ assert(gcd_exact(1071,462)==21);assert(mod_pow(7,560,561)==1);assert(mod_mul(4503599627370494,4503599627370493,4503599627370495)==2);
+ let n=0;while n<=300 {assert(square_union(n,3,5)==square_union_loop(n,3,5));assert(square_union(n,4,6)==square_union_loop(n,4,6));n=n+7;}
+ let a=array(4);a[0]=0;a[1]=2;a[2]=3;a[3]=4;let b=array(2);b[0]=6;b[1]=15;let x=linear_solve(a,b,2,0.00000001);assert(abs(x[0]-1)<0.00000001 && abs(x[1]-3)<0.00000001);
+ let comp=array(6);comp[0]=2;comp[2]=2;comp[4]=2;comp[5]=1;let coeff=array(3);coeff[0]=-2;coeff[1]=-1;coeff[2]=2;assert(atoms_conserved(comp,coeff,2,3));coeff[2]=1;assert(!atoms_conserved(comp,coeff,2,3));
+ let fast=square_union(100000,3,5);let other=square_union_loop(100000,3,5);assert(fast==other);print(fast);print("PASS matter and exact math");
+}

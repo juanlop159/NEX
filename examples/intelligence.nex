@@ -1,0 +1,18 @@
+use "../lib/intelligence.nex";
+fn main() {
+    let start=seconds(); let w=train(3000,0.5);
+    print("XOR predictions [00,01,10,11]:");
+    let i=0; let correct=0;
+    while i<4 { let x=floor(i/2); let y=i%2; let p=predict(w,x,y); print(p); if (p>=0.5)==((x+y)%2) { correct=correct+1; } i=i+1; }
+    assert(correct==4); print("Correct: 4/4");
+    let q=array(4); q[0]=1; q[3]=1;
+    let k=array(4); k[0]=1; k[3]=1;
+    let v=array(4); v[0]=2; v[3]=4;
+    let a=attention(q,k,v,2,2); print("Attention output:"); print(a);
+    assert(abs(a[0]-1.33952309865)<0.000001);
+    assert(abs(a[3]-2.6790461973)<0.000001);
+    print("Train and attention seconds:"); print(seconds()-start);
+    let size=180; let img=array(size*size*3); let y=0;
+    while y<size { let x=0; while x<size { let p=predict(w,x/(size-1),y/(size-1)); let j=(y*size+x)*3; img[j]=20+225*p; img[j+1]=45+120*(1-p); img[j+2]=70+155*(1-p); x=x+1; } y=y+1; }
+    png("intelligence.png",size,size,img);
+}

@@ -1,0 +1,24 @@
+# Planar two-body test particle, fixed central mass, GM = 1.
+fn energy(x,y,vx,vy) { return (vx*vx+vy*vy)/2-1/sqrt(x*x+y*y); }
+fn orbit(steps, dt) {
+    let trace = array((steps+1)*2);
+    let x=1; let y=0; let vx=0; let vy=0.83;
+    let e0=energy(x,y,vx,vy); let err=0;
+    let i=0;
+    while i <= steps {
+        trace[2*i]=x; trace[2*i+1]=y;
+        err=max(err,abs((energy(x,y,vx,vy)-e0)/e0));
+        if i < steps {
+            # Velocity Verlet: half kick, drift, half kick.
+            let r=sqrt(x*x+y*y); let a=-1/(r*r*r);
+            vx=vx+dt*a*x/2; vy=vy+dt*a*y/2;
+            x=x+dt*vx; y=y+dt*vy;
+            r=sqrt(x*x+y*y); a=-1/(r*r*r);
+            vx=vx+dt*a*x/2; vy=vy+dt*a*y/2;
+        }
+        i=i+1;
+    }
+    print("Max relative energy drift:"); print(err);
+    assert(err < 0.001);
+    return trace;
+}

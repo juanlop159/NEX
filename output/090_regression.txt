@@ -1,0 +1,78 @@
+PASS core
+PASS core
+PASS advanced
+PASS advanced
+PASS self-host fixed point (native and NEX reference VM)
+folded.nxb
+PASS constant folding execution
+Generated aurora.png
+Generated aurora.png
+PASS aurora native/reference pixel bytes identical
+1.097294659
+0.375161847
+PASS: 115200 RGB channels identical
+Graphics seconds:
+0.982950114
+graphics.nxb
+Graphics seconds:
+0.976909802
+Max relative energy drift:
+2.1256969788229984e-05
+XOR predictions [00,01,10,11]:
+0.00032801893187896664
+0.9990250384828443
+0.9984843134594401
+0.0028657666103266703
+Correct: 4/4
+Attention output:
+[1.3395230986533138 1.3209538026933725 0.6604769013466862 2.6790461973066275]
+Train and attention seconds:
+0.199993403
+nex: index 1 out of range
+PASS rejected bad_index
+nex: unknown function: missing
+PASS rejected bad_call
+nex: unknown variable hidden
+PASS rejected bad_scope
+PASS audio exact equality, stereo samples:
+144000
+Reference seconds:
+1.7615291910000002
+Sparse seconds:
+1.3843964549999996
+Speedup:
+1.2724167160627413
+PASS world and media
+Rendered PNG frames + stereo PCM WAV
+0.028391054
+test.avi
+PASS native AVI mux smoke test
+PASS physical optics, pitch, stiffness, ray intersections and bounded image
+0.090282286
+0.053339221
+0.31810566
+optical.avi
+PASS PHYSIS smoke tests
+1.55563889038886e+14
+PASS matter and exact math
+PASS matter and web smoke tests
+raw.nxb
+opt.nxb
+2 semantic rewrites; raw mode still folds constants
+PASS semantic rewrites
+9007199254740993
+PASS checked i64
+nex: i64 overflow
+nex: i64 overflow
+nex: i64 overflow
+nex: i64 overflow
+nex: i64 division by zero
+nex: i64 division by zero
+nex: mixed i64/f64: explicit conversion required
+nex: mixed i64/f64: explicit conversion required
+nex: f64: inexact conversion
+nex: f64: inexact conversion
+nex: i64: use a decimal string for large integers
+nex: i64: use a decimal string for large integers
+PASS integer traps native/reference
+PASS all tests

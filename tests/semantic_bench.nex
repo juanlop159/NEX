@@ -1,0 +1,2 @@
+fn sumsq(n,a,b) {let s=0;let i=1;while i<=n {if i%a==0 || i%b==0 {s=s+i*i;}i=i+1;}return s;}
+fn main() {let n=arg(0);let count=arg(1);let j=0;let result=0;let t=seconds();while j<count {result=sumsq(n,3,5);j=j+1;}let elapsed=seconds()-t;print(result);print(elapsed);}

@@ -1,0 +1,10 @@
+use "../lib/world.nex";
+use "../lib/sonic.nex";
+use "../lib/cinema.nex";
+use "../lib/optics.nex";
+fn main() {
+ let w=arg(0);let h=arg(1);let frames=arg(2);let samples=arg(3);let material=arg(4);let fps=24;let rate=48000;
+ assert(w>=16 && h>=16 && w<=1920 && h<=1920 && floor(w)==w && floor(h)==h && frames>=1 && frames<=240 && floor(frames)==frames && samples>=1 && samples<=4 && floor(samples)==samples && (material==0 || material==1));
+ let f=0;while f<frames {let t=f/fps;png(frame_name(f),w,h,render_state(w,h,samples,ball_x(t)*0.5,0.75+ball_height(t)-0.38,material));f=f+1;}
+ wav("resonance.wav",rate,sound_sparse(frames,fps,rate,event_table()));print(seconds());
+}

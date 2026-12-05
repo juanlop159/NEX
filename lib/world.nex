@@ -1,0 +1,6 @@
+# Analytic ballistic impacts; the same clock drives light, motion and audio.
+fn impact_time(i) {let t=sqrt(2*1.30/9.81);let k=0;let v=9.81*t;while k<i {v=v*0.72;t=t+2*v/9.81;k=k+1;}return t;}
+fn impact_speed(i) {let v=sqrt(2*9.81*1.30);let k=0;while k<i {v=v*0.72;k=k+1;}return v;}
+fn ball_height(t) {let first=impact_time(0);if t<first {return 0.38+1.30-4.905*t*t;}let i=0;while i<8 {let a=impact_time(i);let b=impact_time(i+1);if t<b {let dt=t-a;return 0.38+impact_speed(i)*0.72*dt-4.905*dt*dt;}i=i+1;}return 0.38;}
+fn ball_x(t) {return -1.15+0.60*t;}
+fn event_table() {let e=array(18);let i=0;while i<9 {e[2*i]=impact_time(i);e[2*i+1]=impact_speed(i);i=i+1;}return e;}

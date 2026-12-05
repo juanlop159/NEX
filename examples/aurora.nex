@@ -1,0 +1,33 @@
+# Procedural landscape. Every RGB pixel is computed in NEX.
+# Arguments: width height (e.g. 640 400).
+fn fract(x) {return x-floor(x);}
+fn hash(x,y) {return fract(sin(x*127.1+y*311.7)*43758.5453);}
+fn clamp(x) {return max(0,min(1,x));}
+fn smooth(a,b,x) {let t=clamp((x-a)/(b-a));return t*t*(3-2*t);}
+fn ridge(x,phase) {return sin(x*12+phase)*0.028+sin(x*28+phase*2)*0.019+sin(x*61+phase)*0.012;}
+fn main() {
+ let w=arg(0);let h=arg(1);assert(w>=16 && h>=16 && w<=2000 && h<=2000 && floor(w)==w && floor(h)==h);
+ let img=array(w*h*3);let y=0;
+ while y<h {let x=0;while x<w {
+  let u=x/(w-1);let v=y/(h-1);let glow=exp(-((v-0.58)*(v-0.58))*26);
+  let r=6+19*glow;let g=12+25*glow;let b=30+46*glow;
+  let curve=0.25+0.085*sin(u*6.8+0.5)+0.055*sin(u*13);
+  let band=exp(-abs(v-curve)*20)*(0.55+0.45*sin(u*24+v*9)*sin(u*24+v*9));
+  let ray=0.55+0.45*sin(u*170+sin(u*18)*3)*sin(u*170+sin(u*18)*3);
+  let curtain=band*ray*smooth(0.02,0.18,u)*(1-smooth(0.83,0.99,u));
+  r=r+20*curtain;g=g+172*curtain;b=b+125*curtain;
+  let curve2=0.39+0.045*sin(u*9-0.3);let violet=exp(-abs(v-curve2)*34)*(0.5+0.5*sin(u*18)*sin(u*18));
+  r=r+67*violet;g=g+23*violet;b=b+96*violet;
+  let sx=floor(x/8);let sy=floor(y/8);let star=hash(sx,sy);
+  if star>0.95 && x%8==floor(hash(sx+5,sy)*8) && y%8==floor(hash(sx,sy+7)*8) && v<0.60 {r=r+155;g=g+155;b=b+145;}
+  let dx=(u-0.78)*w/h;let dy=v-0.18;let d=sqrt(dx*dx+dy*dy);let halo=exp(-d*38);
+  r=r+65*halo;g=g+52*halo;b=b+28*halo;
+  let moon=1-smooth(0.039,0.042,d);r=r*(1-moon)+245*moon;g=g*(1-moon)+230*moon;b=b*(1-moon)+183*moon;
+  let far=0.62+ridge(u,1.5);let near=0.70+ridge(u,4.2);
+  if v>far {r=18;g=33;b=52;}
+  if v>near {r=8;g=20;b=34;}
+  if v>0.78 {let ripple=0.5+0.5*sin(v*190+sin(u*25)*3);let reflection=exp(-abs(u-0.47)*4)*exp(-(v-0.78)*3)*ripple;r=5+10*reflection;g=16+60*reflection;b=28+56*reflection;}
+  let p=(y*w+x)*3;img[p]=r;img[p+1]=g;img[p+2]=b;x=x+1;
+ }y=y+1;}
+ png("aurora.png",w,h,img);print("Generated aurora.png");
+}

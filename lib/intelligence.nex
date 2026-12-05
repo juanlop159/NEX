@@ -1,0 +1,53 @@
+# A 2-4-1 neural network, sigmoid activations, SGD and exact analytic backprop.
+# Layout: 4*(2 input weights + bias), 4 output weights + bias.
+fn sigmoid(x) { return 1/(1+exp(-x)); }
+fn predict(w,x,y) {
+    let s=w[16]; let j=0;
+    while j<4 { let h=sigmoid(w[3*j]*x+w[3*j+1]*y+w[3*j+2]); s=s+w[12+j]*h; j=j+1; }
+    return sigmoid(s);
+}
+fn train(epochs,rate) {
+    let w=array(17); let h=array(4); let j=0;
+    while j<17 { w[j]=sin((j+1)*3.17)*1.2+cos((j+1)*1.71)*0.5; j=j+1; }
+    let ep=0;
+    while ep<epochs {
+        let i=0;
+        while i<4 {
+            let x=floor(i/2); let y=i%2; let target=(x+y)%2;
+            let s=w[16]; j=0;
+            while j<4 { h[j]=sigmoid(w[3*j]*x+w[3*j+1]*y+w[3*j+2]); s=s+w[12+j]*h[j]; j=j+1; }
+            let output=sigmoid(s);
+            # Binary cross entropy with sigmoid: output derivative p-y.
+            let delta=output-target; j=0;
+            while j<4 {
+                let dh=delta*w[12+j]*h[j]*(1-h[j]);
+                w[3*j]=w[3*j]-rate*dh*x;
+                w[3*j+1]=w[3*j+1]-rate*dh*y;
+                w[3*j+2]=w[3*j+2]-rate*dh;
+                w[12+j]=w[12+j]-rate*delta*h[j]; j=j+1;
+            }
+            w[16]=w[16]-rate*delta; i=i+1;
+        }
+        ep=ep+1;
+    }
+    return w;
+}
+# Stable scaled dot product attention, one head, square sequence, flattened arrays.
+fn attention(q,k,v,n,d) {
+    assert(len(q)==n*d && len(k)==n*d && len(v)==n*d && n>0 && d>0);
+    let out=array(n*d); let scores=array(n); let i=0;
+    while i<n {
+        let j=0; let high=-1e300;
+        while j<n {
+            let z=0; let t=0;
+            while t<d { z=z+q[i*d+t]*k[j*d+t]; t=t+1; }
+            scores[j]=z/sqrt(d); high=max(high,scores[j]); j=j+1;
+        }
+        let total=0; j=0;
+        while j<n { scores[j]=exp(scores[j]-high); total=total+scores[j]; j=j+1; }
+        j=0;
+        while j<n { let u=0; let weight=scores[j]/total; while u<d { out[i*d+u]=out[i*d+u]+weight*v[j*d+u]; u=u+1; } j=j+1; }
+        i=i+1;
+    }
+    return out;
+}

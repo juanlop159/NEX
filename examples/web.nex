@@ -1,0 +1,5 @@
+use "../lib/mathx.nex";
+fn main() {
+ let page="<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>NEX Math</title><style>body{font:18px system-ui;background:#101820;color:#e8f6f3;max-width:42rem;margin:4rem auto;padding:1rem}strong{color:#84f5c9}</style><h1>NEX Math</h1><p>Sumatoria exacta de cuadrados de múltiplos de 3 o 5.</p><strong>";
+ page=concat(page,text(square_union(100000,3,5)));page=concat(page,"</strong><p>HTML generado por un programa NEX.</p></html>");write_text("index.html",page);
+}

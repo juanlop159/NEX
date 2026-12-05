@@ -1,0 +1,3 @@
+use "../lib/world.nex";
+use "../lib/cinema.nex";
+fn main() {let w=arg(0);let h=arg(1);let t=arg(2);assert(w>=16 && h>=16 && w<=1920 && h<=1920 && floor(w)==w && floor(h)==h && t>=0 && t<=10);png("resonance_still.png",w,h,render_world(w,h,t));}

@@ -1,0 +1,11 @@
+# Analytic ray-sphere intersections, floor reflections and soft shadow approximation.
+fn hit_sphere(ox,oy,oz,dx,dy,dz,cx,cy) {let px=ox-cx;let py=oy-cy;let b=px*dx+py*dy+oz*dz;let c=px*px+py*py+oz*oz-0.1444;let d=b*b-c;if d<0 {return -1;}let q=-b-sqrt(d);if q>0.0001 {return q;}return -1;}
+fn tone(x) {return 255*sqrt(max(0,min(1,x)));}
+fn render_world(w,h,t) {let img=array(w*h*3);let cx=ball_x(t);let cy=ball_height(t);let y=0;while y<h {let x=0;while x<w {
+ let dx=(x+0.5-w/2)/h;let dy=-(y+0.5-h*0.41)/h;let dz=1.45;let norm=sqrt(dx*dx+dy*dy+dz*dz);dx=dx/norm;dy=dy/norm;dz=dz/norm;
+ let oy=1.15;let oz=-4.5;let q=hit_sphere(0,oy,oz,dx,dy,dz,cx,cy);let ft=100000;if dy<0 {ft=-oy/dy;}
+ let horizon=exp(-abs(dy)*11);let r=0.009+0.028*horizon;let g=0.016+0.055*horizon;let b=0.038+0.11*horizon;
+ if ft<50 {let fx=dx*ft;let fz=oz+dz*ft;let dist=(fx-cx)*(fx-cx)+fz*fz;let shadow=exp(-dist/(0.11+0.24*cy))/(1+cy*1.6);let light=0.25+0.32*exp(-(fx*fx+(fz-1)*(fz-1))*0.12);let tile=(floor(fx)+floor(fz))%2;let grid=0.012;if tile==0 {grid=0.028;}let glow=exp(-abs(fz-2.5)*10)*0.09;r=(grid+0.025)*light*(1-0.8*shadow)+glow*0.12;g=(grid+0.05)*light*(1-0.8*shadow)+glow*0.8;b=(grid+0.09)*light*(1-0.8*shadow)+glow;let ref=hit_sphere(fx,0.001,fz,dx,-dy,dz,cx,cy);if ref>0 {let fres=0.18+0.35*(1-abs(dy))*(1-abs(dy));r=r+0.48*fres;g=g+0.19*fres;b=b+0.055*fres;}}
+ if q>0 && q<ft {let nx=(dx*q-cx)/0.38;let ny=(oy+dy*q-cy)/0.38;let nz=(oz+dz*q)/0.38;let diffuse=max(0,nx*(-0.55)+ny*0.73+nz*(-0.40));let spec=max(0,nx*(-0.31)+ny*0.42+nz*(-0.85));spec=spec*spec;spec=spec*spec;spec=spec*spec;spec=spec*spec;let rim=1-max(0,-nx*dx-ny*dy-nz*dz);rim=rim*rim;r=0.065+0.79*diffuse+0.8*spec+0.06*rim;g=0.024+0.30*diffuse+0.8*spec+0.22*rim;b=0.012+0.065*diffuse+0.8*spec+0.42*rim;}
+ let vign=max(0.55,1-0.65*((x/w-0.5)*(x/w-0.5)+(y/h-0.5)*(y/h-0.5)));let p=(y*w+x)*3;img[p]=tone(r*vign);img[p+1]=tone(g*vign);img[p+2]=tone(b*vign);x=x+1;}y=y+1;}return img;}
+fn frame_name(f) {let name=text(f);if f<10 {name=concat("00",name);}else {if f<100 {name=concat("0",name);}}return concat(concat("frame_",name),".png");}

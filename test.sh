@@ -1,0 +1,73 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+case "$(uname -s):$(uname -m)" in Darwin:arm64) BIN="$ROOT/bin/nex-darwin-arm64";; Linux:x86_64) BIN="$ROOT/bin/nex-linux-amd64";; *) exit 1;; esac
+OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT HUP INT TERM
+cd "$OUT"
+"$BIN" run "$ROOT/tests/core.nex"
+"$BIN" interpret "$ROOT/tests/core.nex"
+"$BIN" run "$ROOT/tests/advanced.nex"
+"$BIN" interpret "$ROOT/tests/advanced.nex"
+"$BIN" self-build "$ROOT/core/main.nex" -o self.nxb
+cmp self.nxb "$ROOT/cmd/nex/core.json"
+"$BIN" self-build-ref "$ROOT/core/main.nex" -o self-ref.nxb
+cmp self.nxb self-ref.nxb
+echo 'PASS self-host fixed point (native and NEX reference VM)'
+"$BIN" build "$ROOT/tests/fold.nex" -o folded.nxb
+[ "$("$BIN" exec folded.nxb)" = 14 ]
+[ "$("$BIN" interpret-bc folded.nxb)" = 14 ]
+echo 'PASS constant folding execution'
+"$BIN" run "$ROOT/examples/aurora.nex" 32 20
+mv aurora.png aurora-fast.png
+"$BIN" interpret "$ROOT/examples/aurora.nex" 32 20
+cmp aurora.png aurora-fast.png
+echo 'PASS aurora native/reference pixel bytes identical' 
+"$BIN" run "$ROOT/tests/graphics_equivalence.nex"
+"$BIN" run "$ROOT/examples/graphics.nex"
+"$BIN" build "$ROOT/examples/graphics.nex" -o graphics.nxb
+mv graphics.png reference.png
+"$BIN" exec graphics.nxb
+cmp graphics.png reference.png
+"$BIN" run "$ROOT/examples/physics.nex"
+"$BIN" run "$ROOT/examples/intelligence.nex"
+for name in bad_index bad_call bad_scope; do
+  if "$BIN" run "$ROOT/tests/$name.nex"; then echo "FAIL: $name" >&2; exit 1; fi
+  echo "PASS rejected $name"
+done
+"$BIN" run "$ROOT/tests/cinema.nex"
+"$BIN" run "$ROOT/examples/cinema.nex" 32 24 3
+"$BIN" movie . 24 3 test.avi
+[ "$(head -c 4 test.avi)" = RIFF ]
+echo 'PASS native AVI mux smoke test'
+"$BIN" run "$ROOT/tests/physical.nex"
+"$BIN" run "$ROOT/examples/planet.nex" 32 24 2
+"$BIN" run "$ROOT/examples/glass.nex" 32 24 2
+"$BIN" run "$ROOT/examples/optical_cinema.nex" 48 32 3 2 1
+"$BIN" movie . 24 3 optical.avi
+echo 'PASS PHYSIS smoke tests'
+"$BIN" run "$ROOT/tests/matter_math.nex"
+"$BIN" run "$ROOT/examples/web.nex"
+[ -s index.html ]
+echo 'PASS matter and web smoke tests'
+"$BIN" build-raw "$ROOT/tests/semantic.nex" -o raw.nxb
+"$BIN" build "$ROOT/tests/semantic.nex" -o opt.nxb
+"$BIN" exec raw.nxb 100000 3 5 > raw.txt
+"$BIN" exec opt.nxb 100000 3 5 > opt.txt
+cmp raw.txt opt.txt
+"$BIN" interpret-bc opt.nxb 1000 4 6 > opt-ref.txt
+"$BIN" exec raw.nxb 1000 4 6 > raw-ref.txt
+cmp opt-ref.txt raw-ref.txt
+"$BIN" explain "$ROOT/tests/semantic.nex" | grep '2 semantic rewrites'
+echo 'PASS semantic rewrites'
+"$BIN" run "$ROOT/tests/i64.nex" > integer.txt
+"$BIN" interpret "$ROOT/tests/i64.nex" > integer-ref.txt
+cmp integer.txt integer-ref.txt
+cat integer.txt
+for expression in 'i64("9223372036854775807")+i64(1)' 'i64("-9223372036854775808")/i64(-1)' 'i64(1)/i64(0)' 'i64(1)+1' 'f64(i64("9007199254740993"))' 'i64(9007199254740993)'; do
+ printf 'fn main() { print(%s); }\n' "$expression" > badint.nex
+ for mode in run interpret; do
+  if "$BIN" "$mode" badint.nex; then echo "FAIL invalid integer $expression" >&2; exit 1; fi
+ done
+done
+echo 'PASS integer traps native/reference'
+echo 'PASS all tests'  

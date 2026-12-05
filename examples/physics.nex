@@ -1,0 +1,26 @@
+use "../lib/graphics.nex";
+use "../lib/physics.nex";
+fn main() {
+    let w=480; let h=360; let img=array(w*h*3);
+    let p=0;
+    while p < w*h { img[3*p]=8; img[3*p+1]=15; img[3*p+2]=30; p=p+1; }
+    let trace=orbit(6000,0.004);
+    let i=0;
+    while i < len(trace)/2 {
+        let x=floor(w/2+trace[2*i]*140);
+        let y=floor(h/2-trace[2*i+1]*140);
+        pixel(img,w,h,x,y,64,230,215);
+        pixel(img,w,h,x+1,y,64,230,215);
+        i=i+1;
+    }
+    let dy=-7;
+    while dy <= 7 {
+        let dx=-7;
+        while dx <= 7 {
+            if dx*dx+dy*dy <= 49 { pixel(img,w,h,w/2+dx,h/2+dy,255,194,79); }
+            dx=dx+1;
+        }
+        dy=dy+1;
+    }
+    png("physics.png",w,h,img);
+}

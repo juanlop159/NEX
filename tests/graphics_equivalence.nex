@@ -1,0 +1,7 @@
+use "../lib/graphics.nex";
+fn main() {
+    let start=seconds(); let a=mandelbrot_mode(240,160,100,-0.65,0,3.1,0); print(seconds()-start);
+    start=seconds(); let b=mandelbrot_mode(240,160,100,-0.65,0,3.1,1); print(seconds()-start);
+    let i=0; while i<len(a) { assert(a[i]==b[i]); i=i+1; }
+    print("PASS: 115200 RGB channels identical");
+}

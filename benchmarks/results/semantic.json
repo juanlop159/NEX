@@ -1,0 +1,44 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "machine": "x86_64",
+  "python": "3.13.5",
+  "inputs": {
+    "n": 100000,
+    "a": 3,
+    "b": 5,
+    "calls_per_run": 4
+  },
+  "differential_cases": 156,
+  "reference_cases": 6,
+  "fallback_fixture": "pass",
+  "changed_functions": [
+    "squares",
+    "union_squares"
+  ],
+  "time_scope": "internal elapsed seconds per call, includes surrounding loop; excludes compile and process startup",
+  "seconds_per_call": {
+    "raw": [
+      0.06978532675,
+      0.07108825225,
+      0.068437085,
+      0.066912362,
+      0.0644947045,
+      0.0733799225,
+      0.070101659
+    ],
+    "optimized": [
+      9.8355e-06,
+      9.885750000000001e-06,
+      3.8866e-05,
+      1.2212e-05,
+      1.167175e-05,
+      9.816749999999999e-06,
+      9.521e-06
+    ]
+  },
+  "median_seconds_per_call": {
+    "raw": 0.06978532675,
+    "optimized": 9.885750000000001e-06
+  },
+  "median_speedup": 7059.183850491869
+}

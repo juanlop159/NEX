@@ -1,0 +1,6 @@
+use "../lib/optics.nex";
+fn main() {
+ let w=arg(0);let h=arg(1);let samples=arg(2);let t=arg(3);
+ assert(w>=16 && h>=16 && w<=1920 && h<=1920 && floor(w)==w && floor(h)==h && samples>=1 && samples<=4 && floor(samples)==samples);
+ png("optics.png",w,h,render_optics(w,h,samples,t));print(seconds());
+}

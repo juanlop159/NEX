@@ -1,0 +1,83 @@
+fn rgb(r,g,b) {let a=array(3);a[0]=r;a[1]=g;a[2]=b;return a;}
+# Linear RGB studio environment, geometric optics and stratified sampling.
+# Analytic environment is artistic; not a full light transport solver.
+fn sqr(a) {return a*a;}
+fn clamp01(a) {return max(0,min(1,a));}
+fn fresnel(c,f0) {let q=1-clamp01(c);return f0+(1-f0)*q*q*q*q*q;}
+fn sphere_t(ox,oy,oz,dx,dy,dz,cx,cy,cz,r) {
+ let px=ox-cx;let py=oy-cy;let pz=oz-cz;
+ let b=px*dx+py*dy+pz*dz;let d=b*b-(px*px+py*py+pz*pz-r*r);
+ if d<0 {return -1;}let t=-b-sqrt(d);if t>0.00001 {return t;}t=-b+sqrt(d);if t>0.00001 {return t;}return -1;
+}
+fn panel(a) {let x=a*a;return x*x*x*x;}
+fn studio(dx,dy,dz) {
+ let horizon=exp(-abs(dy)*5);let up=max(0,dy);
+ let a=exp(-panel((dx+0.56)/0.34)-panel((dy-0.55)/0.28)-sqr((dz+0.55)/0.55));
+ let b=exp(-panel((dx-0.80)/0.18)-panel((dy-0.21)/0.50)-sqr((dz+0.47)/0.50));
+ let c=exp(-sqr((dx-0.12)/0.45)-sqr((dy-0.94)/0.13)-sqr((dz-0.15)/0.44));
+ return rgb(0.035+0.07*horizon+0.08*up+7*a+0.13*b+2*c,0.046+0.10*horizon+0.09*up+5.3*a+2.8*b+1.8*c,0.072+0.15*horizon+0.12*up+3.1*a+5.4*b+1.5*c);
+}
+fn srgb(v) {v=max(0,v);v=v/(1+v);if v<=0.0031308 {return 255*12.92*v;}return 255*(1.055*exp(log(v)/2.4)-0.055);}
+fn orb_color(ox,oy,oz,dx,dy,dz,t,cx,cy) {
+ let nx=(ox+t*dx-cx)/0.75;let ny=(oy+t*dy-cy)/0.75;let nz=(oz+t*dz)/0.75;
+ let cosi=clamp01(-(nx*dx+ny*dy+nz*dz));
+ let rx=dx+2*cosi*nx;let ry=dy+2*cosi*ny;let rz=dz+2*cosi*nz;
+ let e=studio(rx,ry,rz);
+ # Polished conductor, per-channel Schlick approximation.
+ let fr=fresnel(cosi,0.91);let fg=fresnel(cosi,0.64);let fb=fresnel(cosi,0.30);
+ return rgb(e[0]*fr,e[1]*fg,e[2]*fb);
+}
+# Snell's law: vector refraction with explicit total internal reflection.
+fn refract(dx,dy,dz,nx,ny,nz,eta) {
+ let c=clamp01(-(dx*nx+dy*ny+dz*nz));let k=1-eta*eta*(1-c*c);
+ if k<0 {return rgb(0,0,0);}let v=eta*c-sqrt(k);
+ return rgb(eta*dx+v*nx,eta*dy+v*ny,eta*dz+v*nz);
+}
+fn glass_color(ox,oy,oz,dx,dy,dz,t,cx,cy) {
+ let nx=(ox+t*dx-cx)/0.75;let ny=(oy+t*dy-cy)/0.75;let nz=(oz+t*dz)/0.75;
+ let cosi=clamp01(-(nx*dx+ny*dy+nz*dz));let f=fresnel(cosi,0.04);
+ let reflected=studio(dx+2*cosi*nx,dy+2*cosi*ny,dz+2*cosi*nz);
+ let inside=refract(dx,dy,dz,nx,ny,nz,1/1.5);
+ let chord=-1.5*(nx*inside[0]+ny*inside[1]+nz*inside[2]);
+ let ex=nx+inside[0]*chord/0.75;let ey=ny+inside[1]*chord/0.75;let ez=nz+inside[2]*chord/0.75;
+ let out=refract(inside[0],inside[1],inside[2],-ex,-ey,-ez,1.5);
+ let transmit=studio(out[0],out[1],out[2]);
+ let exitcos=clamp01(inside[0]*ex+inside[1]*ey+inside[2]*ez);
+ let weight=(1-f)*(1-fresnel(exitcos,0.04));
+ # Beer-Lambert absorption, independent RGB extinction coefficients.
+ return rgb(f*reflected[0]+weight*transmit[0]*exp(-1.2*chord),f*reflected[1]+weight*transmit[1]*exp(-0.20*chord),f*reflected[2]+weight*transmit[2]*exp(-0.06*chord));
+}
+fn material_color(ox,oy,oz,dx,dy,dz,t,cx,cy,material) {
+ if material==1 {return glass_color(ox,oy,oz,dx,dy,dz,t,cx,cy);}return orb_color(ox,oy,oz,dx,dy,dz,t,cx,cy);
+}
+fn optical_ray(dx,dy,dz,cx,cy,material) {
+ let oy=1.35;let oz=-4.6;let q=sphere_t(0,oy,oz,dx,dy,dz,cx,cy,0,0.75);
+ let ft=100000;if dy<0 {ft=-oy/dy;}
+ if q>0 && q<ft {return material_color(0,oy,oz,dx,dy,dz,q,cx,cy,material);}
+ if ft<55 {
+  let fx=dx*ft;let fz=oz+dz*ft;
+  let shadow=exp(-((fx-cx)*(fx-cx)+fz*fz)/(0.35+0.2*cy))/(1+max(0,cy-0.75)*1.4);
+  let light=0.38+0.45*exp(-0.18*(fx*fx+fz*fz));
+  let base=(0.06+0.009*sin(13*fx+2*sin(fz))*sin(13*fz)*exp(-ft*0.15))*light*(1-0.83*shadow);
+  let e=studio(dx,-dy,dz);let ref=sphere_t(fx,0.00001,fz,dx,-dy,dz,cx,cy,0,0.75);
+  if ref>0 {e=material_color(fx,0.00001,fz,dx,-dy,dz,ref,cx,cy,material);}
+  let f=fresnel(abs(dy),0.045)*0.67;
+  let fog=1-exp(-ft*0.045);return rgb((base*0.62+e[0]*f)*(1-fog)+0.045*fog,(base*0.81+e[1]*f)*(1-fog)+0.08*fog,(base+e[2]*f)*(1-fog)+0.13*fog);
+ }
+ let g=exp(-abs(dy)*6);let halo=exp(-3.7*(dx*dx+sqr(dy-0.08)));
+ return rgb(0.009+0.022*g+0.014*halo,0.014+0.031*g+0.035*halo,0.024+0.050*g+0.056*halo);
+}
+fn render_state(w,h,samples,cx,cy,material) {
+ let img=array(w*h*3);let y=0;
+ while y<h {let x=0;while x<w {let r=0;let g=0;let b=0;let j=0;
+  while j<samples {let i=0;while i<samples {
+   let dx=(x+(i+0.5)/samples-w/2)/h;let dy=-(y+(j+0.5)/samples-h*0.40)/h;let dz=1.55;
+   let n=sqrt(dx*dx+dy*dy+dz*dz);let col=optical_ray(dx/n,dy/n,dz/n,cx,cy,material);
+   r=r+col[0];g=g+col[1];b=b+col[2];i=i+1;}j=j+1;}
+  let p=(y*w+x)*3;let k=(0.95-0.4*(sqr(x/w-0.5)+sqr(y/h-0.5)))/(samples*samples);
+  img[p]=srgb(r*k);img[p+1]=srgb(g*k);img[p+2]=srgb(b*k);x=x+1;}y=y+1;}
+ return img;
+}
+
+fn render_material(w,h,samples,t,material) {return render_state(w,h,samples,0.28*sin(t*2),0.75+0.40*abs(sin(t*2.5)),material);}
+fn render_optics(w,h,samples,t) {return render_material(w,h,samples,t,0);}

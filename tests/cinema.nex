@@ -1,0 +1,7 @@
+use "../lib/world.nex";
+use "../lib/sonic.nex";
+use "../lib/cinema.nex";
+fn main() {
+ let e=event_table();let i=0;while i<8 {assert(abs(ball_height(e[2*i])-0.38)<0.0000001);assert(e[2*i+2]>e[2*i]);assert(abs(e[2*i+3]/e[2*i+1]-0.72)<0.0000001);i=i+1;}
+ let a=seconds();let ref=sound_track(72,24,24000,e);let b=seconds();let fast=sound_sparse(72,24,24000,e);let c=seconds();let maxerr=0;i=0;while i<len(ref) {maxerr=max(maxerr,abs(ref[i]-fast[i]));i=i+1;}assert(maxerr==0);print("PASS audio exact equality, stereo samples:");print(len(ref));print("Reference seconds:");print(b-a);print("Sparse seconds:");print(c-b);print("Speedup:");print((b-a)/(c-b));let pixels=render_world(32,24,0.5);assert(len(pixels)==32*24*3);wav("test.wav",24000,fast);print("PASS world and media");
+}

@@ -1,0 +1,93 @@
+# NEX self compiler. State: tokens, cursor, instructions, names, slots.
+fn pair(a,b) { let l=list(); push(l,a); push(l,b); return l; }
+fn triple(a,b,c) { let l=pair(a,b); push(l,c); return l; }
+fn quad(a,b,c,d) { let l=triple(a,b,c); push(l,d); return l; }
+fn digit(c) { return c>=48 && c<=57; }
+fn letter(c) { return (c>=65 && c<=90) || (c>=97 && c<=122) || c==95 || c>=128; }
+fn lex_nex(s) {
+ let t=list(); let i=0; let line=1; let n=len(s);
+ while i<n {
+  let c=s[i]; let start=i; let kind=0;
+  if c<=32 { if c==10 { line=line+1; } i=i+1; }
+  else { if c==35 { while i<n && s[i]!=10 { i=i+1; } }
+  else {
+   if letter(c) { kind=1; i=i+1; while i<n && (letter(s[i]) || digit(s[i])) { i=i+1; } }
+   else { if digit(c) || (c==46 && i+1<n && digit(s[i+1])) {
+    kind=2; i=i+1; while i<n && (digit(s[i]) || s[i]==46) { i=i+1; }
+    if i<n && (s[i]==101 || s[i]==69) { i=i+1; if i<n && (s[i]==43 || s[i]==45) { i=i+1; } while i<n && digit(s[i]) { i=i+1; } }
+   } else { if c==34 { kind=3; i=i+1; while i<n && s[i]!=34 { if s[i]==92 { i=i+1; } i=i+1; } if i>=n { error("unterminated string"); } i=i+1; }
+   else { i=i+1; if i<n { let two=slice(s,start,i+1); if two=="==" || two=="!=" || two=="<=" || two==">=" || two=="&&" || two=="||" { i=i+1; } } } } }
+   push(t,triple(kind,slice(s,start,i),line));
+  } }
+ }
+ push(t,triple(4,"<EOF>",line)); return t;
+}
+fn current(p) { return p[0][p[1]]; }
+fn symbol(p,s) { let t=current(p); return t[0]!=3 && t[1]==s; }
+fn take(p) { let t=current(p); if t[0]==4 { error("unexpected end of file"); } p[1]=p[1]+1; return t; }
+fn accept(p,s) { if symbol(p,s) { take(p); return 1; } return 0; }
+fn want(p,s) { if !accept(p,s) { let t=current(p); error(concat(concat(concat("line ",text(t[2])),": expected "),s)); } return 0; }
+fn name_nex(p) { let t=take(p); if t[0]!=1 { error("expected identifier"); } return t[1]; }
+fn emit(p,op,a,n,s) { let c=p[2]; push(c,quad(op,a,n,s)); return len(c)-1; }
+fn op_nex(p,op) { return emit(p,op,0,0,""); }
+fn patch(p,j) { let c=p[2]; put(c[j],1,len(c)); return 0; }
+fn slot(p,s,declare) {
+ let names=p[3]; let j=len(names)-1;
+ while j>=0 { let v=names[j]; if v[0]==s { if declare { error(concat("duplicate variable ",s)); } return v[1]; } j=j-1; }
+ if !declare { error(concat("unknown variable ",s)); }
+ let index=p[4]; p[4]=index+1; push(names,pair(s,index)); return index;
+}
+fn precedence(s) { if s=="||" {return 1;} if s=="&&" {return 2;} if s=="==" || s=="!=" {return 3;} if s=="<" || s=="<=" || s==">" || s==">=" {return 4;} if s=="+" || s=="-" {return 5;} if s=="*" || s=="/" || s=="%" {return 6;} return 0; }
+fn opcode(s) { if s=="+" {return 4;} if s=="-" {return 5;} if s=="*" {return 6;} if s=="/" {return 7;} if s=="%" {return 8;} if s=="==" {return 11;} if s=="!=" {return 12;} if s=="<" {return 13;} if s=="<=" {return 14;} if s==">" {return 15;} if s==">=" {return 16;} error("invalid operator"); return 0; }
+fn expr_nex(p,minimum) {
+ let start=len(p[2]); let t=take(p); let k=t[0]; let s=t[1];
+ if k==2 { emit(p,0,0,parse_number(s),""); }
+ else { if k==3 { emit(p,1,0,0,unquote(s)); }
+ else { if s=="-" || s=="!" { expr_nex(p,7); if s=="-" {op_nex(p,9);} else {op_nex(p,10);} }
+ else { if s=="(" {expr_nex(p,1);want(p,")");}
+ else { if k==1 { if accept(p,"(") { let argc=0; if !symbol(p,")") { expr_nex(p,1); argc=1; while accept(p,",") {expr_nex(p,1);argc=argc+1;} } want(p,")");emit(p,19,argc,0,s); } else {emit(p,2,slot(p,s,0),0,"");} }
+ else {error(concat("expected expression: ",s));} } } } }
+ while accept(p,"[") {expr_nex(p,1);want(p,"]");op_nex(p,22);}
+ let next=current(p); let pr=precedence(next[1]); if next[0]!=0 {pr=0;}
+ while pr>=minimum {
+  let o=take(p)[1];
+  if o=="&&" || o=="||" {op_nex(p,10);op_nex(p,10);op_nex(p,24);let jop=18;if o=="||" {jop=25;} let j=emit(p,jop,0,0,"");op_nex(p,21);expr_nex(p,pr+1);op_nex(p,10);op_nex(p,10);patch(p,j);}
+  else {let mid=len(p[2]);expr_nex(p,pr+1);let code=p[2];let folded=0;
+   # Only fold exact small integer arithmetic; no change to floating-point order.
+   if mid==start+1 && len(code)==mid+1 && code[start][0]==0 && code[mid][0]==0 && (o=="+" || o=="-" || o=="*") {
+    let a=code[start][2];let b=code[mid][2];
+    if abs(a)<=1000000 && abs(b)<=1000000 && floor(a)==a && floor(b)==b && a>=0 && b>=0 {
+     let r=a+b;if o=="-" {r=a-b;}if o=="*" {r=a*b;}
+     pop(code);pop(code);emit(p,0,0,r,"");folded=1;
+    }
+   }
+   if !folded {op_nex(p,opcode(o));}
+  }
+  next=current(p);pr=precedence(next[1]);if next[0]!=0 {pr=0;}
+ }
+ return 0;
+}
+fn block_nex(p) { let names=p[3];let mark=len(names);want(p,"{");while !symbol(p,"}") {stmt_nex(p);}want(p,"}");while len(names)>mark {pop(names);}return 0; }
+fn stmt_nex(p) {
+ if accept(p,"let") {let s=name_nex(p);want(p,"=");expr_nex(p,1);emit(p,3,slot(p,s,1),0,"");want(p,";");return 0;}
+ if accept(p,"while") {let start=len(p[2]);expr_nex(p,1);let j=emit(p,18,0,0,"");block_nex(p);emit(p,17,start,0,"");patch(p,j);return 0;}
+ if accept(p,"if") {expr_nex(p,1);let j=emit(p,18,0,0,"");block_nex(p);if accept(p,"else") {let end=emit(p,17,0,0,"");patch(p,j);block_nex(p);patch(p,end);}else {patch(p,j);}return 0;}
+ if accept(p,"return") {expr_nex(p,1);want(p,";");op_nex(p,20);return 0;}
+ let t=current(p);let ts=p[0];let i=p[1]+1;
+ if t[0]==1 && ts[i][1]=="=" {let s=name_nex(p);want(p,"=");expr_nex(p,1);emit(p,3,slot(p,s,0),0,"");want(p,";");return 0;}
+ if t[0]==1 && ts[i][1]=="[" {let depth=1;i=i+1;while i<len(ts) && depth>0 {if ts[i][0]==0 {if ts[i][1]=="[" {depth=depth+1;}if ts[i][1]=="]" {depth=depth-1;}}i=i+1;}
+  if i<len(ts) && ts[i][1]=="=" {let s=name_nex(p);emit(p,2,slot(p,s,0),0,"");want(p,"[");expr_nex(p,1);want(p,"]");want(p,"=");expr_nex(p,1);op_nex(p,23);want(p,";");return 0;}
+ }
+ expr_nex(p,1);want(p,";");op_nex(p,21);return 0;
+}
+fn find_fn(fs,s) {let i=0;while i<len(fs) {if fs[i][0]==s {return i;}i=i+1;}return -1;}
+fn compile_file(path,fs,seen) {
+ path=absolute(path);let j=0;while j<len(seen) {if seen[j]==path {return 0;}j=j+1;}push(seen,path);
+ let p=quad(lex_nex(read(path)),0,list(),list());push(p,0);
+ while !symbol(p,"<EOF>") {
+  if accept(p,"use") {let t=take(p);if t[0]!=3 {error("expected import path");}let rel=unquote(t[1]);if is_absolute(rel) {error("absolute import forbidden");}want(p,";");compile_file(resolve(path,rel),fs,seen);}
+  else {want(p,"fn");let s=name_nex(p);if find_fn(fs,s)>=0 || arity(s)>=0 {error(concat("reserved or duplicate function: ",s));}p[2]=list();p[3]=list();p[4]=0;want(p,"(");let argc=0;if !symbol(p,")") {slot(p,name_nex(p),1);argc=1;while accept(p,",") {slot(p,name_nex(p),1);argc=argc+1;}}want(p,")");block_nex(p);op_nex(p,0);op_nex(p,20);push(fs,quad(s,argc,p[4],p[2]));}
+ }
+ return 0;
+}
+fn compile_nex_raw(path) {let fs=list();compile_file(path,fs,list());let main_index=find_fn(fs,"main");if main_index<0 || fs[main_index][1]!=0 {error("fn main() required");}let j=0;while j<len(fs) {let c=fs[j][3];let k=0;while k<len(c) {let ins=c[k];if ins[0]==19 {let a=arity(ins[3]);if a<0 {let f=find_fn(fs,ins[3]);if f<0 {error(concat("unknown function: ",ins[3]));}a=fs[f][1];}if a!=ins[1] {error(concat("wrong arity: ",ins[3]));}}k=k+1;}j=j+1;}return fs;}

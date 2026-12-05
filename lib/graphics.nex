@@ -1,0 +1,39 @@
+# Pixel buffers are packed RGB, mutable arrays of numbers.
+fn pixel(img, w, h, x, y, r, g, b) {
+    if x >= 0 && x < w && y >= 0 && y < h {
+        let p = (y*w+x)*3;
+        img[p] = r; img[p+1] = g; img[p+2] = b;
+    }
+    return 0;
+}
+fn mandelbrot_mode(w, h, limit, cx, cy, scale, optimize) {
+    let img = array(w*h*3);
+    let y = 0;
+    while y < h {
+        let x = 0;
+        while x < w {
+            let a = cx+(x-w/2)*scale/w;
+            let b = cy+(y-h/2)*scale/w;
+            let u = 0; let v = 0; let k = 0;
+            let q=(a-0.25)*(a-0.25)+b*b;
+            # Analytic interior rejection (margin avoids floating-point boundaries).
+            if optimize && (q*(q+a-0.25) < 0.25*b*b-1e-12 || (a+1)*(a+1)+b*b < 0.0625-1e-12) { k=limit; }
+            while k < limit && u*u+v*v <= 4 {
+                let next = u*u-v*v+a;
+                v = 2*u*v+b; u = next; k = k+1;
+            }
+            let p = (y*w+x)*3;
+            if k < limit {
+                let t = log(1+k)/log(1+limit);
+                img[p] = 16+220*t*t;
+                img[p+1] = 25+140*t+55*sin(t*8);
+                img[p+2] = 50+190*t;
+            } else { img[p]=7; img[p+1]=13; img[p+2]=28; }
+            x=x+1;
+        }
+        y=y+1;
+    }
+    return img;
+}
+
+fn mandelbrot(w,h,limit,cx,cy,scale) { return mandelbrot_mode(w,h,limit,cx,cy,scale,1); }

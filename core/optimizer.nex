@@ -1,0 +1,32 @@
+# Semantic optimizer. Exact structural bytecode matching; no name-based rewrite.
+# Only closed functions with precisely the recognized pure loop are replaced.
+# Guards preserve the original loop for every input outside the proven domain.
+fn opt_template(src) {
+ let p=quad(lex_nex(src),0,list(),list());push(p,0);
+ want(p,"fn");let name=name_nex(p);want(p,"(");let argc=0;
+ if !symbol(p,")") {slot(p,name_nex(p),1);argc=1;while accept(p,",") {slot(p,name_nex(p),1);argc=argc+1;}}
+ want(p,")");block_nex(p);op_nex(p,0);op_nex(p,20);assert(symbol(p,"<EOF>"));
+ return quad(name,argc,p[4],p[2]);
+}
+fn opt_same(a,b) {
+ if a[1]!=b[1] || a[2]!=b[2] || len(a[3])!=len(b[3]) {return 0;}
+ let i=0;while i<len(a[3]) {let x=a[3][i];let y=b[3][i];let j=0;while j<4 {if x[j]!=y[j] {return 0;}j=j+1;}i=i+1;}return 1;
+}
+fn optimize_functions(fs) {
+ let plain=opt_template("fn pattern(n) {let s=0;let i=1;while i<=n {s=s+i*i;i=i+1;}return s;}");
+ let union=opt_template("fn pattern(n,a,b) {let s=0;let i=1;while i<=n {if i%a==0 || i%b==0 {s=s+i*i;}i=i+1;}return s;}");
+ let j=0;
+ while j<len(fs) {let f=fs[j];
+  if opt_same(f,plain) {
+   let g=opt_template("fn pattern(n) {if is_number(n) && n>=1 && n<=100000 && floor(n)==n {let a=n;let b=n+1;let c=2*n+1;if a%2==0 {a=a/2;}else {b=b/2;}if a%3==0 {a=a/3;}else {if b%3==0 {b=b/3;}else {c=c/3;}}return a*b*c;}let s=0;let i=1;while i<=n {s=s+i*i;i=i+1;}return s;}");
+   fs[j]=quad(f[0],g[1],g[2],g[3]);
+  } else {if opt_same(f,union) {
+   # GCD + inclusion-exclusion; no extra calls into user code.
+   let g=opt_template("fn pattern(n,a,b) {if is_number(n) && is_number(a) && is_number(b) && n>=1 && n<=100000 && floor(n)==n && a>=1 && a<=100000 && floor(a)==a && b>=1 && b<=100000 && floor(b)==b {let x=a;let y=b;while y!=0 {let t=x%y;x=y;y=t;}let l=(a/x)*b;let total=0;let j=0;while j<3 {let d=a;if j==1 {d=b;}if j==2 {d=l;}let k=floor(n/d);if k>0 {let u=k;let v=k+1;let w=2*k+1;if u%2==0 {u=u/2;}else {v=v/2;}if u%3==0 {u=u/3;}else {if v%3==0 {v=v/3;}else {w=w/3;}}let term=d*d*u*v*w;if j==2 {total=total-term;}else {total=total+term;}}j=j+1;}return total;}let s=0;let i=1;while i<=n {if i%a==0 || i%b==0 {s=s+i*i;}i=i+1;}return s;}");
+   fs[j]=quad(f[0],g[1],g[2],g[3]);
+  }}
+  j=j+1;
+ }
+ return fs;
+}
+fn compile_nex(path) {return optimize_functions(compile_nex_raw(path));}

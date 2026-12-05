@@ -1,0 +1,37 @@
+# Equal temperament, ideal string equation and damped stiff-string modal synthesis.
+fn midi_hz(note) {return 440*exp(log(2)*(note-69)/12);}
+fn string_hz(length,tension,density) {assert(length>0 && tension>0 && density>0);return sqrt(tension/density)/(2*length);}
+# B dimensionless stiffness coefficient, normalized so mode 1 equals f0.
+fn partial_hz(f0,k,b) {return k*f0*sqrt((1+b*k*k)/(1+b));}
+fn pluck(out,rate,start,duration,note,vel,pan,stiffness,position) {
+ let f0=midi_hz(note);let begin=floor(start*rate);let count=min(floor(duration*rate),len(out)/2-begin);
+ let left=sqrt((1-pan)/2);let right=sqrt((1+pan)/2);let k=1;
+ while k<=12 {let f=partial_hz(f0,k,stiffness);
+ if f<rate*0.47 {
+  let amp=vel*sin(3.141592653589793*k*position)/(k*k);let decay=exp(-(0.9+0.25*k+0.001*f)/rate);
+  let theta=6.283185307179586*f/rate;let c=2*decay*cos(theta);let d=decay*decay;
+  let a=0;let b=amp*decay*sin(theta);let i=0;
+  while i<count {let t=i/rate;let onset=min(1,t*400);let release=min(1,(count-i)/(0.08*rate));let sample=a*onset*release;
+   let p=2*(begin+i);out[p]=out[p]+sample*left;out[p+1]=out[p+1]+sample*right;
+   let next=c*b-d*a;a=b;b=next;i=i+1;}
+ }k=k+1;}
+}
+# Feed-forward reflection taps, preserving dry signal, no recorded samples.
+fn acoustic_room(dry,rate) {
+ let out=array(len(dry));let n=len(dry)/2;let a=floor(rate*0.029);let b=floor(rate*0.047);let c=floor(rate*0.083);let i=0;let peak=0;
+ while i<n {let l=dry[2*i];let r=dry[2*i+1];if i>=a {l=l+0.18*dry[2*(i-a)+1];}if i>=b {r=r+0.18*dry[2*(i-b)];}if i>=c {l=l+0.10*dry[2*(i-c)];r=r+0.10*dry[2*(i-c)+1];}out[2*i]=l;out[2*i+1]=r;peak=max(peak,max(abs(l),abs(r)));i=i+1;}
+ let gain=0.86/max(0.86,peak);i=0;while i<len(out) {out[i]=out[i]*gain;i=i+1;}return out;
+}
+fn string_music(rate) {
+ let out=array(6*rate*2);
+ # Original arpeggio: D minor add9 to Bb major7, ringing over one another.
+ pluck(out,rate,0,3.0,50,0.52,-0.45,0.00025,0.23);
+ pluck(out,rate,0.32,2.9,57,0.45,-0.15,0.00035,0.21);
+ pluck(out,rate,0.64,2.7,64,0.44,0.3,0.00045,0.19);
+ pluck(out,rate,0.96,2.6,65,0.38,0.48,0.0005,0.25);
+ pluck(out,rate,1.6,3.4,46,0.53,-0.5,0.0002,0.23);
+ pluck(out,rate,1.92,3.3,53,0.43,-0.2,0.00025,0.21);
+ pluck(out,rate,2.24,3.1,62,0.4,0.2,0.0004,0.20);
+ pluck(out,rate,2.56,3.3,69,0.34,0.55,0.0006,0.24);
+ return acoustic_room(out,rate);
+}

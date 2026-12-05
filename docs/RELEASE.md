@@ -1,0 +1,42 @@
+# Signed distribution — 0.0.9
+
+The updater is implemented but not connected to a live GitHub repository. It is not an Apple notarization system. Linux end-to-end tests use signed fixtures with executable shell stubs; the macOS binary is cross-compiled and physical Mac execution has not been verified.
+
+## Owner: publish the first official release
+
+1. The public repository is https://github.com/juanlop159/nex-lang, licensed under Apache-2.0. Review the source tree and release candidates before publishing. Keep keys, credentials, and user-specific history out of Git. Integrate local changes in a separate branch.
+2. On the Mac, install the Go toolchain only if rebuilding/maintaining NEX; end users need no Go. From repository root, run `go test ./...`, `go build -trimpath -o bin/nex-darwin-arm64 ./cmd/nex`, `codesign --verify --strict bin/nex-darwin-arm64`, `sh test.sh`. Cross-build Linux with `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o bin/nex-linux-amd64 ./cmd/nex`. On a Linux runner also execute tests; do not publish until both environments pass. The CI workflow is provided but has not run on GitHub.
+3. Create a private Ed25519 signing seed **outside** the repository (once):
+
+```sh
+mkdir -p "$HOME/.config/nex-release"
+chmod 700 "$HOME/.config/nex-release"
+go run ./cmd/release keygen "$HOME/.config/nex-release/signing.seed"
+```
+
+Store the printed public key in the project's public release instructions. Back up the private seed offline, never commit it or paste it into an agent chat. Losing the key requires a new trust setup. Keep the initial public-key distribution independently authenticated. Do not use the fixture key as an official key.
+
+4. Build the release from clean reviewed source with matching version in `cmd/nex/main.go` and `install.sh`, then sign and package:
+
+```sh
+go run ./cmd/release package 0.0.9 "$HOME/.config/nex-release/signing.seed" dist
+```
+
+Upload `dist/manifest.json`, `dist/manifest.sig`, `dist/nex-darwin-arm64.zip` and `dist/nex-linux-amd64.zip` to a stable GitHub Release tagged `v0.0.9`. Use the GitHub web UI or authenticated `gh release create v0.0.9 dist/manifest.json dist/manifest.sig dist/nex-darwin-arm64.zip dist/nex-linux-amd64.zip --title 'NEX 0.0.9'`. Do not mark it latest until CI and review pass. Rebuild, test, and sign new versions with the same key. Release ZIPs contain the executable plus core/lib/examples/tests; the source tree remains in Git.
+
+## Users: configure once
+
+After installing 0.0.9, run (substitute the independently verified public key):
+
+```sh
+nex update configure https://github.com/juanlop159/nex-lang/releases/latest/download PUBLIC_KEY_HEX
+nex update --check
+nex update
+nex home
+```
+
+Configure enables automatic updates. Installed `nex run`, `nex build` and `nex check` check for an update at most once per 24 hours. No background daemon; if no command is run, no automatic check happens. New version takes effect on the next invocation. Network failure is nonfatal for ordinary commands; the initial check may delay invocation (HTTPS request deadlines apply). `nex update --manual` disables automation, `nex update --auto` re-enables it. `NEX_NO_UPDATE=1 nex run ...` skips it per invocation. `nex rollback` restores the previous executable and disables auto-update. Old version libraries remain available; `nex home` prints the matching path. Save personal programs outside the version directories. Offline execution does not depend on GitHub.
+
+## Trust model and limitations
+
+HTTPS transport, pinned Ed25519 verification over raw manifest bytes, SHA-256 and size verification of platform ZIP, bounded extraction and rejection of unsafe paths, version ordering, filesystem lock, versioned library directory, candidate version + i64 smoke test, macOS signature check, previous binary backup, and same-directory atomic executable replacement. No untrusted shell execution from the download. The signed executable itself is necessarily trusted code. Publication and initial installation still require a trusted channel. No Apple Developer ID or notarization; the Gatekeeper issue must be verified on the physical M4. Release automation is intentionally not configured with a private signing secret. No automatic key rotation, threshold signatures or freeze-attack protection; a replayed older release cannot downgrade an installed newer version, but may hide new updates. This is an experimental updater, not a fully audited secure update framework (e.g. TUF). A forced shutdown can leave staging files; user source files are outside updater-managed directories. Do not publish claims of production security.

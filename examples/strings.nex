@@ -1,0 +1,2 @@
+use "../lib/acoustics.nex";
+fn main() {let rate=48000;wav("strings.wav",rate,string_music(rate));print(seconds());}

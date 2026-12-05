@@ -1,0 +1,11 @@
+# Damped inharmonic modes, stereo panning, early room reflections.
+fn resonance(t,vel) {if t<0 || t>0.65 {return 0;}let a=vel/5.05;let onset=min(1,t*1200);return a*onset*(0.42*exp(-15*t)*sin(6.2831853*196*t)+0.22*exp(-27*t)*sin(6.2831853*517*t)+0.12*exp(-43*t)*sin(6.2831853*1049*t)+0.08*exp(-72*t)*sin(6.2831853*2417*t));}
+fn sound_track(frames,fps,rate,e) {let count=frames*rate/fps;let out=array(count*2);let i=0;while i<count {let t=i/rate;let l=0;let r=0;let k=0;while k<9 {let start=e[2*k];let dt=t-start;if dt>=0 && dt<0.8 {let amp=e[2*k+1];let s=resonance(dt,amp);let pan=max(-0.8,min(0.8,ball_x(start)/2));l=l+s*sqrt((1-pan)/2)+0.20*resonance(dt-0.043,amp)+0.10*resonance(dt-0.091,amp);r=r+s*sqrt((1+pan)/2)+0.20*resonance(dt-0.057,amp)+0.10*resonance(dt-0.113,amp);}k=k+1;}out[2*i]=max(-1,min(1,l));out[2*i+1]=max(-1,min(1,r));i=i+1;}return out;}
+# Event-window scheduling: visit only samples within each impact's support.
+# Same summation order per sample as sound_track, then clamp once.
+fn sound_sparse(frames,fps,rate,e) {
+ let count=frames*rate/fps;let out=array(count*2);let k=0;
+ while k<9 {let start=e[2*k];let amp=e[2*k+1];let pan=max(-0.8,min(0.8,ball_x(start)/2));let pl=sqrt((1-pan)/2);let pr=sqrt((1+pan)/2);let i=max(0,floor(start*rate));let stop=min(count,floor((start+0.8)*rate)+2);
+ while i<stop {let dt=i/rate-start;if dt>=0 && dt<0.8 {let s=resonance(dt,amp);out[2*i]=out[2*i]+s*pl+0.20*resonance(dt-0.043,amp)+0.10*resonance(dt-0.091,amp);out[2*i+1]=out[2*i+1]+s*pr+0.20*resonance(dt-0.057,amp)+0.10*resonance(dt-0.113,amp);}i=i+1;}k=k+1;}
+ let i=0;while i<len(out) {out[i]=max(-1,min(1,out[i]));i=i+1;}return out;
+}
