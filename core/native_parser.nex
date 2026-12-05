@@ -124,6 +124,8 @@ fn np_primary(src:bytes,p:list,out:bytes):i64 {
  }
  if p[i64(3)]==i64(1) {
   let a=p[i64(2)];let b=p[i64(0)];let slot=np_find(src,p,a,b);
+  # Preserve the original diagnostic span for single-function input.
+  if slot<i64(0) && p[i64(26)]!=i64(1) {return i64(-2);}
   let e=np_scan(src,p);if e!=i64(0) {return e;}
   if p[i64(26)]==i64(1) && np_is(src,p,i64(40)) {
    # Local names shadow global functions, and main is not a callable helper.
