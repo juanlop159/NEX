@@ -27,12 +27,15 @@ fn cli_decimal(b:bytes,pos:i64,n:i64):i64 {
  while a<z {let x=b[a];b[a]=b[z];b[z]=x;a=a+i64(1);z=z-i64(1);}
  return pos;
 }
-fn cli_report_input(oversized:bool):i64 {
+fn cli_report_input_limit(oversized:bool,limit:i64):i64 {
  let b=byte_buffer(i64(96));let n=i64(0);
- if oversized {n=cli_append(b,n,"nex: source exceeds 1024 bytes\n");}
+ if oversized {
+  n=cli_append(b,n,"nex: source exceeds ");n=cli_decimal(b,n,limit);n=cli_append(b,n," bytes\n");
+ }
  else {n=cli_append(b,n,"nex: input read failed\n");}
  cli_write_all(i64(2),b,n);return i64(1);
 }
+fn cli_report_input(oversized:bool):i64 {return cli_report_input_limit(oversized,i64(1024));}
 fn cli_report_compile(status:i64,diag:list):i64 {
  let b=byte_buffer(i64(128));let n=cli_append(b,i64(0),"nex: ");
  if status==i64(-1) {n=cli_append(b,n,"lexical error");}

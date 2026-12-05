@@ -85,7 +85,20 @@ def run():
                 offset=src.rindex(needle) if needle!="f(" else src.index(needle)
                 assert r.returncode==2 and r.stdout==b"", (src,r)
                 assert f"near byte {offset} (line {line})".encode() in r.stderr,(src,r.stderr,offset)
-            r=subprocess.run(["qemu-aarch64",compiler],input=b" "*1025,capture_output=True,timeout=15)
-            assert r.returncode==1 and not r.stdout and r.stderr==b"nex: source exceeds 1024 bytes\n",r
+            src=b"fn main(){return i64(42);}"
+            exact=src+b" "*(2024-len(src))
+            def compile_raw(raw):
+                return subprocess.run(["qemu-aarch64",compiler],input=raw,capture_output=True,timeout=15)
+            a,b=compile_raw(src),compile_raw(exact)
+            assert a.returncode==b.returncode==0 and a.stdout==b.stdout and not b.stderr,(a,b)
+            r=compile_raw(exact+b" ")
+            assert r.returncode==1 and not r.stdout and r.stderr==b"nex: source exceeds 2024 bytes\n",r
+            # 9n literal bytes plus n-1 ADDs. 177 terms exceed 1768 IR bytes;
+            # 176 fit IR but exceed the deliberately unchanged code capacity.
+            for n,needle in [(177,b"IR capacity exceeded"),(176,b"code or ELF capacity exceeded")]:
+                raw=("fn main(){return "+"+".join(["i64(1)"]*n)+";}").encode()
+                assert len(raw)<=2024
+                r=compile_raw(raw)
+                assert r.returncode==2 and not r.stdout and needle in r.stderr,(n,r)
     print(f"PASS {len(CASES)} standalone multi-function executions, deterministic BL targets and {len(BAD)} rejections" if not MAC else "PASS multi-function Linux compiler cross-build")
 if __name__=="__main__":run()

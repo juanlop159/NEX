@@ -14,12 +14,11 @@ in stack slots. All frames are 16-byte aligned. No linker, executable
 memory mapping or Go invocation is involved in a run of the resulting
 compiler. The initial bootstrap build still uses the existing host.
 
-Source, IR and code bounds remain 1024, 1024 and 1792 bytes respectively;
+Source, IR and code bounds in the current candidate are 2024, 1768 and 1792 bytes respectively;
 the ELF output is at most 1980 bytes. Main is not callable. Recursion is
 supported by ordinary calls, not guaranteed to terminate or tail optimized.
-The body grammar still requires a final top-level return; declarations inside
-nested blocks, reference parameters, imports and general memory are not
-supported. The separate single-function CLI remains unchanged.
+The body grammar still requires a final top-level return; reference
+parameters, imports and general memory are not supported. The separate single-function CLI remains unchanged.
 
 The test suite runs compiler output under QEMU, checks independently
 specified results (forward/backward calls, nested operands, recursion,
@@ -45,7 +44,7 @@ top-level return remains required and no all-path return inference is used.
 
 ## Wider translation-unit directory candidate
 
-The function directory, IR verifier and two-pass layout now admit up to 16 functions. The directory and index use 192 and 64 bytes. ABI argument and local-slot limits remain eight; source, IR and ELF bounds are unchanged. A 16-function call chain exercises the high slot and backward calls; a 17-function unit must fail without emitting any ELF. This is a bounded bootstrap step, not arbitrary-size compilation.
+The function directory, IR verifier and two-pass layout now admit up to 16 functions. The directory and index use 192 and 64 bytes. ABI argument and local-slot limits remain eight; that directory change did not enlarge the source, IR or ELF bounds. A 16-function call chain exercises the high slot and backward calls; a 17-function unit must fail without emitting any ELF. This is a bounded bootstrap step, not arbitrary-size compilation.
 
 ## Diagnostic candidate
 
@@ -70,3 +69,15 @@ slot. The verifier requires balanced logical joins, one operand at each
 join, two at comparison, and no statement inside an open logical region.
 Tests cover both short-circuit directions with a division-by-zero RHS,
 AND precedence, evaluated RHS, signed comparisons and loop re-evaluation.
+
+## Bounded region capacity candidate
+
+Without changing the hosted allocator or the 2048-byte frame region,
+the multi-function CLI accepts up to 2024 source bytes (2032 with header,
+plus 16 for the one-byte overflow probe). The directory, IR and index
+consume 192 + 1768 + 64 + 24 header bytes = 2048. The code buffer and
+ELF maximum stay at 1792 and 1980 bytes. Exact-boundary input must yield
+identical ELF, oversized input must fail before compilation, and separate
+IR/code limit errors must emit no partial executable. The legacy CLI
+retains its original 1024-byte input limit. These are bounded capacity
+improvements, not general allocation or support for arbitrarily large units.
