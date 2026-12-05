@@ -81,3 +81,8 @@ consumes those buffers and reports token spans. Native compiler self-build
 remains an open gate. Next validate file input and scanning across buffer
 boundaries on both OSes, including split escaped strings, identifiers and
 numbers, before porting the parser.
+
+### Lab and distribution checkpoint
+
+- NEX Lab, isolated execution traces, raw/optimized comparisons and graph-preserving snapshots have passed Linux and Apple Silicon CI. The current terminal adapter still uses the Go host. A saved snapshot is data plus trusted function definitions; restore compiles definitions, not historical cells.
+- 0.0.12 packaging candidate (reconciled with native ABI, lexer and parser) adds the actual executable study and guides to the versioned install and verifies the installed lab under a Go-free PATH. Publication still requires a reviewed art candidate and complete CI on the final combined source. Native bootstrap work continues separately; do not infer general heap or native I/O from this tooling work.
