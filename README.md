@@ -4,6 +4,12 @@
 <p align="center"><b>Program beyond limits.</b></p>
 <p align="center"><a href="README.es.md">Español</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — development preview</a></p>
 
+## Development atlas
+
+[![Evidence-linked NEX development register](assets/roadmap.svg)](ROADMAP.md)
+
+Explore the [technical roadmap](ROADMAP.md), [milestone register](roadmap.json) and [interactive atlas source](docs/index.html). Status is a versioned snapshot of bounded, evidenced gates, not a percentage of language completion. The web dashboard becomes available after GitHub Pages is enabled.
+
 ## What is NEX?
 
 NEX is an experimental general-purpose programming language for building software, solving mathematical problems and creating digital experiences.

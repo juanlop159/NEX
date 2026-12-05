@@ -1,0 +1,19 @@
+name: Roadmap register
+on:
+  pull_request:
+    paths: ['roadmap.json', 'scripts/roadmap.mjs', 'assets/roadmap.svg', 'docs/index.html', '.github/workflows/roadmap.yml']
+  push:
+    branches: [main]
+    paths: ['roadmap.json', 'scripts/roadmap.mjs', 'assets/roadmap.svg', 'docs/index.html', '.github/workflows/roadmap.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/roadmap.mjs --check
+      - run: node --check scripts/roadmap.mjs

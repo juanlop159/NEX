@@ -1,0 +1,7 @@
+# Public development register
+
+The data in `roadmap.json` is an evidence-linked snapshot. Change it only when a milestone's scope, prerequisites or evidence changes. Verified means integrated and tested for the stated scope. Validation means implemented with verification outstanding. Development means active implementation. Planned means no accepted implementation. Blocked means an explicit prerequisite outside the current work. Counts are derived from entries; they do not estimate project completion.
+
+Run `node scripts/roadmap.mjs` from the repository root to regenerate the SVG and static HTML. Run `node scripts/roadmap.mjs --check` to check reproducibility. Node is a documentation tool only, not a language dependency. The generator rejects duplicate IDs, missing prerequisites, cycles and verified gates with unfinished prerequisites. The browser uses no network API, analytics, remote fonts or package dependencies. It works without JS except search/filter and automatic dependency expansion.
+
+To publish: in repository Settings → Pages, choose Deploy from a branch, main, /docs, then Save. The root HTML is docs/index.html. GitHub Pages is a repository setting; this commit does not activate it. Once Pages reports a successful deployment, add the actual public URL to both READMEs. Do not claim publication before checking that URL. With branch deployment the snapshot is updated by committing regenerated files. CI checks freshness and refuses inconsistent generated files; it does not infer evidence from a passing test or update status autonomously.

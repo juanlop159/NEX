@@ -1,5 +1,9 @@
 # NEX roadmap — measurable gates, not release promises
 
+[![Development register](assets/roadmap.svg)](roadmap.json)
+
+The public register is maintained in [roadmap.json](roadmap.json). Its generated [interactive atlas](docs/index.html) and SVG share one source. Each gate states its bounded scope, prerequisites and evidence or plan. Counts are not overall completion estimates. The historical roadmap below is retained for context.
+
 North star: a general-purpose language with typed numerical kernels, a semantic scene graph and one deterministic timeline for image, motion, physics and sound. Source-generation tools should produce editable NEX source, not opaque pixels; neural models may later become optional operators. Do not claim superiority without independent reproducible benchmarks.
 
 | Milestone | Deliverables | Acceptance gate |
