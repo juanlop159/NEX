@@ -2,7 +2,7 @@
 
 <h1 align="center">NEX</h1>
 <p align="center"><b>Program beyond limits.</b></p>
-<p align="center"><a href="README.es.md">Español</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/nex-lang/releases">FORGE 0.0.11 — development preview</a></p>
+<p align="center"><a href="README.es.md">Español</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — development preview</a></p>
 
 ## What is NEX?
 
@@ -43,7 +43,7 @@ Explore the [examples](examples/) for working research prototypes. NEX does not 
 
 ## Get started
 
-Download the archive for your platform and its matching checksum from the [0.0.11 preview release](https://github.com/juanlop159/nex-lang/releases/tag/v0.0.11-preview.1). Prebuilt packages are available for Apple Silicon and Linux x86-64. You do not need Go to install or run them.
+Download the archive for your platform and its matching checksum from the [0.0.11 preview release](https://github.com/juanlop159/NEX/releases/tag/v0.0.11-preview.1). Prebuilt packages are available for Apple Silicon and Linux x86-64. You do not need Go to install or run them.
 
 ### Apple Silicon
 
@@ -87,6 +87,10 @@ There is still important work ahead: full native self-compilation, memory manage
 
 We publish tests and limitations rather than claiming that NEX is faster than every other language.
 
+## Native executable experiments
+
+The tested source includes direct ARM64 Mach-O and ELF output, embedded local ad-hoc signatures and bounded integer lists. See [native executables](docs/NATIVE_IMAGE.md) and [native lists](docs/NATIVE_LIST.md). The ANVIL study is generated from real executable bytes; see [reproduction](docs/ANVIL_ART.md).
+
 ## Developer setup
 
 Rebuilding the current bootstrap requires Go 1.23+.
@@ -102,7 +106,7 @@ sh test.sh
 - [Numbers and precision](docs/NUMERICS.md)
 - [Semantic optimization](docs/SEMANTIC.md)
 - [Release and update security](docs/RELEASE.md)
-- [Compiler source](core/) · [Tests](tests/) · [Build results](https://github.com/juanlop159/nex-lang/actions)
+- [Compiler source](core/) · [Tests](tests/) · [Build results](https://github.com/juanlop159/NEX/actions)
 
 ## Contribute
 

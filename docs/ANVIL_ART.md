@@ -5,9 +5,9 @@ embed a reference image, invented benchmark or arbitrary machine code.
 
 Generate in an empty working directory:
 ```sh
-cp /path/to/nex-lang/examples/native_calls.nex native-input.nex
-nex run /path/to/nex-lang/core/native_image.nex
-nex run /path/to/nex-lang/examples/anvil.nex
+cp /path/to/NEX/examples/native_calls.nex native-input.nex
+nex run /path/to/NEX/core/native_image.nex
+nex run /path/to/NEX/examples/anvil.nex
 ```
 - Fig. a: proportional file layout. Narrow regions may be subpixel at this scale.
 - Fig. b: exact byte lengths for all six file regions.

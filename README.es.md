@@ -2,7 +2,7 @@
 
 <h1 align="center">NEX</h1>
 <p align="center"><b>Programa más allá de los límites.</b></p>
-<p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/nex-lang/releases">FORGE 0.0.11 — versión de desarrollo</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — versión de desarrollo</a></p>
 
 ## ¿Qué es NEX?
 
@@ -43,7 +43,7 @@ Consulta los [ejemplos](examples/). Son prototipos de investigación, no sustitu
 
 ## Instalación
 
-Descarga el paquete de tu plataforma y su archivo de verificación desde la [versión 0.0.11](https://github.com/juanlop159/nex-lang/releases/tag/v0.0.11-preview.1). Hay paquetes para Apple Silicon y Linux x86-64. No necesitas instalar Go para utilizarlos.
+Descarga el paquete de tu plataforma y su archivo de verificación desde la [versión 0.0.11](https://github.com/juanlop159/NEX/releases/tag/v0.0.11-preview.1). Hay paquetes para Apple Silicon y Linux x86-64. No necesitas instalar Go para utilizarlos.
 
 En Apple Silicon, después de descargar ambos archivos:
 
@@ -85,6 +85,10 @@ Todavía faltan la autocompilación completamente nativa, la gestión de memoria
 
 Publicamos pruebas y limitaciones en lugar de afirmar que NEX es más rápido que todos los demás lenguajes.
 
+## Experimentos con ejecutables nativos
+
+El código validado incluye generación directa de Mach-O y ELF para ARM64, firmas locales ad hoc y listas acotadas de enteros. Consulta [ejecutables nativos](docs/NATIVE_IMAGE.md) y [listas nativas](docs/NATIVE_LIST.md). El estudio ANVIL se genera a partir de los bytes reales de un ejecutable; consulta su [reproducción](docs/ANVIL_ART.md).
+
 ## Para desarrolladores
 
 Para reconstruir el entorno de arranque actual se necesita Go 1.23+.
@@ -102,7 +106,7 @@ Documentación técnica disponible en inglés:
 - [Números y precisión](docs/NUMERICS.md)
 - [Optimización semántica](docs/SEMANTIC.md)
 - [Seguridad de las versiones y actualizaciones](docs/RELEASE.md)
-- [Compilador](core/) · [Pruebas](tests/) · [Resultados de compilación](https://github.com/juanlop159/nex-lang/actions)
+- [Compilador](core/) · [Pruebas](tests/) · [Resultados de compilación](https://github.com/juanlop159/NEX/actions)
 
 ## Contribuye
 

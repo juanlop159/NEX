@@ -4,7 +4,7 @@ The updater is implemented but not connected to a live GitHub repository. It is 
 
 ## Owner: publish the first official release
 
-1. The public repository is https://github.com/juanlop159/nex-lang, licensed under Apache-2.0. Review the source tree and release candidates before publishing. Keep keys, credentials, and user-specific history out of Git. Integrate local changes in a separate branch.
+1. The public repository is https://github.com/juanlop159/NEX, licensed under Apache-2.0. Review the source tree and release candidates before publishing. Keep keys, credentials, and user-specific history out of Git. Integrate local changes in a separate branch.
 2. On the Mac, install the Go toolchain only if rebuilding/maintaining NEX; end users need no Go. From repository root, run `go test ./...`, `go build -trimpath -o bin/nex-darwin-arm64 ./cmd/nex`, `codesign --verify --strict bin/nex-darwin-arm64`, `sh test.sh`. Cross-build Linux with `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o bin/nex-linux-amd64 ./cmd/nex`. On a Linux runner also execute tests; do not publish until both environments pass. See GitHub Actions for the actual CI status. The first public AXIOM source CI completed successfully.
 3. Create a private Ed25519 signing seed **outside** the repository (once):
 
@@ -29,7 +29,7 @@ Upload `dist/manifest.json`, `dist/manifest.sig`, `dist/nex-darwin-arm64.zip` an
 After installing 0.0.9, run (substitute the independently verified public key):
 
 ```sh
-nex update configure https://github.com/juanlop159/nex-lang/releases/latest/download PUBLIC_KEY_HEX
+nex update configure https://github.com/juanlop159/NEX/releases/latest/download PUBLIC_KEY_HEX
 nex update --check
 nex update
 nex home

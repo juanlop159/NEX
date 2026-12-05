@@ -22,8 +22,8 @@ assembler, C compiler or static linker is invoked in this path.
 From a separate, empty directory:
 
 ```sh
-cp /path/to/nex-lang/examples/native_calls.nex native-input.nex
-nex run /path/to/nex-lang/core/native_image.nex
+cp /path/to/NEX/examples/native_calls.nex native-input.nex
+nex run /path/to/NEX/core/native_image.nex
 chmod +x native-macos
 codesign --verify --strict native-macos
 ./native-macos
