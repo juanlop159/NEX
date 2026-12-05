@@ -101,10 +101,21 @@ fn nm_image(ir:bytes,index:bytes,table:bytes,count:i64,entry:i64,out:bytes):i64 
  let n=nm_lower_functions(ir,index,table,count,entry,code);
  if n<i64(0) {return n;}return native_elf_bytes(code,n,out);
 }
-fn native_compile_functions(src:bytes,n:i64,out:bytes):i64 {
+fn native_compile_functions_diagnostic(src:bytes,n:i64,out:bytes,diag:list):i64 {
+ diag[i64(0)]=i64(1);diag[i64(1)]=i64(0);diag[i64(2)]=i64(1);
  let table=byte_buffer_large(i64(192));let ir=byte_buffer_large(i64(1024));let index=byte_buffer_large(i64(64));
- let count=native_parse_functions(src,n,table,ir,index);
- if count<i64(0) {return count;}
+ let p=list();let count=native_parse_functions_state(src,n,table,ir,index,p);
+ if count<i64(0) {
+  let a=p[i64(2)];if a<i64(0) || a>n || a>i64(len(src)) {a=i64(0);}
+  let line=i64(1);let i=i64(0);while i<a {if src[i]==i64(10) {line=line+i64(1);}i=i+i64(1);}
+  diag[i64(1)]=a;diag[i64(2)]=line;return count;
+ }
+ diag[i64(0)]=i64(2);diag[i64(1)]=i64(-1);diag[i64(2)]=i64(-1);
  let entry=nm_entry(src,table,count);if entry<i64(0) {return entry;}
  return nm_image(ir,index,table,count,entry,out);
+}
+
+fn native_compile_functions(src:bytes,n:i64,out:bytes):i64 {
+ let diag=list();push(diag,i64(0));push(diag,i64(0));push(diag,i64(0));
+ return native_compile_functions_diagnostic(src,n,out,diag);
 }
