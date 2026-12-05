@@ -22,7 +22,7 @@ fn nm_bl(out:bytes,w:list,layout:list,target:i64):i64 {
  if delta<i64(0) {delta=delta+i64(67108864);}
  return ng_word(out,w,i64(2483027968)+delta);
 }
-# layout: pass, function count, entry slot, eight code start offsets.
+# layout: pass, function count, entry slot, sixteen code start offsets.
 # w: output cursor, sticky error. All local and operand slots are
 # SP-relative, so callers' live operands survive callee execution.
 fn nm_return(out:bytes,w:list,slots:i64,frame:i64):i64 {
@@ -67,7 +67,7 @@ fn nm_lower_body(ir:bytes,index:bytes,table:bytes,slot:i64,out:bytes,w:list,layo
  return w[i64(1)];
 }
 fn nm_lower_functions(ir:bytes,index:bytes,table:bytes,count:i64,entry:i64,out:bytes):i64 {
- if count<i64(1) || count>i64(8) || entry<i64(0) || entry>=count ||
+ if count<i64(1) || count>i64(16) || entry<i64(0) || entry>=count ||
  count*i64(4)>i64(len(index)) || count*i64(12)>i64(len(table)) {return i64(-2);}
  if table[entry*i64(12)+i64(10)]!=i64(0) {return i64(-2);}
  let i=i64(0);let last=i64(0);
@@ -77,7 +77,7 @@ fn nm_lower_functions(ir:bytes,index:bytes,table:bytes,count:i64,entry:i64,out:b
   last=z;i=i+i64(1);
  }
  let layout=list();push(layout,i64(0));push(layout,count);push(layout,entry);
- i=i64(0);while i<i64(8) {push(layout,i64(0));i=i+i64(1);}
+ i=i64(0);while i<i64(16) {push(layout,i64(0));i=i+i64(1);}
  let w=list();push(w,i64(0));push(w,i64(0));let size=i64(0);let pass=i64(0);
  while pass<i64(2) {
   layout[i64(0)]=pass;w[i64(0)]=i64(0);w[i64(1)]=i64(0);
@@ -102,7 +102,7 @@ fn nm_image(ir:bytes,index:bytes,table:bytes,count:i64,entry:i64,out:bytes):i64 
  if n<i64(0) {return n;}return native_elf_bytes(code,n,out);
 }
 fn native_compile_functions(src:bytes,n:i64,out:bytes):i64 {
- let table=byte_buffer_large(i64(96));let ir=byte_buffer_large(i64(1024));let index=byte_buffer_large(i64(32));
+ let table=byte_buffer_large(i64(192));let ir=byte_buffer_large(i64(1024));let index=byte_buffer_large(i64(64));
  let count=native_parse_functions(src,n,table,ir,index);
  if count<i64(0) {return count;}
  let entry=nm_entry(src,table,count);if entry<i64(0) {return entry;}

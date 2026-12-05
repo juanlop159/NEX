@@ -16,7 +16,9 @@ CASES=[
  ("fn main(){return f(i64(0));} fn f(n:i64){if n>i64(0){return i64(1)/i64(0);}return i64(42);}",42),
  ("fn main(){let n=i64(0);while inc(n)<i64(42){n=inc(n);}return inc(n);} fn inc(n:i64){return n+i64(1);}",42),
 ]
+CASES.append(("fn main(){return f14();} "+" ".join(f"fn f{i}(){{return f{i-1}();}}" if i else "fn f0(){return i64(42);}" for i in range(15)),42))
 BAD=[
+ "fn main(){return i64(0);}"+" ".join(f"fn f{i}(){{return i64(0);}}" for i in range(16)),
  "fn main(){return unknown();}",
  "fn main(){return f(i64(1));} fn f(){return i64(0);}",
  "fn main(){return main();}",

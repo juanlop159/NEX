@@ -23,6 +23,7 @@ VALID=[
  fixture("fn f(x:i64){if x==i64(0){return i64(42);}return x;} fn main(){return f(i64(0));}",
          [get(0)+oracle("i64(0)")+bytes([30])+oracle("i64(42)")+bytes([49,37])+get(0),oracle("i64(0)")+call(0,1)]),
 ]
+VALID.append(fixture("fn main(){return f14();} "+" ".join(f"fn f{i}(){{return i64({i});}}" for i in range(15)),[call(15,0)]+[oracle(f"i64({i})") for i in range(15)]))
 BAD=[
  "fn main(){return missing();}",
  "fn main(){return f();} fn f(x:i64){return x;}",
@@ -48,17 +49,17 @@ fn verify_buffers(src:bytes,table:bytes,ir:bytes,index:bytes,want:string,wi:stri
  return i64(0);
 }
 fn verify(src:bytes,want:string,wi:string,status:i64,cap:i64):i64 {
- let table=byte_buffer(i64(96));let ir=byte_buffer(i64(256));let index=byte_buffer(cap);
+ let table=byte_buffer(i64(192));let ir=byte_buffer_large(i64(256));let index=byte_buffer(cap);
  return verify_buffers(src,table,ir,index,want,wi,status);
 }
 fn check(raw:string,want:string,wi:string,status:i64,cap:i64):i64 {
- let src=byte_buffer(i64(len(raw)));let i=i64(0);
+ let src=byte_buffer_large(i64(len(raw)));let i=i64(0);
  while i<i64(len(raw)) {src[i]=i64(raw[i]);i=i+i64(1);}
  return verify(src,want,wi,status,cap);
 }
 '''
 def run():
-    cases=[(*x,32) for x in VALID]+[(s,b"",b"",-2,32) for s in BAD]
+    cases=[(*x,64) for x in VALID]+[(s,b"",b"",-2,64) for s in BAD]
     cases.append(("fn main(){return i64(1);}",b"",b"",-4,3))
     with tempfile.TemporaryDirectory() as tmp:
         d=pathlib.Path(tmp)
