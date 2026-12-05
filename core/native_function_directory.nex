@@ -1,0 +1,103 @@
+# Native translation-unit function directory, v1.
+# Each 12-byte record: name start/end, declaration start, body start/end
+# (five unsigned little-endian 16-bit offsets), arity, reserved zero.
+# Body span includes both braces. No body semantics are inferred here.
+use "native_parser.nex";
+
+fn nd_u16(table:bytes,p:i64):i64 {
+ return table[p]+i64(256)*table[p+i64(1)];
+}
+fn nd_put16(table:bytes,p:i64,n:i64):i64 {
+ table[p]=n%i64(256);table[p+i64(1)]=n/i64(256);return i64(0);
+}
+fn nd_reserved(src:bytes,p:list):bool {
+ return np_keyword(src,p,"fn") || np_keyword(src,p,"let") || np_keyword(src,p,"return") ||
+ np_keyword(src,p,"if") || np_keyword(src,p,"else") || np_keyword(src,p,"while") ||
+ np_keyword(src,p,"use") || np_keyword(src,p,"i64");
+}
+# Returns slot >=0, -2 malformed table/span, -6 name not found.
+# Validates record name spans before reading source bytes.
+fn native_find_function(src:bytes,n:i64,table:bytes,count:i64,a:i64,b:i64):i64 {
+ if n<i64(0) || n>i64(len(src)) || count<i64(0) || count>i64(8) ||
+ count*i64(12)>i64(len(table)) || a<i64(0) || a>=b || b>n {return i64(-2);}
+ let i=i64(0);
+ while i<count {
+  let r=i*i64(12);let start=nd_u16(table,r);let end=nd_u16(table,r+i64(2));
+  if start>=end || end>n {return i64(-2);}
+  i=i+i64(1);
+ }
+ i=i64(0);
+ while i<count {
+  let r=i*i64(12);let start=nd_u16(table,r);let end=nd_u16(table,r+i64(2));
+  if end-start==b-a {
+   let k=i64(0);while k<b-a && src[start+k]==src[a+k] {k=k+i64(1);}
+   if k==b-a {return i;}
+  }
+  i=i+i64(1);
+ }
+ return i64(-6);
+}
+fn nd_parameters(src:bytes,p:list):i64 {
+ p[i64(8)]=i64(0);
+ let e=np_expect(src,p,i64(40));if e!=i64(0) {return e;}
+ if np_is(src,p,i64(41)) {return np_scan(src,p);}
+ let more=1;
+ while more {
+  if p[i64(3)]!=i64(1) || nd_reserved(src,p) || np_keyword(src,p,"main") {return i64(-2);}
+  let a=p[i64(2)];let b=p[i64(0)];let slot=p[i64(8)];
+  if slot>=i64(8) {return i64(-5);}
+  if np_find(src,p,a,b)>=i64(0) {return i64(-2);}
+  p[i64(9)+slot*i64(2)]=a;p[i64(10)+slot*i64(2)]=b;p[i64(8)]=slot+i64(1);
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  # Explicit i64 parameters in this first native directory contract.
+  e=np_expect(src,p,i64(58));if e!=i64(0) {return e;}
+  e=np_expect_name(src,p,"i64");if e!=i64(0) {return e;}
+  if np_is(src,p,i64(44)) {
+   e=np_scan(src,p);if e!=i64(0) {return e;}
+  }else {more=0;}
+ }
+ return np_expect(src,p,i64(41));
+}
+fn nd_body(src:bytes,p:list):i64 {
+ if !np_is(src,p,i64(123)) {return i64(-2);}
+ let depth=i64(1);let e=np_scan(src,p);if e!=i64(0) {return e;}
+ while depth>i64(0) {
+  if p[i64(3)]==i64(4) {return i64(-2);}
+  if np_is(src,p,i64(123)) {depth=depth+i64(1);if depth>i64(32) {return i64(-5);}}
+  if np_is(src,p,i64(125)) {depth=depth-i64(1);}
+  if depth>i64(0) {e=np_scan(src,p);if e!=i64(0) {return e;}}
+ }
+ return i64(0);
+}
+# Caller-owned table, separate from src. Return number of functions or
+# negative status. Partial directory must be discarded on error.
+fn native_function_directory(src:bytes,n:i64,table:bytes):i64 {
+ if n<i64(0) || n>i64(len(src)) || n>i64(65535) {return i64(-2);}
+ let p=list();np_init(p,n);let e=np_scan(src,p);if e!=i64(0) {return e;}
+ let count=i64(0);let main_seen=0;
+ while p[i64(3)]!=i64(4) {
+  if count>=i64(8) {return i64(-5);}
+  let r=count*i64(12);if i64(len(table))-r<i64(12) {return i64(-4);}
+  let begin=p[i64(2)];
+  e=np_expect_name(src,p,"fn");if e!=i64(0) {return e;}
+  if p[i64(3)]!=i64(1) || nd_reserved(src,p) {return i64(-2);}
+  let a=p[i64(2)];let b=p[i64(0)];let is_main=np_keyword(src,p,"main");
+  let found=native_find_function(src,n,table,count,a,b);
+  if found!=i64(-6) {return i64(-2);}
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=nd_parameters(src,p);if e!=i64(0) {return e;}
+  let arity=p[i64(8)];
+  if is_main {if arity!=i64(0) {return i64(-2);}main_seen=1;}
+  if np_is(src,p,i64(58)) {
+   e=np_scan(src,p);if e!=i64(0) {return e;}
+   e=np_expect_name(src,p,"i64");if e!=i64(0) {return e;}
+  }
+  let body=p[i64(2)];e=nd_body(src,p);if e!=i64(0) {return e;}
+  nd_put16(table,r,a);nd_put16(table,r+i64(2),b);
+  nd_put16(table,r+i64(4),begin);nd_put16(table,r+i64(6),body);
+  nd_put16(table,r+i64(8),p[i64(0)]);table[r+i64(10)]=arity;table[r+i64(11)]=i64(0);
+  count=count+i64(1);e=np_scan(src,p);if e!=i64(0) {return e;}
+ }
+ if !main_seen {return i64(-2);}
+ return count;
+}
