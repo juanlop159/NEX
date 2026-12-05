@@ -1,0 +1,7 @@
+# error: unit_sqrt_odd_power.nex:6: sqrt needs an even power of every unit, found m
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 5;
+ print(sqrt(d));
+}

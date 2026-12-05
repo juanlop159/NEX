@@ -1,0 +1,7 @@
+# error: unit_unit_literal_factor.nex:6: cannot initialize a: m^2 with a value of type m
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 5;
+ let a: m^2 = d * 2;
+}

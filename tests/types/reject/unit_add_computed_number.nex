@@ -1,0 +1,8 @@
+# error: unit_add_computed_number.nex:7: operator + needs the same unit on both sides, found m and num
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 5;
+ let n = len("abc");
+ print(d + n);
+}

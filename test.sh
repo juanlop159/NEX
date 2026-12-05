@@ -47,6 +47,10 @@ done
 [ "$(head -c 4 test.avi)" = RIFF ]
 echo 'PASS native AVI mux smoke test'
 "$BIN" run "$ROOT/tests/physical.nex"
+"$BIN" run "$ROOT/tests/laws.nex" > laws-fast.txt
+"$BIN" interpret "$ROOT/tests/laws.nex" > laws-ref.txt
+cmp laws-fast.txt laws-ref.txt
+tail -1 laws-fast.txt
 "$BIN" run "$ROOT/tests/systems.nex" > systems-fast.txt
 "$BIN" interpret "$ROOT/tests/systems.nex" > systems-ref.txt
 cmp systems-fast.txt systems-ref.txt

@@ -1,0 +1,7 @@
+# error: unit_sin_of_length.nex:6: argument 1 of sin: expected num, found m
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 5;
+ print(sin(d));
+}

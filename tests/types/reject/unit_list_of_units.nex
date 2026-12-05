@@ -1,0 +1,8 @@
+# error: unit_list_of_units.nex:7: argument 2 of push: expected m, found s
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let ds: list[m] = list();
+ let t: s = 2;
+ push(ds, t);
+}

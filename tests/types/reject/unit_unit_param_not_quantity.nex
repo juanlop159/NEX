@@ -1,0 +1,7 @@
+# error: unit_unit_param_not_quantity.nex:6: argument 1 of twice: expected a quantity, found str
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn twice[unit U](a: U) -> U { return a + a; }
+fn main() {
+ print(twice("text"));
+}

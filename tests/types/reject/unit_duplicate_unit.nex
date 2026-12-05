@@ -1,0 +1,5 @@
+# error: unit_duplicate_unit.nex:4: reserved or duplicate type: m
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+unit m;
+fn main() { }

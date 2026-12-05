@@ -1,0 +1,7 @@
+# error: unit_opaque_non_unit.nex:5: operator * needs num or i64, found T
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn twice[T](a: T) -> T {
+ return a * 2;
+}
+fn main() { }

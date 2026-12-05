@@ -1,0 +1,8 @@
+# error: unit_store_in_array.nex:7: cannot store a value of type m where num is expected
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 1;
+ let a = array(2);
+ a[0] = d;
+}

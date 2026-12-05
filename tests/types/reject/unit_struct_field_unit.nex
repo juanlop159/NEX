@@ -1,0 +1,8 @@
+# error: unit_struct_field_unit.nex:7: field pos: expected m, found s
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+struct Body { mass: kg, pos: m }
+fn main() {
+ let t: s = 2;
+ let b = Body(1, t);
+}

@@ -1,0 +1,6 @@
+# error: unit_not_a_unit.nex:5: Vec is not a unit
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+struct Vec { x: num }
+fn f(d: m/Vec) -> num { return 0; }
+fn main() { }

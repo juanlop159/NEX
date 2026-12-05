@@ -1,0 +1,8 @@
+# error: unit_assign_unit.nex:7: cannot initialize v: m/s with a value of type m*s
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 5;
+ let t: s = 2;
+ let v: m/s = d * t;
+}

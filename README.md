@@ -93,7 +93,7 @@ fn main() {
 }
 ```
 
-Output: `11`. Writing `first(points).z` instead is refused with `Vec has no field z`. See the [type system](docs/TYPES.md) and its conformance suite.
+Output: `11`. Writing `first(points).z` instead is refused with `Vec has no field z`. Types can also carry physical units: `fn kinetic(mass: kg, v: m/s) -> J` is checked dimensionally and costs nothing at run time. See the [type system](docs/TYPES.md) and its conformance suite.
 
 ### A mathematical image
 

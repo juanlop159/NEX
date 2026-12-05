@@ -1,0 +1,7 @@
+# error: unit_len_of_length.nex:6: argument 1 of len: expected a string, array or list, found m
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 1;
+ print(len(d));
+}

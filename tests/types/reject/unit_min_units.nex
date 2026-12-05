@@ -1,0 +1,8 @@
+# error: unit_min_units.nex:7: min needs the same unit in both arguments, found m and s
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 1;
+ let t: s = 1;
+ print(min(d, t));
+}

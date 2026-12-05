@@ -1,0 +1,5 @@
+# error: unit_unknown_unit.nex:4: unknown type: km
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn f(d: km) -> num { return 0; }
+fn main() { }

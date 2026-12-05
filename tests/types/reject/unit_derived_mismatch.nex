@@ -1,0 +1,7 @@
+# error: unit_derived_mismatch.nex:5: this function returns kg*m/s^2, found kg*m/s
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn weight(mass: kg) -> N {
+ return mass * (9.81: m/s);
+}
+fn main() { }

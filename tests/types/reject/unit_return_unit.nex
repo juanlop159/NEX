@@ -1,0 +1,7 @@
+# error: unit_return_unit.nex:5: this function returns m/s, found m*s
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn speed(d: m, t: s) -> m/s {
+ return d * t;
+}
+fn main() { }

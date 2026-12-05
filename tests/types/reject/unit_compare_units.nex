@@ -1,0 +1,8 @@
+# error: unit_compare_units.nex:7: operator < needs the same unit on both sides, found m and s
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 5;
+ let t: s = 2;
+ print(d < t);
+}

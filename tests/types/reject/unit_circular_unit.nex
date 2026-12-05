@@ -1,0 +1,6 @@
+# error: unit_circular_unit.nex:5: unit a is defined in terms of itself
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+unit a = b*m;
+unit b = a/s;
+fn main() { }
