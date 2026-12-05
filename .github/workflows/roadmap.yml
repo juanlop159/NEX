@@ -1,10 +1,10 @@
 name: Roadmap register
 on:
   pull_request:
-    paths: ['roadmap.json', 'scripts/roadmap.mjs', 'assets/roadmap.svg', 'docs/index.html', '.github/workflows/roadmap.yml']
+    paths: ['roadmap.json', 'scripts/roadmap.mjs', 'tests/roadmap.mjs', 'assets/roadmap.svg', 'docs/index.html', '.github/workflows/roadmap.yml']
   push:
     branches: [main]
-    paths: ['roadmap.json', 'scripts/roadmap.mjs', 'assets/roadmap.svg', 'docs/index.html', '.github/workflows/roadmap.yml']
+    paths: ['roadmap.json', 'scripts/roadmap.mjs', 'tests/roadmap.mjs', 'assets/roadmap.svg', 'docs/index.html', '.github/workflows/roadmap.yml']
 permissions:
   contents: read
 jobs:
@@ -17,3 +17,5 @@ jobs:
           node-version: '22'
       - run: node scripts/roadmap.mjs --check
       - run: node --check scripts/roadmap.mjs
+
+      - run: node tests/roadmap.mjs
