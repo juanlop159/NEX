@@ -84,3 +84,6 @@ from native_bootstrap import run as test_bootstrap
 test_bootstrap()
 from native_lexer import run as test_lexer
 test_lexer()
+
+from native_parser import run as test_parser
+test_parser()

@@ -1,0 +1,126 @@
+# Native expression frontend, version 1. No hosted parser calls.
+# Output: 0 + eight little-endian bytes for an i64 literal;
+# 4 ADD, 5 SUB, 6 MUL, 7 DIV, 8 MOD, 9 NEG. Postfix, no implicit folding.
+# Status: >=0 byte count; -1 lexer, -2 syntax/unsupported, -3 literal
+# range, -4 output capacity, -5 nesting limit. Discard output on error.
+use "native_lexer.nex";
+
+# State: lexer cursor, line, start, kind, output cursor, nesting, literal.
+fn np_scan(src:bytes,p:list):i64 {
+ let k=lex_next(src,p);p[i64(3)]=k;
+ if k<i64(0) {return i64(-1);}return i64(0);
+}
+fn np_is(src:bytes,p:list,c:i64):bool {
+ return p[i64(3)]==i64(0) && p[i64(0)]-p[i64(2)]==i64(1) && src[p[i64(2)]]==c;
+}
+fn np_name(src:bytes,p:list):bool {
+ let a=p[i64(2)];
+ return p[i64(3)]==i64(1) && p[i64(0)]-a==i64(3) && src[a]==i64(105) && src[a+i64(1)]==i64(54) && src[a+i64(2)]==i64(52);
+}
+fn np_emit(out:bytes,p:list,op:i64):i64 {
+ let o=p[i64(4)];if o>=i64(len(out)) {return i64(-4);}
+ out[o]=op;p[i64(4)]=o+i64(1);return i64(0);
+}
+fn np_emit_literal(out:bytes,p:list,value:i64):i64 {
+ let o=p[i64(4)];if i64(len(out))-o<i64(9) {return i64(-4);}
+ out[o]=i64(0);let j=i64(0);
+ while j<i64(8) {
+  let q=value/i64(256);let r=value%i64(256);
+  if r<i64(0) {r=r+i64(256);q=q-i64(1);}
+  out[o+i64(1)+j]=r;value=q;j=j+i64(1);
+ }
+ p[i64(4)]=o+i64(9);return i64(0);
+}
+# Accumulate negatively so INT64_MIN is representable throughout.
+fn np_decimal(src:bytes,p:list,a:i64,b:i64,negative:bool,quoted:bool):i64 {
+ if a>=b {return i64(-2);}
+ let limit=i64("-9007199254740991");
+ if quoted {
+  limit=i64("-9223372036854775807");
+  if negative {limit=i64("-9223372036854775808");}
+ }
+ let acc=i64(0);
+ while a<b {
+  let c=src[a];if !lex_digit(c) {return i64(-2);}
+  let digit=c-i64(48);
+  if acc<limit/i64(10) {return i64(-3);}
+  acc=acc*i64(10);
+  if acc<limit+digit {return i64(-3);}
+  acc=acc-digit;a=a+i64(1);
+ }
+ if !negative {acc=-acc;}
+ p[i64(6)]=acc;return i64(0);
+}
+fn np_literal(src:bytes,p:list):i64 {
+ let e=np_scan(src,p);if e!=i64(0) {return e;}
+ if !np_is(src,p,i64(40)) {return i64(-2);}
+ e=np_scan(src,p);if e!=i64(0) {return e;}
+ let neg=0;let quoted=0;
+ if np_is(src,p,i64(45)) {neg=1;e=np_scan(src,p);if e!=i64(0) {return e;}}
+ let a=p[i64(2)];let b=p[i64(0)];
+ if p[i64(3)]==i64(3) {
+  if neg {return i64(-2);}
+  quoted=1;a=a+i64(1);b=b-i64(1);
+  if a<b && (src[a]==i64(45) || src[a]==i64(43)) {
+   if src[a]==i64(45) {neg=1;}a=a+i64(1);
+  }
+ }else {if p[i64(3)]!=i64(2) {return i64(-2);}}
+ e=np_decimal(src,p,a,b,neg,quoted);if e!=i64(0) {return e;}
+ e=np_scan(src,p);if e!=i64(0) {return e;}
+ if !np_is(src,p,i64(41)) {return i64(-2);}
+ return np_scan(src,p);
+}
+fn np_primary(src:bytes,p:list,out:bytes):i64 {
+ if np_name(src,p) {
+  let e=np_literal(src,p);if e!=i64(0) {return e;}
+  return np_emit_literal(out,p,p[i64(6)]);
+ }
+ if np_is(src,p,i64(40)) {
+  if p[i64(5)]>=i64(32) {return i64(-5);}
+  p[i64(5)]=p[i64(5)]+i64(1);
+  let e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_sum(src,p,out);if e!=i64(0) {return e;}
+  if !np_is(src,p,i64(41)) {return i64(-2);}
+  p[i64(5)]=p[i64(5)]-i64(1);return np_scan(src,p);
+ }
+ return i64(-2);
+}
+fn np_unary(src:bytes,p:list,out:bytes):i64 {
+ let n=i64(0);
+ while np_is(src,p,i64(45)) {
+  n=n+i64(1);let e=np_scan(src,p);if e!=i64(0) {return e;}
+ }
+ let e=np_primary(src,p,out);if e!=i64(0) {return e;}
+ while n>i64(0) {e=np_emit(out,p,i64(9));if e!=i64(0) {return e;}n=n-i64(1);}
+ return i64(0);
+}
+fn np_product(src:bytes,p:list,out:bytes):i64 {
+ let e=np_unary(src,p,out);if e!=i64(0) {return e;}
+ while np_is(src,p,i64(42)) || np_is(src,p,i64(47)) || np_is(src,p,i64(37)) {
+  let op=i64(6);
+  if np_is(src,p,i64(47)) {op=i64(7);}
+  if np_is(src,p,i64(37)) {op=i64(8);}
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_unary(src,p,out);if e!=i64(0) {return e;}
+  e=np_emit(out,p,op);if e!=i64(0) {return e;}
+ }
+ return i64(0);
+}
+fn np_sum(src:bytes,p:list,out:bytes):i64 {
+ let e=np_product(src,p,out);if e!=i64(0) {return e;}
+ while np_is(src,p,i64(43)) || np_is(src,p,i64(45)) {
+  let op=i64(4);if np_is(src,p,i64(45)) {op=i64(5);}
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_product(src,p,out);if e!=i64(0) {return e;}
+  e=np_emit(out,p,op);if e!=i64(0) {return e;}
+ }
+ return i64(0);
+}
+fn native_parse_expr(src:bytes,out:bytes):i64 {
+ let p=list();push(p,i64(0));push(p,i64(1));push(p,i64(0));push(p,i64(0));
+ push(p,i64(0));push(p,i64(0));push(p,i64(0));
+ let e=np_scan(src,p);if e!=i64(0) {return e;}
+ e=np_sum(src,p,out);if e!=i64(0) {return e;}
+ if p[i64(3)]!=i64(4) {return i64(-2);}
+ return p[i64(4)];
+}
