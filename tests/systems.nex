@@ -1,0 +1,49 @@
+use "../lib/systems.nex";
+fn main() {
+    let zero=i64(0);let one=i64(1);
+    # Controller: inclusive deadband, both directions, saturation.
+    assert(bio_budget_step(i64(50),i64(60),i64(40),i64(60),i64(7),zero,i64(100))==i64(50));
+    assert(bio_budget_step(i64(50),i64(40),i64(40),i64(60),i64(7),zero,i64(100))==i64(50));
+    assert(bio_budget_step(i64(50),i64(61),i64(40),i64(60),i64(7),zero,i64(100))==i64(43));
+    assert(bio_budget_step(i64(50),i64(39),i64(40),i64(60),i64(7),zero,i64(100))==i64(57));
+    assert(bio_budget_step(i64(3),i64(61),i64(40),i64(60),i64(7),zero,i64(100))==zero);
+    assert(bio_budget_step(i64(98),i64(39),i64(40),i64(60),i64(7),zero,i64(100))==i64(100));
+    assert(bio_budget_step(i64("999999999999"),zero,one,i64(2),i64("1000000000000"),zero,i64("1000000000000"))==i64("1000000000000"));
+    # Independent analytic checks. At rate 1/2 the two equal-sized
+    # reservoirs meet at the midpoint (up to integer quantization).
+    assert(bio_exchange(i64(100),zero,i64(500))==i64(50));
+    assert(bio_exchange(zero,i64(100),i64(500))==i64(-50));
+    assert(bio_exchange(i64(99),i64(99),i64(500))==zero);
+    assert(bio_exchange(i64(100),zero,zero)==zero);
+    assert(bio_exchange(i64("1000000000000"),zero,i64(500))==i64("500000000000"));
+    # Exhaustive small state space: conservation, positivity, monotonic
+    # imbalance, antisymmetry and no overshoot for four distinct rates.
+    let a=zero;let count=zero;
+    while a<=i64(20) {
+        let b=zero;
+        while b<=i64(20) {
+            let rate=zero;
+            while rate<=i64(500) {
+                let q=bio_exchange(a,b,rate);
+                let na=a-q;let nb=b+q;
+                assert(na>=zero && nb>=zero && na+nb==a+b);
+                assert(q==-bio_exchange(b,a,rate));
+                if a>=b { assert(na>=nb && na-nb<=a-b); }
+                else { assert(nb>=na && nb-na<=b-a); }
+                count=count+one;rate=rate+i64(125);
+            }
+            b=b+one;
+        }
+        a=a+one;
+    }
+    assert(count==i64(2205));
+    # Closed-loop toy plant: pressure=2*budget, deadband [40,60].
+    # This is a synthetic resource model, not a physiological prediction.
+    let budget=i64(90);let i=zero;
+    while i<i64(30) {
+        budget=bio_budget_step(budget,budget*i64(2),i64(40),i64(60),i64(5),zero,i64(100));
+        i=i+one;
+    }
+    assert(budget==i64(30));
+    print("PASS systems: bounded control and 2205 conserved exchange states");
+}

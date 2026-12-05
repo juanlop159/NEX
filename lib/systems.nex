@@ -1,0 +1,33 @@
+# Experimental systems primitives: exact, bounded, deterministic.
+# These are generic control and conservation laws, not patient models.
+# All arguments and results are i64. No hidden clock or host adaptation.
+# A larger budget is assumed to increase the measured resource pressure.
+fn bio_budget_step(budget,pressure,low,high,step,minimum,maximum) {
+    assert(minimum>=i64(0) && minimum<=budget && budget<=maximum);
+    assert(maximum<=i64("1000000000000"));
+    assert(pressure>=i64(0) && low>=i64(0) && low<=high);
+    assert(high<=i64("1000000000000") && pressure<=i64("1000000000000"));
+    assert(step>i64(0) && step<=i64("1000000000000"));
+    if pressure>high {
+        if step>=budget-minimum { return minimum; }
+        return budget-step;
+    }
+    if pressure<low {
+        if step>=maximum-budget { return maximum; }
+        return budget+step;
+    }
+    return budget;
+}
+
+# Conservative exchange between two nonnegative reservoirs, proportional
+# to their positive imbalance. rate is in per-thousand per discrete step.
+# Limit rate to 500/1000 to avoid overshooting equilibrium.
+# Return signed transfer from A to B, without mutating either reservoir.
+# Caller applies A'=A-transfer, B'=B+transfer simultaneously.
+fn bio_exchange(a,b,rate) {
+    assert(a>=i64(0) && b>=i64(0));
+    assert(a<=i64("1000000000000") && b<=i64("1000000000000"));
+    assert(rate>=i64(0) && rate<=i64(500));
+    if a>=b { return ((a-b)*rate)/i64(1000); }
+    return -(((b-a)*rate)/i64(1000));
+}

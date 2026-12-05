@@ -1,0 +1,58 @@
+use "../lib/homeostasis.nex";
+fn unserved(d,q) {
+    if d>q {return d-q;}
+    return i64(0);
+}
+fn main() {
+    let z=i64(0);let one=i64(1);
+    # Symmetry, deadband, rate and floor constraints.
+    assert(bio_quota_step(i64(50),i64(50),i64(90),i64(10),i64(10),i64(10),i64(10),z)==i64(10));
+    assert(bio_quota_step(i64(50),i64(50),i64(10),i64(90),i64(10),i64(10),i64(10),z)==i64(-10));
+    assert(bio_quota_step(i64(90),i64(10),i64(100),z,i64(10),i64(10),i64(20),z)==z);
+    assert(bio_quota_step(i64(5),i64(5),i64(6),i64(5),z,z,i64(5),one)==z);
+    assert(bio_quota_step(z,i64("1000000000000"),i64("1000000000000"),z,z,z,i64("1000000000000"),z)==i64("1000000000000"));
+    # Exhaustive small state space with changing demand: conservation,
+    # positive quotas, no crossing of the signed demand-margin gap.
+    let a=z;let cases=z;
+    while a<=i64(10) {
+        let b=i64(10)-a;let da=z;
+        while da<=i64(10) {
+            let db=z;
+            while db<=i64(10) {
+                let q=bio_quota_step(a,b,da,db,z,z,i64(3),z);
+                let na=a+q;let nb=b-q;let before=(da-a)-(db-b);let after=(da-na)-(db-nb);
+                assert(na>=z && nb>=z && na+nb==i64(10));
+                assert(q>=i64(-3) && q<=i64(3));
+                assert(q==-bio_quota_step(b,a,db,da,z,z,i64(3),z));
+                if before>=z {assert(after>=z && after<=before);}
+                else {assert(after<=z && after>=before);}
+                cases=cases+one;db=db+one;
+            }
+            da=da+one;
+        }
+        a=a+one;
+    }
+    assert(cases==i64(1331));
+    # Protective mode: high threshold enters immediately, the middle
+    # band cannot release, low threshold requires a sustained quiet count.
+    assert(bio_protect_mode(z,i64(80),i64(40),i64(80),z,i64(3))==one);
+    assert(bio_protect_mode(one,i64(60),i64(40),i64(80),i64(9),i64(3))==one);
+    assert(bio_protect_mode(one,i64(40),i64(40),i64(80),i64(2),i64(3))==one);
+    assert(bio_protect_mode(one,i64(40),i64(40),i64(80),i64(3),i64(3))==z);
+    assert(bio_protect_mode(z,i64(79),i64(40),i64(80),z,i64(3))==z);
+    # Toy comparison: 40 ticks, equal initial quota, one demand reversal.
+    # Service is measured before the next quota decision.
+    let qa=i64(50);let qb=i64(50);let baseline=z;let adaptive=z;let t=z;
+    while t<i64(40) {
+        let da=i64(90);if t>=i64(20) {da=i64(10);}
+        let db=i64(100)-da;
+        baseline=baseline+unserved(da,i64(50))+unserved(db,i64(50));
+        adaptive=adaptive+unserved(da,qa)+unserved(db,qb);
+        let q=bio_quota_step(qa,qb,da,db,i64(10),i64(10),i64(10),z);
+        qa=qa+q;qb=qb-q;t=t+one;
+    }
+    assert(baseline==i64(1600) && adaptive==i64(460));
+    assert(qa==i64(10) && qb==i64(90));
+    print("PASS homeostatic policy: 1331 quota states, hysteresis, synthetic workload");
+    print(baseline);print(adaptive);
+}

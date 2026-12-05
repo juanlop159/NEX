@@ -1,0 +1,11 @@
+# Synthetic demonstration: resource regulation and conserved exchange.
+use "../lib/systems.nex";
+fn main() {
+    let budget=i64(90);let a=i64(1000);let b=i64(0);let t=i64(0);
+    while t<=i64(15) {
+        print(t);print(budget);print(a);print(b);
+        budget=bio_budget_step(budget,budget*i64(2),i64(40),i64(60),i64(5),i64(0),i64(100));
+        let q=bio_exchange(a,b,i64(250));a=a-q;b=b+q;
+        t=t+i64(1);
+    }
+}
