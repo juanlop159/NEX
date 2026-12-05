@@ -9,7 +9,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: macos-15
+            target: darwin-arm64
     runs-on: ${{ matrix.os }}
     env:
       NEX_NO_UPDATE: '1'
@@ -20,15 +24,64 @@ jobs:
           go-version: '1.23.x'
       - name: Unit and differential tests
         run: go test ./...
-      - name: Build native executable
-        shell: bash
+      - name: Build platform executable
         run: sh build.sh
       - name: Language regression suite
         run: sh test.sh
-      - name: Isolated install
+      - name: Independent ARM64 instruction simulation
+        if: matrix.target == 'linux-amd64'
+        run: python3 tests/native_sim.py
+      - name: Native ARM64 object, link and execution on Apple Silicon
+        if: matrix.target == 'darwin-arm64'
+        run: sh tests/native_mac.sh
+      - name: Package and validate a Go-free installation
+        env:
+          TARGET: ${{ matrix.target }}
         shell: bash
         run: |
+          set -euo pipefail
+          mkdir -p dist
+          stage=$(mktemp -d)
+          mkdir -p "$stage/nex/bin"
+          cp "bin/nex-$TARGET" "$stage/nex/bin/"
+          cp -R core lib examples tests "$stage/nex/"
+          cp install.sh README.md LICENSE NOTICE "$stage/nex/"
+          COPYFILE_DISABLE=1 tar -C "$stage" -czf "dist/nex-$TARGET.tar.gz" nex
+          (cd dist; shasum -a 256 "nex-$TARGET.tar.gz" > "nex-$TARGET.tar.gz.sha256")
+          unpack=$(mktemp -d)
+          tar -xzf "dist/nex-$TARGET.tar.gz" -C "$unpack"
           export HOME="$(mktemp -d)"
-          sh install.sh
+          export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+          sh "$unpack/nex/install.sh"
           "$HOME/.local/bin/nex" doctor
-          "$HOME/.local/bin/nex" run "$HOME/.local/share/nex/0.0.9/tests/i64.nex"
+          "$HOME/.local/bin/nex" run "$HOME/.local/share/nex/0.0.10/tests/i64.nex"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nex-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+  publish-preview:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'juanlop159/nex-lang' && contains(github.event.head_commit.message, '[publish-native-preview]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nex-*
+          merge-multiple: true
+          path: dist
+      - name: Publish tested preview (not a signed updater release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          tag=v0.0.10-preview.1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'Preview already exists; immutable, refusing replacement.'
+            exit 1
+          fi
+          gh release create "$tag" dist/*.tar.gz dist/*.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title 'NEX 0.0.10 — Native Preview' --notes 'Experimental CI-built distribution. No Go needed for installation. Includes a NEX-written ARM64 object emitter for straight-line i64 arithmetic. Not Apple-notarized and not an Ed25519-signed auto-update release. Review the source and check SHA-256 before installation.'

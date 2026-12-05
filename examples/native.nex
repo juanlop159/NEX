@@ -1,0 +1,8 @@
+# This program also runs in the normal VM, but native returns its status to the OS.
+fn main() {
+ let a=i64("9007199254740993");
+ let b=i64("9007199254740990");
+ let x=a-b;
+ let y=i64(14);
+ return x*y;
+}

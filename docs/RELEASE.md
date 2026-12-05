@@ -5,7 +5,7 @@ The updater is implemented but not connected to a live GitHub repository. It is 
 ## Owner: publish the first official release
 
 1. The public repository is https://github.com/juanlop159/nex-lang, licensed under Apache-2.0. Review the source tree and release candidates before publishing. Keep keys, credentials, and user-specific history out of Git. Integrate local changes in a separate branch.
-2. On the Mac, install the Go toolchain only if rebuilding/maintaining NEX; end users need no Go. From repository root, run `go test ./...`, `go build -trimpath -o bin/nex-darwin-arm64 ./cmd/nex`, `codesign --verify --strict bin/nex-darwin-arm64`, `sh test.sh`. Cross-build Linux with `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o bin/nex-linux-amd64 ./cmd/nex`. On a Linux runner also execute tests; do not publish until both environments pass. The CI workflow is provided but has not run on GitHub.
+2. On the Mac, install the Go toolchain only if rebuilding/maintaining NEX; end users need no Go. From repository root, run `go test ./...`, `go build -trimpath -o bin/nex-darwin-arm64 ./cmd/nex`, `codesign --verify --strict bin/nex-darwin-arm64`, `sh test.sh`. Cross-build Linux with `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o bin/nex-linux-amd64 ./cmd/nex`. On a Linux runner also execute tests; do not publish until both environments pass. See GitHub Actions for the actual CI status. The first public AXIOM source CI completed successfully.
 3. Create a private Ed25519 signing seed **outside** the repository (once):
 
 ```sh
@@ -40,3 +40,7 @@ Configure enables automatic updates. Installed `nex run`, `nex build` and `nex c
 ## Trust model and limitations
 
 HTTPS transport, pinned Ed25519 verification over raw manifest bytes, SHA-256 and size verification of platform ZIP, bounded extraction and rejection of unsafe paths, version ordering, filesystem lock, versioned library directory, candidate version + i64 smoke test, macOS signature check, previous binary backup, and same-directory atomic executable replacement. No untrusted shell execution from the download. The signed executable itself is necessarily trusted code. Publication and initial installation still require a trusted channel. No Apple Developer ID or notarization; the Gatekeeper issue must be verified on the physical M4. Release automation is intentionally not configured with a private signing secret. No automatic key rotation, threshold signatures or freeze-attack protection; a replayed older release cannot downgrade an installed newer version, but may hide new updates. This is an experimental updater, not a fully audited secure update framework (e.g. TUF). A forced shutdown can leave staging files; user source files are outside updater-managed directories. Do not publish claims of production security.
+
+## Native preview distribution
+
+The 0.0.10 preview uses CI-built .tar.gz archives with SHA-256 sidecars, installed with the included install.sh. The release is a prerelease and deliberately not the signed updater channel. No Go is needed on the user machine for this route. Use a new version and the same owner-controlled key when promoting a later verified signed release. A checksum is not a signature and does not establish publisher identity on its own.

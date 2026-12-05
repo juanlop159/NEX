@@ -2,27 +2,29 @@
 
 <h1 align="center">NEX Programming Language</h1>
 <p align="center"><b>Program beyond limits.</b></p>
-<p align="center"><a href="LICENSE">Apache-2.0</a> · Experimental developer preview · AXIOM 0.0.9</p>
+<p align="center"><a href="LICENSE">Apache-2.0</a> · Experimental developer preview · Native Preview 0.0.10</p>
 
 NEX is an experimental general-purpose language exploring semantic optimization, scientific computing, creative computation and intelligent systems. Founded by Juan Luis López in 2026, with AI-assisted development. NEX is not a game engine; multimedia is one application of its compiler and libraries.
 
-## Quick start — build from source
+## Quick start — prebuilt distribution
 
-Supported development targets: Linux x86-64 and macOS arm64. Install [Go 1.23 or newer](https://go.dev/dl/) to build the current bootstrap. End users of future prebuilt releases will not need Go.
+No Go installation is required for the CI-built preview. See [Releases](https://github.com/juanlop159/nex-lang/releases) for the platform archive, once published. The preview is not Apple-notarized or an official signed auto-update release. Never disable macOS security protections.
+
+For Apple Silicon, download `nex-darwin-arm64.tar.gz` and its matching `.sha256` from the same release, then:
 
 ```sh
-git clone https://github.com/juanlop159/nex-lang.git
-cd nex-lang
-go test ./...
-sh build.sh
-sh test.sh
-sh install.sh
+cd ~/Downloads
+shasum -a 256 -c nex-darwin-arm64.tar.gz.sha256
+# Continue only when the checksum passes.
+mkdir -p ~/Developer/nex-preview
+tar -xzf nex-darwin-arm64.tar.gz -C ~/Developer/nex-preview
+sh ~/Developer/nex-preview/nex/install.sh
 export PATH="$HOME/.local/bin:$PATH"
 nex version
 nex doctor
 ```
 
-The local source build is recommended on macOS while the cross-compiled package's Gatekeeper/SIGKILL issue remains unverified. Do not disable system protections. Linux validation is in [output/public_validation.txt](output/public_validation.txt). macOS CI and physical M4 verification are required before a signed release.
+Developers rebuilding the current bootstrap still need Go 1.23+. Clone this repository, then run `go test ./...`, `sh build.sh` and `sh test.sh`. See [native backend](docs/NATIVE.md) for the restricted ARM64 compiler written in NEX. Linux and macOS workflow results are available in [Actions](https://github.com/juanlop159/nex-lang/actions).
 
 ## Try NEX
 
@@ -52,13 +54,15 @@ Atlas writes `atlas.svg` to the current directory. See [artwork source](examples
 | Bytecode | Structural verification, not a security sandbox |
 | Graphics / Physics / Audio / Intelligence | Research prototypes |
 | Signed updater and rollback | Local tests, no public signing identity or release yet |
-| Static types, typed IR, native ARM64, SIMD, Metal | Planned |
+| Native ARM64 | Restricted straight-line checked i64 object emitter in NEX |
+| Full static types, typed IR, SIMD, Metal | Planned |
 
-The bootstrap and native host VM use Go. NEX does not yet compile directly to native machine code or provide full memory safety, photorealistic AI, or production-grade cryptography. Run trusted programs only. Benchmarks are workload-specific; no universal speed or quality claims.
+The bootstrap and native host VM use Go. NEX can emit ARM64 machine code for a restricted subset; its full compiler/runtime are not yet native and do not provide full memory safety, photorealistic AI, or production-grade cryptography. Run trusted programs only. Benchmarks are workload-specific; no universal speed or quality claims.
 
 ## Explore
 
 - [Roadmap](ROADMAP.md)
+- [Native backend](docs/NATIVE.md)
 - [Numerics](docs/NUMERICS.md)
 - [Semantic optimizer](docs/SEMANTIC.md)
 - [Signed distribution](docs/RELEASE.md)

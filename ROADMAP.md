@@ -44,3 +44,10 @@ Prior art: Remotion (https://www.remotion.dev/docs/), Taichi (https://docs.taich
 - Delivered: checked signed i64 runtime values, explicit exact f64 conversion, dual-VM regression and differential oracle. Signed-release updater with manual check/install, opt-in automatic command-triggered updates and rollback, release packaging tool and CI template.
 - Not yet delivered: static types, typed SSA, native ARM64 backend, Metal. The Go host still implements checked primitives and update infrastructure.
 - Next gates: physical M4 install and full tests, integrate Codex changes, public repository and owner-controlled release key; then typed signatures/type checker, IR verification, ARM64 lowering and SIMD. No public release until CI and licensing review.
+
+## 0.0.10 — Native preview
+
+- NEX-written ARM64 instruction generator and Mach-O object writer, with checked i64 addition, subtraction, multiplication and negation, locals, and explicit return. Restricted straight-line subset; not a full native compiler.
+- Independent instruction simulation and LLVM disassembly locally; Apple Silicon execution is gated by CI. The generated object has no Go/VM dependency; linking still uses the system linker.
+- CI-built prebuilt archives and an explicitly marked prerelease publishing gate. No Go needed to install prebuilt NEX. Official signed auto-updates remain blocked on owner-controlled signing key and release verification.
+- Next: typed control-flow IR, function calls and native ABI, memory and array representation, direct executable writer and then compiling the NEX compiler itself to native code.
