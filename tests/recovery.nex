@@ -1,0 +1,45 @@
+use "../lib/recovery.nex";
+fn main() {
+    let z=i64(0);let one=i64(1);let two=i64(2);let three=i64(3);
+    # A resource loss cannot be reversed by increasing effort.
+    assert(bio_recovery_mode(z,i64(4),i64(6),two,z,one,three,z,three)==two);
+    assert(bio_recovery_mode(z,i64(7),i64(6),two,three,one,three,z,three)==one);
+    let mode=two;let q=z;
+    let t=z;
+    while t<three {
+        q=bio_recovery_quiet(q,i64(10),i64(6),two,z,one,three);
+        mode=bio_recovery_mode(mode,i64(10),i64(6),two,z,one,three,q,three);
+        if t<two {assert(mode==three);}else {assert(mode==z);}
+        t=t+one;
+    }
+    assert(bio_recovery_quiet(q,i64(10),i64(6),two,three,one,three)==z);
+    assert(bio_recovery_mode(three,i64(5),i64(6),two,z,one,three,z,three)==two);
+    assert(bio_recovery_mode(two,i64(10),i64(6),two,three,one,three,z,three)==two);
+    assert(bio_recovery_quiet(i64("1000000000000"),i64(10),i64(6),two,z,one,three)==three);
+    let cases=z;let m=z;
+    while m<=three {
+        let c=z;
+        while c<=i64(8) {
+            let e=z;
+            while e<=i64(8) {
+                let p=z;
+                while p<=three {
+                    let quiet=bio_recovery_quiet(two,c,e,two,p,one,three);
+                    let next=bio_recovery_mode(m,c,e,two,p,one,three,quiet,three);
+                    let optional=bio_optional_budget(next,c,e,two);
+                    assert(next>=z && next<=three && quiet>=z && quiet<=three && optional>=z);
+                    if c<e {assert(next==two && optional==z);}
+                    if next>=two {assert(optional==z);}
+                    if optional>z {assert(e+two+optional<=c);}
+                    if m>=two && next==z {assert(c>=e && c-e>=two && p<=one && quiet==three);}
+                    cases=cases+one;p=p+one;
+                }
+                e=e+one;
+            }
+            c=c+one;
+        }
+        m=m+one;
+    }
+    assert(cases==i64(1296));
+    print("PASS recovery supervisor: 1296 state combinations and recovery trace");
+}
