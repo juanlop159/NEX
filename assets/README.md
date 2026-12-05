@@ -39,6 +39,24 @@ in it describe the files of that commit. Pixel SHA-256 (decoded RGB):
 `e14bcbbeab9e00af3585c84f0b6d931e5dea53ff7c3348d6ddc7a352109f6f6d`.
 The graphite, paper and hand-drawn wobble are craft, not measurement.
 
+# Development atlas
+
+![Development atlas](atlas.png)
+
+Drawn by [`art/sketch/atlas.nex`](../art/sketch/atlas.nex) with the same pencil.
+The program reads `roadmap.json` with a JSON reader written in NEX, computes
+the counts, the depth of every gate and the longest chain of prerequisites, and
+draws the dependency matrix: a tick in a row stands under each gate that row
+needs; the diagonal is the gate itself; the heavy line is the longest chain.
+
+```sh
+nex run art/sketch/atlas.nex && mv atlas.png assets/atlas.png   # from the repository root, after editing roadmap.json
+```
+
+`tests/sketch_art.py` fails if `assets/atlas.png` is not what the program draws
+from the current register (checked on Apple Silicon; the native VM draws the
+same pixels without Go).
+
 # Previous plates
 
 # ATLAS 001

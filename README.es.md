@@ -6,7 +6,7 @@
 
 ## Atlas de desarrollo
 
-[![Registro de desarrollo de NEX con evidencia](assets/roadmap.svg)](ROADMAP.md)
+[![Registro de desarrollo de NEX con evidencia](assets/atlas.png)](ROADMAP.md)
 
 Consulta el [roadmap técnico](ROADMAP.md), el [registro de hitos](roadmap.json) y el [código de la página interactiva](docs/index.html). Los estados representan hitos acotados con evidencia, no un porcentaje de finalización. La página web estará disponible al activar GitHub Pages.
 

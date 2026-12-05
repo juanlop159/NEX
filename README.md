@@ -6,9 +6,9 @@
 
 ## Development atlas
 
-[![Evidence-linked NEX development register](assets/roadmap.svg)](ROADMAP.md)
+[![Evidence-linked NEX development register](assets/atlas.png)](ROADMAP.md)
 
-Explore the [technical roadmap](ROADMAP.md), [milestone register](roadmap.json) and [interactive atlas source](docs/index.html). Status is a versioned snapshot of bounded, evidenced gates, not a percentage of language completion. The web dashboard becomes available after GitHub Pages is enabled.
+The sheet is drawn by [a NEX program](art/sketch/atlas.nex) that reads the [milestone register](roadmap.json), measures the dependency graph and draws it in pencil. Explore the [technical roadmap](ROADMAP.md) and the [interactive atlas source](docs/index.html). Status is a versioned snapshot of bounded, evidenced gates, not a percentage of language completion. The web dashboard becomes available after GitHub Pages is enabled.
 
 ## What is NEX?
 

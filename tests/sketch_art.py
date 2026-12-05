@@ -1,4 +1,4 @@
-"""PLATE 004: the sheet is drawn from the real toolchain, by NEX, without Go.
+"""PLATE 004 and the development atlas: graphite sheets drawn by NEX programs.
 
 Apple Silicon only (the plate reads the Mach-O generations). `render.sh` builds
 the seed compiler, nexvm and the Go-free cycle and has nexvm draw the sheet in
@@ -31,11 +31,21 @@ def size(path):
 
 def main():
     assert size(ROOT / "assets" / "plate-004.png") == (1600, 1000)
+    assert size(ROOT / "assets" / "atlas.png") == (1600, 1300)
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         print("PASS PLATE 004 asset well-formed (regeneration needs Apple Silicon)")
         return
     nex = ROOT / "bin" / "nex-darwin-arm64"
     env = dict(os.environ, NEX_NO_UPDATE="1", NEX=str(nex))
+    # The atlas must be exactly what the program draws from the current register.
+    r = subprocess.run([str(nex), "run", "art/sketch/atlas.nex"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=1800)
+    assert r.returncode == 0, r.stderr
+    fresh = ROOT / "atlas.png"
+    try:
+        assert pixels(fresh) == pixels(ROOT / "assets" / "atlas.png"), "assets/atlas.png is stale: run art/sketch/atlas.nex and move atlas.png to assets/"
+    finally:
+        fresh.unlink()
+    print("PASS atlas: assets/atlas.png is what art/sketch/atlas.nex draws from roadmap.json (" + r.stdout.splitlines()[0] + ")")
     with tempfile.TemporaryDirectory() as tmp:
         work = pathlib.Path(os.path.realpath(tmp))
         r = subprocess.run(["sh", str(ROOT / "art" / "sketch" / "render.sh"), str(work), "1"], env=env, capture_output=True, text=True, timeout=3600)
