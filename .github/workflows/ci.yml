@@ -34,6 +34,11 @@ jobs:
       - name: Native ARM64 object, link and execution on Apple Silicon
         if: matrix.target == 'darwin-arm64'
         run: sh tests/native_mac.sh
+      - name: Install AArch64 Linux execution emulator
+        if: matrix.target == 'linux-amd64'
+        run: sudo apt-get update && sudo apt-get install -y qemu-user
+      - name: Direct executable structure and execution without a static linker
+        run: python3 tests/native_image.py
       - name: Verify reproducible release artwork
         run: sh tests/forge_art.sh
       - name: Package and validate a Go-free installation

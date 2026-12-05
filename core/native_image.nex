@@ -1,0 +1,73 @@
+# Direct executable writers. All offsets are file offsets unless noted.
+use "native_emit.nex";
+fn align_up(n,a) {return floor((n+a-1)/a)*a;}
+fn binary_bytes(s) {return unquote(concat(concat("\"",s),"\""));}
+fn words_bytes(s,code) {let i=0;while i<len(code) {s=u32(s,code[i]);i=i+1;}return s;}
+fn require_size(s,n) {if len(s)!=4*n {error("native image layout mismatch");}return 0;}
+fn image_limit(code) {if len(code)==0 || len(code)>32768 {error("direct executable code limit: 32768 words");}return 0;}
+
+# ELF64, little endian, ET_EXEC, EM_AARCH64. One RX load, NX stack.
+# Entry stub calls main, then passes x0 to Linux exit(2).
+fn elf_image(code) {
+ image_limit(code);
+ let base=4194304;let off=176;let size=off+12+4*len(code);
+ let s=concat("\\x7f\\x45\\x4c\\x46\\x02\\x01\\x01",zero(9));
+ s=concat(s,le(2,2));s=concat(s,le(183,2));s=u32(s,1);
+ s=u64(s,base+off);s=u64(s,64);s=u64(s,0);s=u32(s,0);
+ s=concat(s,le(64,2));s=concat(s,le(56,2));s=concat(s,le(2,2));
+ s=concat(s,zero(6));require_size(s,64);
+ # PT_LOAD: file and memory both include ELF headers.
+ s=u32(s,1);s=u32(s,5);s=u64(s,0);s=u64(s,base);s=u64(s,base);
+ s=u64(s,size);s=u64(s,size);s=u64(s,65536);
+ # PT_GNU_STACK: read/write, never executable.
+ s=u32(s,1685382481);s=u32(s,6);s=concat(s,zero(40));s=u64(s,16);
+ require_size(s,off);
+ s=u32(s,2483027971); # bl main (three words forward)
+ s=u32(s,3531606952); # movz x8,#93 (Linux exit)
+ s=u32(s,3556769793); # svc #0
+ s=words_bytes(s,code);require_size(s,size);return binary_bytes(s);
+}
+fn segment(s,name,addr,vm,off,size,prot,sections) {
+ s=u32(s,25);s=u32(s,72+80*sections);s=concat(s,fixed(name,16));
+ s=u64(s,addr);s=u64(s,vm);s=u64(s,off);s=u64(s,size);
+ s=u32(s,prot);s=u32(s,prot);s=u32(s,sections);s=u32(s,0);return s;
+}
+
+# Unsigned Darwin ARM64 MH_EXECUTE, position-independent code.
+# dyld supplies main's process entry/return ABI; no external static linker.
+# The standard macOS codesign utility must sign this image before execution.
+fn darwin_image(code) {
+ image_limit(code);
+ let page=16384;let base=4294967296;let off=1024;let size=4*len(code);
+ let textsize=align_up(off+size,page);let symoff=textsize;let stroff=symoff+16;
+ let s="";
+ s=u32(s,4277009103);s=u32(s,16777228);s=u32(s,0);s=u32(s,2);
+ s=u32(s,10);s=u32(s,584);s=u32(s,2097285);s=u32(s,0);
+ s=segment(s,"__PAGEZERO",0,base,0,0,0,0);
+ s=segment(s,"__TEXT",base,textsize,0,textsize,5,1);
+ s=concat(s,fixed("__text",16));s=concat(s,fixed("__TEXT",16));
+ s=u64(s,base+off);s=u64(s,size);s=u32(s,off);s=u32(s,2);
+ s=u32(s,0);s=u32(s,0);s=u32(s,2147484672);s=concat(s,zero(12));
+ s=segment(s,"__LINKEDIT",base+textsize,page,textsize,24,1,0);
+ # Empty dyld rebase/bind/export tables: all references are PC-relative.
+ s=u32(s,2147483682);s=u32(s,48);s=concat(s,zero(40));
+ s=u32(s,2);s=u32(s,24);s=u32(s,symoff);s=u32(s,1);s=u32(s,stroff);s=u32(s,8);
+ s=u32(s,11);s=u32(s,80);s=u32(s,0);s=u32(s,0);s=u32(s,0);s=u32(s,1);s=u32(s,1);s=u32(s,0);s=concat(s,zero(48));
+ s=u32(s,14);s=u32(s,32);s=u32(s,12);s=concat(s,fixed("/usr/lib/dyld",20));
+ s=u32(s,50);s=u32(s,24);s=u32(s,1);s=u32(s,851968);s=u32(s,851968);s=u32(s,0);
+ s=u32(s,2147483688);s=u32(s,24);s=u64(s,off);s=u64(s,0);
+ s=u32(s,12);s=u32(s,56);s=u32(s,24);s=u32(s,2);s=u32(s,65536);s=u32(s,65536);
+ s=concat(s,fixed("/usr/lib/libSystem.B.dylib",32));
+ require_size(s,616);s=concat(s,zero(off-616));s=words_bytes(s,code);
+ s=concat(s,zero(textsize-off-size));require_size(s,textsize);
+ s=u32(s,1);s=concat(s,"\\x0f\\x01\\x00\\x00");s=u64(s,base+off);
+ s=concat(s,"\\x00\\x5f\\x6d\\x61\\x69\\x6e\\x00\\x00");
+ require_size(s,textsize+24);return binary_bytes(s);
+}
+fn main() {
+ let fs=compile_nex_raw("native-input.nex");let code=native_program(fs);
+ # Construct both images before touching the output paths.
+ let elf=elf_image(code);let mac=darwin_image(code);
+ write_text("native-linux",elf);write_text("native-macos",mac);
+ print(len(code));print(len(elf));print(len(mac));
+}

@@ -1,0 +1,42 @@
+# Native AArch64 code generation. Direct Mach-O object writer; no assembly/C translation.
+use "compiler.nex";
+use "native_flow.nex";
+fn byte_hex(n) {let digits="0123456789abcdef";let a=floor(n/16);let b=n%16;return concat(concat("\\x",slice(digits,a,a+1)),slice(digits,b,b+1));}
+fn le(n,k) {let s="";let i=0;while i<k {s=concat(s,byte_hex(n%256));n=floor(n/256);i=i+1;}return s;}
+fn zero(k) {return le(0,k);}
+fn fixed(s,k) {let out="";let i=0;while i<len(s) {out=concat(out,byte_hex(s[i]));i=i+1;}return concat(out,zero(k-len(s)));}
+fn u32(s,n) {return concat(s,le(n,4));}
+fn u64(s,n) {return concat(s,le(n,8));}
+fn emit_arm(code,w) {push(code,w);return 0;}
+fn load_arm(code,slot,reg) {emit_arm(code,4181722080+slot*1024+reg);return 0;}
+fn store_arm(code,slot,reg) {emit_arm(code,4177527776+slot*1024+reg);return 0;}
+fn constant_arm(code,v) {
+ # A MOVZ initializes every other halfword to zero; only nonzero
+ # halfwords need MOVK. Zero itself requires one MOVZ.
+ let i=0;let started=0;while i<4 {
+  let q=v/i64(65536);let r=v%i64(65536);
+  if r<i64(0) {r=r+i64(65536);q=q-i64(1);}
+  if r!=i64(0) {
+   let word=4068474889+i*2097152+f64(r)*32;
+   if !started {word=3531603977+i*2097152+f64(r)*32;started=1;}
+   emit_arm(code,word);
+  }
+  v=q;i=i+1;
+ }
+ if !started {emit_arm(code,3531603977);}return 0;
+}
+fn trap_arm(code,cond) {emit_arm(code,1409286208+cond);emit_arm(code,3558866944);return 0;}
+fn macho(code) {
+ # Mach-O 64-bit object, one __text section, one external _main symbol, no relocations.
+ let size=4*len(code);let off=312;let padding=(8-size%8)%8;let symoff=off+size+padding;let stroff=symoff+16;
+ let s="";s=u32(s,4277009103);s=u32(s,16777228);s=u32(s,0);s=u32(s,1);s=u32(s,4);s=u32(s,280);s=u32(s,0);s=u32(s,0);
+ s=u32(s,25);s=u32(s,152);s=concat(s,zero(16));s=u64(s,0);s=u64(s,size);s=u64(s,off);s=u64(s,size);s=u32(s,7);s=u32(s,7);s=u32(s,1);s=u32(s,0);
+ s=concat(s,fixed("__text",16));s=concat(s,fixed("__TEXT",16));s=u64(s,0);s=u64(s,size);s=u32(s,off);s=u32(s,2);s=u32(s,0);s=u32(s,0);s=u32(s,2147484672);s=concat(s,zero(12));
+ s=u32(s,50);s=u32(s,24);s=u32(s,1);s=u32(s,720896);s=u32(s,0);s=u32(s,0);
+ s=u32(s,2);s=u32(s,24);s=u32(s,symoff);s=u32(s,1);s=u32(s,stroff);s=u32(s,8);
+ # LC_DYSYMTAB: one externally defined symbol, no locals or undefineds.
+ s=u32(s,11);s=u32(s,80);s=u32(s,0);s=u32(s,0);s=u32(s,0);s=u32(s,1);s=u32(s,1);s=u32(s,0);s=concat(s,zero(48));
+ let i=0;while i<len(code) {s=u32(s,code[i]);i=i+1;}
+ s=concat(s,zero(padding));s=u32(s,1);s=concat(s,"\\x0f\\x01\\x00\\x00");s=u64(s,0);s=concat(s,"\\x00\\x5f\\x6d\\x61\\x69\\x6e\\x00\\x00");
+ return unquote(concat(concat("\"",s),"\""));
+}
