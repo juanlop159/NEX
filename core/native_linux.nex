@@ -1,0 +1,6 @@
+# Explicit Linux-only target. Never emit a Mach-O for Linux syscalls.
+use "native_image_format.nex";
+fn main() {
+ let fs=abi_compile_mode("native-input.nex",1);let code=native_program(fs);
+ let image=elf_image(code);write_text("native-linux",image);print(len(code));print(len(image));
+}

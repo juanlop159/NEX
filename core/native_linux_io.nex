@@ -1,0 +1,15 @@
+# Linux AArch64 syscall ABI only. No Darwin syscall assumptions.
+# Signature: (fd:i64, buffer:bytes, offset:i64, count:i64):i64.
+# Check offset and count independently before constructing a pointer.
+fn linux_io_lower(code,pos,op) {
+ load_arm(code,pos,0);load_arm(code,pos+1,9);load_arm(code,pos+2,10);load_arm(code,pos+3,2);
+ emit_arm(code,4181721387); # ldr x11,[x9] -- buffer length
+ emit_arm(code,3943367007);trap_arm(code,9); # unsigned offset <= length
+ emit_arm(code,3406430571); # sub x11,x11,x10
+ emit_arm(code,3943366751);trap_arm(code,9); # unsigned count <= remaining
+ emit_arm(code,2432704801); # add x1,x9,#8
+ emit_arm(code,2332688417); # add x1,x1,x10
+ if op==27 {emit_arm(code,3531605992);}else {emit_arm(code,3531606024);}
+ emit_arm(code,3556769793); # svc #0
+ store_arm(code,pos,0);return 0;
+}

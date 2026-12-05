@@ -1,0 +1,35 @@
+# Experimental standalone ARM64 Linux compiler.
+# stdin: up to 256 expression bytes. stdout: raw ELF on success.
+use "../core/native_expr_elf.nex";
+fn write_all(b:bytes,n:i64):i64 {
+ let i=i64(0);
+ while i<n {
+  let k=linux_write(i64(1),b,i,n-i);
+  if k!=i64(-4) {
+   if k<=i64(0) {return i64(3);}
+   i=i+k;
+  }
+ }
+ return i64(0);
+}
+fn compile_and_write(src:bytes):i64 {
+ let out=byte_buffer(i64(504));let n=native_compile_elf(src,out);
+ if n<i64(0) {return i64(2);}
+ return write_all(out,n);
+}
+fn main():i64 {
+ let src=byte_buffer(i64(256));let probe=byte_buffer(i64(1));let i=i64(0);let done=0;
+ while i<i64(256) && !done {
+  let k=linux_read(i64(0),src,i,i64(256)-i);
+  if k==i64(0) {done=1;}
+  else {if k!=i64(-4) {if k<i64(0) {return i64(1);}i=i+k;}}
+ }
+ if !done {
+  let k=i64(-4);
+  while k==i64(-4) {k=linux_read(i64(0),probe,i64(0),i64(1));}
+  if k!=i64(0) {return i64(1);}
+ }
+ # Zero-initialized unused source bytes are lexer whitespace. EOF is
+ # therefore equivalent for this grammar, even for malformed strings.
+ return compile_and_write(src);
+}
