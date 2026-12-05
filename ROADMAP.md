@@ -51,3 +51,23 @@ Prior art: Remotion (https://www.remotion.dev/docs/), Taichi (https://docs.taich
 - Independent instruction simulation and LLVM disassembly locally; Apple Silicon execution is gated by CI. The generated object has no Go/VM dependency; linking still uses the system linker.
 - CI-built prebuilt archives and an explicitly marked prerelease publishing gate. No Go needed to install prebuilt NEX. Official signed auto-updates remain blocked on owner-controlled signing key and release verification.
 - Next: typed control-flow IR, function calls and native ABI, memory and array representation, direct executable writer and then compiling the NEX compiler itself to native code.
+
+## Current foundation — December 2026
+
+The preceding milestones are historical records or plans, not current capability claims. The public repository is now `juanlop159/NEX` (same repository ID and history).
+
+- FORGE 0.0.11 is a downloadable preview. The tested source additionally supports direct ARM64 ELF/Mach-O images, embedded ad-hoc signatures, local bounded i64 lists, and self-tail recursion. Physical M4 execution has been confirmed for the direct signed list demo (exit status 245).
+- ANVIL 0.0.12 is not yet a released package. Artwork is generated from an actual signed executable and checked independently; publication requires visual review and matching release artifacts.
+
+### Next gates toward a native bootstrap
+
+| Gate | Work | Evidence required |
+|---|---|---|
+| Memory | Explicit layouts, bounded storage, checked indexing, ownership, then dynamic allocation | differential tests, invalid access traps, allocation lifetime tests |
+| Values | Byte strings, byte buffers, exact integers, conversions and typed function signatures | byte-for-byte I/O and conversion tests; reject invalid types |
+| Runtime | File I/O, arguments, diagnostics and allocation on supported OS ABIs | native programs reproduce VM outputs; platform failure tests |
+| Compiler | Compile lexer, parser, analysis and emitter into native code | native compiler compiles its own source and reproduces output without the Go host |
+| Release | Versioned installers, reproducible art, checksum verification and owner-controlled signing key | independent installation, rollback and signature verification |
+| Compute | SIMD, typed optimization and Metal | matched workloads, precision, measured timings and memory |
+
+The bootstrap remains hosted in Go; bounded lists are not a general heap, and local code signatures do not authenticate release publishers. Keep the main branch on tested changes and publish new version tags only after both platform gates pass.

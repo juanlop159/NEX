@@ -82,7 +82,7 @@ jobs:
           retention-days: 30
   publish-preview:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'juanlop159/nex-lang' && contains(github.event.head_commit.message, '[publish-native-preview]')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.id == 1484273222 && contains(github.event.head_commit.message, '[publish-native-preview]')
     runs-on: ubuntu-24.04
     permissions:
       contents: write

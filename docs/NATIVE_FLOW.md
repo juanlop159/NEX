@@ -22,8 +22,8 @@ on the Go bootstrap VM. No claim of full self-hosting at native machine level.
 From a temporary working directory with the preview compiler installed:
 
 ```sh
-cp /path/to/nex-lang/examples/native_flow.nex native-input.nex
-nex run /path/to/nex-lang/core/native.nex
+cp /path/to/NEX/examples/native_flow.nex native-input.nex
+nex run /path/to/NEX/core/native.nex
 xcrun clang -arch arm64 native.o -o native
 ./native; echo $?
 ```
