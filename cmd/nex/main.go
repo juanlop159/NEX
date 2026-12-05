@@ -1005,8 +1005,8 @@ func main() {
 		}
 	}()
 	a := os.Args[1:]
-	if len(a) == 0 {
-		fmt.Println("nex run FILE [args] | interpret FILE [args] | check FILE | build FILE -o FILE.nxb | exec FILE [args] | interpret-bc FILE | movie DIR FPS COUNT OUTPUT.avi | build-raw FILE -o FILE.nxb | explain FILE | doctor | version | home | update | rollback")
+	if len(a) == 0 || (len(a) == 1 && (a[0] == "help" || a[0] == "--help" || a[0] == "-h")) {
+		fmt.Println("nex run FILE [args] | interpret FILE [args] | check FILE | build FILE -o FILE.nxb | exec FILE [args] | interpret-bc FILE | movie DIR FPS COUNT OUTPUT.avi | build-raw FILE -o FILE.nxb | explain FILE | doctor | version | home | update | rollback | help | bootstrap FILE -o FILE.nxb | self-build FILE -o FILE.nxb | self-build-ref FILE -o FILE.nxb")
 		return
 	}
 	if a[0] == "run" || a[0] == "build" || a[0] == "check" {

@@ -4,6 +4,13 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 case "$(uname -s):$(uname -m)" in Darwin:arm64) BIN="$ROOT/bin/nex-darwin-arm64";; Linux:x86_64) BIN="$ROOT/bin/nex-linux-amd64";; *) exit 1;; esac
 OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT HUP INT TERM
 cd "$OUT"
+"$BIN" > usage.txt
+for flag in help --help -h; do
+  "$BIN" "$flag" > help.txt
+  cmp usage.txt help.txt
+done
+grep -F "self-build-ref" usage.txt >/dev/null
+echo "PASS CLI help aliases"
 "$BIN" run "$ROOT/tests/core.nex"
 "$BIN" interpret "$ROOT/tests/core.nex"
 "$BIN" run "$ROOT/tests/advanced.nex"
