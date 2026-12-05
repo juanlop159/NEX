@@ -71,3 +71,8 @@ The preceding milestones are historical records or plans, not current capability
 | Compute | SIMD, typed optimization and Metal | matched workloads, precision, measured timings and memory |
 
 The bootstrap remains hosted in Go; bounded lists are not a general heap, and local code signatures do not authenticate release publishers. Keep the main branch on tested changes and publish new version tags only after both platform gates pass.
+
+### Lab and distribution checkpoint
+
+- NEX Lab, isolated execution traces, raw/optimized comparisons and graph-preserving snapshots have passed Linux and Apple Silicon CI. The current terminal adapter still uses the Go host. A saved snapshot is data plus trusted function definitions; restore compiles definitions, not historical cells.
+- 0.0.12 packaging candidate adds the actual executable study and guides to the versioned install and verifies the installed lab under a Go-free PATH. Publication still requires a reviewed art candidate and complete CI on the final combined source. Native bootstrap work continues separately; do not infer general heap or native I/O from this tooling work.

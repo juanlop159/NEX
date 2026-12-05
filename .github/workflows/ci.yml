@@ -63,16 +63,15 @@ jobs:
           stage=$(mktemp -d)
           mkdir -p "$stage/nex/bin"
           cp "bin/nex-$TARGET" "$stage/nex/bin/"
-          cp -R core lib examples tests "$stage/nex/"
+          cp -R core lib examples tests docs "$stage/nex/"
           cp install.sh test.sh README.md README.es.md LICENSE NOTICE "$stage/nex/"
           mkdir -p "$stage/nex/cmd/nex" "$stage/nex/assets"
           cp cmd/nex/core.json "$stage/nex/cmd/nex/"
-          cp assets/forge.svg assets/forge-graphite.svg "$stage/nex/assets/"
+          cp assets/forge.svg assets/forge-graphite.svg dist/anvil-study.svg "$stage/nex/assets/"
           COPYFILE_DISABLE=1 tar -C "$stage" -czf "dist/nex-$TARGET.tar.gz" nex
           (cd dist; shasum -a 256 "nex-$TARGET.tar.gz" > "nex-$TARGET.tar.gz.sha256")
           if [ "$TARGET" = linux-amd64 ]; then
-            cp assets/forge.svg dist/forge.svg
-            (cd dist; shasum -a 256 forge.svg > forge.svg.sha256)
+            (cd dist; shasum -a 256 anvil-study.svg > anvil-study.svg.sha256)
           fi
           unpack=$(mktemp -d)
           tar -xzf "dist/nex-$TARGET.tar.gz" -C "$unpack"
@@ -82,6 +81,14 @@ jobs:
           "$HOME/.local/bin/nex" doctor
           "$HOME/.local/bin/nex" help
           "$HOME/.local/bin/nex" run "$("$HOME/.local/bin/nex" home)/tests/i64.nex"
+          data="$("$HOME/.local/bin/nex" home)"
+          test -f "$data/docs/LAB.md"
+          cmp "$data/assets/anvil-study.svg" dist/anvil-study.svg
+          printf 'let n = i64(42)\n:save %s/session.nexlab\n:reset\n:load %s/session.nexlab\nn\n:compare n\n:quit\n' "$HOME" "$HOME" | "$HOME/.local/bin/nex" repl > "$HOME/lab-install.out"
+          grep -F '42  : i64' "$HOME/lab-install.out"
+          grep -F 'scalar result: exact match' "$HOME/lab-install.out"
+          test -s "$HOME/session.nexlab"
+          if [ "$TARGET" != linux-amd64 ]; then rm -f dist/anvil-study.svg; fi
       - uses: actions/upload-artifact@v4
         with:
           name: nex-${{ matrix.target }}
@@ -106,9 +113,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -eu
-          tag=v0.0.11-preview.1
+          tag=v0.0.12-preview.1
           if gh release view "$tag" >/dev/null 2>&1; then
             echo 'Preview already exists; immutable, refusing replacement.'
             exit 1
           fi
-          gh release create "$tag" dist/*.tar.gz dist/*.svg dist/*.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title 'NEX 0.0.11 — FORGE' --notes 'Experimental CI-built distribution. No Go needed for installation. Includes native i64 function calls, recursion and control flow, plus the reproducible FORGE artwork generated with NEX. Not Apple-notarized and not an Ed25519-signed auto-update release. Review the source and check SHA-256 before installation.'
+          gh release create "$tag" dist/*.tar.gz dist/*.svg dist/*.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title 'NEX 0.0.12 — ANVIL' --notes 'Experimental CI-built distribution. Includes NEX Lab, direct ARM64 Mach-O and ELF generation, local ad-hoc executable signatures, bounded native collections and byte strings. Includes the verified ANVIL executable study and its checksum. No Go needed for installation. Not Apple-notarized and not an Ed25519-signed auto-update release. Review source and verify SHA-256 before installation.'
