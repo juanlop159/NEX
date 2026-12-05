@@ -28,10 +28,12 @@ def run():
         if not MAC:
             for expr,want in [("i64(42)",42),("(i64(19)+i64(23))*i64(2)",84),
                               ('i64("-9223372036854775808")%i64("-1")',0),
-                              ("i64(42)"+" "*249,42)]:
+                              ("i64(42)"+" "*249,42),
+                              ("fn main(){let x=i64(19);let y=i64(23);return x+y;}",42),
+                              ("fn main():i64{let n=i64(7);n=n*i64(6);return n;}",42)]:
                 assert len(expr.encode())<=256
                 # Independent reference from the existing compiler.
-                src.write_text("fn main(){return "+expr+";}")
+                src.write_text(expr if expr.startswith("fn ") else "fn main(){return "+expr+";}")
                 p=build();expected=p.read_bytes()
                 assert expected==oracle(expected[188:])
                 result=subprocess.run(["qemu-aarch64",compiler],input=expr.encode(),capture_output=True,timeout=10)
@@ -40,7 +42,11 @@ def run():
                 output=d/"compiled";output.write_bytes(result.stdout);output.chmod(0o755)
                 assert subprocess.run(["qemu-aarch64",output],timeout=10).returncode==want
             for raw,status in [(b"",2),(b"i64(1)+",2),(b"i64(42)"+b" "*250,1),
-                               (b'i64("9223372036854775808")',2)]:
+                               (b'i64("9223372036854775808")',2),
+                               (b"fn main(){let a=a;return a;}",2),
+                               (b"fn main(){return x;}",2),
+                               (b"fn main(){let a=i64(1);let a=i64(2);return a;}",2),
+                               (b"fn main(){return i64(1);} fn f(){return i64(0);}",2)]:
                 r=subprocess.run(["qemu-aarch64",compiler],input=raw,capture_output=True,timeout=10)
                 assert r.returncode==status and r.stdout==b"",r
         # Every platform validates types, target separation and arity.

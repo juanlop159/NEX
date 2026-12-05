@@ -17,8 +17,9 @@ fn lex_number_end(src:bytes,i:i64,n:i64):i64 {
  }
  return i;
 }
-fn lex_next(src:bytes,state:list):i64 {
- let n=i64(len(src));let i=state[i64(0)];let line=state[i64(1)];
+fn lex_next_limit(src:bytes,state:list,n:i64):i64 {
+ if n<i64(0) || n>i64(len(src)) {return i64(-2);}
+ let i=state[i64(0)];let line=state[i64(1)];
  if i<i64(0) || i>n || line<i64(1) {return i64(-2);}
  let scanning=1;
  while i<n && scanning {
@@ -51,3 +52,5 @@ fn lex_next(src:bytes,state:list):i64 {
  }
  state[i64(0)]=i;return kind;
 }
+
+fn lex_next(src:bytes,state:list):i64 {return lex_next_limit(src,state,i64(len(src)));}

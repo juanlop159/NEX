@@ -12,8 +12,8 @@ fn write_all(b:bytes,n:i64):i64 {
  }
  return i64(0);
 }
-fn compile_and_write(src:bytes):i64 {
- let out=byte_buffer(i64(504));let n=native_compile_elf(src,out);
+fn compile_and_write(src:bytes,size:i64):i64 {
+ let out=byte_buffer(i64(504));let n=native_compile_unit(src,size,out);
  if n<i64(0) {return i64(2);}
  return write_all(out,n);
 }
@@ -29,7 +29,6 @@ fn main():i64 {
   while k==i64(-4) {k=linux_read(i64(0),probe,i64(0),i64(1));}
   if k!=i64(0) {return i64(1);}
  }
- # Zero-initialized unused source bytes are lexer whitespace. EOF is
- # therefore equivalent for this grammar, even for malformed strings.
- return compile_and_write(src);
+ # The parser sees exactly the bytes read, not the unused buffer tail.
+ return compile_and_write(src,i);
 }
