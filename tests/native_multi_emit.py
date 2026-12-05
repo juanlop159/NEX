@@ -17,7 +17,16 @@ CASES=[
  ("fn main(){let n=i64(0);while inc(n)<i64(42){n=inc(n);}return inc(n);} fn inc(n:i64){return n+i64(1);}",42),
 ]
 CASES.append(("fn main(){return f14();} "+" ".join(f"fn f{i}(){{return f{i-1}();}}" if i else "fn f0(){return i64(42);}" for i in range(15)),42))
+CASES.extend([
+ ("fn main(){return f(i64(1))+f(i64(0));} fn f(x:i64){let r=i64(0);if x==i64(1){let a=i64(19);r=a;}else{let a=i64(23);r=a;}return r;}",42),
+ ("fn main(){return f();} fn f(){let x=i64(0);while x<i64(6){let y=i64(7);x=x+i64(1);}let y=i64(7);return x*y;}",42),
+ ("fn main(){f(i64(2));return f(i64(6));} fn f(x:i64){if x>i64(0){let r=x*i64(7);return r;}return i64(0);}",42),
+ ("fn main(){return f(i64(3));} fn f(n:i64){if n>i64(1){let r=f(n-i64(1));return n*r;}return i64(7);}",42),
+])
 BAD=[
+ "fn main(){if i64(1)==i64(1){let x=i64(1);}return x;}",
+ "fn main(){while i64(0)==i64(1){let x=i64(1);}return x;}",
+ "fn main(){let a=i64(0);if a==i64(0){let a=i64(42);}return a;}",
  "fn main(){return i64(0);}"+" ".join(f"fn f{i}(){{return i64(0);}}" for i in range(16)),
  "fn main(){return unknown();}",
  "fn main(){return f(i64(1));} fn f(){return i64(0);}",

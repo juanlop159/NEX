@@ -52,7 +52,8 @@ fn nm_lower_body(ir:bytes,index:bytes,table:bytes,slot:i64,out:bytes,w:list,layo
    d=d-argc;j=i64(0);
    while j<argc {ng_load(out,w,slots+d+j,j);j=j+i64(1);}
    nm_bl(out,w,layout,target);ng_store(out,w,slots+d,i64(0));d=d+i64(1);
-  }else {if op==i64(49) {nm_return(out,w,slots,frame);d=i64(0);}
+  }else {if op==i64(50) {d=i64(0);}
+  else {if op==i64(49) {nm_return(out,w,slots,frame);d=i64(0);}
   else {if op>=i64(30) {ng_control(out,w,blocks,op,slots);d=i64(0);}
   else {if op==i64(2) || op==i64(3) {
    let local=ir[p];p=p+i64(1);
@@ -61,7 +62,7 @@ fn nm_lower_body(ir:bytes,index:bytes,table:bytes,slot:i64,out:bytes,w:list,layo
   }else {if op==i64(9) {
    ng_load(out,w,slots+d-i64(1),i64(9));ng_word(out,w,i64(3943236585));ng_trap(out,w,i64(7));
    ng_store(out,w,slots+d-i64(1),i64(9));
-  }else {ng_binary(out,w,op,slots+d);d=d-i64(1);}}}}}}
+  }else {ng_binary(out,w,op,slots+d);d=d-i64(1);}}}}}}}
  }
  nm_return(out,w,slots,frame);
  return w[i64(1)];

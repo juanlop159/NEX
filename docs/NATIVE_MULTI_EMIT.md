@@ -50,3 +50,14 @@ The function directory, IR verifier and two-pass layout now admit up to 16 funct
 ## Diagnostic candidate
 
 The standalone Linux CLI reuses NEX-written bounded stderr formatting and checked writes. Directory and body parsers share an initialized state; unresolved call errors record the call-name span. Diagnostic line numbers count preceding newline bytes rather than using a per-body lexer counter. Source/IR errors return status 2 with no executable on stdout; input limits return status 1. Backend failures do not claim source locations. The public non-diagnostic entry points remain available. The resolver also rejects truncated literal and local instructions before advancing. This candidate is stacked on the wider directory and requires full CI.
+
+## Scoped scalar storage and discarded results candidate
+
+The verifier tracks currently initialized slots separately from the frame's
+high-water mark. Each IF and LOOP saves the current slot count; ELSE and
+block exits restore that count. The frame is sized for the peak live locals,
+not the final scope. Branch-local values cannot be read after a join.
+DISCARD (50) requires a single operand and emits no instruction: the call
+still executes and its return slot becomes dead. No heap or reference
+lifetime support is implied. Tests cover lexical rejection, branch and loop
+reuse, recursive early return with a local and standalone calls.

@@ -35,3 +35,12 @@ Opcode 49 consumes a single i64 result and terminates that runtime path.
 A final top-level return remains mandatory, even when every branch returns.
 The single-function grammar is unchanged. Parser tests cover exact IR
 and missing return values. Unreachable code is still parsed and validated.
+
+## Lexical scope candidate
+
+The multi-function grammar accepts scalar `let` inside structured blocks.
+Names become visible after their initializer and disappear at block exit;
+active-name shadowing is rejected, sibling blocks can reuse a name, and
+the eight simultaneously live local/parameter slots remain bounded.
+A call used as a statement emits DISCARD (50), consuming its scalar result.
+The legacy single-function parser contract remains unchanged.

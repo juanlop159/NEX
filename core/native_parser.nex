@@ -203,11 +203,17 @@ fn np_stmt(src:bytes,p:list,out:bytes):i64 {
  if np_keyword(src,p,"let") || np_keyword(src,p,"return") || np_keyword(src,p,"fn") || np_keyword(src,p,"main") || np_keyword(src,p,"i64") || np_keyword(src,p,"if") || np_keyword(src,p,"else") || np_keyword(src,p,"while") || np_keyword(src,p,"use") {return i64(-2);}
  let a=p[i64(2)];let b=p[i64(0)];let slot=np_find(src,p,a,b);
  if declare {
-  if p[i64(25)]>i64(0) {return i64(-2);}
+  if p[i64(25)]>i64(0) && p[i64(26)]!=i64(1) {return i64(-2);}
   if slot>=i64(0) {return i64(-2);}
   slot=p[i64(8)];if slot>=i64(8) {return i64(-5);}
- }else {if slot<i64(0) {return i64(-2);}}
+ }else {if slot<i64(0) && p[i64(26)]!=i64(1) {return i64(-2);}}
  e=np_scan(src,p);if e!=i64(0) {return e;}
+ if !declare && slot<i64(0) {
+  if !np_is(src,p,i64(40)) {return i64(-2);}
+  e=np_call(src,p,out,a,b);if e!=i64(0) {return e;}
+  e=np_expect(src,p,i64(59));if e!=i64(0) {return e;}
+  return np_emit(out,p,i64(50));
+ }
  e=np_expect(src,p,i64(61));if e!=i64(0) {return e;}
  e=np_sum(src,p,out);if e!=i64(0) {return e;}
  e=np_expect(src,p,i64(59));if e!=i64(0) {return e;}
@@ -244,11 +250,12 @@ fn np_condition(src:bytes,p:list,out:bytes,base:i64):i64 {
 fn np_block(src:bytes,p:list,out:bytes):i64 {
  if p[i64(25)]>=i64(8) {return i64(-5);}
  let e=np_expect(src,p,i64(123));if e!=i64(0) {return e;}
+ let mark=p[i64(8)];
  p[i64(25)]=p[i64(25)]+i64(1);
  while !np_is(src,p,i64(125)) {
   e=np_statement(src,p,out);if e!=i64(0) {return e;}
  }
- p[i64(25)]=p[i64(25)]-i64(1);
+ p[i64(25)]=p[i64(25)]-i64(1);p[i64(8)]=mark;
  return np_scan(src,p);
 }
 fn np_statement(src:bytes,p:list,out:bytes):i64 {

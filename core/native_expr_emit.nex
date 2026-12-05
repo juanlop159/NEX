@@ -41,7 +41,7 @@ fn ng_read_literal(ir:bytes,p:i64):i64 {
 fn ng_peak_range(ir:bytes,start:i64,n:i64,meta:list,table:bytes,arity:i64,count:i64):i64 {
  if start<i64(0) || n<start || n>i64(len(ir)) || arity<i64(0) || arity>i64(8) ||
  count<i64(0) || count>i64(16) || count*i64(12)>i64(len(table)) {return i64(-2);}
- let p=start;let d=i64(0);let peak=i64(0);let slots=arity;let blocks=list();
+ let p=start;let d=i64(0);let peak=i64(0);let slots=arity;let high=arity;let blocks=list();let scopes=list();
  while p<n {
   let op=ir[p];p=p+i64(1);
   # Between LOOP and WHILE_TEST only arithmetic and local reads are valid.
@@ -54,6 +54,8 @@ fn ng_peak_range(ir:bytes,start:i64,n:i64,meta:list,table:bytes,arity:i64,count:
   if op==i64(0) {
    if n-p<i64(8) {return i64(-2);}
    p=p+i64(8);d=d+i64(1);
+  }else {if op==i64(50) {
+   if count==i64(0) || d!=i64(1) {return i64(-2);}d=i64(0);
   }else {if op==i64(49) {
    # Nested return consumes its result. Other structured paths can
    # continue with an empty operand stack. The loop-condition guard
@@ -75,17 +77,20 @@ fn ng_peak_range(ir:bytes,start:i64,n:i64,meta:list,table:bytes,arity:i64,count:
     if op==i64(2) {if slot>=slots {return i64(-2);}d=d+i64(1);}
     else {
      if d!=i64(1) || slot>slots {return i64(-2);}
-     if slot==slots {if i64(len(blocks))!=i64(0) {return i64(-2);}slots=slots+i64(1);}d=d-i64(1);
+     if slot==slots {
+      if count==i64(0) && i64(len(blocks))!=i64(0) {return i64(-2);}
+      slots=slots+i64(1);if slots>high {high=slots;}
+     }d=d-i64(1);
     }
    }else {if op>=i64(30) && op<=i64(35) {
     if d!=i64(2) {return i64(-2);}
     if i64(len(blocks))>=i64(8) {return i64(-5);}
-    push(blocks,i64(1));d=i64(0);
+    push(blocks,i64(1));push(scopes,slots);d=i64(0);
    }else {if op==i64(36) || op==i64(37) || op==i64(38) || (op>=i64(40) && op<=i64(46)) {
     if op==i64(38) {
      if d!=i64(0) {return i64(-2);}
      if i64(len(blocks))>=i64(8) {return i64(-5);}
-     push(blocks,i64(3));
+     push(blocks,i64(3));push(scopes,slots);
     }else {
      if i64(len(blocks))==i64(0) {return i64(-2);}
      let k=pop(blocks);
@@ -94,9 +99,11 @@ fn ng_peak_range(ir:bytes,start:i64,n:i64,meta:list,table:bytes,arity:i64,count:
       push(blocks,i64(4));d=i64(0);
      }else {
       if d!=i64(0) {return i64(-2);}
-      if op==i64(36) {if k!=i64(1) {return i64(-2);}push(blocks,i64(2));}
-      else {if op==i64(37) {if k!=i64(1) && k!=i64(2) {return i64(-2);}}
-      else {if op!=i64(46) || k!=i64(4) {return i64(-2);}}}
+      if op==i64(36) {
+       if k!=i64(1) {return i64(-2);}slots=scopes[i64(len(scopes))-i64(1)];push(blocks,i64(2));
+      }else {if op==i64(37) {
+       if k!=i64(1) && k!=i64(2) {return i64(-2);}slots=pop(scopes);
+      }else {if op!=i64(46) || k!=i64(4) {return i64(-2);}slots=pop(scopes);}}
      }
     }
    }else {if op==i64(9) {if d<i64(1) {return i64(-2);}}
@@ -104,11 +111,11 @@ fn ng_peak_range(ir:bytes,start:i64,n:i64,meta:list,table:bytes,arity:i64,count:
     if op<i64(4) || op>i64(8) || d<i64(2) {return i64(-2);}
     d=d-i64(1);
    }}}}
-  }}}
+  }}}}
   if d>i64(32) {return i64(-5);}
   if d>peak {peak=d;}
  }
- if d!=i64(1) || i64(len(blocks))!=i64(0) {return i64(-2);}meta[i64(0)]=slots;return peak;
+ if d!=i64(1) || i64(len(blocks))!=i64(0) {return i64(-2);}meta[i64(0)]=high;return peak;
 }
 fn ng_peak(ir:bytes,n:i64,meta:list):i64 {
  let empty=byte_buffer(i64(0));return ng_peak_range(ir,i64(0),n,meta,empty,i64(0),i64(0));
