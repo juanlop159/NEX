@@ -87,3 +87,6 @@ test_lexer()
 
 from native_parser import run as test_parser
 test_parser()
+
+from native_expr_emit import run as test_expr_emit
+test_expr_emit()
