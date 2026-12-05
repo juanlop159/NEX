@@ -1,0 +1,19 @@
+# Embedded Darwin ad-hoc CodeDirectory, version 0x20400 (Apple XNU).
+use "../lib/sha256.nex";
+fn be(n,k) {let s="";let i=0;while i<k {s=concat(byte_hex(n%256),s);n=floor(n/256);i=i+1;}return s;}
+fn b32(s,n) {return concat(s,be(n,4));}
+fn b64(s,n) {return concat(s,be(n,8));}
+fn sig_slots(limit) {return align_up(limit,4096)/4096;}
+fn sig_size(limit,id) {return 20+88+len(id)+1+32*sig_slots(limit);}
+fn digest_bytes(h) {if len(h)!=64 {error("invalid hash length");}let s="";let i=0;while i<64 {s=concat(s,concat("\\x",slice(h,i,i+2)));i=i+2;}return s;}
+fn adhoc_signature(data,textsize,id) {
+ let limit=len(data);let slots=sig_slots(limit);let total=sig_size(limit,id);
+ let s="";s=b32(s,4208856256);s=b32(s,total);s=b32(s,1);s=b32(s,0);s=b32(s,20);
+ s=b32(s,4208856066);s=b32(s,total-20);s=b32(s,132096);s=b32(s,2);
+ s=b32(s,88+len(id)+1);s=b32(s,88);s=b32(s,0);s=b32(s,slots);s=b32(s,limit);
+ s=concat(s,"\\x20\\x02\\x00\\x0c");s=concat(s,zero(24));
+ s=b64(s,0);s=b64(s,textsize);s=b64(s,1);
+ require_size(s,108);s=concat(s,fixed(id,len(id)+1));
+ let i=0;while i<slots {let start=i*4096;let end=min(limit,start+4096);s=concat(s,digest_bytes(sha256(slice(data,start,end))));i=i+1;}
+ require_size(s,total);return concat(s,zero(align_up(total,16)-total));
+}

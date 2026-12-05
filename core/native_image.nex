@@ -1,5 +1,6 @@
 # Direct executable writers. All offsets are file offsets unless noted.
 use "native_emit.nex";
+use "native_signature.nex";
 fn align_up(n,a) {return floor((n+a-1)/a)*a;}
 fn binary_bytes(s) {return unquote(concat(concat("\"",s),"\""));}
 fn words_bytes(s,code) {let i=0;while i<len(code) {s=u32(s,code[i]);i=i+1;}return s;}
@@ -33,22 +34,22 @@ fn segment(s,name,addr,vm,off,size,prot,sections) {
  s=u32(s,prot);s=u32(s,prot);s=u32(s,sections);s=u32(s,0);return s;
 }
 
-# Unsigned Darwin ARM64 MH_EXECUTE, position-independent code.
+# Darwin ARM64 MH_EXECUTE with embedded ad-hoc signature, position-independent.
 # dyld supplies main's process entry/return ABI; no external static linker.
-# The standard macOS codesign utility must sign this image before execution.
 fn darwin_image(code) {
  image_limit(code);
  let page=16384;let base=4294967296;let off=1024;let size=4*len(code);
  let textsize=align_up(off+size,page);let symoff=textsize;let stroff=symoff+16;
+ let id="native-macos";let limit=align_up(stroff+8,16);let siglen=align_up(sig_size(limit,id),16);let linksize=limit+siglen-textsize;
  let s="";
  s=u32(s,4277009103);s=u32(s,16777228);s=u32(s,0);s=u32(s,2);
- s=u32(s,10);s=u32(s,584);s=u32(s,2097285);s=u32(s,0);
+ s=u32(s,11);s=u32(s,600);s=u32(s,2097285);s=u32(s,0);
  s=segment(s,"__PAGEZERO",0,base,0,0,0,0);
  s=segment(s,"__TEXT",base,textsize,0,textsize,5,1);
  s=concat(s,fixed("__text",16));s=concat(s,fixed("__TEXT",16));
  s=u64(s,base+off);s=u64(s,size);s=u32(s,off);s=u32(s,2);
  s=u32(s,0);s=u32(s,0);s=u32(s,2147484672);s=concat(s,zero(12));
- s=segment(s,"__LINKEDIT",base+textsize,page,textsize,24,1,0);
+ s=segment(s,"__LINKEDIT",base+textsize,align_up(linksize,page),textsize,linksize,1,0);
  # Empty dyld rebase/bind/export tables: all references are PC-relative.
  s=u32(s,2147483682);s=u32(s,48);s=concat(s,zero(40));
  s=u32(s,2);s=u32(s,24);s=u32(s,symoff);s=u32(s,1);s=u32(s,stroff);s=u32(s,8);
@@ -58,11 +59,14 @@ fn darwin_image(code) {
  s=u32(s,2147483688);s=u32(s,24);s=u64(s,off);s=u64(s,0);
  s=u32(s,12);s=u32(s,56);s=u32(s,24);s=u32(s,2);s=u32(s,65536);s=u32(s,65536);
  s=concat(s,fixed("/usr/lib/libSystem.B.dylib",32));
- require_size(s,616);s=concat(s,zero(off-616));s=words_bytes(s,code);
+ s=u32(s,29);s=u32(s,16);s=u32(s,limit);s=u32(s,siglen);
+ require_size(s,632);s=concat(s,zero(off-632));s=words_bytes(s,code);
  s=concat(s,zero(textsize-off-size));require_size(s,textsize);
  s=u32(s,1);s=concat(s,"\\x0f\\x01\\x00\\x00");s=u64(s,base+off);
  s=concat(s,"\\x00\\x5f\\x6d\\x61\\x69\\x6e\\x00\\x00");
- require_size(s,textsize+24);return binary_bytes(s);
+ require_size(s,textsize+24);s=concat(s,zero(limit-textsize-24));require_size(s,limit);
+ let signature=adhoc_signature(binary_bytes(s),textsize,id);
+ require_size(signature,siglen);return binary_bytes(concat(s,signature));
 }
 fn main() {
  let fs=compile_nex_raw("native-input.nex");let code=native_program(fs);
