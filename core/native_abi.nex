@@ -60,7 +60,7 @@ fn abi_compile_mode(path,linux) {
      let index=find_fn(fs,name);
      if index>=0 {count=fs[index][1];}
      else {
-      if name=="byte_buffer" {count=1;ins[0]=26;}
+      if name=="byte_buffer" || name=="byte_buffer_large" {count=1;ins[0]=26;if name=="byte_buffer_large" {ins[0]=29;}}
       else {if name=="linux_read" || name=="linux_write" {
        if !linux {error("Linux I/O requires the Linux-only image target");}
        count=4;ins[0]=27;if name=="linux_write" {ins[0]=28;}

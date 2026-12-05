@@ -47,3 +47,20 @@ the entire region. Scalar self-tail recursion resets it; ordinary loop
 backedges retain it. Both OS targets use this same stack ABI. Dynamic storage
 beyond one region, OS page allocation, individual free, file I/O and recovery
 from resource exhaustion remain open.
+
+## Opt-in larger frame region (candidate)
+
+`byte_buffer_large(size)` opts the containing function into a 2048-byte
+region. Its individual limit is 2040 bytes. Ordinary `byte_buffer` keeps
+its 504-byte individual limit; in a mixed function both allocators share
+the larger region, including all headers and padding. The original
+512-byte region remains unchanged for functions without a reachable large
+allocation. A compact A64 zeroing loop initializes the entire larger
+region on entry and scalar tail-frame reuse. The overall 4080-byte native
+frame limit and no-escape borrowing rules still apply. This is not an
+unbounded heap or an individual free operation.
+
+The separate `examples/native_unit_cli.nex` uses these regions for up to
+1024 source bytes, 1024 IR bytes and 1792 code bytes (1980-byte ELF).
+The small CLI and expression API retain their original limits. Errors
+remain bounded; too-large programs must be rejected rather than truncated.

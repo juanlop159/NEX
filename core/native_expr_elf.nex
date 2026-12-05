@@ -44,3 +44,13 @@ fn native_compile_unit(src:bytes,n:i64,out:bytes):i64 {
  let ir=byte_buffer(i64(256));let size=native_parse_unit(src,n,ir);
  if size<i64(0) {return size;}return ne_compile_ir(ir,size,out);
 }
+
+# Larger bounded compiler variant, separate from the legacy 504-byte API.
+fn ne_compile_ir_large(ir:bytes,n:i64,out:bytes):i64 {
+ let code=byte_buffer_large(i64(1792));let size=native_lower_expr(ir,n,code);
+ if size<i64(0) {return size;}return native_elf_bytes(code,size,out);
+}
+fn native_compile_unit_large(src:bytes,n:i64,out:bytes):i64 {
+ let ir=byte_buffer_large(i64(1024));let size=native_parse_unit(src,n,ir);
+ if size<i64(0) {return size;}return ne_compile_ir_large(ir,size,out);
+}
