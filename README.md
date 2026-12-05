@@ -1,8 +1,8 @@
-<p align="center"><img src="assets/atlas.svg" alt="NEX Atlas 001 — mathematical artwork created with NEX" width="100%"></p>
+<p align="center"><img src="assets/forge.svg" alt="NEX FORGE 002 — radial Fibonacci call graph generated with NEX" width="100%"></p>
 
 <h1 align="center">NEX</h1>
 <p align="center"><b>Program beyond limits.</b></p>
-<p align="center"><a href="README.es.md">Español</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/nex-lang/releases">Developer preview 0.0.10</a></p>
+<p align="center"><a href="README.es.md">Español</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/nex-lang/releases">FORGE 0.0.11 — development preview</a></p>
 
 ## What is NEX?
 
@@ -69,19 +69,19 @@ This preview is not notarized by Apple or signed for automatic updates. Keep you
 
 ## Art made with NEX
 
-The artwork at the top of this page, **ATLAS 001**, was generated mathematically from a NEX program. Its 184 curves and 23,224 sampled points form a deformed torus knot.
+The artwork at the top of this page, **FORGE 002**, maps the recursive calls of Fibonacci across eight radial trees: 2,296 call nodes and 2,288 edges. It was generated from a NEX program. See also [ATLAS 001](assets/atlas.svg), the previous artwork.
 
 ```sh
-nex run "$(nex home)/examples/atlas.nex"
+nex run examples/forge.nex
 ```
 
-The program writes `atlas.svg`. See the [source](examples/atlas.nex) and [artwork notes](assets/README.md).
+From the repository root, the program writes `forge.svg`. See the [source](examples/forge.nex) and [artwork notes](assets/README.md).
 
 Our goal is to give each new release its own reproducible artwork, created with NEX itself, showcasing the capabilities of that version.
 
 ## How far along is NEX?
 
-NEX can already compile its own compiler to bytecode, a portable set of instructions. It can also generate ARM64 machine code for a restricted subset. Native arithmetic and control flow have been tested on Apple Silicon.
+NEX can already compile its own compiler to bytecode, a portable set of instructions. It can also generate ARM64 machine code for a restricted subset. Native arithmetic, control flow, function calls and recursion have been tested on Apple Silicon.
 
 There is still important work ahead: full native self-compilation, memory management, a complete static type system, GPU acceleration and signed automatic updates. The current compiler still relies on a Go-based bootstrap runtime, and native objects require an external linker. Run trusted programs only.
 
@@ -98,7 +98,7 @@ sh test.sh
 ```
 
 - [Roadmap](ROADMAP.md)
-- [Native ARM64 backend](docs/NATIVE.md) and [control flow](docs/NATIVE_FLOW.md)
+- [Native ARM64 backend](docs/NATIVE.md) and [control flow](docs/NATIVE_FLOW.md) and [native functions](docs/NATIVE_CALLS.md)
 - [Numbers and precision](docs/NUMERICS.md)
 - [Semantic optimization](docs/SEMANTIC.md)
 - [Release and update security](docs/RELEASE.md)
