@@ -49,7 +49,7 @@ fn verify_buffers(src:bytes,table:bytes,ir:bytes,index:bytes,want:string,wi:stri
  return i64(0);
 }
 fn verify(src:bytes,want:string,wi:string,status:i64,cap:i64):i64 {
- let table=byte_buffer(i64(192));let ir=byte_buffer(i64(256));let index=byte_buffer(cap);
+ let table=byte_buffer(i64(192));let ir=byte_buffer_large(i64(256));let index=byte_buffer(cap);
  return verify_buffers(src,table,ir,index,want,wi,status);
 }
 fn check(raw:string,want:string,wi:string,status:i64,cap:i64):i64 {
