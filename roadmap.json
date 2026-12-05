@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "asOf": "2026-12-05",
-  "sourceCommit": "5087750236a003d6735fb1edc75b8959b0ea6b53",
+  "sourceCommit": "f1e6dd6631947d4b3c3d0b92f72f305ad69a8dff",
   "release": "0.0.11 FORGE",
   "next": "0.0.12 ANVIL",
   "groups": [
@@ -179,13 +179,11 @@
           "id": "fixedpoint",
           "en": "Native compiler fixed point",
           "es": "Punto fijo nativo",
-          "status": "planned",
-          "criterion": "Regenerate the compiler bytecode under nexvm and retire the Go stage 0",
-          "evidence": "ROADMAP.md",
+          "status": "validation",
+          "criterion": "Go-free cycle: nexvm and core.json regenerate the seed compiler, the VM and the compiler bytecode byte for byte",
+          "evidence": "bootstrap/vm/README.md",
           "requires": [
-            "nexvm",
-            "heap",
-            "types"
+            "nexvm"
           ]
         }
       ]
@@ -572,7 +570,7 @@
           "en": "Stable 1.0 contract",
           "es": "Contrato estable 1.0",
           "status": "planned",
-          "criterion": "Native fixed point, compatibility and security review",
+          "criterion": "Published seed binary, compatibility and security review",
           "evidence": "ROADMAP.md",
           "requires": [
             "fixedpoint",
