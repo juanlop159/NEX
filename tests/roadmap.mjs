@@ -36,6 +36,7 @@ for(const n of graph){
  if(!/^(pull|releases)\//.test(byId.get(n.id).evidence))assert.ok(fs.existsSync(byId.get(n.id).evidence),'missing evidence path');
 }
 assert.ok(!/<script\b/.test(svg),'static plate must not execute script');
+assert.ok(!/<text\b|font-family/.test(svg),'static plate is typeset with paths: no text elements, no font dependency');
 assert.ok(page.includes('prefers-reduced-motion'));
 assert.ok(page.includes('aria-live="polite"'));
 for(const m of page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)){
