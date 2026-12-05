@@ -23,7 +23,16 @@ CASES.extend([
  ("fn main(){f(i64(2));return f(i64(6));} fn f(x:i64){if x>i64(0){let r=x*i64(7);return r;}return i64(0);}",42),
  ("fn main(){return f(i64(3));} fn f(n:i64){if n>i64(1){let r=f(n-i64(1));return n*r;}return i64(7);}",42),
 ])
+CASES.extend([
+ ("fn main(){return f(i64(0));} fn f(x:i64){if x!=i64(0)&&i64(10)/x>i64(0){return i64(1);}return i64(42);}",42),
+ ("fn main(){return f(i64(0));} fn f(x:i64){if x==i64(0)||i64(1)/x>i64(0){return i64(42);}return i64(0);}",42),
+ ("fn main(){return f();} fn f(){if i64(1)==i64(1)||i64(2)==i64(3)&&i64(1)/i64(0)>i64(0){return i64(42);}return i64(0);}",42),
+ ("fn main(){return f();} fn f(){if i64(0)==i64(1)||i64(2)==i64(2)&&i64(3)==i64(3){return i64(42);}return i64(0);}",42),
+ ("fn main(){return f();} fn f(){let x=i64(0);while x<i64(6)&&x<i64(8){x=x+i64(1);}return x*i64(7);}",42),
+ ("fn main(){return f();} fn f(){if i64(-2)<i64(0)&&i64(2)>=i64(2)&&i64(2)<=i64(2)&&i64(4)>i64(3)&&i64(1)!=i64(0){return i64(42);}return i64(0);}",42),
+])
 BAD=[
+ "fn main(){if i64(1)==i64(1)||{return i64(42);}return i64(0);}",
  "fn main(){if i64(1)==i64(1){let x=i64(1);}return x;}",
  "fn main(){while i64(0)==i64(1){let x=i64(1);}return x;}",
  "fn main(){let a=i64(0);if a==i64(0){let a=i64(42);}return a;}",

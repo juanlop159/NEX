@@ -240,12 +240,44 @@ fn np_compare(src:bytes,p:list):i64 {
  }
  return i64(-2);
 }
+# Compound conditions use comparison values and short-circuit joins.
+fn np_pair(src:bytes,p:list,c:i64):bool {
+ let a=p[i64(2)];
+ return p[i64(3)]==i64(0) && p[i64(0)]-a==i64(2) && src[a]==c && src[a+i64(1)]==c;
+}
+fn np_comparison_value(src:bytes,p:list,out:bytes):i64 {
+ let e=np_sum(src,p,out);if e!=i64(0) {return e;}
+ let cmp=np_compare(src,p);if cmp<i64(0) {return cmp;}
+ e=np_scan(src,p);if e!=i64(0) {return e;}
+ e=np_sum(src,p,out);if e!=i64(0) {return e;}
+ return np_emit(out,p,i64(51)+cmp);
+}
+fn np_and_tail(src:bytes,p:list,out:bytes):i64 {
+ while np_pair(src,p,i64(38)) {
+  let e=np_emit(out,p,i64(57));if e!=i64(0) {return e;}
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_comparison_value(src,p,out);if e!=i64(0) {return e;}
+  e=np_emit(out,p,i64(59));if e!=i64(0) {return e;}
+ }
+ return i64(0);
+}
 fn np_condition(src:bytes,p:list,out:bytes,base:i64):i64 {
  let e=np_sum(src,p,out);if e!=i64(0) {return e;}
  let cmp=np_compare(src,p);if cmp<i64(0) {return cmp;}
  e=np_scan(src,p);if e!=i64(0) {return e;}
  e=np_sum(src,p,out);if e!=i64(0) {return e;}
- return np_emit(out,p,base+cmp);
+ if p[i64(26)]!=i64(1) || (!np_pair(src,p,i64(38)) && !np_pair(src,p,i64(124))) {return np_emit(out,p,base+cmp);}
+ e=np_emit(out,p,i64(51)+cmp);if e!=i64(0) {return e;}
+ e=np_and_tail(src,p,out);if e!=i64(0) {return e;}
+ while np_pair(src,p,i64(124)) {
+  e=np_emit(out,p,i64(58));if e!=i64(0) {return e;}
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_comparison_value(src,p,out);if e!=i64(0) {return e;}
+  e=np_and_tail(src,p,out);if e!=i64(0) {return e;}
+  e=np_emit(out,p,i64(59));if e!=i64(0) {return e;}
+ }
+ e=np_emit_literal(out,p,i64(0));if e!=i64(0) {return e;}
+ return np_emit(out,p,base+i64(1));
 }
 fn np_block(src:bytes,p:list,out:bytes):i64 {
  if p[i64(25)]>=i64(8) {return i64(-5);}

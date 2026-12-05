@@ -45,7 +45,7 @@ fn nm_resolve(src:bytes,n:i64,table:bytes,count:i64,ir:bytes,start:i64,end:i64,p
    ir[i]=i64(48);ir[i+i64(1)]=target;ir[i+i64(2)]=i64(0);ir[i+i64(3)]=i64(0);ir[i+i64(4)]=i64(0);
    i=i+i64(6);
   }else {
-   if (op<i64(4) || op>i64(9)) && (op<i64(30) || op>i64(38)) && (op<i64(40) || op>i64(46)) && op!=i64(49) && op!=i64(50) {return i64(-2);}
+   if (op<i64(4) || op>i64(9)) && (op<i64(30) || op>i64(38)) && (op<i64(40) || op>i64(46)) && op!=i64(49) && op!=i64(50) && (op<i64(51) || op>i64(59)) {return i64(-2);}
    i=i+i64(1);
   }}}
  }

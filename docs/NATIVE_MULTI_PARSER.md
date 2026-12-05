@@ -44,3 +44,13 @@ active-name shadowing is rejected, sibling blocks can reuse a name, and
 the eight simultaneously live local/parameter slots remain bounded.
 A call used as a statement emits DISCARD (50), consuming its scalar result.
 The legacy single-function parser contract remains unchanged.
+
+## Compound conditions candidate
+
+Multi-function if/while conditions additionally admit comparison chains
+joined by `&&` or `||`, with AND binding more tightly than OR. Plain
+comparisons retain their existing IR. A compound condition materializes
+comparison results (51..56), emits AND/OR short-circuit starts (57/58)
+and matching joins (59). Arithmetic grouping remains available; general
+Boolean expression values, Boolean annotations and logical grouping
+parentheses remain outside this bounded grammar.

@@ -27,7 +27,10 @@ VALID.append(fixture("fn main(){return f14();} "+" ".join(f"fn f{i}(){{return i6
 VALID.append(fixture("fn main(){let x=i64(0);if x==i64(0){let a=i64(42);x=a;}else{let a=i64(1);x=a;}let b=x;return b;}",
  [oracle("i64(0)")+bytes([3,0])+get(0)+oracle("i64(0)")+bytes([30])+oracle("i64(42)")+bytes([3,1])+get(1)+bytes([3,0,36])+oracle("i64(1)")+bytes([3,1])+get(1)+bytes([3,0,37])+get(0)+bytes([3,1])+get(1)]))
 VALID.append(fixture("fn main(){f();return i64(42);} fn f(){return i64(0);}",[call(1,0)+bytes([50])+oracle("i64(42)"),oracle("i64(0)")]))
+VALID.append(fixture("fn main(){if i64(1)==i64(1)||i64(2)==i64(3)&&i64(4)==i64(5){return i64(42);}return i64(0);}",
+ [oracle("i64(1)")+oracle("i64(1)")+bytes([51,58])+oracle("i64(2)")+oracle("i64(3)")+bytes([51,57])+oracle("i64(4)")+oracle("i64(5)")+bytes([51,59,59])+oracle("i64(0)")+bytes([31])+oracle("i64(42)")+bytes([49,37])+oracle("i64(0)")]))
 BAD=[
+ "fn main(){if i64(1)==i64(1)&&{return i64(42);}return i64(0);}",
  "fn main(){if i64(1)==i64(1){let x=i64(42);}return x;}",
  "fn main(){if i64(1)==i64(1){let x=i64(42);}else{return x;}return i64(0);}",
  "fn main(){let x=i64(0);if x==i64(0){let x=i64(1);}return x;}",

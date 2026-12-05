@@ -61,3 +61,12 @@ DISCARD (50) requires a single operand and emits no instruction: the call
 still executes and its return slot becomes dead. No heap or reference
 lifetime support is implied. Tests cover lexical rejection, branch and loop
 reuse, recursive early return with a local and standalone calls.
+
+## Short-circuit lowering candidate
+
+Comparison values use CMP and CSET; AND skips its RHS when the left value
+is zero, OR skips it when nonzero. Both paths meet at the same operand
+slot. The verifier requires balanced logical joins, one operand at each
+join, two at comparison, and no statement inside an open logical region.
+Tests cover both short-circuit directions with a division-by-zero RHS,
+AND precedence, evaluated RHS, signed comparisons and loop re-evaluation.
