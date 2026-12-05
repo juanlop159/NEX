@@ -21,7 +21,9 @@ sh bootstrap/bootstrap.sh macos /tmp/nex-boot     # or: linux
 The gate is `nexc1 = nexc2 = nexc3`, byte for byte. Stage 1 compiling to the
 same bytes as stage 0 means the native code generator reproduces the hosted
 VM's semantics on a 1 250-line real program (120 functions), including SHA-256 page hashing
-implemented twice (the VM uses `lib/sha256.nex`, native code `rt_native.nex`).
+implemented twice (the VM uses `lib/sha256.nex`, native code `rt_native.nex`). VM numbers are binary64,
+so the float intrinsics are the hosted operations themselves on stage 0
+and single A64 instructions natively; both round to nearest even.
 
 ## Evidence (5 December 2026)
 
@@ -38,7 +40,9 @@ Measured locally on Apple M4 (macOS) and on Linux ARM64 (Docker), then in CI:
   structure parsed independently and every Mach-O page hash recomputed with
   `hashlib`; 27 VM/native-identical conformance lines plus 9 full-width
   64-bit checks; 400 random expressions against a Python i64 oracle;
-  29 faults that must trap and 9 boundary cases that must not; 24
+  600 binary64 operations bit-identical to a Python oracle (subnormals,
+  ±0, ±∞, NaN); 33 faults that must trap and 11 boundary cases that
+  must not; 24
   diagnostics with file, line, status and no partial output; module
   diamonds, cycles and `..` paths.
 
@@ -76,12 +80,15 @@ hosted VM and natively.
 | `sys_argc(m)` `sys_arg(m,i,dst,max)` | command line, copied NUL-terminated into the arena |
 | `sys_open(m,path,kind)` | `kind` 0 reads; otherwise create/truncate with mode 0755 |
 | `sys_read` `sys_write` `sys_close` | `(m, fd, addr, count)`; results are a count or `-errno` |
+| `f_int f_trunc` | i64 → binary64 (round to nearest even); binary64 → i64 truncating, trapping on NaN or out of range |
+| `f_add f_sub f_mul f_div f_sqrt` | IEEE-754 binary64 on bit patterns, round to nearest even; Inf and NaN propagate |
+| `f_floor f_neg f_abs f_lt f_le f_eq` | floor (keeps −0), sign operations, ordered comparisons (false for NaN) |
 
 Every arena access is checked against the arena bounds before it happens.
 The last eight bytes can be read but never written, so a path handed to the
 kernel always ends in NUL inside the arena. Failed checks execute
 `brk #code` (1 overflow, 2 division by zero, 3 arena bounds, 4 byte value,
-5 string bounds, 6 shift, 7 argument index), which the OS delivers as
+5 string bounds, 6 shift, 7 argument index, 8 float conversion), which the OS delivers as
 SIGTRAP. Programs keep byte regions and word regions separate; the VM arena
 stores one value per cell, and that discipline makes both representations
 observe identical values.
@@ -97,8 +104,9 @@ entry stub (`LC_MAIN` on macOS, `_start` on Linux). macOS system calls use
 
 ## Limits — what this is not
 
-- NEX-0 is not the NEX language. There are no floating-point numbers, lists,
-  strings as values, structs, closures or garbage collection. The
+- NEX-0 is not the NEX language. There are no float literals, type checking
+  between integers and float bit patterns, lists, strings as values,
+  structs, closures or garbage collection. The
   full NEX compiler (`core/compiler.nex`) still runs on the Go-hosted VM;
   compiling it natively is the next gate.
 - The arena is a fixed static segment, not an OS-backed heap. Exhaustion is

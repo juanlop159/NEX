@@ -1,6 +1,7 @@
 # NEX-0 conformance program. It runs unchanged on the hosted VM (with
 # rt_vm.nex) and natively (compiled by nexc0 with rt_native.nex); the two
 # outputs must be identical. Each check also verifies an expected value.
+use "floats.nex";
 
 fn emit_line(m, k) { st8(m, k, 10); out(m, 1, 15900000, k + 1 - 15900000); return 0; }
 fn put_text(m, k, s) {
@@ -127,6 +128,7 @@ fn conformance(m) {
     i = i + 1;
   }
   check(m, "control flow", x, 19);
+  floats(m);
   let failures = ld64(m, 15990000);
   let k = put_text(m, 15900000, "failures = ");
   k = put_int(m, k, failures);

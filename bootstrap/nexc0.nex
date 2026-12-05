@@ -226,11 +226,28 @@ fn intrinsic(m, a, n) {
   if span_is(m, a, n, "sys_read") { return 17; }
   if span_is(m, a, n, "sys_write") { return 18; }
   if span_is(m, a, n, "sys_close") { return 19; }
+  if sbyte("f", 0) == ld8(m, A_SRC() + a) { return float_intrinsic(m, a, n); }
+  return 0;
+}
+fn float_intrinsic(m, a, n) {
+  if span_is(m, a, n, "f_int") { return 20; }
+  if span_is(m, a, n, "f_trunc") { return 21; }
+  if span_is(m, a, n, "f_add") { return 22; }
+  if span_is(m, a, n, "f_sub") { return 23; }
+  if span_is(m, a, n, "f_mul") { return 24; }
+  if span_is(m, a, n, "f_div") { return 25; }
+  if span_is(m, a, n, "f_sqrt") { return 26; }
+  if span_is(m, a, n, "f_floor") { return 27; }
+  if span_is(m, a, n, "f_neg") { return 28; }
+  if span_is(m, a, n, "f_abs") { return 29; }
+  if span_is(m, a, n, "f_lt") { return 30; }
+  if span_is(m, a, n, "f_le") { return 31; }
+  if span_is(m, a, n, "f_eq") { return 32; }
   return 0;
 }
 fn iarity(k) {
   if k == 1 { return 0; }
-  if k == 13 || k == 14 { return 1; }
+  if k == 13 || k == 14 || k == 20 || k == 21 || (k >= 26 && k <= 29) { return 1; }
   if k == 3 || k == 5 || k == 16 { return 3; }
   if k == 15 || k == 17 || k == 18 { return 4; }
   return 2;
@@ -559,7 +576,8 @@ fn call(m, a, n, depth) {
 # Intrinsic bodies. Arguments arrive in x0..x3; the arena base is x28,
 # its size x27, the last readable 8-byte word x26 and the last writable
 # 8-byte word x23. Traps: 1 overflow, 2 division by zero, 3 arena bounds,
-# 4 byte value, 5 string bounds, 6 shift amount, 7 argument index.
+# 4 byte value, 5 string bounds, 6 shift amount, 7 argument index,
+# 8 float to integer conversion.
 fn builtin(m, k) {
   if k == 1 { movz(m, 0, 0, 0); return 0; }
   if k == 2 {
@@ -626,6 +644,46 @@ fn builtin(m, k) {
     return 0;
   }
   if k == 19 { emit(m, 2852193248); syscall(m, 57, 6); return 0; }
+  if k >= 20 { float_op(m, k); }
+  return 0;
+}
+
+# IEEE-754 binary64 operations on bit patterns held in x0/x1, with the
+# default rounding mode. f_trunc traps (brk #8) on NaN or when the value
+# does not fit in i64; every other operation follows IEEE-754 (Inf, NaN).
+fn float_op(m, k) {
+  if k == 20 { emit(m, 2657222656); emit(m, 2657484800); return 0; }    # scvtf d0, x0; fmov x0, d0
+  emit(m, 2657550336);                                                  # fmov d0, x0
+  if k == 21 {
+    emit(m, 2658664449);               # fcvtzs x1, d0
+    emit(m, 2657222689);               # scvtf d1, x1
+    emit(m, 509984770);                # frintz d2, d0
+    emit(m, 509747232);                # fcmp d1, d2
+    guard(m, 0, 8);
+    emit(m, 2852193248);               # mov x0, x1
+    emit(m, 2969568287);               # cmn x0, #1 (V only for INT64_MAX: saturated)
+    guard(m, 7, 8);
+    return 0;
+  }
+  if k >= 22 && k <= 25 || k >= 30 {
+    emit(m, 2657550369);               # fmov d1, x1
+  }
+  if k == 22 { emit(m, 509683712); }
+  if k == 23 { emit(m, 509687808); }
+  if k == 24 { emit(m, 509675520); }
+  if k == 25 { emit(m, 509679616); }
+  if k == 26 { emit(m, 509722624); }
+  if k == 27 { emit(m, 509952000); }
+  if k == 28 { emit(m, 509689856); }
+  if k == 29 { emit(m, 509657088); }
+  if k >= 30 {
+    emit(m, 509681664);                # fcmp d0, d1 (unordered: all false)
+    if k == 30 { emit(m, 2594133984); }
+    if k == 31 { emit(m, 2594146272); }
+    if k == 32 { emit(m, 2594117600); }
+    return 0;
+  }
+  emit(m, 2657484800);                 # fmov x0, d0
   return 0;
 }
 

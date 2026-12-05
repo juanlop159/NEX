@@ -13,6 +13,7 @@ Independent checks, none of which trust the compiler under test:
 Linux x86-64 runs generated ARM64 programs with qemu-aarch64 (NEX_EXEC).
 """
 import hashlib
+import math
 import os
 import pathlib
 import platform
@@ -210,6 +211,90 @@ def check_fuzz(nexc, work, count=400, seed=20261205):
     print(f"PASS {count} random i64 expressions match an independent Python oracle")
 
 
+# ------------------------------------------------------------------ f64 oracle
+def bits(x):
+    return struct.unpack("<q", struct.pack("<d", x))[0]
+
+
+def unbits(v):
+    return struct.unpack("<d", struct.pack("<q", v))[0]
+
+
+def f_floor(x):
+    if x != x or x in (float("inf"), float("-inf")) or x == int(x):
+        return x
+    return float(math.floor(x))
+
+
+def f_op(op, a, b):
+    inf = float("inf")
+    if op == "f_add": return a + b
+    if op == "f_sub": return a - b
+    if op == "f_mul":
+        if (a == 0 and abs(b) == inf) or (b == 0 and abs(a) == inf): return float("nan")
+        return a * b
+    if op == "f_div":
+        if b == 0:
+            if a == 0 or a != a: return float("nan")
+            return math.copysign(inf, a) * math.copysign(1.0, b)
+        if abs(a) == inf and abs(b) == inf: return float("nan")
+        return a / b
+    if op == "f_sqrt":
+        if a != a or (a < 0): return float("nan")
+        return math.sqrt(a)
+    if op == "f_floor": return f_floor(a)
+    if op == "f_neg": return -a
+    if op == "f_abs": return math.copysign(a, 1.0)
+    raise ValueError(op)
+
+
+def check_float_fuzz(nexc, work, count=600, seed=7):
+    rng = random.Random(seed)
+    specials = [0.0, -0.0, 1.0, -1.0, 0.5, 2.0, 3.0, 1e-308, 5e-324, -5e-324, 2.2250738585072014e-308, 1.7976931348623157e308,
+                float("inf"), float("-inf"), float("nan"), 9007199254740993.0, 0.1, 1 / 3]
+    def operand():
+        if rng.random() < 0.35:
+            return rng.choice(specials)
+        return unbits(rng.getrandbits(63) * rng.choice([1, -1]))
+    lines, cases = [], []
+    for i in range(count):
+        op = rng.choice(["f_add", "f_sub", "f_mul", "f_div", "f_sqrt", "f_floor", "f_neg", "f_abs", "f_lt", "f_le", "f_eq", "f_int"])
+        a, b = operand(), operand()
+        if op == "f_int":
+            v = rng.choice([rng.getrandbits(63), -rng.getrandbits(63), rng.getrandbits(20), (1 << 53) + 1, -(1 << 63)])
+            lines.append(f'  check(m, "x{i}", f_int({v if v >= 0 else "0 - " + str(-v - 1) + " - 1"}), 0);')
+            cases.append(("bits", float(v)))
+        elif op in ("f_lt", "f_le", "f_eq"):
+            lines.append(f'  check(m, "x{i}", {op}({bits(a)}{"" if bits(a) >= 0 else ""}, {bits(b)}), 0);')
+            cases.append(("int", int({"f_lt": a < b, "f_le": a <= b, "f_eq": a == b}[op])))
+        elif op in ("f_sqrt", "f_floor", "f_neg", "f_abs"):
+            lines.append(f'  check(m, "x{i}", {op}({bits(a)}), 0);')
+            cases.append(("bits", f_op(op, a, 0.0)))
+        else:
+            lines.append(f'  check(m, "x{i}", {op}({bits(a)}, {bits(b)}), 0);')
+            cases.append(("bits", f_op(op, a, b)))
+    # Negative bit patterns are written as 0 - n - 1 so the literal stays in range.
+    text = "\n".join(lines)
+    import re
+    text = re.sub(r"(?<![\w-])-(\d+)", lambda mo: f"(0 - {int(mo.group(1)) - 1} - 1)", text)
+    prog = work / "ffuzz.nex"
+    prog.write_text("fn ffuzz(m) {\n  st64(m, 15990000, 0);\n" + text + "\n  return 0;\n}\nfn main() { let m = mem_new(); return ffuzz(m); }\n")
+    exe = work / "ffuzz"
+    r = compile_program(nexc, HOST_TARGET, exe, [BOOT / "tests" / "conformance.nex", BOOT / "rt_native.nex", prog])
+    assert r.returncode == 0, r.stderr
+    got = run_native(exe).stdout.decode().splitlines()
+    assert len(got) == count, (len(got), got[-3:])
+    for (kind, want), line, src in zip(cases, got, lines):
+        value = int(line.split(" = ")[1].split()[0])
+        if kind == "int":
+            assert value == want, (src, value, want)
+        elif want != want:
+            assert (value >> 52) & 0x7FF == 0x7FF and value & ((1 << 52) - 1), (src, hex(value))
+        else:
+            assert value == bits(want), (src, unbits(value), want)
+    print(f"PASS {count} IEEE-754 binary64 operations bit-identical to a Python oracle")
+
+
 # ------------------------------------------------------------------ traps
 TRAPS = [
     "let a = 9223372036854775807; return a + 1;",
@@ -234,6 +319,10 @@ TRAPS = [
     'return sbyte("ab", 2);',
     'return sbyte("ab", 0 - 1);',
     "return shl(1, 64);",
+    "let inf = f_div(f_int(1), f_int(0)); return f_trunc(inf);",
+    "let inf = f_div(f_int(1), f_int(0)); return f_trunc(f_sub(inf, inf));",
+    "return f_trunc(f_mul(f_int(4611686018427387904), f_int(2)));",
+    "return f_trunc(f_mul(f_int(0 - 4611686018427387904), f_int(3)));",
     "return shr(1, 0 - 1);",
     "return sys_arg(m, 99, 0, 10);",
     "return sys_arg(m, 0, 0, 0);",
@@ -252,6 +341,8 @@ EDGES = [
     ("let a = 0 - 9223372036854775807; return (a - 1) % (0 - 1);", 0),
     ("return sys_arg(m, 0, 1000, 2) + 100;", 99),
     ("return sys_argc(m);", 1),
+    ("return f_trunc(f_int(0 - 9223372036854775807 - 1)) + 9223372036854775807 + 1;", 0),
+    ("return f_trunc(f_div(f_int(0 - 7), f_int(2))) + 10;", 7),
 ]
 
 
@@ -350,6 +441,7 @@ def main():
         check_cross_targets(nexc, work)
         check_conformance(nexc, work)
         check_fuzz(nexc, work)
+        check_float_fuzz(nexc, work)
         check_traps(nexc, work)
         check_diagnostics(nexc, work)
 
