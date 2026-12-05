@@ -20,6 +20,9 @@ def simulate(data, max_stack=None):
   elif w&0xffc003ff==0xd10003ff: sp-=(w>>10)&4095
   elif w&0xffc003ff==0x910003ff: sp+=(w>>10)&4095
   elif w&0xffc003ff==0x910003e9:r[9]=sp+((w>>10)&4095)
+  elif w&0xffc003ff==0x390003e9:mem[sp+((w>>10)&4095)]=r[9]&255
+  elif w==0x9100212b:r[11]=r[9]+8
+  elif w==0x386a6969:r[9]=mem[r[11]+r[10]]&255
   elif w==0xf940012a:r[10]=mem[r[9]]
   elif w==0xf940012b:r[11]=mem[r[9]]
   elif w==0xf100815f:lo=r[10]<32;eq=r[10]==32
@@ -188,3 +191,34 @@ with tempfile.TemporaryDirectory() as d:
  rejected=['fn main(){let a=list();return a;}','fn f(x){return x;} fn main(){let a=list();return f(a);}','fn main(){let a=list();push(a,1);return i64(0);}','fn main(){let i=i64(0);while i<i64(2){let a=list();i=i+i64(1);}return i;}', 'fn main(){let a=list();let x=push(a,i64(1));return i64(0);}', 'fn main(){let a=list();return a[0];}']
  for src in rejected: assert compile_list(src).returncode!=0,src
  print('PASS 44 local-list cases and 6 rejected programs')
+
+# Native string values use bytes, not Unicode code points. Reference oracle:
+# Python UTF-8 encoding; no generated machine code is trusted as the oracle.
+with tempfile.TemporaryDirectory() as d:
+ d=pathlib.Path(d)
+ def compile_string(src):
+  (d/'native-input.nex').write_text(src)
+  return subprocess.run([exe,'run',backend],cwd=d,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ def run_string(src):
+  assert compile_string(src).returncode==0,src
+  return simulate((d/'native.o').read_bytes())
+ import json
+ samples=["", "NEX", "mañana", "λ", "a\0b", "\n\t", "é"*32]
+ total=0
+ for s in samples:
+  literal=json.dumps(s,ensure_ascii=False).replace("\\u0000","\\x00")
+  raw=s.encode("utf-8")
+  assert run_string(f'fn main(){{let s={literal};return i64(len(s));}}')==len(raw);total+=1
+  for i,v in enumerate(raw):
+   assert run_string(f'fn main(){{let s={literal};return i64(s[i64({i})]);}}')==v;total+=1
+ for src,expected in [
+  ('fn main(){let s="NEX";let t=s;return i64(t[i64(1)]);}',69),
+  ('fn main(){let a="a";let b="b";return i64(a[i64(0)])+i64(b[i64(0)]);}',195),
+  ('fn main(){let i=i64(0);let n=i64(0);while i<i64(3){let a="NEX";n=n+i64(a[i]);i=i+i64(1);}return n;}',235),
+  ('fn main(){let s="";return i64(s[i64(0)]);}','trap'),
+  ('fn main(){let s="NEX";return i64(s[i64(-1)]);}','trap'),
+  ('fn main(){let s="NEX";return i64(s[i64(3)]);}','trap')]:
+  assert run_string(src)==expected,src;total+=1
+ for src in ['fn main(){let s="NEX";s[i64(0)]=i64(0);return i64(0);}','fn main(){return "NEX";}','fn f(x){return x;} fn main(){return f("NEX");}','fn main(){let s="NEX";return s[i64(0)];}']:
+  assert compile_string(src).returncode!=0,src
+ print(f'PASS {total} byte-string cases and 4 rejected programs')

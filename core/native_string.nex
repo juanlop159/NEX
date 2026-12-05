@@ -1,0 +1,42 @@
+# Immutable byte strings stored inline in a function frame.
+# Header is eight-byte length, followed by packed bytes (no NUL terminator).
+# All literals are initialized once on entry; aliases cannot escape.
+fn string_convert(c,p) {
+ if p+1>=len(c) {return 0;}
+ let n=c[p+1];return n[0]==19 && n[1]==1 && n[3]=="i64";
+}
+fn string_literal(c,seen,p) {return seen[p] && c[p][0]==1 && !flow_pair(c,p);}
+fn string_layout(c,seen,start) {
+ let bases=array(len(c));let next=start;let p=0;
+ while p<len(c) {
+  if string_literal(c,seen,p) {
+   let n=len(c[p][3]);if n>1024 {error("native string literal exceeds 1024 bytes");}
+   bases[p]=next;next=next+1+floor((n+7)/8);
+  }
+  p=p+1;
+ }
+ return pair(bases,next);
+}
+fn string_init(code,c,seen,bases) {
+ let p=0;while p<len(c) {
+  if string_literal(c,seen,p) {
+   let base=bases[p];let raw=c[p][3];let n=len(raw);
+   constant_arm(code,i64(n));store_arm(code,base,9);
+   let i=0;while i<n {
+    constant_arm(code,i64(raw[i]));
+    emit_arm(code,956302313+(8*(base+1)+i)*1024); # strb w9,[sp,#offset]
+    i=i+1;
+   }
+  }
+  p=p+1;
+ }
+ return 0;
+}
+fn string_index(code,slots,d) {
+ let pos=slots+d-2;load_arm(code,pos,9);load_arm(code,pos+1,10);
+ emit_arm(code,4181721387); # ldr x11,[x9]
+ emit_arm(code,3943367007);trap_arm(code,3); # unsigned index < length
+ emit_arm(code,2432704811); # add x11,x9,#8
+ emit_arm(code,946497897); # ldrb w9,[x11,x10]
+ store_arm(code,pos,9);return 0;
+}
