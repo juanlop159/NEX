@@ -90,3 +90,6 @@ test_parser()
 
 from native_expr_emit import run as test_expr_emit
 test_expr_emit()
+
+from native_expr_elf import run as test_expr_elf
+test_expr_elf()

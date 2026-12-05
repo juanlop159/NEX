@@ -1,0 +1,41 @@
+# Native ELF64 serialization for small ARM64 leaf programs.
+# Caller-owned buffers; no host compiler, external linker or file I/O.
+use "native_expr_emit.nex";
+fn ne_le(out:bytes,p:i64,v:i64,n:i64):i64 {
+ let i=i64(0);while i<n {out[p+i]=v%i64(256);v=v/i64(256);i=i+i64(1);}
+ return i64(0);
+}
+fn native_elf_bytes(code:bytes,n:i64,out:bytes):i64 {
+ if n<=i64(0) || n>i64(len(code)) || n%i64(4)!=i64(0) {return i64(-2);}
+ if i64(len(out))-i64(188)<n {return i64(-4);}
+ let size=i64(188)+n;let i=i64(0);
+ # Clear even reused output, including all reserved header fields.
+ while i<i64(188) {out[i]=i64(0);i=i+i64(1);}
+ out[i64(0)]=i64(127);out[i64(1)]=i64(69);out[i64(2)]=i64(76);out[i64(3)]=i64(70);
+ out[i64(4)]=i64(2);out[i64(5)]=i64(1);out[i64(6)]=i64(1);
+ ne_le(out,i64(16),i64(2),i64(2));ne_le(out,i64(18),i64(183),i64(2));
+ ne_le(out,i64(20),i64(1),i64(4));ne_le(out,i64(24),i64(4194480),i64(8));
+ ne_le(out,i64(32),i64(64),i64(8));ne_le(out,i64(52),i64(64),i64(2));
+ ne_le(out,i64(54),i64(56),i64(2));ne_le(out,i64(56),i64(2),i64(2));
+ # RX PT_LOAD; no writable executable mapping.
+ ne_le(out,i64(64),i64(1),i64(4));ne_le(out,i64(68),i64(5),i64(4));
+ ne_le(out,i64(80),i64(4194304),i64(8));ne_le(out,i64(88),i64(4194304),i64(8));
+ ne_le(out,i64(96),size,i64(8));ne_le(out,i64(104),size,i64(8));
+ ne_le(out,i64(112),i64(65536),i64(8));
+ # RW PT_GNU_STACK, not executable.
+ ne_le(out,i64(120),i64(1685382481),i64(4));ne_le(out,i64(124),i64(6),i64(4));
+ ne_le(out,i64(168),i64(16),i64(8));
+ # Entry stub: BL main, MOVZ x8,#93, SVC #0.
+ ne_le(out,i64(176),i64(2483027971),i64(4));ne_le(out,i64(180),i64(3531606952),i64(4));
+ ne_le(out,i64(184),i64(3556769793),i64(4));
+ i=i64(0);while i<n {out[i64(188)+i]=code[i];i=i+i64(1);}
+ return size;
+}
+fn ne_compile_ir(ir:bytes,n:i64,out:bytes):i64 {
+ let code=byte_buffer(i64(316));let size=native_lower_expr(ir,n,code);
+ if size<i64(0) {return size;}return native_elf_bytes(code,size,out);
+}
+fn native_compile_elf(src:bytes,out:bytes):i64 {
+ let ir=byte_buffer(i64(256));let n=native_parse_expr(src,ir);
+ if n<i64(0) {return n;}return ne_compile_ir(ir,n,out);
+}
