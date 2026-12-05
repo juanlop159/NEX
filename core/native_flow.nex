@@ -1,0 +1,85 @@
+# Restricted typed control-flow analysis and AArch64 lowering.
+# State layout: depth, locals, operand stack. 0=uninitialized, 1=i64, 2=bool.
+fn flow_copy(s) {let r=array(len(s));let i=0;while i<len(s) {r[i]=s[i];i=i+1;}return r;}
+fn flow_push(s,slots,t) {let d=s[0];if d>=128 {error("native stack limit");}s[1+slots+d]=t;s[0]=d+1;return 0;}
+fn flow_pop(s,slots) {let d=s[0];if d<=0 {error("native stack underflow");}d=d-1;s[0]=d;return s[1+slots+d];}
+fn flow_need(s,slots,t) {if flow_pop(s,slots)!=t {error("native operand type mismatch");}return 0;}
+fn flow_pair(c,p) {if p+1>=len(c) {return 0;}let a=c[p][0];let b=c[p+1];return (a==0 || a==1) && b[0]==19 && b[1]==1 && b[3]=="i64";}
+fn flow_value(ins) {if ins[0]==0 {return i64(ins[2]);}return i64(ins[3]);}
+fn flow_merge(states,seen,q,slots,p,s) {
+ if p<0 || p>=len(states) {error("native branch out of range");}
+ if !seen[p] {put(states,p,flow_copy(s));seen[p]=1;push(q,p);return 0;}
+ let old=states[p];if old[0]!=s[0] {error("native incompatible stack heights");}
+ let i=0;let changed=0;
+ while i<slots {let a=old[1+i];let b=s[1+i];if a!=b {if a!=0 && b!=0 {error("native incompatible local types at join");}if a!=0 {old[1+i]=0;changed=1;}}i=i+1;}
+ i=0;while i<s[0] {if old[1+slots+i]!=s[1+slots+i] {error("native incompatible stack types at join");}i=i+1;}
+ if changed {push(q,p);}return 0;
+}
+fn flow_analyze(f) {
+ let c=f[3];let slots=f[2];let n=len(c);if f[1]!=0 || slots>128 || n>20000 || n==0 {error("native subset limits exceeded");}
+ let states=list();let seen=array(n);let q=list();let i=0;while i<n {push(states,0);i=i+1;}
+ flow_merge(states,seen,q,slots,0,array(1+slots+128));
+ while len(q)>0 {
+  let p=pop(q);let s=flow_copy(states[p]);let ins=c[p];let op=ins[0];let a=ins[1];let next=p+1;let fall=1;
+  if flow_pair(c,p) {flow_value(ins);flow_push(s,slots,1);next=p+2;}
+  else {if op==0 && (ins[2]==0 || ins[2]==1) {flow_push(s,slots,2);}
+  else {if op==2 {if a<0 || a>=slots || s[1+a]==0 {error("native read of uninitialized local");}flow_push(s,slots,s[1+a]);}
+  else {if op==3 {if a<0 || a>=slots {error("native invalid local");}let t=flow_pop(s,slots);if s[1+a]!=0 && s[1+a]!=t {error("native local type change");}s[1+a]=t;}
+  else {if op>=4 && op<=8 {flow_need(s,slots,1);flow_need(s,slots,1);flow_push(s,slots,1);}
+  else {if op>=11 && op<=16 {flow_need(s,slots,1);flow_need(s,slots,1);flow_push(s,slots,2);}
+  else {if op==9 {flow_need(s,slots,1);flow_push(s,slots,1);}
+  else {if op==10 {flow_need(s,slots,2);flow_push(s,slots,2);}
+  else {if op==17 {flow_merge(states,seen,q,slots,a,s);fall=0;}
+  else {if op==18 || op==25 {flow_need(s,slots,2);flow_merge(states,seen,q,slots,a,s);}
+  else {if op==20 {flow_need(s,slots,1);if s[0]!=0 {error("native return stack mismatch");}fall=0;}
+  else {if op==21 {flow_pop(s,slots);}
+  else {if op==24 {let t=flow_pop(s,slots);flow_push(s,slots,t);flow_push(s,slots,t);}
+  else {error(concat("native unsupported opcode ",text(op)));}}}}}}}}}}}}}
+  if fall {flow_merge(states,seen,q,slots,next,s);}
+ }
+ return pair(states,seen);
+}
+fn flow_branch(code,fix,target,kind) {push(fix,triple(len(code),target,kind));emit_arm(code,0);return 0;}
+fn flow_patch(code,fix,positions) {let i=0;while i<len(fix) {let b=fix[i];let delta=positions[b[1]]-b[0];let kind=b[2];if kind==17 {if delta < -33554432 || delta>=33554432 {error("native B range");}if delta<0 {delta=delta+67108864;}put(code,b[0],335544320+delta);}else {if delta < -262144 || delta>=262144 {error("native CB range");}if delta<0 {delta=delta+524288;}let base=3019898889;if kind==25 {base=3036676105;}put(code,b[0],base+delta*32);}i=i+1;}return 0;}
+fn flow_div(code,op) {
+ emit_arm(code,4043309407);trap_arm(code,1); # cmp x10,0; trap on zero
+ if op==7 {
+  emit_arm(code,2969568607); # cmn x10,1
+  emit_arm(code,1409286273); # b.ne +4 instructions
+  emit_arm(code,3943236587);trap_arm(code,7); # negs x11,x9; overflow trap
+ }
+ emit_arm(code,2596932907); # sdiv x11,x9,x10
+ if op==7 {emit_arm(code,2852848617);}else {emit_arm(code,2601166185);} # mov / msub
+ return 0;
+}
+fn flow_cmp(code,op) {emit_arm(code,3943301439);let words=list();push(words,2594117609);push(words,2594113513);push(words,2594154473);push(words,2594162665);push(words,2594166761);push(words,2594158569);emit_arm(code,words[op-11]);return 0;}
+fn native_code(f) {
+ let analysis=flow_analyze(f);let states=analysis[0];let seen=analysis[1];let c=f[3];let slots=f[2];let code=list();let fix=list();let positions=array(len(c));let frame=16*floor((slots+128+1)/2);let p=0;
+ emit_arm(code,3506439167+frame*1024);
+ while p<len(c) {
+  positions[p]=len(code);
+  if seen[p] {
+   let ins=c[p];let op=ins[0];let a=ins[1];let d=states[p][0];
+   if flow_pair(c,p) {constant_arm(code,flow_value(ins));store_arm(code,slots+d,9);}
+   else {if op==0 {constant_arm(code,i64(ins[2]));store_arm(code,slots+d,9);}
+   else {if op==2 {load_arm(code,a,9);store_arm(code,slots+d,9);}
+   else {if op==3 {load_arm(code,slots+d-1,9);store_arm(code,a,9);}
+   else {if (op>=4 && op<=8) || (op>=11 && op<=16) {
+    load_arm(code,slots+d-2,9);load_arm(code,slots+d-1,10);
+    if op==4 {emit_arm(code,2869559593);trap_arm(code,7);}
+    if op==5 {emit_arm(code,3943301417);trap_arm(code,7);}
+    if op==6 {emit_arm(code,2601155883);emit_arm(code,2605350188);emit_arm(code,3951820191);trap_arm(code,0);emit_arm(code,2852848617);}
+    if op==7 || op==8 {flow_div(code,op);}
+    if op>=11 {flow_cmp(code,op);}
+    store_arm(code,slots+d-2,9);
+   } else {if op==9 {load_arm(code,slots+d-1,9);emit_arm(code,3943236585);trap_arm(code,7);store_arm(code,slots+d-1,9);}
+   else {if op==10 {load_arm(code,slots+d-1,9);emit_arm(code,4043309375);emit_arm(code,2594117609);store_arm(code,slots+d-1,9);}
+   else {if op==17 {flow_branch(code,fix,a,op);}
+   else {if op==18 || op==25 {load_arm(code,slots+d-1,9);flow_branch(code,fix,a,op);}
+   else {if op==20 {load_arm(code,slots,9);emit_arm(code,2852717536);emit_arm(code,2432697343+frame*1024);emit_arm(code,3596551104);}
+   else {if op==24 {load_arm(code,slots+d-1,9);store_arm(code,slots+d,9);}else {if op!=21 {error("native lowering mismatch");}}}}}}}}}}}}
+  }
+  p=p+1;
+ }
+ flow_patch(code,fix,positions);return code;
+}

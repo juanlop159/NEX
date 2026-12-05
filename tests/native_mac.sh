@@ -29,3 +29,16 @@ done
 printf '%s\n' 'fn main() {return 1;}' > native-input.nex
 if "$BIN" run "$ROOT/core/native.nex"; then echo 'accepted untyped return' >&2; exit 1; fi
 echo 'PASS native ARM64 hardware smoke tests'
+check 'fn main() {let i=i64(0);let s=i64(0);while i<i64(10) {if i%i64(2)==i64(0) {s=s+i;}i=i+i64(1);}return s;}' 20
+check 'fn main() {let a=i64("-19");return -(a/i64(4));}' 4
+check 'fn main() {return i64("-9223372036854775808")%i64("-1");}' 0
+check 'fn main() {if i64(1)==i64(1) || i64(1)/i64(0)==i64(1) {return i64(42);}return i64(0);}' 42
+check 'fn main() {if i64(1)==i64(2) && i64(1)/i64(0)==i64(1) {return i64(0);}return i64(42);}' 42
+for src in 'fn main() {return i64(1)/i64(0);}' 'fn main() {return i64("-9223372036854775808")/i64("-1");}' 'fn main() {return i64(1)%i64(0);}'; do
+  printf '%s\n' "$src" > native-input.nex
+  "$BIN" run "$ROOT/core/native.nex"
+  xcrun clang -arch arm64 native.o -o native
+  status=0; ./native || status=$?
+  [ "$status" -gt 128 ] || { echo "expected division trap, got $status" >&2; exit 1; }
+done
+echo 'PASS native control flow and division smoke tests'
