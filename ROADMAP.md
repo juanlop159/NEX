@@ -1,6 +1,6 @@
 # NEX roadmap — measurable gates, not release promises
 
-North star: a general-purpose language with typed numerical kernels, a semantic scene graph and one deterministic timeline for image, motion, physics and sound. An AI assistant generates editable NEX source, not opaque pixels; neural models may later become optional operators. Do not claim superiority without independent reproducible benchmarks.
+North star: a general-purpose language with typed numerical kernels, a semantic scene graph and one deterministic timeline for image, motion, physics and sound. Source-generation tools should produce editable NEX source, not opaque pixels; neural models may later become optional operators. Do not claim superiority without independent reproducible benchmarks.
 
 | Milestone | Deliverables | Acceptance gate |
 |---|---|---|
@@ -12,7 +12,7 @@ North star: a general-purpose language with typed numerical kernels, a semantic 
 | 0.3 Media graph | declarative scenes, reusable assets, camera/lights, acceleration structures, path tracing, vertical templates, audio DSP graph | deterministic frames and sound, 1080p vertical demo, measured quality and time against comparable engines |
 | 0.4 World | scene graph with fixed timebase, collision solver, materials, modal sound and spatialization; cache static nodes and re-render dirty nodes | measured contact timing, energy drift, reproducibility, audio/video alignment |
 | 0.5 Neural | tensor operations, autodiff, checkpoint format, quantization, constrained model inference and training small networks | compare output against reference and memory/throughput; use licensed weights/data |
-| 0.6 Synthesis | AI-assisted candidate kernels and equivalence checks; restricted symbolic rewrite engine | exact integer rules proved or checked independently; fallback on unsupported transformations; no general optimality promise |
+| 0.6 Synthesis | Automated candidate kernel synthesis and equivalence checks; restricted symbolic rewrite engine | exact integer rules proved or checked independently; fallback on unsupported transformations; no general optimality promise |
 | 1.0 | bootstrap compiler/runtime in NEX, documentation, tooling, stability and interoperability | reproducible bootstrap, independent tests, stable ABI and release audit |
 
 Prior art: Remotion (https://www.remotion.dev/docs/), Taichi (https://docs.taichi-lang.org/), Apple Metal (https://developer.apple.com/documentation/metal/performing-calculations-on-a-gpu). Competitors already exist; investigate Blender, Faust, MLX and others before any comparative claims. Distinguish programming language from trained generative model; frontier visual quality requires models/data/compute or sophisticated rendering and assets.
@@ -33,7 +33,7 @@ Prior art: Remotion (https://www.remotion.dev/docs/), Taichi (https://docs.taich
 - Gate C (scientific semantics): dimensions/units, reusable equations + validity domain, numerical error estimates, sparse/dense solvers, symbolic rewrites with proof obligations. Material parameters with provenance/uncertainty. Test conserved quantities and convergence against analytical cases.
 - Gate D (systems/web/security): file/network APIs, HTTP/TLS via audited implementations or system APIs, sandboxing, explicit capabilities, standard cryptography (not homemade production crypto), data formats, web compilation; benchmark comparable workloads and security audit.
 - Gate E (creative): Metal/SIMD, path tracing, coupled structural/acoustic solvers, scene timeline, procedural and neural generation, physically calibrated instruments; compare image/audio/video against reference datasets and professional engines under equal resources.
-- Gate F (AI): tensors, autodiff, quantization, inference, import open weights with license review; small reproducible training, hardware-aware optimization and verified agent-suggested rewrites. Compare accuracy, throughput, RAM and energy. Frontier training requires resources outside a 16GB M4.
+- Gate F (AI): tensors, autodiff, quantization, inference, import open weights with license review; small reproducible training, hardware-aware optimization and verified candidate rewrites. Compare accuracy, throughput, RAM and energy. Frontier training requires resources outside a 16GB M4.
 - Adoption: honest documentation, examples, compatibility, developer ergonomics, published benchmarks and external review. No universal superiority claims.
 
 ## LOGOS 0.0.8 — delivered experimental branch
@@ -43,7 +43,7 @@ Prior art: Remotion (https://www.remotion.dev/docs/), Taichi (https://docs.taich
 ## 0.0.9 — AXIOM (experimental)
 - Delivered: checked signed i64 runtime values, explicit exact f64 conversion, dual-VM regression and differential oracle. Signed-release updater with manual check/install, opt-in automatic command-triggered updates and rollback, release packaging tool and CI template.
 - Not yet delivered: static types, typed SSA, native ARM64 backend, Metal. The Go host still implements checked primitives and update infrastructure.
-- Next gates: physical M4 install and full tests, integrate Codex changes, public repository and owner-controlled release key; then typed signatures/type checker, IR verification, ARM64 lowering and SIMD. No public release until CI and licensing review.
+- Next gates: physical M4 install and full tests, integrate reviewed changes, public repository and owner-controlled release key; then typed signatures/type checker, IR verification, ARM64 lowering and SIMD. No public release until CI and licensing review.
 
 ## 0.0.10 — Native preview
 

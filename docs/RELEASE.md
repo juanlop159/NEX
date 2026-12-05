@@ -14,7 +14,7 @@ chmod 700 "$HOME/.config/nex-release"
 go run ./cmd/release keygen "$HOME/.config/nex-release/signing.seed"
 ```
 
-Store the printed public key in the project's public release instructions. Back up the private seed offline, never commit it or paste it into an agent chat. Losing the key requires a new trust setup. Keep the initial public-key distribution independently authenticated. Do not use the fixture key as an official key.
+Store the printed public key in the project's public release instructions. Back up the private seed offline, never commit it or share it with third parties. Losing the key requires a new trust setup. Keep the initial public-key distribution independently authenticated. Do not use the fixture key as an official key.
 
 4. Build the release from clean reviewed source with matching version in `cmd/nex/main.go` and `install.sh`, then sign and package:
 

@@ -14,6 +14,6 @@ For integer n in [1,100000], sum(i², i=1..n) = n(n+1)(2n+1)/6. Divide one facto
 
 ## Rebuild / merge
 
-A working 0.0.7 host may be missing the new is_number primitive. Build the updated host with the old embedded core, generate the new core via `self-build core/main.nex -o stage1.nxb`, replace cmd/nex/core.json, rebuild and check the fixed point with both self-build paths. The supplied core.json is already regenerated. No change to the bytecode magic NEXBC1; older runtimes may reject optimized bytecode using is_number. Use Git branches/worktrees when merging changes from Codex. Verify both paths before accepting a merge.
+A working 0.0.7 host may be missing the new is_number primitive. Build the updated host with the old embedded core, generate the new core via `self-build core/main.nex -o stage1.nxb`, replace cmd/nex/core.json, rebuild and check the fixed point with both self-build paths. The supplied core.json is already regenerated. No change to the bytecode magic NEXBC1; older runtimes may reject optimized bytecode using is_number. Use Git branches/worktrees when integrating concurrent changes. Verify both paths before accepting a merge.
 
 Prior art: LLVM LoopIdiomRecognize (https://llvm.org/doxygen/LoopIdiomRecognize_8cpp_source.html), IEEE binary64 exact integer limits. This is not a novelty or overall speed superiority claim.

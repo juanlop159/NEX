@@ -4,7 +4,7 @@
 <p align="center"><b>Program beyond limits.</b></p>
 <p align="center"><a href="LICENSE">Apache-2.0</a> · Experimental developer preview · Native Preview 0.0.10</p>
 
-NEX is an experimental general-purpose language exploring semantic optimization, scientific computing, creative computation and intelligent systems. Founded by Juan Luis López in 2026, with AI-assisted development. NEX is not a game engine; multimedia is one application of its compiler and libraries.
+NEX is an experimental general-purpose language exploring semantic optimization, scientific computing, creative computation and intelligent systems. Founded by Juan Luis López in 2026. NEX is not a game engine; multimedia is one application of its compiler and libraries.
 
 ## Quick start — prebuilt distribution
 
