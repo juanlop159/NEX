@@ -1,0 +1,44 @@
+# Candidate homeostatic runtime policy kernels.
+# Pure checked i64 rules; no OS telemetry, mutation, or implicit clock.
+# Positive return transfers quota from B to A; negative from A to B.
+# Apply both updates simultaneously at a scheduler safe point.
+fn bio_quota_step(qa,qb,da,db,minimum_a,minimum_b,step,deadband) {
+    let cap=i64("1000000000000");let z=i64(0);
+    assert(minimum_a>=z && minimum_a<=qa && qa<=cap);
+    assert(minimum_b>=z && minimum_b<=qb && qb<=cap);
+    assert(qa+qb<=cap && da>=z && da<=cap && db>=z && db<=cap);
+    assert(step>z && step<=cap && deadband>=z && deadband<=cap);
+    # Difference of signed demand margins. This balances margins, not
+    # a measured hardware plant, and cannot guarantee optimal throughput.
+    let gap=(da-qa)-(db-qb);
+    if gap>deadband {
+        let q=gap/i64(2);
+        if q>step {q=step;}
+        if q>qb-minimum_b {q=qb-minimum_b;}
+        return q;
+    }
+    if gap < -deadband {
+        let q=(-gap)/i64(2);
+        if q>step {q=step;}
+        if q>qa-minimum_a {q=qa-minimum_a;}
+        return -q;
+    }
+    return z;
+}
+
+# Emergency protection uses separate entry and exit thresholds.
+# The caller supplies the count of consecutive quiet samples, including
+# the current sample. No elapsed-time claim without an external clock.
+# Mode 1 requests protection; it does not itself revoke resources.
+fn bio_protect_mode(mode,pressure,low,high,quiet,hold) {
+    let z=i64(0);let one=i64(1);let cap=i64("1000000000000");
+    assert(mode==z || mode==one);
+    assert(pressure>=z && pressure<=cap && low>=z && low<high && high<=cap);
+    assert(quiet>=z && quiet<=cap && hold>=one && hold<=cap);
+    if pressure>=high {return one;}
+    if mode==one {
+        if pressure<=low && quiet>=hold {return z;}
+        return one;
+    }
+    return z;
+}

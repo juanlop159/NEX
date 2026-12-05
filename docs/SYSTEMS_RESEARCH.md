@@ -72,3 +72,7 @@ appropriate to their intended use. No clinical deployment is implied.
 These established fields are foundations and comparators, not evidence
 that NEX is first or that biologically inspired mechanisms are always
 better. Native self-hosting remains the critical compiler path.
+
+## Homeostatic execution policy
+
+See [HOMEOSTASIS.md](HOMEOSTASIS.md) for the candidate multi-rate supervisor contract and executable pure allocation/protection rules. Runtime integration remains pending.

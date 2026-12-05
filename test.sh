@@ -51,6 +51,10 @@ echo 'PASS native AVI mux smoke test'
 "$BIN" interpret "$ROOT/tests/systems.nex" > systems-ref.txt
 cmp systems-fast.txt systems-ref.txt
 cat systems-fast.txt
+"$BIN" run "$ROOT/tests/homeostasis.nex" > homeostasis-fast.txt
+"$BIN" interpret "$ROOT/tests/homeostasis.nex" > homeostasis-ref.txt
+cmp homeostasis-fast.txt homeostasis-ref.txt
+cat homeostasis-fast.txt
 "$BIN" run "$ROOT/examples/planet.nex" 32 24 2
 "$BIN" run "$ROOT/examples/glass.nex" 32 24 2
 "$BIN" run "$ROOT/examples/optical_cinema.nex" 48 32 3 2 1
