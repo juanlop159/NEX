@@ -1,8 +1,10 @@
 # Release artwork: evidence before decoration
 
 Every new release should include an original computational plate generated
-by a versioned NEX program. The visual language is inspired by engineering
-notebooks: readable typography, graphite-like marks and precise diagrams.
+by a versioned NEX program. One idea must be readable in three seconds and
+reward close inspection; the visual language may change between plates
+(IGNITION 004 is light on black, FORGE 002 a graphite drafting plate), the
+evidence rules below may not.
 
 ## What may appear
 

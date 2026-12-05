@@ -1,0 +1,174 @@
+# Monoline stroke font for IGNITION. Every glyph is a short path program:
+#   M x,y   move      L x,y   line      A cx,cy,rx,ry,a0,a1   elliptical arc (degrees)
+# Unit square: cap top y=0, baseline y=1, x to the right, y down.
+# Nothing is loaded from the host: no font files, no text rasteriser.
+fn glyph_src(c) {
+ if c==65 {return "M0,1 L.40,0 L.80,1 M.14,.66 L.66,.66";}
+ if c==66 {return "M0,1 L0,0 L.36,0 A.36,.25,.25,.25,-90,90 L0,.5 M.36,.5 L.38,.5 A.38,.75,.27,.25,-90,90 L0,1";}
+ if c==67 {return "A.46,.5,.46,.5,42,318";}
+ if c==68 {return "M0,1 L0,0 L.28,0 A.28,.5,.46,.5,-90,90 L0,1";}
+ if c==69 {return "M.58,0 L0,0 L0,1 L.58,1 M0,.5 L.50,.5";}
+ if c==70 {return "M.56,0 L0,0 L0,1 M0,.5 L.48,.5";}
+ if c==71 {return "M.50,.53 L.92,.53 A.46,.5,.46,.5,4,318";}
+ if c==72 {return "M0,0 L0,1 M.72,0 L.72,1 M0,.5 L.72,.5";}
+ if c==73 {return "M0,0 L0,1";}
+ if c==74 {return "M.46,0 L.46,.74 A.20,.74,.26,.26,0,150";}
+ if c==75 {return "M0,0 L0,1 M.66,0 L0,.60 M.25,.43 L.69,1";}
+ if c==76 {return "M0,0 L0,1 L.54,1";}
+ if c==77 {return "M0,1 L0,0 L.44,.70 L.88,0 L.88,1";}
+ if c==78 {return "M0,1 L0,0 L.74,1 L.74,0";}
+ if c==79 {return "A.46,.5,.46,.5,0,360";}
+ if c==80 {return "M0,1 L0,0 L.36,0 A.36,.27,.27,.27,-90,90 L0,.54";}
+ if c==81 {return "A.46,.5,.46,.5,0,360 M.56,.72 L.90,1.06";}
+ if c==82 {return "M0,1 L0,0 L.36,0 A.36,.27,.27,.27,-90,90 L0,.54 M.32,.54 L.66,1";}
+ if c==83 {return "A.32,.26,.29,.26,322,90 A.32,.76,.32,.24,270,508";}
+ if c==84 {return "M0,0 L.66,0 M.33,0 L.33,1";}
+ if c==85 {return "M0,0 L0,.66 A.35,.66,.35,.34,180,0 L.70,0";}
+ if c==86 {return "M0,0 L.38,1 L.76,0";}
+ if c==87 {return "M0,0 L.27,1 L.55,.18 L.83,1 L1.10,0";}
+ if c==88 {return "M0,0 L.70,1 M.70,0 L0,1";}
+ if c==89 {return "M0,0 L.35,.52 L.70,0 M.35,.52 L.35,1";}
+ if c==90 {return "M0,0 L.66,0 L0,1 L.66,1";}
+ if c==48 {return "A.29,.5,.29,.5,0,360";}
+ if c==49 {return "M.08,.24 L.34,0 L.34,1";}
+ if c==50 {return "A.29,.29,.27,.29,195,400 L.02,1 L.58,1";}
+ if c==51 {return "A.27,.25,.25,.25,210,450 A.27,.75,.29,.25,270,510";}
+ if c==52 {return "M.44,1 L.44,0 L0,.70 L.58,.70";}
+ if c==53 {return "M.52,0 L.10,0 L.06,.45 A.27,.68,.30,.32,225,505";}
+ if c==54 {return "A.52,.62,.50,.62,180,262 A.29,.68,.27,.32,0,360";}
+ if c==55 {return "M0,0 L.58,0 L.20,1";}
+ if c==56 {return "A.29,.25,.23,.25,0,360 A.29,.74,.28,.26,0,360";}
+ if c==57 {return "A.29,.32,.27,.32,0,360 A.06,.38,.50,.62,0,82";}
+ if c==97 {return "A.27,.65,.25,.35,0,360 M.52,.30 L.52,1";}
+ if c==98 {return "M.04,0 L.04,1 A.29,.65,.25,.35,0,360";}
+ if c==99 {return "A.30,.65,.26,.35,48,312";}
+ if c==100 {return "M.54,0 L.54,1 A.29,.65,.25,.35,0,360";}
+ if c==101 {return "M.04,.65 L.54,.65 A.29,.65,.25,.35,0,-312";}
+ if c==102 {return "A.40,.22,.18,.22,-60,-180 L.22,1 M.04,.36 L.48,.36";}
+ if c==46 {return "M0,.985 L0,1";}
+ if c==44 {return "M.03,.97 L-.04,1.15";}
+ if c==58 {return "M0,.42 L0,.435 M0,.985 L0,1";}
+ if c==45 {return "M0,.55 L.36,.55";}
+ if c==95 {return "M0,.55 L.80,.55";}
+ if c==61 {return "M0,.40 L.50,.40 M0,.66 L.50,.66";}
+ if c==47 {return "M0,1.05 L.44,-.05";}
+ if c==42 {return "M0,.52 L0,.535";}
+ if c==43 {return "M0,.52 L.48,.52 M.24,.28 L.24,.76";}
+ if c==120 {return "M0,.34 L.42,.76 M.42,.34 L0,.76";}
+ if c==62 {return "M0,.52 L.62,.52 M.44,.36 L.62,.52 L.44,.68";}
+ if c==94 {return "M0,1 L.40,0 L.80,1 L0,1";}
+ if c==40 {return "A.42,.5,.42,.66,125,235";}
+ if c==41 {return "A-.22,.5,.42,.66,-55,55";}
+ return "";
+}
+# Tessellate one glyph into line segments. Result: [segments, min x, max x].
+fn glyph_build(c) {
+ let src=glyph_src(c);let out=list();let n=len(src);let i=0;let px=0;let py=0;
+ let lo=0;let hi=0;let rad=0.017453292519943295;
+ while i<n {
+  let cmd=src[i];i=i+1;let nums=list();let start=i;let done=0;
+  while done==0 {
+   let ch=32;if i<n {ch=src[i];}
+   if ch==44 || ch==32 {push(nums,parse_number(slice(src,start,i)));start=i+1;if ch==32 {done=1;}}
+   i=i+1;
+  }
+  if cmd==77 {px=nums[0];py=nums[1];}
+  if cmd==76 {push(out,px);push(out,py);px=nums[0];py=nums[1];push(out,px);push(out,py);}
+  if cmd==65 {
+   let cx=nums[0];let cy=nums[1];let rx=nums[2];let ry=nums[3];let a0=nums[4]*rad;let a1=nums[5]*rad;
+   let steps=max(2,floor(abs(nums[5]-nums[4])/7.5+0.5));let k=0;
+   px=cx+rx*cos(a0);py=cy+ry*sin(a0);
+   while k<steps {
+    let a=a0+(a1-a0)*(k+1)/steps;let qx=cx+rx*cos(a);let qy=cy+ry*sin(a);
+    push(out,px);push(out,py);push(out,qx);push(out,qy);px=qx;py=qy;k=k+1;
+   }
+  }
+ }
+ let m=len(out);
+ if m>0 {lo=out[0];hi=out[0];i=0;while i<m {lo=min(lo,out[i]);hi=max(hi,out[i]);i=i+2;}}
+ let g=list();push(g,out);push(g,lo);push(g,hi);return g;
+}
+fn font_new() {let f=list();let i=0;while i<128 {push(f,0);i=i+1;}return f;}
+fn font_glyph(font,c) {
+ if is_number(font[c]) {put(font,c,glyph_build(c));}
+ return font[c];
+}
+# Anti-aliased round-capped stroke, combined with max so joins never double up.
+fn stroke(cov,w,h,x0,y0,x1,y1,hw) {
+ let ax=max(0,floor(min(x0,x1)-hw-1));let bx=min(w-1,floor(max(x0,x1)+hw+2));
+ let ay=max(0,floor(min(y0,y1)-hw-1));let by=min(h-1,floor(max(y0,y1)+hw+2));
+ let dx=x1-x0;let dy=y1-y0;let l2=dx*dx+dy*dy;let peak=min(1,2*hw);
+ let y=ay;
+ while y<=by {
+  let x=ax;let qy=y+0.5-y0;
+  while x<=bx {
+   let qx=x+0.5-x0;let t=0;
+   if l2>0 {t=(qx*dx+qy*dy)/l2;if t<0 {t=0;}if t>1 {t=1;}}
+   let ex=qx-t*dx;let ey=qy-t*dy;let a=hw+0.5-sqrt(ex*ex+ey*ey);
+   if a>0 {if a>peak {a=peak;}let p=y*w+x;if a>cov[p] {cov[p]=a;}}
+   x=x+1;
+  }
+  y=y+1;
+ }
+ return 0;
+}
+# Advance width of a string. mono>0 puts every glyph in a cell of that width.
+fn text_width(font,s,cap,track,mono) {
+ let n=len(s);let i=0;let x=0;
+ while i<n {
+  let c=s[i];
+  if mono>0 {x=x+mono*cap;}
+  else {if c==32 {x=x+0.34*cap+track*cap;}else {let g=font_glyph(font,c);x=x+(g[2]+track)*cap;}}
+  i=i+1;
+ }
+ if mono>0 {return x;}
+ return x-track*cap;
+}
+# Draw text with its baseline at y; returns the pen position after the last glyph.
+fn draw_text(cov,w,h,font,s,x,y,cap,track,hw,mono) {
+ let n=len(s);let i=0;
+ while i<n {
+  let c=s[i];
+  if c==32 {if mono>0 {x=x+mono*cap;}else {x=x+0.34*cap+track*cap;}}
+  else {
+   let g=font_glyph(font,c);let seg=g[0];let m=len(seg);let ox=x-g[1]*cap;
+   if mono>0 {ox=x+(mono-(g[2]-g[1]))*cap/2-g[1]*cap;}
+   let k=0;
+   while k<m {stroke(cov,w,h,ox+seg[k]*cap,y-cap+seg[k+1]*cap,ox+seg[k+2]*cap,y-cap+seg[k+3]*cap,hw);k=k+4;}
+   if mono>0 {x=x+mono*cap;}else {x=x+(g[2]-g[1]+track)*cap;}
+  }
+  i=i+1;
+ }
+ return x;
+}
+# Even-odd polygon fill with 4x4 supersampling. pts = [x0,y0,x1,y1,...].
+fn fill_poly(cov,w,h,pts) {
+ let m=len(pts);let ax=pts[0];let bx=pts[0];let ay=pts[1];let by=pts[1];let i=0;
+ while i<m {ax=min(ax,pts[i]);bx=max(bx,pts[i]);ay=min(ay,pts[i+1]);by=max(by,pts[i+1]);i=i+2;}
+ ax=max(0,floor(ax));bx=min(w-1,floor(bx)+1);ay=max(0,floor(ay));by=min(h-1,floor(by)+1);
+ let y=ay;
+ while y<=by {
+  let x=ax;
+  while x<=bx {
+   let hits=0;let sy=0;
+   while sy<4 {
+    let py=y+(sy+0.5)/4;let sx=0;
+    while sx<4 {
+     let px=x+(sx+0.5)/4;let inside=0;let j=0;
+     while j<m {
+      let k=j+2;if k>=m {k=0;}
+      let y0=pts[j+1];let y1=pts[k+1];
+      if (y0>py)!=(y1>py) {if px<pts[j]+(py-y0)*(pts[k]-pts[j])/(y1-y0) {inside=1-inside;}}
+      j=j+2;
+     }
+     hits=hits+inside;sx=sx+1;
+    }
+    sy=sy+1;
+   }
+   if hits>0 {let p=y*w+x;let a=hits/16;if a>cov[p] {cov[p]=a;}}
+   x=x+1;
+  }
+  y=y+1;
+ }
+ return 0;
+}

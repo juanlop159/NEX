@@ -1,0 +1,405 @@
+# IGNITION 004 — the NEX seed compiler, three generations, drawn as light.
+#
+# Input (current directory, written by bootstrap/bootstrap.sh macos <dir>):
+#   nexc1  built by the hosted VM        nexc2  built by nexc1 (native)
+#   nexc3  built by nexc2 (native)       nexc0.args  (path of the entry source)
+# Output: ignition.png (width 1600) or ignition-social.png (width 1280).
+#
+# Each ring is one generation: every byte of that binary, read from disk and
+# splatted as a black-body emitter on a log-polar map. The centre disk is the
+# byte-wise difference of the three files drawn with the same map. Nothing in
+# the image is asserted by hand: if one byte differed, the disk would not be
+# black and the three hash lines would not match.
+use "../../lib/sha256.nex";
+use "font.nex";
+
+fn u32(s,p) {return s[p]+256*s[p+1]+65536*s[p+2]+16777216*s[p+3];}
+fn u64(s,p) {return u32(s,p)+4294967296*u32(s,p+4);}
+fn commas(n) {
+ let s=text(i64(n));let out="";let k=len(s);
+ while k>3 {out=concat(concat(",",slice(s,k-3,k)),out);k=k-3;}
+ return concat(slice(s,0,k),out);
+}
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+
+# CIE 1931 colour matching functions: multi-lobe fit of Wyman, Sloan & Shirley (2013).
+fn lobe(x,mu,s1,s2) {let t=(x-mu)*s1;if x>=mu {t=(x-mu)*s2;}return exp(-0.5*t*t);}
+fn cmf_x(l) {return 1.056*lobe(l,599.8,0.0264,0.0323)+0.362*lobe(l,442.0,0.0624,0.0374)-0.065*lobe(l,501.1,0.0490,0.0382);}
+fn cmf_y(l) {return 0.821*lobe(l,568.8,0.0213,0.0247)+0.286*lobe(l,530.9,0.0613,0.0322);}
+fn cmf_z(l) {return 1.217*lobe(l,437.0,0.0845,0.0278)+0.681*lobe(l,459.0,0.0385,0.0725);}
+# Planck spectrum at T kelvin, integrated 380..780 nm, as linear sRGB at unit luminance.
+fn planck_rgb(t) {
+ let x=0;let y=0;let z=0;let l=380;
+ while l<=780 {
+  let b=exp(-5*log(l/560))/(exp(14387770/(l*t))-1);
+  x=x+b*cmf_x(l);y=y+b*cmf_y(l);z=z+b*cmf_z(l);l=l+5;
+ }
+ x=x/y;z=z/y;let c=array(3);
+ c[0]=max(0,3.2406*x-1.5372-0.4986*z);c[1]=max(0,-0.9689*x+1.8758+0.0415*z);c[2]=max(0,0.0557*x-0.2040+1.0570*z);
+ return c;
+}
+# Byte value -> emitted light. 0 emits nothing; 255 is the hottest.
+fn ember_lut(tlo,tmid,thi,power,gain) {
+ let lut=array(768);let v=1;
+ while v<256 {
+  let u=v/255;let u3=u*u*u;let c=planck_rgb(tlo+(tmid-tlo)*u+(thi-tmid)*u3*u3*u3);let e=gain*exp(power*log(u));
+  lut[v*3]=c[0]*e;lut[v*3+1]=c[1]*e;lut[v*3+2]=c[2]*e;v=v+1;
+ }
+ return lut;
+}
+# Separable Gaussian on an interleaved RGB buffer; light leaving the frame is lost.
+fn blur(src,w,h,sigma) {
+ let r=floor(sigma*3+0.5);let k=array(2*r+1);let sum=0;let i=0;
+ while i<=2*r {k[i]=exp(-0.5*(i-r)*(i-r)/(sigma*sigma));sum=sum+k[i];i=i+1;}
+ i=0;while i<=2*r {k[i]=k[i]/sum;i=i+1;}
+ let tmp=array(w*h*3);let dst=array(w*h*3);let y=0;
+ while y<h {
+  let x=0;
+  while x<w {
+   let a=0;let b=0;let c=0;let lo=max(0,x-r);let hi=min(w-1,x+r);let q=lo;
+   while q<=hi {let f=k[q-x+r];let p=(y*w+q)*3;a=a+f*src[p];b=b+f*src[p+1];c=c+f*src[p+2];q=q+1;}
+   let o=(y*w+x)*3;tmp[o]=a;tmp[o+1]=b;tmp[o+2]=c;x=x+1;
+  }
+  y=y+1;
+ }
+ y=0;
+ while y<h {
+  let x=0;let lo=max(0,y-r);let hi=min(h-1,y+r);
+  while x<w {
+   let a=0;let b=0;let c=0;let q=lo;
+   while q<=hi {let f=k[q-y+r];let p=(q*w+x)*3;a=a+f*tmp[p];b=b+f*tmp[p+1];c=c+f*tmp[p+2];q=q+1;}
+   let o=(y*w+x)*3;dst[o]=a;dst[o+1]=b;dst[o+2]=c;x=x+1;
+  }
+  y=y+1;
+ }
+ return dst;
+}
+# Box-average an RGB buffer by an integer factor.
+fn shrink(src,w,h,f) {
+ let ow=w/f;let oh=h/f;let dst=array(ow*oh*3);let y=0;let inv=1/(f*f);
+ while y<oh {
+  let x=0;
+  while x<ow {
+   let a=0;let b=0;let c=0;let j=0;
+   while j<f {let p=((y*f+j)*w+x*f)*3;let i=0;while i<f {a=a+src[p];b=b+src[p+1];c=c+src[p+2];p=p+3;i=i+1;}j=j+1;}
+   let o=(y*ow+x)*3;dst[o]=a*inv;dst[o+1]=b*inv;dst[o+2]=c*inv;x=x+1;
+  }
+  y=y+1;
+ }
+ return dst;
+}
+# dst += gain * bilinear upsample of src (sw x sh) to (w x h), w = sw*f.
+fn add_up(dst,w,h,src,sw,sh,f,gain) {
+ let y=0;
+ while y<h {
+  let v=(y+0.5)/f-0.5;let iy=floor(v);let fy=v-iy;let y0=max(0,iy);let y1=min(sh-1,iy+1);let x=0;
+  while x<w {
+   let u=(x+0.5)/f-0.5;let ix=floor(u);let fx=u-ix;let x0=max(0,ix);let x1=min(sw-1,ix+1);
+   let a=(y0*sw+x0)*3;let b=(y0*sw+x1)*3;let c=(y1*sw+x0)*3;let d=(y1*sw+x1)*3;
+   let wa=(1-fx)*(1-fy)*gain;let wb=fx*(1-fy)*gain;let wc=(1-fx)*fy*gain;let wd=fx*fy*gain;let o=(y*w+x)*3;
+   dst[o]=dst[o]+wa*src[a]+wb*src[b]+wc*src[c]+wd*src[d];
+   dst[o+1]=dst[o+1]+wa*src[a+1]+wb*src[b+1]+wc*src[c+1]+wd*src[d+1];
+   dst[o+2]=dst[o+2]+wa*src[a+2]+wb*src[b+2]+wc*src[c+2]+wd*src[d+2];
+   x=x+1;
+  }
+  y=y+1;
+ }
+ return 0;
+}
+# Blend the coverage layer onto the display image in one colour, then clear it.
+fn commit(img,cov,w,h,r,g,b,alpha) {
+ let n=w*h;let i=0;
+ while i<n {
+  let a=cov[i];
+  if a>0 {a=a*alpha;let p=i*3;img[p]=img[p]+(r-img[p])*a;img[p+1]=img[p+1]+(g-img[p+1])*a;img[p+2]=img[p+2]+(b-img[p+2])*a;cov[i]=0;}
+  i=i+1;
+ }
+ return 0;
+}
+fn poly(cov,w,h,x,y,k,src) {
+ let pts=list();let n=len(src);let i=0;
+ while i<n {push(pts,x+src[i]*k);push(pts,y+src[i+1]*k);i=i+2;}
+ return fill_poly(cov,w,h,pts);
+}
+fn nums(s) {
+ let out=list();let n=len(s);let i=0;let start=0;
+ while i<=n {let ch=44;if i<n {ch=s[i];}if ch==44 {push(out,parse_number(slice(s,start,i)));start=i+1;}i=i+1;}
+ return out;
+}
+fn count_lines(s) {let n=len(s);let i=0;let c=0;while i<n {if s[i]==10 {c=c+1;}i=i+1;}return c;}
+fn count_fns(s) {
+ let n=len(s);let i=0;let c=0;
+ while i+3<n {if s[i]==102 && s[i+1]==110 && s[i+2]==32 && (i==0 || s[i-1]==10) {c=c+1;}i=i+1;}
+ return c;
+}
+fn line_of(s,k) {
+ let n=len(s);let i=0;let start=0;let row=0;
+ while i<=n {
+  let ch=10;if i<n {ch=s[i];}
+  if ch==10 {if row==k {return slice(s,start,i);}row=row+1;start=i+1;}
+  i=i+1;
+ }
+ return "";
+}
+
+fn main() {
+ let w=arg(0);let draft=arg(1);assert(w>=640 && w<=1600 && floor(w/32)*32==w);
+ let h=w/2;let s=w/1600;let t0=seconds();
+ let g1=read("nexc1");let g2=read("nexc2");let g3=read("nexc3");let n=len(g1);
+
+ # --- Measure the image: Mach-O layout, as in examples/anvil.nex. ---
+ assert(n>=1024 && u32(g1,0)==4277009103 && u32(g1,4)==16777228);
+ let nc=u32(g1,16);let p=32;let i=0;let codeoff=0;let codesize=0;let linkoff=0;let sigoff=0;let sigsize=0;
+ while i<nc {
+  let cmd=u32(g1,p);let size=u32(g1,p+4);
+  if cmd==25 {
+   if slice(g1,p+8,p+14)=="__TEXT" {codeoff=u32(g1,p+120);codesize=u64(g1,p+112);}
+   if slice(g1,p+8,p+18)=="__LINKEDIT" {linkoff=u64(g1,p+40);}
+  }
+  if cmd==29 {sigoff=u32(g1,p+8);sigsize=u32(g1,p+12);}
+  p=p+size;i=i+1;
+ }
+ let pad0=codeoff+codesize;let pad1=linkoff;assert(codesize>0 && codesize%4==0 && pad1>pad0 && sigoff+sigsize==n);
+ let padzero=0;i=pad0;while i<pad1 {if g1[i]==0 {padzero=padzero+1;}i=i+1;}
+ assert(padzero==pad1-pad0);
+
+ # --- Compare the generations byte by byte. ---
+ let n2=len(g2);let n3=len(g3);let nmax=max(n,max(n2,n3));let ndiff=0;let diffs=list();
+ i=0;
+ while i<nmax {
+  let a=-1;let b=-1;let c=-1;if i<n {a=g1[i];}if i<n2 {b=g2[i];}if i<n3 {c=g3[i];}
+  if a!=b || b!=c {ndiff=ndiff+1;if len(diffs)<4096 {push(diffs,i);}}
+  i=i+1;
+ }
+ let h1="d";let h2="d";let h3="d";
+ if draft==0 {h1=sha256(g1);h2=sha256(g2);h3=sha256(g3);}
+ print(cat3("bytes ",text(i64(n)),cat3("  differing ",text(i64(ndiff)),"")));
+ print(h1);print(h2);print(h3);
+
+ # --- Source statistics, read from the entry recorded by the bootstrap. ---
+ let args=read("nexc0.args");let target=line_of(args,1);let entry=line_of(args,3);
+ let seed=read(resolve(entry,"nexc0.nex"));let lines=count_lines(seed);let fns=count_fns(seed);
+ print(cat3(text(i64(lines))," lines, ",cat3(text(i64(fns))," functions, target ",target)));
+
+ # --- Geometry: log-polar map, each generation a scaled copy of the last. ---
+ let tau=6.283185307179586;let rows=56;let cols=floor((n+rows-1)/rows);
+ let cx=452*s;let cy=400*s;let a0=108*s;let rho=1.36;let gap=1.085;let kgen=rho*gap;let lnrho=log(rho);
+ let disk=a0/gap;
+ let th0=-tau/4-tau*((pad0+pad1)/2)/n;
+ let hdr=array(w*h*3);
+ let tlo=950;let tmid=1300;let thi=3200;let lut=ember_lut(tlo,tmid,thi,2.8,1.3);
+ let b=0;
+ while b<3 {
+  let inner=a0*exp(log(kgen)*b);let nr=1;if b>0 {nr=2;}
+  let rt=array(rows*nr);let wt=array(rows*nr);let q=0;
+  while q<rows*nr {
+   let r=inner*exp(lnrho*(q+0.5)/(rows*nr));rt[q]=r;wt[q]=(r*tau/cols)*(r*lnrho/rows)/nr;q=q+1;
+  }
+  let src=g1;if b==1 {src=g2;}if b==2 {src=g3;}
+  let nb=len(src);let col=0;
+  while col<cols {
+   let th=th0+tau*(col+0.5)/cols;let ct=cos(th);let st=sin(th);let j=0;let at=col*rows;
+   while j<rows {
+    if at<nb {
+     let v=src[at];
+     if v>0 {
+      let cr=lut[v*3];let cg=lut[v*3+1];let cb=lut[v*3+2];let u=0;
+      while u<nr {
+       let r=rt[j*nr+u];let wgt=wt[j*nr+u];
+       let fx=cx+r*ct-0.5;let fy=cy+r*st-0.5;let ix=floor(fx);let iy=floor(fy);let ax=fx-ix;let ay=fy-iy;
+       let o=(iy*w+ix)*3;let k=(1-ax)*(1-ay)*wgt;
+       hdr[o]=hdr[o]+cr*k;hdr[o+1]=hdr[o+1]+cg*k;hdr[o+2]=hdr[o+2]+cb*k;
+       k=ax*(1-ay)*wgt;hdr[o+3]=hdr[o+3]+cr*k;hdr[o+4]=hdr[o+4]+cg*k;hdr[o+5]=hdr[o+5]+cb*k;
+       o=o+w*3;k=(1-ax)*ay*wgt;
+       hdr[o]=hdr[o]+cr*k;hdr[o+1]=hdr[o+1]+cg*k;hdr[o+2]=hdr[o+2]+cb*k;
+       k=ax*ay*wgt;hdr[o+3]=hdr[o+3]+cr*k;hdr[o+4]=hdr[o+4]+cg*k;hdr[o+5]=hdr[o+5]+cb*k;
+       u=u+1;
+      }
+     }
+    }
+    at=at+1;j=j+1;
+   }
+   col=col+1;
+  }
+  b=b+1;
+ }
+ # Difference map: same construction one scale step inward. A differing byte is a white point.
+ i=0;
+ while i<len(diffs) {
+  let at=diffs[i];let col=floor(at/rows);let j=at%rows;
+  let th=th0+tau*(col+0.5)/cols;let r=(a0/kgen)*exp(lnrho*(j+0.5)/rows);
+  let px=floor(cx+r*cos(th));let py=floor(cy+r*sin(th));let dy=-2;
+  while dy<=2 {let dx=-2;while dx<=2 {let o=((py+dy)*w+px+dx)*3;let e=8*exp(-0.5*(dx*dx+dy*dy));hdr[o]=hdr[o]+e;hdr[o+1]=hdr[o+1]+e;hdr[o+2]=hdr[o+2]+e;dx=dx+1;}dy=dy+1;}
+  i=i+1;
+ }
+ # Legend: the same emitters, 00..ff, through the same optics.
+ let rx0=floor(918*s);let ry0=floor(687*s);let rw=floor(192*s);let rh=max(3,floor(5*s));let ry=0;
+ while ry<rh {
+  let rx=0;
+  while rx<rw {let v=floor(255*rx/(rw-1));let o=((ry0+ry)*w+rx0+rx)*3;hdr[o]=lut[v*3];hdr[o+1]=lut[v*3+1];hdr[o+2]=lut[v*3+2];rx=rx+1;}
+  ry=ry+1;
+ }
+ print(cat3("splat ",text(seconds()-t0),""));
+
+ # --- Optics: glare as a sum of three Gaussians (tight, mid, wide). ---
+ let w2=w/2;let h2x=h/2;let w4=w/4;let h4=h/4;let w16=w/16;let h16=h/16;
+ let q2=shrink(hdr,w,h,2);let q4=shrink(q2,w2,h2x,2);let q16=shrink(q4,w4,h4,4);
+ let tight=blur(q2,w2,h2x,1.25);let mid=blur(q16,w16,h16,1.5);let wide=blur(q16,w16,h16,6.5);
+ i=0;while i<w16*h16*3 {mid[i]=0.14*mid[i]+0.06*wide[i];i=i+1;}
+ let glow4=array(w4*h4*3);add_up(glow4,w4,h4,mid,w16,h16,4,1);
+ i=0;while i<w2*h2x*3 {tight[i]=0.20*tight[i];i=i+1;}
+ add_up(tight,w2,h2x,glow4,w4,h4,2,1);
+ let glow=array(w*h*3);add_up(glow,w,h,tight,w2,h2x,2,1);
+ print(cat3("glare ",text(seconds()-t0),""));
+
+ # --- Develop: exposure, filmic shoulder, sRGB transfer. Disk stays exactly black. ---
+ let img=array(w*h*3);let y=0;
+ while y<h {
+  let x=0;
+  while x<w {
+   let o=(y*w+x)*3;let dx=x+0.5-cx;let dy=y+0.5-cy;let d2=dx*dx+dy*dy;let keep=1;
+   if d2<(disk+1)*(disk+1) {keep=max(0,min(1,sqrt(d2)-disk+0.5));}
+   let vg=1-0.35*((x/w-0.5)*(x/w-0.5)+(y/h-0.5)*(y/h-0.5));
+   let c=0;
+   while c<3 {
+    let bg=0.0030;if c==1 {bg=0.0036;}if c==2 {bg=0.0050;}
+    let v=hdr[o+c]+keep*(glow[o+c]+bg*vg);
+    let v2=v*v;v=v/exp(log(1+v2*v2*v2)/6);
+    if v<=0.0031308 {v=12.92*v;}else {v=1.055*exp(log(v)/2.4)-0.055;}
+    img[o+c]=255*v;c=c+1;
+   }
+   x=x+1;
+  }
+  y=y+1;
+ }
+ print(cat3("develop ",text(seconds()-t0),""));
+
+ # --- Typography: stroke font and polygon wordmark, all geometry. ---
+ let cov=array(w*h);let font=font_new();
+ let ink_r=238;let ink_g=235;let ink_b=228;
+ let hot_r=255;let hot_g=128;let hot_b=44;
+ let x0=892*s;let xt=x0+2*s;let sc=7.4*s;
+
+ # Wordmark.
+ let cap=96*s;let wy=112*s;
+ poly(cov,w,h,x0,wy,cap,nums("0,1,0,0,.245,0,.735,.63,.735,0,.98,0,.98,1,.735,1,.245,.37,.245,1"));
+ poly(cov,w,h,x0+1.11*cap,wy,cap,nums("0,0,.80,0,.80,.225,.255,.225,.255,.39,.74,.39,.74,.61,.255,.61,.255,.775,.80,.775,.80,1,0,1"));
+ poly(cov,w,h,x0+2.01*cap,wy,cap,nums("0,0,.30,0,.50,.305,.70,0,1,0,.655,.495,1.01,1,.705,1,.50,.69,.295,1,-.01,1,.345,.495"));
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,1);
+ poly(cov,w,h,x0+3.12*cap,wy,cap,nums("0,.80,.20,.80,.20,1,0,1"));
+ commit(img,cov,w,h,hot_r,hot_g,hot_b,1);
+
+ draw_text(cov,w,h,font,"PLATE 004  *  IGNITION",xt,wy-25*s,sc,0.62,0.52*s,0);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.62);
+
+ # Headline.
+ let hl=33*s;let hy1=wy+cap+66*s;
+ # The claim is only printed when the measurement supports it.
+ let head1="THE SEED";let head2="COMPILES ITSELF.";
+ if ndiff>0 {head1="GENERATIONS";head2="DIFFER.";}
+ draw_text(cov,w,h,font,head1,xt,hy1,hl,0.30,1.7*s,0);
+ draw_text(cov,w,h,font,head2,xt,hy1+52*s,hl,0.30,1.7*s,0);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,1);
+
+ # Caption.
+ let cy1=hy1+52*s+50*s;let cc=10.5*s;let ctr=0.24;let chw=0.62*s;
+ draw_text(cov,w,h,font,"THE SEED COMPILER IS WRITTEN IN NEX AND EMITS NATIVE ARM64.",xt,cy1,cc,ctr,chw,0);
+ draw_text(cov,w,h,font,"EACH RING IS ONE GENERATION: EVERY BYTE OF THE BINARY, AS LIGHT.",xt,cy1+24*s,cc,ctr,chw,0);
+ draw_text(cov,w,h,font,"THE BLACK CENTRE IS THEIR DIFFERENCE.",xt,cy1+48*s,cc,ctr,chw,0);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.78);
+
+ # Three hashes, one per generation.
+ let hy=cy1+112*s;let hc=8.6*s;let mono=0.83;
+ draw_text(cov,w,h,font,"1",xt,hy,hc,0.2,0.62*s,0);
+ draw_text(cov,w,h,font,"2",xt,hy+22*s,hc,0.2,0.62*s,0);
+ draw_text(cov,w,h,font,"3",xt,hy+44*s,hc,0.2,0.62*s,0);
+ commit(img,cov,w,h,hot_r,hot_g,hot_b,1);
+ draw_text(cov,w,h,font,h1,x0+26*s,hy,hc,0,0.56*s,mono);
+ draw_text(cov,w,h,font,h2,x0+26*s,hy+22*s,hc,0,0.56*s,mono);
+ draw_text(cov,w,h,font,h3,x0+26*s,hy+44*s,hc,0,0.56*s,mono);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.94);
+ draw_text(cov,w,h,font,"SHA-256, COMPUTED IN NEX",xt,hy-27*s,sc,0.34,0.5*s,0);
+ draw_text(cov,w,h,font,"1 BUILT BY THE HOSTED VM  *  2 BUILT BY 1  *  3 BUILT BY 2",xt,hy+71*s,sc,0.34,0.5*s,0);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.5);
+
+ # Measured facts.
+ let unit=" BYTES";let verb=" DIFFER";if ndiff==1 {unit=" BYTE";verb=" DIFFERS";}
+ let fy2=hy+122*s;let fc=8.2*s;
+ let f1=cat3(commas(n)," BYTES EACH  *  ",cat3(commas(codesize/4)," ARM64 INSTRUCTIONS  *  ",cat3(commas(ndiff),unit,verb)));
+ let f2=cat3("SEED COMPILER: ",commas(lines),cat3(" LINES, ",commas(fns)," FUNCTIONS OF NEX-0, A SUBSET OF NEX"));
+ draw_text(cov,w,h,font,f1,xt,fy2,fc,0.30,0.55*s,0);
+ draw_text(cov,w,h,font,f2,xt,fy2+22*s,fc,0.30,0.55*s,0);
+ draw_text(cov,w,h,font,"ALSO NEW: A NATIVE VM THAT RUNS NEX WITHOUT GO  *  PRECISE MOVING GC",xt,fy2+44*s,fc,0.30,0.55*s,0);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.64);
+
+ # Legend labels.
+ let ly=ry0+rh/2+3.6*s;
+ draw_text(cov,w,h,font,"00",xt,ly,7.4*s,0,0.5*s,mono);
+ draw_text(cov,w,h,font,"ff",rx0+rw+10*s,ly,7.4*s,0,0.5*s,mono);
+ let lg=cat3("BYTE VALUE = BLACK-BODY TEMPERATURE, ",commas(tlo),cat3(" - ",commas(thi)," K"));
+ draw_text(cov,w,h,font,lg,rx0+rw+44*s,ly,sc,0.34,0.5*s,0);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.5);
+
+ # Footer.
+ let fty=752*s;
+ stroke(cov,w,h,64*s,fty-22*s,w-64*s,fty-22*s,0.5*s);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.16);
+ let tgt="TARGET: MACOS ARM64, MACH-O, AD-HOC SIGNED BY NEX";
+ if target!="macos" {tgt="TARGET: UNKNOWN";}
+ draw_text(cov,w,h,font,tgt,64*s,fty,sc,0.34,0.5*s,0);
+ let prov="DRAWN BY A NEX PROGRAM. NO IMAGE ASSETS, NO FONT FILES.";
+ draw_text(cov,w,h,font,prov,w-64*s-text_width(font,prov,sc,0.34,0),fty,sc,0.34,0.5*s,0);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.5);
+
+ # Ring annotations: the leader through the padding wedge, generation numerals inside it.
+ let top=a0*exp(log(kgen)*2)*rho;
+ stroke(cov,w,h,cx,cy-disk-6*s,cx,cy-top-24*s,0.5*s);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.5);
+ let lab=cat3("^ = ",commas(ndiff),unit);let lw=text_width(font,lab,10*s,0.3,0);
+ draw_text(cov,w,h,font,lab,cx-lw/2,cy-top-36*s,10*s,0.3,0.66*s,0);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.95);
+ b=0;
+ while b<3 {
+  let rm=a0*exp(log(kgen)*b)*sqrt(rho);
+  draw_text(cov,w,h,font,text(i64(b+1)),cx+9*s,cy-rm+4.3*s,8.6*s,0,0.62*s,0);
+  b=b+1;
+ }
+ commit(img,cov,w,h,hot_r,hot_g,hot_b,1);
+ # Anatomy of the file, measured from the Mach-O load commands.
+ let ac=7*s;let ahw=0.5*s;let atr=0.34;
+ let pz=cat3(commas(pad1-pad0)," ZEROS","");
+ draw_text(cov,w,h,font,"PADDING",cx-10*s-text_width(font,"PADDING",ac,atr,0),cy-top+18*s,ac,atr,ahw,0);
+ draw_text(cov,w,h,font,pz,cx-10*s-text_width(font,pz,ac,atr,0),cy-top+32*s,ac,atr,ahw,0);
+ let tx=cos(th0);let ty=sin(th0);
+ stroke(cov,w,h,cx+tx*(top+7*s),cy+ty*(top+7*s),cx+tx*(top+24*s),cy+ty*(top+24*s),0.5*s);
+ let bx0=cx+tx*(top+24*s);let by0=cy+ty*(top+24*s)-6*s;
+ draw_text(cov,w,h,font,"BYTE 0",bx0+7*s,by0,ac,atr,ahw,0);
+ let sg=cat3("SIGNATURE ",commas(sigsize),"");
+ draw_text(cov,w,h,font,sg,bx0-7*s-text_width(font,sg,ac,atr,0),by0,ac,atr,ahw,0);
+ let ta=tau*0.335;let ux=cos(ta);let uy=sin(ta);
+ stroke(cov,w,h,cx+ux*(top+7*s),cy+uy*(top+7*s),cx+ux*(top+24*s),cy+uy*(top+24*s),0.5*s);
+ let mc=cat3("ARM64 CODE  ",commas(codesize)," BYTES");
+ draw_text(cov,w,h,font,mc,cx+ux*(top+24*s)-6*s-text_width(font,mc,ac,atr,0),cy+uy*(top+24*s)+9*s,ac,atr,ahw,0);
+ commit(img,cov,w,h,ink_r,ink_g,ink_b,0.5);
+
+ # --- Quantise with a deterministic integer dither (no banding in the dark). ---
+ i=0;y=0;
+ while y<h {
+  let x=0;
+  while x<w {
+   let c=0;
+   while c<3 {
+    let hsh=(x*7919+y*104729+c*1299709+12345)%65521;hsh=(hsh*hsh+hsh*31+7)%65521;hsh=(hsh*hsh+hsh*17+3)%65521;
+    let d1=hsh%256;let d2=floor(hsh/256);
+    let v=img[i];
+    if v>0 {v=floor(v+(d1+d2)/510);}
+    img[i]=v;i=i+1;c=c+1;
+   }
+   x=x+1;
+  }
+  y=y+1;
+ }
+ let name="ignition.png";if w!=1600 {name="ignition-social.png";}
+ png(name,w,h,img);
+ print(cat3("done ",text(seconds()-t0),""));
+}

@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/forge-graphite.svg" alt="NEX FORGE 002 — lámina de dibujo técnico de Fibonacci generada con NEX" width="100%"></p>
+<p align="center"><img src="assets/ignition.png" alt="NEX IGNITION 004 — tres generaciones del compilador semilla de NEX, cada byte dibujado como luz; el centro negro es su diferencia" width="100%"></p>
 
 <h1 align="center">NEX</h1>
 <p align="center"><b>Programa más allá de los límites.</b></p>
@@ -138,7 +138,9 @@ Esta versión experimental no está notarizada por Apple ni firmada para actuali
 
 ## Arte hecho con NEX
 
-La portada de este repositorio, **FORGE 002**, representa las llamadas recursivas de Fibonacci en ocho árboles radiales: 2,296 llamadas y 2,288 conexiones. La lámina de estilo grafito, incluida la textura del papel, el sombreado y la gráfica de profundidad, se genera con un programa NEX. Consulta también [ATLAS 001](assets/atlas.svg), la obra anterior.
+La portada de este repositorio, **IGNITION 004**, dibuja las tres generaciones del compilador semilla que se compila a sí mismo: cada byte de cada binario es un emisor de cuerpo negro en un mapa log-polar, y el centro negro es su diferencia byte a byte (cero). Los números y hashes de la imagen se leen de los binarios al renderizar; la dibuja [un programa NEX](art/ignition/ignition.nex) sin archivos de imagen ni de fuentes, y produce píxeles idénticos en el host Go y en la VM nativa de NEX. Consulta las [notas de la obra](assets/README.md).
+
+La lámina anterior, **FORGE 002** ([imagen](assets/forge-graphite.svg)), representa las llamadas recursivas de Fibonacci en ocho árboles radiales: 2,296 llamadas y 2,288 conexiones. La lámina de estilo grafito, incluida la textura del papel, el sombreado y la gráfica de profundidad, se genera con un programa NEX. Consulta también [ATLAS 001](assets/atlas.svg), la obra anterior.
 
 ```sh
 nex run examples/forge.nex
