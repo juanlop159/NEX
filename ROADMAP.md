@@ -90,3 +90,7 @@ numbers, before porting the parser.
 
 - NEX Lab, isolated execution traces, raw/optimized comparisons and graph-preserving snapshots have passed Linux and Apple Silicon CI. The current terminal adapter still uses the Go host. A saved snapshot is data plus trusted function definitions; restore compiles definitions, not historical cells.
 - 0.0.12 packaging candidate (reconciled with native ABI, lexer and parser) adds the actual executable study and guides to the versioned install and verifies the installed lab under a Go-free PATH. Publication still requires a reviewed art candidate and complete CI on the final combined source. Native bootstrap work continues separately; do not infer general heap or native I/O from this tooling work.
+
+### Cross-domain systems research
+
+See [NEX systems research](docs/SYSTEMS_RESEARCH.md) for a proposed shared model of biological regulation, physical systems, music and adaptive computation. The initial bounded control and conserved-exchange library is a candidate with dual-VM tests. It is not a clinical model or an adaptive runtime. Native self-hosting remains the critical path.
