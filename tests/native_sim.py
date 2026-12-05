@@ -3,13 +3,14 @@ root=pathlib.Path(__file__).resolve().parents[1]; exe=root/"bin/nex-linux-amd64"
 MASK=2**64-1
 S=lambda x:(x+2**63)%2**64-2**63
 # Independent small instruction interpreter, not physical ARM execution.
-def simulate(data):
+def simulate(data, max_stack=None):
  n=struct.unpack_from('<Q',data,80)[0] # LC_SEGMENT_64 filesize
  assert n%4==0
  words=struct.unpack_from('<'+'I'*(n//4),data,312)
  r=[0]*32; r[30]=MASK; mem={}; sp=0x1000000; v=eq=lt=False; pc=0; steps=0
  while pc<len(words):
   steps+=1; assert steps<1000000, "instruction limit"
+  if max_stack is not None: assert 0x1000000-sp<=max_stack, 'stack budget exceeded'
   w=words[pc];pc+=1
   if w==0xa9bf7bfd:
    sp-=16;mem[sp]=r[29];mem[sp+8]=r[30]
@@ -112,8 +113,6 @@ with tempfile.TemporaryDirectory() as d:
  ('fn a(){return i64(42);} fn main(){a();return a();}',42),
  ('fn f(x){return x;} fn main(){return f(f(f(i64(-7))));}',-7)]
  for src,expect in samples:
-  # Use exact string form for negative constants in the restricted backend.
-  src=src.replace('i64(-7)','i64("-7")')
   assert run(src)==expect,src
  for n in range(21):
   src=f'fn fact(n){{if n<=i64(1){{return i64(1);}}return n*fact(n-i64(1));}} fn main(){{return fact(i64({n}));}}'
@@ -123,3 +122,29 @@ with tempfile.TemporaryDirectory() as d:
   (d/'native-input.nex').write_text(src)
   assert subprocess.run([exe,'run',backend],cwd=d,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0,src
  print('PASS 30 call/recursion cases and 5 rejected programs')
+
+# Constant materialization and self-tail recursion are independently checked.
+with tempfile.TemporaryDirectory() as d:
+ d=pathlib.Path(d)
+ def compile_src(src):
+  (d/'native-input.nex').write_text(src)
+  subprocess.run([exe,'run',backend],cwd=d,check=True,stdout=subprocess.DEVNULL)
+  return (d/'native.o').read_bytes()
+ for value in [0,1,65536,2**32,2**48,2**63-1,-1,-65536,-2**63]:
+  data=compile_src(f'fn main(){{return i64("{value}");}}')
+  assert simulate(data)==value
+  n=struct.unpack_from('<Q',data,80)[0]//4
+  words=struct.unpack_from('<'+'I'*n,data,312)
+  loads=sum((w&0xff80001f) in (0xd2800009,0xf2800009) for w in words)
+  expected=max(1,sum(bool((value&MASK)>>(16*i)&65535) for i in range(4)))
+  assert loads==expected,(value,loads,expected)
+ for value in [-1,-7,-65536,-9007199254740991]:
+  assert simulate(compile_src(f'fn main(){{return i64({value});}}'))==value
+ # A single initial call, followed by a self-tail loop in constant stack.
+ src='fn sum(n,a){if n==i64(0){return a;}return sum(n-i64(1),a+n);} fn main(){return sum(i64(5000),i64(0));}'
+ assert simulate(compile_src(src),max_stack=256)==12502500
+ src='fn swap(n,a,b){if n==i64(0){return a;}return swap(n-i64(1),b,a);} fn main(){return swap(i64(5001),i64(17),i64(42));}'
+ assert simulate(compile_src(src),max_stack=256)==42
+ src='fn add(n,a){if n==i64(0){return a;}return add(n-i64(1),a+i64(1));} fn main(){return add(i64(2),i64("9223372036854775806"));}'
+ assert simulate(compile_src(src),max_stack=256)=='trap'
+ print('PASS 16 constant encoding, signed literal and tail-recursion cases')

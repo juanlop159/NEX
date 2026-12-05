@@ -50,3 +50,9 @@ check 'fn fact(n){if n<=i64(1){return i64(1);}return n*fact(n-i64(1));} fn main(
 check 'fn fib(n){if n<=i64(1){return n;}return fib(n-i64(1))+fib(n-i64(2));} fn main(){return fib(i64(12));}' 144
 check 'fn even(n){if n==i64(0){return i64(1);}return odd(n-i64(1));} fn odd(n){if n==i64(0){return i64(0);}return even(n-i64(1));} fn main(){return even(i64(99));}' 0
 echo 'PASS native function calls and recursion'
+
+# Tail recursion must handle depths far exceeding normal recursive stack use.
+check 'fn sum(n,a){if n==i64(0){return a;}return sum(n-i64(1),a+n);} fn main(){return sum(i64(1000000),i64(0))%i64(251);}' 136
+check 'fn swap(n,a,b){if n==i64(0){return a;}return swap(n-i64(1),b,a);} fn main(){return swap(i64(1000001),i64(17),i64(42));}' 42
+check 'fn main(){return -i64(-42);}' 42
+echo 'PASS constant encoding and bounded self-tail recursion on ARM64'

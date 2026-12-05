@@ -50,7 +50,7 @@ jobs:
           cp install.sh test.sh README.md README.es.md LICENSE NOTICE "$stage/nex/"
           mkdir -p "$stage/nex/cmd/nex" "$stage/nex/assets"
           cp cmd/nex/core.json "$stage/nex/cmd/nex/"
-          cp assets/forge.svg "$stage/nex/assets/"
+          cp assets/forge.svg assets/forge-graphite.svg "$stage/nex/assets/"
           COPYFILE_DISABLE=1 tar -C "$stage" -czf "dist/nex-$TARGET.tar.gz" nex
           (cd dist; shasum -a 256 "nex-$TARGET.tar.gz" > "nex-$TARGET.tar.gz.sha256")
           if [ "$TARGET" = linux-amd64 ]; then
