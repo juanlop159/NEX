@@ -69,7 +69,7 @@ fn darwin_image(code) {
  require_size(signature,siglen);return binary_bytes(concat(s,signature));
 }
 fn main() {
- let fs=compile_nex_raw("native-input.nex");let code=native_program(fs);
+ let fs=abi_compile("native-input.nex");let code=native_program(fs);
  # Construct both images before touching the output paths.
  let elf=elf_image(code);let mac=darwin_image(code);
  write_text("native-linux",elf);write_text("native-macos",mac);

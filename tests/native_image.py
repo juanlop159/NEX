@@ -78,3 +78,9 @@ with tempfile.TemporaryDirectory() as tmp:
             p=d/"native-linux";p.chmod(0o755)
             assert subprocess.run(["qemu-aarch64",p]).returncode==expected
 print("PASS seven deterministic direct executable cases, independent page hashes and exact object payload equivalence")
+
+# Exercise typed programs on the same platform runner.
+from native_bootstrap import run as test_bootstrap
+test_bootstrap()
+from native_lexer import run as test_lexer
+test_lexer()

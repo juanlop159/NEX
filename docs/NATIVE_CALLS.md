@@ -1,3 +1,5 @@
+See [native signatures and borrowing](NATIVE_ABI.md) for the extended ABI.
+
 # Native functions and recursion — FORGE candidate
 
 The native compiler now accepts multiple functions with zero to eight i64
