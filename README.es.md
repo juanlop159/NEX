@@ -8,7 +8,11 @@
 
 NEX es un lenguaje de programación experimental de propósito general para desarrollar software, resolver problemas matemáticos y crear experiencias digitales.
 
-La idea es sencilla: escribe qué quieres calcular y permite que el lenguaje encuentre formas más eficientes de hacerlo cuando pueda conservar el resultado.
+**Propósito:** reducir el trabajo necesario para convertir una idea matemática o computacional en software, especialmente cuando números, gráficos, simulación y sonido deben trabajar juntos. NEX explora un mismo lenguaje y ecosistema de bibliotecas con semántica numérica explícita, cálculo reproducible y optimizaciones protegidas por condiciones de validez.
+
+Por ejemplo, un instrumento modelado físicamente puede combinar parámetros de materiales, movimiento y síntesis de sonido en un programa NEX. Hoy son prototipos de investigación, no sustitutos de los motores gráficos o científicos maduros. La meta de diseño es una base temporal compartida y cómputo tipado interoperable entre dominios. La autocompilación es una decisión de ingeniería, no un motivo suficiente para cambiar de lenguaje.
+
+NEX no afirma ser el único lenguaje con estas ideas ni superar a Python, Julia, Rust o C++. Su valor debe demostrarse con programas funcionales, mediciones y limitaciones transparentes.
 
 Fundado por Juan Luis López en 2026. Es de código abierto y continúa en desarrollo.
 
@@ -16,6 +20,7 @@ Fundado por Juan Luis López en 2026. Es de código abierto y continúa en desar
 
 Guarda este código en `hola.nex`:
 
+<!-- nex-example stdout=¡Hola, NEX! -->
 ```nex
 fn main() {
     print("¡Hola, NEX!");
@@ -27,6 +32,62 @@ Ejecuta:
 ```sh
 nex run hola.nex
 ```
+
+## Tres ejemplos de sintaxis
+
+### Aritmética entera exacta
+
+`i64` hace explícita la precisión entera. La cadena de texto conserva los enteros que están fuera del rango exacto de binary64.
+
+<!-- nex-example stdout=9007199254740994 -->
+```nex
+fn main() {
+    let n = i64("9007199254740993");
+    print(n + i64(1));
+}
+```
+
+Resultado: `9007199254740994`.
+
+### Funciones y control de flujo
+
+<!-- nex-example stdout=3628800 -->
+```nex
+fn factorial(n) {
+    let result = i64(1);
+    while n > i64(1) {
+        result = result * n;
+        n = n - i64(1);
+    }
+    return result;
+}
+
+fn main() {
+    print(factorial(i64(10)));
+}
+```
+
+Resultado: `3628800`. Estos ejemplos se ejecutan en el runtime actual de NEX.
+
+### Una imagen matemática
+
+Guarda este ejemplo en un directorio junto a `lib/` del repositorio (por ejemplo, `examples/fractal.nex`).
+
+<!-- nex-example png=fractal.png:64:48 -->
+```nex
+use "../lib/graphics.nex";
+
+fn main() {
+    let img = mandelbrot(64, 48, 40, -0.65, 0, 3.1);
+    png("fractal.png", 64, 48, img);
+}
+```
+
+Resultado: una imagen PNG de 64 × 48 del conjunto de Mandelbrot. El cálculo se realiza en la biblioteca NEX; la codificación PNG utiliza actualmente una primitiva del anfitrión.
+
+Más proyectos ejecutables: [movimiento orbital](examples/physics.nex), [modelos físicos de instrumentos](examples/instruments.nex), [red neuronal pequeña](examples/intelligence.nex), [paisaje procedural](examples/aurora.nex).
+
+Los ejemplos anteriores se ejecutan automáticamente en CI. Consulta las [pruebas de documentación](tests/readme_examples.py).
 
 ## NEX Lab
 
@@ -114,6 +175,6 @@ Documentación técnica disponible en inglés:
 
 ## Contribuye
 
-Prueba NEX, reporta errores con ejemplos reproducibles o propón mejoras. Las nuevas capacidades deben incluir pruebas y documentación clara.
+Prueba NEX, reporta errores con ejemplos reproducibles o propón mejoras. Consulta la [guía de contribución](CONTRIBUTING.md) y la [arquitectura y lista de revisión](docs/COMPILER_REVIEW.md). El desarrollo cuenta con asistencia de IA; superar CI y una revisión asistida no equivale a una aprobación humana independiente. Las revisiones externas son bienvenidas.
 
 NEX utiliza la licencia [Apache 2.0](LICENSE). Consulta [NOTICE](NOTICE).
