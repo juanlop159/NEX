@@ -105,3 +105,6 @@ test_structured_control()
 
 from native_large_unit import run as test_large_unit
 test_large_unit()
+
+from native_function_directory import run as test_function_directory
+test_function_directory()
