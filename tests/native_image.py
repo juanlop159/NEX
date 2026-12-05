@@ -93,3 +93,6 @@ test_expr_emit()
 
 from native_expr_elf import run as test_expr_elf
 test_expr_elf()
+
+from native_linux_io import run as test_linux_io
+test_linux_io()
