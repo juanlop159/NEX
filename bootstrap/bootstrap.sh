@@ -26,7 +26,7 @@ if [ -z "${NEX:-}" ]; then
   esac
 fi
 RUN=${NEX_EXEC:-}
-SRC="$ROOT/bootstrap/nexc0.nex $ROOT/bootstrap/rt_native.nex $ROOT/bootstrap/main.nex"
+SRC="$ROOT/bootstrap/main.nex"
 mkdir -p "$OUT"
 cd "$OUT"
 rm -f nexc1 nexc2 nexc3

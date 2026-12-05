@@ -29,7 +29,7 @@ ARM = platform.machine() in ("arm64", "aarch64")
 HOST_TARGET = "macos" if MAC else "linux"
 NEX = os.environ.get("NEX") or str(ROOT / "bin" / ("nex-darwin-arm64" if MAC else ("nex-linux-arm64" if ARM else "nex-linux-amd64")))
 EXEC = os.environ.get("NEX_EXEC", "" if ARM else "qemu-aarch64").split()
-SOURCES = [BOOT / "nexc0.nex", BOOT / "rt_native.nex", BOOT / "main.nex"]
+SOURCES = [BOOT / "main.nex"]
 MEM = 16000000
 TRAP = (-signal.SIGTRAP, 128 + signal.SIGTRAP)
 
@@ -285,7 +285,9 @@ DIAGNOSTICS = [
     ("fn main() { return 9223372036854775808; }", "out of i64 range", 1),
     ("fn helper() { return 0; }", "missing 'fn main()'", None),
     ("fn main() {\n  return 1\n}", "expected ';'", 3),
-    ('use "lib.nex";\nfn main() { return 0; }', "'use' is not supported", 1),
+    ('use "lib.nex";\nfn main() { return 0; }', "cannot read input file", 1),
+    ('use "/etc/passwd";\nfn main() { return 0; }', "non-empty relative path", 1),
+    ('use main;\nfn main() { return 0; }', "quoted path", 1),
     ("fn ld8(a) { return a; }\nfn main() { return 0; }", "reserved name", 1),
     ("fn main() { let while = 1; return 0; }", "reserved name", 1),
     ("fn f(a, b, c, d, e, f, g, h, i) { return 0; }\nfn main() { return 0; }", "more than eight", 1),
@@ -315,13 +317,28 @@ def check_diagnostics(nexc, work):
     second.write_text("fn helper() {\n  let a = 1;\n  return b;\n}\n")
     r = compile_program(nexc, HOST_TARGET, work / "pair", [first, second])
     assert r.returncode == 1 and f"{second}:3: unknown variable" in r.stderr.decode(), r.stderr
+    # Modules: diamond and cycle load each file once; '..' resolves against
+    # the including file; a fault inside a module names that module.
+    lib = work / "mods" / "lib"
+    lib.mkdir(parents=True)
+    (work / "mods" / "app.nex").write_text('use "lib/a.nex";\nuse "lib/b.nex";\nfn main() { return a() + b(); }\n')
+    (lib / "a.nex").write_text('use "d.nex";\nuse "../app.nex";\nfn a() { return d() * 10; }\n')
+    (lib / "b.nex").write_text('use "./d.nex";\nfn b() { return d() + 1; }\n')
+    (lib / "d.nex").write_text('use "../lib/../lib/d.nex";\nfn d() { return 4; }\n')
+    exe = work / "mods-app"
+    r = compile_program(nexc, HOST_TARGET, exe, [work / "mods" / "app.nex"])
+    assert r.returncode == 0, r.stderr
+    assert run_native(exe).returncode == 45
+    (lib / "d.nex").write_text('fn d() {\n  return nope;\n}\n')
+    r = compile_program(nexc, HOST_TARGET, exe, [work / "mods" / "app.nex"])
+    assert r.returncode == 1 and b"/mods/lib/d.nex:2: unknown variable" in r.stderr, r.stderr
     r = compile_program(nexc, HOST_TARGET, work / "missing", [work / "does-not-exist.nex"])
     assert r.returncode == 1 and b"cannot read input file" in r.stderr
     r = run_native(nexc)
     assert r.returncode == 2 and b"usage" in r.stderr
     r = run_native(nexc, "windows", work / "x", first)
     assert r.returncode == 2 and b"usage" in r.stderr
-    print(f"PASS {len(DIAGNOSTICS) + 4} diagnostics with file, line and no partial output")
+    print(f"PASS {len(DIAGNOSTICS) + 4} diagnostics with file, line and no partial output; modules load once")
 
 
 def main():

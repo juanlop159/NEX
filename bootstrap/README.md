@@ -8,6 +8,8 @@ exists.
 
 ```sh
 sh bootstrap/bootstrap.sh macos /tmp/nex-boot     # or: linux
+# afterwards, with no hosted runtime:
+/tmp/nex-boot/nexc3 macos hello bootstrap/main.nex   # nexc0 <target> <out> <entry.nex>...
 ```
 
 | Stage | Runs on | Produces |
@@ -36,8 +38,9 @@ Measured locally on Apple M4 (macOS) and on Linux ARM64 (Docker), then in CI:
   structure parsed independently and every Mach-O page hash recomputed with
   `hashlib`; 27 VM/native-identical conformance lines plus 9 full-width
   64-bit checks; 400 random expressions against a Python i64 oracle;
-  29 faults that must trap and 9 boundary cases that must not; 22
-  diagnostics with file, line, status and no partial output.
+  29 faults that must trap and 9 boundary cases that must not; 24
+  diagnostics with file, line, status and no partial output; module
+  diamonds, cycles and `..` paths.
 
 Exact hashes depend on the source revision; CI recomputes them every run.
 
@@ -46,7 +49,10 @@ Exact hashes depend on the source revision; CI recomputes them every run.
 NEX-0 is a strict subset of NEX syntax, chosen so the same source runs on the
 hosted VM and natively.
 
-- Top level: `fn name(a, b) { ... }` only, at most eight parameters.
+- Top level: `fn name(a, b) { ... }` (at most eight parameters) and
+  `use "relative/path.nex";`. Paths resolve against the including file,
+  are normalised and load once, so diamonds and cycles are harmless;
+  absolute paths are rejected, as on the VM.
 - Statements: `let x = e;`, `x = e;`, `f(...);`, `return e;`,
   `if e { } else { }`, `while e { }`. Variables are function-scoped and
   cannot be redeclared, as on the VM.
@@ -92,7 +98,7 @@ entry stub (`LC_MAIN` on macOS, `_start` on Linux). macOS system calls use
 ## Limits — what this is not
 
 - NEX-0 is not the NEX language. There are no floating-point numbers, lists,
-  strings as values, structs, modules, closures or garbage collection. The
+  strings as values, structs, closures or garbage collection. The
   full NEX compiler (`core/compiler.nex`) still runs on the Go-hosted VM;
   compiling it natively is the next gate.
 - The arena is a fixed static segment, not an OS-backed heap. Exhaustion is
