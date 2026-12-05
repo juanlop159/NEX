@@ -64,3 +64,11 @@ The separate `examples/native_unit_cli.nex` uses these regions for up to
 1024 source bytes, 1024 IR bytes and 1792 code bytes (1980-byte ELF).
 The small CLI and expression API retain their original limits. Errors
 remain bounded; too-large programs must be rejected rather than truncated.
+
+## List allocation interval analysis
+
+The hosted native backend uses prefix counts of reachable list-allocation
+sites to reject backward edges that actually span such a site. A loop
+between two allocations is accepted. This preserves the conservative
+no-reallocation rule; it does not introduce dynamically allocated lists
+or prove that every accepted loop is safe for other resource types.

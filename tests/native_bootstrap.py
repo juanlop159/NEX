@@ -46,6 +46,8 @@ def cases():
     yield 'fn main(){let a=byte_buffer_large(i64(2040));return a[i64(2040)];}',"trap"
     yield 'fn f(n:i64){let a=byte_buffer_large(i64(2040));if n==i64(0){return a[i64(2039)];}a[i64(2039)]=i64(42);return f(n-i64(1));}fn main(){return f(i64(1000));}',0
     yield 'fn f(a:bytes){a[i64(1023)]=i64(42);return a[i64(1023)];}fn main(){let a=byte_buffer_large(i64(1024));return f(a);}',42
+    # A loop in the gap between allocation sites does not reallocate either list.
+    yield 'fn main(){let a=list();push(a,i64(19));let n=i64(0);while n<i64(5){n=n+i64(1);}let b=list();push(b,i64(23));return a[i64(0)]+b[i64(0)];}',42
     # Historical programs may declare a function named byte_buffer.
     yield 'fn byte_buffer(x){return x;} fn main(){return byte_buffer(i64(37));}', 37
 
