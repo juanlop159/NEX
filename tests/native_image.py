@@ -96,3 +96,6 @@ test_expr_elf()
 
 from native_linux_io import run as test_linux_io
 test_linux_io()
+
+from native_program_parser import run as test_program_parser
+test_program_parser()

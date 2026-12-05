@@ -7,7 +7,7 @@ use "native_lexer.nex";
 
 # State: lexer cursor, line, start, kind, output cursor, nesting, literal.
 fn np_scan(src:bytes,p:list):i64 {
- let k=lex_next(src,p);p[i64(3)]=k;
+ let k=lex_next_limit(src,p,p[i64(7)]);p[i64(3)]=k;
  if k<i64(0) {return i64(-1);}return i64(0);
 }
 fn np_is(src:bytes,p:list,c:i64):bool {
@@ -16,6 +16,25 @@ fn np_is(src:bytes,p:list,c:i64):bool {
 fn np_name(src:bytes,p:list):bool {
  let a=p[i64(2)];
  return p[i64(3)]==i64(1) && p[i64(0)]-a==i64(3) && src[a]==i64(105) && src[a+i64(1)]==i64(54) && src[a+i64(2)]==i64(52);
+}
+# Exact token spelling, independent of adjacent bytes and buffer capacity.
+fn np_keyword(src:bytes,p:list,name:string):bool {
+ if p[i64(3)]!=i64(1) {return 0;}
+ let a=p[i64(2)];let n=p[i64(0)]-a;
+ if n!=i64(len(name)) {return 0;}
+ let i=i64(0);while i<n {if src[a+i]!=i64(name[i]) {return 0;}i=i+i64(1);}
+ return 1;
+}
+fn np_find(src:bytes,p:list,a:i64,b:i64):i64 {
+ let j=i64(0);while j<p[i64(8)] {
+  let start=p[i64(9)+j*i64(2)];let end=p[i64(10)+j*i64(2)];
+  if b-a==end-start {
+   let k=i64(0);while k<b-a && src[a+k]==src[start+k] {k=k+i64(1);}
+   if k==b-a {return j;}
+  }
+  j=j+i64(1);
+ }
+ return i64(-1);
 }
 fn np_emit(out:bytes,p:list,op:i64):i64 {
  let o=p[i64(4)];if o>=i64(len(out)) {return i64(-4);}
@@ -70,10 +89,20 @@ fn np_literal(src:bytes,p:list):i64 {
  if !np_is(src,p,i64(41)) {return i64(-2);}
  return np_scan(src,p);
 }
+fn np_slot(out:bytes,p:list,op:i64,slot:i64):i64 {
+ if i64(len(out))-p[i64(4)]<i64(2) {return i64(-4);}
+ np_emit(out,p,op);return np_emit(out,p,slot);
+}
 fn np_primary(src:bytes,p:list,out:bytes):i64 {
  if np_name(src,p) {
   let e=np_literal(src,p);if e!=i64(0) {return e;}
   return np_emit_literal(out,p,p[i64(6)]);
+ }
+ if p[i64(3)]==i64(1) {
+  let slot=np_find(src,p,p[i64(2)],p[i64(0)]);
+  if slot<i64(0) {return i64(-2);}
+  let e=np_scan(src,p);if e!=i64(0) {return e;}
+  return np_slot(out,p,i64(2),slot);
  }
  if np_is(src,p,i64(40)) {
   if p[i64(5)]>=i64(32) {return i64(-5);}
@@ -116,11 +145,68 @@ fn np_sum(src:bytes,p:list,out:bytes):i64 {
  }
  return i64(0);
 }
+fn np_init(p:list,n:i64):i64 {
+ let i=i64(0);while i<i64(25) {push(p,i64(0));i=i+i64(1);}
+ p[i64(1)]=i64(1);p[i64(7)]=n;return i64(0);
+}
 fn native_parse_expr(src:bytes,out:bytes):i64 {
- let p=list();push(p,i64(0));push(p,i64(1));push(p,i64(0));push(p,i64(0));
- push(p,i64(0));push(p,i64(0));push(p,i64(0));
+ let p=list();np_init(p,i64(len(src)));
  let e=np_scan(src,p);if e!=i64(0) {return e;}
  e=np_sum(src,p,out);if e!=i64(0) {return e;}
+ if p[i64(3)]!=i64(4) {return i64(-2);}
+ return p[i64(4)];
+}
+
+# One function, eight local i64 bindings, straight-line statements.
+# New bindings become visible only after their initializer is parsed.
+fn np_expect(src:bytes,p:list,c:i64):i64 {
+ if !np_is(src,p,c) {return i64(-2);}return np_scan(src,p);
+}
+fn np_expect_name(src:bytes,p:list,name:string):i64 {
+ if !np_keyword(src,p,name) {return i64(-2);}return np_scan(src,p);
+}
+fn np_stmt(src:bytes,p:list,out:bytes):i64 {
+ let declare=np_keyword(src,p,"let");let e=i64(0);
+ if declare {e=np_scan(src,p);if e!=i64(0) {return e;}}
+ if p[i64(3)]!=i64(1) {return i64(-2);}
+ if np_keyword(src,p,"let") || np_keyword(src,p,"return") || np_keyword(src,p,"fn") || np_keyword(src,p,"main") || np_keyword(src,p,"i64") {return i64(-2);}
+ let a=p[i64(2)];let b=p[i64(0)];let slot=np_find(src,p,a,b);
+ if declare {
+  if slot>=i64(0) {return i64(-2);}
+  slot=p[i64(8)];if slot>=i64(8) {return i64(-5);}
+ }else {if slot<i64(0) {return i64(-2);}}
+ e=np_scan(src,p);if e!=i64(0) {return e;}
+ e=np_expect(src,p,i64(61));if e!=i64(0) {return e;}
+ e=np_sum(src,p,out);if e!=i64(0) {return e;}
+ e=np_expect(src,p,i64(59));if e!=i64(0) {return e;}
+ if declare {
+  p[i64(9)+slot*i64(2)]=a;p[i64(10)+slot*i64(2)]=b;
+  p[i64(8)]=slot+i64(1);
+ }
+ return np_slot(out,p,i64(3),slot);
+}
+fn native_parse_unit(src:bytes,n:i64,out:bytes):i64 {
+ if n<i64(0) || n>i64(len(src)) {return i64(-2);}
+ let p=list();np_init(p,n);
+ let e=np_scan(src,p);if e!=i64(0) {return e;}
+ if np_keyword(src,p,"fn") {
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_expect_name(src,p,"main");if e!=i64(0) {return e;}
+  e=np_expect(src,p,i64(40));if e!=i64(0) {return e;}
+  e=np_expect(src,p,i64(41));if e!=i64(0) {return e;}
+  if np_is(src,p,i64(58)) {
+   e=np_scan(src,p);if e!=i64(0) {return e;}
+   e=np_expect_name(src,p,"i64");if e!=i64(0) {return e;}
+  }
+  e=np_expect(src,p,i64(123));if e!=i64(0) {return e;}
+  while !np_keyword(src,p,"return") {
+   e=np_stmt(src,p,out);if e!=i64(0) {return e;}
+  }
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_sum(src,p,out);if e!=i64(0) {return e;}
+  e=np_expect(src,p,i64(59));if e!=i64(0) {return e;}
+  e=np_expect(src,p,i64(125));if e!=i64(0) {return e;}
+ }else {e=np_sum(src,p,out);if e!=i64(0) {return e;}}
  if p[i64(3)]!=i64(4) {return i64(-2);}
  return p[i64(4)];
 }

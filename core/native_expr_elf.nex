@@ -39,3 +39,8 @@ fn native_compile_elf(src:bytes,out:bytes):i64 {
  let ir=byte_buffer(i64(256));let n=native_parse_expr(src,ir);
  if n<i64(0) {return n;}return ne_compile_ir(ir,n,out);
 }
+
+fn native_compile_unit(src:bytes,n:i64,out:bytes):i64 {
+ let ir=byte_buffer(i64(256));let size=native_parse_unit(src,n,ir);
+ if size<i64(0) {return size;}return ne_compile_ir(ir,size,out);
+}
