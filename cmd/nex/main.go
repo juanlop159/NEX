@@ -589,6 +589,7 @@ type VM struct {
 	budget int64
 	limited bool
 	labPure bool
+	trace *labTrace
 	out io.Writer
 }
 
@@ -829,6 +830,7 @@ func (v *VM) builtin(s string, a []Val) Val {
 	return number(n)
 }
 func (v *VM) run(name string, args []Val) Val {
+	if v.trace != nil { v.trace.call(name, v.depth, args) }
 	if _, ok := arities[name]; ok {
 		return v.builtin(name, args)
 	}
@@ -855,6 +857,7 @@ func (v *VM) run(name string, args []Val) Val {
 			v.budget--
 		}
 		i := f.Code[pc]
+		if v.trace != nil { v.trace.step(name, pc, i.Op, len(s)) }
 		switch i.Op {
 		case Num:
 			s = append(s, number(i.N))

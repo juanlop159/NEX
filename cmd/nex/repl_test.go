@@ -84,3 +84,34 @@ func TestLabChallenges(t *testing.T) {
 	if _,e:=os.Stat(path);!os.IsNotExist(e){t.Fatal("challenge performed external write")}
 	if !strings.Contains(out.String(),"0/3 checks passed"){t.Fatal(out.String())}
 }
+
+func TestLabTraceCountsAndIsolation(t *testing.T) {
+	s,out:=labTest(t)
+	labCell(t,s,"fn twice(x) { return x+x; }")
+	v,trace:=s.traced("twice(i64(21))",true)
+	if v.K!=4||v.I!=42 {t.Fatal(replValue(v))}
+	if trace.calls!=3||trace.maxDepth!=2 {t.Fatalf("calls/depth: %d/%d",trace.calls,trace.maxDepth)}
+	// Twice consists of two GETs, ADD and RET along the executed path.
+	if f:=trace.functions["twice"];f.calls!=1||f.instructions!=4 {t.Fatalf("twice trace: %+v",f)}
+	var sum int64
+	for _,n:=range trace.opcodes {sum+=n}
+	if sum!=trace.total {t.Fatal("opcode sum mismatch")}
+	if _,e:=s.command(":compare twice(i64(21))");e!=nil {t.Fatal(e)}
+	if !strings.Contains(out.String(),"scalar result: exact match"){t.Fatal(out.String())}
+	labCell(t,s,"let a=list(); push(a,i64(42));")
+	if _,e:=s.command(":trace pop(a)");e!=nil {t.Fatal(e)}
+	if len(*s.state.vals[0].L)!=1 {t.Fatal("trace mutated session")}
+	path:=filepath.Join(t.TempDir(),"blocked.txt")
+	if _,e:=s.command(":trace write_text("+strconvQuote(path)+",\"bad\")");e==nil {t.Fatal("trace allowed write")}
+	if _,e:=os.Stat(path);!os.IsNotExist(e){t.Fatal("trace wrote file")}
+	if _,e:=s.command(":trace");e==nil {t.Fatal("empty trace accepted")}
+}
+func TestLabScalarComparison(t *testing.T) {
+	for _,pair:=range [][2]Val{
+		{number(0),number(0)},
+		{intVal(9007199254740993),intVal(9007199254740993)},
+		{stringval("NEX"),stringval("NEX")},
+	} {if same,ok:=labScalarEqual(pair[0],pair[1]);!same||!ok {t.Fatal(pair)}}
+	if same,ok:=labScalarEqual(intVal(1),number(1));same||!ok {t.Fatal("type mismatch ignored")}
+	if _,ok:=labScalarEqual(listval(),listval());ok {t.Fatal("unsupported graph comparison claimed")}
+}

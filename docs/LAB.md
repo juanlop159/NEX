@@ -54,3 +54,7 @@ use independent cloned state and restrict available builtins to computational
 operations (no file I/O, printing, or host primitive dispatch). This is not
 an OS sandbox. A passing exercise is evidence for those cases, not a proof
 for all inputs. Challenge selection is not part of undo; reset clears it.
+
+## Execution evidence
+
+`:trace EXPR` executes the expression on a cloned session using only computational builtins. It counts actual VM bytecode dispatches, calls (including builtins), peak user-function depth, and the peak operand depth observed before an instruction. `:compare EXPR` runs the raw and optimized versions separately from identical cloned state. It checks exact scalar results (including floating-point bit patterns), reports dispatch-count differences and prints the optimized execution trace. Collection equality is explicitly not claimed. Neither command commits mutations to session memory or permits external I/O. Counts exclude compilation, state cloning, and work inside builtins; they are not elapsed-time benchmarks or ARM64 instruction counts. Raw compilation still folds constants.

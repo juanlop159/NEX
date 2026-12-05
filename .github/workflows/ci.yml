@@ -31,9 +31,11 @@ jobs:
       - name: Interactive lab CLI smoke test
         shell: bash
         run: |
-          printf 'let n = i64(7)\nn = n * i64(6)\nn\n:inspect n\n:quit\n' | "bin/nex-${{ matrix.target }}" repl > lab.out
+          printf 'let n = i64(7)\nn = n * i64(6)\nn\n:inspect n\n:trace n\n:compare n\n:quit\n' | "bin/nex-${{ matrix.target }}" repl > lab.out
           grep -F '42  : i64' lab.out
           grep -F 'bytecode | raw' lab.out
+          grep -F 'VM dispatches:' lab.out
+          grep -F 'scalar result: exact match' lab.out
       - name: Independent ARM64 instruction simulation
         if: matrix.target == 'linux-amd64'
         run: python3 tests/native_sim.py
