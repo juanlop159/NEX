@@ -7,7 +7,7 @@
 # fields in declaration order. The specification is docs/TYPES.md.
 #
 # Parser state p:  0 tokens  1 cursor  2 code  3 scope  4 slot count
-#                  5 program [structs, functions]
+#                  5 program [structs, functions, untyped]
 #                  6 function [return type, pure, type parameters, file]
 #                  7 whether the last expression built a new value
 # Token:           [kind, text, line]   kind 0 symbol 1 name 2 number 3 string 4 end
@@ -16,6 +16,10 @@
 # Function entry:  [name, type parameters, parameter types, return type, pure,
 #                   tokens, cursor, file, parameter names, name token, body cursor]
 # Type:            a canonical string: any num i64 str array list[T] Name Name[T,U]
+#
+# A tool that embeds this parser for another dialect (core/native_abi.nex)
+# creates it with parser_untyped: every expression is then any, and calls are
+# left for the tool to resolve.
 
 fn pair(a,b) { let l=list(); push(l,a); push(l,b); return l; }
 fn triple(a,b,c) { let l=pair(a,b); push(l,c); return l; }
@@ -51,6 +55,7 @@ fn parser_new(tokens,program,file) {
  let p=quad(tokens,0,list(),list()); push(p,0); push(p,program);
  push(p,quad("any",0,list(),file)); push(p,0); return p;
 }
+fn parser_untyped(tokens,file) { return parser_new(tokens,triple(list(),list(),1),file); }
 fn base_name(path) { let i=len(path); while i>0 && path[i-1]!=47 { i=i-1; } return slice(path,i,len(path)); }
 fn fail_at(p,t,message) { error(join5(p[6][3],":",text(t[2]),": ",message)); return 0; }
 fn current(p) { return p[0][p[1]]; }
@@ -157,6 +162,11 @@ fn declare_var(p,t,s,ty,owned) {
  let names=p[3]; let j=len(names)-1;
  while j>=0 { if names[j][0]==s { fail_at(p,t,concat("duplicate variable ",s)); } j=j-1; }
  let index=p[4]; p[4]=index+1; push(names,quad(s,index,ty,owned)); return index;
+}
+# Untyped declaration or lookup by name, for tools that embed the parser.
+fn slot(p,s,declare) {
+ if declare { return declare_var(p,current(p),s,"any",0); }
+ return var_nex(p,triple(1,s,current(p)[2]))[1];
 }
 fn var_nex(p,t) {
  let names=p[3]; let j=len(names)-1;
@@ -297,6 +307,7 @@ fn call_nex(p,t) {
  }
  want(p,")"); let argc=len(ts);
  emit(p,19,argc,0,s);
+ if program[2] { p[7]=0; return "any"; }
  let pure=p[6][1]; let a=arity(s);
  if a>=0 {
   if a!=argc { fail_at(p,t,concat("wrong arity: ",s)); }
@@ -398,6 +409,7 @@ fn expr_nex(p,minimum) {
   next=current(p); pr=precedence(next[1]); if next[0]!=0 { pr=0; }
  }
  p[7]=fresh;
+ if p[5][2] { return "any"; }
  return ty;
 }
 
@@ -569,7 +581,7 @@ fn compile_fn(program,g,declares_return) {
  return quad(g[0],len(g[2]),p[4],p[2]);
 }
 fn compile_nex_raw(path) {
- let fs=list(); let program=pair(list(),list());
+ let fs=list(); let program=triple(list(),list(),0);
  declare_file(path,fs,program,list());
  let i=0; while i<len(program[0]) { resolve_struct_params(program,program[0][i]); i=i+1; }
  i=0; while i<len(program[0]) { resolve_struct(program,program[0][i]); i=i+1; }
