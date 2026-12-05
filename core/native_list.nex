@@ -1,5 +1,5 @@
 # Bounded local i64 lists. Header: length (u64), then 32 i64 elements.
-# References cannot escape via arguments or return values.
+# Calls can borrow references; return values are scalar.
 fn list_op(c,p) {
  let ins=c[p];let op=ins[0];let a=ins[1];let name=ins[3];
  if op==22 {return 5;}if op==23 {return 6;}

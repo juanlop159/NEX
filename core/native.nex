@@ -1,5 +1,5 @@
 use "native_emit.nex";
 fn main() {
- let fs=compile_nex_raw("native-input.nex");
+ let fs=abi_compile("native-input.nex");
  let code=native_program(fs);write_text("native.o",macho(code));print(len(code));
 }

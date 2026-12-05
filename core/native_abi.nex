@@ -1,0 +1,73 @@
+# Native declarations use the existing NEX lexer, expression and statement parser.
+# Each function adds its parameter kinds and scalar result after the bytecode.
+fn abi_type_name(kind) {
+ if kind==1 {return "i64";} if kind==2 {return "bool";}
+ if kind==3 {return "list";} if kind==4 {return "string";}
+ error("invalid native ABI type");return "";
+}
+fn abi_annotation(p) {
+ if !accept(p,":") {return 1;}
+ let name=name_nex(p);
+ if name=="i64" {return 1;} if name=="bool" {return 2;}
+ if name=="list" {return 3;} if name=="string" {return 4;}
+ error(concat("unknown native ABI type: ",name));return 0;
+}
+fn abi_function(p,fs) {
+ let name=name_nex(p);
+ if find_fn(fs,name)>=0 || arity(name)>=0 {error(concat("reserved or duplicate function: ",name));}
+ p[2]=list();p[3]=list();p[4]=0;
+ want(p,"(");let params=list();
+ if !symbol(p,")") {
+  let more=1;
+  while more {
+   slot(p,name_nex(p),1);push(params,abi_annotation(p));
+   if len(params)>8 {error("native ABI supports at most eight parameters");}
+   more=accept(p,",");
+  }
+ }
+ want(p,")");let result=abi_annotation(p);
+ if result>2 {error("native references cannot escape through a return");}
+ if name=="main" && (len(params)!=0 || result!=1) {error("native entry requires fn main(): i64");}
+ block_nex(p);
+ # Reachable fallthrough must fail even in a bool-returning function.
+ op_nex(p,99);
+ let f=quad(name,len(params),p[4],p[2]);push(f,params);push(f,result);push(fs,f);
+ return 0;
+}
+fn abi_file(path,fs,seen) {
+ path=absolute(path);let j=0;
+ while j<len(seen) {if seen[j]==path {return 0;}j=j+1;}push(seen,path);
+ let p=quad(lex_nex(read(path)),0,list(),list());push(p,0);
+ while !symbol(p,"<EOF>") {
+  if accept(p,"use") {
+   let t=take(p);if t[0]!=3 {error("expected import path");}
+   let rel=unquote(t[1]);if is_absolute(rel) {error("absolute import forbidden");}
+   want(p,";");abi_file(resolve(path,rel),fs,seen);
+  } else {want(p,"fn");abi_function(p,fs);}
+ }
+ return 0;
+}
+fn abi_compile(path) {
+ let fs=list();abi_file(path,fs,list());
+ # Resolve all call sites, including forward declarations and dead code.
+ let i=0;while i<len(fs) {
+  let code=fs[i][3];let j=0;while j<len(code) {
+   let ins=code[j];if ins[0]==19 {
+    let name=ins[3];let count=arity(name);
+    if count<0 {
+     let index=find_fn(fs,name);if index<0 {error(concat("unknown function: ",name));}
+     count=fs[index][1];
+    }
+    if count!=ins[1] {error(concat("wrong arity: ",name));}
+   }
+   j=j+1;
+  }
+  i=i+1;
+ }
+ return fs;
+}
+fn abi_tail_reuse(params) {
+ # A self-call may borrow a collection allocated in the outgoing frame.
+ let i=0;while i<len(params) {if params[i]>2 {return 0;}i=i+1;}
+ return 1;
+}

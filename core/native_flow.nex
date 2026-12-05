@@ -1,5 +1,6 @@
 # Restricted typed control-flow analysis and AArch64 lowering.
 # State layout: depth, locals, operand stack. 0=uninitialized, 1=i64, 2=bool, 3=local i64 list, 4=immutable local byte string.
+use "native_abi.nex";
 use "native_list.nex";
 use "native_string.nex";
 fn flow_copy(s) {let r=array(len(s));let i=0;while i<len(s) {r[i]=s[i];i=i+1;}return r;}
@@ -33,7 +34,7 @@ fn flow_merge(states,seen,q,slots,p,s) {
 fn flow_analyze(f,fs) {
  let c=f[3];let slots=f[2];let n=len(c);if f[1]>8 || slots<f[1] || slots>128 || n>20000 || n==0 {error("native subset limits exceeded");}
  let states=list();let seen=array(n);let q=list();let i=0;while i<n {push(states,0);i=i+1;}
- let initial=array(1+slots+128);i=0;while i<f[1] {initial[1+i]=1;i=i+1;}
+ let initial=array(1+slots+128);i=0;while i<f[1] {initial[1+i]=f[4][i];i=i+1;}
  flow_merge(states,seen,q,slots,0,initial);
  while len(q)>0 {
   let p=pop(q);let s=flow_copy(states[p]);let ins=c[p];let op=ins[0];let a=ins[1];let next=p+1;let fall=1;
@@ -57,11 +58,16 @@ fn flow_analyze(f,fs) {
    if kind==5 {flow_need(s,slots,1);let t=flow_pop(s,slots);if t==4 {if !string_convert(c,p) {error("native string byte requires i64 conversion");}next=p+2;}else {if t!=3 {error("native indexed value must be a list or string");}}flow_push(s,slots,1);}
    if kind==6 {flow_need(s,slots,1);flow_need(s,slots,1);flow_need(s,slots,3);}
   }
-  else {if op==19 {let target=find_fn(fs,ins[3]);if target<0 || a>8 || fs[target][1]!=a {error("native call requires a user function with at most eight i64 arguments");}let j=0;while j<a {flow_need(s,slots,1);j=j+1;}flow_push(s,slots,1);}
-  else {if op==20 {flow_need(s,slots,1);if s[0]!=0 {error("native return stack mismatch");}fall=0;}
+  else {if op==19 {let target=find_fn(fs,ins[3]);if target<0 || a>8 || fs[target][1]!=a {error("native call requires a user function with at most eight i64 arguments");}let callee=fs[target];let j=a;
+   while j>0 {
+    j=j-1;let expected=callee[4][j];let actual=flow_pop(s,slots);
+    if actual!=expected {error(concat(concat(concat(concat(ins[3]," argument "),text(j+1)),": expected "),abi_type_name(expected)));}
+   }
+   flow_push(s,slots,callee[5]);}
+  else {if op==20 {flow_need(s,slots,f[5]);if s[0]!=0 {error("native return stack mismatch");}fall=0;}
   else {if op==21 {flow_pop(s,slots);}
   else {if op==24 {let t=flow_pop(s,slots);flow_push(s,slots,t);flow_push(s,slots,t);}
-  else {error(concat("native unsupported opcode ",text(op)));}}}}}}}}}}}}}}}}
+  else {if op==99 {error(concat("missing native return in ",f[0]));}error(concat("native unsupported opcode ",text(op)));}}}}}}}}}}}}}}}}
   if fall {flow_merge(states,seen,q,slots,next,s);}
  }
  return pair(states,seen);
@@ -117,7 +123,7 @@ fn native_code(f,fs) {
     # Direct self-call immediately returned: argument values are all
     # loaded before overwriting parameter slots, preserving permutations.
     # The entry bytecode has already passed definite-assignment analysis.
-    if ins[3]==f[0] && d==a && p+1<len(c) && c[p+1][0]==20 {
+    if ins[3]==f[0] && abi_tail_reuse(f[4]) && d==a && p+1<len(c) && c[p+1][0]==20 {
      j=0;while j<a {store_arm(code,j,j);j=j+1;}
      flow_branch(code,fix,0,17);
     } else {

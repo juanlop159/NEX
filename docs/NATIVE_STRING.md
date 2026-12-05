@@ -9,8 +9,8 @@ to 1,024 bytes; the combined function frame still has a 4,080-byte cap.
 
 Use `i64(len(s))` and `i64(s[i64(index)])`. Indexing reads bytes (UTF-8
 for source text), not Unicode code points. Negative and out-of-range
-indices trap before reading. Strings cannot be mutated, passed to other
-functions, or returned. Dynamic concatenation, slicing, heap allocation,
+indices trap before reading. Functions can borrow immutable strings through typed parameters.
+See [the native ABI](NATIVE_ABI.md). String returns are rejected. Dynamic concatenation, slicing, heap allocation,
 and native file I/O are not implemented.
 
 Tests compare byte lengths and bytes to an independent UTF-8 oracle,
