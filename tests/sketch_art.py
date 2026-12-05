@@ -31,7 +31,9 @@ def size(path):
 
 def main():
     assert size(ROOT / "assets" / "plate-004.png") == (1600, 1000)
-    assert size(ROOT / "assets" / "atlas.png") == (1600, 1300)
+    # The atlas sheet grows with the register; 1600 x 1300 holds 45 gates.
+    width, height = size(ROOT / "assets" / "atlas.png")
+    assert width >= 1600 and height >= 1300, (width, height)
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         print("PASS PLATE 004 asset well-formed (regeneration needs Apple Silicon)")
         return
