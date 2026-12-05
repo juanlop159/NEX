@@ -95,7 +95,7 @@ numbers, before porting the parser.
 
 See [NEX systems research](docs/SYSTEMS_RESEARCH.md) for a proposed shared model of biological regulation, physical systems, music and adaptive computation. The initial bounded control and conserved-exchange library is a candidate with dual-VM tests. It is not a clinical model or an adaptive runtime. Native self-hosting remains the critical path.
 
-### Native self-hosting seed (validation, 5 December 2026)
+### Native self-hosting seed (verified, 5 December 2026)
 
 [`bootstrap/`](bootstrap/README.md) contains `nexc0`, a compiler for NEX-0 (the
 bootstrap subset: i64 functions, control flow, string literals and a checked
