@@ -1,0 +1,4 @@
+fn main() {
+    let s="NEX";
+    return i64(s[i64(1)]);
+}

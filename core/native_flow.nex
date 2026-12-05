@@ -1,6 +1,7 @@
 # Restricted typed control-flow analysis and AArch64 lowering.
-# State layout: depth, locals, operand stack. 0=uninitialized, 1=i64, 2=bool, 3=local i64 list.
+# State layout: depth, locals, operand stack. 0=uninitialized, 1=i64, 2=bool, 3=local i64 list, 4=immutable local byte string.
 use "native_list.nex";
+use "native_string.nex";
 fn flow_copy(s) {let r=array(len(s));let i=0;while i<len(s) {r[i]=s[i];i=i+1;}return r;}
 fn flow_push(s,slots,t) {let d=s[0];if d>=128 {error("native stack limit");}s[1+slots+d]=t;s[0]=d+1;return 0;}
 fn flow_pop(s,slots) {let d=s[0];if d<=0 {error("native stack underflow");}d=d-1;s[0]=d;return s[1+slots+d];}
@@ -37,6 +38,7 @@ fn flow_analyze(f,fs) {
  while len(q)>0 {
   let p=pop(q);let s=flow_copy(states[p]);let ins=c[p];let op=ins[0];let a=ins[1];let next=p+1;let fall=1;
   if flow_pair(c,p) {flow_value(c,p);flow_push(s,slots,1);next=p+flow_pair(c,p);}
+  else {if op==1 {flow_push(s,slots,4);}
   else {if op==0 && (ins[2]==0 || ins[2]==1) {flow_push(s,slots,2);}
   else {if op==2 {if a<0 || a>=slots || s[1+a]==0 {error("native read of uninitialized local");}flow_push(s,slots,s[1+a]);}
   else {if op==3 {if a<0 || a>=slots {error("native invalid local");}let t=flow_pop(s,slots);if s[1+a]!=0 && s[1+a]!=t {error("native local type change");}s[1+a]=t;}
@@ -51,15 +53,15 @@ fn flow_analyze(f,fs) {
    if kind==1 {flow_push(s,slots,3);}
    if kind==2 {flow_need(s,slots,1);flow_need(s,slots,3);next=p+2;}
    if kind==3 {flow_need(s,slots,3);flow_push(s,slots,1);}
-   if kind==4 {flow_need(s,slots,3);flow_push(s,slots,1);next=p+2;}
-   if kind==5 {flow_need(s,slots,1);flow_need(s,slots,3);flow_push(s,slots,1);}
+   if kind==4 {let t=flow_pop(s,slots);if t!=3 && t!=4 {error("native len requires a local list or string");}flow_push(s,slots,1);next=p+2;}
+   if kind==5 {flow_need(s,slots,1);let t=flow_pop(s,slots);if t==4 {if !string_convert(c,p) {error("native string byte requires i64 conversion");}next=p+2;}else {if t!=3 {error("native indexed value must be a list or string");}}flow_push(s,slots,1);}
    if kind==6 {flow_need(s,slots,1);flow_need(s,slots,1);flow_need(s,slots,3);}
   }
   else {if op==19 {let target=find_fn(fs,ins[3]);if target<0 || a>8 || fs[target][1]!=a {error("native call requires a user function with at most eight i64 arguments");}let j=0;while j<a {flow_need(s,slots,1);j=j+1;}flow_push(s,slots,1);}
   else {if op==20 {flow_need(s,slots,1);if s[0]!=0 {error("native return stack mismatch");}fall=0;}
   else {if op==21 {flow_pop(s,slots);}
   else {if op==24 {let t=flow_pop(s,slots);flow_push(s,slots,t);flow_push(s,slots,t);}
-  else {error(concat("native unsupported opcode ",text(op)));}}}}}}}}}}}}}}}
+  else {error(concat("native unsupported opcode ",text(op)));}}}}}}}}}}}}}}}}
   if fall {flow_merge(states,seen,q,slots,next,s);}
  }
  return pair(states,seen);
@@ -81,16 +83,19 @@ fn flow_cmp(code,op) {emit_arm(code,3943301439);let words=list();push(words,2594
 fn native_code(f,fs) {
  let analysis=flow_analyze(f,fs);let states=analysis[0];let seen=analysis[1];let c=f[3];let slots=f[2];let code=list();let fix=list();let positions=array(len(c));let calls=list();let peak=0;let p=0;while p<len(c) {if seen[p] {peak=max(peak,states[p][0]);}p=p+1;}
  let layout=list_layout(c,seen,slots+peak);let bases=layout[0];
- let frame=16*floor((layout[1]+1)/2);if frame>4080 {error("native frame exceeds 4080 bytes");}p=0;
+ let strings=string_layout(c,seen,layout[1]);let sbases=strings[0];
+ let frame=16*floor((strings[1]+1)/2);if frame>4080 {error("native frame exceeds 4080 bytes");}p=0;
  emit_arm(code,2847898621); # stp x29,x30,[sp,#-16]!
  emit_arm(code,2432697341); # mov x29,sp
  emit_arm(code,3506439167+frame*1024);
  let argi=0;while argi<f[1] {store_arm(code,argi,argi);argi=argi+1;}
+ string_init(code,c,seen,sbases);
  while p<len(c) {
   positions[p]=len(code);
   if seen[p] {
    let ins=c[p];let op=ins[0];let a=ins[1];let d=states[p][0];
    if flow_pair(c,p) {constant_arm(code,flow_value(c,p));store_arm(code,slots+d,9);}
+   else {if op==1 {emit_arm(code,2432697321+sbases[p]*8192);store_arm(code,slots+d,9);}
    else {if op==0 {constant_arm(code,i64(ins[2]));store_arm(code,slots+d,9);}
    else {if op==2 {load_arm(code,a,9);store_arm(code,slots+d,9);}
    else {if op==3 {load_arm(code,slots+d-1,9);store_arm(code,a,9);}
@@ -106,7 +111,7 @@ fn native_code(f,fs) {
    else {if op==10 {load_arm(code,slots+d-1,9);emit_arm(code,4043309375);emit_arm(code,2594117609);store_arm(code,slots+d-1,9);}
    else {if op==17 {flow_branch(code,fix,a,op);}
    else {if op==18 || op==25 {load_arm(code,slots+d-1,9);flow_branch(code,fix,a,op);}
-   else {if list_op(c,p)>0 {list_lower(code,list_op(c,p),slots,d,bases[p]);}
+   else {if list_op(c,p)>0 {let kind=list_op(c,p);if kind==5 && states[p][1+slots+d-2]==4 {string_index(code,slots,d);}else {list_lower(code,kind,slots,d,bases[p]);}}
    else {if op==19 {
     let j=0;while j<a {load_arm(code,slots+d-a+j,j);j=j+1;}
     # Direct self-call immediately returned: argument values are all
@@ -120,7 +125,7 @@ fn native_code(f,fs) {
     }
    }
    else {if op==20 {load_arm(code,slots,9);emit_arm(code,2852717536);emit_arm(code,2432697343+frame*1024);emit_arm(code,2831252477);emit_arm(code,3596551104);}
-   else {if op==24 {load_arm(code,slots+d-1,9);store_arm(code,slots+d,9);}else {if op!=21 {error("native lowering mismatch");}}}}}}}}}}}}}}
+   else {if op==24 {load_arm(code,slots+d-1,9);store_arm(code,slots+d,9);}else {if op!=21 {error("native lowering mismatch");}}}}}}}}}}}}}}}
   }
   p=p+1;
  }

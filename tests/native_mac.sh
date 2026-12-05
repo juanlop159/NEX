@@ -68,3 +68,15 @@ for src in 'fn main(){let a=list();return pop(a);}' 'fn main(){let a=list();push
   [ "$status" -gt 128 ] || { echo "expected list trap, got $status" >&2; exit 1; }
 done
 echo 'PASS bounded local list hardware tests'
+
+check 'fn main(){let s="NEX";return i64(s[i64(1)]);}' 69
+check 'fn main(){let s="mañana";return i64(len(s));}' 7
+check 'fn main(){let i=i64(0);let n=i64(0);while i<i64(3){let a="NEX";n=n+i64(a[i]);i=i+i64(1);}return n;}' 235
+for src in 'fn main(){let s="";return i64(s[i64(0)]);}' 'fn main(){let s="NEX";return i64(s[i64(-1)]);}' 'fn main(){let s="NEX";return i64(s[i64(3)]);}'; do
+  printf '%s\n' "$src" > native-input.nex
+  "$BIN" run "$ROOT/core/native.nex"
+  xcrun clang -arch arm64 native.o -o native
+  status=0; ./native || status=$?
+  [ "$status" -gt 128 ] || { echo "expected string trap, got $status" >&2; exit 1; }
+done
+echo 'PASS native immutable byte strings'
