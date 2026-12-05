@@ -122,8 +122,12 @@ compiles FILE with the NEX compiler inside the native VM and runs it. All 44
 programs in `tests/` and `examples/` match the Go host (status, stderr,
 stdout, files); `sin/cos/exp/log` are bit-identical to Go on ARM64 and, unlike
 the Go host, identical on every platform. It is about 3.5–4× slower than the
-Go VM today. Remaining Go uses: stage 0 of the seed bootstrap and producing
-`core.json`. Next gates: (1) `self-build` under nexvm reproducing `core.json`
-byte for byte; (2) a stage 0 that does not need Go (a checked-in seed binary
-with a verified hash, or a second independent bootstrap path); (3) the lab,
-updater and remaining commands; (4) performance.
+Go VM today.
+
+`bootstrap/cycle.sh` closes the loop: nexvm runs the seed compiler's stage 0
+(output identical to the Go-hosted stage 0), the seed compiler rebuilds nexvm,
+and nexvm regenerates `core.json` byte for byte. Go is needed only to obtain
+the first nexvm. Next gates: (1) publish a seed binary with a verified hash so
+a release can start without Go; (2) a non-moving large-object space and a
+faster interpreter; (3) the lab, updater and remaining commands; (4) types
+and structured data in NEX-0 so the runtime stops encoding layouts by hand.

@@ -1,0 +1,179 @@
+# `nexvm self-build CORE.json SOURCE.nex OUT`: compile SOURCE with the NEX
+# compiler and write NEXBC1 JSON exactly as the Go host's json.Marshal does
+# (sorted function names, shortest floats, HTML-safe string escapes), so the
+# compiler's own bytecode can be regenerated without the Go host.
+
+fn jb(m, k, b) { st8(m, k, b); return k + 1; }
+fn jhex(v) { if v < 10 { return 48 + v; } return 87 + v; }
+fn ju(m, k, cp) {
+  k = put_lit(m, k, "\\u");
+  k = jb(m, k, jhex(band(shr(cp, 12), 15)));
+  k = jb(m, k, jhex(band(shr(cp, 8), 15)));
+  k = jb(m, k, jhex(band(shr(cp, 4), 15)));
+  return jb(m, k, jhex(band(cp, 15)));
+}
+# Length of the valid UTF-8 sequence at a (n bytes remain), or 0.
+fn utf8_len(m, a, n) {
+  let c = ld8(m, a);
+  if c < 128 { return 1; }
+  if c < 194 { return 0; }
+  if c < 224 {
+    if n < 2 || band(ld8(m, a + 1), 192) != 128 { return 0; }
+    return 2;
+  }
+  if c < 240 {
+    if n < 3 || band(ld8(m, a + 1), 192) != 128 || band(ld8(m, a + 2), 192) != 128 { return 0; }
+    let b1 = ld8(m, a + 1);
+    if c == 224 && b1 < 160 { return 0; }
+    if c == 237 && b1 > 159 { return 0; }
+    return 3;
+  }
+  if c < 245 {
+    if n < 4 || band(ld8(m, a + 1), 192) != 128 || band(ld8(m, a + 2), 192) != 128 || band(ld8(m, a + 3), 192) != 128 { return 0; }
+    let b2 = ld8(m, a + 1);
+    if c == 240 && b2 < 144 { return 0; }
+    if c == 244 && b2 > 143 { return 0; }
+    return 4;
+  }
+  return 0;
+}
+fn jstr(m, k, v) {
+  let a = sdata(m, v);
+  let n = slen_of(m, v);
+  k = jb(m, k, 34);
+  let i = 0;
+  while i < n {
+    let c = ld8(m, a + i);
+    if c < 128 {
+      if c == 34 || c == 92 { k = jb(m, k, 92); k = jb(m, k, c); }
+      else { if c == 10 { k = put_lit(m, k, "\\n"); }
+      else { if c == 13 { k = put_lit(m, k, "\\r"); }
+      else { if c == 9 { k = put_lit(m, k, "\\t"); }
+      else { if c == 8 { k = put_lit(m, k, "\\b"); }
+      else { if c == 12 { k = put_lit(m, k, "\\f"); }
+      else { if c < 32 || c == 60 || c == 62 || c == 38 { k = ju(m, k, c); }
+      else { k = jb(m, k, c); } } } } } } }
+      i = i + 1;
+    } else {
+      let w = utf8_len(m, a + i, n - i);
+      if w == 0 { k = ju(m, k, 65533); i = i + 1; }
+      else {
+        if w == 3 && c == 226 && ld8(m, a + i + 1) == 128 && (ld8(m, a + i + 2) == 168 || ld8(m, a + i + 2) == 169) {
+          k = ju(m, k, 8232 + ld8(m, a + i + 2) - 168);
+        } else {
+          let q = 0;
+          while q < w { k = jb(m, k, ld8(m, a + i + q)); q = q + 1; }
+        }
+        i = i + w;
+      }
+    }
+  }
+  return jb(m, k, 34);
+}
+# encoding/json float64: 'f' unless |x| < 1e-6 or |x| >= 1e21, then 'e'
+# with a one-digit exponent where possible.
+fn jfloat(m, k, bits) {
+  if band(shr(bits, 52), 2047) == 2047 { vm_fail(m, "json: unsupported value"); return k; }
+  if bits < 0 { k = jb(m, k, 45); bits = band(bits, 9223372036854775807); }
+  if bits == 0 { return jb(m, k, 48); }
+  fmt_digits(m, bits);
+  let nd = g(m, 30);
+  let dp = g(m, 31);
+  let i = 0;
+  if f_lt(bits, 4517329193108106637) || f_le(4921056587992461136, bits) {
+    k = jb(m, k, ld8(m, DIG()));
+    if nd > 1 {
+      k = jb(m, k, 46);
+      i = 1;
+      while i < nd { k = jb(m, k, ld8(m, DIG() + i)); i = i + 1; }
+    }
+    k = jb(m, k, 101);
+    let x = dp - 1;
+    if x < 0 { k = jb(m, k, 45); x = 0 - x; } else { k = jb(m, k, 43); }
+    return put_dec(m, k, x);
+  }
+  if dp <= 0 {
+    k = put_lit(m, k, "0.");
+    while i < 0 - dp { k = jb(m, k, 48); i = i + 1; }
+    i = 0;
+    while i < nd { k = jb(m, k, ld8(m, DIG() + i)); i = i + 1; }
+    return k;
+  }
+  while i < dp {
+    if i < nd { k = jb(m, k, ld8(m, DIG() + i)); } else { k = jb(m, k, 48); }
+    i = i + 1;
+  }
+  if nd > dp {
+    k = jb(m, k, 46);
+    while i < nd { k = jb(m, k, ld8(m, DIG() + i)); i = i + 1; }
+  }
+  return k;
+}
+fn str_less(m, a, b) {
+  let na = slen_of(m, a);
+  let nb = slen_of(m, b);
+  let i = 0;
+  while i < na && i < nb {
+    let x = sbyte_of(m, a, i);
+    let y = sbyte_of(m, b, i);
+    if x != y { return x < y; }
+    i = i + 1;
+  }
+  return na < nb;
+}
+fn jw_int(m, k, v) {
+  let i = to_int(m, v);
+  return put_dec(m, k, i);
+}
+# Serialise the compiler's list form (already verified by unpack) into the
+# file buffer; returns the end address.
+fn json_program(m, prog) {
+  let n = list_len(m, prog);
+  let order = 69500000;
+  let i = 0;
+  while i < n {
+    let j = i;
+    while j > 0 && str_less(m, list_at(m, list_at(m, prog, i), 0), list_at(m, list_at(m, prog, ld64(m, order + (j - 1) * 8)), 0)) {
+      st64(m, order + j * 8, ld64(m, order + (j - 1) * 8));
+      j = j - 1;
+    }
+    st64(m, order + j * 8, i);
+    i = i + 1;
+  }
+  let k = A_FILE();
+  k = put_lit(m, k, "{\"Magic\":\"NEXBC1\",\"Functions\":{");
+  i = 0;
+  while i < n && !failed(m) {
+    let fv = list_at(m, prog, ld64(m, order + i * 8));
+    if i > 0 { k = jb(m, k, 44); }
+    k = jstr(m, k, list_at(m, fv, 0));
+    k = put_lit(m, k, ":{\"Name\":");
+    k = jstr(m, k, list_at(m, fv, 0));
+    k = put_lit(m, k, ",\"Params\":");
+    k = jw_int(m, k, list_at(m, fv, 1));
+    k = put_lit(m, k, ",\"Slots\":");
+    k = jw_int(m, k, list_at(m, fv, 2));
+    k = put_lit(m, k, ",\"Code\":[");
+    let code = list_at(m, fv, 3);
+    let c = 0;
+    while c < list_len(m, code) && !failed(m) {
+      let iv = list_at(m, code, c);
+      if c > 0 { k = jb(m, k, 44); }
+      k = put_lit(m, k, "{\"Op\":");
+      k = jw_int(m, k, list_at(m, iv, 0));
+      k = put_lit(m, k, ",\"A\":");
+      k = jw_int(m, k, list_at(m, iv, 1));
+      k = put_lit(m, k, ",\"N\":");
+      k = jfloat(m, k, list_at(m, iv, 2));
+      k = put_lit(m, k, ",\"S\":");
+      k = jstr(m, k, list_at(m, iv, 3));
+      k = jb(m, k, 125);
+      c = c + 1;
+      if k > A_FILE() + FILE_MAX() - 70000 { vm_fail(m, "program too large"); }
+    }
+    k = put_lit(m, k, "]}");
+    i = i + 1;
+  }
+  k = put_lit(m, k, "}}");
+  return k;
+}

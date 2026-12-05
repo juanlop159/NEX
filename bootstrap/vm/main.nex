@@ -1,5 +1,6 @@
 # nexvm — the NEX virtual machine, compiled natively by nexc0.
 #   nexvm exec PROGRAM.nxb [args]        run NEXBC1 bytecode
+#   nexvm self-build CORE.json FILE.nex OUT   write FILE's bytecode like the Go host
 #   nexvm run CORE.json FILE.nex [args]   compile FILE with the NEX compiler
 #                                         (CORE.json = cmd/nex/core.json)
 #                                         inside nexvm, then run it
@@ -10,6 +11,7 @@ use "loader.nex";
 use "interp.nex";
 use "builtins.nex";
 use "mathlib.nex";
+use "selfbuild.nex";
 use "../heap.nex";
 use "../rt_native.nex";
 
@@ -120,6 +122,27 @@ fn vm_main(m) {
     gs(m, 15, 4);
     unpack(m, sget(m, 0));
     if !failed(m) { run_main(m); }
+    return 0;
+  }
+  if span_eq(m, A_TMP(), 10, "self-build") && ld8(m, A_TMP() + 10) == 0 && argc == 5 {
+    let n3 = read_into_file(m, 2);
+    if n3 < 0 { return 0; }
+    load_json(m, n3);
+    if failed(m) { return 0; }
+    let comp = find_named(m, "compile_nex");
+    if comp < 0 { vm_fail(m, "core: compile_nex missing"); return 0; }
+    let sn = sys_arg(m, 3, A_TMP() + 2048, 4096);
+    gs(m, 6, 0);
+    push(m, new_string(m, A_TMP() + 2048, sn));
+    gs(m, 7, 1);
+    exec(m, comp, 0);
+    if failed(m) { return 0; }
+    unpack(m, sget(m, 0));
+    if failed(m) { return 0; }
+    let end = json_program(m, sget(m, 0));
+    if failed(m) { return 0; }
+    sys_arg(m, 4, A_TMP() + 2048, 4096);
+    if fs_write(m, A_TMP() + 2048, A_FILE(), end - A_FILE()) < 0 { vm_fail(m, "cannot write output"); }
     return 0;
   }
   vm_fail(m, "usage: nexvm exec PROGRAM.nxb [args] | nexvm run CORE.json FILE.nex [args]");

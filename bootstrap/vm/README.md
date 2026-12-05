@@ -10,12 +10,33 @@ sh bootstrap/bootstrap.sh macos /tmp/nex-boot                  # once: builds ne
 /tmp/nex-boot/nexc3 macos nexvm bootstrap/vm/main.nex          # 15 ms, no Go
 ./nexvm run cmd/nex/core.json examples/forge.nex               # compile + run
 ./nexvm exec program.nxb                                       # run bytecode
+./nexvm self-build cmd/nex/core.json core/main.nex core.json   # regenerate the compiler
 ```
 
 The chain is: seed compiler (NEX-0, rebuilds itself) → nexvm (NEX-0) → NEX
-compiler (NEX bytecode) → your program. Go is still used once, as stage 0 of
-the seed bootstrap, and `core.json` is still produced by the Go host's
-`self-build`; regenerating it under nexvm is the next gate.
+compiler (NEX bytecode) → your program.
+
+## The Go-free cycle
+
+```sh
+sh bootstrap/cycle.sh macos ./nexvm /tmp/nex-cycle
+```
+
+Starting from one nexvm executable and `core.json`, each part is rebuilt by
+the others and must reproduce itself, with no Go process:
+
+| Step | Runs | Produces | Must equal |
+|---|---|---|---|
+| stage 0 | nexvm + core.json running `nexc0` | seed compiler `nexc` | the Go-hosted stage 0 output |
+| build | `nexc` | `nexvm'` | the nexvm that started the cycle |
+| self-build | `nexvm'` + core.json | `core.json'` | `cmd/nex/core.json` |
+| again | `nexvm'` → `nexc'` → `nexvm''` | | `nexc`, `nexvm'` |
+
+Measured on Apple M4: all equalities hold; the cycle takes 87 s (stage 0
+under nexvm is 45 s, most of it hashing the Mach-O pages). Go is therefore
+needed only to obtain the very first nexvm; any later release can start
+from the previous one. What remains is distribution policy (which seed
+binary to trust and how its hash is published), not capability.
 
 ## What it implements
 
@@ -66,6 +87,8 @@ the seed bootstrap, and `core.json` is still produced by the Go host's
   two differ under a symlinked directory. `parse_number` and `arg` accept
   decimal syntax only (Go also accepts hexadecimal floats and `inf`/`nan`,
   which it then rejects or returns). `seconds` reads the ARM generic timer.
-- Not ported: the REPL and lab, updater, `movie`, `explain`, the reference
-  interpreter path (`interpret`), and `self-build`.
+- Not ported: the REPL and lab, updater, `movie`, `explain` and the
+  reference interpreter path (`interpret`).
+- Float arrays live in the moving heap; a 128 MB array (as stage 0 uses) is
+  copied at each collection. A non-moving large-object space is pending.
 - Files are written with mode 0755 (the Go host uses 0644).

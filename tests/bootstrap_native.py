@@ -31,7 +31,7 @@ HOST_TARGET = "macos" if MAC else "linux"
 NEX = os.environ.get("NEX") or str(ROOT / "bin" / ("nex-darwin-arm64" if MAC else ("nex-linux-arm64" if ARM else "nex-linux-amd64")))
 EXEC = os.environ.get("NEX_EXEC", "" if ARM else "qemu-aarch64").split()
 SOURCES = [BOOT / "main.nex"]
-MEM = 268435456
+MEM = 1073741824
 TRAP = (-signal.SIGTRAP, 128 + signal.SIGTRAP)
 
 

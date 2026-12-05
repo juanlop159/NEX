@@ -18,6 +18,8 @@ Checks:
   5. Hostile bytecode is rejected at load time; nothing crashes.
   6. Collector: allocation churn equals the Go host; exhaustion ends with
      "nex: out of memory", not a fault.
+  7. Go-free cycle: nexvm runs the seed compiler's stage 0, the seed compiler
+     rebuilds nexvm, nexvm regenerates core.json; all byte-identical.
 
     python3 tests/nexvm_native.py [--update-golden]
 """
@@ -403,6 +405,21 @@ def check_collector(vm, work):
     print("PASS collector: allocation churn equals the Go host; exhaustion ends with 'nex: out of memory'")
 
 
+def check_cycle(vm, work):
+    """The toolchain regenerates itself with no Go process: see bootstrap/cycle.sh."""
+    out = work / "cycle"
+    env = dict(os.environ, NEX_EXEC=" ".join(bn.EXEC), PATH=os.environ["PATH"])
+    r = subprocess.run(["sh", str(ROOT / "bootstrap" / "cycle.sh"), bn.HOST_TARGET, str(vm), str(out)], env=env,
+                       capture_output=True, text=True, timeout=7200)
+    assert r.returncode == 0, r.stdout + r.stderr
+    # The seed compiler produced by nexvm equals the one the Go-hosted stage 0 produced.
+    assert (out / "nexc-a").read_bytes() == (work / "boot" / "nexc1").read_bytes()
+    assert (out / "nexvm-b").read_bytes() == vm.read_bytes()
+    assert (out / "core-b.json").read_bytes() == CORE.read_bytes()
+    print("PASS Go-free cycle: nexvm rebuilds the seed compiler (= Go stage 0 bytes), the seed compiler rebuilds nexvm, "
+          "and nexvm regenerates core.json byte for byte")
+
+
 def main():
     update = "--update-golden" in sys.argv
     with tempfile.TemporaryDirectory() as tmp:
@@ -415,6 +432,7 @@ def main():
         check_hostile(vm, work)
         check_collector(vm, work)
         check_corpus(vm, work, update)
+        check_cycle(vm, work)
 
 
 if __name__ == "__main__":

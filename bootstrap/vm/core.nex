@@ -20,7 +20,7 @@ fn FILE_MAX() { return 16000000; }
 fn A_STACK() { return 70000000; }     # VM value stack (GC roots)
 fn STACK_MAX() { return 1000000; }
 fn A_HEAP() { return 80000000; }
-fn HEAP_BYTES() { return 188000000; }
+fn HEAP_BYTES() { return 990000000; }
 
 # Globals (8 bytes each at k*8):
 #  1 error  2 functions  3 instructions  4 static bytes  5 name bytes

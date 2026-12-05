@@ -29,7 +29,7 @@ fn A_IMG() { return 9400000; }
 fn IMG_MAX() { return 6300000; }
 fn A_ARG() { return 15800000; }
 fn A_MSG() { return 15806000; }
-fn MEM() { return 268435456; }
+fn MEM() { return 1073741824; }
 
 # Global cells (8 bytes each, at k*8):
 #  1 source length   2 lexer position   3 token kind   4 token start

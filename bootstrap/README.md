@@ -73,7 +73,7 @@ hosted VM and natively.
 
 | Intrinsic | Meaning |
 |---|---|
-| `mem_new()` | handle for the program arena (256 MiB natively, zero-filled and committed lazily by the OS; stage 0 provides the 16 000 000 bytes nexc0 uses) |
+| `mem_new()` | handle for the program arena (1 GiB natively, zero-filled and committed lazily by the OS; stage 0 provides the 16 000 000 bytes nexc0 uses) |
 | `ld8(m,a)` `st8(m,a,v)` | byte access; `v` must be 0–255 |
 | `ld64(m,a)` `st64(m,a,v)` | little-endian 64-bit access |
 | `div band bor bxor shl shr` | truncating division and bitwise operations; shifts 0–63 |
@@ -149,7 +149,9 @@ it is not faster, and which is preferable depends on the program.
 
 [`vm/`](vm/README.md) is the NEX virtual machine written in NEX-0. Together
 with the NEX compiler's bytecode it compiles and runs complete NEX programs
-without the Go host: 44 of 44 repository programs match the Go VM.
+without the Go host: 44 of 44 repository programs match the Go VM, and
+`cycle.sh` regenerates the seed compiler, the VM and the compiler bytecode
+from each other, byte for byte, with no Go process.
 
 ## Limits — what this is not
 
@@ -158,7 +160,7 @@ without the Go host: 44 of 44 repository programs match the Go VM.
   structs, closures or garbage collection. The
   full NEX compiler (`core/compiler.nex`) still runs on the Go-hosted VM;
   compiling it natively is the next gate.
-- The arena is a fixed static segment (256 MiB of zero-fill virtual memory),
+- The arena is a fixed static segment (1 GiB of zero-fill virtual memory),
   not OS-managed growth. Raw arena
   exhaustion is a bounds trap; the heap library turns its own exhaustion
   into a recoverable null. The heap uses semispaces (half the region idle)
