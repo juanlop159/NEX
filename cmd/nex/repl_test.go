@@ -1,0 +1,69 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+func labTest(t *testing.T) (*replSession,*bytes.Buffer) {
+	t.Helper()
+	out:=new(bytes.Buffer)
+	return &replSession{state:newReplState(),dir:t.TempDir(),out:out,budget:10000},out
+}
+func labCell(t *testing.T,s *replSession,src string) {
+	t.Helper();if e:=s.cell(src);e!=nil {t.Fatalf("%q: %v",src,e)}
+}
+func TestLabStateAndExactIntegers(t *testing.T) {
+	s,out:=labTest(t)
+	labCell(t,s,"let n = i64(\"9007199254740993\")")
+	labCell(t,s,"n = n + i64(1)")
+	labCell(t,s,"n")
+	if !strings.Contains(out.String(),"9007199254740994  : i64") {t.Fatal(out.String())}
+	labCell(t,s,"fn twice(x) { return x+x; }")
+	labCell(t,s,"twice(i64(21))")
+	labCell(t,s,"fn twice(x) { return x+x+x; }")
+	labCell(t,s,"twice(i64(14))")
+	if strings.Count(out.String(),"42  : i64")!=2 {t.Fatal(out.String())}
+	labCell(t,s,"fn main() { return twice(i64(14)); }")
+	labCell(t,s,"main()")
+	if !strings.Contains(out.String(),"Run it with main()") {t.Fatal(out.String())}
+}
+func TestLabTransactionAndAliases(t *testing.T) {
+	s,out:=labTest(t)
+	labCell(t,s,"let a=list(); let b=a; push(a,i64(19));")
+	labCell(t,s,"push(b,i64(23));")
+	labCell(t,s,"a[1]")
+	if !strings.Contains(out.String(),"23  : i64") {t.Fatal(out.String())}
+	if e:=s.cell("push(a,i64(99)); assert(0);");e==nil {t.Fatal("expected failure")}
+	labCell(t,s,"len(b)")
+	if !strings.Contains(out.String(),"2  : f64") {t.Fatal(out.String())}
+	labCell(t,s,"push(a,a);")
+	labCell(t,s,"len(a[2])")
+	if !strings.Contains(out.String(),"3  : f64") {t.Fatal(out.String())}
+	if _,e:=s.command(":undo");e!=nil {t.Fatal(e)}
+	if s.state.vals[0].L!=s.state.vals[1].L {t.Fatal("alias lost")}
+	if e:=s.cell("while 1 { }");e==nil||!strings.Contains(e.Error(),"budget") {t.Fatalf("expected budget error: %v",e)}
+	if e:=s.cell("let n = missing");e==nil {t.Fatal("expected compile error")}
+	labCell(t,s,"let n=7")
+}
+func TestLabNoReplayAndInspection(t *testing.T) {
+	s,out:=labTest(t)
+	path:=filepath.Join(t.TempDir(),"effect.txt")
+	labCell(t,s,"write_text("+strconvQuote(path)+",\"first\");")
+	if e:=os.WriteFile(path,[]byte("changed"),0600);e!=nil {t.Fatal(e)}
+	labCell(t,s,"let n=42")
+	if e:=s.inspect("write_text("+strconvQuote(path)+",\"wrong\")");e!=nil {t.Fatal(e)}
+	b,e:=os.ReadFile(path);if e!=nil||string(b)!="changed" {t.Fatalf("effect replay or inspect execution: %q %v",b,e)}
+	if !strings.Contains(out.String(),"bytecode | raw")||!strings.Contains(out.String(),"CALL") {t.Fatal(out.String())}
+}
+func strconvQuote(s string) string {return "\""+strings.ReplaceAll(strings.ReplaceAll(s,"\\","\\\\"),"\"","\\\"")+"\""}
+func TestLabFramingAndPipe(t *testing.T) {
+	for _,x:=range []string{"fn f(x) {","(1+2","\"abc","let a = list(\n# )"} {if !replIncomplete(x){t.Fatal(x)}}
+	for _,x:=range []string{"\"{ }\"","# {","fn f(x) {return x;}","(]"} {if replIncomplete(x){t.Fatal(x)}}
+	var out bytes.Buffer
+	src:=":learn\nfn f(x) {\n return x+x;\n}\nf(i64(21))\n:begin\nlet a=1;\nlet b=2;\n:end\na+b\n:vars\n:quit\n"
+	if e:=runREPL(strings.NewReader(src),&out);e!=nil {t.Fatal(e)}
+	for _,want:=range []string{"01  Numbers","42  : i64","3  : f64","a = 1  : f64"} {if !strings.Contains(out.String(),want){t.Fatal(out.String())}}
+}

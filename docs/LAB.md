@@ -1,0 +1,45 @@
+# NEX Lab — interactive preview
+
+Launch with `nex repl`. The lab compiles each cell through the NEX-written
+frontend and executes its bytecode on the existing VM. It is not a separate
+language, a shell, or a native JIT.
+
+```text
+nex> let n = i64(7)
+nex> n = n * i64(6)
+nex> n
+42  : i64
+nex> fn twice(x) { return x + x; }
+defined twice(1 parameters)
+nex> twice(i64(21))
+42  : i64
+nex> :inspect twice(i64(21))
+```
+
+Use `:learn` to discover the basics. Expressions show their value and
+runtime type; statements end with an optional semicolon at the end of a
+cell. Bindings and functions persist in the session. Define one function
+per cell; redefinitions replace the previous function. A defined
+`fn main()` can be called with `main()`. Multiline cells are recognized
+by unmatched delimiters; use `:begin` and `:end` for explicit grouping,
+especially if/else across lines. `:cancel` discards unfinished input.
+
+`:inspect EXPR` compiles without executing, reporting actual raw and
+optimized bytecode lengths and the optimized instruction listing.
+Raw mode still folds constants. This is not a timing measurement.
+`:vars`, `:functions`, `:history`, `:undo`, `:reset`, and `:quit`
+are available. History is bounded and in memory only.
+
+Each successful cell commits its new memory state. On failure, the
+previous bindings and mutable list/array graph are retained, including
+aliases; previous cells are never replayed. Undo restores one previous
+in-memory state, not external effects such as files and printed output.
+A one-million VM-instruction budget limits interactive loops and recursive
+work; this is not an OS sandbox, a wall-clock limit or a memory limit.
+Run only trusted code. The usual VM semantics apply (including f64 indices
+and numeric conditions), not the more restricted native subset.
+
+Current limits: no persistent disk session, imports, native JIT, terminal
+line editing/history keys, or full debugger. The terminal adapter is in
+the existing Go bootstrap; compilation is done by NEX. The long-term goal
+is to migrate the adapter along with the native runtime.

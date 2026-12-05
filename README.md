@@ -28,6 +28,10 @@ Run it:
 nex run hello.nex
 ```
 
+## NEX Lab
+
+The current source includes an interactive environment: `nex repl`. Try expressions, keep variables and functions between cells, and inspect real compiler bytecode with `:inspect`. Start with `:learn`. See the [lab guide](docs/LAB.md). This feature requires a build containing the lab; the older downloadable preview does not include it.
+
 ## What can you do today?
 
 | Capability | Example |
