@@ -10,8 +10,10 @@ are welcome. Do not submit code you cannot explain or maintain.
    behavior. Use a separate reference implementation for numerical or
    compiler correctness claims where practical.
 4. Run `go test ./...`, `sh build.sh`, `sh test.sh` and the appropriate native
-   suites in CI. These are current bootstrap/test tools, not permanent
-   dependencies promised for the eventual self-hosted runtime.
+   suites in CI, plus `python3 tests/bootstrap_native.py` and
+   `python3 tests/nexvm_native.py` for the native toolchain. Go is a current
+   bootstrap tool, not a dependency of the self-hosted path: see
+   [bootstrap/README.md](bootstrap/README.md) and `bootstrap/cycle.sh`.
 5. Review the diff, invariants, error paths and test oracle. Document the
    remaining limitations and whether review was assisted by AI.
 6. Do not merge failing checks or publish a release merely because code
