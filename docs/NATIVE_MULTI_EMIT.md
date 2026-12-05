@@ -1,7 +1,7 @@
 # Standalone multi-function ARM64 compiler — candidate
 
 The new Linux driver `examples/native_multi_cli.nex` compiles a bounded
-translation unit containing up to eight functions. Parameters are explicit
+translation unit containing up to sixteen functions. Parameters are explicit
 i64 values (up to eight, including local-slot limits). The frontend resolves
 calls and the backend validates resolved instruction widths, operand depth,
 argument count and initialized slots. The entry function is laid out first.
@@ -17,7 +17,7 @@ compiler. The initial bootstrap build still uses the existing host.
 Source, IR and code bounds remain 1024, 1024 and 1792 bytes respectively;
 the ELF output is at most 1980 bytes. Main is not callable. Recursion is
 supported by ordinary calls, not guaranteed to terminate or tail optimized.
-The body grammar still requires a single final return; declarations inside
+The body grammar still requires a final top-level return; declarations inside
 nested blocks, reference parameters, imports and general memory are not
 supported. The separate single-function CLI remains unchanged.
 
@@ -43,3 +43,7 @@ helper. Each early return has its own emitted epilogue; no common-epilogue
 optimization is claimed. Tests execute recursive base cases, both branch
 paths, returns inside loops and untaken division-by-zero paths. A final
 top-level return remains required and no all-path return inference is used.
+
+## Wider translation-unit directory candidate
+
+The function directory, IR verifier and two-pass layout now admit up to 16 functions. The directory and index use 192 and 64 bytes. ABI argument and local-slot limits remain eight; source, IR and ELF bounds are unchanged. A 16-function call chain exercises the high slot and backward calls; a 17-function unit must fail without emitting any ELF. This is a bounded bootstrap step, not arbitrary-size compilation.
