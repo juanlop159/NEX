@@ -31,8 +31,7 @@ Integration note: this candidate preserves the single-function diagnostic
 state API and fixes a false positive in the hosted list-layout check
 exposed by compiling the new emitter. The initial CI run rejected the
 emitter before execution; subsequent validation must pass on the combined
-main baseline before integration. The separate multi-function CLI still
-returns status codes, not the large single-function driver's diagnostics.
+main baseline before integration. The original multi-function CLI returned status codes only.
 
 ## Nested return candidate
 
@@ -47,3 +46,7 @@ top-level return remains required and no all-path return inference is used.
 ## Wider translation-unit directory candidate
 
 The function directory, IR verifier and two-pass layout now admit up to 16 functions. The directory and index use 192 and 64 bytes. ABI argument and local-slot limits remain eight; source, IR and ELF bounds are unchanged. A 16-function call chain exercises the high slot and backward calls; a 17-function unit must fail without emitting any ELF. This is a bounded bootstrap step, not arbitrary-size compilation.
+
+## Diagnostic candidate
+
+The standalone Linux CLI reuses NEX-written bounded stderr formatting and checked writes. Directory and body parsers share an initialized state; unresolved call errors record the call-name span. Diagnostic line numbers count preceding newline bytes rather than using a per-body lexer counter. Source/IR errors return status 2 with no executable on stdout; input limits return status 1. Backend failures do not claim source locations. The public non-diagnostic entry points remain available. The resolver also rejects truncated literal and local instructions before advancing. This candidate is stacked on the wider directory and requires full CI.

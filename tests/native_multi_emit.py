@@ -49,7 +49,7 @@ def run():
                 def compile():
                     return subprocess.run(["qemu-aarch64",compiler],input=src.encode(),capture_output=True,timeout=15)
                 r=compile()
-                assert r.returncode==0 and r.stdout[:4]==b"\x7fELF",(src,r)
+                assert r.returncode==0 and r.stderr==b"" and r.stdout[:4]==b"\x7fELF",(src,r)
                 assert len(r.stdout)<=1980 and len(r.stdout)%4==0
                 verify_calls(r.stdout)
                 assert compile().stdout==r.stdout
@@ -57,6 +57,17 @@ def run():
                 assert subprocess.run(["qemu-aarch64",p],timeout=10).returncode==want,src
             for src in BAD:
                 r=subprocess.run(["qemu-aarch64",compiler],input=src.encode(),capture_output=True,timeout=15)
-                assert r.returncode==2 and r.stdout==b"",src
+                assert r.returncode==2 and r.stdout==b"" and r.stderr.startswith(b"nex: "),src
+            for src,needle,line in [
+                ("fn main(){return f();}\nfn f(){return absent();}","absent",2),
+                ("fn main(){return f();}\nfn f(){return i64(1) + ;}",";",2),
+                ("fn main(){return f(i64(1));}\nfn f(){return i64(0);}","f(",1),
+            ]:
+                r=subprocess.run(["qemu-aarch64",compiler],input=src.encode(),capture_output=True,timeout=15)
+                offset=src.rindex(needle) if needle!="f(" else src.index(needle)
+                assert r.returncode==2 and r.stdout==b"", (src,r)
+                assert f"near byte {offset} (line {line})".encode() in r.stderr,(src,r.stderr,offset)
+            r=subprocess.run(["qemu-aarch64",compiler],input=b" "*1025,capture_output=True,timeout=15)
+            assert r.returncode==1 and not r.stdout and r.stderr==b"nex: source exceeds 1024 bytes\n",r
     print(f"PASS {len(CASES)} standalone multi-function executions, deterministic BL targets and {len(BAD)} rejections" if not MAC else "PASS multi-function Linux compiler cross-build")
 if __name__=="__main__":run()
