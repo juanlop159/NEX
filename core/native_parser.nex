@@ -93,15 +93,44 @@ fn np_slot(out:bytes,p:list,op:i64,slot:i64):i64 {
  if i64(len(out))-p[i64(4)]<i64(2) {return i64(-4);}
  np_emit(out,p,op);return np_emit(out,p,slot);
 }
+# Calls are enabled only by the multi-function second pass. Emit unresolved
+# name byte spans and arity (47, start u16, end u16, arity u8).
+fn np_call(src:bytes,p:list,out:bytes,a:i64,b:i64):i64 {
+ if p[i64(5)]>=i64(32) {return i64(-5);}
+ p[i64(5)]=p[i64(5)]+i64(1);
+ let e=np_scan(src,p);if e!=i64(0) {return e;}
+ let arity=i64(0);
+ if !np_is(src,p,i64(41)) {
+  let more=1;
+  while more {
+   if arity>=i64(8) {return i64(-5);}
+   e=np_sum(src,p,out);if e!=i64(0) {return e;}
+   arity=arity+i64(1);
+   if np_is(src,p,i64(44)) {e=np_scan(src,p);if e!=i64(0) {return e;}}
+   else {more=0;}
+  }
+ }
+ if !np_is(src,p,i64(41)) {return i64(-2);}
+ p[i64(5)]=p[i64(5)]-i64(1);
+ if i64(len(out))-p[i64(4)]<i64(6) {return i64(-4);}
+ np_emit(out,p,i64(47));np_emit(out,p,a%i64(256));np_emit(out,p,a/i64(256));
+ np_emit(out,p,b%i64(256));np_emit(out,p,b/i64(256));np_emit(out,p,arity);
+ return np_scan(src,p);
+}
 fn np_primary(src:bytes,p:list,out:bytes):i64 {
  if np_name(src,p) {
   let e=np_literal(src,p);if e!=i64(0) {return e;}
   return np_emit_literal(out,p,p[i64(6)]);
  }
  if p[i64(3)]==i64(1) {
-  let slot=np_find(src,p,p[i64(2)],p[i64(0)]);
-  if slot<i64(0) {return i64(-2);}
+  let a=p[i64(2)];let b=p[i64(0)];let slot=np_find(src,p,a,b);
   let e=np_scan(src,p);if e!=i64(0) {return e;}
+  if p[i64(26)]==i64(1) && np_is(src,p,i64(40)) {
+   # Local names shadow global functions, and main is not a callable helper.
+   if slot>=i64(0) {return i64(-2);}
+   return np_call(src,p,out,a,b);
+  }
+  if slot<i64(0) {return i64(-2);}
   return np_slot(out,p,i64(2),slot);
  }
  if np_is(src,p,i64(40)) {
@@ -146,7 +175,7 @@ fn np_sum(src:bytes,p:list,out:bytes):i64 {
  return i64(0);
 }
 fn np_init(p:list,n:i64):i64 {
- let i=i64(0);while i<i64(26) {push(p,i64(0));i=i+i64(1);}
+ let i=i64(0);while i<i64(27) {push(p,i64(0));i=i+i64(1);}
  p[i64(1)]=i64(1);p[i64(7)]=n;return i64(0);
 }
 fn native_parse_expr(src:bytes,out:bytes):i64 {

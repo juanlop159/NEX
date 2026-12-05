@@ -108,3 +108,6 @@ test_large_unit()
 
 from native_function_directory import run as test_function_directory
 test_function_directory()
+
+from native_multi_parser import run as test_multi_parser
+test_multi_parser()

@@ -1,0 +1,70 @@
+# Native multi-function second pass. No ARM64 lowering yet.
+# Caller supplies distinct directory, IR and IR-index buffers.
+use "native_function_directory.nex";
+
+fn nm_parse_body(src:bytes,n:i64,table:bytes,slot:i64,ir:bytes,p:list):i64 {
+ let r=slot*i64(12);p[i64(0)]=nd_u16(table,r+i64(4));
+ p[i64(1)]=i64(1);p[i64(5)]=i64(0);p[i64(8)]=i64(0);p[i64(25)]=i64(0);
+ p[i64(26)]=i64(1);
+ let e=np_scan(src,p);if e!=i64(0) {return e;}
+ e=np_expect_name(src,p,"fn");if e!=i64(0) {return e;}
+ e=np_scan(src,p);if e!=i64(0) {return e;}
+ e=nd_parameters(src,p);if e!=i64(0) {return e;}
+ if p[i64(8)]!=table[r+i64(10)] {return i64(-2);}
+ if np_is(src,p,i64(58)) {
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_expect_name(src,p,"i64");if e!=i64(0) {return e;}
+ }
+ e=np_expect(src,p,i64(123));if e!=i64(0) {return e;}
+ while !np_keyword(src,p,"return") {
+  e=np_statement(src,p,ir);if e!=i64(0) {return e;}
+ }
+ e=np_scan(src,p);if e!=i64(0) {return e;}
+ e=np_sum(src,p,ir);if e!=i64(0) {return e;}
+ e=np_expect(src,p,i64(59));if e!=i64(0) {return e;}
+ if !np_is(src,p,i64(125)) || p[i64(0)]!=nd_u16(table,r+i64(8)) {return i64(-2);}
+ return i64(0);
+}
+# The resolver walks complete IR instructions, not arbitrary byte patterns.
+# Resolved CALL (48) keeps six bytes: function slot, three zeros, arity.
+fn nm_resolve(src:bytes,n:i64,table:bytes,count:i64,ir:bytes,start:i64,end:i64):i64 {
+ let i=start;
+ while i<end {
+  let op=ir[i];
+  if op==i64(0) {i=i+i64(9);}
+  else {if op==i64(2) || op==i64(3) {i=i+i64(2);}
+  else {if op==i64(47) {
+   if end-i<i64(6) {return i64(-2);}
+   let a=nd_u16(ir,i+i64(1));let b=nd_u16(ir,i+i64(3));let arity=ir[i+i64(5)];
+   let target=native_find_function(src,n,table,count,a,b);
+   if target<i64(0) {return i64(-2);}
+   let r=target*i64(12);let name=nd_u16(table,r);let z=nd_u16(table,r+i64(2));
+   if z-name==i64(4) && src[name]==i64(109) && src[name+i64(1)]==i64(97) && src[name+i64(2)]==i64(105) && src[name+i64(3)]==i64(110) {return i64(-2);}
+   if arity!=table[r+i64(10)] {return i64(-2);}
+   ir[i]=i64(48);ir[i+i64(1)]=target;ir[i+i64(2)]=i64(0);ir[i+i64(3)]=i64(0);ir[i+i64(4)]=i64(0);
+   i=i+i64(6);
+  }else {
+   if (op<i64(4) || op>i64(9)) && (op<i64(30) || op>i64(38)) && (op<i64(40) || op>i64(46)) {return i64(-2);}
+   i=i+i64(1);
+  }}}
+ }
+ if i!=end {return i64(-2);}return i64(0);
+}
+# index: each 4-byte record is [IR start u16, IR end exclusive u16].
+# Return the number of functions; use the final record for total IR size.
+# Discard every output on failure. Distinct buffers are a precondition.
+fn native_parse_functions(src:bytes,n:i64,table:bytes,ir:bytes,index:bytes):i64 {
+ if i64(len(ir))>i64(65535) {return i64(-5);}
+ let count=native_function_directory(src,n,table);if count<i64(0) {return count;}
+ if i64(len(index))<count*i64(4) {return i64(-4);}
+ let p=list();np_init(p,n);let slot=i64(0);
+ while slot<count {
+  let start=p[i64(4)];let e=nm_parse_body(src,n,table,slot,ir,p);
+  if e<i64(0) {return e;}
+  let end=p[i64(4)];
+  e=nm_resolve(src,n,table,count,ir,start,end);if e<i64(0) {return e;}
+  nd_put16(index,slot*i64(4),start);nd_put16(index,slot*i64(4)+i64(2),end);
+  slot=slot+i64(1);
+ }
+ return count;
+}
