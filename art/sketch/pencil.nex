@@ -1,0 +1,187 @@
+# Graphite on paper, in NEX.
+#
+# State: D is the darkness layer (0 = bare paper, 1 = solid graphite), T the
+# paper tooth (graphite only catches where the tooth is high), cov a scratch
+# layer so a stroke never darkens itself twice. Every random-looking quantity
+# comes from integer hashes, so the same program draws the same sheet.
+use "font.nex";
+
+fn pc_hash(n) {
+ let h=(n*7919+12345)%1000003;h=(h*h+h*31+7)%1000003;h=(h*h+h*17+3)%1000003;
+ return h/1000003;
+}
+# Smooth 1-D value noise in [0,1).
+fn pc_noise(seed,t) {
+ let i=floor(t);let f=t-i;f=f*f*(3-2*f);
+ return pc_hash(seed*131+i)*(1-f)+pc_hash(seed*131+i+1)*f;
+}
+# Paper tooth: two scales of hashed grain.
+fn pc_tooth(w,h) {
+ let t=array(w*h);let y=0;
+ while y<h {
+  let x=0;
+  while x<w {
+   t[y*w+x]=0.62*pc_hash(x*4099+y*8191)+0.38*pc_hash(floor(x/2)*6151+floor(y/2)*9973+77);
+   x=x+1;
+  }
+  y=y+1;
+ }
+ return t;
+}
+
+# Pencil state travels in one list: [D, T, cov, w, h, bbox x0, y0, x1, y1].
+fn pc_new(w,h) {
+ let s=list();push(s,array(w*h));push(s,pc_tooth(w,h));push(s,array(w*h));push(s,w);push(s,h);
+ push(s,w);push(s,h);push(s,0);push(s,0);return s;
+}
+# One anti-aliased segment into the scratch layer; max, so joins stay clean.
+# pr is pressure 0..1: lighter strokes break up on the tooth.
+fn pc_seg(s,x0,y0,x1,y1,hw,pr) {
+ let w=s[3];let h=s[4];let cov=s[2];let tooth=s[1];
+ let ax=max(0,floor(min(x0,x1)-hw-1));let bx=min(w-1,floor(max(x0,x1)+hw+2));
+ let ay=max(0,floor(min(y0,y1)-hw-1));let by=min(h-1,floor(max(y0,y1)+hw+2));
+ if ax<s[5] {s[5]=ax;}if ay<s[6] {s[6]=ay;}if bx>s[7] {s[7]=bx;}if by>s[8] {s[8]=by;}
+ let dx=x1-x0;let dy=y1-y0;let l2=dx*dx+dy*dy;let y=ay;
+ while y<=by {
+  let x=ax;let qy=y+0.5-y0;
+  while x<=bx {
+   let qx=x+0.5-x0;let u=0;
+   if l2>0 {u=(qx*dx+qy*dy)/l2;if u<0 {u=0;}if u>1 {u=1;}}
+   let ex=qx-u*dx;let ey=qy-u*dy;let a=hw+0.5-sqrt(ex*ex+ey*ey);
+   if a>0 {
+    if a>1 {a=1;}
+    let p=y*w+x;let catch=pr*(0.42+0.78*tooth[p]);if catch>1 {catch=1;}
+    a=a*catch;if a>cov[p] {cov[p]=a;}
+   }
+   x=x+1;
+  }
+  y=y+1;
+ }
+ return 0;
+}
+# Fold the scratch layer into the sheet (darkness accumulates) and clear it.
+fn pc_commit(s,gain) {
+ let w=s[3];let d=s[0];let cov=s[2];let y=s[6];
+ while y<=s[8] {
+  let x=s[5];
+  while x<=s[7] {
+   let p=y*w+x;let a=cov[p];
+   if a>0 {d[p]=d[p]+(1-d[p])*a*gain;cov[p]=0;}
+   x=x+1;
+  }
+  y=y+1;
+ }
+ s[5]=s[3];s[6]=s[4];s[7]=0;s[8]=0;return 0;
+}
+
+# A hand-drawn line: resampled every ~9 px, each point nudged sideways by
+# smooth noise, drawn twice (a firm pass and a lighter, thinner one).
+fn pc_line(s,x0,y0,x1,y1,hw,pr,seed) {
+ let dx=x1-x0;let dy=y1-y0;let len=sqrt(dx*dx+dy*dy);
+ if len<0.5 {return 0;}
+ let nx=-dy/len;let ny=dx/len;let n=max(1,floor(len/9));let amp=min(1.7,0.45+len*0.0014);
+ let pass=0;
+ while pass<2 {
+  let off=0;let hw2=hw;let pr2=pr;let sd=seed;
+  if pass==1 {off=0.85;hw2=hw*0.62;pr2=pr*0.5;sd=seed+501;}
+  let px=x0+nx*off;let py=y0+ny*off;let i=1;
+  while i<=n {
+   let u=i/n;let wob=(pc_noise(sd,i*0.38)-0.5)*2*amp;
+   if i==n {wob=wob*0.4;}
+   let qx=x0+dx*u+nx*(wob+off);let qy=y0+dy*u+ny*(wob+off);
+   pc_seg(s,px,py,qx,qy,hw2,pr2*(0.8+0.2*pc_noise(sd+9,i*0.2)));
+   px=qx;py=qy;
+   if i%6==0 {pc_commit(s,1);}
+   i=i+1;
+  }
+  pc_commit(s,1);pass=pass+1;
+ }
+ return 0;
+}
+# Polyline through pts = [x0,y0,x1,y1,...], same hand.
+fn pc_path(s,pts,hw,pr,seed) {
+ let i=0;
+ while i+3<len(pts) {pc_line(s,pts[i],pts[i+1],pts[i+2],pts[i+3],hw,pr,seed+i);i=i+2;}
+ return 0;
+}
+# Ellipse as a slightly open, overshooting stroke, as drawn by hand.
+fn pc_ellipse(s,cx,cy,rx,ry,hw,pr,seed) {
+ let pts=list();let steps=max(24,floor((rx+ry)/3));let k=0;let a0=(pc_hash(seed)-0.5)*0.6;
+ while k<=steps+2 {
+  let a=a0+6.283185307179586*k/steps;let wob=1+(pc_noise(seed+3,k*0.3)-0.5)*0.012;
+  push(pts,cx+rx*wob*cos(a));push(pts,cy+ry*wob*sin(a));k=k+1;
+ }
+ return pc_path(s,pts,hw,pr,seed);
+}
+# Hand rectangle: corners overshoot a little.
+fn pc_box(s,x0,y0,x1,y1,hw,pr,seed) {
+ pc_line(s,x0-3,y0,x1+2,y0+0.6,hw,pr,seed);pc_line(s,x1,y0-2,x1-0.7,y1+3,hw,pr,seed+1);
+ pc_line(s,x1+3,y1,x0-2,y1-0.6,hw,pr,seed+2);pc_line(s,x0,y1+2,x0+0.7,y0-3,hw,pr,seed+3);
+ return 0;
+}
+# 45-degree hatching inside a rectangle, spacing in px.
+fn pc_hatch(s,x0,y0,x1,y1,gap,hw,pr,seed) {
+ let c=x0+y0+gap*0.5;let k=0;
+ while c<x1+y1 {
+  let ya=max(y0,c-x1);let yb=min(y1,c-x0);
+  if ya<yb {pc_line(s,c-ya,ya,c-yb,yb,hw,pr*(0.75+0.25*pc_hash(seed+k)),seed+k*3);}
+  c=c+gap;k=k+1;
+ }
+ return 0;
+}
+# Dashed hand line.
+fn pc_dash(s,x0,y0,x1,y1,on,off,hw,pr,seed) {
+ let dx=x1-x0;let dy=y1-y0;let len=sqrt(dx*dx+dy*dy);let p=0;let k=0;
+ while p<len {
+  let q=min(len,p+on);
+  pc_line(s,x0+dx*p/len,y0+dy*p/len,x0+dx*q/len,y0+dy*q/len,hw,pr,seed+k);
+  p=q+off;k=k+1;
+ }
+ return 0;
+}
+# Arrow along a quadratic curve (x0,y0)-(cx,cy)-(x1,y1), head at the end.
+fn pc_arrow(s,x0,y0,cx,cy,x1,y1,hw,pr,seed) {
+ let pts=list();let k=0;
+ while k<=14 {
+  let u=k/14;let v=1-u;push(pts,v*v*x0+2*u*v*cx+u*u*x1);push(pts,v*v*y0+2*u*v*cy+u*u*y1);k=k+1;
+ }
+ pc_path(s,pts,hw,pr,seed);
+ let tx=x1-(v_x(pts,12));let ty=y1-(v_y(pts,12));let tl=sqrt(tx*tx+ty*ty);tx=tx/tl;ty=ty/tl;
+ pc_line(s,x1,y1,x1-tx*13+ty*5.5,y1-ty*13-tx*5.5,hw,pr,seed+77);
+ pc_line(s,x1,y1,x1-tx*13-ty*5.5,y1-ty*13+tx*5.5,hw,pr,seed+78);
+ return 0;
+}
+fn v_x(pts,k) {return pts[k*2];}
+fn v_y(pts,k) {return pts[k*2+1];}
+
+# Engineer's lettering: capitals only, slightly slanted, each letter set a
+# touch off the baseline. Returns the pen position after the last glyph.
+fn pc_text(s,font,str,x,y,cap,hw,pr,track,seed) {
+ let n=len(str);let i=0;
+ while i<n {
+  let c=str[i];
+  if c==32 {x=x+0.34*cap+track*cap;}
+  else {
+   let g=font_glyph(font,c);let seg=g[0];let m=len(seg);let ox=x-g[1]*cap;
+   let jy=(pc_noise(seed,i*0.9)-0.5)*0.9;let k=0;
+   while k<m {
+    let ax=ox+seg[k]*cap+0.16*(1-seg[k+1])*cap;let ay=y-cap+seg[k+1]*cap+jy;
+    let bx=ox+seg[k+2]*cap+0.16*(1-seg[k+3])*cap;let by=y-cap+seg[k+3]*cap+jy;
+    pc_seg(s,ax,ay,bx,by,hw,pr);k=k+4;
+   }
+   pc_commit(s,1);x=x+(g[2]-g[1]+track)*cap;
+  }
+  i=i+1;
+ }
+ return x;
+}
+fn pc_text_width(font,str,cap,track) {
+ let n=len(str);let i=0;let x=0;
+ while i<n {
+  let c=str[i];
+  if c==32 {x=x+0.34*cap+track*cap;}
+  else {let g=font_glyph(font,c);x=x+(g[2]-g[1]+track)*cap;}
+  i=i+1;
+ }
+ return x-track*cap;
+}
