@@ -111,3 +111,6 @@ test_function_directory()
 
 from native_multi_parser import run as test_multi_parser
 test_multi_parser()
+
+from native_multi_emit import run as test_multi_emit
+test_multi_emit()

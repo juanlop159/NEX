@@ -1,0 +1,28 @@
+# Standalone multi-function ARM64 compiler — candidate
+
+The new Linux driver `examples/native_multi_cli.nex` compiles a bounded
+translation unit containing up to eight functions. Parameters are explicit
+i64 values (up to eight, including local-slot limits). The frontend resolves
+calls and the backend validates resolved instruction widths, operand depth,
+argument count and initialized slots. The entry function is laid out first.
+
+A first emission pass records aligned code offsets; a second emits BL
+instructions to those offsets and checks that no function's size changed.
+Arguments are loaded into x0..x7, the return value is taken from x0, and
+the existing frame record preserves x29/x30. Caller operands remain
+in stack slots. All frames are 16-byte aligned. No linker, executable
+memory mapping or Go invocation is involved in a run of the resulting
+compiler. The initial bootstrap build still uses the existing host.
+
+Source, IR and code bounds remain 1024, 1024 and 1792 bytes respectively;
+the ELF output is at most 1980 bytes. Main is not callable. Recursion is
+supported by ordinary calls, not guaranteed to terminate or tail optimized.
+The body grammar still requires a single final return; declarations inside
+nested blocks, reference parameters, imports and general memory are not
+supported. The separate single-function CLI remains unchanged.
+
+The test suite runs compiler output under QEMU, checks independently
+specified results (forward/backward calls, nested operands, recursion,
+mutual recursion, eight arguments and calls in loop conditions), decodes
+BL targets and checks deterministic bytes. macOS cross-builds the Linux
+driver. Human review of ABI and control-flow invariants remains pending.
