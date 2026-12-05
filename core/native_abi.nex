@@ -2,6 +2,7 @@
 # Each function adds its parameter kinds and scalar result after the bytecode.
 fn abi_type_name(kind) {
  if kind==1 {return "i64";} if kind==2 {return "bool";}
+ if kind==5 {return "bytes";}
  if kind==3 {return "list";} if kind==4 {return "string";}
  error("invalid native ABI type");return "";
 }
@@ -9,6 +10,7 @@ fn abi_annotation(p) {
  if !accept(p,":") {return 1;}
  let name=name_nex(p);
  if name=="i64" {return 1;} if name=="bool" {return 2;}
+ if name=="bytes" {return 5;}
  if name=="list" {return 3;} if name=="string" {return 4;}
  error(concat("unknown native ABI type: ",name));return 0;
 }
@@ -55,8 +57,9 @@ fn abi_compile(path) {
    let ins=code[j];if ins[0]==19 {
     let name=ins[3];let count=arity(name);
     if count<0 {
-     let index=find_fn(fs,name);if index<0 {error(concat("unknown function: ",name));}
-     count=fs[index][1];
+     let index=find_fn(fs,name);
+     if index>=0 {count=fs[index][1];}
+     else {if name=="byte_buffer" {count=1;ins[0]=26;} else {error(concat("unknown function: ",name));}}
     }
     if count!=ins[1] {error(concat("wrong arity: ",name));}
    }

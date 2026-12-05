@@ -1,0 +1,31 @@
+# The frame owns a cursor and 512 bytes of aligned region storage. Each
+# allocation consumes one header and a payload rounded up to eight bytes.
+fn bytes_used(c,seen) {
+ let p=0;while p<len(c) {if seen[p] && c[p][0]==26 {return 1;}p=p+1;}
+ return 0;
+}
+fn bytes_init(code,arena) {
+ let i=0;while i<65 {store_arm(code,arena+i,31);i=i+1;}return 0;
+}
+fn bytes_allocate(code,pos,arena) {
+ load_arm(code,pos,9);load_arm(code,arena,10);
+ emit_arm(code,4043826495);trap_arm(code,3); # unsigned size < 505
+ emit_arm(code,2332623179); # add x11,x10,x9
+ emit_arm(code,2432712043); # add x11,x11,#15 (header + rounding)
+ emit_arm(code,2457727339); # and x11,x11,#-8
+ emit_arm(code,4043834751);trap_arm(code,3); # next cursor < 513
+ store_arm(code,arena,11);
+ emit_arm(code,2432697324+(arena+1)*8192); # add x12,sp,#region
+ emit_arm(code,2332688780); # add x12,x12,x10
+ emit_arm(code,4177527177); # str x9,[x12] (length)
+ store_arm(code,pos,12);return 0;
+}
+fn bytes_store(code,pos) {
+ load_arm(code,pos,9);load_arm(code,pos+1,10);load_arm(code,pos+2,12);
+ emit_arm(code,4181721387); # ldr x11,[x9] (length)
+ emit_arm(code,3943367007);trap_arm(code,3); # unsigned index < length
+ emit_arm(code,4043571615);trap_arm(code,3); # unsigned value < 256
+ emit_arm(code,2432704811); # add x11,x9,#8
+ emit_arm(code,942303596); # strb w12,[x11,x10]
+ return 0;
+}

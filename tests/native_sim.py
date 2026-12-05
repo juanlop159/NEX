@@ -1,5 +1,5 @@
-import struct,subprocess,tempfile,pathlib,random
-root=pathlib.Path(__file__).resolve().parents[1]; exe=root/"bin/nex-linux-amd64"; backend=root/"core/native.nex"
+import platform,struct,subprocess,tempfile,pathlib,random
+root=pathlib.Path(__file__).resolve().parents[1]; exe=root/"bin"/("nex-darwin-arm64" if platform.system()=="Darwin" else "nex-linux-amd64"); backend=root/"core/native.nex"
 MASK=2**64-1
 S=lambda x:(x+2**63)%2**64-2**63
 # Independent small instruction interpreter, not physical ARM execution.
