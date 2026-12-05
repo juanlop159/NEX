@@ -1,0 +1,6 @@
+# One million self-tail calls: return the exact sum modulo 251.
+fn sum(n,a) {
+    if n == i64(0) { return a; }
+    return sum(n-i64(1),a+n);
+}
+fn main() { return sum(i64(1000000),i64(0))%i64(251); }

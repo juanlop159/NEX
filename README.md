@@ -77,7 +77,7 @@ nex run examples/forge.nex
 
 From the repository root, the program writes `forge.svg`. See the [source](examples/forge.nex) and [artwork notes](assets/README.md).
 
-Our goal is to give each new release its own reproducible artwork, created with NEX itself, showcasing the capabilities of that version.
+Each new release should have reproducible artwork created with NEX. Every technical annotation must correspond to a real calculation, geometry, or verified result. See the [artwork standard](docs/ARTWORK.md).
 
 ## How far along is NEX?
 

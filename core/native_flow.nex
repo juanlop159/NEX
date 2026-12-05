@@ -4,8 +4,21 @@ fn flow_copy(s) {let r=array(len(s));let i=0;while i<len(s) {r[i]=s[i];i=i+1;}re
 fn flow_push(s,slots,t) {let d=s[0];if d>=128 {error("native stack limit");}s[1+slots+d]=t;s[0]=d+1;return 0;}
 fn flow_pop(s,slots) {let d=s[0];if d<=0 {error("native stack underflow");}d=d-1;s[0]=d;return s[1+slots+d];}
 fn flow_need(s,slots,t) {if flow_pop(s,slots)!=t {error("native operand type mismatch");}return 0;}
-fn flow_pair(c,p) {if p+1>=len(c) {return 0;}let a=c[p][0];let b=c[p+1];return (a==0 || a==1) && b[0]==19 && b[1]==1 && b[3]=="i64";}
-fn flow_value(ins) {if ins[0]==0 {return i64(ins[2]);}return i64(ins[3]);}
+# Length of a literal conversion. Unary minus is a separate bytecode op.
+fn flow_pair(c,p) {
+ if p+1>=len(c) {return 0;}
+ let a=c[p][0];let b=c[p+1];
+ if (a==0 || a==1) && b[0]==19 && b[1]==1 && b[3]=="i64" {return 2;}
+ if a==0 && b[0]==9 && p+2<len(c) {
+  let d=c[p+2];if d[0]==19 && d[1]==1 && d[3]=="i64" {return 3;}
+ }
+ return 0;
+}
+fn flow_value(c,p) {
+ let ins=c[p];
+ if flow_pair(c,p)==3 {return i64(-ins[2]);}
+ if ins[0]==0 {return i64(ins[2]);}return i64(ins[3]);
+}
 fn flow_merge(states,seen,q,slots,p,s) {
  if p<0 || p>=len(states) {error("native branch out of range");}
  if !seen[p] {put(states,p,flow_copy(s));seen[p]=1;push(q,p);return 0;}
@@ -22,7 +35,7 @@ fn flow_analyze(f,fs) {
  flow_merge(states,seen,q,slots,0,initial);
  while len(q)>0 {
   let p=pop(q);let s=flow_copy(states[p]);let ins=c[p];let op=ins[0];let a=ins[1];let next=p+1;let fall=1;
-  if flow_pair(c,p) {flow_value(ins);flow_push(s,slots,1);next=p+2;}
+  if flow_pair(c,p) {flow_value(c,p);flow_push(s,slots,1);next=p+flow_pair(c,p);}
   else {if op==0 && (ins[2]==0 || ins[2]==1) {flow_push(s,slots,2);}
   else {if op==2 {if a<0 || a>=slots || s[1+a]==0 {error("native read of uninitialized local");}flow_push(s,slots,s[1+a]);}
   else {if op==3 {if a<0 || a>=slots {error("native invalid local");}let t=flow_pop(s,slots);if s[1+a]!=0 && s[1+a]!=t {error("native local type change");}s[1+a]=t;}
@@ -66,7 +79,7 @@ fn native_code(f,fs) {
   positions[p]=len(code);
   if seen[p] {
    let ins=c[p];let op=ins[0];let a=ins[1];let d=states[p][0];
-   if flow_pair(c,p) {constant_arm(code,flow_value(ins));store_arm(code,slots+d,9);}
+   if flow_pair(c,p) {constant_arm(code,flow_value(c,p));store_arm(code,slots+d,9);}
    else {if op==0 {constant_arm(code,i64(ins[2]));store_arm(code,slots+d,9);}
    else {if op==2 {load_arm(code,a,9);store_arm(code,slots+d,9);}
    else {if op==3 {load_arm(code,slots+d-1,9);store_arm(code,a,9);}
@@ -82,7 +95,18 @@ fn native_code(f,fs) {
    else {if op==10 {load_arm(code,slots+d-1,9);emit_arm(code,4043309375);emit_arm(code,2594117609);store_arm(code,slots+d-1,9);}
    else {if op==17 {flow_branch(code,fix,a,op);}
    else {if op==18 || op==25 {load_arm(code,slots+d-1,9);flow_branch(code,fix,a,op);}
-   else {if op==19 {let j=0;while j<a {load_arm(code,slots+d-a+j,j);j=j+1;}push(calls,pair(len(code),find_fn(fs,ins[3])));emit_arm(code,0);store_arm(code,slots+d-a,0);}
+   else {if op==19 {
+    let j=0;while j<a {load_arm(code,slots+d-a+j,j);j=j+1;}
+    # Direct self-call immediately returned: argument values are all
+    # loaded before overwriting parameter slots, preserving permutations.
+    # The entry bytecode has already passed definite-assignment analysis.
+    if ins[3]==f[0] && d==a && p+1<len(c) && c[p+1][0]==20 {
+     j=0;while j<a {store_arm(code,j,j);j=j+1;}
+     flow_branch(code,fix,0,17);
+    } else {
+     push(calls,pair(len(code),find_fn(fs,ins[3])));emit_arm(code,0);store_arm(code,slots+d-a,0);
+    }
+   }
    else {if op==20 {load_arm(code,slots,9);emit_arm(code,2852717536);emit_arm(code,2432697343+frame*1024);emit_arm(code,2831252477);emit_arm(code,3596551104);}
    else {if op==24 {load_arm(code,slots+d-1,9);store_arm(code,slots+d,9);}else {if op!=21 {error("native lowering mismatch");}}}}}}}}}}}}}
   }

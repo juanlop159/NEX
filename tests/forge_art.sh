@@ -10,6 +10,7 @@ mv forge.svg first.svg
 cmp first.svg forge.svg
 cmp result.txt second.txt
 if [ "$(uname -s)" = Linux ]; then cmp forge.svg "$ROOT/assets/forge.svg"; fi
+cmp "$ROOT/assets/forge.svg" "$ROOT/assets/forge-graphite.svg"
 python3 - <<'PY'
 import xml.etree.ElementTree as ET
 r=ET.parse("forge.svg").getroot()

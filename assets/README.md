@@ -23,3 +23,5 @@ Eight copies of the Fibonacci(11) recursive call tree produce 2,296 calls, 2,288
 - Reproduce: `nex run examples/forge.nex` from the repository root.
 
 Two executions on the local NEX 0.0.9 VM produced identical bytes. CI checks repeatability with the current compiler, graph structure and exact Linux output. The previously published 0.0.11-preview.1 archive remains unchanged; this is the revised repository artwork.
+
+All new release artwork must follow the [evidence and reproduction standard](../docs/ARTWORK.md). The paper and graphite treatment is explicitly a visual simulation, not a claim of physical drawing or a performance measurement.

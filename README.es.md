@@ -75,7 +75,7 @@ nex run examples/forge.nex
 
 Desde la raíz del repositorio se genera `forge.svg`. Consulta el [código fuente](examples/forge.nex) y las [notas de la obra](assets/README.md).
 
-Nuestro objetivo es que cada versión nueva tenga su propia obra reproducible, creada con NEX y representativa de las capacidades alcanzadas.
+Cada nueva versión debe tener una obra reproducible creada con NEX. Toda anotación técnica debe corresponder a un cálculo, una construcción geométrica o un resultado comprobado. Consulta el [estándar de arte](docs/ARTWORK.md).
 
 ## ¿En qué etapa estamos?
 
