@@ -15,18 +15,16 @@ Each four-byte IR index record stores the start and exclusive end of a
 function's IR. A successful result is the function count. All output
 buffers must be distinct and discarded on failure.
 
-Limits inherited from the directory and body parser: eight functions,
-eight total local/parameter slots per function, eight arguments, 32
-expression nesting levels, eight nested structured blocks. This frontend
-does not execute or lower CALL, implement early returns or establish a
-native compiler fixed point. It is a candidate frontend for that later
-machine-code stage.
+Limits inherited from the directory and body parser: 32 functions in the current candidate,
+eight simultaneously live local/parameter slots per function, eight arguments, 32
+expression nesting levels, eight nested structured blocks. The frontend resolves CALL but leaves execution to the separate ARM64
+backend. Native compiler fixed-point self-build remains open.
 
 Tests compare complete resolved IR and function index bytes to independent
 literal/get/call constructions. Cases include forward calls, mutual
 references, nested arguments, arity errors, missing functions, shadowing
-and malformed bodies. The test programs execute on native ARM64; the
-programs represented by the new IR do not yet execute.
+and malformed bodies. Parser tests execute on native ARM64. The separate emitter suite executes
+programs generated from the resolved IR on Linux ARM64.
 
 ## Nested return candidate
 

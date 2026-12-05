@@ -1,7 +1,7 @@
 # Standalone multi-function ARM64 compiler — candidate
 
 The new Linux driver `examples/native_multi_cli.nex` compiles a bounded
-translation unit containing up to sixteen functions. Parameters are explicit
+translation unit containing up to 32 functions. Parameters are explicit
 i64 values (up to eight, including local-slot limits). The frontend resolves
 calls and the backend validates resolved instruction widths, operand depth,
 argument count and initialized slots. The entry function is laid out first.
@@ -14,7 +14,7 @@ in stack slots. All frames are 16-byte aligned. No linker, executable
 memory mapping or Go invocation is involved in a run of the resulting
 compiler. The initial bootstrap build still uses the existing host.
 
-Source, IR and code bounds in the current candidate are 2024, 1768 and 1792 bytes respectively;
+Source, IR and code bounds in the current candidate are 2024, 2040 and 1792 bytes respectively;
 the ELF output is at most 1980 bytes. Main is not callable. Recursion is
 supported by ordinary calls, not guaranteed to terminate or tail optimized.
 The body grammar still requires a final top-level return; reference
@@ -74,10 +74,23 @@ AND precedence, evaluated RHS, signed comparisons and loop re-evaluation.
 
 Without changing the hosted allocator or the 2048-byte frame region,
 the multi-function CLI accepts up to 2024 source bytes (2032 with header,
-plus 16 for the one-byte overflow probe). The directory, IR and index
-consume 192 + 1768 + 64 + 24 header bytes = 2048. The code buffer and
+plus 16 for the one-byte overflow probe). The preceding capacity step fit 192 + 1768 + 64 + 24 header bytes
+into one 2048-byte region. The following step separates those lifetimes. The code buffer and
 ELF maximum stay at 1792 and 1980 bytes. Exact-boundary input must yield
 identical ELF, oversized input must fail before compilation, and separate
 IR/code limit errors must emit no partial executable. The legacy CLI
 retains its original 1024-byte input limit. These are bounded capacity
 improvements, not general allocation or support for arbitrarily large units.
+
+## Separate frame regions and 32-function layout candidate
+
+The directory (384 bytes) and index (128 bytes) remain owned by the outer
+compile function. A helper borrows both and owns its own 2040-byte IR
+buffer (2048 with header). No borrowed pointer escapes its owner's frame.
+A compact u16 offset table replaces function offsets in the bounded layout
+list, allowing 32 functions without changing the argument/local ABI.
+The emitter validates the output size against its u16 offset contract.
+The code buffer and ELF size remain unchanged, so the number of functions
+and their cumulative code size are separate limits. Tests preserve the
+16-function case and add a 32-function call chain, exact high-slot IR and
+rejection of a 33rd declaration. This is not a general heap or self-build.

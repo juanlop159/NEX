@@ -28,6 +28,7 @@ VALID=[
  fixture([("","main","()","{let x=\"}\"; # }\n return i64(0);}",0)]),
  fixture([("","main","()","{}",0)]+[("\n","f"+str(i),"()","{}",0) for i in range(7)]),
  fixture([("","main","()","{}",0)]+[("\n","f"+str(i),"()","{}",0) for i in range(15)]),
+ fixture([("","main","()","{}",0)]+[("\n","f"+str(i),"()","{}",0) for i in range(31)]),
  fixture([("#"+"x"*260+"\n","main","()","{}",0)]),
 ]
 BAD=[
@@ -38,7 +39,8 @@ BAD=[
  (b"fn main(){} extra",96,-2),(b"fn i64(){} fn main(){}",96,-2),
  (b"fn main(){}",11,-4),
  (b"fn main(){}"+b"".join(b" fn f"+str(i).encode()+b"(){}" for i in range(8)),96,-4),
- (b"fn main(){}"+b"".join(b" fn f"+str(i).encode()+b"(){}" for i in range(16)),204,-5),
+ (b"fn main(){}"+b"".join(b" fn f"+str(i).encode()+b"(){}" for i in range(16)),192,-4),
+ (b"fn main(){}"+b"".join(b" fn f"+str(i).encode()+b"(){}" for i in range(32)),396,-5),
  (b"fn main(){} fn f("+b",".join(b"x"+str(i).encode()+b":i64" for i in range(9))+b"){}",96,-5),
 ]
 DRIVER=r'''
@@ -68,7 +70,7 @@ fn check(raw:string,want:string,cap:i64,status:i64):i64 {
 }
 '''
 def run():
-    cases=[(src,want,192,count) for src,want,count in VALID]
+    cases=[(src,want,384,count) for src,want,count in VALID]
     cases.extend((src,b"",cap,status) for src,cap,status in BAD)
     with tempfile.TemporaryDirectory() as tmp:
         d=pathlib.Path(tmp)

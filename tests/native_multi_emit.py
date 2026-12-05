@@ -17,6 +17,7 @@ CASES=[
  ("fn main(){let n=i64(0);while inc(n)<i64(42){n=inc(n);}return inc(n);} fn inc(n:i64){return n+i64(1);}",42),
 ]
 CASES.append(("fn main(){return f14();} "+" ".join(f"fn f{i}(){{return f{i-1}();}}" if i else "fn f0(){return i64(42);}" for i in range(15)),42))
+CASES.append(("fn main(){return f30();} "+" ".join(f"fn f{i}(){{return f{i-1}();}}" if i else "fn f0(){return i64(42);}" for i in range(31)),42))
 CASES.extend([
  ("fn main(){return f(i64(1))+f(i64(0));} fn f(x:i64){let r=i64(0);if x==i64(1){let a=i64(19);r=a;}else{let a=i64(23);r=a;}return r;}",42),
  ("fn main(){return f();} fn f(){let x=i64(0);while x<i64(6){let y=i64(7);x=x+i64(1);}let y=i64(7);return x*y;}",42),
@@ -36,7 +37,7 @@ BAD=[
  "fn main(){if i64(1)==i64(1){let x=i64(1);}return x;}",
  "fn main(){while i64(0)==i64(1){let x=i64(1);}return x;}",
  "fn main(){let a=i64(0);if a==i64(0){let a=i64(42);}return a;}",
- "fn main(){return i64(0);}"+" ".join(f"fn f{i}(){{return i64(0);}}" for i in range(16)),
+ "fn main(){return i64(0);}"+" ".join(f"fn f{i}(){{return i64(0);}}" for i in range(32)),
  "fn main(){return unknown();}",
  "fn main(){return f(i64(1));} fn f(){return i64(0);}",
  "fn main(){return main();}",
@@ -93,9 +94,9 @@ def run():
             assert a.returncode==b.returncode==0 and a.stdout==b.stdout and not b.stderr,(a,b)
             r=compile_raw(exact+b" ")
             assert r.returncode==1 and not r.stdout and r.stderr==b"nex: source exceeds 2024 bytes\n",r
-            # 9n literal bytes plus n-1 ADDs. 177 terms exceed 1768 IR bytes;
-            # 176 fit IR but exceed the deliberately unchanged code capacity.
-            for n,needle in [(177,b"IR capacity exceeded"),(176,b"code or ELF capacity exceeded")]:
+            # 9n literal bytes plus n-1 ADDs. 205 terms exceed 2040 IR bytes;
+            # 204 fit IR but exceed the deliberately unchanged code capacity.
+            for n,needle in [(205,b"IR capacity exceeded"),(204,b"code or ELF capacity exceeded")]:
                 raw=("fn main(){return "+"+".join(["i64(1)"]*n)+";}").encode()
                 assert len(raw)<=2024
                 r=compile_raw(raw)

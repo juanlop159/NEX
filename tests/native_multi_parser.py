@@ -24,6 +24,7 @@ VALID=[
          [get(0)+oracle("i64(0)")+bytes([30])+oracle("i64(42)")+bytes([49,37])+get(0),oracle("i64(0)")+call(0,1)]),
 ]
 VALID.append(fixture("fn main(){return f14();} "+" ".join(f"fn f{i}(){{return i64({i});}}" for i in range(15)),[call(15,0)]+[oracle(f"i64({i})") for i in range(15)]))
+VALID.append(fixture("fn main(){return f30();} "+" ".join(f"fn f{i}(){{return i64({i});}}" for i in range(31)),[call(31,0)]+[oracle(f"i64({i})") for i in range(31)]))
 VALID.append(fixture("fn main(){let x=i64(0);if x==i64(0){let a=i64(42);x=a;}else{let a=i64(1);x=a;}let b=x;return b;}",
  [oracle("i64(0)")+bytes([3,0])+get(0)+oracle("i64(0)")+bytes([30])+oracle("i64(42)")+bytes([3,1])+get(1)+bytes([3,0,36])+oracle("i64(1)")+bytes([3,1])+get(1)+bytes([3,0,37])+get(0)+bytes([3,1])+get(1)]))
 VALID.append(fixture("fn main(){f();return i64(42);} fn f(){return i64(0);}",[call(1,0)+bytes([50])+oracle("i64(42)"),oracle("i64(0)")]))
@@ -59,7 +60,7 @@ fn verify_buffers(src:bytes,table:bytes,ir:bytes,index:bytes,want:string,wi:stri
  return i64(0);
 }
 fn verify(src:bytes,want:string,wi:string,status:i64,cap:i64):i64 {
- let table=byte_buffer(i64(192));let ir=byte_buffer_large(i64(256));let index=byte_buffer(cap);
+ let table=byte_buffer(i64(384));let ir=byte_buffer_large(i64(512));let index=byte_buffer(cap);
  return verify_buffers(src,table,ir,index,want,wi,status);
 }
 fn check(raw:string,want:string,wi:string,status:i64,cap:i64):i64 {
@@ -69,7 +70,7 @@ fn check(raw:string,want:string,wi:string,status:i64,cap:i64):i64 {
 }
 '''
 def run():
-    cases=[(*x,64) for x in VALID]+[(s,b"",b"",-2,64) for s in BAD]
+    cases=[(*x,128) for x in VALID]+[(s,b"",b"",-2,128) for s in BAD]
     cases.append(("fn main(){return i64(1);}",b"",b"",-4,3))
     with tempfile.TemporaryDirectory() as tmp:
         d=pathlib.Path(tmp)

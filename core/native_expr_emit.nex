@@ -40,7 +40,7 @@ fn ng_read_literal(ir:bytes,p:i64):i64 {
 # -2 malformed stream, -5 operand depth limit.
 fn ng_peak_range(ir:bytes,start:i64,n:i64,meta:list,table:bytes,arity:i64,count:i64):i64 {
  if start<i64(0) || n<start || n>i64(len(ir)) || arity<i64(0) || arity>i64(8) ||
- count<i64(0) || count>i64(16) || count*i64(12)>i64(len(table)) {return i64(-2);}
+ count<i64(0) || count>i64(32) || count*i64(12)>i64(len(table)) {return i64(-2);}
  let p=start;let d=i64(0);let peak=i64(0);let slots=arity;let high=arity;let blocks=list();let scopes=list();let logical=i64(0);
  while p<n {
   let op=ir[p];p=p+i64(1);
