@@ -1,0 +1,2 @@
+use "../lib/sha256.nex";
+fn main() {print(sha256(read("input.bin")));}

@@ -1,0 +1,42 @@
+# SHA-256 (FIPS 180-4). Unsigned 32-bit words represented exactly as numbers.
+# No host crypto primitives. Not designed to be constant-time.
+fn sha_tables() {
+ let x=array(256);let a=array(256);let p=0;
+ while p<16 {let q=0;while q<16 {
+  let u=p;let v=q;let z=0;let w=0;let bit=1;let i=0;
+  while i<4 {let b=u%2;let c=v%2;z=z+((b+c)%2)*bit;w=w+b*c*bit;u=floor(u/2);v=floor(v/2);bit=bit*2;i=i+1;}
+  x[p*16+q]=z;a[p*16+q]=w;q=q+1;
+ }p=p+1;}
+ let t=list();push(t,x);push(t,a);return t;
+}
+fn sha_word(x,y,t) {let r=0;let i=0;let bit=1;while i<8 {r=r+t[(x%16)*16+y%16]*bit;x=floor(x/16);y=floor(y/16);bit=bit*16;i=i+1;}return r;}
+fn sha_x3(a,b,c,t) {return sha_word(sha_word(a,b,t),c,t);}
+fn sha_rot(x,p) {return floor(x/p)+(x%p)*(4294967296/p);}
+fn sha_hex_word(x) {let h="0123456789abcdef";let s="";let i=0;while i<8 {let j=x%16;s=concat(slice(h,j,j+1),s);x=floor(x/16);i=i+1;}return s;}
+fn sha256(data) {
+ let n=len(data);if n>1048576 {error("SHA-256 prototype limit: 1 MiB");}
+ let tables=sha_tables();let xt=tables[0];let at=tables[1];
+ let ks="428a2f9871374491b5c0fbcfe9b5dba53956c25b59f111f1923f82a4ab1c5ed5d807aa9812835b01243185be550c7dc372be5d7480deb1fe9bdc06a7c19bf174e49b69c1efbe47860fc19dc6240ca1cc2de92c6f4a7484aa5cb0a9dc76f988da983e5152a831c66db00327c8bf597fc7c6e00bf3d5a7914706ca63511429296727b70a852e1b21384d2c6dfc53380d13650a7354766a0abb81c2c92e92722c85a2bfe8a1a81a664bc24b8b70c76c51a3d192e819d6990624f40e3585106aa07019a4c1161e376c082748774c34b0bcb5391c0cb34ed8aa4a5b9cca4f682e6ff3748f82ee78a5636f84c878148cc7020890befffaa4506cebbef9a3f7c67178f2";
+ let k=array(64);let i=0;while i<64 {let j=0;let v=0;while j<8 {let c=ks[8*i+j];let d=c-48;if c>=97 {d=c-87;}v=v*16+d;j=j+1;}k[i]=v;i=i+1;}
+ let h=array(8);h[0]=1779033703;h[1]=3144134277;h[2]=1013904242;h[3]=2773480762;h[4]=1359893119;h[5]=2600822924;h[6]=528734635;h[7]=1541459225;
+ let total=64*floor((n+72)/64);let w=array(64);let offset=0;
+ while offset<total {
+  i=0;while i<16 {let j=0;let value=0;while j<4 {let p=offset+4*i+j;let b=0;
+   if p<n {b=data[p];}else {if p==n {b=128;}else {if p>=total-4 {let divisor=1;let z=total-1-p;while z>0 {divisor=divisor*256;z=z-1;}b=floor(n*8/divisor)%256;}}}
+   value=value*256+b;j=j+1;}w[i]=value;i=i+1;}
+  while i<64 {let a=w[i-15];let b=w[i-2];let s0=sha_x3(sha_rot(a,128),sha_rot(a,262144),floor(a/8),xt);let s1=sha_x3(sha_rot(b,131072),sha_rot(b,524288),floor(b/1024),xt);w[i]=(w[i-16]+s0+w[i-7]+s1)%4294967296;i=i+1;}
+  let a=h[0];let b=h[1];let c=h[2];let d=h[3];let e=h[4];let f=h[5];let g=h[6];let hh=h[7];i=0;
+  while i<64 {
+   let s1=sha_x3(sha_rot(e,64),sha_rot(e,2048),sha_rot(e,33554432),xt);
+   let ch=sha_word(g,sha_word(e,sha_word(f,g,xt),at),xt);
+   let t1=(hh+s1+ch+k[i]+w[i])%4294967296;
+   let s0=sha_x3(sha_rot(a,4),sha_rot(a,8192),sha_rot(a,4194304),xt);
+   let maj=sha_word(sha_word(a,b,at),sha_word(c,sha_word(a,b,xt),at),xt);
+   let t2=(s0+maj)%4294967296;
+   hh=g;g=f;f=e;e=(d+t1)%4294967296;d=c;c=b;b=a;a=(t1+t2)%4294967296;i=i+1;
+  }
+  h[0]=(h[0]+a)%4294967296;h[1]=(h[1]+b)%4294967296;h[2]=(h[2]+c)%4294967296;h[3]=(h[3]+d)%4294967296;h[4]=(h[4]+e)%4294967296;h[5]=(h[5]+f)%4294967296;h[6]=(h[6]+g)%4294967296;h[7]=(h[7]+hh)%4294967296;
+  offset=offset+64;
+ }
+ let s="";i=0;while i<8 {s=concat(s,sha_hex_word(h[i]));i=i+1;}return s;
+}

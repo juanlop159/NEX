@@ -9,9 +9,9 @@ function calls have already been resolved by the native backend.
   No dynamic loader or libraries.
 - macOS ARM64: Mach-O executable, a page-zero guard, read/execute text
   and read-only link-edit metadata, 16 KiB alignment, LC_MAIN, dyld and
-  libSystem. The system supplies process entry and return. Apple's
-  codesign tool must apply an ad-hoc signature before execution.
-  The NEX compiler does not yet implement code signing.
+  libSystem. The system supplies process entry and return. NEX emits
+  an embedded ad-hoc CodeDirectory itself with SHA-256 page hashes.
+  Apple's codesign tool is used only for independent verification.
 
 Both images share exactly the same program instruction bytes as
 `native.o`; only their packaging and Linux entry stub differ. No
@@ -25,7 +25,6 @@ From a separate, empty directory:
 cp /path/to/nex-lang/examples/native_calls.nex native-input.nex
 nex run /path/to/nex-lang/core/native_image.nex
 chmod +x native-macos
-codesign --force --sign - native-macos
 codesign --verify --strict native-macos
 ./native-macos
 echo $?
@@ -47,3 +46,5 @@ arrays, native heap or standalone compiler are claimed.
 
 Format references: Arm AAELF64 specification, Linux elf(5), Apple Mach-O
 loader definitions and platform codesign conventions.
+
+The embedded signature is deterministic and contains no certificate, private key, entitlements or publisher identity. It is for locally generated executables, not notarization, secure distribution or signed NEX updates. The tests independently recompute each SHA-256 page hash and reject a modified executable with Apple's verifier. The hash library is a reference implementation, bounded to 1 MiB input and not designed for constant-time use. See Apple's XNU cs_blobs.h for the binary format.
