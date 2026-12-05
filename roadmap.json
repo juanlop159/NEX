@@ -329,11 +329,11 @@
         },
         {
           "id": "units",
-          "en": "Dimensions and error bounds",
-          "es": "Dimensiones y cotas de error",
-          "status": "planned",
-          "criterion": "Unit contracts, error budgets and analytic validation",
-          "evidence": "ROADMAP.md",
+          "en": "Units of measure and validated laws",
+          "es": "Unidades de medida y leyes validadas",
+          "status": "verified",
+          "criterion": "Dimensions checked at compile time and erased; 118-case conformance suite; 7 physical laws validated against analytic references within stated error budgets. Scale conversion and propagated error bounds not included",
+          "evidence": "pull/45",
           "requires": [
             "types",
             "math"
