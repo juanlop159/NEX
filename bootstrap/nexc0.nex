@@ -29,7 +29,7 @@ fn A_IMG() { return 9400000; }
 fn IMG_MAX() { return 6300000; }
 fn A_ARG() { return 15800000; }
 fn A_MSG() { return 15806000; }
-fn MEM() { return 16000000; }
+fn MEM() { return 1073741824; }
 
 # Global cells (8 bytes each, at k*8):
 #  1 source length   2 lexer position   3 token kind   4 token start
@@ -226,6 +226,15 @@ fn intrinsic(m, a, n) {
   if span_is(m, a, n, "sys_read") { return 17; }
   if span_is(m, a, n, "sys_write") { return 18; }
   if span_is(m, a, n, "sys_close") { return 19; }
+  if span_is(m, a, n, "wadd") { return 34; }
+  if span_is(m, a, n, "wsub") { return 35; }
+  if span_is(m, a, n, "wmul") { return 36; }
+  if span_is(m, a, n, "umulh") { return 37; }
+  if span_is(m, a, n, "ult") { return 38; }
+  if span_is(m, a, n, "clz") { return 39; }
+  if span_is(m, a, n, "sys_ticks") { return 40; }
+  if span_is(m, a, n, "sys_tick_hz") { return 41; }
+  if span_is(m, a, n, "sys_cwd") { return 42; }
   if sbyte("f", 0) == ld8(m, A_SRC() + a) { return float_intrinsic(m, a, n); }
   return 0;
 }
@@ -243,12 +252,14 @@ fn float_intrinsic(m, a, n) {
   if span_is(m, a, n, "f_lt") { return 30; }
   if span_is(m, a, n, "f_le") { return 31; }
   if span_is(m, a, n, "f_eq") { return 32; }
+  if span_is(m, a, n, "f_fma") { return 33; }
   return 0;
 }
 fn iarity(k) {
   if k == 1 { return 0; }
-  if k == 13 || k == 14 || k == 20 || k == 21 || (k >= 26 && k <= 29) { return 1; }
-  if k == 3 || k == 5 || k == 16 { return 3; }
+  if k == 13 || k == 14 || k == 20 || k == 21 || (k >= 26 && k <= 29) || k == 40 || k == 41 { return 1; }
+  if k == 3 || k == 5 || k == 16 || k == 33 || k == 42 { return 3; }
+  if k == 39 { return 1; }
   if k == 15 || k == 17 || k == 18 { return 4; }
   return 2;
 }
@@ -644,7 +655,25 @@ fn builtin(m, k) {
     return 0;
   }
   if k == 19 { emit(m, 2852193248); syscall(m, 57, 6); return 0; }
+  if k >= 34 && k <= 39 { wide_op(m, k); return 0; }
+  # Generic-timer counter and frequency (monotonic, readable from user mode
+  # on macOS and Linux): isb orders the read after earlier instructions.
+  if k == 40 { emit(m, 3573759967); emit(m, 3577471040); return 0; }
+  if k == 41 { emit(m, 3577470976); return 0; }
+  if k == 42 { cwd_op(m); return 0; }
   if k >= 20 { float_op(m, k); }
+  return 0;
+}
+
+# Two's-complement wrapping arithmetic and unsigned comparisons for hashing,
+# multi-word arithmetic and bit manipulation; none of these trap.
+fn wide_op(m, k) {
+  if k == 34 { emit(m, 2332098560); }   # add x0, x0, x1
+  if k == 35 { emit(m, 3405840384); }   # sub x0, x0, x1
+  if k == 36 { emit(m, 2600565760); }   # mul x0, x0, x1
+  if k == 37 { emit(m, 2613148672); }   # umulh x0, x0, x1
+  if k == 38 { emit(m, 3942711327); emit(m, 2594121696); }   # cmp; cset lo
+  if k == 39 { emit(m, 3670020096); }   # clz x0, x0
   return 0;
 }
 
@@ -668,6 +697,12 @@ fn float_op(m, k) {
   if k >= 22 && k <= 25 || k >= 30 {
     emit(m, 2657550369);               # fmov d1, x1
   }
+  if k == 33 {
+    emit(m, 2657550402);               # fmov d2, x2
+    emit(m, 524355584);                # fmadd d0, d0, d1, d2 (one rounding)
+    emit(m, 2657484800);               # fmov x0, d0
+    return 0;
+  }
   if k == 22 { emit(m, 509683712); }
   if k == 23 { emit(m, 509687808); }
   if k == 24 { emit(m, 509675520); }
@@ -676,7 +711,7 @@ fn float_op(m, k) {
   if k == 27 { emit(m, 509952000); }
   if k == 28 { emit(m, 509689856); }
   if k == 29 { emit(m, 509657088); }
-  if k >= 30 {
+  if k >= 30 && k <= 32 {
     emit(m, 509681664);                # fcmp d0, d1 (unordered: all false)
     if k == 30 { emit(m, 2594133984); }
     if k == 31 { emit(m, 2594146272); }
@@ -714,6 +749,47 @@ fn arg_copy(m) {
   emit(m, 335544323);                  # b end (+3)
   emit(m, 941648095);                  # too_long: strb wzr, [x6, x0]
   emit(m, 2457862144);                 # movn x0, #0
+  return 0;
+}
+
+# sys_cwd(m, dst, max): the working directory as a NUL-terminated path in
+# the arena (max >= 1024). Non-negative on success, -errno otherwise.
+# Linux has getcwd; Darwin has no such system call, so "." is opened and
+# asked for its path with fcntl(F_GETPATH).
+fn cwd_op(m) {
+  emit(m, 4044357727);                 # cmp x2, #1024
+  guard(m, 2, 3);
+  emit(m, 3944349759);                 # cmp x1, x26
+  guard(m, 9, 3);
+  emit(m, 3405841220);                 # sub x4, x26, x1
+  emit(m, 3942907999);                 # cmp x2, x4
+  guard(m, 9, 3);
+  if g(m, 18) == 2 {
+    emit(m, 2332099456);               # add x0, x28, x1
+    emit(m, 2852258785);               # mov x1, x2
+    syscall(m, 17, 0);
+    return 0;
+  }
+  emit(m, 2332099465);                 # add x9, x28, x1
+  emit(m, 1384121802);                 # movz w10, #46 ('.')
+  emit(m, 956301610);                  # strb w10, [x9]
+  emit(m, 956302655);                  # strb wzr, [x9, #1]
+  emit(m, 2852717536);                 # mov x0, x9
+  emit(m, 3531603969);                 # movz x1, #0 (O_RDONLY)
+  emit(m, 3531603970);                 # movz x2, #0
+  syscall(m, 0, 5);                    # open
+  emit(m, 4043309087);                 # cmp x0, #0
+  let skip = here(m);
+  emit(m, 0);                          # b.lt end (patched)
+  emit(m, 2852127723);                 # mov x11, x0 (fd)
+  emit(m, 3531605569);                 # movz x1, #50 (F_GETPATH)
+  emit(m, 2852717538);                 # mov x2, x9
+  syscall(m, 0, 92);                   # fcntl
+  emit(m, 2852127724);                 # mov x12, x0
+  emit(m, 2852848608);                 # mov x0, x11
+  syscall(m, 0, 6);                    # close
+  emit(m, 2852914144);                 # mov x0, x12
+  put32(m, A_CODE() + skip, 1409286144 + rel(skip, here(m), 524288) * 32 + 11);
   return 0;
 }
 

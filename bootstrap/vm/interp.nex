@@ -1,0 +1,218 @@
+# The nexvm interpreter: executes verified NEXBC1 functions with the same
+# observable semantics as the Go host VM (cmd/nex/main.go).
+# Opcodes: 0 Num 1 Str 2 Get 3 Set 4 Add 5 Sub 6 Mul 7 Div 8 Mod 9 Neg
+# 10 Not 11 Eq 12 Ne 13 Lt 14 Le 15 Gt 16 Ge 17 Jmp 18 Jz 19 Call 20 Ret
+# 21 Pop 22 Index 23 Store 24 Dup 25 Jnz
+
+fn I64MIN() { return 0 - 9223372036854775807 - 1; }
+fn NANBITS() { return 9221120237041090560; }
+
+# Exact IEEE remainder with the sign of x, as Go's math.Mod.
+fn fmod(x, y) {
+  if f_eq(y, 0) || !f_eq(x, x) || !f_eq(y, y) || f_eq(f_abs(x), f_div(f_int(1), f_int(0))) { return NANBITS(); }
+  let ax = f_abs(x);
+  let ay = f_abs(y);
+  if f_eq(ay, f_div(f_int(1), f_int(0))) { return x; }
+  if f_lt(ax, ay) { return x; }
+  let r = ax;
+  while f_le(ay, r) {
+    let t = ay;
+    while f_le(f_add(t, t), r) { t = f_add(t, t); }
+    r = f_sub(r, t);
+  }
+  if f_lt(x, 0) || (f_eq(x, 0) && x < 0) { return f_neg(r); }
+  return r;
+}
+
+# Checked i64 operations with the Go host's messages. Pushes the result.
+fn i64_binary(m, op, av, bv) {
+  if kind(av) != 4 || kind(bv) != 4 { vm_fail(m, "mixed i64/f64: explicit conversion required"); return 0; }
+  let x = i64_of(m, av);
+  let y = i64_of(m, bv);
+  let big = 9223372036854775807;
+  if op == 4 {
+    if (y > 0 && x > big - y) || (y < 0 && x < I64MIN() - y) { vm_fail(m, "i64 overflow"); return 0; }
+    return push(m, box_i64(m, x + y));
+  }
+  if op == 5 {
+    if (y > 0 && x < I64MIN() + y) || (y < 0 && x > big + y) { vm_fail(m, "i64 overflow"); return 0; }
+    return push(m, box_i64(m, x - y));
+  }
+  if op == 6 {
+    if x == 0 || y == 0 { return push(m, box_i64(m, 0)); }
+    if (x == I64MIN() && y == 0 - 1) || (y == I64MIN() && x == 0 - 1) { vm_fail(m, "i64 overflow"); return 0; }
+    if !mul_fits(x, y) { vm_fail(m, "i64 overflow"); return 0; }
+    return push(m, box_i64(m, x * y));
+  }
+  if op == 7 || op == 8 {
+    if y == 0 { vm_fail(m, "i64 division by zero"); return 0; }
+    if op == 7 {
+      if x == I64MIN() && y == 0 - 1 { vm_fail(m, "i64 overflow"); return 0; }
+      return push(m, box_i64(m, x / y));
+    }
+    if y == 0 - 1 { return push(m, box_i64(m, 0)); }
+    return push(m, box_i64(m, x % y));
+  }
+  if op == 11 { return push(m, truth(x == y)); }
+  if op == 12 { return push(m, truth(x != y)); }
+  if op == 13 { return push(m, truth(x < y)); }
+  if op == 14 { return push(m, truth(x <= y)); }
+  if op == 15 { return push(m, truth(x > y)); }
+  if op == 16 { return push(m, truth(x >= y)); }
+  vm_fail(m, "unsupported i64 operation");
+  return 0;
+}
+# Whether x * y fits in i64 (x, y nonzero). A negative product may reach
+# the most negative value, one beyond the largest positive magnitude.
+fn mul_fits(x, y) {
+  if x == I64MIN() { return y == 1; }
+  if y == I64MIN() { return x == 1; }
+  let ax = x;
+  if ax < 0 { ax = 0 - ax; }
+  let ay = y;
+  if ay < 0 { ay = 0 - ay; }
+  let q = div(9223372036854775807, ay);
+  if ax <= q { return 1; }
+  if (x < 0) != (y < 0) && ax == q + 1 && 9223372036854775807 % ay == ay - 1 { return 1; }
+  return 0;
+}
+
+fn equal(m, a, b) {
+  let ka = kind(a);
+  if ka != kind(b) { return 0; }
+  if ka == 0 { return f_eq(a, b); }
+  if ka == 4 { return i64_of(m, a) == i64_of(m, b); }
+  if ka == 2 { return str_eq(m, a, b); }
+  if ka == 3 { return vaddr(a) == vaddr(b); }
+  vm_fail(m, "array equality undefined");
+  return 0;
+}
+
+fn binary(m, op) {
+  let bv = pop(m);
+  let av = pop(m);
+  if kind(av) == 4 || kind(bv) == 4 { return i64_binary(m, op, av, bv); }
+  if op == 11 || op == 12 {
+    let e = equal(m, av, bv);
+    if op == 12 { e = !e; }
+    return push(m, truth(e));
+  }
+  if kind(av) != 0 || kind(bv) != 0 { vm_fail(m, "expected number"); return 0; }
+  if op == 4 { return push(m, f_add(av, bv)); }
+  if op == 5 { return push(m, f_sub(av, bv)); }
+  if op == 6 { return push(m, f_mul(av, bv)); }
+  if op == 7 { return push(m, f_div(av, bv)); }
+  if op == 8 { return push(m, fmod(av, bv)); }
+  if op == 13 { return push(m, truth(f_lt(av, bv))); }
+  if op == 14 { return push(m, truth(f_le(av, bv))); }
+  if op == 15 { return push(m, truth(f_lt(bv, av))); }
+  return push(m, truth(f_le(bv, av)));
+}
+
+fn index_get(m) {
+  let j = to_int(m, pop(m));
+  let a = pop(m);
+  if failed(m) { return 0; }
+  let n = seq_len(m, a);
+  if failed(m) { return 0; }
+  if j < 0 || j >= n { vm_fail_num(m, "index ", j, " out of range"); return 0; }
+  let k = kind(a);
+  if k == 1 { return push(m, arr_at(m, a, j)); }
+  if k == 2 { return push(m, f_int(sbyte_of(m, a, j))); }
+  return push(m, list_at(m, a, j));
+}
+fn index_put(m, a, j, x) {
+  let n = seq_len(m, a);
+  if failed(m) { return 0; }
+  if j < 0 || j >= n { vm_fail_num(m, "index ", j, " out of range"); return 0; }
+  let k = kind(a);
+  if k == 1 {
+    if kind(x) != 0 { vm_fail(m, "expected number"); return 0; }
+    return arr_put(m, a, j, x);
+  }
+  if k == 3 { return list_put(m, a, j, x); }
+  vm_fail(m, "not mutable");
+  return 0;
+}
+
+# Run function f with its arguments on the stack at [base, base + params).
+# On return the result is at stack[base] and the top is base + 1.
+fn exec(m, f, base) {
+  let r = fn_rec(f);
+  let slots = ld64(m, r + 24);
+  let start = ld64(m, r + 32);
+  let count = ld64(m, r + 40);
+  if base + slots + ld64(m, r + 48) + 2 >= STACK_MAX() { vm_fail(m, "stack overflow"); return 0; }
+  let i = ld64(m, r + 16);
+  while i < slots { sset(m, base + i, 0); i = i + 1; }
+  gs(m, 6, base + slots);
+  let pc = 0;
+  while pc < count {
+    let p = A_CODE() + (start + pc) * 32;
+    let op = ld64(m, p);
+    pc = pc + 1;
+    if op == 2 { push(m, sget(m, base + ld64(m, p + 8))); }
+    else { if op == 0 { push(m, ld64(m, p + 16)); }
+    else { if op == 3 { sset(m, base + ld64(m, p + 8), pop(m)); }
+    else { if op == 18 {
+      let c = pop(m);
+      if kind(c) != 0 { vm_fail(m, "expected number"); return 0; }
+      if f_eq(c, 0) { pc = ld64(m, p + 8); }
+    }
+    else { if op == 17 { pc = ld64(m, p + 8); }
+    else { if op == 19 {
+      let argc = ld64(m, p + 8);
+      let target = ld64(m, p + 24);
+      let nb = sp(m) - argc;
+      if target < 0 { builtin(m, 0 - target, nb, argc); }
+      else {
+        gs(m, 7, g(m, 7) + 1);
+        if g(m, 7) > 512 { vm_fail(m, "call depth limit"); return 0; }
+        exec(m, target, nb);
+        gs(m, 7, g(m, 7) - 1);
+      }
+      if failed(m) { return 0; }
+      gs(m, 6, nb + 1);
+    }
+    else { if op == 20 {
+      sset(m, base, pop(m));
+      gs(m, 6, base + 1);
+      return 0;
+    }
+    else { if op >= 4 && op <= 16 && op != 9 && op != 10 { binary(m, op); }
+    else { if op == 1 { push(m, ld64(m, p + 24)); }
+    else { if op == 21 { pop(m); }
+    else { if op == 22 { index_get(m); }
+    else { if op == 23 {
+      let x = pop(m);
+      let j = to_int(m, pop(m));
+      let a = pop(m);
+      if !failed(m) { index_put(m, a, j, x); }
+    }
+    else { if op == 24 { push(m, sget(m, sp(m) - 1)); }
+    else { if op == 25 {
+      let c2 = pop(m);
+      if kind(c2) != 0 { vm_fail(m, "expected number"); return 0; }
+      if !f_eq(c2, 0) { pc = ld64(m, p + 8); }
+    }
+    else { if op == 9 {
+      let v = pop(m);
+      if kind(v) == 4 {
+        let iv = i64_of(m, v);
+        if iv == I64MIN() { vm_fail(m, "i64 overflow"); return 0; }
+        push(m, box_i64(m, 0 - iv));
+      } else {
+        if kind(v) != 0 { vm_fail(m, "expected number"); return 0; }
+        push(m, f_neg(v));
+      }
+    }
+    else { if op == 10 {
+      let v2 = pop(m);
+      if kind(v2) != 0 { vm_fail(m, "expected number"); return 0; }
+      push(m, truth(f_eq(v2, 0)));
+    } } } } } } } } } } } } } } } }
+    if failed(m) { return 0; }
+  }
+  vm_fail(m, "missing return");
+  return 0;
+}

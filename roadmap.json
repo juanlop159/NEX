@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "asOf": "2026-12-05",
-  "sourceCommit": "43ec871a111131b3c44ad9d2f93268f465eb7782",
+  "sourceCommit": "97bb0798a107ccb319cfa4ff6767734d6178bfd9",
   "release": "0.0.11 FORGE",
   "next": "0.0.12 ANVIL",
   "groups": [
@@ -164,16 +164,26 @@
           ]
         },
         {
+          "id": "nexvm",
+          "en": "Native VM without Go",
+          "es": "VM nativa sin Go",
+          "status": "verified",
+          "criterion": "VM in NEX-0 runs the NEX compiler and all 44 repository programs identically to the Go host",
+          "evidence": "bootstrap/vm/README.md",
+          "requires": [
+            "seed",
+            "gc"
+          ]
+        },
+        {
           "id": "fixedpoint",
           "en": "Native compiler fixed point",
           "es": "Punto fijo nativo",
-          "status": "planned",
-          "criterion": "Compile the complete NEX compiler natively, then reproduce bytes without Go",
-          "evidence": "ROADMAP.md",
+          "status": "verified",
+          "criterion": "Go-free cycle: nexvm and core.json regenerate the seed compiler, the VM and the compiler bytecode byte for byte (macOS, Linux via QEMU)",
+          "evidence": "bootstrap/vm/README.md",
           "requires": [
-            "seed",
-            "heap",
-            "types"
+            "nexvm"
           ]
         }
       ]
@@ -560,7 +570,7 @@
           "en": "Stable 1.0 contract",
           "es": "Contrato estable 1.0",
           "status": "planned",
-          "criterion": "Native fixed point, compatibility and security review",
+          "criterion": "Published seed binary, compatibility and security review",
           "evidence": "ROADMAP.md",
           "requires": [
             "fixedpoint",

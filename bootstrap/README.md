@@ -73,7 +73,7 @@ hosted VM and natively.
 
 | Intrinsic | Meaning |
 |---|---|
-| `mem_new()` | handle for the program arena (16 000 000 bytes, zero-filled) |
+| `mem_new()` | handle for the program arena (1 GiB natively, zero-filled and committed lazily by the OS; stage 0 provides the 16 000 000 bytes nexc0 uses) |
 | `ld8(m,a)` `st8(m,a,v)` | byte access; `v` must be 0–255 |
 | `ld64(m,a)` `st64(m,a,v)` | little-endian 64-bit access |
 | `div band bor bxor shl shr` | truncating division and bitwise operations; shifts 0–63 |
@@ -83,6 +83,9 @@ hosted VM and natively.
 | `f_int f_trunc` | i64 → binary64 (round to nearest even); binary64 → i64 truncating, trapping on NaN or out of range |
 | `f_add f_sub f_mul f_div f_sqrt` | IEEE-754 binary64 on bit patterns, round to nearest even; Inf and NaN propagate |
 | `f_floor f_neg f_abs f_lt f_le f_eq` | floor (keeps −0), sign operations, ordered comparisons (false for NaN) |
+| `f_fma(a,b,c)` | a·b + c with a single rounding (native only) |
+| `wadd wsub wmul umulh ult clz` | two's-complement wrapping arithmetic, high half of an unsigned product, unsigned less-than, leading zeros (native only; never trap) |
+| `sys_ticks(m)` `sys_tick_hz(m)` `sys_cwd(m,dst,max)` | monotonic timer counter and frequency; working directory |
 
 Every arena access is checked against the arena bounds before it happens.
 The last eight bytes can be read but never written, so a path handed to the
@@ -142,6 +145,14 @@ allocations, 888 704-byte spaces): the fixed policy collected once with an
 222 KB and settled at its 56 KB floor. It buys footprint with collections;
 it is not faster, and which is preferable depends on the program.
 
+## nexvm
+
+[`vm/`](vm/README.md) is the NEX virtual machine written in NEX-0. Together
+with the NEX compiler's bytecode it compiles and runs complete NEX programs
+without the Go host: 44 of 44 repository programs match the Go VM, and
+`cycle.sh` regenerates the seed compiler, the VM and the compiler bytecode
+from each other, byte for byte, with no Go process.
+
 ## Limits — what this is not
 
 - NEX-0 is not the NEX language. There are no float literals, type checking
@@ -149,7 +160,8 @@ it is not faster, and which is preferable depends on the program.
   structs, closures or garbage collection. The
   full NEX compiler (`core/compiler.nex`) still runs on the Go-hosted VM;
   compiling it natively is the next gate.
-- The arena is a fixed static segment, not OS-backed memory. Raw arena
+- The arena is a fixed static segment (1 GiB of zero-fill virtual memory),
+  not OS-managed growth. Raw arena
   exhaustion is a bounds trap; the heap library turns its own exhaustion
   into a recoverable null. The heap uses semispaces (half the region idle)
   and needs explicit root handles; there is no generational or concurrent

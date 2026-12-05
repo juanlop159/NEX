@@ -1,0 +1,345 @@
+# nexvm core: memory map, errors, buffered output, NaN-boxed values and the
+# garbage-collected value heap. Native-only (uses full 64-bit operations).
+
+# ---------------------------------------------------------------- memory map
+fn A_OUT() { return 65536; }          # stdout buffer, 64 KiB
+fn A_ERR() { return 131072; }         # error message, 4 KiB
+fn A_TMP() { return 140000; }         # paths and formatting, 8 KiB
+fn A_BIG() { return 150000; }         # bignum scratch, 48 KiB
+fn A_FUN() { return 1000000; }        # function records, 64 bytes
+fn FUN_MAX() { return 8192; }
+fn A_NAME() { return 1600000; }       # function name bytes
+fn NAME_MAX() { return 1000000; }
+fn A_FHASH() { return 2700000; }      # name hash table, 16384 slots
+fn A_CODE() { return 3000000; }       # instructions, 32 bytes
+fn CODE_MAX() { return 1000000; }
+fn A_STATIC() { return 36000000; }    # constant strings (never move)
+fn STATIC_MAX() { return 16000000; }
+fn A_FILE() { return 53000000; }      # file input buffer
+fn FILE_MAX() { return 16000000; }
+fn A_STACK() { return 70000000; }     # VM value stack (GC roots)
+fn STACK_MAX() { return 1000000; }
+fn A_HEAP() { return 80000000; }
+fn HEAP_BYTES() { return 990000000; }
+
+# Globals (8 bytes each at k*8):
+#  1 error  2 functions  3 instructions  4 static bytes  5 name bytes
+#  6 stack top (values)  7 call depth  8 buffered output  9 from-space
+# 10 to-space  11 alloc pointer  12 soft limit  13 space capacity
+# 14 collections  15 first program argument  16 argc  17 heap mode
+# 18 error length  19 quiet collections  20 bytes copied
+fn g(m, k) { return ld64(m, k * 8); }
+fn gs(m, k, v) { st64(m, k * 8, v); return 0; }
+fn failed(m) { return g(m, 1) != 0; }
+
+# ---------------------------------------------------------------- errors
+# The first failure wins; its text is "nex: <message>", as the Go host prints.
+fn err_begin(m) {
+  if failed(m) { return 0 - 1; }
+  gs(m, 1, 1);
+  let k = A_ERR();
+  k = put_lit(m, k, "nex: ");
+  return k;
+}
+fn err_end(m, k) { gs(m, 18, k - A_ERR()); return 0; }
+fn vm_fail(m, s) {
+  let k = err_begin(m);
+  if k < 0 { return 0; }
+  k = put_lit(m, k, s);
+  err_end(m, k);
+  return 0;
+}
+fn vm_fail_num(m, before, n, after) {
+  let k = err_begin(m);
+  if k < 0 { return 0; }
+  k = put_lit(m, k, before);
+  k = put_dec(m, k, n);
+  k = put_lit(m, k, after);
+  err_end(m, k);
+  return 0;
+}
+fn put_lit(m, k, s) {
+  let i = 0;
+  while i < slen(s) { st8(m, k + i, sbyte(s, i)); i = i + 1; }
+  return k + slen(s);
+}
+fn put_dec(m, k, v) {
+  if v < 0 {
+    st8(m, k, 45);
+    return put_neg(m, k + 1, v);
+  }
+  return put_neg(m, k, 0 - v);
+}
+# Digits of -v for v <= 0 (the most negative i64 included).
+fn put_neg(m, k, v) {
+  if v > 0 - 10 { st8(m, k, 48 - v); return k + 1; }
+  k = put_neg(m, k, div(v, 10));
+  st8(m, k, 48 - v % 10);
+  return k + 1;
+}
+
+# ---------------------------------------------------------------- output
+fn out_flush(m) {
+  let n = g(m, 8);
+  if n > 0 { out(m, 1, A_OUT(), n); gs(m, 8, 0); }
+  return 0;
+}
+fn out_byte(m, b) {
+  if g(m, 8) >= 65536 { out_flush(m); }
+  st8(m, A_OUT() + g(m, 8), b);
+  gs(m, 8, g(m, 8) + 1);
+  return 0;
+}
+fn out_bytes(m, a, n) {
+  let i = 0;
+  while i < n { out_byte(m, ld8(m, a + i)); i = i + 1; }
+  return 0;
+}
+
+# ---------------------------------------------------------------- values
+# A value is a 64-bit word. Non-negative words and words below TAG1 are
+# binary64 numbers. Words in [TAG1, 0) carry a 3-bit tag and a 48-bit arena
+# address: 1 string, 2 list, 3 i64 box, 4 float array, 6 list storage.
+# 0xFFF8... (negative quiet NaN) remains a number, so no float collides.
+fn TAGB() { return 0 - 2251799813685248; }
+fn P48() { return 281474976710656; }
+fn mkref(tag, addr) { return TAGB() + tag * P48() + addr; }
+fn is_ref(v) { return v < 0 && v >= TAGB() + P48(); }
+fn vtag(v) { if is_ref(v) { return div(v - TAGB(), P48()); } return 0; }
+fn vaddr(v) { return (v - TAGB()) % P48(); }
+# Go-host kinds: 0 number, 1 array, 2 string, 3 list, 4 i64.
+fn kind(v) {
+  let t = vtag(v);
+  if t == 0 { return 0; }
+  if t == 1 { return 2; }
+  if t == 2 { return 3; }
+  if t == 3 { return 4; }
+  if t == 4 { return 1; }
+  return 9;
+}
+fn ONE() { return 4607182418800017408; }
+fn truth(b) { if b { return ONE(); } return 0; }
+fn need_num(m, v) {
+  if kind(v) != 0 { vm_fail(m, "expected number"); return 0; }
+  return v;
+}
+# Bounded integer from a number value: integral and within +-1e9.
+fn to_int(m, v) {
+  if kind(v) != 0 { vm_fail(m, "expected number"); return 0; }
+  if !f_eq(v, v) || !f_le(f_int(0 - 1000000000), v) || !f_le(v, f_int(1000000000)) { vm_fail(m, "expected bounded integer"); return 0; }
+  let i = f_trunc(v);
+  if !f_eq(f_int(i), v) { vm_fail(m, "expected bounded integer"); return 0; }
+  return i;
+}
+
+# ---------------------------------------------------------------- stack
+fn sp(m) { return g(m, 6); }
+fn sget(m, i) { return ld64(m, A_STACK() + i * 8); }
+fn sset(m, i, v) { st64(m, A_STACK() + i * 8, v); return 0; }
+fn push(m, v) {
+  let t = g(m, 6);
+  if t >= STACK_MAX() { vm_fail(m, "stack overflow"); return 0; }
+  st64(m, A_STACK() + t * 8, v);
+  gs(m, 6, t + 1);
+  return 0;
+}
+fn pop(m) {
+  let t = g(m, 6) - 1;
+  gs(m, 6, t);
+  return ld64(m, A_STACK() + t * 8);
+}
+
+# ---------------------------------------------------------------- heap
+# Object header: kind * 2^32 + size in words. Forwarded objects hold -1 and
+# their new address. Layouts:
+#   string  [hdr][len][bytes]       list    [hdr][len][storage or 0]
+#   i64     [hdr][value]            array   [hdr][len][binary64...]
+#   storage [hdr][capacity][values...]
+fn P32() { return 4294967296; }
+fn heap_setup(m) {
+  let space = div(HEAP_BYTES(), 16) * 8;
+  gs(m, 9, A_HEAP());
+  gs(m, 10, A_HEAP() + space);
+  gs(m, 11, A_HEAP());
+  gs(m, 13, space);
+  gs(m, 12, div(space, 4));
+  return 0;
+}
+fn in_from(m, a) { return a >= g(m, 9) && a < g(m, 9) + g(m, 13); }
+
+fn forward(m, v) {
+  if !is_ref(v) { return v; }
+  let a = vaddr(v);
+  if !in_from(m, a) { return v; }
+  let hd = ld64(m, a);
+  if hd == 0 - 1 { return mkref(vtag(v), ld64(m, a + 8)); }
+  let words = hd % P32();
+  let dst = g(m, 11);
+  gs(m, 11, dst + words * 8);
+  let i = 0;
+  if div(hd, P32()) == 1 {
+    st64(m, dst, hd);
+    st64(m, dst + 8, ld64(m, a + 8));
+    let n = ld64(m, a + 8);
+    while i < n { st8(m, dst + 16 + i, ld8(m, a + 16 + i)); i = i + 1; }
+  } else {
+    while i < words { st64(m, dst + i * 8, ld64(m, a + i * 8)); i = i + 1; }
+  }
+  st64(m, a, 0 - 1);
+  st64(m, a + 8, dst);
+  return mkref(vtag(v), dst);
+}
+
+fn collect(m) {
+  let from = g(m, 9);
+  let to = g(m, 10);
+  let used = g(m, 11) - from;
+  gs(m, 11, to);
+  let i = 0;
+  while i < g(m, 6) { sset(m, i, forward(m, sget(m, i))); i = i + 1; }
+  let scan = to;
+  while scan < g(m, 11) {
+    let hd = ld64(m, scan);
+    let k = div(hd, P32());
+    if k == 2 { st64(m, scan + 16, forward(m, ld64(m, scan + 16))); }
+    if k == 6 {
+      let cap = ld64(m, scan + 8);
+      let j = 0;
+      while j < cap { st64(m, scan + 16 + j * 8, forward(m, ld64(m, scan + 16 + j * 8))); j = j + 1; }
+    }
+    scan = scan + (hd % P32()) * 8;
+  }
+  let p = from;
+  while p < from + used { st64(m, p, 0); p = p + 8; }
+  gs(m, 9, to);
+  gs(m, 10, from);
+  gs(m, 14, g(m, 14) + 1);
+  gs(m, 20, g(m, 20) + g(m, 11) - to);
+  return 0;
+}
+
+# Allocate `words` words of kind `k`; the body is zeroed (number 0).
+# Collection runs when the soft limit is reached; the limit and the
+# out-of-memory decision use the homeostatic rules of bootstrap/heap.nex.
+fn alloc(m, k, words) {
+  if words < 2 { words = 2; }
+  let need = words * 8;
+  if g(m, 11) + need > g(m, 9) + g(m, 12) {
+    collect(m);
+    let cap = g(m, 13);
+    let live = g(m, 11) - g(m, 9);
+    let pressure = div(live * 1000, g(m, 12));
+    let quiet = pace_quiet(g(m, 19), cap, live + need, div(cap, 16), pressure, 250, 3);
+    let mode = pace_mode(g(m, 17), cap, live + need, div(cap, 16), pressure, 250 * 4096 + 600, quiet, 3);
+    gs(m, 19, quiet);
+    gs(m, 17, mode);
+    let limit = pace_limit(g(m, 12), pressure, 250, 600, div(cap, 8), div(cap, 16), cap);
+    if limit < live + need && live + need <= cap { limit = live + need; }
+    gs(m, 12, limit);
+    if mode == 2 || g(m, 11) + need > g(m, 9) + cap { vm_fail(m, "out of memory"); return 0; }
+  }
+  let a = g(m, 11);
+  gs(m, 11, a + need);
+  st64(m, a, k * P32() + words);
+  let i = 1;
+  while i < words { st64(m, a + i * 8, 0); i = i + 1; }
+  return a;
+}
+
+# ---------------------------------------------------------------- strings
+fn slen_of(m, v) { return ld64(m, vaddr(v) + 8); }
+fn sbyte_of(m, v, i) { return ld8(m, vaddr(v) + 16 + i); }
+fn sdata(m, v) { return vaddr(v) + 16; }
+# New heap string of n bytes copied from arena address src (src must not be
+# in the heap: copy heap strings through new_string_from).
+fn new_string(m, src, n) {
+  let a = alloc(m, 1, 2 + div(n + 7, 8));
+  if failed(m) { return 0; }
+  st64(m, a + 8, n);
+  let i = 0;
+  while i < n { st8(m, a + 16 + i, ld8(m, src + i)); i = i + 1; }
+  return mkref(1, a);
+}
+# Static (non-moving) string for constants.
+fn static_string(m, src, n) {
+  let a = A_STATIC() + g(m, 4);
+  let words = 2 + div(n + 7, 8);
+  if g(m, 4) + words * 8 > STATIC_MAX() { vm_fail(m, "constant pool full"); return 0; }
+  gs(m, 4, g(m, 4) + words * 8);
+  st64(m, a, P32() + words);
+  st64(m, a + 8, n);
+  let i = 0;
+  while i < n { st8(m, a + 16 + i, ld8(m, src + i)); i = i + 1; }
+  return mkref(1, a);
+}
+fn str_eq(m, a, b) {
+  let n = slen_of(m, a);
+  if n != slen_of(m, b) { return 0; }
+  let i = 0;
+  while i < n {
+    if sbyte_of(m, a, i) != sbyte_of(m, b, i) { return 0; }
+    i = i + 1;
+  }
+  return 1;
+}
+fn str_is(m, v, s) {
+  if kind(v) != 2 || slen_of(m, v) != slen(s) { return 0; }
+  let i = 0;
+  while i < slen(s) {
+    if sbyte_of(m, v, i) != sbyte(s, i) { return 0; }
+    i = i + 1;
+  }
+  return 1;
+}
+
+# ---------------------------------------------------------------- lists
+fn new_list(m) { let a = alloc(m, 2, 3); return mkref(2, a); }
+fn list_len(m, v) { return ld64(m, vaddr(v) + 8); }
+fn list_store(m, v) { return ld64(m, vaddr(v) + 16); }
+fn list_at(m, v, i) { return ld64(m, vaddr(list_store(m, v)) + 16 + i * 8); }
+fn list_put(m, v, i, x) { st64(m, vaddr(list_store(m, v)) + 16 + i * 8, x); return 0; }
+# Append x to the list held in stack slot `slot` (x in slot + 1); both are
+# rooted, so storage growth may collect.
+fn list_push(m, slot) {
+  let v = sget(m, slot);
+  let n = list_len(m, v);
+  let st = list_store(m, v);
+  let cap = 0;
+  if is_ref(st) { cap = ld64(m, vaddr(st) + 8); }
+  if n >= cap {
+    let ncap = cap * 2;
+    if ncap < 4 { ncap = 4; }
+    let a = alloc(m, 6, 2 + ncap);
+    if failed(m) { return 0; }
+    v = sget(m, slot);
+    st = list_store(m, v);
+    st64(m, a + 8, ncap);
+    let i = 0;
+    while i < n { st64(m, a + 16 + i * 8, ld64(m, vaddr(st) + 16 + i * 8)); i = i + 1; }
+    st64(m, vaddr(v) + 16, mkref(6, a));
+  }
+  v = sget(m, slot);
+  list_put(m, v, n, sget(m, slot + 1));
+  st64(m, vaddr(v) + 8, n + 1);
+  return 0;
+}
+
+# ---------------------------------------------------------------- i64 and arrays
+fn box_i64(m, x) {
+  let a = alloc(m, 3, 2);
+  if failed(m) { return 0; }
+  st64(m, a + 8, x);
+  return mkref(3, a);
+}
+fn i64_of(m, v) { return ld64(m, vaddr(v) + 8); }
+fn arr_len(m, v) { return ld64(m, vaddr(v) + 8); }
+fn arr_at(m, v, i) { return ld64(m, vaddr(v) + 16 + i * 8); }
+fn arr_put(m, v, i, x) { st64(m, vaddr(v) + 16 + i * 8, x); return 0; }
+fn seq_len(m, v) {
+  let k = kind(v);
+  if k == 1 { return arr_len(m, v); }
+  if k == 2 { return slen_of(m, v); }
+  if k == 3 { return list_len(m, v); }
+  vm_fail(m, "expected sequence");
+  return 0;
+}

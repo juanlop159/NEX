@@ -49,6 +49,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y qemu-user
       - name: Native self-hosting fixed point and seed-compiler conformance
         run: python3 tests/bootstrap_native.py
+      - name: Native NEX VM (no Go host) against the Go host and platform-independent goldens
+        run: python3 tests/nexvm_native.py
       - name: Independent SHA-256 vectors
         run: python3 tests/sha256.py
       - name: Direct executable structure and execution without a static linker

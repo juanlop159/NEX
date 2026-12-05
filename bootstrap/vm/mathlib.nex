@@ -1,0 +1,194 @@
+# sin, cos, exp and log for nexvm with one fixed semantics: Go's math
+# package as compiled for ARM64 (the Go host on Apple Silicon). exp follows
+# Go's exp_arm64.s; sin, cos and log follow Go's pure code with exactly the
+# multiply-adds that the Go ARM64 compiler fuses (verified by disassembly).
+# The Go host itself returns different last bits on x86-64; nexvm returns
+# these results on every platform. Constants are exact bit patterns.
+
+fn GO_NAN() { return 9221120237041090561; }
+fn K_ONE() { return 4607182418800017408; }
+fn K_TWO() { return 4611686018427387904; }
+fn K_HALF() { return 4602678819172646912; }
+fn K_LN2HI() { return 4604418534311723008; }
+fn K_LN2LO() { return 4461442080421002358; }
+
+fn m_exp(x) {
+  if !f_eq(x, x) { return x; }
+  if f_lt(4649454530587146735, x) { return INF(); }
+  if f_lt(x, 0 - 4573606559926636463) { return 0; }
+  if f_lt(f_abs(x), 4481081629233643520) { return f_add(K_ONE(), x); }
+  let log2e = 4609176140021203710;
+  let k = f_fma(log2e, x, K_HALF());
+  if f_lt(x, 0) { k = f_fma(log2e, x, f_neg(K_HALF())); }
+  let ki = f_trunc(k);
+  let kf = f_int(ki);
+  let hi = f_fma(f_neg(kf), K_LN2HI(), x);
+  let lo = f_mul(kf, K_LN2LO());
+  let r = f_sub(hi, lo);
+  let t = f_mul(r, r);
+  let c = f_fma(t, 4496342204012209360, 0 - 4702957295668925455);
+  c = f_fma(t, c, 4544508515198557740);
+  c = f_fma(t, c, 0 - 4654820494858601069);
+  c = f_fma(t, c, 4595172819793696085);
+  c = f_fma(f_neg(t), c, r);
+  let q = f_div(f_mul(r, c), f_sub(K_TWO(), c));
+  q = f_sub(f_sub(lo, q), hi);
+  let y = f_sub(K_ONE(), q);
+  # Inline ldexp(y, k) as in exp_arm64.s.
+  let ex = shr(y, 52) + ki;
+  let scale = K_ONE();
+  if ex < 1 { ex = ex + 52; scale = 4372995238176751616; }
+  return f_mul(bor(shl(ex, 52), band(y, 4503599627370495)), scale);
+}
+
+fn frexp_m(m, x) {
+  let e = 0;
+  if f_lt(f_abs(x), 4503599627370496) { x = f_mul(x, 4841369599423283200); e = 0 - 52; }
+  e = e + band(shr(x, 52), 2047) - 1022;
+  gs(m, 51, e);
+  return bor(band(x, 0 - 9218868437227405313), 4602678819172646912);
+}
+
+fn m_log(m, x) {
+  if !f_eq(x, x) || x == INF() { return x; }
+  if f_lt(x, 0) { return GO_NAN(); }
+  if f_eq(x, 0) { return NEG_INF(); }
+  let f1 = frexp_m(m, x);
+  let ki = g(m, 51);
+  if f_lt(f1, 4604544271217802189) { f1 = f_add(f1, f1); ki = ki - 1; }
+  let f = f_sub(f1, K_ONE());
+  let k = f_int(ki);
+  let s = f_div(f, f_add(K_TWO(), f));
+  let s2 = f_mul(s, s);
+  let s4 = f_mul(s2, s2);
+  let a = f_fma(s4, 4594499633228436036, 4595719342595441630);
+  a = f_fma(s4, a, 4598818590951641945);
+  a = f_fma(s4, a, 4604180019048437139);
+  let b = f_fma(s4, 4594685411790997151, 4597174411056806063);
+  b = f_fma(s4, b, 4600877379321592324);
+  let t2 = f_mul(s4, b);
+  let r = f_fma(s2, a, t2);
+  let h = f_mul(K_HALF(), f);
+  let hr = f_fma(h, f, r);
+  let klo = f_mul(k, K_LN2LO());
+  let u = f_fma(s, hr, klo);
+  let v = f_fma(h, f, f_neg(u));
+  let w = f_sub(v, f);
+  return f_fma(k, K_LN2HI(), f_neg(w));
+}
+
+fn sh_l(x, n) { if n >= 64 { return 0; } return shl(x, n); }
+fn sh_r(x, n) { if n >= 64 { return 0; } return shr(x, n); }
+fn mpi4(i) {
+  if i == 0 { return 1; } if i == 1 { return 5040379952546458195; }
+  if i == 2 { return 0 - 554312585572664447; } if i == 3 { return 0 - 5276763892624187261; }
+  if i == 4 { return 0 - 242412250269775165; } if i == 5 { return 7946843935494350272; }
+  if i == 6 { return 905889640498799673; } if i == 7 { return 0 - 271387810574676355; }
+  if i == 8 { return 0 - 3385462365541201655; } if i == 9 { return 0 - 3226582509936509822; }
+  if i == 10 { return 8296664548579374057; } if i == 11 { return 4109744767560208502; }
+  if i == 12 { return 4607516669194743839; } if i == 13 { return 0 - 2423460969061230018; }
+  if i == 14 { return 0 - 2707510419574615186; } if i == 15 { return 0 - 7022098299024845734; }
+  if i == 16 { return 0 - 1562901285013036298; } if i == 17 { return 8795094592981902804; }
+  if i == 18 { return 0 - 2884908082597807600; }
+  return 0 - 6051042886442100905;
+}
+
+# Payne-Hanek reduction for x >= 2^29 (Go's trigReduce). Returns z; the
+# octant goes to global 50.
+fn trig_reduce(m, x) {
+  let pi4 = 4605249457297304856;
+  if f_lt(x, pi4) { gs(m, 50, 0); return x; }
+  let ix = x;
+  let ex = band(shr(ix, 52), 2047) - 1023 - 52;
+  ix = bor(band(ix, 4503599627370495), 4503599627370496);
+  let digit = div(ex + 61, 64);
+  let bs = (ex + 61) % 64;
+  let z0 = bor(sh_l(mpi4(digit), bs), sh_r(mpi4(digit + 1), 64 - bs));
+  let z1 = bor(sh_l(mpi4(digit + 1), bs), sh_r(mpi4(digit + 2), 64 - bs));
+  let z2 = bor(sh_l(mpi4(digit + 2), bs), sh_r(mpi4(digit + 3), 64 - bs));
+  let z2hi = umulh(z2, ix);
+  let z1hi = umulh(z1, ix);
+  let z1lo = wmul(z1, ix);
+  let z0lo = wmul(z0, ix);
+  let lo = wadd(z1lo, z2hi);
+  let carry = ult(lo, z1lo);
+  let hi = wadd(wadd(z0lo, z1hi), carry);
+  let j = shr(hi, 61);
+  hi = bor(shl(hi, 3), shr(lo, 61));
+  let lz = clz(hi);
+  let e = 1023 - (lz + 1);
+  hi = bor(sh_l(hi, lz + 1), sh_r(lo, 64 - (lz + 1)));
+  hi = shr(hi, 12);
+  hi = bor(hi, shl(e, 52));
+  let z = hi;
+  if band(j, 1) == 1 {
+    j = band(j + 1, 7);
+    z = f_sub(z, K_ONE());
+  }
+  gs(m, 50, j);
+  return f_mul(z, pi4);
+}
+
+# Shared core of sin and cos: reduce |x|, returning z with the octant in
+# global 50.
+fn reduce_octant(m, x) {
+  if f_le(4737786807993761792, x) { return trig_reduce(m, x); }
+  let j = f_trunc(f_mul(x, 4608412980311869571));
+  let y = f_int(j);
+  if band(j, 1) == 1 { j = j + 1; y = f_add(y, K_ONE()); }
+  j = band(j, 7);
+  let z = f_fma(f_neg(y), 4605249456957292544, x);
+  z = f_fma(f_neg(y), 4495793288086814720, z);
+  z = f_fma(f_neg(y), 4388835458085048688, z);
+  gs(m, 50, j);
+  return z;
+}
+fn poly_cos(zz) {
+  let t = f_fma(f_neg(K_HALF()), zz, K_ONE());
+  let zz2 = f_mul(zz, zz);
+  let p = f_fma(zz, 0 - 4780295810321081701, 4477121864728985349);
+  p = f_fma(zz, p, 0 - 4714566980010751034);
+  p = f_fma(zz, p, 4537941361668146421);
+  p = f_fma(zz, p, 0 - 4659324094485803119);
+  p = f_fma(zz, p, 4586165620538955083);
+  return f_fma(zz2, p, t);
+}
+fn poly_sin(z, zz) {
+  let w = f_mul(z, zz);
+  let p = f_fma(zz, 4460209587652500685, 0 - 4730215684050968739);
+  p = f_fma(zz, p, 4523617212962785441);
+  p = f_fma(zz, p, 0 - 4671919876305068285);
+  p = f_fma(zz, p, 4575957461383575504);
+  p = f_fma(zz, p, 0 - 4628199217061079736);
+  return f_fma(w, p, z);
+}
+
+fn m_sin(m, x) {
+  if f_eq(x, 0) || !f_eq(x, x) { return x; }
+  if x == INF() || x == NEG_INF() { return GO_NAN(); }
+  let sign = 0;
+  if f_lt(x, 0) { x = f_neg(x); sign = 1; }
+  let z = reduce_octant(m, x);
+  let j = g(m, 50);
+  if j > 3 { sign = !sign; j = j - 4; }
+  let zz = f_mul(z, z);
+  let y = 0;
+  if j == 1 || j == 2 { y = poly_cos(zz); } else { y = poly_sin(z, zz); }
+  if sign { y = f_neg(y); }
+  return y;
+}
+
+fn m_cos(m, x) {
+  if !f_eq(x, x) || x == INF() || x == NEG_INF() { return GO_NAN(); }
+  let sign = 0;
+  x = f_abs(x);
+  let z = reduce_octant(m, x);
+  let j = g(m, 50);
+  if j > 3 { j = j - 4; sign = !sign; }
+  if j > 1 { sign = !sign; }
+  let zz = f_mul(z, z);
+  let y = 0;
+  if j == 1 || j == 2 { y = poly_sin(z, zz); } else { y = poly_cos(zz); }
+  if sign { y = f_neg(y); }
+  return y;
+}

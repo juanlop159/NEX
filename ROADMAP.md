@@ -113,3 +113,21 @@ arena, byte strings as values) so the compiler stops encoding layouts by hand;
 (2) modules instead of a file list; (3) port `core/compiler.nex` and the VM
 runtime so complete NEX programs compile natively; (4) a recoverable,
 OS-backed heap with lifetime rules; (5) libSystem binding on macOS.
+
+### Native VM without Go (verified, 5 December 2026)
+
+[`bootstrap/vm/`](bootstrap/vm/README.md): the NEX VM written in NEX-0 and
+compiled by the self-hosted seed compiler. `nexvm run core.json FILE.nex`
+compiles FILE with the NEX compiler inside the native VM and runs it. All 44
+programs in `tests/` and `examples/` match the Go host (status, stderr,
+stdout, files); `sin/cos/exp/log` are bit-identical to Go on ARM64 and, unlike
+the Go host, identical on every platform. It is about 3.5–4× slower than the
+Go VM today.
+
+`bootstrap/cycle.sh` closes the loop: nexvm runs the seed compiler's stage 0
+(output identical to the Go-hosted stage 0), the seed compiler rebuilds nexvm,
+and nexvm regenerates `core.json` byte for byte. Go is needed only to obtain
+the first nexvm. Next gates: (1) publish a seed binary with a verified hash so
+a release can start without Go; (2) a non-moving large-object space and a
+faster interpreter; (3) the lab, updater and remaining commands; (4) types
+and structured data in NEX-0 so the runtime stops encoding layouts by hand.
