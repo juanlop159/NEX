@@ -35,6 +35,6 @@ fn macho(code) {
  return unquote(concat(concat("\"",s),"\""));
 }
 fn main() {
- let fs=compile_nex_raw("native-input.nex");if len(fs)!=1 {error("native preview supports only one main function");}
- let code=native_code(fs[0]);write_text("native.o",macho(code));print(len(code));
+ let fs=compile_nex_raw("native-input.nex");
+ let code=native_program(fs);write_text("native.o",macho(code));print(len(code));
 }

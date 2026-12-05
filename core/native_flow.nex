@@ -15,10 +15,11 @@ fn flow_merge(states,seen,q,slots,p,s) {
  i=0;while i<s[0] {if old[1+slots+i]!=s[1+slots+i] {error("native incompatible stack types at join");}i=i+1;}
  if changed {push(q,p);}return 0;
 }
-fn flow_analyze(f) {
- let c=f[3];let slots=f[2];let n=len(c);if f[1]!=0 || slots>128 || n>20000 || n==0 {error("native subset limits exceeded");}
+fn flow_analyze(f,fs) {
+ let c=f[3];let slots=f[2];let n=len(c);if f[1]>8 || slots<f[1] || slots>128 || n>20000 || n==0 {error("native subset limits exceeded");}
  let states=list();let seen=array(n);let q=list();let i=0;while i<n {push(states,0);i=i+1;}
- flow_merge(states,seen,q,slots,0,array(1+slots+128));
+ let initial=array(1+slots+128);i=0;while i<f[1] {initial[1+i]=1;i=i+1;}
+ flow_merge(states,seen,q,slots,0,initial);
  while len(q)>0 {
   let p=pop(q);let s=flow_copy(states[p]);let ins=c[p];let op=ins[0];let a=ins[1];let next=p+1;let fall=1;
   if flow_pair(c,p) {flow_value(ins);flow_push(s,slots,1);next=p+2;}
@@ -31,10 +32,11 @@ fn flow_analyze(f) {
   else {if op==10 {flow_need(s,slots,2);flow_push(s,slots,2);}
   else {if op==17 {flow_merge(states,seen,q,slots,a,s);fall=0;}
   else {if op==18 || op==25 {flow_need(s,slots,2);flow_merge(states,seen,q,slots,a,s);}
+  else {if op==19 {let target=find_fn(fs,ins[3]);if target<0 || a>8 || fs[target][1]!=a {error("native call requires a user function with at most eight i64 arguments");}let j=0;while j<a {flow_need(s,slots,1);j=j+1;}flow_push(s,slots,1);}
   else {if op==20 {flow_need(s,slots,1);if s[0]!=0 {error("native return stack mismatch");}fall=0;}
   else {if op==21 {flow_pop(s,slots);}
   else {if op==24 {let t=flow_pop(s,slots);flow_push(s,slots,t);flow_push(s,slots,t);}
-  else {error(concat("native unsupported opcode ",text(op)));}}}}}}}}}}}}}
+  else {error(concat("native unsupported opcode ",text(op)));}}}}}}}}}}}}}}
   if fall {flow_merge(states,seen,q,slots,next,s);}
  }
  return pair(states,seen);
@@ -53,9 +55,13 @@ fn flow_div(code,op) {
  return 0;
 }
 fn flow_cmp(code,op) {emit_arm(code,3943301439);let words=list();push(words,2594117609);push(words,2594113513);push(words,2594154473);push(words,2594162665);push(words,2594166761);push(words,2594158569);emit_arm(code,words[op-11]);return 0;}
-fn native_code(f) {
- let analysis=flow_analyze(f);let states=analysis[0];let seen=analysis[1];let c=f[3];let slots=f[2];let code=list();let fix=list();let positions=array(len(c));let frame=16*floor((slots+128+1)/2);let p=0;
+fn native_code(f,fs) {
+ let analysis=flow_analyze(f,fs);let states=analysis[0];let seen=analysis[1];let c=f[3];let slots=f[2];let code=list();let fix=list();let positions=array(len(c));let calls=list();let peak=0;let p=0;while p<len(c) {if seen[p] {peak=max(peak,states[p][0]);}p=p+1;}
+ let frame=16*floor((slots+peak+1)/2);p=0;
+ emit_arm(code,2847898621); # stp x29,x30,[sp,#-16]!
+ emit_arm(code,2432697341); # mov x29,sp
  emit_arm(code,3506439167+frame*1024);
+ let argi=0;while argi<f[1] {store_arm(code,argi,argi);argi=argi+1;}
  while p<len(c) {
   positions[p]=len(code);
   if seen[p] {
@@ -76,10 +82,29 @@ fn native_code(f) {
    else {if op==10 {load_arm(code,slots+d-1,9);emit_arm(code,4043309375);emit_arm(code,2594117609);store_arm(code,slots+d-1,9);}
    else {if op==17 {flow_branch(code,fix,a,op);}
    else {if op==18 || op==25 {load_arm(code,slots+d-1,9);flow_branch(code,fix,a,op);}
-   else {if op==20 {load_arm(code,slots,9);emit_arm(code,2852717536);emit_arm(code,2432697343+frame*1024);emit_arm(code,3596551104);}
-   else {if op==24 {load_arm(code,slots+d-1,9);store_arm(code,slots+d,9);}else {if op!=21 {error("native lowering mismatch");}}}}}}}}}}}}
+   else {if op==19 {let j=0;while j<a {load_arm(code,slots+d-a+j,j);j=j+1;}push(calls,pair(len(code),find_fn(fs,ins[3])));emit_arm(code,0);store_arm(code,slots+d-a,0);}
+   else {if op==20 {load_arm(code,slots,9);emit_arm(code,2852717536);emit_arm(code,2432697343+frame*1024);emit_arm(code,2831252477);emit_arm(code,3596551104);}
+   else {if op==24 {load_arm(code,slots+d-1,9);store_arm(code,slots+d,9);}else {if op!=21 {error("native lowering mismatch");}}}}}}}}}}}}}
   }
   p=p+1;
  }
- flow_patch(code,fix,positions);return code;
+ flow_patch(code,fix,positions);return pair(code,calls);
+}
+
+# Emit main first: Mach-O's sole external symbol is _main at section offset zero.
+# All internal calls stay in __text and need no external relocations.
+fn native_program(fs) {
+ if len(fs)>512 {error("native function count limit");}
+ let main_index=find_fn(fs,"main");if main_index<0 {error("native main missing");}
+ let order=list();push(order,main_index);let i=0;while i<len(fs) {if i!=main_index {push(order,i);}i=i+1;}
+ let starts=array(len(fs));let out=list();let calls=list();i=0;
+ while i<len(order) {
+  let idx=order[i];starts[idx]=len(out);let result=native_code(fs[idx],fs);let code=result[0];let fix=result[1];let j=0;
+  while j<len(fix) {push(calls,pair(starts[idx]+fix[j][0],fix[j][1]));j=j+1;}
+  j=0;while j<len(code) {push(out,code[j]);j=j+1;}
+  if len(out)>2000000 {error("native code size limit");}
+  i=i+1;
+ }
+ i=0;while i<len(calls) {let f=calls[i];let delta=starts[f[1]]-f[0];if delta < -33554432 || delta>=33554432 {error("native BL range");}if delta<0 {delta=delta+67108864;}put(out,f[0],2483027968+delta);i=i+1;}
+ return out;
 }

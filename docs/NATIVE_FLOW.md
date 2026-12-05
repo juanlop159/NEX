@@ -39,3 +39,5 @@ subset against Python exact integer arithmetic. `tests/native_mac.sh` uses
 Apple Silicon CI for native object linking and execution. Simulation is not
 proof of hardware behavior. Do not merge until the native and regression
 checks pass; do not promote this branch as a signed release.
+
+The single-function limit described above is historical; see [native functions and recursion](NATIVE_CALLS.md) for the current source.

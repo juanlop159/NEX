@@ -1,8 +1,8 @@
-<p align="center"><img src="assets/atlas.svg" alt="NEX Atlas 001 — obra matemática creada con NEX" width="100%"></p>
+<p align="center"><img src="assets/forge.svg" alt="NEX FORGE 002 — árbol radial de Fibonacci generado con NEX" width="100%"></p>
 
 <h1 align="center">NEX</h1>
 <p align="center"><b>Programa más allá de los límites.</b></p>
-<p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/nex-lang/releases">Versión experimental 0.0.10</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/nex-lang/releases">FORGE 0.0.11 — versión de desarrollo</a></p>
 
 ## ¿Qué es NEX?
 
@@ -67,19 +67,19 @@ Esta versión experimental no está notarizada por Apple ni firmada para actuali
 
 ## Arte hecho con NEX
 
-La portada de este repositorio, **ATLAS 001**, fue generada matemáticamente con NEX. Sus 184 curvas y 23,224 puntos muestreados forman un nudo toroidal deformado.
+La portada de este repositorio, **FORGE 002**, representa las llamadas recursivas de Fibonacci en ocho árboles radiales: 2,296 llamadas y 2,288 conexiones. Fue generada con NEX. Consulta también [ATLAS 001](assets/atlas.svg), la obra anterior.
 
 ```sh
-nex run "$(nex home)/examples/atlas.nex"
+nex run examples/forge.nex
 ```
 
-Se genera el archivo `atlas.svg`. Puedes consultar el [código fuente](examples/atlas.nex) y las [notas de la obra](assets/README.md).
+Desde la raíz del repositorio se genera `forge.svg`. Consulta el [código fuente](examples/forge.nex) y las [notas de la obra](assets/README.md).
 
 Nuestro objetivo es que cada versión nueva tenga su propia obra reproducible, creada con NEX y representativa de las capacidades alcanzadas.
 
 ## ¿En qué etapa estamos?
 
-NEX ya puede compilar su propio compilador a bytecode (un conjunto de instrucciones portátiles) y generar código máquina ARM64 para un conjunto limitado de programas. La aritmética y el control de flujo nativos han sido probados en Apple Silicon.
+NEX ya puede compilar su propio compilador a bytecode (un conjunto de instrucciones portátiles) y generar código máquina ARM64 para un conjunto limitado de programas. La aritmética, el control de flujo, las llamadas a funciones y la recursividad nativos han sido probados en Apple Silicon.
 
 Todavía faltan la autocompilación completamente nativa, la gestión de memoria, el sistema completo de tipos estáticos, la aceleración por GPU y las actualizaciones firmadas. El compilador actual sigue utilizando un entorno de arranque escrito en Go, y los objetos nativos requieren un enlazador externo. Ejecuta únicamente programas de confianza.
 
@@ -98,7 +98,7 @@ sh test.sh
 Documentación técnica disponible en inglés:
 
 - [Plan de desarrollo](ROADMAP.md)
-- [Compilación ARM64](docs/NATIVE.md) y [control de flujo](docs/NATIVE_FLOW.md)
+- [Compilación ARM64](docs/NATIVE.md) y [control de flujo](docs/NATIVE_FLOW.md) y [funciones nativas](docs/NATIVE_CALLS.md)
 - [Números y precisión](docs/NUMERICS.md)
 - [Optimización semántica](docs/SEMANTIC.md)
 - [Seguridad de las versiones y actualizaciones](docs/RELEASE.md)

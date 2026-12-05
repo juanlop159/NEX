@@ -23,3 +23,7 @@ Expected exit status: `42`. Linking requires Apple's existing Xcode command line
 ## Validation
 
 `python3 tests/native_sim.py` (Linux maintainer-only) generates 57 objects and independently simulates the supported instruction subset against exact Python integer arithmetic, including overflow. LLVM's Mach-O disassembler identifies the generated `_main` and expected instructions. This is not physical ARM64 execution. `sh tests/native_mac.sh` runs the native objects on an Apple Silicon CI runner; consult actual workflow status. Stack alignment follows the Apple ARM64 ABI (16 bytes). No performance claims yet.
+
+## Later native capabilities
+
+The original 0.0.10 preview contract above is historical. The current source also supports [control flow](NATIVE_FLOW.md) and [native functions and recursion](NATIVE_CALLS.md).
