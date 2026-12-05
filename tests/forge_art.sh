@@ -18,5 +18,8 @@ g=next(x for x in r if x.get("id")=="call-graph")
 assert len(g.findall(ns+"path"))==2288
 assert len(g.findall(ns+"circle"))==1152
 assert open("result.txt").read().splitlines()[-2:]==["2296","89"]
+assert [x.get("id") for x in r.find(ns+"defs")][:3]==["paper","hatch","fine"]
+assert len([x for x in r.iter(ns+"rect") if x.get("width")=="25"])==11
+assert not list(r.iter(ns+"image"))
 print("PASS deterministic FORGE artwork and recursive graph structure")
 PY

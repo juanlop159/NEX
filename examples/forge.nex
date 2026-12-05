@@ -1,4 +1,4 @@
-# FORGE 002: recursive Fibonacci call graph, deterministic radial projection.
+# FORGE 002 / graphite edition: computational drafting plate.
 # Geometry, layout and SVG serialization are executed by NEX.
 fn cat(a,b) {return concat(a,b);}
 fn dec(x) {return text(i64(floor(x*10+0.5)));}
@@ -6,9 +6,9 @@ fn pt(r,a) {return cat(cat(dec(r*cos(a))," "),dec(r*sin(a)));}
 fn fib(n) {if n<=1 {return n;}return fib(n-1)+fib(n-2);}
 fn calls(n) {if n<=1 {return 1;}return 1+calls(n-1)+calls(n-2);}
 fn edge(r,a,q,b,accent) {
- let color="#829e9e";if accent {color="#f4ab72";}
+ let color="#585349";if accent {color="#8c5138";}
  let d=cat(cat(cat(cat(cat(cat(cat("M",pt(r,a))," C"),pt(r+0.58*(q-r),a))," "),pt(r+0.58*(q-r),b))," "),pt(q,b));
- return cat(cat(cat(cat("<path d=\"",d),"\" stroke=\""),color),"\"/>\n");
+ let w=8-floor((r-65)/50);return cat(cat(cat(cat(cat(cat("<path d=\"",d),"\" stroke=\""),color),"\" stroke-width=\""),text(i64(w))),"\"/>\n");
 }
 fn walk(n,depth,lo,hi,accent) {
  let a=(lo+hi)/2;let r=65+depth*25;
@@ -20,22 +20,45 @@ fn walk(n,depth,lo,hi,accent) {
   s=cat(s,walk(n-1,depth+1,lo,mid,accent));
   s=cat(s,walk(n-2,depth+1,mid,hi,0));
  } else {
-  let color="#718c8e";if n==1 {color="#e8bb93";}
+  let color="#71685c";if n==1 {color="#3e3931";}
   let x=dec(r*cos(a));let y=dec(r*sin(a));
   s=cat(cat(cat(cat(cat(cat(cat("<circle cx=\"",x),"\" cy=\""),y),"\" r=\"13\" fill=\""),color),"\" stroke=\"none\"/>"),"\n");
  }
  return s;
 }
+fn num(x) {return text(i64(floor(x+0.5)));}
+fn xy(x,y) {return cat(cat(num(x)," "),num(y));}
+fn atdepth(n,d) {if d==0 {return 1;}if n<=1 {return 0;}return atdepth(n-1,d-1)+atdepth(n-2,d-1);}
+fn drafting_ticks() {
+ let s="<g transform=\"translate(1075 442)\" fill=\"none\" stroke=\"#796b57\" stroke-width=\".55\"><path d=\"";let i=0;
+ while i<360 {let a=i*6.283185307179586/360;let r=315;if i%5==0 {r=309;}if i%45==0 {r=302;}s=cat(s,cat(cat(cat("M",xy(r*cos(a),r*sin(a))),"L"),xy(323*cos(a),323*sin(a))));i=i+1;}
+ return cat(s,"\"/></g>\n");
+}
+fn grain() {
+ let s="<path opacity=\".18\" stroke=\"#8a7961\" stroke-width=\".48\" fill=\"none\" d=\"";let seed=1729;let i=0;
+ while i<1400 {seed=(seed*48271)%2147483647;let x=seed%1598;seed=(seed*48271)%2147483647;let y=seed%898;s=cat(s,cat(cat("M",xy(x,y)),"l1 0"));i=i+1;}
+ return cat(s,"\"/>\n");
+}
+fn profile() {
+ let s="<g font-family=\"Georgia,serif\" font-size=\"11\" fill=\"#514638\">";let i=0;
+ while i<=10 {let n=atdepth(11,i);let x=110+46*i;let h=n*1.1;let y=720-h;
+ s=cat(s,cat("<rect x=\"",num(x)));s=cat(s,cat("\" y=\"",num(y)));s=cat(s,cat("\" width=\"25\" height=\"",num(h)));s=cat(s,cat("\" fill=\"url(#hatch)\" stroke=\"#665746\" stroke-width=\".6\"/><text x=\"",num(x+12)));s=cat(s,cat("\" y=\"",num(y-6)));s=cat(s,cat("\" text-anchor=\"middle\">",num(n)));s=cat(s,"</text>");
+ s=cat(s,cat(cat(cat(cat("<text x=\"",num(x+12)),"\" y=\"747\" text-anchor=\"middle\">"),num(i)),"</text>"));i=i+1;}
+ return cat(s,"</g>\n");
+}
+fn radial_section() {
+ let s="<g transform=\"translate(1075 442)\" fill=\"none\" stroke=\"#6b6050\" opacity=\".42\" stroke-width=\".45\"><path d=\"";let i=0;
+ while i<720 {let a=i*6.283185307179586/720;let inner=289+3*cos(a*8);let outer=304+2*sin(a*13);s=cat(s,cat(cat(cat("M",xy(inner*cos(a),inner*sin(a))),"L"),xy(outer*cos(a+0.018),outer*sin(a+0.018))));i=i+1;}
+ return cat(s,"\"/></g>\n");
+}
 fn main() {
- let s="<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1500\" height=\"820\" viewBox=\"0 0 1500 820\" role=\"img\" aria-label=\"FORGE 002: radial Fibonacci call graph\"><rect width=\"1500\" height=\"820\" fill=\"#101b20\"/><path d=\"M48 48H1452V772H48Z M48 108H1452 M48 712H1452 M681 108V712\" fill=\"none\" stroke=\"#486065\"/><g font-family=\"monospace\" font-size=\"14\" letter-spacing=\"2\" fill=\"#a0b2b0\"><text x=\"72\" y=\"83\">NEX / LANGUAGE RESEARCH</text><text x=\"1428\" y=\"83\" text-anchor=\"end\">FORGE 002 / DEVELOPMENT CANDIDATE</text><text x=\"72\" y=\"749\">RECURSION / CALL GRAPH</text><text x=\"1428\" y=\"749\" text-anchor=\"end\">GEOMETRY COMPUTED IN NEX</text></g>";
- s=cat(s,"<g transform=\"translate(1070 410)\" fill=\"none\" stroke=\"#41565b\" stroke-width=\"0.7\"><circle r=\"58.5\"/><circle r=\"126\" stroke-dasharray=\"2 5\"/><circle r=\"193.5\" stroke-dasharray=\"2 5\"/><circle r=\"287\"/><path d=\"M-300 0H300M0 -290V290\" stroke-dasharray=\"2 6\"/></g>");
- s=cat(s,"<g id=\"call-graph\" transform=\"translate(1070 410) scale(.09)\" fill=\"none\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\".82\">");
- let sector=0;while sector<8 {
-  let a=sector*6.283185307179586/8;
-  s=cat(s,walk(11,0,a+0.018,a+6.283185307179586/8-0.018,1));sector=sector+1;
- }
- s=cat(s,"</g><circle cx=\"1070\" cy=\"410\" r=\"55\" fill=\"#182b30\" stroke=\"#df9a68\"/><g fill=\"#ecd4b6\" font-family=\"monospace\" text-anchor=\"middle\"><text x=\"1070\" y=\"405\" font-size=\"14\">F(11)</text><text x=\"1070\" y=\"430\" font-size=\"24\">89</text></g>");
- s=cat(s,"<g fill=\"#e5e3d6\"><path d=\"M78 205H115L196 304V205H233V357H196L115 258V357H78Z M253 205H385V239H291V264H374V297H291V323H385V357H253Z M402 205H447L478 252L510 205H555L500 279L558 357H512L478 307L444 357H399L456 279Z\"/><rect x=\"576\" y=\"328\" width=\"29\" height=\"29\" fill=\"#e99d64\"/></g><g font-family=\"sans-serif\" fill=\"#e5e3d6\"><text x=\"79\" y=\"424\" font-size=\"37\" font-weight=\"600\">FORGE</text><text x=\"80\" y=\"462\" font-size=\"21\">One recurrence. Eight radial trees.</text><text x=\"80\" y=\"493\" font-size=\"16\" fill=\"#a0b2b0\">A recursive computation made visible.</text></g><path d=\"M80 526H142\" stroke=\"#e99d64\" stroke-width=\"4\"/>");
- s=cat(s,cat(cat("<g font-family=\"monospace\" font-size=\"15\" fill=\"#a0b2b0\"><text x=\"80\" y=\"570\">CALL NODES / ",text(i64(8*calls(11)))),"</text><text x=\"80\" y=\"599\">SECTORS / 08</text><text x=\"80\" y=\"628\">MAX DEPTH / 10</text></g></svg>\n"));
+ let s="<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1600\" height=\"900\" viewBox=\"0 0 1600 900\" role=\"img\" aria-label=\"NEX FORGE 002: graphite drafting plate of a Fibonacci call forest\">\n<defs>\n<pattern id=\"paper\" width=\"47\" height=\"39\" patternUnits=\"userSpaceOnUse\"><rect width=\"47\" height=\"39\" fill=\"#eee7d8\"/><path d=\"M2 5l9 1m20 8l7 -1m-28 18l12 1m11 3l5 -2M1 21l5 1\" fill=\"none\" stroke=\"#a89a80\" stroke-width=\".35\" opacity=\".45\"/><path d=\"M7 12h1m20 18h2m13 -27h1m-9 19h1\" stroke=\"#776b57\" opacity=\".22\" stroke-width=\".6\"/></pattern>\n<pattern id=\"hatch\" width=\"6\" height=\"7\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(27)\"><rect width=\"6\" height=\"7\" fill=\"#b4a99a\"/><path d=\"M.7 0V7M2.1 0V7M5 0V7\" stroke=\"#39342f\" stroke-width=\".62\" opacity=\".8\"/><path d=\"M0 5L6 5\" stroke=\"#5b5146\" stroke-width=\".35\" opacity=\".6\"/></pattern>\n<pattern id=\"fine\" width=\"4\" height=\"5\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(-36)\"><path d=\"M1 0V5M3 0V5\" stroke=\"#6a6053\" stroke-width=\".36\" opacity=\".48\"/></pattern>\n<linearGradient id=\"shade\" x2=\".7\" y2=\"1\"><stop stop-color=\"#f7f1e6\"/><stop offset=\".6\" stop-color=\"#cfc2ac\"/><stop offset=\"1\" stop-color=\"#a99b84\"/></linearGradient>\n<radialGradient id=\"wash\"><stop stop-color=\"#f7f2e6\" stop-opacity=\".6\"/><stop offset=\"1\" stop-color=\"#a6967b\" stop-opacity=\".2\"/></radialGradient>\n<path id=\"mark\" d=\"M96 198H130L215 302V198H245V335H215L126 230V335H96Z M274 198H398V221H303V252H384V275H303V312H398V335H274Z M424 198H461L494 242L530 198H567L513 264L570 335H532L493 286L454 335H416L474 264Z M583 309H609V335H583Z\"/>\n</defs>\n<rect width=\"1600\" height=\"900\" fill=\"url(#paper)\"/><rect width=\"1600\" height=\"900\" fill=\"url(#wash)\"/>\n<g fill=\"none\" stroke=\"#8e806d\"><path d=\"M34 35H1566V865H34Z\" stroke-width=\".8\"/><path d=\"M42 43H1558V857H42Z M42 105H1558M42 810H1558\" stroke-width=\".5\"/><path d=\"M23 35H54M34 24V54M1546 35H1577M1566 24V54M23 865H54M34 845V876M1546 865H1577M1566 845V876\" stroke-width=\"1.1\"/></g>\n<g font-family=\"Georgia,serif\" fill=\"#453e34\"><text x=\"66\" y=\"77\" font-size=\"20\" font-style=\"italic\">NEX — Studies in computation</text><text x=\"1532\" y=\"77\" text-anchor=\"end\" font-size=\"18\" font-style=\"italic\">Plate II  /  December 2026</text></g>\n<g fill=\"none\" stroke=\"#8e7d68\" stroke-width=\".65\"><path d=\"M74 198H634M74 335H634M74 266H634M96 174V351M245 174V351M274 174V351M398 174V351M424 174V351M570 174V351M609 174V351\" stroke-dasharray=\"5 4\"/><path d=\"M96 171H609M96 165V177M609 165V177M76 198V335M70 198H82M70 335H82\"/><circle cx=\"494\" cy=\"266\" r=\"68.5\"/><circle cx=\"171\" cy=\"266\" r=\"68.5\"/><path d=\"M96 198L245 335M424 198L570 335M424 335L570 198\" opacity=\".45\"/></g>\n<use href=\"#mark\" xlink:href=\"#mark\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" fill=\"#594c3d\" opacity=\".18\" transform=\"translate(2 3)\"/><use href=\"#mark\" xlink:href=\"#mark\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" fill=\"url(#hatch)\" stroke=\"#3c352c\" stroke-width=\"1.2\"/>\n<g fill=\"#514638\" font-family=\"Georgia,serif\"><text x=\"352\" y=\"159\" font-size=\"15\" text-anchor=\"middle\" font-style=\"italic\">Fig. a — letter construction</text><text x=\"63\" y=\"271\" font-size=\"12\" transform=\"rotate(-90 63 271)\">137 units</text><text x=\"94\" y=\"397\" font-size=\"57\" letter-spacing=\"4\">FORGE</text><text x=\"385\" y=\"396\" font-size=\"32\" font-style=\"italic\" fill=\"#8a5138\">0.0.11</text><text x=\"98\" y=\"438\" font-size=\"25\" font-style=\"italic\">Program beyond limits.</text><path d=\"M98 454Q268 459 509 451\" fill=\"none\" stroke=\"#8e5138\" stroke-width=\"1.1\"/><text x=\"98\" y=\"490\" font-size=\"16\">Native functions · Recursion · ARM64</text><text x=\"98\" y=\"516\" font-size=\"15\" font-style=\"italic\">A study of computation through repetition.</text></g>\n<g transform=\"translate(1075 442)\" fill=\"none\" stroke=\"#9d907c\" stroke-width=\".65\"><circle r=\"306\"/><circle r=\"319\" stroke-width=\"1.1\"/><circle r=\"328\" stroke-dasharray=\"1 4\"/><circle r=\"58.5\"/><circle r=\"126\" stroke-dasharray=\"3 5\"/><circle r=\"193.5\" stroke-dasharray=\"3 5\"/><circle r=\"283.5\"/><path d=\"M-342 0H342M0 -342V342M-237 -237L237 237M237 -237L-237 237\" stroke-dasharray=\"8 5\"/><circle r=\"297\" fill=\"url(#fine)\" opacity=\".32\"/><circle r=\"286\" fill=\"#eee7d8\" opacity=\".85\" stroke=\"none\"/></g>\n";
+ s=cat(s,grain());s=cat(s,radial_section());s=cat(s,drafting_ticks());
+ s=cat(s,"<g id=\"call-graph\" transform=\"translate(1075 442) scale(.09)\" fill=\"none\" stroke-width=\"6.5\" stroke-linecap=\"round\" opacity=\".88\">");
+ let sector=0;while sector<8 {let a=sector*6.283185307179586/8;s=cat(s,walk(11,0,a+0.018,a+6.283185307179586/8-0.018,1));sector=sector+1;}
+ s=cat(s,"</g><g transform=\"translate(1075 442)\"><circle r=\"56\" fill=\"url(#hatch)\" stroke=\"#473e33\" stroke-width=\".8\"/><circle r=\"48\" fill=\"url(#shade)\" stroke=\"#655847\" stroke-width=\"1.1\"/><circle r=\"43\" fill=\"#eee6d6\" stroke=\"#a1947d\" stroke-width=\".55\"/><g fill=\"#40372e\" font-family=\"Georgia,serif\" text-anchor=\"middle\"><text y=\"-7\" font-size=\"17\" font-style=\"italic\">F(11)</text><text y=\"21\" font-size=\"28\">89</text></g></g>\n<g fill=\"none\" stroke=\"#786b59\" stroke-width=\".9\"><path d=\"M727 161L787 161L833 208M1378 235L1440 200H1520M1367 686L1427 722H1522\"/><circle cx=\"833\" cy=\"208\" r=\"3\" fill=\"#eee7d8\"/><circle cx=\"1378\" cy=\"235\" r=\"3\" fill=\"#eee7d8\"/><circle cx=\"1367\" cy=\"686\" r=\"3\" fill=\"#eee7d8\"/></g>\n<g fill=\"#55483a\" font-family=\"Georgia,serif\" font-style=\"italic\"><text x=\"721\" y=\"145\" font-size=\"16\">Fig. b — radial projection</text><text x=\"1437\" y=\"166\" font-size=\"14\">Eight sectors</text><text x=\"1437\" y=\"183\" font-size=\"13\">45° per sector</text><text x=\"1425\" y=\"746\" font-size=\"14\">Terminal calls</text><text x=\"1425\" y=\"764\" font-size=\"14\">F(0), F(1)</text></g>\n<g font-family=\"Georgia,serif\" fill=\"#493f34\"><text x=\"98\" y=\"569\" font-size=\"19\" font-style=\"italic\">Fig. c — calls by depth, one tree</text><path d=\"M98 578H622M98 730H622\" fill=\"none\" stroke=\"#998873\" stroke-width=\".7\"/><text x=\"98\" y=\"767\" font-size=\"15\" font-style=\"italic\">F(n) = F(n-1) + F(n-2)</text><text x=\"98\" y=\"788\" font-size=\"14\">F(0) = 0,   F(1) = 1</text><text x=\"610\" y=\"767\" text-anchor=\"end\" font-size=\"14\">Eight copies of the same tree.</text></g>\n");
+ s=cat(s,profile());
+ s=cat(s,cat(cat("<g font-family=\"Georgia,serif\" fill=\"#79513a\" font-size=\"14\"><text x=\"98\" y=\"600\">Call nodes: ",num(8*calls(11)))," / eight trees</text></g>"));
+ s=cat(s,"<g font-family=\"Georgia,serif\" fill=\"#504437\"><text x=\"66\" y=\"838\" font-size=\"16\" font-style=\"italic\">NEX / FORGE 002</text><text x=\"795\" y=\"838\" text-anchor=\"middle\" font-size=\"15\">Drafting plate · Geometry and layout computed in NEX</text><text x=\"1534\" y=\"838\" text-anchor=\"end\" font-size=\"15\" font-style=\"italic\">Scale: schematic   /   Sheet 02</text></g></svg>\n");
  write_text("forge.svg",s);print(len(s));print(8*calls(11));print(fib(11));
 }

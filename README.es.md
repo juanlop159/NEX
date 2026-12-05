@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/forge.svg" alt="NEX FORGE 002 — árbol radial de Fibonacci generado con NEX" width="100%"></p>
+<p align="center"><img src="assets/forge.svg" alt="NEX FORGE 002 — lámina de dibujo técnico de Fibonacci generada con NEX" width="100%"></p>
 
 <h1 align="center">NEX</h1>
 <p align="center"><b>Programa más allá de los límites.</b></p>
@@ -67,7 +67,7 @@ Esta versión experimental no está notarizada por Apple ni firmada para actuali
 
 ## Arte hecho con NEX
 
-La portada de este repositorio, **FORGE 002**, representa las llamadas recursivas de Fibonacci en ocho árboles radiales: 2,296 llamadas y 2,288 conexiones. Fue generada con NEX. Consulta también [ATLAS 001](assets/atlas.svg), la obra anterior.
+La portada de este repositorio, **FORGE 002**, representa las llamadas recursivas de Fibonacci en ocho árboles radiales: 2,296 llamadas y 2,288 conexiones. La lámina de estilo grafito, incluida la textura del papel, el sombreado y la gráfica de profundidad, se genera con un programa NEX. Consulta también [ATLAS 001](assets/atlas.svg), la obra anterior.
 
 ```sh
 nex run examples/forge.nex
