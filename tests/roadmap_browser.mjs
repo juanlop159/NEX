@@ -38,7 +38,7 @@ try{
  assert.equal(r.status,0,r.stderr||String(r.error));
  assert.ok(r.stdout.includes('data-browser-test="pass"'),r.stdout.match(/data-browser-error="[^"]*"/)?.[0]||'browser checks did not pass');
  fs.mkdirSync('dist/atlas',{recursive:true});
- for(const [file,out,window] of [['assets/roadmap.svg','plate.png','1280,1040'],['docs/index.html','desktop.png','1440,1100'],['docs/index.html','mobile.png','390,844']]){
+ for(const [file,out,window] of [['assets/roadmap.svg','plate.png','1280,1100'],['docs/index.html','desktop.png','1440,1100'],['docs/index.html','mobile.png','390,844']]){
   const screenshot=spawnSync(chrome,[...flags,'--window-size='+window,'--screenshot='+path.resolve('dist/atlas',out),pathToFileURL(path.resolve(file)).href],{encoding:'utf8',timeout:60000});
   assert.equal(screenshot.status,0,screenshot.stderr||String(screenshot.error));
   assert.ok(fs.statSync(path.join('dist/atlas',out)).size>1000);
