@@ -1,0 +1,4 @@
+# error: builtin_concat_number.nex:3: argument 2 of concat: expected str, found num
+fn main() {
+ print(concat("n = ", 5));
+}

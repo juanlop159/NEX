@@ -1,0 +1,5 @@
+# error: return_type.nex:3: this function returns str, found num
+fn name() -> str {
+ return 5;
+}
+fn main() { print(name()); }

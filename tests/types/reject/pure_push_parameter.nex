@@ -1,0 +1,6 @@
+# error: pure_push_parameter.nex:3: a pure function may only change values it built: argument 1 of push is not a local built here
+pure fn grow(xs: list[num]) -> num {
+ push(xs, 1);
+ return len(xs);
+}
+fn main() { grow(list()); }

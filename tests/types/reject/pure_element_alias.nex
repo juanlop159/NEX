@@ -1,0 +1,8 @@
+# error: pure_element_alias.nex:5: a pure function may only change values it built: argument 1 of push is not a local built here
+pure fn sneak(xss: list[list[num]]) -> num {
+ let mine: list[list[num]] = list();
+ push(mine, xss[0]);
+ push(mine[0], 1);
+ return 0;
+}
+fn main() { }

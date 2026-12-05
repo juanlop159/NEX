@@ -1,0 +1,5 @@
+# error: op_order_strings.nex:4: operator < needs num or i64, found str
+fn main() {
+ let s = "a";
+ print(s < "b");
+}

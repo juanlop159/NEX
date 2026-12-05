@@ -184,8 +184,8 @@ fn draw_chart(s,font,rec) {
 }
 
 # ---------------------------------------------------------------- paper
-fn develop(s,w,h) {
- let d=s[0];let t=s[1];let img=array(w*h*3);
+fn develop(s: Sheet,w,h) {
+ let d=s.dark;let t=s.tooth;let img=array(w*h*3);
  let gw=17;let gh=11;let blot=array(gw*gh);let q=0;
  while q<gw*gh {blot[q]=pc_hash(q*37+5);q=q+1;}
  let y=0;

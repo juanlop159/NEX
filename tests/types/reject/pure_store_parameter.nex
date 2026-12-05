@@ -1,0 +1,6 @@
+# error: pure_store_parameter.nex:3: a pure function may only change values it built: xs is not a local built here
+pure fn clear(xs: list[num]) -> num {
+ xs[0] = 0;
+ return 0;
+}
+fn main() { }

@@ -1,0 +1,5 @@
+# error: push_element_type.nex:4: argument 2 of push: expected num, found str
+fn main() {
+ let xs: list[num] = list();
+ push(xs, "one");
+}

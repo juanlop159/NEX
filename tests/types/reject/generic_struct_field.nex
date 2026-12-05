@@ -1,0 +1,5 @@
+# error: generic_struct_field.nex:4: cannot initialize p: Pair[num,str] with a value of type Pair[num,num]
+struct Pair[A, B] { first: A, second: B }
+fn main() {
+ let p: Pair[num, str] = Pair(1, 2);
+}

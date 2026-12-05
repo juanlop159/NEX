@@ -1,0 +1,5 @@
+# error: pure_reads_clock.nex:3: a pure function cannot call seconds (input or output)
+pure fn now() -> num {
+ return seconds();
+}
+fn main() { }

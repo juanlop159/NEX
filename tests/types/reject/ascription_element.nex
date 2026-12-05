@@ -1,0 +1,5 @@
+# error: ascription_element.nex:4: argument 2 of push: expected str, found num
+fn main() {
+ let xs = (list(): list[str]);
+ push(xs, 1);
+}

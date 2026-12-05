@@ -1,0 +1,27 @@
+#> 3
+#> 7
+#> 1
+#> 0
+#> 0
+#> done
+# Typed and untyped code meet through any. Values of different kinds compare
+# unequal when the comparison is made on any.
+struct Box { item: any }
+fn same(a, b) { return a == b; }
+fn sum(xs) { let s = 0; let i = 0; while i < len(xs) { s = s + xs[i]; i = i + 1; } return s; }
+fn typed_total(xs: list[num]) -> num { return sum(xs); }
+fn main() {
+ let xs: list[num] = list(); push(xs, 1); push(xs, 2);
+ print(typed_total(xs));
+ let b = Box(7);
+ let n: num = b.item;
+ print(n);
+ b.item = "seven";
+ print(same(b.item, "seven"));
+ print(same(1, "1"));
+ print(same(list(), list()));
+ let untyped_list = list();
+ let ys: list[str] = untyped_list;
+ push(ys, "done");
+ print(untyped_list[0]);
+}

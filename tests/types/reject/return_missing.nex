@@ -1,0 +1,5 @@
+# error: return_missing.nex:2: function sign must return a value of type num on every path
+fn sign(n: num) -> num {
+ if n > 0 { return 1; }
+}
+fn main() { print(sign(1)); }

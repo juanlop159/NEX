@@ -1,0 +1,6 @@
+# error: op_mix_num_i64.nex:5: operator + cannot mix num and i64; convert with i64() or f64()
+fn main() {
+ let a = 1;
+ let b = i64(2);
+ print(a + b);
+}

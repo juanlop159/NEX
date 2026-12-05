@@ -1,0 +1,18 @@
+#> 7
+#> 6
+#> 1
+#> 12
+# (e: T) states the type of an expression in place. Like an annotation it must
+# be consistent with what is known, and it is how typed code reads a value
+# that arrives as any.
+struct Vec { x: num, y: num }
+fn pick(v) { return (v: Vec).x + (v: Vec).y; }
+fn main() {
+ print(pick(Vec(3, 4)));
+ let raw = list(); push(raw, 5);
+ let n = (raw[0]: num) + 1;
+ print(n);
+ let xs = (list(): list[str]); push(xs, "a");
+ print(len(xs));
+ print((raw[0]: num) * 2 + (2: num));
+}

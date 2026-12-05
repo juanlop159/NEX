@@ -1,0 +1,6 @@
+# error: store_element_type.nex:5: cannot store a value of type str where num is expected
+fn main() {
+ let xs: list[num] = list();
+ push(xs, 1);
+ xs[0] = "one";
+}

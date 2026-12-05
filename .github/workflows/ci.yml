@@ -51,6 +51,8 @@ jobs:
         run: python3 tests/bootstrap_native.py
       - name: Native NEX VM (no Go host) against the Go host and platform-independent goldens
         run: python3 tests/nexvm_native.py
+      - name: Static types conformance on the Go host and on nexvm
+        run: python3 tests/types_conformance.py
       - name: Independent SHA-256 vectors
         run: python3 tests/sha256.py
       - name: Direct executable structure and execution without a static linker

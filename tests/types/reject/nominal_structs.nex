@@ -1,0 +1,6 @@
+# error: nominal_structs.nex:5: cannot initialize a: A with a value of type B
+struct A { v: num }
+struct B { v: num }
+fn main() {
+ let a: A = B(1);
+}

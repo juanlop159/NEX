@@ -1,0 +1,5 @@
+# error: new_named_twice.nex:4: field x is given twice
+struct Vec { x: num, y: num }
+fn main() {
+ let v = Vec(x: 1, x: 2);
+}

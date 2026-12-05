@@ -1,0 +1,3 @@
+# error: type_unknown.nex:2: unknown type: Shape
+fn area(s: Shape) -> num { return 0; }
+fn main() { }

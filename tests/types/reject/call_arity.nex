@@ -1,0 +1,5 @@
+# error: call_arity.nex:4: wrong arity: half
+fn half(n: num) -> num { return n / 2; }
+fn main() {
+ print(half(1, 2));
+}

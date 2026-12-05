@@ -1,0 +1,4 @@
+# error: duplicate_struct.nex:3: reserved or duplicate type: Vec
+struct Vec { x: num }
+struct Vec { y: num }
+fn main() { }

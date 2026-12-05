@@ -1,0 +1,5 @@
+# error: generic_opaque.nex:3: operator + needs num or i64, found T
+fn double[T](v: T) -> T {
+ return v + v;
+}
+fn main() { print(double(2)); }

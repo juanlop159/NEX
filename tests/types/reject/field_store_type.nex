@@ -1,0 +1,6 @@
+# error: field_store_type.nex:5: cannot store a value of type str where num is expected
+struct Vec { x: num, y: num }
+fn main() {
+ let v = Vec(1, 2);
+ v.x = "wide";
+}

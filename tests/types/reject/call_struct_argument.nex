@@ -1,0 +1,7 @@
+# error: call_struct_argument.nex:6: argument 1 of get: expected A, found B
+struct A { v: num }
+struct B { v: num }
+fn get(a: A) -> num { return a.v; }
+fn main() {
+ print(get(B(1)));
+}

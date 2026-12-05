@@ -1,0 +1,6 @@
+# error: pure_calls_impure.nex:4: a pure function cannot call log_it, which is not declared pure
+fn log_it(n: num) -> num { print(n); return n; }
+pure fn twice(n: num) -> num {
+ return log_it(n) * 2;
+}
+fn main() { twice(1); }

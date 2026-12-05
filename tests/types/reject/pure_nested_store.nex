@@ -1,0 +1,8 @@
+# error: pure_nested_store.nex:5: a pure function may only change values it built: only a direct element or field of h is known to be its own
+struct Holder { items: list[num] }
+pure fn sneak(xs: list[num]) -> num {
+ let h = Holder(xs);
+ h.items[0] = 1;
+ return 0;
+}
+fn main() { }

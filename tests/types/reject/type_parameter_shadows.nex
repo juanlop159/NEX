@@ -1,0 +1,4 @@
+# error: type_parameter_shadows.nex:3: type parameter Vec is already a type
+struct Vec { x: num }
+fn id[Vec](v: Vec) -> Vec { return v; }
+fn main() { }

@@ -1,0 +1,5 @@
+# error: new_wrong_type.nex:4: field y: expected num, found str
+struct Vec { x: num, y: num }
+fn main() {
+ let v = Vec(1, "two");
+}

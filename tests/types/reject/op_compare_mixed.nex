@@ -1,0 +1,4 @@
+# error: op_compare_mixed.nex:3: cannot compare i64 with num
+fn main() {
+ print(i64(1) == 1);
+}

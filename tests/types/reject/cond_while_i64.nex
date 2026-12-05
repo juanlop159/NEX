@@ -1,0 +1,5 @@
+# error: cond_while_i64.nex:4: a condition must be num (0 or 1), found i64
+fn main() {
+ let n = i64(3);
+ while n { n = n - i64(1); }
+}

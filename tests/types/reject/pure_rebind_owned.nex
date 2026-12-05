@@ -1,0 +1,8 @@
+# error: pure_rebind_owned.nex:4: a pure function may only change values it built: mine must keep a value built here
+pure fn sneak(xs: list[num]) -> num {
+ let mine: list[num] = list();
+ mine = xs;
+ push(mine, 1);
+ return 0;
+}
+fn main() { }

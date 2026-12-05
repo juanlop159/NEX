@@ -1,0 +1,28 @@
+#> one
+#> 2
+#> 7
+#> 5
+#> 3
+#> left
+#> 1
+# Type parameters of structs are inferred at construction and erased.
+struct Pair[A, B] { first: A, second: B }
+struct Stack[T] { items: list[T], depth: num }
+struct Tree[T] { value: T, children: list[any] }
+
+fn main() {
+ let p = Pair(1, "one");
+ print(p.second);
+ print(p.first + 1);
+ let q: Pair[num, Pair[str, num]] = Pair(3, Pair("left", 4));
+ print(q.first + q.second.second);
+ let s: Stack[num] = Stack(list(), 0);
+ push(s.items, 5); push(s.items, 3);
+ s.depth = len(s.items);
+ print(s.items[0]);
+ print(pop(s.items));
+ print(q.second.first);
+ let t: Tree[num] = Tree(1, list());
+ push(t.children, Tree(2, list()));
+ print(len(t.children));
+}

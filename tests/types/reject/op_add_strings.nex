@@ -1,0 +1,4 @@
+# error: op_add_strings.nex:3: operator + needs num or i64, found str
+fn main() {
+ print("a" + "b");
+}

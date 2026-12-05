@@ -63,8 +63,8 @@ fn label_right(s,font,str,x,y,cap,hw,pr,seed) {
  return pc_text(s,font,str,x-pc_text_width(font,str,cap,0.14),y,cap,hw,pr,0.14,seed);
 }
 
-fn develop(s,w,h) {
- let d=s[0];let t=s[1];let img=array(w*h*3);
+fn develop(s: Sheet,w,h) {
+ let d=s.dark;let t=s.tooth;let img=array(w*h*3);
  let gw=17;let gh=13;let blot=array(gw*gh);let q=0;
  while q<gw*gh {blot[q]=pc_hash(q*37+11);q=q+1;}
  let y=0;

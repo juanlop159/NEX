@@ -1,9 +1,32 @@
-# NEX self compiler. State: tokens, cursor, instructions, names, slots.
+# NEX compiler, written in NEX.
+#
+# Struct and function headers are collected first, so declaration order does
+# not matter; each function body is then parsed, type-checked and emitted in a
+# single pass. Types are checked here and erased: an unannotated program
+# compiles to the same bytecode as before, and a struct value is a list of its
+# fields in declaration order. The specification is docs/TYPES.md.
+#
+# Parser state p:  0 tokens  1 cursor  2 code  3 scope  4 slot count
+#                  5 program [structs, functions]
+#                  6 function [return type, pure, type parameters, file]
+#                  7 whether the last expression built a new value
+# Token:           [kind, text, line]   kind 0 symbol 1 name 2 number 3 string 4 end
+# Scope entry:     [name, slot, type, owned]
+# Struct entry:    [name, type parameters, field names, field types, tokens, cursor, file]
+# Function entry:  [name, type parameters, parameter types, return type, pure,
+#                   tokens, cursor, file, parameter names, name token, body cursor]
+# Type:            a canonical string: any num i64 str array list[T] Name Name[T,U]
+
 fn pair(a,b) { let l=list(); push(l,a); push(l,b); return l; }
 fn triple(a,b,c) { let l=pair(a,b); push(l,c); return l; }
 fn quad(a,b,c,d) { let l=triple(a,b,c); push(l,d); return l; }
+fn join3(a,b,c) { return concat(concat(a,b),c); }
+fn join4(a,b,c,d) { return concat(concat(a,b),concat(c,d)); }
+fn join5(a,b,c,d,e) { return concat(join4(a,b,c,d),e); }
 fn digit(c) { return c>=48 && c<=57; }
 fn letter(c) { return (c>=65 && c<=90) || (c>=97 && c<=122) || c==95 || c>=128; }
+
+# ---------------------------------------------------------------- lexer
 fn lex_nex(s) {
  let t=list(); let i=0; let line=1; let n=len(s);
  while i<n {
@@ -16,78 +39,544 @@ fn lex_nex(s) {
     kind=2; i=i+1; while i<n && (digit(s[i]) || s[i]==46) { i=i+1; }
     if i<n && (s[i]==101 || s[i]==69) { i=i+1; if i<n && (s[i]==43 || s[i]==45) { i=i+1; } while i<n && digit(s[i]) { i=i+1; } }
    } else { if c==34 { kind=3; i=i+1; while i<n && s[i]!=34 { if s[i]==92 { i=i+1; } i=i+1; } if i>=n { error("unterminated string"); } i=i+1; }
-   else { i=i+1; if i<n { let two=slice(s,start,i+1); if two=="==" || two=="!=" || two=="<=" || two==">=" || two=="&&" || two=="||" { i=i+1; } } } } }
+   else { i=i+1; if i<n { let two=slice(s,start,i+1); if two=="==" || two=="!=" || two=="<=" || two==">=" || two=="&&" || two=="||" || two=="->" { i=i+1; } } } } }
    push(t,triple(kind,slice(s,start,i),line));
   } }
  }
  push(t,triple(4,"<EOF>",line)); return t;
 }
+
+# ---------------------------------------------------------------- parser state
+fn parser_new(tokens,program,file) {
+ let p=quad(tokens,0,list(),list()); push(p,0); push(p,program);
+ push(p,quad("any",0,list(),file)); push(p,0); return p;
+}
+fn base_name(path) { let i=len(path); while i>0 && path[i-1]!=47 { i=i-1; } return slice(path,i,len(path)); }
+fn fail_at(p,t,message) { error(join5(p[6][3],":",text(t[2]),": ",message)); return 0; }
 fn current(p) { return p[0][p[1]]; }
 fn symbol(p,s) { let t=current(p); return t[0]!=3 && t[1]==s; }
-fn take(p) { let t=current(p); if t[0]==4 { error("unexpected end of file"); } p[1]=p[1]+1; return t; }
+fn take(p) { let t=current(p); if t[0]==4 { fail_at(p,t,"unexpected end of file"); } p[1]=p[1]+1; return t; }
 fn accept(p,s) { if symbol(p,s) { take(p); return 1; } return 0; }
-fn want(p,s) { if !accept(p,s) { let t=current(p); error(concat(concat(concat("line ",text(t[2])),": expected "),s)); } return 0; }
-fn name_nex(p) { let t=take(p); if t[0]!=1 { error("expected identifier"); } return t[1]; }
+fn want(p,s) { if !accept(p,s) { fail_at(p,current(p),join4("expected ",s,", found ",current(p)[1])); } return 0; }
+fn name_nex(p) { let t=take(p); if t[0]!=1 { fail_at(p,t,concat("expected identifier, found ",t[1])); } return t[1]; }
 fn emit(p,op,a,n,s) { let c=p[2]; push(c,quad(op,a,n,s)); return len(c)-1; }
 fn op_nex(p,op) { return emit(p,op,0,0,""); }
 fn patch(p,j) { let c=p[2]; put(c[j],1,len(c)); return 0; }
-fn slot(p,s,declare) {
+fn find_named(table,s) { let i=0; while i<len(table) { if table[i][0]==s { return i; } i=i+1; } return -1; }
+fn find_fn(fs,s) { return find_named(fs,s); }
+fn find_text(names,s) { let i=0; while i<len(names) { if names[i]==s { return i; } i=i+1; } return -1; }
+
+# ---------------------------------------------------------------- types
+# "Pair[list[num],str]" -> ["Pair", "list[num]", "str"]
+fn ty_split(t) {
+ let n=len(t); let i=0; while i<n && t[i]!=91 { i=i+1; }
+ let out=list(); push(out,slice(t,0,i));
+ if i<n {
+  let depth=0; let a=i+1; let j=i+1;
+  while j<n-1 {
+   let c=t[j];
+   if c==91 { depth=depth+1; }
+   if c==93 { depth=depth-1; }
+   if c==44 && depth==0 { push(out,slice(t,a,j)); a=j+1; }
+   j=j+1;
+  }
+  push(out,slice(t,a,n-1));
+ }
+ return out;
+}
+fn ty_join(x) {
+ if len(x)==1 { return x[0]; }
+ let s=concat(x[0],"["); let i=1;
+ while i<len(x) { if i>1 { s=concat(s,","); } s=concat(s,x[i]); i=i+1; }
+ return concat(s,"]");
+}
+# Consistency: equal, or equal wherever neither side says any.
+fn ty_ok(a,b) {
+ if a=="any" || b=="any" || a==b { return 1; }
+ let x=ty_split(a); let y=ty_split(b);
+ if x[0]!=y[0] || len(x)!=len(y) || len(x)==1 { return 0; }
+ let i=1; while i<len(x) { if !ty_ok(x[i],y[i]) { return 0; } i=i+1; }
+ return 1;
+}
+# Replace type parameters by their bindings; an unbound parameter becomes any.
+fn ty_subst(t,names,vals) {
+ let k=find_text(names,t);
+ if k>=0 { if vals[k]=="" { return "any"; } return vals[k]; }
+ let x=ty_split(t); if len(x)==1 { return t; }
+ let i=1; while i<len(x) { x[i]=ty_subst(x[i],names,vals); i=i+1; }
+ return ty_join(x);
+}
+# Can a value of type act be used where pat is expected? Binds the type
+# parameters of pat (names) in vals as it goes.
+fn ty_unify(pat,act,names,vals) {
+ let k=find_text(names,pat);
+ if k>=0 {
+  if vals[k]=="" || vals[k]=="any" { vals[k]=act; return 1; }
+  return ty_ok(vals[k],act);
+ }
+ if pat=="any" || act=="any" { return 1; }
+ let x=ty_split(pat); let y=ty_split(act);
+ if x[0]!=y[0] || len(x)!=len(y) { return 0; }
+ let i=1; while i<len(x) { if !ty_unify(x[i],y[i],names,vals) { return 0; } i=i+1; }
+ return 1;
+}
+fn ty_blank(names) { let vals=list(); let i=0; while i<len(names) { push(vals,""); i=i+1; } return vals; }
+fn ty_builtin(s) { return s=="any" || s=="num" || s=="i64" || s=="str" || s=="array" || s=="list"; }
+# Parse a type and return its canonical string.
+fn type_nex(p) {
+ let t=take(p); if t[0]!=1 { fail_at(p,t,concat("expected a type, found ",t[1])); }
+ let s=t[1]; let args=list(); push(args,s);
+ if accept(p,"[") { push(args,type_nex(p)); while accept(p,",") { push(args,type_nex(p)); } want(p,"]"); }
+ let given=len(args)-1;
+ if find_text(p[6][2],s)>=0 { if given>0 { fail_at(p,t,join3("type parameter ",s," takes no type arguments")); } return s; }
+ if s=="list" { if given!=1 { fail_at(p,t,"list takes one type argument, as in list[num]"); } return ty_join(args); }
+ if ty_builtin(s) { if given>0 { fail_at(p,t,concat(s," takes no type arguments")); } return s; }
+ let si=find_named(p[5][0],s); if si<0 { fail_at(p,t,concat("unknown type: ",s)); }
+ let expected=len(p[5][0][si][1]);
+ if given!=expected { fail_at(p,t,join5(s," takes ",text(expected)," type argument(s), found ",text(given))); }
+ return ty_join(args);
+}
+# Type parameter list "[T, U]" after a struct or function name.
+fn type_params(p) {
+ let names=list();
+ if accept(p,"[") {
+  let more=1;
+  while more {
+   let t=take(p);
+   if t[0]!=1 { fail_at(p,t,concat("expected a type parameter name, found ",t[1])); }
+   if ty_builtin(t[1]) || find_named(p[5][0],t[1])>=0 || find_text(names,t[1])>=0 { fail_at(p,t,join3("type parameter ",t[1]," is already a type")); }
+   push(names,t[1]); more=accept(p,",");
+  }
+  want(p,"]");
+ }
+ return names;
+}
+
+# ---------------------------------------------------------------- variables
+fn declare_var(p,t,s,ty,owned) {
  let names=p[3]; let j=len(names)-1;
- while j>=0 { let v=names[j]; if v[0]==s { if declare { error(concat("duplicate variable ",s)); } return v[1]; } j=j-1; }
- if !declare { error(concat("unknown variable ",s)); }
- let index=p[4]; p[4]=index+1; push(names,pair(s,index)); return index;
+ while j>=0 { if names[j][0]==s { fail_at(p,t,concat("duplicate variable ",s)); } j=j-1; }
+ let index=p[4]; p[4]=index+1; push(names,quad(s,index,ty,owned)); return index;
+}
+fn var_nex(p,t) {
+ let names=p[3]; let j=len(names)-1;
+ while j>=0 { if names[j][0]==t[1] { return names[j]; } j=j-1; }
+ fail_at(p,t,concat("unknown variable ",t[1])); return 0;
+}
+
+# ---------------------------------------------------------------- typing rules
+fn check_condition(p,t,ty) {
+ if ty!="any" && ty!="num" { fail_at(p,t,concat("a condition must be num (0 or 1), found ",ty)); }
+ return 0;
+}
+fn check_arg(p,t,s,k,wanted,got) {
+ if !ty_ok(wanted,got) { fail_at(p,t,join4(join4("argument ",text(k)," of ",s),": expected ",wanted,concat(", found ",got))); }
+ return 0;
+}
+fn binary_type(p,t,o,a,b) {
+ if o=="==" || o=="!=" {
+  if !ty_ok(a,b) { fail_at(p,t,join4("cannot compare ",a," with ",b)); }
+  if a=="array" && b=="array" { fail_at(p,t,"array equality is undefined; compare elements"); }
+  return "num";
+ }
+ if a!="any" && a!="num" && a!="i64" { fail_at(p,t,join4("operator ",o," needs num or i64, found ",a)); }
+ if b!="any" && b!="num" && b!="i64" { fail_at(p,t,join4("operator ",o," needs num or i64, found ",b)); }
+ if a!="any" && b!="any" && a!=b { fail_at(p,t,join3("operator ",o," cannot mix num and i64; convert with i64() or f64()")); }
+ if o=="<" || o=="<=" || o==">" || o==">=" { return "num"; }
+ if a=="any" { return b; }
+ return a;
+}
+fn index_type(p,t,container,index) {
+ if index!="any" && index!="num" { fail_at(p,t,concat("an index must be num, found ",index)); }
+ if container=="any" { return "any"; }
+ if container=="str" || container=="array" { return "num"; }
+ let x=ty_split(container);
+ if x[0]!="list" { fail_at(p,t,concat("cannot index a value of type ",container)); }
+ return x[1];
+}
+# Element type of a list argument of push, pop and put.
+fn element_type(p,t,s,ty) {
+ if ty=="any" { return "any"; }
+ let x=ty_split(ty);
+ if x[0]!="list" { fail_at(p,t,join4("argument 1 of ",s,": expected a list, found ",ty)); }
+ return x[1];
+}
+fn builtin_pure(s) {
+ return s=="i64" || s=="f64" || s=="is_i64" || s=="is_number" || s=="array" || s=="len" || s=="list" || s=="push" || s=="pop" || s=="put" || s=="slice" || s=="concat" || s=="text" || s=="parse_number" || s=="unquote" || s=="sqrt" || s=="sin" || s=="cos" || s=="exp" || s=="log" || s=="abs" || s=="floor" || s=="min" || s=="max" || s=="assert" || s=="error";
+}
+# Result type of a builtin call; ts are the argument types.
+fn builtin_type(p,t,s,ts) {
+ if s=="sqrt" || s=="sin" || s=="cos" || s=="exp" || s=="log" || s=="abs" || s=="floor" || s=="assert" || s=="arg" { check_arg(p,t,s,1,"num",ts[0]); return "num"; }
+ if s=="min" || s=="max" { check_arg(p,t,s,1,"num",ts[0]); check_arg(p,t,s,2,"num",ts[1]); return "num"; }
+ if s=="array" { check_arg(p,t,s,1,"num",ts[0]); return "array"; }
+ if s=="list" { return "list[any]"; }
+ if s=="len" {
+  let a=ts[0];
+  if a!="any" && a!="str" && a!="array" && ty_split(a)[0]!="list" { fail_at(p,t,concat("argument 1 of len: expected a string, array or list, found ",a)); }
+  return "num";
+ }
+ if s=="push" { check_arg(p,t,s,2,element_type(p,t,s,ts[0]),ts[1]); return "num"; }
+ if s=="pop" { return element_type(p,t,s,ts[0]); }
+ if s=="put" {
+  check_arg(p,t,s,2,"num",ts[1]);
+  if ts[0]=="array" { check_arg(p,t,s,3,"num",ts[2]); } else { check_arg(p,t,s,3,element_type(p,t,s,ts[0]),ts[2]); }
+  return "num";
+ }
+ if s=="slice" { check_arg(p,t,s,1,"str",ts[0]); check_arg(p,t,s,2,"num",ts[1]); check_arg(p,t,s,3,"num",ts[2]); return "str"; }
+ if s=="concat" || s=="resolve" { check_arg(p,t,s,1,"str",ts[0]); check_arg(p,t,s,2,"str",ts[1]); return "str"; }
+ if s=="unquote" || s=="read" || s=="absolute" { check_arg(p,t,s,1,"str",ts[0]); return "str"; }
+ if s=="parse_number" || s=="is_absolute" || s=="arity" { check_arg(p,t,s,1,"str",ts[0]); return "num"; }
+ if s=="write_text" { check_arg(p,t,s,1,"str",ts[0]); check_arg(p,t,s,2,"str",ts[1]); return "num"; }
+ if s=="error" { check_arg(p,t,s,1,"str",ts[0]); return "any"; }
+ if s=="text" {
+  if ts[0]!="any" && ts[0]!="num" && ts[0]!="i64" { fail_at(p,t,concat("argument 1 of text: expected num or i64, found ",ts[0])); }
+  return "str";
+ }
+ if s=="i64" {
+  if ts[0]!="any" && ts[0]!="num" && ts[0]!="i64" && ts[0]!="str" { fail_at(p,t,concat("argument 1 of i64: expected num, i64 or str, found ",ts[0])); }
+  return "i64";
+ }
+ if s=="f64" {
+  if ts[0]!="any" && ts[0]!="num" && ts[0]!="i64" { fail_at(p,t,concat("argument 1 of f64: expected i64 or num, found ",ts[0])); }
+  return "num";
+ }
+ if s=="ppm" || s=="png" { check_arg(p,t,s,1,"str",ts[0]); check_arg(p,t,s,2,"num",ts[1]); check_arg(p,t,s,3,"num",ts[2]); check_arg(p,t,s,4,"array",ts[3]); return "num"; }
+ if s=="wav" { check_arg(p,t,s,1,"str",ts[0]); check_arg(p,t,s,2,"num",ts[1]); check_arg(p,t,s,3,"array",ts[2]); return "num"; }
+ if s=="primitive" { check_arg(p,t,s,1,"str",ts[0]); check_arg(p,t,s,2,"list[any]",ts[1]); return "any"; }
+ if s=="is_number" || s=="is_i64" || s=="seconds" || s=="print" { return "num"; }
+ return "any";
+}
+
+# ---------------------------------------------------------------- expressions
+# Struct construction: Name(a, b) in field order, or Name(x: a, y: b).
+fn construct_nex(p,t,st) {
+ let fields=st[2]; let types=st[3]; let n=len(fields); let vals=ty_blank(st[1]);
+ emit(p,19,0,0,"list");
+ let ts=p[0]; let i=0;
+ if current(p)[0]==1 && ts[p[1]+1][0]==0 && ts[p[1]+1][1]==":" {
+  let given=list();
+  while i<n { op_nex(p,24); emit(p,0,0,0,""); emit(p,19,2,0,"push"); op_nex(p,21); push(given,0); i=i+1; }
+  let more=1;
+  while more {
+   let ft=take(p); want(p,":");
+   let k=find_text(fields,ft[1]);
+   if k<0 { fail_at(p,ft,join4(st[0]," has no field ",ft[1],"")); }
+   if given[k] { fail_at(p,ft,join3("field ",ft[1]," is given twice")); }
+   given[k]=1; op_nex(p,24); emit(p,0,0,k,"");
+   let et=expr_nex(p,1); op_nex(p,23);
+   if !ty_unify(types[k],et,st[1],vals) { fail_at(p,ft,join5("field ",ft[1],join3(": expected ",ty_subst(types[k],st[1],vals),", found "),et,"")); }
+   more=accept(p,",");
+  }
+  i=0; while i<n { if !given[i] { fail_at(p,t,join4(st[0],": field ",fields[i]," is missing")); } i=i+1; }
+ } else {
+  if !symbol(p,")") {
+   let more=1;
+   while more {
+    if i>=n { fail_at(p,t,join5(st[0]," has ",text(n)," fields, found more values","")); }
+    op_nex(p,24); let et=expr_nex(p,1); emit(p,19,2,0,"push"); op_nex(p,21);
+    if !ty_unify(types[i],et,st[1],vals) { fail_at(p,t,join5("field ",fields[i],join3(": expected ",ty_subst(types[i],st[1],vals),", found "),et,"")); }
+    i=i+1; more=accept(p,",");
+   }
+  }
+  if i!=n { fail_at(p,t,join5(st[0]," has ",text(n)," fields, found ",text(i))); }
+ }
+ want(p,")"); p[7]=1;
+ let out=list(); push(out,st[0]); i=0;
+ while i<len(vals) { if vals[i]=="" { push(out,"any"); } else { push(out,vals[i]); } i=i+1; }
+ return ty_join(out);
+}
+# A call; the name token t and "(" are already consumed.
+fn call_nex(p,t) {
+ let s=t[1]; let program=p[5];
+ let si=find_named(program[0],s);
+ if si>=0 { return construct_nex(p,t,program[0][si]); }
+ let ts=list(); let first=current(p); let c0=p[1]; let single=0;
+ if !symbol(p,")") {
+  push(ts,expr_nex(p,1)); single=p[1]==c0+1 && first[0]==1;
+  while accept(p,",") { push(ts,expr_nex(p,1)); }
+ }
+ want(p,")"); let argc=len(ts);
+ emit(p,19,argc,0,s);
+ let pure=p[6][1]; let a=arity(s);
+ if a>=0 {
+  if a!=argc { fail_at(p,t,concat("wrong arity: ",s)); }
+  if pure {
+   if !builtin_pure(s) { fail_at(p,t,join3("a pure function cannot call ",s," (input or output)")); }
+   if s=="push" || s=="pop" || s=="put" {
+    let owned=0; if single { owned=var_nex(p,first)[3]; }
+    if !owned { fail_at(p,t,join3("a pure function may only change values it built: argument 1 of ",s," is not a local built here")); }
+   }
+  }
+  let r=builtin_type(p,t,s,ts);
+  p[7]=s=="list" || s=="array";
+  return r;
+ }
+ let fi=find_named(program[1],s);
+ if fi<0 { fail_at(p,t,concat("unknown function: ",s)); }
+ let g=program[1][fi];
+ if len(g[2])!=argc { fail_at(p,t,concat("wrong arity: ",s)); }
+ if pure && !g[4] { fail_at(p,t,join3("a pure function cannot call ",s,", which is not declared pure")); }
+ let vals=ty_blank(g[1]); let i=0;
+ while i<argc {
+  if !ty_unify(g[2][i],ts[i],g[1],vals) { check_arg(p,t,s,i+1,ty_subst(g[2][i],g[1],vals),ts[i]); fail_at(p,t,join5("argument ",text(i+1)," of ",s," has the wrong type")); }
+  i=i+1;
+ }
+ p[7]=0;
+ return ty_subst(g[3],g[1],vals);
+}
+# Field selector after "."; returns [index, type].
+fn field_nex(p,container) {
+ let ft=take(p);
+ if ft[0]!=1 { fail_at(p,ft,concat("expected a field name, found ",ft[1])); }
+ if container=="any" { fail_at(p,ft,join3("field .",ft[1]," needs a value of a known struct type, found any; annotate it")); }
+ let x=ty_split(container); let si=find_named(p[5][0],x[0]);
+ if si<0 { fail_at(p,ft,join4("a value of type ",container," has no field ",ft[1])); }
+ let st=p[5][0][si]; let k=find_text(st[2],ft[1]);
+ if k<0 { fail_at(p,ft,join3(st[0]," has no field ",ft[1])); }
+ let vals=list(); let i=1;
+ while i<len(x) { push(vals,x[i]); i=i+1; }
+ return pair(k,ty_subst(st[3][k],st[1],vals));
 }
 fn precedence(s) { if s=="||" {return 1;} if s=="&&" {return 2;} if s=="==" || s=="!=" {return 3;} if s=="<" || s=="<=" || s==">" || s==">=" {return 4;} if s=="+" || s=="-" {return 5;} if s=="*" || s=="/" || s=="%" {return 6;} return 0; }
 fn opcode(s) { if s=="+" {return 4;} if s=="-" {return 5;} if s=="*" {return 6;} if s=="/" {return 7;} if s=="%" {return 8;} if s=="==" {return 11;} if s=="!=" {return 12;} if s=="<" {return 13;} if s=="<=" {return 14;} if s==">" {return 15;} if s==">=" {return 16;} error("invalid operator"); return 0; }
+# Parse and emit an expression; returns its type.
 fn expr_nex(p,minimum) {
- let start=len(p[2]); let t=take(p); let k=t[0]; let s=t[1];
- if k==2 { emit(p,0,0,parse_number(s),""); }
- else { if k==3 { emit(p,1,0,0,unquote(s)); }
- else { if s=="-" || s=="!" { expr_nex(p,7); if s=="-" {op_nex(p,9);} else {op_nex(p,10);} }
- else { if s=="(" {expr_nex(p,1);want(p,")");}
- else { if k==1 { if accept(p,"(") { let argc=0; if !symbol(p,")") { expr_nex(p,1); argc=1; while accept(p,",") {expr_nex(p,1);argc=argc+1;} } want(p,")");emit(p,19,argc,0,s); } else {emit(p,2,slot(p,s,0),0,"");} }
- else {error(concat("expected expression: ",s));} } } } }
- while accept(p,"[") {expr_nex(p,1);want(p,"]");op_nex(p,22);}
- let next=current(p); let pr=precedence(next[1]); if next[0]!=0 {pr=0;}
+ let start=len(p[2]); let t=take(p); let k=t[0]; let s=t[1]; let ty="any"; let fresh=0;
+ if k==2 { emit(p,0,0,parse_number(s),""); ty="num"; }
+ else { if k==3 { emit(p,1,0,0,unquote(s)); ty="str"; }
+ else { if s=="-" || s=="!" {
+  let inner=expr_nex(p,7);
+  if s=="-" {
+   if inner!="any" && inner!="num" && inner!="i64" { fail_at(p,t,concat("cannot negate a value of type ",inner)); }
+   op_nex(p,9); ty=inner;
+  } else { check_condition(p,t,inner); op_nex(p,10); ty="num"; }
+ }
+ else { if s=="(" {
+  ty=expr_nex(p,1);
+  # (e: T) states the type of e; like an annotation, it must be consistent.
+  if accept(p,":") {
+   let stated=type_nex(p);
+   if !ty_ok(stated,ty) { fail_at(p,t,join4("a value of type ",ty," cannot be treated as ",stated)); }
+   ty=stated;
+  }
+  want(p,")");
+ }
+ else { if k==1 {
+  if accept(p,"(") { ty=call_nex(p,t); fresh=p[7]; }
+  else { let v=var_nex(p,t); emit(p,2,v[1],0,""); ty=v[2]; }
+ }
+ else { fail_at(p,t,concat("expected expression: ",s)); } } } } }
+ let selecting=1;
+ while selecting {
+  if accept(p,"[") { let it=expr_nex(p,1); want(p,"]"); op_nex(p,22); ty=index_type(p,t,ty,it); fresh=0; }
+  else { if accept(p,".") { let f=field_nex(p,ty); emit(p,0,0,f[0],""); op_nex(p,22); ty=f[1]; fresh=0; }
+  else { selecting=0; } }
+ }
+ let next=current(p); let pr=precedence(next[1]); if next[0]!=0 { pr=0; }
  while pr>=minimum {
-  let o=take(p)[1];
-  if o=="&&" || o=="||" {op_nex(p,10);op_nex(p,10);op_nex(p,24);let jop=18;if o=="||" {jop=25;} let j=emit(p,jop,0,0,"");op_nex(p,21);expr_nex(p,pr+1);op_nex(p,10);op_nex(p,10);patch(p,j);}
-  else {let mid=len(p[2]);expr_nex(p,pr+1);let code=p[2];let folded=0;
+  let ot=take(p); let o=ot[1]; fresh=0;
+  if o=="&&" || o=="||" {
+   check_condition(p,ot,ty);
+   op_nex(p,10); op_nex(p,10); op_nex(p,24);
+   let jop=18; if o=="||" { jop=25; }
+   let j=emit(p,jop,0,0,""); op_nex(p,21);
+   check_condition(p,ot,expr_nex(p,pr+1));
+   op_nex(p,10); op_nex(p,10); patch(p,j); ty="num";
+  } else {
+   let mid=len(p[2]); let right=expr_nex(p,pr+1); let code=p[2]; let folded=0;
+   ty=binary_type(p,ot,o,ty,right);
    # Only fold exact small integer arithmetic; no change to floating-point order.
    if mid==start+1 && len(code)==mid+1 && code[start][0]==0 && code[mid][0]==0 && (o=="+" || o=="-" || o=="*") {
-    let a=code[start][2];let b=code[mid][2];
+    let a=code[start][2]; let b=code[mid][2];
     if abs(a)<=1000000 && abs(b)<=1000000 && floor(a)==a && floor(b)==b && a>=0 && b>=0 {
-     let r=a+b;if o=="-" {r=a-b;}if o=="*" {r=a*b;}
-     pop(code);pop(code);emit(p,0,0,r,"");folded=1;
+     let r=a+b; if o=="-" { r=a-b; } if o=="*" { r=a*b; }
+     pop(code); pop(code); emit(p,0,0,r,""); folded=1;
     }
    }
-   if !folded {op_nex(p,opcode(o));}
+   if !folded { op_nex(p,opcode(o)); }
   }
-  next=current(p);pr=precedence(next[1]);if next[0]!=0 {pr=0;}
+  next=current(p); pr=precedence(next[1]); if next[0]!=0 { pr=0; }
  }
- return 0;
+ p[7]=fresh;
+ return ty;
 }
-fn block_nex(p) { let names=p[3];let mark=len(names);want(p,"{");while !symbol(p,"}") {stmt_nex(p);}want(p,"}");while len(names)>mark {pop(names);}return 0; }
+
+# ---------------------------------------------------------------- statements
+# A block or statement returns 1 when control never continues past it.
+fn block_nex(p) {
+ let names=p[3]; let mark=len(names); let leaves=0;
+ want(p,"{");
+ while !symbol(p,"}") { if stmt_nex(p) { leaves=1; } }
+ want(p,"}");
+ while len(names)>mark { pop(names); }
+ return leaves;
+}
+# name = e;   name[i] = e;   name.f = e;   name[i].f[j] = e;
+fn assign_nex(p,selectors) {
+ let t=take(p); let v=var_nex(p,t); let pure=p[6][1];
+ if selectors==0 {
+  want(p,"="); let et=expr_nex(p,1);
+  if !ty_ok(v[2],et) { fail_at(p,t,join5("cannot assign a value of type ",et," to ",t[1],concat(": ",v[2]))); }
+  if pure && v[3] && !p[7] { fail_at(p,t,join3("a pure function may only change values it built: ",t[1]," must keep a value built here")); }
+  emit(p,3,v[1],0,""); want(p,";"); return 0;
+ }
+ if pure && !v[3] { fail_at(p,t,join3("a pure function may only change values it built: ",t[1]," is not a local built here")); }
+ if pure && selectors>1 { fail_at(p,t,join3("a pure function may only change values it built: only a direct element or field of ",t[1]," is known to be its own")); }
+ emit(p,2,v[1],0,"");
+ let ty=v[2]; let k=0;
+ while k<selectors {
+  if accept(p,"[") {
+   if ty=="str" && k==selectors-1 { fail_at(p,t,"a string cannot be changed; build a new one with concat and slice"); }
+   let it=expr_nex(p,1); want(p,"]"); ty=index_type(p,t,ty,it);
+  } else { want(p,"."); let f=field_nex(p,ty); emit(p,0,0,f[0],""); ty=f[1]; }
+  if k<selectors-1 { op_nex(p,22); }
+  k=k+1;
+ }
+ want(p,"="); let et=expr_nex(p,1);
+ if !ty_ok(ty,et) { fail_at(p,t,join4("cannot store a value of type ",et," where ",concat(ty," is expected"))); }
+ op_nex(p,23); want(p,";"); return 0;
+}
 fn stmt_nex(p) {
- if accept(p,"let") {let s=name_nex(p);want(p,"=");expr_nex(p,1);emit(p,3,slot(p,s,1),0,"");want(p,";");return 0;}
- if accept(p,"while") {let start=len(p[2]);expr_nex(p,1);let j=emit(p,18,0,0,"");block_nex(p);emit(p,17,start,0,"");patch(p,j);return 0;}
- if accept(p,"if") {expr_nex(p,1);let j=emit(p,18,0,0,"");block_nex(p);if accept(p,"else") {let end=emit(p,17,0,0,"");patch(p,j);block_nex(p);patch(p,end);}else {patch(p,j);}return 0;}
- if accept(p,"return") {expr_nex(p,1);want(p,";");op_nex(p,20);return 0;}
- let t=current(p);let ts=p[0];let i=p[1]+1;
- if t[0]==1 && ts[i][1]=="=" {let s=name_nex(p);want(p,"=");expr_nex(p,1);emit(p,3,slot(p,s,0),0,"");want(p,";");return 0;}
- if t[0]==1 && ts[i][1]=="[" {let depth=1;i=i+1;while i<len(ts) && depth>0 {if ts[i][0]==0 {if ts[i][1]=="[" {depth=depth+1;}if ts[i][1]=="]" {depth=depth-1;}}i=i+1;}
-  if i<len(ts) && ts[i][1]=="=" {let s=name_nex(p);emit(p,2,slot(p,s,0),0,"");want(p,"[");expr_nex(p,1);want(p,"]");want(p,"=");expr_nex(p,1);op_nex(p,23);want(p,";");return 0;}
+ if accept(p,"let") {
+  let nt=take(p); if nt[0]!=1 { fail_at(p,nt,concat("expected identifier, found ",nt[1])); }
+  let declared="";
+  if accept(p,":") { declared=type_nex(p); }
+  want(p,"="); let et=expr_nex(p,1); let fresh=p[7];
+  if declared!="" {
+   if !ty_ok(declared,et) { fail_at(p,nt,join5("cannot initialize ",nt[1],join3(": ",declared," with a value of type "),et,"")); }
+   et=declared;
+  }
+  emit(p,3,declare_var(p,nt,nt[1],et,fresh),0,""); want(p,";"); return 0;
  }
- expr_nex(p,1);want(p,";");op_nex(p,21);return 0;
+ if accept(p,"while") {
+  let start=len(p[2]); let ct=current(p); check_condition(p,ct,expr_nex(p,1));
+  let j=emit(p,18,0,0,""); block_nex(p); emit(p,17,start,0,""); patch(p,j); return 0;
+ }
+ if accept(p,"if") {
+  let ct=current(p); check_condition(p,ct,expr_nex(p,1));
+  let j=emit(p,18,0,0,""); let then_leaves=block_nex(p);
+  if accept(p,"else") { let end=emit(p,17,0,0,""); patch(p,j); let else_leaves=block_nex(p); patch(p,end); return then_leaves && else_leaves; }
+  patch(p,j); return 0;
+ }
+ if accept(p,"return") {
+  let rt=current(p); let et=expr_nex(p,1); want(p,";"); op_nex(p,20);
+  if !ty_ok(p[6][0],et) { fail_at(p,rt,join4("this function returns ",p[6][0],", found ",et)); }
+  return 1;
+ }
+ let t=current(p); let ts=p[0]; let i=p[1]+1;
+ if t[0]==1 && ts[i][0]==0 {
+  if ts[i][1]=="=" { return assign_nex(p,0); }
+  let selectors=0; let scanning=1;
+  while scanning && i<len(ts) {
+   if ts[i][0]==0 && ts[i][1]=="[" {
+    let depth=1; i=i+1;
+    while i<len(ts) && depth>0 { if ts[i][0]==0 { if ts[i][1]=="[" { depth=depth+1; } if ts[i][1]=="]" { depth=depth-1; } } i=i+1; }
+    selectors=selectors+1;
+   } else { if ts[i][0]==0 && ts[i][1]=="." { i=i+2; selectors=selectors+1; } else { scanning=0; } }
+  }
+  if selectors>0 && i<len(ts) && ts[i][0]==0 && ts[i][1]=="=" { return assign_nex(p,selectors); }
+ }
+ let stops=t[0]==1 && t[1]=="error" && ts[p[1]+1][1]=="(";
+ expr_nex(p,1); want(p,";"); op_nex(p,21);
+ return stops;
 }
-fn find_fn(fs,s) {let i=0;while i<len(fs) {if fs[i][0]==s {return i;}i=i+1;}return -1;}
-fn compile_file(path,fs,seen) {
- path=absolute(path);let j=0;while j<len(seen) {if seen[j]==path {return 0;}j=j+1;}push(seen,path);
- let p=quad(lex_nex(read(path)),0,list(),list());push(p,0);
- while !symbol(p,"<EOF>") {
-  if accept(p,"use") {let t=take(p);if t[0]!=3 {error("expected import path");}let rel=unquote(t[1]);if is_absolute(rel) {error("absolute import forbidden");}want(p,";");compile_file(resolve(path,rel),fs,seen);}
-  else {want(p,"fn");let s=name_nex(p);if find_fn(fs,s)>=0 || arity(s)>=0 {error(concat("reserved or duplicate function: ",s));}p[2]=list();p[3]=list();p[4]=0;want(p,"(");let argc=0;if !symbol(p,")") {slot(p,name_nex(p),1);argc=1;while accept(p,",") {slot(p,name_nex(p),1);argc=argc+1;}}want(p,")");block_nex(p);op_nex(p,0);op_nex(p,20);push(fs,quad(s,argc,p[4],p[2]));}
+
+# ---------------------------------------------------------------- declarations
+# Skip from the cursor to just past the brace block that follows.
+fn skip_block(p) {
+ while !symbol(p,"{") { take(p); }
+ let depth=0; let open=1;
+ while open {
+  let t=take(p);
+  if t[0]==0 && t[1]=="{" { depth=depth+1; }
+  if t[0]==0 && t[1]=="}" { depth=depth-1; if depth==0 { open=0; } }
  }
  return 0;
 }
-fn compile_nex_raw(path) {let fs=list();compile_file(path,fs,list());let main_index=find_fn(fs,"main");if main_index<0 || fs[main_index][1]!=0 {error("fn main() required");}let j=0;while j<len(fs) {let c=fs[j][3];let k=0;while k<len(c) {let ins=c[k];if ins[0]==19 {let a=arity(ins[3]);if a<0 {let f=find_fn(fs,ins[3]);if f<0 {error(concat("unknown function: ",ins[3]));}a=fs[f][1];}if a!=ins[1] {error(concat("wrong arity: ",ins[3]));}}k=k+1;}j=j+1;}return fs;}
+# Pass 1: record every struct and function of a file and of the files it uses.
+fn declare_file(path,fs,program,seen) {
+ path=absolute(path); let j=0; while j<len(seen) { if seen[j]==path { return 0; } j=j+1; } push(seen,path);
+ let p=parser_new(lex_nex(read(path)),program,base_name(path));
+ while !symbol(p,"<EOF>") {
+  if accept(p,"use") {
+   let t=take(p); if t[0]!=3 { fail_at(p,t,"expected import path"); }
+   let rel=unquote(t[1]); if is_absolute(rel) { fail_at(p,t,"absolute import forbidden"); }
+   want(p,";"); declare_file(resolve(path,rel),fs,program,seen);
+  } else { if accept(p,"struct") {
+   let nt=take(p); if nt[0]!=1 { fail_at(p,nt,concat("expected a struct name, found ",nt[1])); }
+   if ty_builtin(nt[1]) || find_named(program[0],nt[1])>=0 || find_fn(fs,nt[1])>=0 || arity(nt[1])>=0 { fail_at(p,nt,concat("reserved or duplicate type: ",nt[1])); }
+   let st=quad(nt[1],list(),list(),list()); push(st,p[0]); push(st,p[1]); push(st,p[6][3]);
+   push(program[0],st); skip_block(p);
+  } else {
+   let pure=accept(p,"pure"); want(p,"fn");
+   let nt=current(p); let s=name_nex(p);
+   if find_fn(fs,s)>=0 || arity(s)>=0 || find_named(program[0],s)>=0 { fail_at(p,nt,concat("reserved or duplicate function: ",s)); }
+   let g=quad(s,list(),list(),"any"); push(g,pure); push(g,p[0]); push(g,p[1]); push(g,p[6][3]); push(g,list()); push(g,nt); push(g,0);
+   push(program[1],g); push(fs,quad(s,0,0,list())); skip_block(p);
+  } }
+ }
+ return 0;
+}
+# Pass 2: type parameters of a struct, now that every type name is known.
+fn resolve_struct_params(program,st) {
+ let p=parser_new(st[4],program,st[6]); p[1]=st[5];
+ put(st,1,type_params(p)); put(st,5,p[1]);
+ return 0;
+}
+# Pass 2: field types of a struct, once every struct knows its parameters.
+fn resolve_struct(program,st) {
+ let p=parser_new(st[4],program,st[6]); p[1]=st[5]; put(p[6],2,st[1]);
+ want(p,"{");
+ while !symbol(p,"}") {
+  let ft=take(p); if ft[0]!=1 { fail_at(p,ft,concat("expected a field name, found ",ft[1])); }
+  if find_text(st[2],ft[1])>=0 { fail_at(p,ft,concat("duplicate field ",ft[1])); }
+  want(p,":"); push(st[2],ft[1]); push(st[3],type_nex(p));
+  if !symbol(p,"}") { want(p,","); }
+ }
+ return 0;
+}
+# Pass 2: parameter and return types of a function. Returns whether it
+# declares a return type.
+fn resolve_fn(program,g) {
+ let p=parser_new(g[5],program,g[7]); p[1]=g[6]; let declares=0;
+ put(g,1,type_params(p)); put(p[6],2,g[1]);
+ want(p,"(");
+ if !symbol(p,")") {
+  let more=1;
+  while more {
+   push(g[8],take(p)); let ty="any";
+   if accept(p,":") { ty=type_nex(p); }
+   push(g[2],ty); more=accept(p,",");
+  }
+ }
+ want(p,")");
+ if accept(p,"->") { put(g,3,type_nex(p)); declares=1; }
+ put(g,10,p[1]);
+ return declares;
+}
+# Pass 3: one function body. Returns [name, parameters, slots, code].
+fn compile_fn(program,g,declares_return) {
+ let p=parser_new(g[5],program,g[7]); p[1]=g[10];
+ p[6]=quad(g[3],g[4],g[1],g[7]);
+ let i=0;
+ while i<len(g[8]) {
+  let t=g[8][i]; if t[0]!=1 { fail_at(p,t,concat("expected identifier, found ",t[1])); }
+  declare_var(p,t,t[1],g[2][i],0); i=i+1;
+ }
+ let leaves=block_nex(p);
+ if declares_return && g[3]!="any" && !leaves { fail_at(p,g[9],join4("function ",g[0]," must return a value of type ",concat(g[3]," on every path"))); }
+ op_nex(p,0); op_nex(p,20);
+ return quad(g[0],len(g[2]),p[4],p[2]);
+}
+fn compile_nex_raw(path) {
+ let fs=list(); let program=pair(list(),list());
+ declare_file(path,fs,program,list());
+ let i=0; while i<len(program[0]) { resolve_struct_params(program,program[0][i]); i=i+1; }
+ i=0; while i<len(program[0]) { resolve_struct(program,program[0][i]); i=i+1; }
+ let declared=list();
+ i=0; while i<len(program[1]) { push(declared,resolve_fn(program,program[1][i])); i=i+1; }
+ let main_index=find_fn(fs,"main");
+ if main_index<0 || len(program[1][main_index][2])!=0 { error("fn main() required"); }
+ i=0; while i<len(fs) { fs[i]=compile_fn(program,program[1][i],declared[i]); i=i+1; }
+ return fs;
+}

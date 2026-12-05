@@ -1,0 +1,4 @@
+# error: function_named_as_struct.nex:3: reserved or duplicate function: Vec
+struct Vec { x: num }
+fn Vec() { return 0; }
+fn main() { }

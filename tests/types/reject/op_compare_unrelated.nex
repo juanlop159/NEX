@@ -1,0 +1,5 @@
+# error: op_compare_unrelated.nex:4: cannot compare num with str
+fn main() {
+ let n = 1;
+ print(n == "1");
+}

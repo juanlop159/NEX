@@ -39,7 +39,7 @@ Ejecuta:
 nex run hola.nex
 ```
 
-## Tres ejemplos de sintaxis
+## Cuatro ejemplos de sintaxis
 
 ### Aritmética entera exacta
 
@@ -74,6 +74,26 @@ fn main() {
 ```
 
 Resultado: `3628800`. Estos ejemplos se ejecutan en el runtime actual de NEX.
+
+### Tipos que encuentran errores antes de ejecutar
+
+Las anotaciones son opcionales. Donde las hay, el compilador comprueba estructuras, funciones genéricas y contratos `pure`, y señala el archivo y la línea del error en lugar de detenerse a mitad de la ejecución.
+
+<!-- nex-example stdout=11 -->
+```nex
+struct Vec { x: num, y: num }
+
+pure fn dot(a: Vec, b: Vec) -> num { return a.x*b.x + a.y*b.y; }
+pure fn first[T](xs: list[T]) -> T { return xs[0]; }
+
+fn main() {
+    let points: list[Vec] = list();
+    push(points, Vec(3, 4));
+    print(dot(first(points), Vec(x: 1, y: 2)));
+}
+```
+
+Salida: `11`. Si se escribe `first(points).z`, el compilador lo rechaza con `Vec has no field z`. Consulta el [sistema de tipos](docs/TYPES.md) y su suite de conformidad.
 
 ### Una imagen matemática
 
@@ -154,7 +174,7 @@ Cada nueva versión debe tener una obra reproducible creada con NEX. Toda anotac
 
 NEX ya puede compilar su propio compilador a bytecode (un conjunto de instrucciones portátiles) y generar código máquina ARM64 para un conjunto limitado de programas. La aritmética, el control de flujo, las llamadas a funciones y la recursividad nativos han sido probados en Apple Silicon.
 
-Todavía faltan la autocompilación completamente nativa, la gestión de memoria, el sistema completo de tipos estáticos, la aceleración por GPU y las actualizaciones firmadas. El compilador actual sigue utilizando un entorno de arranque escrito en Go. La rama principal ya genera ejecutables ARM64 completos, incluidas firmas locales ad hoc para Mach-O, sin enlazador estático. La versión descargable puede ir por detrás del código validado. Ejecuta únicamente programas de confianza.
+Todavía faltan la autocompilación completamente nativa, la gestión de memoria, los tipos opcionales y de suma, el código nativo tipado, la aceleración por GPU y las actualizaciones firmadas. Los tipos estáticos de estructuras, genéricos y funciones puras ya se comprueban ([sistema de tipos](docs/TYPES.md)). El compilador actual sigue utilizando un entorno de arranque escrito en Go. La rama principal ya genera ejecutables ARM64 completos, incluidas firmas locales ad hoc para Mach-O, sin enlazador estático. La versión descargable puede ir por detrás del código validado. Ejecuta únicamente programas de confianza.
 
 Publicamos pruebas y limitaciones en lugar de afirmar que NEX es más rápido que todos los demás lenguajes.
 

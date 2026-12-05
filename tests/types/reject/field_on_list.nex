@@ -1,0 +1,5 @@
+# error: field_on_list.nex:4: a value of type list[any] has no field size
+fn main() {
+ let xs = list();
+ print(xs.size);
+}

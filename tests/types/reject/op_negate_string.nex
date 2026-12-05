@@ -1,0 +1,4 @@
+# error: op_negate_string.nex:3: cannot negate a value of type str
+fn main() {
+ print(-"a");
+}
