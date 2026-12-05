@@ -1,0 +1,111 @@
+<p align="center"><img src="assets/atlas.svg" alt="NEX Atlas 001 — obra matemática creada con NEX" width="100%"></p>
+
+<h1 align="center">NEX</h1>
+<p align="center"><b>Programa más allá de los límites.</b></p>
+<p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/nex-lang/releases">Versión experimental 0.0.10</a></p>
+
+## ¿Qué es NEX?
+
+NEX es un lenguaje de programación experimental de propósito general para desarrollar software, resolver problemas matemáticos y crear experiencias digitales.
+
+La idea es sencilla: escribe qué quieres calcular y permite que el lenguaje encuentre formas más eficientes de hacerlo cuando pueda conservar el resultado.
+
+Fundado por Juan Luis López en 2026. Es de código abierto y continúa en desarrollo.
+
+## Tu primer programa
+
+Guarda este código en `hola.nex`:
+
+```nex
+fn main() {
+    print("¡Hola, NEX!");
+}
+```
+
+Ejecuta:
+
+```sh
+nex run hola.nex
+```
+
+## ¿Qué puedes hacer hoy?
+
+| Capacidad | Ejemplo |
+|---|---|
+| Matemáticas | Trabajar con enteros exactos de 64 bits y optimizar ciertos bucles matemáticos. |
+| Gráficos | Generar imágenes y arte matemático mediante código. |
+| Física | Simular movimiento, gravedad y efectos ópticos. |
+| Audio | Experimentar con síntesis de sonido y modelos físicos de instrumentos. |
+| Aprendizaje automático | Experimentar con redes neuronales pequeñas. |
+| Código nativo | Compilar un conjunto limitado de programas a instrucciones ARM64. |
+
+Consulta los [ejemplos](examples/). Son prototipos de investigación, no sustitutos completos de las herramientas especializadas existentes.
+
+## Instalación
+
+Descarga el paquete de tu plataforma y su archivo de verificación desde la [versión 0.0.10](https://github.com/juanlop159/nex-lang/releases/tag/v0.0.10-preview.1). Hay paquetes para Apple Silicon y Linux x86-64. No necesitas instalar Go para utilizarlos.
+
+En Apple Silicon, después de descargar ambos archivos:
+
+```sh
+cd ~/Downloads
+shasum -a 256 -c nex-darwin-arm64.tar.gz.sha256 &&
+mkdir -p ~/Developer/nex-preview &&
+tar -xzf nex-darwin-arm64.tar.gz -C ~/Developer/nex-preview &&
+sh ~/Developer/nex-preview/nex/install.sh
+```
+
+Continúa únicamente si la verificación y la instalación son correctas.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+nex version
+nex doctor
+```
+
+Esta versión experimental no está notarizada por Apple ni firmada para actualizaciones automáticas. Mantén activas las protecciones de seguridad del sistema.
+
+## Arte hecho con NEX
+
+La portada de este repositorio, **ATLAS 001**, fue generada matemáticamente con NEX. Sus 184 curvas y 23,224 puntos muestreados forman un nudo toroidal deformado.
+
+```sh
+nex run "$(nex home)/examples/atlas.nex"
+```
+
+Se genera el archivo `atlas.svg`. Puedes consultar el [código fuente](examples/atlas.nex) y las [notas de la obra](assets/README.md).
+
+Nuestro objetivo es que cada versión nueva tenga su propia obra reproducible, creada con NEX y representativa de las capacidades alcanzadas.
+
+## ¿En qué etapa estamos?
+
+NEX ya puede compilar su propio compilador a bytecode (un conjunto de instrucciones portátiles) y generar código máquina ARM64 para un conjunto limitado de programas. La aritmética y el control de flujo nativos han sido probados en Apple Silicon.
+
+Todavía faltan la autocompilación completamente nativa, la gestión de memoria, el sistema completo de tipos estáticos, la aceleración por GPU y las actualizaciones firmadas. El compilador actual sigue utilizando un entorno de arranque escrito en Go, y los objetos nativos requieren un enlazador externo. Ejecuta únicamente programas de confianza.
+
+Publicamos pruebas y limitaciones en lugar de afirmar que NEX es más rápido que todos los demás lenguajes.
+
+## Para desarrolladores
+
+Para reconstruir el entorno de arranque actual se necesita Go 1.23+.
+
+```sh
+go test ./...
+sh build.sh
+sh test.sh
+```
+
+Documentación técnica disponible en inglés:
+
+- [Plan de desarrollo](ROADMAP.md)
+- [Compilación ARM64](docs/NATIVE.md) y [control de flujo](docs/NATIVE_FLOW.md)
+- [Números y precisión](docs/NUMERICS.md)
+- [Optimización semántica](docs/SEMANTIC.md)
+- [Seguridad de las versiones y actualizaciones](docs/RELEASE.md)
+- [Compilador](core/) · [Pruebas](tests/) · [Resultados de compilación](https://github.com/juanlop159/nex-lang/actions)
+
+## Contribuye
+
+Prueba NEX, reporta errores con ejemplos reproducibles o propón mejoras. Las nuevas capacidades deben incluir pruebas y documentación clara.
+
+NEX utiliza la licencia [Apache 2.0](LICENSE). Consulta [NOTICE](NOTICE).

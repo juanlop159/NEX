@@ -1,74 +1,111 @@
-<p align="center"><img src="assets/atlas.svg" alt="NEX Atlas 001 — mathematical torus knot" width="100%"></p>
+<p align="center"><img src="assets/atlas.svg" alt="NEX Atlas 001 — mathematical artwork created with NEX" width="100%"></p>
 
-<h1 align="center">NEX Programming Language</h1>
+<h1 align="center">NEX</h1>
 <p align="center"><b>Program beyond limits.</b></p>
-<p align="center"><a href="LICENSE">Apache-2.0</a> · Experimental developer preview · Native Preview 0.0.10</p>
+<p align="center"><a href="README.es.md">Español</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/nex-lang/releases">Developer preview 0.0.10</a></p>
 
-NEX is an experimental general-purpose language exploring semantic optimization, scientific computing, creative computation and intelligent systems. Founded by Juan Luis López in 2026. NEX is not a game engine; multimedia is one application of its compiler and libraries.
+## What is NEX?
 
-## Quick start — prebuilt distribution
+NEX is an experimental general-purpose programming language for building software, solving mathematical problems and creating digital experiences.
 
-No Go installation is required for the CI-built preview. See [Releases](https://github.com/juanlop159/nex-lang/releases) for the platform archive, once published. The preview is not Apple-notarized or an official signed auto-update release. Never disable macOS security protections.
+The idea is simple: write what you want to compute, and let the language find more efficient ways to do it when it can preserve the result.
 
-For Apple Silicon, download `nex-darwin-arm64.tar.gz` and its matching `.sha256` from the same release, then:
+Founded by Juan Luis López in 2026. NEX is open source and still under active development.
+
+## Your first program
+
+Save this as `hello.nex`:
+
+```nex
+fn main() {
+    print("Hello, NEX!");
+}
+```
+
+Run it:
+
+```sh
+nex run hello.nex
+```
+
+## What can you do today?
+
+| Capability | Example |
+|---|---|
+| Mathematics | Work with exact 64-bit integers and optimize selected mathematical loops. |
+| Graphics | Generate images and mathematical artwork from code. |
+| Physics | Simulate motion, gravity and optical effects. |
+| Audio | Explore sound synthesis and physical instrument models. |
+| Machine learning | Experiment with small neural networks. |
+| Native code | Compile a limited set of programs to ARM64 machine instructions. |
+
+Explore the [examples](examples/) for working research prototypes. NEX does not yet replace mature numerical, graphics or machine-learning frameworks.
+
+## Get started
+
+Download the archive for your platform and its matching checksum from the [0.0.10 preview release](https://github.com/juanlop159/nex-lang/releases/tag/v0.0.10-preview.1). Prebuilt packages are available for Apple Silicon and Linux x86-64. You do not need Go to install or run them.
+
+### Apple Silicon
+
+After downloading both files:
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c nex-darwin-arm64.tar.gz.sha256
-# Continue only when the checksum passes.
-mkdir -p ~/Developer/nex-preview
-tar -xzf nex-darwin-arm64.tar.gz -C ~/Developer/nex-preview
+shasum -a 256 -c nex-darwin-arm64.tar.gz.sha256 &&
+mkdir -p ~/Developer/nex-preview &&
+tar -xzf nex-darwin-arm64.tar.gz -C ~/Developer/nex-preview &&
 sh ~/Developer/nex-preview/nex/install.sh
+```
+
+Continue only if the checksum and installation succeed.
+
+```sh
 export PATH="$HOME/.local/bin:$PATH"
 nex version
 nex doctor
 ```
 
-Developers rebuilding the current bootstrap still need Go 1.23+. Clone this repository, then run `go test ./...`, `sh build.sh` and `sh test.sh`. See [native backend](docs/NATIVE.md) for the restricted ARM64 compiler written in NEX. Linux and macOS workflow results are available in [Actions](https://github.com/juanlop159/nex-lang/actions).
+This preview is not notarized by Apple or signed for automatic updates. Keep your system security protections enabled. For source builds, see [developer setup](#developer-setup).
 
-## Try NEX
+## Art made with NEX
 
-```nex
-fn main() {
-    let x = i64("9007199254740993");
-    print(x + i64(1));
-}
-```
-
-Save as `hello.nex`, then run `nex run hello.nex`. Result: `9007199254740994`.
+The artwork at the top of this page, **ATLAS 001**, was generated mathematically from a NEX program. Its 184 curves and 23,224 sampled points form a deformed torus knot.
 
 ```sh
-nex explain tests/semantic.nex
-nex run examples/atlas.nex
+nex run "$(nex home)/examples/atlas.nex"
 ```
 
-Atlas writes `atlas.svg` to the current directory. See [artwork source](examples/atlas.nex) and [provenance](assets/README.md). Other [examples](examples/) cover procedural graphics, numerical physics, audio, neural networks, and static HTML.
+The program writes `atlas.svg`. See the [source](examples/atlas.nex) and [artwork notes](assets/README.md).
 
-## Architecture and status
+Our goal is to give each new release its own reproducible artwork, created with NEX itself, showcasing the capabilities of that version.
 
-| Component | Status |
-|---|---|
-| Self-hosting compiler and reference VM | Experimental; bytecode fixed point tested |
-| Semantic optimizer | Two guarded sum-of-squares patterns |
-| Numerics | Checked runtime i64, legacy f64 |
-| Bytecode | Structural verification, not a security sandbox |
-| Graphics / Physics / Audio / Intelligence | Research prototypes |
-| Signed updater and rollback | Local tests, no public signing identity or release yet |
-| Native ARM64 | Restricted straight-line checked i64 object emitter in NEX |
-| Full static types, typed IR, SIMD, Metal | Planned |
+## How far along is NEX?
 
-The bootstrap and native host VM use Go. NEX can emit ARM64 machine code for a restricted subset; its full compiler/runtime are not yet native and do not provide full memory safety, photorealistic AI, or production-grade cryptography. Run trusted programs only. Benchmarks are workload-specific; no universal speed or quality claims.
+NEX can already compile its own compiler to bytecode, a portable set of instructions. It can also generate ARM64 machine code for a restricted subset. Native arithmetic and control flow have been tested on Apple Silicon.
 
-## Explore
+There is still important work ahead: full native self-compilation, memory management, a complete static type system, GPU acceleration and signed automatic updates. The current compiler still relies on a Go-based bootstrap runtime, and native objects require an external linker. Run trusted programs only.
+
+We publish tests and limitations rather than claiming that NEX is faster than every other language.
+
+## Developer setup
+
+Rebuilding the current bootstrap requires Go 1.23+.
+
+```sh
+go test ./...
+sh build.sh
+sh test.sh
+```
 
 - [Roadmap](ROADMAP.md)
-- [Native backend](docs/NATIVE.md)
-- [Numerics](docs/NUMERICS.md)
-- [Semantic optimizer](docs/SEMANTIC.md)
-- [Signed distribution](docs/RELEASE.md)
-- [Conformance tests](tests/)
-- [Compiler source](core/)
+- [Native ARM64 backend](docs/NATIVE.md) and [control flow](docs/NATIVE_FLOW.md)
+- [Numbers and precision](docs/NUMERICS.md)
+- [Semantic optimization](docs/SEMANTIC.md)
+- [Release and update security](docs/RELEASE.md)
+- [Compiler source](core/) · [Tests](tests/) · [Build results](https://github.com/juanlop159/nex-lang/actions)
 
-## License
+## Contribute
 
-[Apache License 2.0](LICENSE). See [NOTICE](NOTICE). Contributions are welcome; reproducible tests and clear limitations are expected.
+Try NEX, report unexpected behavior with a reproducible example, or propose a change. New capabilities should include tests and clear documentation.
+
+NEX is licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE).
