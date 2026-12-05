@@ -588,10 +588,17 @@ type VM struct {
 	// Optional interactive execution budget; ordinary runs remain unlimited.
 	budget int64
 	limited bool
+	labPure bool
 	out io.Writer
 }
 
 func (v *VM) builtin(s string, a []Val) Val {
+	if v.labPure {
+		switch s {
+		case "i64","f64","is_i64","is_number","array","len","list","push","pop","put","slice","concat","text","parse_number","unquote","sqrt","sin","cos","exp","log","abs","floor","min","max","assert","error":
+		default: fail("builtin %s is unavailable during challenge checks",s)
+		}
+	}
 	var n float64
 	switch s {
 	case "i64":

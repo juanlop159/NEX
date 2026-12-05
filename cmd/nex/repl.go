@@ -31,6 +31,7 @@ type replSession struct {
 	out io.Writer
 	dir string
 	budget int64
+	challenge int
 }
 func newReplState() replState { return replState{functions: map[string]string{}} }
 
@@ -260,9 +261,15 @@ func (s *replSession) command(line string) (quit bool,err error) {
 	switch cmd {
 	case ":quit",":exit":return true,nil
 	case ":help":
-		fmt.Fprintln(s.out,"NEX LAB | commands\n  :learn             small experiments to try\n  :vars              inspect current values and types\n  :functions         show defined functions\n  :inspect EXPR      show actual compiled bytecode, without execution\n  :history           recent successful source cells (memory only)\n  :undo              restore previous in-memory state\n  :reset             clear session\n  :begin / :end      enter a multi-line cell explicitly\n  :cancel            discard unfinished input\n  :quit              leave the lab")
+		fmt.Fprintln(s.out,"NEX LAB | commands\n  :learn [es]        small experiments to try\n  :challenge [1-5]   practice with verified exercises\n  :check             check the selected exercise\n  :vars              inspect current values and types\n  :functions         show defined functions\n  :inspect EXPR      show actual compiled bytecode, without execution\n  :history           recent successful source cells (memory only)\n  :undo              restore previous in-memory state\n  :reset             clear session\n  :begin / :end      enter a multi-line cell explicitly\n  :cancel            discard unfinished input\n  :quit              leave the lab")
 	case ":learn":
+		if arg=="es" {
+			fmt.Fprintln(s.out,"01  Números      i64(19) + i64(23)\n02  Variables    let n = i64(7)\n                 n = n * i64(6)\n                 n\n03  Funciones    fn twice(x) { return x + x; }\n                 twice(i64(21))\n04  Listas       let a = list()\n                 push(a, i64(42));\n                 a[0]\n05  Texto        let word = \"NEX\"\n                 i64(word[1])\n06  Compilador   :inspect twice(i64(21))\nUsa :challenge para practicar. El punto y coma suprime el resultado de una expresión. Los índices de la VM son números ordinarios.")
+			return false,nil
+		}
 		fmt.Fprintln(s.out,"01  Numbers      i64(19) + i64(23)\n02  Bindings     let n = i64(7)\n                 n = n * i64(6)\n                 n\n03  Functions    fn twice(x) { return x + x; }\n                 twice(i64(21))\n04  Lists        let a = list()\n                 push(a, i64(42));\n                 a[0]\n05  Text         let word = \"NEX\"\n                 i64(word[1])\n06  Compiler     :inspect twice(i64(21))\nUse a semicolon to suppress an expression result. VM indices use ordinary numbers. State lives in memory; files and printed output are not undone.")
+	case ":challenge":return false,s.chooseChallenge(arg)
+	case ":check":return false,s.checkChallenge()
 	case ":vars":
 		if len(s.state.names)==0 {fmt.Fprintln(s.out,"no bindings")}
 		for i,name:=range s.state.names {fmt.Fprintf(s.out,"%s = %s\n",name,replValue(s.state.vals[i]))}
@@ -278,7 +285,7 @@ func (s *replSession) command(line string) (quit bool,err error) {
 			fmt.Fprintln(s.out,"previous in-memory state restored (external effects unchanged)")
 		}
 	case ":reset":
-		s.state=newReplState();s.previous=nil;s.history=nil
+		s.state=newReplState();s.previous=nil;s.history=nil;s.challenge=0
 		fmt.Fprintln(s.out,"session cleared")
 	default:return false,fmt.Errorf("unknown command %s; type :help",cmd)
 	}

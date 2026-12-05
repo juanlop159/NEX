@@ -67,3 +67,20 @@ func TestLabFramingAndPipe(t *testing.T) {
 	if e:=runREPL(strings.NewReader(src),&out);e!=nil {t.Fatal(e)}
 	for _,want:=range []string{"01  Numbers","42  : i64","3  : f64","a = 1  : f64"} {if !strings.Contains(out.String(),want){t.Fatal(out.String())}}
 }
+
+func TestLabChallenges(t *testing.T) {
+	s,out:=labTest(t)
+	if _,e:=s.command(":learn es");e!=nil {t.Fatal(e)}
+	if _,e:=s.command(":challenge 2");e!=nil {t.Fatal(e)}
+	labCell(t,s,"fn square(x) { return x; }")
+	if _,e:=s.command(":check");e!=nil {t.Fatal(e)}
+	if !strings.Contains(out.String(),"1/3 checks passed"){t.Fatal(out.String())}
+	labCell(t,s,"fn square(x) { return x*x; }")
+	if _,e:=s.command(":check");e!=nil {t.Fatal(e)}
+	if !strings.Contains(out.String(),"3/3 checks passed"){t.Fatal(out.String())}
+	path:=filepath.Join(t.TempDir(),"blocked.txt")
+	labCell(t,s,"fn square(x) { write_text("+strconvQuote(path)+",\"bad\"); return x*x; }")
+	if _,e:=s.command(":check");e!=nil {t.Fatal(e)}
+	if _,e:=os.Stat(path);!os.IsNotExist(e){t.Fatal("challenge performed external write")}
+	if !strings.Contains(out.String(),"0/3 checks passed"){t.Fatal(out.String())}
+}

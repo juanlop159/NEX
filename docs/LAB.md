@@ -43,3 +43,14 @@ Current limits: no persistent disk session, imports, native JIT, terminal
 line editing/history keys, or full debugger. The terminal adapter is in
 the existing Go bootstrap; compilation is done by NEX. The long-term goal
 is to migrate the adapter along with the native runtime.
+
+## Guided practice
+
+`:learn es` displays examples in Spanish. `:challenge` lists five exercises;
+choose `:challenge 1` through `:challenge 5`, solve it in ordinary cells,
+and use `:check`. Each check compiles and executes the specified expression
+and compares the actual value and type against an expected result. Checks
+use independent cloned state and restrict available builtins to computational
+operations (no file I/O, printing, or host primitive dispatch). This is not
+an OS sandbox. A passing exercise is evidence for those cases, not a proof
+for all inputs. Challenge selection is not part of undo; reset clears it.
