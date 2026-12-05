@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "asOf": "2026-12-05",
-  "sourceCommit": "46c17d238fbe421a5ac99e77a5cad7e28108ef7e",
+  "sourceCommit": "db3e904cf1cdbacfe8706608988439bf82cc19ff",
   "release": "0.0.11 FORGE",
   "next": "0.0.12 ANVIL",
   "groups": [
@@ -141,9 +141,9 @@
           "id": "functions",
           "en": "Standalone multi-function compiler",
           "es": "Compilador independiente multifunción",
-          "status": "planned",
-          "criterion": "Native function resolution, calls and recursion",
-          "evidence": "ROADMAP.md",
+          "status": "verified",
+          "criterion": "Standalone native compiler resolves calls, recursion and 32-function units",
+          "evidence": "pull/38",
           "requires": [
             "flow",
             "abi",
@@ -151,16 +151,28 @@
           ]
         },
         {
+          "id": "seed",
+          "en": "Seed compiler fixed point",
+          "es": "Punto fijo del compilador semilla",
+          "status": "validation",
+          "criterion": "NEX-0 compiler in NEX-0: VM stage 0 = native stages 1-2, byte-identical on macOS and Linux",
+          "evidence": "bootstrap/README.md",
+          "requires": [
+            "functions",
+            "arena",
+            "darwinio"
+          ]
+        },
+        {
           "id": "fixedpoint",
           "en": "Native compiler fixed point",
           "es": "Punto fijo nativo",
           "status": "planned",
-          "criterion": "Rebuild complete compiler without Go, then reproduce bytes",
+          "criterion": "Compile the complete NEX compiler natively, then reproduce bytes without Go",
           "evidence": "ROADMAP.md",
           "requires": [
-            "functions",
+            "seed",
             "heap",
-            "darwinio",
             "types"
           ]
         }
@@ -183,6 +195,17 @@
           ]
         },
         {
+          "id": "arena",
+          "en": "Checked static arena",
+          "es": "Arena estática comprobada",
+          "status": "validation",
+          "criterion": "16 MB zero-fill segment; every load and store bounds-checked; write-protected sentinel",
+          "evidence": "bootstrap/README.md",
+          "requires": [
+            "images"
+          ]
+        },
+        {
           "id": "heap",
           "en": "General memory ownership",
           "es": "Memoria dinámica general",
@@ -190,7 +213,8 @@
           "criterion": "OS-backed allocation, lifetimes, exhaustion and safety",
           "evidence": "ROADMAP.md",
           "requires": [
-            "regions"
+            "regions",
+            "arena"
           ]
         },
         {
@@ -221,9 +245,9 @@
           "id": "darwinio",
           "en": "Standalone macOS compiler",
           "es": "Compilador independiente macOS",
-          "status": "planned",
-          "criterion": "Darwin I/O, native Mach-O construction and signing",
-          "evidence": "ROADMAP.md",
+          "status": "validation",
+          "criterion": "Raw Darwin system calls; Mach-O and ad-hoc signature written natively; libSystem binding pending",
+          "evidence": "bootstrap/README.md",
           "requires": [
             "images",
             "regions",
