@@ -1,0 +1,159 @@
+# Native runtime for NEX-0 programs compiled by nexc0: file I/O over the
+# checked system-call intrinsics, and SHA-256 (FIPS 180-4) on arena bytes.
+# The hosted stage-0 prelude (rt_vm.nex) provides the same functions on the
+# NEX VM; the bootstrap compares their results byte for byte.
+
+# Read a whole file into dst. Returns its size, -1 if it cannot be opened or
+# read, -2 if it exceeds max bytes. Writes at most max + 1 bytes.
+fn fs_read(m, path, dst, max) {
+  let fd = sys_open(m, path, 0);
+  if fd < 0 { return 0 - 1; }
+  let n = 0;
+  let going = 1;
+  let status = 0;
+  while going {
+    let k = sys_read(m, fd, dst + n, max + 1 - n);
+    if k == 0 { going = 0; }
+    else {
+      if k < 0 {
+        if k != 0 - 4 { status = 0 - 1; going = 0; }
+      } else {
+        n = n + k;
+        if n > max { status = 0 - 2; going = 0; }
+      }
+    }
+  }
+  sys_close(m, fd);
+  if status < 0 { return status; }
+  return n;
+}
+
+fn write_all(m, fd, src, n) {
+  let done = 0;
+  while done < n {
+    let k = sys_write(m, fd, src + done, n - done);
+    if k <= 0 {
+      if k != 0 - 4 { return 0 - 1; }
+    } else { done = done + k; }
+  }
+  return 0;
+}
+
+# Create or truncate path (mode 0755) and write n bytes. 0 or -1.
+fn fs_write(m, path, src, n) {
+  let fd = sys_open(m, path, 1);
+  if fd < 0 { return 0 - 1; }
+  let r = write_all(m, fd, src, n);
+  sys_close(m, fd);
+  return r;
+}
+
+fn out(m, fd, addr, n) { return write_all(m, fd, addr, n); }
+
+# ------------------------------------------------------------------ SHA-256
+fn sha_mask() { return 4294967295; }
+fn rotr(x, n) { return band(bor(shr(x, n), shl(x, 32 - n)), 4294967295); }
+fn sha_k(i) {
+  if i < 16 { return sha_k0(i); }
+  if i < 32 { return sha_k1(i - 16); }
+  if i < 48 { return sha_k2(i - 32); }
+  return sha_k3(i - 48);
+}
+fn sha_k0(i) {
+  if i == 0 { return 1116352408; } if i == 1 { return 1899447441; } if i == 2 { return 3049323471; } if i == 3 { return 3921009573; }
+  if i == 4 { return 961987163; } if i == 5 { return 1508970993; } if i == 6 { return 2453635748; } if i == 7 { return 2870763221; }
+  if i == 8 { return 3624381080; } if i == 9 { return 310598401; } if i == 10 { return 607225278; } if i == 11 { return 1426881987; }
+  if i == 12 { return 1925078388; } if i == 13 { return 2162078206; } if i == 14 { return 2614888103; } return 3248222580;
+}
+fn sha_k1(i) {
+  if i == 0 { return 3835390401; } if i == 1 { return 4022224774; } if i == 2 { return 264347078; } if i == 3 { return 604807628; }
+  if i == 4 { return 770255983; } if i == 5 { return 1249150122; } if i == 6 { return 1555081692; } if i == 7 { return 1996064986; }
+  if i == 8 { return 2554220882; } if i == 9 { return 2821834349; } if i == 10 { return 2952996808; } if i == 11 { return 3210313671; }
+  if i == 12 { return 3336571891; } if i == 13 { return 3584528711; } if i == 14 { return 113926993; } return 338241895;
+}
+fn sha_k2(i) {
+  if i == 0 { return 666307205; } if i == 1 { return 773529912; } if i == 2 { return 1294757372; } if i == 3 { return 1396182291; }
+  if i == 4 { return 1695183700; } if i == 5 { return 1986661051; } if i == 6 { return 2177026350; } if i == 7 { return 2456956037; }
+  if i == 8 { return 2730485921; } if i == 9 { return 2820302411; } if i == 10 { return 3259730800; } if i == 11 { return 3345764771; }
+  if i == 12 { return 3516065817; } if i == 13 { return 3600352804; } if i == 14 { return 4094571909; } return 275423344;
+}
+fn sha_k3(i) {
+  if i == 0 { return 430227734; } if i == 1 { return 506948616; } if i == 2 { return 659060556; } if i == 3 { return 883997877; }
+  if i == 4 { return 958139571; } if i == 5 { return 1322822218; } if i == 6 { return 1537002063; } if i == 7 { return 1747873779; }
+  if i == 8 { return 1955562222; } if i == 9 { return 2024104815; } if i == 10 { return 2227730452; } if i == 11 { return 2361852424; }
+  if i == 12 { return 2428436474; } if i == 13 { return 2756734187; } if i == 14 { return 3204031479; } return 3329325298;
+}
+
+# Message byte at position p of the padded stream (length total).
+fn sha_byte(m, src, n, total, p) {
+  if p < n { return ld8(m, src + p); }
+  if p == n { return 128; }
+  if p >= total - 8 { return band(shr(n * 8, 8 * (total - 1 - p)), 255); }
+  return 0;
+}
+
+# SHA-256 of n arena bytes at src; the 32-byte digest is written at dst.
+# Uses 1 KiB of scratch at 15820000 (schedule and state).
+fn sha256_region(m, src, n, dst) {
+  let w = 15820000;
+  let h = w + 512;
+  st64(m, h, 1779033703); st64(m, h + 8, 3144134277); st64(m, h + 16, 1013904242); st64(m, h + 24, 2773480762);
+  st64(m, h + 32, 1359893119); st64(m, h + 40, 2600822924); st64(m, h + 48, 528734635); st64(m, h + 56, 1541459225);
+  let total = div(n + 72, 64) * 64;
+  let off = 0;
+  while off < total {
+    let i = 0;
+    while i < 16 {
+      let p = off + i * 4;
+      let v = sha_byte(m, src, n, total, p) * 16777216 + sha_byte(m, src, n, total, p + 1) * 65536 +
+        sha_byte(m, src, n, total, p + 2) * 256 + sha_byte(m, src, n, total, p + 3);
+      st64(m, w + i * 8, v);
+      i = i + 1;
+    }
+    while i < 64 {
+      let x = ld64(m, w + (i - 15) * 8);
+      let y = ld64(m, w + (i - 2) * 8);
+      let s0 = bxor(bxor(rotr(x, 7), rotr(x, 18)), shr(x, 3));
+      let s1 = bxor(bxor(rotr(y, 17), rotr(y, 19)), shr(y, 10));
+      st64(m, w + i * 8, band(ld64(m, w + (i - 16) * 8) + s0 + ld64(m, w + (i - 7) * 8) + s1, 4294967295));
+      i = i + 1;
+    }
+    let a = ld64(m, h);
+    let b = ld64(m, h + 8);
+    let c = ld64(m, h + 16);
+    let d = ld64(m, h + 24);
+    let e = ld64(m, h + 32);
+    let f = ld64(m, h + 40);
+    let gg = ld64(m, h + 48);
+    let hh = ld64(m, h + 56);
+    i = 0;
+    while i < 64 {
+      let t1 = band(hh + bxor(bxor(rotr(e, 6), rotr(e, 11)), rotr(e, 25)) +
+        bxor(band(e, f), band(bxor(e, 4294967295), gg)) + sha_k(i) + ld64(m, w + i * 8), 4294967295);
+      let t2 = band(bxor(bxor(rotr(a, 2), rotr(a, 13)), rotr(a, 22)) +
+        bxor(bxor(band(a, b), band(a, c)), band(b, c)), 4294967295);
+      hh = gg; gg = f; f = e; e = band(d + t1, 4294967295);
+      d = c; c = b; b = a; a = band(t1 + t2, 4294967295);
+      i = i + 1;
+    }
+    st64(m, h, band(ld64(m, h) + a, 4294967295));
+    st64(m, h + 8, band(ld64(m, h + 8) + b, 4294967295));
+    st64(m, h + 16, band(ld64(m, h + 16) + c, 4294967295));
+    st64(m, h + 24, band(ld64(m, h + 24) + d, 4294967295));
+    st64(m, h + 32, band(ld64(m, h + 32) + e, 4294967295));
+    st64(m, h + 40, band(ld64(m, h + 40) + f, 4294967295));
+    st64(m, h + 48, band(ld64(m, h + 48) + gg, 4294967295));
+    st64(m, h + 56, band(ld64(m, h + 56) + hh, 4294967295));
+    off = off + 64;
+  }
+  let j = 0;
+  while j < 8 {
+    let word = ld64(m, h + j * 8);
+    st8(m, dst + j * 4, shr(word, 24));
+    st8(m, dst + j * 4 + 1, band(shr(word, 16), 255));
+    st8(m, dst + j * 4 + 2, band(shr(word, 8), 255));
+    st8(m, dst + j * 4 + 3, band(word, 255));
+    j = j + 1;
+  }
+  return 0;
+}

@@ -1,0 +1,10 @@
+# Stage 0: run the seed compiler on the hosted NEX VM.
+# Arguments are read from ./nexc0.args (see rt_vm.nex).
+use "rt_vm.nex";
+use "nexc0.nex";
+fn main() {
+  let m = mem_new();
+  let status = nexc0_main(m);
+  if status != 0 { error("nexc0 failed"); }
+  return 0;
+}

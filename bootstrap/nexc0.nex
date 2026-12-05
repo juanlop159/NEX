@@ -1,0 +1,1085 @@
+# nexc0 — the NEX seed compiler.
+#
+# Compiles NEX-0 (the bootstrap subset of NEX, see bootstrap/README.md) to a
+# native ARM64 executable: Mach-O with an embedded ad-hoc signature for macOS,
+# or a static ELF for Linux. It is written in NEX-0 itself, so it compiles its
+# own source. The same source also runs on the hosted NEX VM (stage 0), which
+# is how the very first native binary is produced.
+#
+# All mutable state lives in one bounded arena `m` (MEM bytes). Every arena
+# access in generated code is bounds-checked; the last 8 bytes are a zero
+# sentinel that no store can reach. Integer arithmetic is checked i64.
+
+# ---------------------------------------------------------------- memory map
+fn A_SRC() { return 65536; }
+fn SRC_MAX() { return 3000000; }
+fn A_FUN() { return 3100000; }
+fn FUN_MAX() { return 4000; }
+fn A_LOC() { return 3240000; }
+fn LOC_MAX() { return 1000; }
+fn A_CALL() { return 3300000; }
+fn CALL_MAX() { return 60000; }
+fn A_FILE() { return 5230000; }
+fn FILE_MAX() { return 64; }
+fn A_HASH() { return 5240000; }
+fn HASH_SIZE() { return 8192; }
+fn A_CODE() { return 5400000; }
+fn CODE_MAX() { return 4000000; }
+fn A_IMG() { return 9400000; }
+fn IMG_MAX() { return 6300000; }
+fn A_ARG() { return 15800000; }
+fn A_MSG() { return 15806000; }
+fn MEM() { return 16000000; }
+
+# Global cells (8 bytes each, at k*8):
+#  1 source length   2 lexer position   3 token kind   4 token start
+#  5 token length    6..9 literal limbs (16 bits each, little end first)
+# 10 punctuation code 11 code length  12 functions     13 locals
+# 14 frame slots    15 call sites     16 error code    17 error position
+# 18 target (1 macOS, 2 Linux)        19 image length  20 input files
+fn g(m, k) { return ld64(m, k * 8); }
+fn gs(m, k, v) { st64(m, k * 8, v); return 0; }
+
+fn fail(m, code) {
+  if g(m, 16) == 0 { gs(m, 16, code); gs(m, 17, g(m, 4)); }
+  return 0;
+}
+fn bad(m) { return g(m, 16) != 0; }
+
+fn errmsg(code) {
+  if code == 1 { return "unexpected character"; }
+  if code == 2 { return "unterminated string literal"; }
+  if code == 3 { return "invalid escape in string literal"; }
+  if code == 4 { return "integer literal out of i64 range"; }
+  if code == 5 { return "expected 'fn' at top level"; }
+  if code == 6 { return "expected identifier"; }
+  if code == 7 { return "expected '('"; }
+  if code == 8 { return "expected ')'"; }
+  if code == 9 { return "expected '{'"; }
+  if code == 10 { return "expected '}'"; }
+  if code == 11 { return "expected ';'"; }
+  if code == 12 { return "expected '='"; }
+  if code == 13 { return "expected expression or statement"; }
+  if code == 14 { return "unknown variable"; }
+  if code == 15 { return "duplicate variable"; }
+  if code == 16 { return "too many local variables"; }
+  if code == 17 { return "more than eight parameters or arguments"; }
+  if code == 18 { return "duplicate function"; }
+  if code == 19 { return "undefined function"; }
+  if code == 20 { return "wrong number of arguments"; }
+  if code == 21 { return "reserved name"; }
+  if code == 22 { return "source too large"; }
+  if code == 23 { return "generated code too large"; }
+  if code == 24 { return "too many functions"; }
+  if code == 25 { return "too many call sites"; }
+  if code == 26 { return "missing 'fn main()' without parameters"; }
+  if code == 27 { return "cannot read input file"; }
+  if code == 28 { return "cannot write output file"; }
+  if code == 29 { return "usage: nexc0 <macos|linux> <output> <input.nex>..."; }
+  if code == 30 { return "'use' is not supported: list every file on the command line"; }
+  if code == 31 { return "only integer literals are supported"; }
+  if code == 32 { return "executable image too large"; }
+  if code == 34 { return "nesting too deep"; }
+  return "internal error";
+}
+
+# ---------------------------------------------------------------- lexer
+# Token kinds: 1 identifier, 2 integer, 3 string, 4 punctuation, 5 end.
+# Two-byte operators are 1000 + first byte: == 1061, != 1033, <= 1060,
+# >= 1062, && 1038, || 1124.
+fn ch(m, p) {
+  if p < 0 || p >= g(m, 1) { return 0; }
+  return ld8(m, A_SRC() + p);
+}
+fn digit(c) { return c >= 48 && c <= 57; }
+fn alpha(c) { return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95 || c >= 128; }
+fn space(c) { return c == 32 || c == 10 || c == 9 || c == 13; }
+fn punct(c) {
+  return c == 40 || c == 41 || c == 123 || c == 125 || c == 59 || c == 44 || c == 61 ||
+    c == 43 || c == 45 || c == 42 || c == 47 || c == 37 || c == 60 || c == 62 || c == 33;
+}
+
+# Multiply the literal limbs by ten and add d. Exact on the VM and natively.
+fn limb_digit(m, d) {
+  let k = 6;
+  let carry = d;
+  while k <= 9 {
+    let x = g(m, k) * 10 + carry;
+    gs(m, k, x % 65536);
+    carry = div(x, 65536);
+    k = k + 1;
+  }
+  return carry == 0 && g(m, 9) < 32768;
+}
+
+fn lex(m) {
+  let n = g(m, 1);
+  let p = g(m, 2);
+  let skipping = 1;
+  while skipping {
+    let c = ch(m, p);
+    if p < n && space(c) { p = p + 1; }
+    else {
+      if p < n && c == 35 { while p < n && ch(m, p) != 10 { p = p + 1; } }
+      else { skipping = 0; }
+    }
+  }
+  gs(m, 4, p); gs(m, 6, 0); gs(m, 7, 0); gs(m, 8, 0); gs(m, 9, 0);
+  if p >= n { gs(m, 3, 5); gs(m, 5, 0); gs(m, 2, p); return 0; }
+  let first = ch(m, p);
+  let q = p + 1;
+  if alpha(first) {
+    while q < n && (alpha(ch(m, q)) || digit(ch(m, q))) { q = q + 1; }
+    gs(m, 3, 1);
+  } else {
+    if digit(first) {
+      q = p;
+      while q < n && digit(ch(m, q)) {
+        if !limb_digit(m, ch(m, q) - 48) { fail(m, 4); }
+        q = q + 1;
+      }
+      if alpha(ch(m, q)) || ch(m, q) == 46 { fail(m, 31); }
+      gs(m, 3, 2);
+    } else {
+      if first == 34 {
+        let open = 1;
+        while open {
+          let d = ch(m, q);
+          if q >= n || d == 10 { fail(m, 2); open = 0; }
+          else {
+            if d == 92 { q = q + 2; }
+            else { q = q + 1; if d == 34 { open = 0; } }
+          }
+        }
+        gs(m, 3, 3);
+      } else {
+        let code = first;
+        let second = ch(m, q);
+        if (first == 61 || first == 33 || first == 60 || first == 62) && second == 61 { code = 1000 + first; q = q + 1; }
+        else {
+          if first == 38 && second == 38 { code = 1038; q = q + 1; }
+          else { if first == 124 && second == 124 { code = 1124; q = q + 1; } }
+        }
+        if code < 1000 && !punct(first) { fail(m, 1); }
+        gs(m, 3, 4);
+        gs(m, 10, code);
+      }
+    }
+  }
+  if q > n { q = n; }
+  gs(m, 5, q - p);
+  gs(m, 2, q);
+  return 0;
+}
+
+fn tk(m) { return g(m, 3); }
+fn isp(m, c) { return g(m, 3) == 4 && g(m, 10) == c; }
+fn span_is(m, a, n, s) {
+  if n != slen(s) { return 0; }
+  let i = 0;
+  while i < n {
+    if ld8(m, A_SRC() + a + i) != sbyte(s, i) { return 0; }
+    i = i + 1;
+  }
+  return 1;
+}
+fn iskw(m, s) { return g(m, 3) == 1 && span_is(m, g(m, 4), g(m, 5), s); }
+fn want(m, c, code) {
+  if isp(m, c) { lex(m); return 1; }
+  fail(m, code);
+  return 0;
+}
+fn same(m, a, an, b, bn) {
+  if an != bn { return 0; }
+  let i = 0;
+  while i < an {
+    if ld8(m, A_SRC() + a + i) != ld8(m, A_SRC() + b + i) { return 0; }
+    i = i + 1;
+  }
+  return 1;
+}
+fn keyword(m, a, n) {
+  return span_is(m, a, n, "fn") || span_is(m, a, n, "let") || span_is(m, a, n, "if") ||
+    span_is(m, a, n, "else") || span_is(m, a, n, "while") || span_is(m, a, n, "return") ||
+    span_is(m, a, n, "use");
+}
+
+# ---------------------------------------------------------------- intrinsics
+fn intrinsic(m, a, n) {
+  if span_is(m, a, n, "mem_new") { return 1; }
+  if span_is(m, a, n, "ld8") { return 2; }
+  if span_is(m, a, n, "st8") { return 3; }
+  if span_is(m, a, n, "ld64") { return 4; }
+  if span_is(m, a, n, "st64") { return 5; }
+  if span_is(m, a, n, "div") { return 6; }
+  if span_is(m, a, n, "band") { return 7; }
+  if span_is(m, a, n, "bor") { return 8; }
+  if span_is(m, a, n, "bxor") { return 9; }
+  if span_is(m, a, n, "shl") { return 10; }
+  if span_is(m, a, n, "shr") { return 11; }
+  if span_is(m, a, n, "sbyte") { return 12; }
+  if span_is(m, a, n, "slen") { return 13; }
+  if span_is(m, a, n, "sys_argc") { return 14; }
+  if span_is(m, a, n, "sys_arg") { return 15; }
+  if span_is(m, a, n, "sys_open") { return 16; }
+  if span_is(m, a, n, "sys_read") { return 17; }
+  if span_is(m, a, n, "sys_write") { return 18; }
+  if span_is(m, a, n, "sys_close") { return 19; }
+  return 0;
+}
+fn iarity(k) {
+  if k == 1 { return 0; }
+  if k == 13 || k == 14 { return 1; }
+  if k == 3 || k == 5 || k == 16 { return 3; }
+  if k == 15 || k == 17 || k == 18 { return 4; }
+  return 2;
+}
+fn reserved(m, a, n) { return keyword(m, a, n) || intrinsic(m, a, n) > 0; }
+
+# ---------------------------------------------------------------- emission
+fn put32(m, a, w) {
+  st8(m, a, w % 256);
+  st8(m, a + 1, div(w, 256) % 256);
+  st8(m, a + 2, div(w, 65536) % 256);
+  st8(m, a + 3, div(w, 16777216) % 256);
+  return 0;
+}
+fn here(m) { return g(m, 11); }
+fn emit(m, w) {
+  let n = g(m, 11);
+  if n + 4 > CODE_MAX() { fail(m, 23); return n; }
+  put32(m, A_CODE() + n, w);
+  gs(m, 11, n + 4);
+  return n;
+}
+# Branch displacement in instructions, as an unsigned field of `span` values.
+fn rel(from, to, span) {
+  let d = div(to - from, 4);
+  if d < 0 { d = d + span; }
+  return d;
+}
+fn patch_b(m, at, to) { put32(m, A_CODE() + at, 335544320 + rel(at, to, 67108864)); return 0; }
+fn patch_cbz(m, at, to) { put32(m, A_CODE() + at, 3019898880 + rel(at, to, 524288) * 32); return 0; }
+fn patch_cbnz(m, at, to) { put32(m, A_CODE() + at, 3036676096 + rel(at, to, 524288) * 32); return 0; }
+fn emit_b(m, to) { let at = here(m); emit(m, 335544320 + rel(at, to, 67108864)); return 0; }
+# Continue when `cond` holds, otherwise trap with `brk #code`.
+#   b.<cond> +8 ; brk #code
+fn guard(m, cond, code) { emit(m, 1409286208 + cond); emit(m, 3558866944 + code * 32); return 0; }
+fn movz(m, rd, imm, hw) { emit(m, 3531603968 + hw * 2097152 + imm * 32 + rd); return 0; }
+fn movk(m, rd, imm, hw) { emit(m, 4068474880 + hw * 2097152 + imm * 32 + rd); return 0; }
+fn push0(m) { emit(m, 4162785248); return 0; }
+fn slot_addr(m, s) { emit(m, 3506439081 + (s + 1) * 8 * 1024); return 0; }
+fn store_reg(m, r, s) { slot_addr(m, s); emit(m, 4177527072 + r); return 0; }
+fn load_slot(m, s) { slot_addr(m, s); emit(m, 4181721376); return 0; }
+fn epilogue(m) { emit(m, 2432697279); emit(m, 2831252477); emit(m, 3596551104); return 0; }
+fn truthy(m) { emit(m, 4043309087); emit(m, 2594113504); return 0; }
+
+# Linux: x8 = number, svc #0, negative errno in x0.
+# macOS: x16 = number, svc #0x80, carry set on error; normalised to -errno.
+fn syscall(m, linux, macos) {
+  if g(m, 18) == 2 { movz(m, 8, linux, 0); emit(m, 3556769793); }
+  else {
+    movz(m, 16, macos, 0);
+    emit(m, 3556773889);
+    emit(m, 1409286211);
+    emit(m, 3405775840);
+  }
+  return 0;
+}
+
+# Checked division. x0 = x0 / x1 or x0 % x1, truncating like SDIV.
+fn divide(m, rem) {
+  emit(m, 3036676161);                 # cbnz x1, +8
+  emit(m, 3558866944 + 2 * 32);        # brk #2 (division by zero)
+  if rem {
+    emit(m, 2596342786);               # sdiv x2, x0, x1
+    emit(m, 2600566848);               # msub x0, x2, x1, x0
+  } else {
+    emit(m, 2969568319);               # cmn x1, #1
+    emit(m, 1409286305);               # b.ne sdiv
+    emit(m, 3942646752);               # negs x0, x0
+    guard(m, 7, 1);                    # b.vc / brk #1
+    emit(m, 335544322);                # b end
+    emit(m, 2596342784);               # sdiv x0, x0, x1
+  }
+  return 0;
+}
+
+fn binop(m, op) {
+  if op == 43 { emit(m, 2868969472); guard(m, 7, 1); return 0; }
+  if op == 45 { emit(m, 3942711296); guard(m, 7, 1); return 0; }
+  if op == 42 {
+    emit(m, 2600565762);               # mul x2, x0, x1
+    emit(m, 2604760067);               # smulh x3, x0, x1
+    emit(m, 3951230079);               # cmp x3, x2, asr #63
+    guard(m, 0, 1);
+    emit(m, 2852258784);               # mov x0, x2
+    return 0;
+  }
+  if op == 47 { divide(m, 0); return 0; }
+  if op == 37 { divide(m, 1); return 0; }
+  emit(m, 3942711327);                 # cmp x0, x1
+  if op == 1061 { emit(m, 2594117600); }
+  if op == 1033 { emit(m, 2594113504); }
+  if op == 60 { emit(m, 2594113504 + 10 * 4096); }
+  if op == 1060 { emit(m, 2594113504 + 12 * 4096); }
+  if op == 62 { emit(m, 2594113504 + 13 * 4096); }
+  if op == 1062 { emit(m, 2594113504 + 11 * 4096); }
+  return 0;
+}
+
+# ---------------------------------------------------------------- tables
+fn hname(m, a, n) {
+  let h = 5381;
+  let i = 0;
+  while i < n {
+    h = (h * 33 + ld8(m, A_SRC() + a + i)) % 1048573;
+    i = i + 1;
+  }
+  return h;
+}
+# Function record (32 bytes): name start, name length, code offset, arity.
+fn fn_find(m, a, n) {
+  let h = hname(m, a, n) % HASH_SIZE();
+  let probing = 1;
+  while probing {
+    let cell = A_HASH() + h * 8;
+    let e = ld64(m, cell);
+    if e == 0 {
+      let k = g(m, 12);
+      if k >= FUN_MAX() { fail(m, 24); return 0 - 1; }
+      let rec = A_FUN() + k * 32;
+      st64(m, rec, a); st64(m, rec + 8, n); st64(m, rec + 16, 0 - 1); st64(m, rec + 24, 0 - 1);
+      st64(m, cell, k + 1);
+      gs(m, 12, k + 1);
+      return k;
+    }
+    let old = A_FUN() + (e - 1) * 32;
+    if same(m, ld64(m, old), ld64(m, old + 8), a, n) { return e - 1; }
+    h = (h + 1) % HASH_SIZE();
+  }
+  return 0 - 1;
+}
+fn local_find(m, a, n) {
+  let i = g(m, 13) - 1;
+  while i >= 0 {
+    let e = A_LOC() + i * 24;
+    if same(m, ld64(m, e), ld64(m, e + 8), a, n) { return ld64(m, e + 16); }
+    i = i - 1;
+  }
+  return 0 - 1;
+}
+fn local_add(m, a, n) {
+  let k = g(m, 13);
+  if k >= LOC_MAX() || g(m, 14) >= 500 { fail(m, 16); return 0; }
+  let e = A_LOC() + k * 24;
+  st64(m, e, a); st64(m, e + 8, n); st64(m, e + 16, g(m, 14));
+  gs(m, 13, k + 1);
+  gs(m, 14, g(m, 14) + 1);
+  return g(m, 14) - 1;
+}
+
+# ---------------------------------------------------------------- expressions
+fn literal(m) {
+  movz(m, 0, g(m, 6), 0);
+  if g(m, 7) != 0 { movk(m, 0, g(m, 7), 1); }
+  if g(m, 8) != 0 { movk(m, 0, g(m, 8), 2); }
+  if g(m, 9) != 0 { movk(m, 0, g(m, 9), 3); }
+  return 0;
+}
+fn hexval(c) {
+  if c >= 48 && c <= 57 { return c - 48; }
+  if c >= 97 && c <= 102 { return c - 87; }
+  if c >= 65 && c <= 70 { return c - 55; }
+  return 0 - 1;
+}
+# Decode the escape whose backslash is at p. Returns the byte, or -1.
+fn escape(m, p) {
+  let e = ch(m, p + 1);
+  if e == 110 { return 10; }
+  if e == 116 { return 9; }
+  if e == 114 { return 13; }
+  if e == 92 { return 92; }
+  if e == 34 { return 34; }
+  if e == 120 {
+    let hi = hexval(ch(m, p + 2));
+    let lo = hexval(ch(m, p + 3));
+    if hi >= 0 && lo >= 0 { return hi * 16 + lo; }
+  }
+  return 0 - 1;
+}
+fn esc_width(m, p) { if ch(m, p + 1) == 120 { return 4; } return 2; }
+
+# A string literal is placed inline: b over [u64 length][bytes], then
+# `adr x0, data`. Its value is the address of the length word.
+fn strlit(m) {
+  let a = g(m, 4) + 1;
+  let end = g(m, 4) + g(m, 5) - 1;
+  let n = 0;
+  let i = a;
+  while i < end {
+    if ch(m, i) == 92 { i = i + esc_width(m, i); } else { i = i + 1; }
+    n = n + 1;
+  }
+  let words = 2 + div(n + 3, 4);
+  emit(m, 335544320 + words + 1);
+  let start = here(m);
+  emit(m, n);
+  emit(m, 0);
+  let w = 0;
+  let k = 0;
+  let scale = 1;
+  i = a;
+  while i < end {
+    let c = ch(m, i);
+    if c == 92 {
+      c = escape(m, i);
+      if c < 0 { fail(m, 3); c = 0; }
+      i = i + esc_width(m, i);
+    } else { i = i + 1; }
+    w = w + c * scale;
+    scale = scale * 256;
+    k = k + 1;
+    if k == 4 { emit(m, w); w = 0; k = 0; scale = 1; }
+  }
+  if k > 0 { emit(m, w); }
+  let imm = start - here(m) + 2097152;
+  emit(m, 268435456 + (imm % 4) * 536870912 + div(imm, 4) % 524288 * 32);
+  return 0;
+}
+
+fn primary(m, depth) {
+  if bad(m) { return 0; }
+  if depth > 200 { fail(m, 34); return 0; }
+  if tk(m) == 2 { literal(m); lex(m); return 0; }
+  if tk(m) == 3 { strlit(m); lex(m); return 0; }
+  if isp(m, 40) { lex(m); expr(m, 1, depth + 1); want(m, 41, 8); return 0; }
+  if isp(m, 45) { lex(m); primary(m, depth + 1); emit(m, 3942646752); guard(m, 7, 1); return 0; }
+  if isp(m, 33) { lex(m); primary(m, depth + 1); emit(m, 4043309087); emit(m, 2594117600); return 0; }
+  if tk(m) == 1 {
+    let a = g(m, 4);
+    let n = g(m, 5);
+    if keyword(m, a, n) { fail(m, 13); return 0; }
+    lex(m);
+    if isp(m, 40) { call(m, a, n, depth); return 0; }
+    let s = local_find(m, a, n);
+    if s < 0 { gs(m, 4, a); fail(m, 14); return 0; }
+    load_slot(m, s);
+    return 0;
+  }
+  fail(m, 13);
+  return 0;
+}
+
+fn prec(m) {
+  if g(m, 3) != 4 { return 0; }
+  let c = g(m, 10);
+  if c == 1124 { return 1; }
+  if c == 1038 { return 2; }
+  if c == 1061 || c == 1033 { return 3; }
+  if c == 60 || c == 62 || c == 1060 || c == 1062 { return 4; }
+  if c == 43 || c == 45 { return 5; }
+  if c == 42 || c == 47 || c == 37 { return 6; }
+  return 0;
+}
+
+# Short-circuit && and ||; the result is canonical 0 or 1.
+fn logic(m, op, p, depth) {
+  truthy(m);
+  let at = here(m);
+  emit(m, 3019898880);
+  expr(m, p + 1, depth + 1);
+  truthy(m);
+  if op == 1038 { patch_cbz(m, at, here(m)); } else { patch_cbnz(m, at, here(m)); }
+  return 0;
+}
+
+fn expr(m, minp, depth) {
+  if depth > 200 { fail(m, 34); return 0; }
+  primary(m, depth);
+  let p = prec(m);
+  while !bad(m) && p >= minp && p > 0 {
+    let op = g(m, 10);
+    lex(m);
+    if p <= 2 { logic(m, op, p, depth); }
+    else {
+      push0(m);
+      expr(m, p + 1, depth + 1);
+      emit(m, 2852127713);             # mov x1, x0
+      emit(m, 4165011424);             # ldr x0, [sp], #16
+      binop(m, op);
+    }
+    p = prec(m);
+  }
+  return 0;
+}
+
+# Arguments were pushed left to right; pop the last into x(argc-1).
+fn pop_args(m, argc) {
+  let i = argc;
+  while i > 0 { i = i - 1; emit(m, 4165011424 + i); }
+  return 0;
+}
+
+fn call(m, a, n, depth) {
+  lex(m);
+  let argc = 0;
+  if !isp(m, 41) {
+    let more = 1;
+    while more && !bad(m) {
+      expr(m, 1, depth + 1);
+      push0(m);
+      argc = argc + 1;
+      if isp(m, 44) { lex(m); } else { more = 0; }
+    }
+  }
+  want(m, 41, 8);
+  if bad(m) { return 0; }
+  let k = intrinsic(m, a, n);
+  if k > 0 {
+    if argc != iarity(k) { gs(m, 4, a); fail(m, 20); return 0; }
+    pop_args(m, argc);
+    builtin(m, k);
+    return 0;
+  }
+  if argc > 8 { gs(m, 4, a); fail(m, 17); return 0; }
+  pop_args(m, argc);
+  let f = fn_find(m, a, n);
+  if f < 0 { return 0; }
+  let c = g(m, 15);
+  if c >= CALL_MAX() { fail(m, 25); return 0; }
+  let site = A_CALL() + c * 32;
+  st64(m, site, here(m)); st64(m, site + 8, f); st64(m, site + 16, argc); st64(m, site + 24, a);
+  gs(m, 15, c + 1);
+  emit(m, 2483027968);                 # bl (resolved after parsing)
+  return 0;
+}
+
+# Intrinsic bodies. Arguments arrive in x0..x3; the arena base is x28,
+# its size x27, the last readable 8-byte word x26 and the last writable
+# 8-byte word x23. Traps: 1 overflow, 2 division by zero, 3 arena bounds,
+# 4 byte value, 5 string bounds, 6 shift amount, 7 argument index.
+fn builtin(m, k) {
+  if k == 1 { movz(m, 0, 0, 0); return 0; }
+  if k == 2 {
+    emit(m, 3944415295);               # cmp x1, x27
+    guard(m, 3, 3);
+    emit(m, 945908608);                # ldrb w0, [x28, x1]
+    return 0;
+  }
+  if k == 3 {
+    emit(m, 3944349759);               # cmp x1, x26
+    guard(m, 3, 3);
+    emit(m, 4043570271);               # cmp x2, #255
+    guard(m, 9, 4);
+    emit(m, 941714306);                # strb w2, [x28, x1]
+    movz(m, 0, 0, 0);
+    return 0;
+  }
+  if k == 4 {
+    emit(m, 3944349759);               # cmp x1, x26
+    guard(m, 9, 3);
+    emit(m, 4167134080);               # ldr x0, [x28, x1]
+    return 0;
+  }
+  if k == 5 {
+    emit(m, 3944153151);               # cmp x1, x23
+    guard(m, 9, 3);
+    emit(m, 4162939778);               # str x2, [x28, x1]
+    movz(m, 0, 0, 0);
+    return 0;
+  }
+  if k == 6 { divide(m, 0); return 0; }
+  if k == 7 { emit(m, 2315321344); return 0; }
+  if k == 8 { emit(m, 2852192256); return 0; }
+  if k == 9 { emit(m, 3389063168); return 0; }
+  if k == 10 || k == 11 {
+    emit(m, 4043373631);               # cmp x1, #63
+    guard(m, 9, 6);
+    if k == 10 { emit(m, 2596347904); } else { emit(m, 2596348928); }
+    return 0;
+  }
+  if k == 12 {
+    emit(m, 4181721090);               # ldr x2, [x0]
+    emit(m, 3942776895);               # cmp x1, x2
+    guard(m, 3, 5);
+    emit(m, 2432704512);               # add x0, x0, #8
+    emit(m, 945907712);                # ldrb w0, [x0, x1]
+    return 0;
+  }
+  if k == 13 { emit(m, 4181721088); return 0; }
+  if k == 14 { emit(m, 2853766112); return 0; }
+  if k == 15 { arg_copy(m); return 0; }
+  if k == 16 { open_file(m); return 0; }
+  if k == 17 || k == 18 {
+    # (m, fd, addr, count): x1 fd, x2 arena address, x3 count.
+    if k == 17 { emit(m, 3944349791); } else { emit(m, 3944415327); }   # cmp x2, x26|x27
+    guard(m, 9, 3);
+    if k == 17 { emit(m, 3405906756); } else { emit(m, 3405906788); }   # sub x4, x26|x27, x2
+    emit(m, 3942908031);               # cmp x3, x4
+    guard(m, 9, 3);
+    emit(m, 2852193248);               # mov x0, x1
+    emit(m, 2332164993);               # add x1, x28, x2
+    emit(m, 2852324322);               # mov x2, x3
+    if k == 17 { syscall(m, 63, 3); } else { syscall(m, 64, 4); }
+    return 0;
+  }
+  if k == 19 { emit(m, 2852193248); syscall(m, 57, 6); return 0; }
+  return 0;
+}
+
+# sys_arg(m, i, dst, max): copy argv[i] into the arena, NUL terminated.
+# Returns its length, or -1 when it does not fit in max-1 bytes.
+fn arg_copy(m) {
+  emit(m, 3944284223);                 # cmp x1, x25
+  guard(m, 3, 7);
+  emit(m, 3036676163);                 # cbnz x3, +8
+  emit(m, 3558866944 + 3 * 32);        # brk #3
+  emit(m, 3944349791);                 # cmp x2, x26
+  guard(m, 9, 3);
+  emit(m, 3405906756);                 # sub x4, x26, x2
+  emit(m, 3942908031);                 # cmp x3, x4
+  guard(m, 9, 3);
+  emit(m, 4167138053);                 # ldr x5, [x24, x1, lsl #3]
+  emit(m, 2332164998);                 # add x6, x28, x2
+  emit(m, 3506439267);                 # sub x3, x3, #1
+  movz(m, 0, 0, 0);
+  emit(m, 945842343);                  # loop: ldrb w7, [x5, x0]
+  emit(m, 872415239 + 6 * 32);         # cbz w7, done (+6)
+  emit(m, 3942842399);                 # cmp x0, x3
+  emit(m, 1409286144 + 6 * 32 + 2);    # b.hs too_long (+6)
+  emit(m, 941648071);                  # strb w7, [x6, x0]
+  emit(m, 2432697344);                 # add x0, x0, #1
+  emit(m, 335544320 + 67108864 - 6);   # b loop
+  emit(m, 941648095);                  # done: strb wzr, [x6, x0]
+  emit(m, 335544323);                  # b end (+3)
+  emit(m, 941648095);                  # too_long: strb wzr, [x6, x0]
+  emit(m, 2457862144);                 # movn x0, #0
+  return 0;
+}
+
+# sys_open(m, path, kind): kind 0 reads, otherwise create/truncate 0755.
+fn open_file(m) {
+  emit(m, 3944415263 + 32);            # cmp x1, x27
+  guard(m, 3, 3);
+  emit(m, 4043309151);                 # cmp x2, #0
+  if g(m, 18) == 2 {
+    movz(m, 9, 577, 0);                # O_WRONLY|O_CREAT|O_TRUNC (Linux)
+    emit(m, 2594115874);               # csel x2, x9, xzr, ne
+    emit(m, 2332164993 - 2 * 65536 + 65536);   # add x1, x28, x1
+    emit(m, 2457865312);               # movn x0, #99 (AT_FDCWD)
+    movz(m, 3, 493, 0);
+    syscall(m, 56, 0);
+  } else {
+    movz(m, 9, 1537, 0);               # O_WRONLY|O_CREAT|O_TRUNC (Darwin)
+    emit(m, 2594115882);               # csel x10, x9, xzr, ne
+    emit(m, 2332164992 - 2 * 65536 + 65536);   # add x0, x28, x1
+    emit(m, 2852783073);               # mov x1, x10
+    movz(m, 2, 493, 0);
+    syscall(m, 0, 5);
+  }
+  return 0;
+}
+
+# ---------------------------------------------------------------- statements
+fn block(m, depth) {
+  if depth > 100 { fail(m, 34); return 0; }
+  want(m, 123, 9);
+  while !bad(m) && !isp(m, 125) && tk(m) != 5 { stmt(m, depth); }
+  want(m, 125, 10);
+  return 0;
+}
+
+fn stmt(m, depth) {
+  if bad(m) { return 0; }
+  if iskw(m, "let") {
+    lex(m);
+    if tk(m) != 1 { fail(m, 6); return 0; }
+    let a = g(m, 4);
+    let n = g(m, 5);
+    if reserved(m, a, n) { fail(m, 21); return 0; }
+    if local_find(m, a, n) >= 0 { fail(m, 15); return 0; }
+    lex(m);
+    want(m, 61, 12);
+    expr(m, 1, depth + 1);
+    let s = local_add(m, a, n);
+    store_reg(m, 0, s);
+    want(m, 59, 11);
+    return 0;
+  }
+  if iskw(m, "return") {
+    lex(m);
+    if isp(m, 59) { movz(m, 0, 0, 0); } else { expr(m, 1, depth + 1); }
+    epilogue(m);
+    want(m, 59, 11);
+    return 0;
+  }
+  if iskw(m, "if") {
+    lex(m);
+    expr(m, 1, depth + 1);
+    let at = here(m);
+    emit(m, 3019898880);
+    block(m, depth + 1);
+    if iskw(m, "else") {
+      lex(m);
+      let skip = here(m);
+      emit(m, 335544320);
+      patch_cbz(m, at, here(m));
+      block(m, depth + 1);
+      patch_b(m, skip, here(m));
+    } else { patch_cbz(m, at, here(m)); }
+    return 0;
+  }
+  if iskw(m, "while") {
+    lex(m);
+    let top = here(m);
+    expr(m, 1, depth + 1);
+    let exit = here(m);
+    emit(m, 3019898880);
+    block(m, depth + 1);
+    emit_b(m, top);
+    patch_cbz(m, exit, here(m));
+    return 0;
+  }
+  if tk(m) == 1 {
+    let name = g(m, 4);
+    let size = g(m, 5);
+    if keyword(m, name, size) { fail(m, 13); return 0; }
+    lex(m);
+    if isp(m, 61) {
+      let slot = local_find(m, name, size);
+      if slot < 0 { gs(m, 4, name); fail(m, 14); return 0; }
+      lex(m);
+      expr(m, 1, depth + 1);
+      store_reg(m, 0, slot);
+      want(m, 59, 11);
+      return 0;
+    }
+    if isp(m, 40) { call(m, name, size, depth); want(m, 59, 11); return 0; }
+  }
+  fail(m, 13);
+  return 0;
+}
+
+fn function(m) {
+  lex(m);
+  if tk(m) != 1 { fail(m, 6); return 0; }
+  let a = g(m, 4);
+  let n = g(m, 5);
+  if reserved(m, a, n) { fail(m, 21); return 0; }
+  let f = fn_find(m, a, n);
+  if f < 0 { return 0; }
+  let rec = A_FUN() + f * 32;
+  if ld64(m, rec + 16) >= 0 { fail(m, 18); return 0; }
+  lex(m);
+  want(m, 40, 7);
+  gs(m, 13, 0);
+  gs(m, 14, 0);
+  let argc = 0;
+  if !isp(m, 41) {
+    let more = 1;
+    while more && !bad(m) {
+      if tk(m) != 1 { fail(m, 6); return 0; }
+      if reserved(m, g(m, 4), g(m, 5)) { fail(m, 21); return 0; }
+      if local_find(m, g(m, 4), g(m, 5)) >= 0 { fail(m, 15); return 0; }
+      local_add(m, g(m, 4), g(m, 5));
+      argc = argc + 1;
+      lex(m);
+      if isp(m, 44) { lex(m); } else { more = 0; }
+    }
+  }
+  want(m, 41, 8);
+  if argc > 8 { fail(m, 17); return 0; }
+  if bad(m) { return 0; }
+  st64(m, rec + 16, here(m));
+  st64(m, rec + 24, argc);
+  emit(m, 2847898621);                 # stp x29, x30, [sp, #-16]!
+  emit(m, 2432697341);                 # mov x29, sp
+  let frame = here(m);
+  emit(m, 3506439167);                 # sub sp, sp, #frame (patched)
+  let i = 0;
+  while i < argc { store_reg(m, i, i); i = i + 1; }
+  block(m, 1);
+  movz(m, 0, 0, 0);
+  epilogue(m);
+  let size = div(g(m, 14) * 8 + 15, 16) * 16;
+  if size > 4080 { fail(m, 16); return 0; }
+  put32(m, A_CODE() + frame, 3506439167 + size * 1024);
+  return 0;
+}
+
+fn program(m) {
+  gs(m, 2, 0);
+  lex(m);
+  while !bad(m) && tk(m) != 5 {
+    if iskw(m, "fn") { function(m); }
+    else { if iskw(m, "use") { fail(m, 30); } else { fail(m, 5); } }
+  }
+  let i = 0;
+  while i < g(m, 15) && !bad(m) {
+    let site = A_CALL() + i * 32;
+    let rec = A_FUN() + ld64(m, site + 8) * 32;
+    if ld64(m, rec + 16) < 0 { gs(m, 4, ld64(m, site + 24)); fail(m, 19); }
+    else {
+      if ld64(m, rec + 24) != ld64(m, site + 16) { gs(m, 4, ld64(m, site + 24)); fail(m, 20); }
+      else {
+        let at = ld64(m, site);
+        put32(m, A_CODE() + at, 2483027968 + rel(at, ld64(m, rec + 16), 67108864));
+      }
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+
+# Code offset of `fn main()`, or -1.
+fn main_offset(m) {
+  let i = 0;
+  while i < g(m, 12) {
+    let rec = A_FUN() + i * 32;
+    if span_is(m, ld64(m, rec), ld64(m, rec + 8), "main") {
+      if ld64(m, rec + 24) != 0 { return 0 - 1; }
+      return ld64(m, rec + 16);
+    }
+    i = i + 1;
+  }
+  return 0 - 1;
+}
+
+# ---------------------------------------------------------------- images
+fn ob(m, k, v) { st8(m, A_IMG() + k, v); return k + 1; }
+fn o16(m, k, v) { k = ob(m, k, v % 256); return ob(m, k, div(v, 256) % 256); }
+fn o32(m, k, v) { k = o16(m, k, v % 65536); return o16(m, k, div(v, 65536) % 65536); }
+fn o64(m, k, v) { k = o32(m, k, v % 4294967296); return o32(m, k, div(v, 4294967296)); }
+fn b32(m, k, v) {
+  k = ob(m, k, div(v, 16777216) % 256);
+  k = ob(m, k, div(v, 65536) % 256);
+  k = ob(m, k, div(v, 256) % 256);
+  return ob(m, k, v % 256);
+}
+fn b64(m, k, v) { k = b32(m, k, div(v, 4294967296)); return b32(m, k, v % 4294967296); }
+fn ozero(m, k, n) {
+  let i = 0;
+  while i < n { k = ob(m, k, 0); i = i + 1; }
+  return k;
+}
+fn ostr(m, k, s, width) {
+  let i = 0;
+  while i < slen(s) { k = ob(m, k, sbyte(s, i)); i = i + 1; }
+  return ozero(m, k, width - slen(s));
+}
+fn align(n, a) { return div(n + a - 1, a) * a; }
+fn ocode(m, k) {
+  let i = 0;
+  let n = g(m, 11);
+  while i < n { k = ob(m, k, ld8(m, A_CODE() + i)); i = i + 1; }
+  return k;
+}
+fn adrp(m, k, rd, pc, target) {
+  let pages = div(target, 4096) - div(pc, 4096);
+  return o32(m, k, 2415919104 + (pages % 4) * 536870912 + div(pages, 4) * 32 + rd);
+}
+fn ow(m, k, w) { return o32(m, k, w); }
+fn omovz(m, k, rd, imm, hw) { return o32(m, k, 3531603968 + hw * 2097152 + imm * 32 + rd); }
+fn omovk(m, k, rd, imm, hw) { return o32(m, k, 4068474880 + hw * 2097152 + imm * 32 + rd); }
+# x27 = MEM, x26 = MEM - 8, x23 = MEM - 16 (bounds registers).
+fn obounds(m, k) {
+  k = omovz(m, k, 27, MEM() % 65536, 0);
+  k = omovk(m, k, 27, div(MEM(), 65536), 1);
+  k = ow(m, k, 3506447226);           # sub x26, x27, #8
+  return ow(m, k, 3506455415);        # sub x23, x27, #16
+}
+
+# Static ELF64 for Linux ARM64: text segment, zero-filled arena segment,
+# non-executable stack. The entry stub reads argc/argv from the stack.
+fn elf_image(m, entry) {
+  let base = 4194304;
+  let off = 232;
+  let stub = 40;
+  let size = off + stub + g(m, 11);
+  let arena = base + align(size, 65536);
+  let k = 0;
+  k = o32(m, k, 1179403647); k = o32(m, k, 65794); k = ozero(m, k, 8);
+  k = o16(m, k, 2); k = o16(m, k, 183); k = o32(m, k, 1);
+  k = o64(m, k, base + off); k = o64(m, k, 64); k = o64(m, k, 0); k = o32(m, k, 0);
+  k = o16(m, k, 64); k = o16(m, k, 56); k = o16(m, k, 3); k = ozero(m, k, 6);
+  k = o32(m, k, 1); k = o32(m, k, 5); k = o64(m, k, 0); k = o64(m, k, base); k = o64(m, k, base);
+  k = o64(m, k, size); k = o64(m, k, size); k = o64(m, k, 65536);
+  k = o32(m, k, 1); k = o32(m, k, 6); k = o64(m, k, 0); k = o64(m, k, arena); k = o64(m, k, arena);
+  k = o64(m, k, 0); k = o64(m, k, align(MEM(), 65536)); k = o64(m, k, 65536);
+  k = o32(m, k, 1685382481); k = o32(m, k, 6); k = ozero(m, k, 40); k = o64(m, k, 16);
+  k = ow(m, k, 4181722105);           # ldr x25, [sp]
+  k = ow(m, k, 2432705528);           # add x24, sp, #8
+  k = adrp(m, k, 28, base + k, arena);
+  k = obounds(m, k);
+  k = ow(m, k, 2483027968 + rel(k, off + stub + entry, 67108864));
+  k = ow(m, k, 3531606952);           # movz x8, #93 (exit)
+  k = ow(m, k, 3556769793);           # svc #0
+  k = ocode(m, k);
+  return k;
+}
+
+# Mach-O MH_EXECUTE for macOS ARM64. dyld calls the stub as main(argc, argv)
+# through LC_MAIN; the arena is a zero-fill __DATA segment. The image carries
+# an ad-hoc CodeDirectory computed here (SHA-256 per 4 KiB page).
+fn macho_image(m, entry) {
+  let page = 16384;
+  let base = 4294967296;
+  let off = 1024;
+  let stub = 72;
+  let size = stub + g(m, 11);
+  let textsize = align(off + size, page);
+  let datasize = align(MEM(), page);
+  let symoff = textsize;
+  let stroff = symoff + 16;
+  let limit = align(stroff + 8, 16);
+  let slots = div(limit + 4095, 4096);
+  let sigsize = 20 + 88 + 4 + 32 * slots;
+  let siglen = align(sigsize, 16);
+  let linksize = limit + siglen - textsize;
+  let k = 0;
+  k = o32(m, k, 4277009103); k = o32(m, k, 16777228); k = o32(m, k, 0); k = o32(m, k, 2);
+  k = o32(m, k, 12); k = o32(m, k, 672); k = o32(m, k, 2097285); k = o32(m, k, 0);
+  k = segment(m, k, "__PAGEZERO", 0, base, 0, 0, 0 * 16 + 0);
+  k = segment(m, k, "__TEXT", base, textsize, 0, textsize, 5 * 16 + 1);
+  k = ostr(m, k, "__text", 16); k = ostr(m, k, "__TEXT", 16);
+  k = o64(m, k, base + off); k = o64(m, k, size); k = o32(m, k, off); k = o32(m, k, 2);
+  k = o32(m, k, 0); k = o32(m, k, 0); k = o32(m, k, 2147484672); k = ozero(m, k, 12);
+  k = segment(m, k, "__DATA", base + textsize, datasize, textsize, 0, 3 * 16 + 0);
+  k = segment(m, k, "__LINKEDIT", base + textsize + datasize, align(linksize, page), textsize, linksize, 1 * 16 + 0);
+  k = o32(m, k, 2147483682); k = o32(m, k, 48); k = ozero(m, k, 40);
+  k = o32(m, k, 2); k = o32(m, k, 24); k = o32(m, k, symoff); k = o32(m, k, 1); k = o32(m, k, stroff); k = o32(m, k, 8);
+  k = o32(m, k, 11); k = o32(m, k, 80); k = o32(m, k, 0); k = o32(m, k, 0); k = o32(m, k, 0); k = o32(m, k, 1);
+  k = o32(m, k, 1); k = o32(m, k, 0); k = ozero(m, k, 48);
+  k = o32(m, k, 14); k = o32(m, k, 32); k = o32(m, k, 12); k = ostr(m, k, "/usr/lib/dyld", 20);
+  k = o32(m, k, 50); k = o32(m, k, 24); k = o32(m, k, 1); k = o32(m, k, 851968); k = o32(m, k, 851968); k = o32(m, k, 0);
+  k = o32(m, k, 2147483688); k = o32(m, k, 24); k = o64(m, k, off); k = o64(m, k, 0);
+  k = o32(m, k, 12); k = o32(m, k, 56); k = o32(m, k, 24); k = o32(m, k, 2); k = o32(m, k, 65536); k = o32(m, k, 65536);
+  k = ostr(m, k, "/usr/lib/libSystem.B.dylib", 32);
+  k = o32(m, k, 29); k = o32(m, k, 16); k = o32(m, k, limit); k = o32(m, k, siglen);
+  k = ozero(m, k, off - k);
+  k = ow(m, k, 2847898621);           # stp x29, x30, [sp, #-16]!
+  k = ow(m, k, 2432697341);           # mov x29, sp
+  k = ow(m, k, 2847896571);           # stp x27, x28, [sp, #-16]!
+  k = ow(m, k, 2847894521);           # stp x25, x26, [sp, #-16]!
+  k = ow(m, k, 2847892471);           # stp x23, x24, [sp, #-16]!
+  k = ow(m, k, 2852127737);           # mov x25, x0 (argc)
+  k = ow(m, k, 2852193272);           # mov x24, x1 (argv)
+  k = adrp(m, k, 28, base + k, base + textsize);
+  k = obounds(m, k);
+  k = ow(m, k, 2483027968 + rel(k, off + stub + entry, 67108864));
+  k = ow(m, k, 2831246327);           # ldp x23, x24, [sp], #16
+  k = ow(m, k, 2831248377);           # ldp x25, x26, [sp], #16
+  k = ow(m, k, 2831250427);           # ldp x27, x28, [sp], #16
+  k = ow(m, k, 2831252477);           # ldp x29, x30, [sp], #16
+  k = ow(m, k, 3596551104);           # ret
+  k = ocode(m, k);
+  k = ozero(m, k, textsize - k);
+  k = o32(m, k, 1); k = ob(m, k, 15); k = ob(m, k, 1); k = o16(m, k, 0); k = o64(m, k, base + off);
+  k = ob(m, k, 0); k = ostr(m, k, "_main", 7);
+  k = ozero(m, k, limit - k);
+  k = b32(m, k, 4208856256); k = b32(m, k, sigsize); k = b32(m, k, 1); k = b32(m, k, 0); k = b32(m, k, 20);
+  k = b32(m, k, 4208856066); k = b32(m, k, sigsize - 20); k = b32(m, k, 132096); k = b32(m, k, 2);
+  k = b32(m, k, 88 + 4); k = b32(m, k, 88); k = b32(m, k, 0); k = b32(m, k, slots); k = b32(m, k, limit);
+  k = ob(m, k, 32); k = ob(m, k, 2); k = ob(m, k, 0); k = ob(m, k, 12); k = ozero(m, k, 24);
+  k = b64(m, k, 0); k = b64(m, k, textsize); k = b64(m, k, 1);
+  k = ostr(m, k, "nex", 4);
+  let i = 0;
+  while i < slots {
+    let start = i * 4096;
+    let chunk = 4096;
+    if start + chunk > limit { chunk = limit - start; }
+    sha256_region(m, A_IMG() + start, chunk, A_IMG() + k);
+    k = k + 32;
+    i = i + 1;
+  }
+  return ozero(m, k, siglen - sigsize);
+}
+
+fn segment(m, k, name, addr, vmsize, fileoff, filesize, flags) {
+  let prot = div(flags, 16);
+  let sections = flags % 16;
+  k = o32(m, k, 25); k = o32(m, k, 72 + 80 * sections); k = ostr(m, k, name, 16);
+  k = o64(m, k, addr); k = o64(m, k, vmsize); k = o64(m, k, fileoff); k = o64(m, k, filesize);
+  k = o32(m, k, prot); k = o32(m, k, prot); k = o32(m, k, sections); k = o32(m, k, 0);
+  return k;
+}
+
+# ---------------------------------------------------------------- driver
+fn mstr(m, k, s) {
+  let i = 0;
+  while i < slen(s) { st8(m, k + i, sbyte(s, i)); i = i + 1; }
+  return k + slen(s);
+}
+fn mnum(m, k, v) {
+  if v >= 10 { k = mnum(m, k, div(v, 10)); }
+  st8(m, k, 48 + v % 10);
+  return k + 1;
+}
+fn arena_is(m, a, s) {
+  let i = 0;
+  while i < slen(s) {
+    if ld8(m, a + i) != sbyte(s, i) { return 0; }
+    i = i + 1;
+  }
+  return ld8(m, a + slen(s)) == 0;
+}
+
+fn report(m) {
+  let code = g(m, 16);
+  let pos = g(m, 17);
+  let k = mstr(m, A_MSG(), "nexc0: ");
+  let files = g(m, 20);
+  if pos >= 0 && files > 0 {
+    let f = 0;
+    while f + 1 < files && ld64(m, A_FILE() + (f + 1) * 16) <= pos { f = f + 1; }
+    let n = sys_arg(m, ld64(m, A_FILE() + f * 16 + 8), k, 1024);
+    if n > 0 { k = k + n; }
+    let line = 1;
+    let p = ld64(m, A_FILE() + f * 16);
+    while p < pos { if ch(m, p) == 10 { line = line + 1; } p = p + 1; }
+    k = mstr(m, k, ":");
+    k = mnum(m, k, line);
+    k = mstr(m, k, ": ");
+  }
+  k = mstr(m, k, errmsg(code));
+  k = mstr(m, k, "\n");
+  out(m, 2, A_MSG(), k - A_MSG());
+  return 0;
+}
+
+fn nexc0_main(m) {
+  let argc = sys_argc(m);
+  gs(m, 4, 0 - 1);
+  if argc < 4 { fail(m, 29); report(m); return 2; }
+  sys_arg(m, 1, A_ARG(), 4096);
+  if arena_is(m, A_ARG(), "macos") { gs(m, 18, 1); }
+  else { if arena_is(m, A_ARG(), "linux") { gs(m, 18, 2); } else { fail(m, 29); report(m); return 2; } }
+  let used = 0;
+  let i = 3;
+  while i < argc {
+    if g(m, 20) >= FILE_MAX() { fail(m, 22); report(m); return 1; }
+    st64(m, A_FILE() + g(m, 20) * 16, used);
+    st64(m, A_FILE() + g(m, 20) * 16 + 8, i);
+    gs(m, 20, g(m, 20) + 1);
+    if sys_arg(m, i, A_ARG(), 4096) < 0 { fail(m, 27); report(m); return 1; }
+    let n = fs_read(m, A_ARG(), A_SRC() + used, SRC_MAX() - used);
+    if n == 0 - 2 { fail(m, 22); report(m); return 1; }
+    if n < 0 { fail(m, 27); report(m); return 1; }
+    used = used + n;
+    st8(m, A_SRC() + used, 10);
+    used = used + 1;
+    i = i + 1;
+  }
+  gs(m, 1, used);
+  program(m);
+  let entry = main_offset(m);
+  if !bad(m) && entry < 0 { gs(m, 4, 0 - 1); fail(m, 26); }
+  if bad(m) { report(m); return 1; }
+  if g(m, 11) + 200000 > IMG_MAX() { gs(m, 4, 0 - 1); fail(m, 32); report(m); return 1; }
+  let size = 0;
+  if g(m, 18) == 2 { size = elf_image(m, entry); } else { size = macho_image(m, entry); }
+  sys_arg(m, 2, A_ARG(), 4096);
+  if fs_write(m, A_ARG(), A_IMG(), size) < 0 { gs(m, 4, 0 - 1); fail(m, 28); report(m); return 1; }
+  return 0;
+}

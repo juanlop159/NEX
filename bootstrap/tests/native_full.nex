@@ -1,0 +1,1 @@
+fn main() { let m = mem_new(); conformance(m); return native_extra(m); }

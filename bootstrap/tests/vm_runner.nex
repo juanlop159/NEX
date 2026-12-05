@@ -1,0 +1,3 @@
+use "../rt_vm.nex";
+use "conformance.nex";
+fn main() { let m = mem_new(); conformance(m); return 0; }
