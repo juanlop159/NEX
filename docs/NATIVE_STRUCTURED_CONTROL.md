@@ -22,3 +22,14 @@ standalone ARM64 compiler under QEMU, checking independently specified
 results, zero-iteration loops, signed comparisons and syntax rejection.
 macOS CI cross-compiles the driver; no Darwin syscall claim is made.
 Not a full language implementation or compiler fixed point.
+
+## Review hardening
+
+A pending LOOP marker admits only literal, local-read and arithmetic IR
+until WHILE_TEST. The verifier rejects assignments and nested statements
+in that position even if their operand stack balances. Branch patching
+checks alignment and the supported condition range. Regression cases
+exercise malformed IR directly, not only parser-generated code. A fixed
+seed adds 48 signed comparison cases against Python integer predicates.
+These tests are not a proof of total compiler correctness. Input/output
+buffers must be distinct; aliasing is still a caller precondition.

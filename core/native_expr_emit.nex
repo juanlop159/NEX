@@ -43,6 +43,13 @@ fn ng_peak(ir:bytes,n:i64,meta:list):i64 {
  let p=i64(0);let d=i64(0);let peak=i64(0);let slots=i64(0);let blocks=list();
  while p<n {
   let op=ir[p];p=p+i64(1);
+  # Between LOOP and WHILE_TEST only arithmetic and local reads are valid.
+  # A nested statement or assignment here is not a structured condition.
+  if i64(len(blocks))>i64(0) {
+   if blocks[i64(len(blocks))-i64(1)]==i64(3) {
+    if op!=i64(0) && op!=i64(2) && (op<i64(4) || op>i64(9)) && (op<i64(40) || op>i64(45)) {return i64(-2);}
+   }
+  }
   if op==i64(0) {
    if n-p<i64(8) {return i64(-2);}
    p=p+i64(8);d=d+i64(1);
@@ -118,7 +125,7 @@ fn ng_inverse(c:i64):i64 {
 }
 fn ng_patch(out:bytes,w:list,site:i64,target:i64,cond:i64):i64 {
  if w[i64(1)]!=i64(0) {return i64(0);}
- if site<i64(0) || site+i64(4)>w[i64(0)] || target<i64(0) || target>w[i64(0)] {
+ if site<i64(0) || site+i64(4)>w[i64(0)] || target<i64(0) || target>w[i64(0)] || site%i64(4)!=i64(0) || target%i64(4)!=i64(0) || cond<i64(-1) || cond>i64(13) {
   w[i64(1)]=i64(-2);return i64(0);
  }
  let delta=(target-site)/i64(4);let word=i64(0);
