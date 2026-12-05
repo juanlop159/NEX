@@ -40,9 +40,16 @@ fn ng_read_literal(ir:bytes,p:i64):i64 {
 # -2 malformed stream, -5 operand depth limit.
 fn ng_peak(ir:bytes,n:i64,meta:list):i64 {
  if n<i64(0) || n>i64(len(ir)) {return i64(-2);}
- let p=i64(0);let d=i64(0);let peak=i64(0);let slots=i64(0);
+ let p=i64(0);let d=i64(0);let peak=i64(0);let slots=i64(0);let blocks=list();
  while p<n {
   let op=ir[p];p=p+i64(1);
+  # Between LOOP and WHILE_TEST only arithmetic and local reads are valid.
+  # A nested statement or assignment here is not a structured condition.
+  if i64(len(blocks))>i64(0) {
+   if blocks[i64(len(blocks))-i64(1)]==i64(3) {
+    if op!=i64(0) && op!=i64(2) && (op<i64(4) || op>i64(9)) && (op<i64(40) || op>i64(45)) {return i64(-2);}
+   }
+  }
   if op==i64(0) {
    if n-p<i64(8) {return i64(-2);}
    p=p+i64(8);d=d+i64(1);
@@ -54,18 +61,40 @@ fn ng_peak(ir:bytes,n:i64,meta:list):i64 {
     if op==i64(2) {if slot>=slots {return i64(-2);}d=d+i64(1);}
     else {
      if d!=i64(1) || slot>slots {return i64(-2);}
-     if slot==slots {slots=slots+i64(1);}d=d-i64(1);
+     if slot==slots {if i64(len(blocks))!=i64(0) {return i64(-2);}slots=slots+i64(1);}d=d-i64(1);
+    }
+   }else {if op>=i64(30) && op<=i64(35) {
+    if d!=i64(2) {return i64(-2);}
+    if i64(len(blocks))>=i64(8) {return i64(-5);}
+    push(blocks,i64(1));d=i64(0);
+   }else {if op==i64(36) || op==i64(37) || op==i64(38) || (op>=i64(40) && op<=i64(46)) {
+    if op==i64(38) {
+     if d!=i64(0) {return i64(-2);}
+     if i64(len(blocks))>=i64(8) {return i64(-5);}
+     push(blocks,i64(3));
+    }else {
+     if i64(len(blocks))==i64(0) {return i64(-2);}
+     let k=pop(blocks);
+     if op>=i64(40) && op<=i64(45) {
+      if k!=i64(3) || d!=i64(2) {return i64(-2);}
+      push(blocks,i64(4));d=i64(0);
+     }else {
+      if d!=i64(0) {return i64(-2);}
+      if op==i64(36) {if k!=i64(1) {return i64(-2);}push(blocks,i64(2));}
+      else {if op==i64(37) {if k!=i64(1) && k!=i64(2) {return i64(-2);}}
+      else {if op!=i64(46) || k!=i64(4) {return i64(-2);}}}
+     }
     }
    }else {if op==i64(9) {if d<i64(1) {return i64(-2);}}
    else {
     if op<i64(4) || op>i64(8) || d<i64(2) {return i64(-2);}
     d=d-i64(1);
-   }}
+   }}}}
   }
   if d>i64(32) {return i64(-5);}
   if d>peak {peak=d;}
  }
- if d!=i64(1) {return i64(-2);}meta[i64(0)]=slots;return peak;
+ if d!=i64(1) || i64(len(blocks))!=i64(0) {return i64(-2);}meta[i64(0)]=slots;return peak;
 }
 fn ng_binary(out:bytes,w:list,op:i64,d:i64):i64 {
  ng_load(out,w,d-i64(2),i64(9));ng_load(out,w,d-i64(1),i64(10));
@@ -87,6 +116,53 @@ fn ng_binary(out:bytes,w:list,op:i64,d:i64):i64 {
  }
  ng_store(out,w,d-i64(2),i64(9));return i64(0);
 }
+# A structured branch is patched only to a boundary emitted by this pass.
+# The target and site are byte offsets, both multiples of four.
+fn ng_inverse(c:i64):i64 {
+ if c==i64(0) {return i64(1);}if c==i64(1) {return i64(0);}
+ if c==i64(2) {return i64(10);}if c==i64(3) {return i64(12);}
+ if c==i64(4) {return i64(13);}return i64(11);
+}
+fn ng_patch(out:bytes,w:list,site:i64,target:i64,cond:i64):i64 {
+ if w[i64(1)]!=i64(0) {return i64(0);}
+ if site<i64(0) || site+i64(4)>w[i64(0)] || target<i64(0) || target>w[i64(0)] || site%i64(4)!=i64(0) || target%i64(4)!=i64(0) || cond<i64(-1) || cond>i64(13) {
+  w[i64(1)]=i64(-2);return i64(0);
+ }
+ let delta=(target-site)/i64(4);let word=i64(0);
+ if cond==i64(-1) {
+  if delta<i64(-33554432) || delta>=i64(33554432) {w[i64(1)]=i64(-5);return i64(0);}
+  if delta<i64(0) {delta=delta+i64(67108864);}
+  word=i64(335544320)+delta;
+ }else {
+  if delta<i64(-262144) || delta>=i64(262144) {w[i64(1)]=i64(-5);return i64(0);}
+  if delta<i64(0) {delta=delta+i64(524288);}
+  word=i64(1409286144)+delta*i64(32)+cond;
+ }
+ let i=i64(0);while i<i64(4) {out[site+i]=word%i64(256);word=word/i64(256);i=i+i64(1);}
+ return i64(0);
+}
+fn ng_control(out:bytes,w:list,blocks:list,op:i64,slots:i64):i64 {
+ if (op>=i64(30) && op<=i64(35)) || (op>=i64(40) && op<=i64(45)) {
+  ng_load(out,w,slots,i64(9));ng_load(out,w,slots+i64(1),i64(10));
+  ng_word(out,w,i64(3943301439));
+  let cond=op-i64(30);if op>=i64(40) {cond=op-i64(40);}
+  push(blocks,w[i64(0)]);push(blocks,ng_inverse(cond));ng_word(out,w,i64(0));
+ }else {
+  if op==i64(38) {push(blocks,w[i64(0)]);}
+  else {
+   let cond=pop(blocks);let site=pop(blocks);
+   if op==i64(36) {
+    let jump=w[i64(0)];ng_word(out,w,i64(0));ng_patch(out,w,site,w[i64(0)],cond);
+    push(blocks,jump);push(blocks,i64(-1));
+   }else {if op==i64(37) {ng_patch(out,w,site,w[i64(0)],cond);}
+   else {if op==i64(46) {
+    let start=pop(blocks);let jump=w[i64(0)];ng_word(out,w,i64(0));
+    ng_patch(out,w,jump,start,i64(-1));ng_patch(out,w,site,w[i64(0)],cond);
+   }}}
+  }
+ }
+ return i64(0);
+}
 fn native_lower_expr(ir:bytes,n:i64,out:bytes):i64 {
  let w=list();push(w,i64(0));push(w,i64(0));push(w,i64(0));
  let peak=ng_peak(ir,n,w);if peak<i64(0) {return peak;}
@@ -94,21 +170,22 @@ fn native_lower_expr(ir:bytes,n:i64,out:bytes):i64 {
  let frame=i64(16)*((slots+peak+i64(1))/i64(2));
  ng_word(out,w,i64(2847898621));ng_word(out,w,i64(2432697341));
  ng_word(out,w,i64(3506439167)+frame*i64(1024));
- let p=i64(0);let d=i64(0);
+ let p=i64(0);let d=i64(0);let blocks=list();
  while p<n && w[i64(1)]==i64(0) {
   let op=ir[p];p=p+i64(1);
   if op==i64(0) {
    ng_constant(out,w,ng_read_literal(ir,p));p=p+i64(8);
    ng_store(out,w,slots+d,i64(9));d=d+i64(1);
   }else {
-   if op==i64(2) || op==i64(3) {
+   if op>=i64(30) {ng_control(out,w,blocks,op,slots);d=i64(0);}
+   else {if op==i64(2) || op==i64(3) {
     let slot=ir[p];p=p+i64(1);
     if op==i64(2) {ng_load(out,w,slot,i64(9));ng_store(out,w,slots+d,i64(9));d=d+i64(1);}
     else {d=d-i64(1);ng_load(out,w,slots+d,i64(9));ng_store(out,w,slot,i64(9));}
    }else {if op==i64(9) {
     ng_load(out,w,slots+d-i64(1),i64(9));ng_word(out,w,i64(3943236585));ng_trap(out,w,i64(7));
     ng_store(out,w,slots+d-i64(1),i64(9));
-   }else {ng_binary(out,w,op,slots+d);d=d-i64(1);}}
+   }else {ng_binary(out,w,op,slots+d);d=d-i64(1);}}}
   }
  }
  ng_load(out,w,slots,i64(9));ng_word(out,w,i64(2852717536));

@@ -99,3 +99,6 @@ test_linux_io()
 
 from native_program_parser import run as test_program_parser
 test_program_parser()
+
+from native_structured_control import run as test_structured_control
+test_structured_control()

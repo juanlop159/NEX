@@ -96,6 +96,20 @@ def run():
              (oracle("i64(1)"),-1,64,-2),(oracle("i64(1)"),10,64,-2),
              (oracle("i64(1)")*2,18,64,-2),(oracle("i64(1)")*33,297,64,-5),
              (oracle("i64(1)"),9,0,-4),(oracle("i64(1)"),9,4,-4)]
+        lit=oracle("i64(1)")
+        # A pending loop condition must contain expressions only. Each of
+        # these malformed streams has a balanced stack and would previously
+        # pass the linear verifier.
+        malformed=[
+            lit+b"\x03\x00"+bytes([38])+lit+b"\x03\x00"+lit+lit+bytes([40,46])+lit,
+            bytes([38])+lit+lit+bytes([30,37])+lit+lit+bytes([40,46])+lit,
+            bytes([38,38])+lit+lit+bytes([40,46])+lit+lit+bytes([40,46])+lit,
+            bytes([36])+lit,
+            lit+lit+bytes([30,36,36,37])+lit,
+            lit+lit+bytes([30])+lit+b"\x03\x00"+bytes([37])+lit,
+            bytes([38])+lit+lit+bytes([40,37])+lit,
+        ]
+        bad.extend((raw,len(raw),256,-2) for raw in malformed)
         lines=[DRIVER,"fn main(){"]
         for j,(raw,n,cap,status) in enumerate(bad):
             lines.append(f'if invalid({literal(raw)},i64({n}),i64({cap}),i64({status}))!=i64(0){{return i64({j+1});}}')
