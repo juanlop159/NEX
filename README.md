@@ -8,7 +8,11 @@
 
 NEX is an experimental general-purpose programming language for building software, solving mathematical problems and creating digital experiences.
 
-The idea is simple: write what you want to compute, and let the language find more efficient ways to do it when it can preserve the result.
+**Purpose:** reduce the work required to turn a mathematical or computational idea into software, particularly when numbers, graphics, simulation and sound need to work together. NEX explores a single language and library ecosystem with explicit numeric semantics, reproducible computation and guarded compiler optimizations.
+
+For example, a physically modelled instrument can combine material parameters, motion and sound synthesis in one NEX program. Today these are research prototypes, not a replacement for mature graphics or scientific frameworks. The long-term design is a shared timebase and interoperable typed computation across these domains. Self-hosting is an engineering goal, not a reason by itself to switch languages.
+
+NEX does not claim unique ownership of these ideas or superiority to Python, Julia, Rust or C++. Its value must be demonstrated by working programs, measured results and transparent limitations.
 
 Founded by Juan Luis López in 2026. NEX is open source and still under active development.
 
@@ -16,6 +20,7 @@ Founded by Juan Luis López in 2026. NEX is open source and still under active d
 
 Save this as `hello.nex`:
 
+<!-- nex-example stdout=Hello, NEX! -->
 ```nex
 fn main() {
     print("Hello, NEX!");
@@ -27,6 +32,62 @@ Run it:
 ```sh
 nex run hello.nex
 ```
+
+## Read the language in three examples
+
+### Exact integer arithmetic
+
+`i64` makes integer precision explicit. A string literal is used to preserve integers beyond binary64's exact range.
+
+<!-- nex-example stdout=9007199254740994 -->
+```nex
+fn main() {
+    let n = i64("9007199254740993");
+    print(n + i64(1));
+}
+```
+
+Output: `9007199254740994`.
+
+### Functions and control flow
+
+<!-- nex-example stdout=3628800 -->
+```nex
+fn factorial(n) {
+    let result = i64(1);
+    while n > i64(1) {
+        result = result * n;
+        n = n - i64(1);
+    }
+    return result;
+}
+
+fn main() {
+    print(factorial(i64(10)));
+}
+```
+
+Output: `3628800`. These examples run on the current hosted NEX runtime.
+
+### A mathematical image
+
+Save this example inside a directory next to `lib/` in the repository (for example, `examples/fractal.nex`).
+
+<!-- nex-example png=fractal.png:64:48 -->
+```nex
+use "../lib/graphics.nex";
+
+fn main() {
+    let img = mandelbrot(64, 48, 40, -0.65, 0, 3.1);
+    png("fractal.png", 64, 48, img);
+}
+```
+
+Output: a 64 × 48 PNG of the Mandelbrot set. The computation is in the NEX library; PNG encoding currently uses a host primitive.
+
+More runnable projects: [orbital motion](examples/physics.nex), [physical instrument models](examples/instruments.nex), [small neural network](examples/intelligence.nex), [procedural landscape](examples/aurora.nex).
+
+These fenced examples are executed automatically on each CI run. See [documentation tests](tests/readme_examples.py).
 
 ## NEX Lab
 
@@ -114,6 +175,6 @@ sh test.sh
 
 ## Contribute
 
-Try NEX, report unexpected behavior with a reproducible example, or propose a change. New capabilities should include tests and clear documentation.
+Try NEX, report unexpected behavior with a reproducible example, or propose a change. See [contribution guidelines](CONTRIBUTING.md) and the [compiler architecture and review checklist](docs/COMPILER_REVIEW.md). Development is AI-assisted; passing CI and AI review are not equivalent to independent human approval. External review is welcome.
 
 NEX is licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE).

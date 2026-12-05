@@ -28,6 +28,8 @@ jobs:
         run: sh build.sh
       - name: Language regression suite
         run: sh test.sh
+      - name: Execute public README examples
+        run: python3 tests/readme_examples.py
       - name: Interactive lab CLI smoke test
         shell: bash
         run: |
