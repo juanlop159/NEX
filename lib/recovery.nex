@@ -1,0 +1,52 @@
+# R02: resource-aware compensation and recovery supervisor.
+# This is a computational resource model, not a medical simulation.
+# Modes: 0 normal, 1 compensation, 2 critical, 3 recovering.
+# Inputs use one resource unit per sample. pressure is a separate
+# nonnegative signal with thresholds in the same units as pressure.
+# A caller must pass the previous mode and consecutive quiet count.
+fn bio_recovery_mode(mode,capacity,essential,reserve,pressure,low,high,quiet,hold) {
+    let z=i64(0);let one=i64(1);let cap=i64("1000000000000");
+    assert(mode>=z && mode<=i64(3));
+    assert(capacity>=z && capacity<=cap && essential>=z && essential<=cap && reserve>=z && reserve<=cap);
+    assert(pressure>=z && pressure<=cap && low>=z && low<high && high<=cap);
+    assert(quiet>=z && quiet<=cap && hold>=one && hold<=cap);
+    # No scheduling action can make a missing resource exist.
+    if capacity<essential {return i64(2);}
+    let safe=capacity-essential>=reserve && pressure<=low;
+    if mode==i64(2) || mode==i64(3) {
+        # A critical event is latched until reserve and signal recover.
+        if !safe {return i64(2);}
+        if quiet>=hold {return z;}
+        return i64(3);
+    }
+    if pressure>=high || capacity-essential<reserve {return one;}
+    if mode==one {
+        if safe && quiet>=hold {return z;}
+        return one;
+    }
+    return z;
+}
+# Counter update with saturating hold. No externally asserted quiet
+# duration; caller uses this once per accepted sample, resets on gaps.
+fn bio_recovery_quiet(previous,capacity,essential,reserve,pressure,low,hold) {
+    let z=i64(0);let one=i64(1);let cap=i64("1000000000000");
+    assert(previous>=z && previous<=cap && hold>=one && hold<=cap);
+    assert(capacity>=z && capacity<=cap && essential>=z && essential<=cap && reserve>=z && reserve<=cap);
+    assert(pressure>=z && pressure<=cap && low>=z && low<=cap);
+    if capacity<essential {return z;}
+    if capacity-essential<reserve || pressure>low {return z;}
+    if previous>=hold {return hold;}
+    return previous+one;
+}
+# Budget left for optional work; critical/recovery modes deliberately
+# withhold optional work. The caller remains responsible for admission,
+# resource ownership and safe-point effects.
+fn bio_optional_budget(mode,capacity,essential,reserve) {
+    let z=i64(0);let cap=i64("1000000000000");
+    assert(mode>=z && mode<=i64(3));
+    assert(capacity>=z && capacity<=cap && essential>=z && essential<=cap && reserve>=z && reserve<=cap);
+    if mode>=i64(2) || capacity<essential {return z;}
+    let free=capacity-essential;
+    if free<reserve {return z;}
+    return free-reserve;
+}

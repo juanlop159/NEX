@@ -55,6 +55,10 @@ cat systems-fast.txt
 "$BIN" interpret "$ROOT/tests/homeostasis.nex" > homeostasis-ref.txt
 cmp homeostasis-fast.txt homeostasis-ref.txt
 cat homeostasis-fast.txt
+"$BIN" run "$ROOT/tests/recovery.nex" > recovery-fast.txt
+"$BIN" interpret "$ROOT/tests/recovery.nex" > recovery-ref.txt
+cmp recovery-fast.txt recovery-ref.txt
+cat recovery-fast.txt
 "$BIN" run "$ROOT/examples/planet.nex" 32 24 2
 "$BIN" run "$ROOT/examples/glass.nex" 32 24 2
 "$BIN" run "$ROOT/examples/optical_cinema.nex" 48 32 3 2 1
