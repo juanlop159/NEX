@@ -55,6 +55,8 @@ jobs:
         run: python3 tests/sha256.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
+      - name: IGNITION cover renders deterministically from the real compiler generations
+        run: python3 tests/ignition_art.py
       - name: Verify reproducible release artwork
         run: sh tests/forge_art.sh
       - name: Generate and verify ANVIL executable study

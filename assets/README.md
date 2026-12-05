@@ -37,7 +37,7 @@ read "GENERATIONS DIFFER." and the centre would show white points.
 | `ignition.png` | 1600 × 800 | `b5b9b7454b73fdfd73b8cc804317ecb175b0f5fe1f3b58c2168bd53503dffc93` |
 | `ignition-social.png` | 1280 × 640 | `e45633436afc09cb83fddf3f6d352b2aff7c0840c37bf832872177d4b02b26ef` |
 
-Rendered on Apple M4 from the source tree of PR #40 (seed compiler of
+Rendered on Apple M4 at main 6de2ac7 (seed compiler of
 1 339 lines and 122 functions; 115 760-byte binaries; 0 differing bytes;
 SHA-256 `8b0661fb…2a17f08` for all three). The glow and colour are a
 rendering of data, not a measurement of anything physical.
