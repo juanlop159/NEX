@@ -7,7 +7,7 @@ def simulate(data, max_stack=None):
  n=struct.unpack_from('<Q',data,80)[0] # LC_SEGMENT_64 filesize
  assert n%4==0
  words=struct.unpack_from('<'+'I'*(n//4),data,312)
- r=[0]*32; r[30]=MASK; mem={}; sp=0x1000000; v=eq=lt=False; pc=0; steps=0
+ r=[0]*32; r[30]=MASK; mem={}; sp=0x1000000; v=eq=lt=lo=False; pc=0; steps=0
  while pc<len(words):
   steps+=1; assert steps<1000000, "instruction limit"
   if max_stack is not None: assert 0x1000000-sp<=max_stack, 'stack budget exceeded'
@@ -19,10 +19,21 @@ def simulate(data, max_stack=None):
    r[29]=mem[sp];r[30]=mem[sp+8];sp+=16
   elif w&0xffc003ff==0xd10003ff: sp-=(w>>10)&4095
   elif w&0xffc003ff==0x910003ff: sp+=(w>>10)&4095
+  elif w&0xffc003ff==0x910003e9:r[9]=sp+((w>>10)&4095)
+  elif w==0xf940012a:r[10]=mem[r[9]]
+  elif w==0xf940012b:r[11]=mem[r[9]]
+  elif w==0xf100815f:lo=r[10]<32;eq=r[10]==32
+  elif w==0xeb0b015f:lo=r[10]<r[11];eq=r[10]==r[11]
+  elif w==0x8b0a0d2b:r[11]=(r[9]+8*r[10])&MASK
+  elif w==0xf900056c:mem[r[11]+8]=r[12]
+  elif w==0xf9400569:r[9]=mem[r[11]+8]
+  elif w==0x9100054a:r[10]+=1
+  elif w==0xd100054a:r[10]-=1
+  elif w==0xf900012a:mem[r[9]]=r[10]
   elif w&0xff80001f==0xd2800009: r[9]=((w>>5)&65535)<<(((w>>21)&3)*16)
   elif w&0xff80001f==0xf2800009:
    shift=((w>>21)&3)*16;r[9]=(r[9]&~(65535<<shift))|(((w>>5)&65535)<<shift)
-  elif w&0xffc003e0==0xf90003e0:mem[sp+8*((w>>10)&4095)]=r[w&31]
+  elif w&0xffc003e0==0xf90003e0:mem[sp+8*((w>>10)&4095)]=0 if w&31==31 else r[w&31]
   elif w&0xffc003e0==0xf94003e0:r[w&31]=mem[sp+8*((w>>10)&4095)]
   elif w in (0xab0a0129,0xeb0a0129,0xeb0903e9):
    x=S(r[9])+S(r[10]) if w==0xab0a0129 else S(r[9])-S(r[10]) if w==0xeb0a0129 else -S(r[9]);v=not -2**63<=x<2**63;r[9]=x&MASK
@@ -42,7 +53,7 @@ def simulate(data, max_stack=None):
    r[9]=int({0x9a9f17e9:eq,0x9a9f07e9:not eq,0x9a9fa7e9:lt,0x9a9fc7e9:lt or eq,0x9a9fd7e9:not(lt or eq),0x9a9fb7e9:not lt}[w])
   elif w&0xff000010==0x54000000:
    cond=w&15; off=(w>>5)&0x7ffff;off=off-0x80000 if off&0x40000 else off
-   if {0:eq,1:not eq,7:not v}[cond]:pc=pc-1+off
+   if {0:eq,1:not eq,3:lo,7:not v}[cond]:pc=pc-1+off
   elif w&0xff00001f in (0xb4000009,0xb5000009):
    off=(w>>5)&0x7ffff;off=off-0x80000 if off&0x40000 else off
    if (r[9]==0)==(w&0xff00001f==0xb4000009):pc=pc-1+off
@@ -148,3 +159,32 @@ with tempfile.TemporaryDirectory() as d:
  src='fn add(n,a){if n==i64(0){return a;}return add(n-i64(1),a+i64(1));} fn main(){return add(i64(2),i64("9223372036854775806"));}'
  assert simulate(compile_src(src),max_stack=256)=='trap'
  print('PASS 16 constant encoding, signed literal and tail-recursion cases')
+
+# Local i64 lists: aliasing, exact integer contents, bounds and capacity.
+with tempfile.TemporaryDirectory() as d:
+ d=pathlib.Path(d)
+ def compile_list(src):
+  (d/'native-input.nex').write_text(src)
+  return subprocess.run([exe,'run',backend],cwd=d,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ def run_list(src):
+  assert compile_list(src).returncode==0,src
+  return simulate((d/'native.o').read_bytes())
+ cases=[
+ ('fn main(){let a=list();return i64(len(a));}',0),
+ ('fn main(){let a=list();push(a,i64(19));push(a,i64(23));return a[i64(0)]+pop(a);}',42),
+ ('fn main(){let a=list();let b=a;push(b,i64(7));a[i64(0)]=i64(42);return pop(b);}',42),
+ ('fn main(){let a=list();let b=list();push(a,i64(7));push(b,i64(42));return pop(b)-pop(a);}',35),
+ ('fn main(){let a=list();push(a,i64("9223372036854775807"));return pop(a);}',2**63-1),
+ ('fn main(){let a=list();return pop(a);}','trap'),
+ ('fn main(){let a=list();push(a,i64(1));return a[i64(-1)];}','trap'),
+ ('fn main(){let a=list();push(a,i64(1));a[i64(1)]=i64(3);return i64(0);}','trap'),
+ ('fn main(){let a=list();let i=i64(0);while i<i64(33){push(a,i);i=i+i64(1);}return i64(0);}','trap'),
+ ('fn f(n){let a=list();push(a,n);if n==i64(0){return pop(a);}return f(n-i64(1))+pop(a);} fn main(){return f(i64(6));}',21),
+ ('fn f(n){let a=list();push(a,n);if n==i64(0){return i64(len(a));}return f(n-i64(1));} fn main(){return f(i64(100));}',1)]
+ for src,expected in cases: assert run_list(src)==expected,src
+ for n in range(33):
+  src=f'fn main(){{let a=list();let i=i64(0);while i<i64({n}){{push(a,i);i=i+i64(1);}}let s=i64(0);while i64(len(a))>i64(0){{s=s+pop(a);}}return s;}}'
+  assert run_list(src)==n*(n-1)//2,n
+ rejected=['fn main(){let a=list();return a;}','fn f(x){return x;} fn main(){let a=list();return f(a);}','fn main(){let a=list();push(a,1);return i64(0);}','fn main(){let i=i64(0);while i<i64(2){let a=list();i=i+i64(1);}return i;}', 'fn main(){let a=list();let x=push(a,i64(1));return i64(0);}', 'fn main(){let a=list();return a[0];}']
+ for src in rejected: assert compile_list(src).returncode!=0,src
+ print('PASS 44 local-list cases and 6 rejected programs')

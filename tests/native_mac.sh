@@ -56,3 +56,15 @@ check 'fn sum(n,a){if n==i64(0){return a;}return sum(n-i64(1),a+n);} fn main(){r
 check 'fn swap(n,a,b){if n==i64(0){return a;}return swap(n-i64(1),b,a);} fn main(){return swap(i64(1000001),i64(17),i64(42));}' 42
 check 'fn main(){return -i64(-42);}' 42
 echo 'PASS constant encoding and bounded self-tail recursion on ARM64'
+
+check 'fn main(){let a=list();let b=a;push(b,i64(7));a[i64(0)]=i64(42);return pop(b);}' 42
+check 'fn main(){let a=list();let i=i64(0);while i<i64(32){push(a,i);i=i+i64(1);}let s=i64(0);while i64(len(a))>i64(0){s=s+pop(a);}return s%i64(251);}' 245
+check 'fn f(n){let a=list();push(a,n);if n==i64(0){return pop(a);}return f(n-i64(1))+pop(a);} fn main(){return f(i64(6));}' 21
+for src in 'fn main(){let a=list();return pop(a);}' 'fn main(){let a=list();push(a,i64(1));return a[i64(-1)];}' 'fn main(){let a=list();let i=i64(0);while i<i64(33){push(a,i);i=i+i64(1);}return i64(0);}'; do
+  printf '%s\n' "$src" > native-input.nex
+  "$BIN" run "$ROOT/core/native.nex"
+  xcrun clang -arch arm64 native.o -o native
+  status=0; ./native || status=$?
+  [ "$status" -gt 128 ] || { echo "expected list trap, got $status" >&2; exit 1; }
+done
+echo 'PASS bounded local list hardware tests'
