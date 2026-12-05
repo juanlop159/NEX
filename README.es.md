@@ -43,7 +43,7 @@ Consulta los [ejemplos](examples/). Son prototipos de investigación, no sustitu
 
 ## Instalación
 
-Descarga el paquete de tu plataforma y su archivo de verificación desde la [versión 0.0.10](https://github.com/juanlop159/nex-lang/releases/tag/v0.0.10-preview.1). Hay paquetes para Apple Silicon y Linux x86-64. No necesitas instalar Go para utilizarlos.
+Descarga el paquete de tu plataforma y su archivo de verificación desde la [versión 0.0.11](https://github.com/juanlop159/nex-lang/releases/tag/v0.0.11-preview.1). Hay paquetes para Apple Silicon y Linux x86-64. No necesitas instalar Go para utilizarlos.
 
 En Apple Silicon, después de descargar ambos archivos:
 
@@ -81,7 +81,7 @@ Cada nueva versión debe tener una obra reproducible creada con NEX. Toda anotac
 
 NEX ya puede compilar su propio compilador a bytecode (un conjunto de instrucciones portátiles) y generar código máquina ARM64 para un conjunto limitado de programas. La aritmética, el control de flujo, las llamadas a funciones y la recursividad nativos han sido probados en Apple Silicon.
 
-Todavía faltan la autocompilación completamente nativa, la gestión de memoria, el sistema completo de tipos estáticos, la aceleración por GPU y las actualizaciones firmadas. El compilador actual sigue utilizando un entorno de arranque escrito en Go, y los objetos nativos requieren un enlazador externo. Ejecuta únicamente programas de confianza.
+Todavía faltan la autocompilación completamente nativa, la gestión de memoria, el sistema completo de tipos estáticos, la aceleración por GPU y las actualizaciones firmadas. El compilador actual sigue utilizando un entorno de arranque escrito en Go. La rama principal ya genera ejecutables ARM64 completos, incluidas firmas locales ad hoc para Mach-O, sin enlazador estático. La versión descargable puede ir por detrás del código validado. Ejecuta únicamente programas de confianza.
 
 Publicamos pruebas y limitaciones en lugar de afirmar que NEX es más rápido que todos los demás lenguajes.
 

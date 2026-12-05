@@ -43,7 +43,7 @@ Explore the [examples](examples/) for working research prototypes. NEX does not 
 
 ## Get started
 
-Download the archive for your platform and its matching checksum from the [0.0.10 preview release](https://github.com/juanlop159/nex-lang/releases/tag/v0.0.10-preview.1). Prebuilt packages are available for Apple Silicon and Linux x86-64. You do not need Go to install or run them.
+Download the archive for your platform and its matching checksum from the [0.0.11 preview release](https://github.com/juanlop159/nex-lang/releases/tag/v0.0.11-preview.1). Prebuilt packages are available for Apple Silicon and Linux x86-64. You do not need Go to install or run them.
 
 ### Apple Silicon
 
@@ -83,7 +83,7 @@ Each new release should have reproducible artwork created with NEX. Every techni
 
 NEX can already compile its own compiler to bytecode, a portable set of instructions. It can also generate ARM64 machine code for a restricted subset. Native arithmetic, control flow, function calls and recursion have been tested on Apple Silicon.
 
-There is still important work ahead: full native self-compilation, memory management, a complete static type system, GPU acceleration and signed automatic updates. The current compiler still relies on a Go-based bootstrap runtime, and native objects require an external linker. Run trusted programs only.
+There is still important work ahead: full native self-compilation, memory management, a complete static type system, GPU acceleration and signed automatic updates. The current compiler still relies on a Go-based bootstrap runtime. The main branch can already emit complete ARM64 executables, including local ad-hoc Mach-O signatures, without a static linker. The downloadable preview may lag behind the tested source. Run trusted programs only.
 
 We publish tests and limitations rather than claiming that NEX is faster than every other language.
 

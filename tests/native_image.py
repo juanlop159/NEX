@@ -56,6 +56,7 @@ samples=[
  ('fn sum(n,a){if n==i64(0){return a;}return sum(n-i64(1),a+n);} fn main(){return sum(i64(1000000),i64(0))%i64(251);}',136),
  ('fn main(){return i64("-9223372036854775808")%i64("-1");}',0),
  ('fn main(){return -i64(1);}',255),
+ ('fn main(){let a=list();push(a,i64(19));push(a,i64(23));return pop(a)+pop(a);}',42),
 ]
 with tempfile.TemporaryDirectory() as tmp:
     d=pathlib.Path(tmp)
@@ -75,4 +76,4 @@ with tempfile.TemporaryDirectory() as tmp:
         else:
             p=d/"native-linux";p.chmod(0o755)
             assert subprocess.run(["qemu-aarch64",p]).returncode==expected
-print("PASS five deterministic direct executable cases, independent page hashes and exact object payload equivalence")
+print("PASS six deterministic direct executable cases, independent page hashes and exact object payload equivalence")

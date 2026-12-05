@@ -1,0 +1,7 @@
+# Stack-local list: sum the first 32 integers in reverse order.
+fn main() {
+    let a=list();let i=i64(0);let s=i64(0);
+    while i<i64(32) {push(a,i);i=i+i64(1);}
+    while i64(len(a))>i64(0) {s=s+pop(a);}
+    return s%i64(251);
+}
