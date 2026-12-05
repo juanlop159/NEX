@@ -25,6 +25,23 @@ with tempfile.TemporaryDirectory() as tmp:
     words=[f"{x:08x}" for x in struct.unpack_from("<"+"I"*(codesize//4),raw,codeoff)]
     actual=[x for x in labels if x is not None and len(x)==8 and all(c in "0123456789abcdef" for c in x)]
     assert actual==words[:72]
+    edges=[]
+    shown=min(len(words),72)
+    for i,w in enumerate(map(lambda x:int(x,16),words[:shown])):
+        kind=None
+        if w&0xfc000000 in (0x14000000,0x94000000):
+            kind="BL" if w&0xfc000000==0x94000000 else "B"
+            off=w&0x3ffffff
+            if off&0x2000000: off-=0x4000000
+        elif w&0xff000010==0x54000000 or w&0x7e000000==0x34000000:
+            if w&0xff000010==0x54000000: kind="B.cond"
+            else: kind="CBNZ" if w&0x01000000 else "CBZ"
+            off=(w>>5)&0x7ffff
+            if off&0x40000: off-=0x80000
+        if kind and 0<=i+off<shown: edges.append((i,i+off,kind))
+    plotted=[(int(x.get("data-from")),int(x.get("data-to")),x.get("data-kind")) for x in svg.iter(ns+"path") if x.get("data-kind")]
+    assert plotted==edges
+    assert f"{len(edges)} direct transfers within shown range; {sum(k=='BL' for _,_,k in edges)} BL calls. Returns and indirect transfers are not shown." in labels
     assert "FILE SIZE   "+str(len(raw))+" bytes" in labels
     assert "MACHINE CODE   "+str(len(words))+" ARM64 words" in labels
     assert "SIGNED BYTES   "+str(sigoff) in labels
