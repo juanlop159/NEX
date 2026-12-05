@@ -20,6 +20,8 @@ VALID=[
  fixture("fn main(){return add(id(i64(19)),id(i64(23)));} fn id(x:i64){return x;} fn add(a:i64,b:i64){return a+b;}",
          [oracle("i64(19)")+call(1,1)+oracle("i64(23)")+call(1,1)+call(2,2),get(0),get(0)+get(1)+bytes([4])]),
  fixture("fn zero(){return i64(42);} fn main(){return zero();}",[oracle("i64(42)"),call(0,0)]),
+ fixture("fn f(x:i64){if x==i64(0){return i64(42);}return x;} fn main(){return f(i64(0));}",
+         [get(0)+oracle("i64(0)")+bytes([30])+oracle("i64(42)")+bytes([49,37])+get(0),oracle("i64(0)")+call(0,1)]),
 ]
 BAD=[
  "fn main(){return missing();}",
@@ -30,6 +32,8 @@ BAD=[
  "fn main(){let f=i64(1);return f();} fn f(){return i64(0);}",
  "fn main(){return i64(0);} fn f(){return unknown;}",
  "fn main(){return i64(0);} fn f(){return i64(1)}",
+ "fn main(){if i64(1)==i64(1){return i64(42);}}",
+ "fn main(){if i64(1)==i64(1){return;}return i64(0);}",
 ]
 DRIVER=r'''
 use "native_multi_parser.nex";

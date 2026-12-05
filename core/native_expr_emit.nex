@@ -54,6 +54,12 @@ fn ng_peak_range(ir:bytes,start:i64,n:i64,meta:list,table:bytes,arity:i64,count:
   if op==i64(0) {
    if n-p<i64(8) {return i64(-2);}
    p=p+i64(8);d=d+i64(1);
+  }else {if op==i64(49) {
+   # Nested return consumes its result. Other structured paths can
+   # continue with an empty operand stack. The loop-condition guard
+   # above excludes this opcode while a test is being constructed.
+   if count==i64(0) || i64(len(blocks))==i64(0) || d!=i64(1) {return i64(-2);}
+   d=i64(0);
   }else {if op==i64(48) {
    if n-p<i64(5) {return i64(-2);}
    let target=ir[p];let argc=ir[p+i64(4)];
@@ -98,7 +104,7 @@ fn ng_peak_range(ir:bytes,start:i64,n:i64,meta:list,table:bytes,arity:i64,count:
     if op<i64(4) || op>i64(8) || d<i64(2) {return i64(-2);}
     d=d-i64(1);
    }}}}
-  }}
+  }}}
   if d>i64(32) {return i64(-5);}
   if d>peak {peak=d;}
  }

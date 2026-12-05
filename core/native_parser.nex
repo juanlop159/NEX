@@ -253,6 +253,14 @@ fn np_block(src:bytes,p:list,out:bytes):i64 {
 }
 fn np_statement(src:bytes,p:list,out:bytes):i64 {
  let e=i64(0);
+ # Only the multi-function frontend admits nested returns. A final
+ # top-level return is still required by both translation-unit parsers.
+ if p[i64(26)]==i64(1) && p[i64(25)]>i64(0) && np_keyword(src,p,"return") {
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_sum(src,p,out);if e!=i64(0) {return e;}
+  e=np_expect(src,p,i64(59));if e!=i64(0) {return e;}
+  return np_emit(out,p,i64(49));
+ }
  if np_keyword(src,p,"if") {
   e=np_scan(src,p);if e!=i64(0) {return e;}
   e=np_condition(src,p,out,i64(30));if e!=i64(0) {return e;}

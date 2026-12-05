@@ -33,3 +33,13 @@ exposed by compiling the new emitter. The initial CI run rejected the
 emitter before execution; subsequent validation must pass on the combined
 main baseline before integration. The separate multi-function CLI still
 returns status codes, not the large single-function driver's diagnostics.
+
+## Nested return candidate
+
+The verifier accepts opcode 49 only in multi-function structured bodies
+with one operand and no pending loop condition. Lowering restores the
+same frame and x29/x30 as the final return, using a small shared emission
+helper. Each early return has its own emitted epilogue; no common-epilogue
+optimization is claimed. Tests execute recursive base cases, both branch
+paths, returns inside loops and untaken division-by-zero paths. A final
+top-level return remains required and no all-path return inference is used.

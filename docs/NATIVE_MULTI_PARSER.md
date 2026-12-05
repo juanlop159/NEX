@@ -27,3 +27,11 @@ literal/get/call constructions. Cases include forward calls, mutual
 references, nested arguments, arity errors, missing functions, shadowing
 and malformed bodies. The test programs execute on native ARM64; the
 programs represented by the new IR do not yet execute.
+
+## Nested return candidate
+
+Multi-function bodies may return from within if/else and while blocks.
+Opcode 49 consumes a single i64 result and terminates that runtime path.
+A final top-level return remains mandatory, even when every branch returns.
+The single-function grammar is unchanged. Parser tests cover exact IR
+and missing return values. Unreachable code is still parsed and validated.

@@ -9,6 +9,11 @@ CASES=[
  ("fn f(n:i64){let r=i64(42);if n>i64(0){r=g(n-i64(1));}return r;} fn g(n:i64){let r=i64(41);if n>i64(0){r=f(n-i64(1));}return r;} fn main(){return f(i64(4));}",42),
  ("fn main(){return sum(i64(1),i64(2),i64(3),i64(4),i64(5),i64(6),i64(7),i64(14));} fn sum(a:i64,b:i64,c:i64,d:i64,e:i64,f:i64,g:i64,h:i64){return a+b+c+d+e+f+g+h;}",42),
  ("fn main(){return zero();} fn zero(){return i64(42);}",42),
+ ("fn fact(n:i64){if n<=i64(1){return i64(1);}return n*fact(n-i64(1));} fn main(){return fact(i64(5));}",120),
+ ("fn main(){return f(i64(0))+f(i64(1));} fn f(n:i64){if n==i64(0){return i64(19);}else{return i64(23);}return i64(0);}",42),
+ ("fn main(){return f(i64(1));} fn f(n:i64){while n>i64(0){return i64(42);}return i64(0);}",42),
+ ("fn main(){return f(i64(1));} fn f(n:i64){if n>i64(0){return i64(42);}return i64(1)/i64(0);}",42),
+ ("fn main(){return f(i64(0));} fn f(n:i64){if n>i64(0){return i64(1)/i64(0);}return i64(42);}",42),
  ("fn main(){let n=i64(0);while inc(n)<i64(42){n=inc(n);}return inc(n);} fn inc(n:i64){return n+i64(1);}",42),
 ]
 BAD=[
