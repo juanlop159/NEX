@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/forge-graphite.svg" alt="NEX FORGE 002 — lámina de dibujo técnico de Fibonacci generada con NEX" width="100%"></p>
+<p align="center"><img src="assets/plate-004.png" alt="LÁMINA 004 — hoja de cuaderno a grafito dibujada por un programa NEX: tres generaciones del compilador semilla que se compila a sí mismo, el ciclo que se cierra y el recolector regulándose" width="100%"></p>
 
 <h1 align="center">NEX</h1>
 <p align="center"><b>Programa más allá de los límites.</b></p>
@@ -6,7 +6,7 @@
 
 ## Atlas de desarrollo
 
-[![Registro de desarrollo de NEX con evidencia](assets/roadmap.svg)](ROADMAP.md)
+[![Registro de desarrollo de NEX con evidencia](assets/atlas.png)](ROADMAP.md)
 
 Consulta el [roadmap técnico](ROADMAP.md), el [registro de hitos](roadmap.json) y el [código de la página interactiva](docs/index.html). Los estados representan hitos acotados con evidencia, no un porcentaje de finalización. La página web estará disponible al activar GitHub Pages.
 
@@ -138,7 +138,9 @@ Esta versión experimental no está notarizada por Apple ni firmada para actuali
 
 ## Arte hecho con NEX
 
-La portada de este repositorio, **FORGE 002**, representa las llamadas recursivas de Fibonacci en ocho árboles radiales: 2,296 llamadas y 2,288 conexiones. La lámina de estilo grafito, incluida la textura del papel, el sombreado y la gráfica de profundidad, se genera con un programa NEX. Consulta también [ATLAS 001](assets/atlas.svg), la obra anterior.
+La hoja de la portada, la **LÁMINA 004**, la dibuja a grafito [un programa NEX](art/sketch/sketch.nex): la Fig. 1 dibuja cada byte de tres generaciones del compilador semilla (el centro es su diferencia: cero); la Fig. 2 muestra el ciclo en el que el compilador, la VM y el bytecode del compilador se reconstruyen entre sí; la Fig. 3 grafica una ejecución real del recolector de basura regulándose. Cada cifra se mide de los archivos reales al renderizar, y el programa no usa archivos de imagen ni de fuentes. Consulta las [notas de la lámina](assets/README.md) para reproducirla.
+
+La lámina anterior, **FORGE 002** ([imagen](assets/forge-graphite.svg)), representa las llamadas recursivas de Fibonacci en ocho árboles radiales: 2,296 llamadas y 2,288 conexiones. La lámina de estilo grafito, incluida la textura del papel, el sombreado y la gráfica de profundidad, se genera con un programa NEX. Consulta también [ATLAS 001](assets/atlas.svg), la obra anterior.
 
 ```sh
 nex run examples/forge.nex

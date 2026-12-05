@@ -1,0 +1,545 @@
+# Development atlas, web edition: writes docs/index.html from roadmap.json.
+#
+# Run from the repository root:   nex run art/sketch/atlas_web.nex
+# docs/atlas.css and docs/atlas.js are hand-written static files; everything
+# else is generated here: the inline dependency plate (an SVG typeset with the
+# NEX stroke font, so it has no text elements and needs no font), the page
+# structure and the graph data the trace script reads. Every count, depth and
+# chain comes from the register.
+use "font.nex";
+use "../../lib/json.nex";
+
+# ---------------------------------------------------------------- strings
+fn j2(a,b) {return concat(a,b);}
+fn j3(a,b,c) {return concat(concat(a,b),c);}
+fn j4(a,b,c,d) {return concat(concat(a,b),concat(c,d));}
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn cat4(a,b,c,d) {return concat(concat(a,b),concat(c,d));}
+# Balanced join of a list of strings: linear-ish, unlike repeated concat.
+fn join(parts,lo,hi) {
+ if hi-lo==0 {return "";}
+ if hi-lo==1 {return parts[lo];}
+ let mid=lo+floor((hi-lo)/2);
+ return concat(join(parts,lo,mid),join(parts,mid,hi));
+}
+fn joined(parts) {return join(parts,0,len(parts));}
+fn two(n) {if n<10 {return concat("0",text(i64(n)));}return text(i64(n));}
+fn num(x) {
+ let v=floor(abs(x)*100+0.5);let whole=floor(v/100);let frac=v-whole*100;
+ let sign="";if x<0 && v>0 {sign="-";}
+ if frac==0 {return concat(sign,text(i64(whole)));}
+ if frac%10==0 {return cat4(sign,text(i64(whole)),".",text(i64(frac/10)));}
+ return cat4(sign,text(i64(whole)),".",two(frac));
+}
+fn esc(str) {
+ let parts=list();let i=0;let a=0;
+ while i<len(str) {
+  let c=str[i];let r="";
+  if c==38 {r="&amp;";} if c==60 {r="&lt;";} if c==62 {r="&gt;";} if c==34 {r="&quot;";}
+  if len(r)>0 {push(parts,slice(str,a,i));push(parts,r);a=i+1;}
+  i=i+1;
+ }
+ push(parts,slice(str,a,len(str)));return joined(parts);
+}
+# JSON string literal for the inline graph data ("<" is escaped).
+fn jq(str) {
+ let parts=list();push(parts,"\"");let i=0;let a=0;
+ while i<len(str) {
+  let c=str[i];let r="";
+  if c==34 {r="\\\"";} if c==92 {r="\\\\";} if c==60 {r="\\u003c";}
+  if len(r)>0 {push(parts,slice(str,a,i));push(parts,r);a=i+1;}
+  i=i+1;
+ }
+ push(parts,slice(str,a,len(str)));push(parts,"\"");return joined(parts);
+}
+fn upper(str) {
+ let alpha="ABCDEFGHIJKLMNOPQRSTUVWXYZ";let out=list();let i=0;
+ while i<len(str) {
+  let c=str[i];
+  if c>=97 && c<=122 {push(out,slice(alpha,c-97,c-96));}
+  else {if c==38 {push(out,"AND");} else {push(out,slice(str,i,i+1));}}
+  i=i+1;
+ }
+ return joined(out);
+}
+
+# ---------------------------------------------------------------- stroke font as SVG
+# A glyph program is M x,y / L x,y / A cx,cy,rx,ry,a0,a1 (degrees) in a unit
+# square. Arcs become native SVG arcs in quarter steps: exact at any size.
+fn numbers(str) {
+ let out=list();let n=len(str);let i=0;let a=0;
+ while i<=n {
+  if i==n || str[i]==44 {push(out,parse_number(slice(str,a,i)));a=i+1;}
+  i=i+1;
+ }
+ return out;
+}
+fn tokens(src) {
+ let out=list();let n=len(src);let i=0;
+ while i<n {
+  while i<n && src[i]==32 {i=i+1;}
+  let a=i;while i<n && src[i]!=32 {i=i+1;}
+  if i>a {push(out,slice(src,a,i));}
+ }
+ return out;
+}
+fn arc_point(v,deg) {
+ let r=list();let t=deg*0.017453292519943295;
+ push(r,v[0]+v[2]*cos(t));push(r,v[1]+v[3]*sin(t));return r;
+}
+fn glyph_path(c,ox,oy,cap) {
+ let toks=tokens(glyph_src(c));let parts=list();let k=0;
+ let atx=0;let aty=0;
+ while k<len(toks) {
+  let kind=toks[k][0];let v=numbers(slice(toks[k],1,len(toks[k])));
+  if kind==77 {push(parts,cat4("M",num(ox+v[0]*cap)," ",num(oy+v[1]*cap)));atx=v[0];aty=v[1];}
+  if kind==76 {
+   if abs(v[0]-atx)+abs(v[1]-aty)<0.03 {
+    push(parts,cat4("M",num(ox+(v[0]-0.035)*cap)," ",num(oy+v[1]*cap)));
+    push(parts,cat4("L",num(ox+(v[0]+0.035)*cap)," ",num(oy+v[1]*cap)));
+   } else {push(parts,cat4("L",num(ox+v[0]*cap)," ",num(oy+v[1]*cap)));}
+   atx=v[0];aty=v[1];
+  }
+  if kind==65 {
+   let a0=v[4];let a1=v[5];let pieces=max(1,floor((abs(a1-a0)+89.999)/90));
+   let sp=arc_point(v,a0);push(parts,cat4("M",num(ox+sp[0]*cap)," ",num(oy+sp[1]*cap)));
+   let sweep="0";if a1>a0 {sweep="1";}
+   let q=1;
+   while q<=pieces {
+    let ep=arc_point(v,a0+(a1-a0)*q/pieces);
+    push(parts,joined(list4("A",cat3(num(v[2]*cap)," ",num(v[3]*cap))," 0 0 ",cat4(sweep," ",num(ox+ep[0]*cap),concat(" ",num(oy+ep[1]*cap))))));
+    q=q+1;
+   }
+  }
+  k=k+1;
+ }
+ return joined(parts);
+}
+fn list4(a,b,c,d) {let l=list();push(l,a);push(l,b);push(l,c);push(l,d);return l;}
+fn set_width(font,str,cap,track) {
+ let n=len(str);let i=0;let x=0;
+ while i<n {
+  let c=str[i];
+  if c==32 {x=x+0.34*cap+track*cap;}
+  else {let g=font_glyph(font,c);x=x+(g[2]-g[1]+track)*cap;}
+  i=i+1;
+ }
+ return x-track*cap;
+}
+# Path data for str with its baseline at y; anchor 0 = start, 1 = middle, 2 = end.
+fn text_path(font,str,x,y,cap,track,anchor) {
+ let w=set_width(font,str,cap,track);let pen=x;
+ if anchor==1 {pen=x-w/2;} if anchor==2 {pen=x-w;}
+ let parts=list();let n=len(str);let i=0;
+ while i<n {
+  let c=str[i];
+  if c==32 {pen=pen+0.34*cap+track*cap;}
+  else {
+   let g=font_glyph(font,c);
+   push(parts,glyph_path(c,pen-g[1]*cap,y-cap,cap));
+   pen=pen+(g[2]-g[1]+track)*cap;
+  }
+  i=i+1;
+ }
+ return joined(parts);
+}
+
+# ---------------------------------------------------------------- graphite
+fn heat(u) {
+ if u<0 {u=0;} if u>1 {u=1;}
+ let a=168+(43-168)*u;let b=162+(42-162)*u;let c=148+(40-148)*u;
+ return cat4("#",hex2(floor(a+0.5)),hex2(floor(b+0.5)),hex2(floor(c+0.5)));
+}
+fn hex2(v) {
+ let d="0123456789abcdef";
+ return concat(slice(d,floor(v/16),floor(v/16)+1),slice(d,v%16,v%16+1));
+}
+fn status_color(st) {
+ if st=="verified" {return "#2b2a28";} if st=="validation" {return "#6a5a33";}
+ if st=="development" {return "#3f566b";} if st=="planned" {return "#8b8679";}
+ return "#8c3a2b";
+}
+fn status_label(st,es) {
+ if st=="verified" {if es {return "Verificado";}return "Verified";}
+ if st=="validation" {if es {return "Validación";}return "Validation";}
+ if st=="development" {if es {return "Desarrollo";}return "Development";}
+ if st=="planned" {if es {return "Planeado";}return "Planned";}
+ if es {return "Bloqueado";}return "Blocked";
+}
+fn glyph_mark(st,x,y,r) {
+ let c=status_color(st);let xs=num(x);let ys=num(y);let p=list();
+ if st=="verified" {
+  push(p,"<circle cx=\"");push(p,xs);push(p,"\" cy=\"");push(p,ys);push(p,"\" r=\"");push(p,num(r));push(p,"\" fill=\"");push(p,c);
+  push(p,"\"/><circle cx=\"");push(p,xs);push(p,"\" cy=\"");push(p,ys);push(p,"\" r=\"");push(p,num(r+2.2));
+  push(p,"\" fill=\"none\" stroke=\"");push(p,c);push(p,"\" stroke-opacity=\".8\" stroke-width=\".7\"/>");
+  return joined(p);
+ }
+ if st=="planned" {
+  push(p,"<circle cx=\"");push(p,xs);push(p,"\" cy=\"");push(p,ys);push(p,"\" r=\"");push(p,num(r));
+  push(p,"\" fill=\"#e9e4d5\" stroke=\"");push(p,c);push(p,"\" stroke-width=\"1.15\"/>");
+  return joined(p);
+ }
+ if st=="blocked" {
+  push(p,"<path d=\"M");push(p,num(x-r));push(p," ");push(p,num(y-r));push(p,"L");push(p,num(x+r));push(p," ");push(p,num(y+r));
+  push(p,"M");push(p,num(x+r));push(p," ");push(p,num(y-r));push(p,"L");push(p,num(x-r));push(p," ");push(p,num(y+r));
+  push(p,"\" stroke=\"");push(p,c);push(p,"\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>");
+  return joined(p);
+ }
+ let q=r+1;
+ push(p,"<path d=\"M");push(p,xs);push(p," ");push(p,num(y-q));push(p,"L");push(p,num(x+q));push(p," ");push(p,ys);
+ push(p,"L");push(p,xs);push(p," ");push(p,num(y+q));push(p,"L");push(p,num(x-q));push(p," ");push(p,ys);
+ push(p,"Z\" fill=\"");push(p,c);push(p,"\"/>");
+ return joined(p);
+}
+fn tx(font,str,x,y,cap,cls,anchor) {
+ let t=upper(str);let sw=cap*0.12;if sw<0.6 {sw=0.6;}
+ return cat4(cat4("<path class=\"p-tx ",cls,"\" stroke-width=\"",num(sw)),"\" d=\"",text_path(font,t,x,y,cap,0.3,anchor),"\"/>");
+}
+fn tx2(font,str,x,y,cap,cls,anchor,track) {
+ let t=upper(str);let sw=cap*0.12;if sw<0.6 {sw=0.6;}
+ return cat4(cat4("<path class=\"p-tx ",cls,"\" stroke-width=\"",num(sw)),"\" d=\"",text_path(font,t,x,y,cap,track,anchor),"\"/>");
+}
+
+# ---------------------------------------------------------------- graph
+fn index_of(ids,id) {
+ let i=0;
+ while i<len(ids) {if ids[i]==id {return i;}i=i+1;}
+ error(concat("roadmap.json: unknown prerequisite ",id));return 0;
+}
+# Depth of a gate: the longest chain of prerequisites below it. memo is -1
+# for unvisited and -2 while visiting, so a cycle stops the generator.
+fn depth_of(reqs,memo,ids,i) {
+ if memo[i]==-2 {error(concat("roadmap.json: dependency cycle through ",ids[i]));}
+ if memo[i]>=0 {return memo[i];}
+ memo[i]=-2;let d=0;let k=0;
+ while k<len(reqs[i]) {let v=depth_of(reqs,memo,ids,reqs[i][k])+1;if v>d {d=v;}k=k+1;}
+ memo[i]=d;return d;
+}
+# reach[i*n+j] = 1 when j is a (transitive) prerequisite of i.
+fn reach_of(reqs,reach,done,n,i) {
+ if done[i] {return 0;}
+ done[i]=1;let k=0;
+ while k<len(reqs[i]) {
+  let r=reqs[i][k];reach_of(reqs,reach,done,n,r);reach[i*n+r]=1;
+  let j=0;while j<n {if reach[r*n+j] {reach[i*n+j]=1;}j=j+1;}
+  k=k+1;
+ }
+ return 0;
+}
+fn id_list(ids,flags,from,n,step) {
+ let parts=list();let first=1;let j=0;
+ while j<n {
+  if flags[from+j*step] {if !first {push(parts,",");}first=0;push(parts,jq(ids[j]));}
+  j=j+1;
+ }
+ return cat3("[",joined(parts),"]");
+}
+
+# Prerequisites in the order the register lists them.
+fn ordered_ids(list_of_ids) {
+ let parts=list();let k=0;
+ while k<len(list_of_ids) {if k>0 {push(parts,",");}push(parts,jq(list_of_ids[k]));k=k+1;}
+ return concat(concat("[",joined(parts)),"]");
+}
+fn join_commas(parts) {
+ let out=list();let i=0;
+ while i<len(parts) {if i>0 {push(out,",");}push(out,parts[i]);i=i+1;}
+ return joined(out);
+}
+fn display(font,str,cap,track) {
+ let t=upper(str);let pad=cap*0.2;let w=set_width(font,t,cap,track);
+ let p=list();
+ push(p,"<span class=\"sr\">");push(p,esc(str));push(p,"</span><svg class=\"display\" viewBox=\"0 0 ");
+ push(p,num(w+pad*2));push(p," ");push(p,num(cap*1.3));
+ push(p,"\" aria-hidden=\"true\"><path d=\"");push(p,text_path(font,t,pad,cap*1.08,cap,track,0));
+ push(p,"\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"");push(p,num(cap*0.12));
+ push(p,"\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>");
+ return joined(p);
+}
+
+fn main() {
+ let doc=json_parse(read("roadmap.json"));let groups=json_get(doc,"groups");
+ let release=json_get(doc,"release");let next=json_get(doc,"next");let as_of=json_get(doc,"asOf");let commit=json_get(doc,"sourceCommit");
+ if len(commit)!=40 || json_get(doc,"schema")!=1 {error("roadmap.json: invalid manifest");}
+
+ # --- Flatten the register and validate it. ---
+ let ids=list();let en=list();let es=list();let states=list();let raw=list();let codes=list();let crit=list();let evid=list();
+ let starts=list();let gids=list();let gen=list();let ges=list();
+ let g=0;
+ while g<len(groups) {
+  let items=json_get(groups[g],"items");push(starts,len(ids));push(gids,json_get(groups[g],"id"));
+  push(gen,json_get(groups[g],"en"));push(ges,json_get(groups[g],"es"));
+  let j=0;
+  while j<len(items) {
+   push(ids,json_get(items[j],"id"));push(en,json_get(items[j],"en"));push(es,json_get(items[j],"es"));
+   push(states,json_get(items[j],"status"));push(raw,json_get(items[j],"requires"));
+   push(crit,json_get(items[j],"criterion"));push(evid,json_get(items[j],"evidence"));
+   push(codes,cat3(json_get(groups[g],"id"),".",two(j+1)));j=j+1;
+  }
+  g=g+1;
+ }
+ push(starts,len(ids));
+ let n=len(ids);let reqs=list();let links=0;let i=0;
+ i=0;
+ while i<n {
+  let k=0;while k<i {if ids[k]==ids[i] {error(concat("roadmap.json: duplicate id ",ids[i]));}k=k+1;}
+  if states[i]!="verified" && states[i]!="validation" && states[i]!="development" && states[i]!="planned" && states[i]!="blocked" {error(concat("roadmap.json: invalid status for ",ids[i]));}
+  if len(crit[i])==0 || len(evid[i])==0 {error(concat("roadmap.json: missing criterion or evidence for ",ids[i]));}
+  i=i+1;
+ }
+ i=0;
+ while i<n {
+  let r=list();let k=0;
+  while k<len(raw[i]) {push(r,index_of(ids,raw[i][k]));k=k+1;}
+  push(reqs,r);links=links+len(r);i=i+1;
+ }
+ let memo=array(n);i=0;while i<n {memo[i]=-1;i=i+1;}
+ let reach=array(n*n);let done=array(n);let longest=0;let deepest=0;i=0;
+ while i<n {
+  reach_of(reqs,reach,done,n,i);
+  let d=depth_of(reqs,memo,ids,i);if d>longest {longest=d;deepest=i;}
+  if states[i]=="verified" {
+   let k=0;
+   while k<len(reqs[i]) {
+    if states[reqs[i][k]]!="verified" {error(concat("roadmap.json: verified gate has unfinished prerequisite: ",ids[i]));}
+    k=k+1;
+   }
+  }
+  i=i+1;
+ }
+ let fan=array(n);let maxfan=1;i=0;
+ while i<n {let k=0;while k<len(reqs[i]) {fan[reqs[i][k]]=fan[reqs[i][k]]+1;k=k+1;}i=i+1;}
+ i=0;while i<n {if fan[i]>maxfan {maxfan=fan[i];}i=i+1;}
+ let chain=list();let cur=deepest;let walking=1;
+ while walking {
+  push(chain,cur);walking=0;let k=0;
+  while k<len(reqs[cur]) && !walking {
+   if memo[reqs[cur][k]]==memo[cur]-1 {cur=reqs[cur][k];walking=1;}
+   k=k+1;
+  }
+ }
+ let kinds=list();push(kinds,"verified");push(kinds,"validation");push(kinds,"development");push(kinds,"planned");push(kinds,"blocked");
+ let counts=array(5);i=0;
+ while i<n {let k=0;while k<5 {if states[i]==kinds[k] {counts[k]=counts[k]+1;}k=k+1;}i=i+1;}
+ print(cat3(text(i64(n))," gates, ",cat3(text(i64(links))," links, longest chain ",text(i64(longest)))));
+
+ let font=font_new();
+ let w=1280;let x0=492;let y0=300;let c=17.3;let xr=x0+n*c;let yb=y0+n*c;let h=floor(yb+168+0.999);
+
+ # --- Rows: code, state, name, prerequisite count; marks for each prerequisite. ---
+ let rows=list();
+ i=0;
+ while i<n {
+  let y=y0+(i+0.5)*c;let cxi=x0+(i+0.5)*c;
+  let deps=list();let q=0;
+  while q<len(reqs[i]) {
+   let j=reqs[i][q];let cxj=x0+(j+0.5)*c;let hot=heat(0.25+0.75*memo[i]/longest);
+   let d=list();
+   push(d,"<g class=\"dep-mark\" data-dependent=\"");push(d,ids[i]);push(d,"\" data-prerequisite=\"");push(d,ids[j]);
+   push(d,"\"><title>");push(d,esc(j4(codes[i]," ",en[i]," requires ")));push(d,esc(j3(codes[j]," ",en[j])));
+   push(d,"</title><rect x=\"");push(d,num(cxj-3.1));push(d,"\" y=\"");push(d,num(y-3.1));
+   push(d,"\" width=\"6.2\" height=\"6.2\" transform=\"rotate(45 ");push(d,num(cxj));push(d," ");push(d,num(y));
+   push(d,")\" class=\"edge\" fill=\"");push(d,hot);push(d,"\"/></g>");
+   push(deps,joined(d));q=q+1;
+  }
+  let r=list();
+  push(r,"<g class=\"matrix-row\" data-row=\"");push(r,ids[i]);push(r,"\"><path d=\"M50 ");push(r,num(y0+i*c));
+  push(r,"H");push(r,num(xr));push(r,"\" class=\"p-guide\"/><a href=\"#");push(r,ids[i]);
+  push(r,"\" class=\"matrix-link\" data-select=\"");push(r,ids[i]);push(r,"\" aria-label=\"");
+  push(r,esc(j4(codes[i]," ",en[i],", ")));push(r,status_label(states[i],0));
+  push(r,"\"><rect x=\"48\" y=\"");push(r,num(y0+i*c));push(r,"\" width=\"");push(r,num(xr-48));
+  push(r,"\" height=\"");push(r,num(c));push(r,"\" class=\"p-row-hit row-hit\"/>");
+  push(r,tx(font,codes[i],62,y+3.6,7,"p-mute",0));push(r,glyph_mark(states[i],112,y,3.4));
+  push(r,tx2(font,en[i],126,y+4.4,8.8,"p-name p-cream",0,0.2));push(r,tx(font,two(len(reqs[i])),460,y+3.6,7,"p-mute",2));
+  push(r,"</a><g data-diagonal=\"");push(r,ids[i]);push(r,"\"><title>");push(r,esc(j3(en[i]," / ",status_label(states[i],0))));
+  push(r,"</title>");push(r,glyph_mark(states[i],cxi,y,5));push(r,"</g>");push(r,joined(deps));push(r,"</g>");
+  push(rows,joined(r));
+  i=i+1;
+ }
+ let cols=list();
+ i=0;
+ while i<n {
+  let cxi=x0+(i+0.5)*c;let q=list();
+  push(q,"<g class=\"matrix-col\" data-col=\"");push(q,ids[i]);push(q,"\"><path d=\"M");push(q,num(x0+i*c));push(q," ");
+  push(q,num(y0));push(q,"V");push(q,num(yb));push(q,"\" class=\"p-guide\"/><a href=\"#");push(q,ids[i]);
+  push(q,"\" class=\"matrix-link\" data-select=\"");push(q,ids[i]);push(q,"\" aria-label=\"");push(q,esc(en[i]));
+  push(q,"\"><g transform=\"rotate(-65 ");push(q,num(cxi));push(q," ");push(q,num(y0-12));push(q,")\">");
+  push(q,tx(font,codes[i],cxi,y0-12,6.6,"p-mute",0));push(q,"</g></a></g>");
+  push(cols,joined(q));i=i+1;
+ }
+ # --- Group rules and margin numbers. ---
+ let rules=list();
+ g=0;
+ while g<len(gids) {
+  let a=starts[g];let b=starts[g+1];let ry=y0+a*c;let rx=x0+a*c;let shade="0.5";if g%2==1 {shade="0.28";}
+  let q=list();
+  push(q,"<g><rect x=\"30\" y=\"");push(q,num(ry+1));push(q,"\" width=\"12\" height=\"");push(q,num((b-a)*c-2));
+  push(q,"\" fill=\"#2b2a28\" fill-opacity=\"");push(q,shade);push(q,"\"/><g transform=\"translate(40 ");
+  push(q,num(ry+(b-a)*c/2));push(q,") rotate(-90)\"><g style=\"stroke:#e9e4d5\">");push(q,tx(font,gids[g],0,3.2,6.6,"",1));
+  push(q,"</g></g><path d=\"M48 ");push(q,num(ry));push(q,"H");push(q,num(xr));push(q,"M");push(q,num(rx));push(q," ");
+  push(q,num(y0-31));push(q,"V");push(q,num(yb));push(q,"\" class=\"p-rule\"/><path d=\"M");push(q,num(rx+1));push(q," ");
+  push(q,num(y0-48));push(q,"H");push(q,num(x0+b*c-1));push(q,"\" stroke=\"#2b2a28\" stroke-opacity=\".6\" stroke-width=\"1.2\"/>");
+  push(q,tx(font,gids[g],(rx+x0+b*c)/2,y0-54,7,"p-hot",1));push(q,"</g>");
+  push(rules,joined(q));g=g+1;
+ }
+ # --- Longest chain: a staircase through the matrix, and listed beside it. ---
+ let route=list();
+ i=0;
+ while i<len(chain) {
+  let pp=chain[i];let px=num(x0+(pp+0.5)*c);let py=num(y0+(pp+0.5)*c);
+  if i==0 {push(route,j4("M",px," ",py));} else {push(route,j4("V",py,"H",px));}
+  i=i+1;
+ }
+ let chain_path=j3("<path d=\"",joined(route),"\" fill=\"none\" stroke=\"#8c3a2b\" stroke-width=\"1.5\" stroke-linejoin=\"round\" aria-hidden=\"true\"/>");
+ let lx=x0+26*c;let ly=y0+2.4*c;let listing=list();
+ push(listing,tx(font,j3("CRITICAL PATH * ",text(i64(longest))," LINKS"),lx,ly,7.6,"p-hot",0));
+ i=0;
+ while i<len(chain) {
+  let it=chain[len(chain)-1-i];
+  push(listing,tx(font,codes[it],lx,ly+20+i*14.5,6.4,"p-mute",0));
+  push(listing,tx2(font,en[it],lx+38,ly+20+i*14.5,7.4,"p-cream",0,0.2));
+  i=i+1;
+ }
+ # --- Marginal bars: direct dependents per gate. ---
+ let bar_top=yb+12;let bars=list();
+ i=0;
+ while i<n {
+  let hh=1.2;let op="0.35";if fan[i]>0 {hh=max(3,34*fan[i]/maxfan);op="0.95";}
+  let q=list();
+  push(q,"<rect x=\"");push(q,num(x0+(i+0.5)*c-2.6));push(q,"\" y=\"");push(q,num(bar_top));push(q,"\" width=\"5.2\" height=\"");
+  push(q,num(hh));push(q,"\" fill=\"");push(q,heat(fan[i]/maxfan));push(q,"\" fill-opacity=\"");push(q,op);push(q,"\"><title>");
+  push(q,esc(j4(codes[i]," ",en[i],": ")));push(q,text(i64(fan[i])));push(q," direct dependents</title></rect>");
+  push(bars,joined(q));i=i+1;
+ }
+ let stats=list();
+ i=0;
+ while i<5 {
+  let sx=52+i*137;
+  push(stats,"<g>");push(stats,glyph_mark(kinds[i],sx+6,178,4));push(stats,tx2(font,two(counts[i]),sx+22,192,24,"p-cream",0,0.22));
+  push(stats,tx(font,status_label(kinds[i],0),sx,211,6.8,"p-mute",0));push(stats,"</g>");
+  i=i+1;
+ }
+ let wordmark="<path d=\"M0 23V0H4L21 17V0H25V23H21L4 6V23ZM33 0H55V4H37V10H51V14H37V19H55V23H33ZM63 0H68L76 9L84 0H89L79 11.5L89 23H84L76 14L68 23H63L73 11.5Z\" fill=\"#2b2a28\"/><rect x=\"95\" y=\"17\" width=\"6\" height=\"6\" fill=\"#8c3a2b\"/>";
+ let hd=list();
+ push(hd,"<g transform=\"translate(52 38) scale(1.3)\">");push(hd,wordmark);push(hd,"</g>");
+ push(hd,tx(font,"ENGINEERING REGISTER / R-02",200,61,7.2,"p-mute",0));
+ push(hd,tx(font,j3(as_of,"  /  ",slice(commit,0,10)),1220,61,7.2,"p-mute",2));
+ push(hd,tx2(font,"DEVELOPMENT ATLAS",50,128,36,"p-cream",0,0.2));
+ push(hd,"<rect x=\"52\" y=\"140\" width=\"64\" height=\"2\" fill=\"#8c3a2b\"/>");
+ push(hd,tx(font,j3(text(i64(n))," GATES  /  ",j2(text(i64(links))," DIRECT LINKS")),1220,99,7.2,"p-mute",2));
+ push(hd,tx(font,j3("LONGEST DEPENDENCY CHAIN: ",text(i64(longest))," LINKS"),1220,117,7.2,"p-mute",2));
+ push(hd,"<path d=\"M49 154H1221\" class=\"p-rule\"/>");push(hd,joined(stats));
+ push(hd,tx(font,"READ ACROSS: REQUIRED BY ROW",1220,180,7,"p-mute",2));
+ push(hd,tx(font,"READ DOWN: DEPENDENTS OF COLUMN",1220,196,7,"p-mute",2));
+ push(hd,tx(font,"DIAGONAL: STATE / DIAMOND: DIRECT PREREQUISITE / TONE: DEPTH",1220,212,7,"p-mute",2));
+ push(hd,tx(font,"REF. / GATE",62,y0-12,7,"p-mute",0));push(hd,tx(font,"IN",460,y0-12,7,"p-mute",2));
+ let ft=list();
+ push(ft,"<path d=\"M48 ");push(ft,num(yb));push(ft,"H");push(ft,num(xr));push(ft,"M");push(ft,num(xr));push(ft," ");
+ push(ft,num(y0));push(ft,"V");push(ft,num(yb));push(ft,"\" class=\"p-rule\"/>");
+ push(ft,tx(font,"DIRECT DEPENDENTS PER GATE",x0-8,bar_top+9,6.6,"p-mute",2));
+ push(ft,tx(font,j2("MAX ",text(i64(maxfan))),x0-8,bar_top+22,6.6,"p-hot",2));push(ft,joined(bars));
+ push(ft,"<path d=\"M48 ");push(ft,num(yb+70));push(ft,"H1221\" class=\"p-rule\"/>");
+ push(ft,tx(font,"SOURCE-CONTROLLED GATES * NOT A COMPLETION ESTIMATE * IN = DIRECT PREREQUISITES",52,yb+92,6.8,"p-mute",0));
+ push(ft,tx(font,j4("PUBLISHED ",release,"  /  CANDIDATE ",next),52,yb+112,6.8,"p-mute",0));
+ push(ft,tx(font,"NEX / SYSTEMS CARTOGRAPHY",1220,yb+112,6.8,"p-hot",2));
+ let ww=text(i64(w));let hs=text(i64(h));
+ let pl=list();
+ push(pl,"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"");push(pl,ww);push(pl,"\" height=\"");push(pl,hs);
+ push(pl,"\" viewBox=\"0 0 ");push(pl,ww);push(pl," ");push(pl,hs);
+ push(pl,"\" role=\"img\" aria-labelledby=\"web-title web-desc\" class=\"matrix\"><title id=\"web-title\">NEX dependency structure matrix</title><desc id=\"web-desc\">");
+ push(pl,text(i64(n)));push(pl," gates and ");push(pl,text(i64(links)));
+ push(pl," direct prerequisites. Each diagonal symbol indicates state; off-diagonal diamonds indicate direct dependencies, darker for deeper gates. The longest chain, ");
+ push(pl,text(i64(longest)));push(pl," links, is highlighted.</desc>");
+ push(pl,"<style>.p-tx{fill:none;stroke:#5f5b52;stroke-linecap:round;stroke-linejoin:round}.p-cream{stroke:#2b2a28}.p-mute{stroke:#7d786d}.p-hot{stroke:#8c3a2b}.p-guide{stroke:#2b2a28;stroke-opacity:.1;stroke-width:.5}.p-rule{stroke:#2b2a28;stroke-opacity:.45;stroke-width:.9}.p-row-hit{fill:transparent}.matrix-link{cursor:pointer}.matrix-link:hover .p-row-hit,.matrix-link:focus .p-row-hit{fill:rgba(43,42,40,.08)}.matrix-link:hover .p-name,.matrix-link:focus .p-name{stroke:#000}</style>");
+ push(pl,"<rect width=\"");push(pl,ww);push(pl,"\" height=\"");push(pl,hs);push(pl,"\" fill=\"#e9e4d5\"/><rect x=\"24\" y=\"24\" width=\"");
+ push(pl,text(i64(w-48)));push(pl,"\" height=\"");push(pl,text(i64(h-48)));
+ push(pl,"\" fill=\"none\" stroke=\"#2b2a28\" stroke-opacity=\".55\"/>");
+ push(pl,joined(hd));push(pl,joined(cols));push(pl,joined(rows));push(pl,chain_path);
+ push(pl,joined(listing));push(pl,joined(rules));push(pl,joined(ft));push(pl,"</svg>");
+ let plate=joined(pl);
+
+ # --- The page. ---
+ let page=list();
+ push(page,"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>NEX — Development atlas</title><meta name=\"description\" content=\"Evidence-linked engineering roadmap for NEX.\"><link rel=\"stylesheet\" href=\"atlas.css\"></head><body>");
+ push(page,"<header><div class=\"wordmark\" aria-label=\"NEX\"><svg viewBox=\"0 0 102 24\" aria-hidden=\"true\">");push(page,wordmark);
+ push(page,"</svg></div><nav aria-label=\"Project\"><a href=\"https://github.com/juanlop159/NEX\">Repository</a><a href=\"https://github.com/juanlop159/NEX/blob/main/ROADMAP.md\">Technical roadmap</a><a href=\"https://github.com/juanlop159/NEX/releases\">Releases</a></nav></header>");
+ push(page,"<main><section class=\"hero\"><div class=\"mono\">ENGINEERING REGISTER / R-02 / ");push(page,as_of);push(page,"</div><h1>");
+ push(page,display(font,"Development atlas.",40,0.2));
+ push(page,"</h1><p>Eight systems, one language. Track the actual capability gates from the current hosted implementation toward an independent native compiler and integrated scientific and creative computation.</p><p class=\"mono\"><b>");
+ push(page,text(i64(n)));push(page,"</b> gates &nbsp;/&nbsp; <b>");push(page,text(i64(links)));
+ push(page,"</b> direct links &nbsp;/&nbsp; longest chain <b>");push(page,text(i64(longest)));
+ push(page,"</b> &nbsp;/&nbsp; Published: ");push(page,esc(release));push(page," &nbsp;/&nbsp; Candidate: ");push(page,esc(next));
+ push(page," &nbsp;/&nbsp; <a href=\"https://github.com/juanlop159/NEX/commit/");push(page,commit);push(page,"\">Baseline ");
+ push(page,slice(commit,0,12));push(page,"</a></p></section><div class=\"metrics\">");
+ i=0;
+ while i<5 {
+  push(page,"<div class=\"metric\" style=\"color:");push(page,status_color(kinds[i]));push(page,"\">");
+  push(page,display(font,two(counts[i]),38,0.22));push(page,"<span>");push(page,status_label(kinds[i],0));
+  push(page," / ");push(page,status_label(kinds[i],1));push(page,"</span></div>");i=i+1;
+ }
+ push(page,"</div><p class=\"note\">");push(page,text(i64(n)));
+ push(page," tracked gates, not a completion estimate. Verified means the stated bounded scope was checked and integrated, not production stability. Status is a versioned snapshot, not live CI. Independent human review remains separate.</p>");
+ push(page,"<section class=\"cartography\" aria-labelledby=\"matrix-heading\"><div class=\"plate-header\"><div><div class=\"mono\">PLATE R-02 / DEPENDENCY STRUCTURE MATRIX</div><h2 id=\"matrix-heading\">");
+ push(page,display(font,"A map of the work.",26,0.2));
+ push(page,"</h2><p>Read a row to discover its direct prerequisites; read a column to see which milestones depend on it. Select a milestone to trace its complete dependency chain.</p></div><div class=\"plate-tools\"><button id=\"clear-focus\" type=\"button\">Clear trace</button><button id=\"matrix-scale\" type=\"button\" aria-pressed=\"false\">Expand plate</button></div></div><div class=\"matrix-scroll\">");
+ push(page,plate);
+ push(page,"</div><aside id=\"trace-panel\" class=\"trace-panel\" aria-live=\"polite\"><div class=\"mono\">TRACE / SELECT ANY MILESTONE</div><p>The register contains ");
+ push(page,text(i64(links)));
+ push(page," direct dependency relationships. A trace highlights upstream prerequisites and downstream dependents, including indirect links.</p></aside></section>");
+ push(page,"<div class=\"controls\" aria-label=\"Filter milestones\"><button type=\"button\" data-filter=\"all\" aria-pressed=\"true\">All</button>");
+ i=0;
+ while i<5 {
+  push(page,"<button type=\"button\" data-filter=\"");push(page,kinds[i]);push(page,"\" aria-pressed=\"false\">");
+  push(page,status_label(kinds[i],0));push(page,"</button>");i=i+1;
+ }
+ push(page,"<input type=\"search\" id=\"query\" aria-label=\"Search milestones\" placeholder=\"Search milestones / Buscar\"></div><div class=\"mono\" id=\"result\" aria-live=\"polite\"></div><noscript><p>All milestones remain readable without JavaScript; search and filters require it.</p></noscript><div class=\"reveal\">");
+
+ # --- Sections: one per system, one <details> per gate. ---
+ g=0;
+ while g<len(gids) {
+  let a=starts[g];let b=starts[g+1];let nv=0;i=a;
+  while i<b {if states[i]=="verified" {nv=nv+1;}i=i+1;}
+  push(page,"<section class=\"group\" id=\"area-");push(page,gids[g]);push(page,"\"><div class=\"grouphead\"><div class=\"mono\">SYSTEM ");
+  push(page,gids[g]);push(page," / ");push(page,text(i64(nv)));push(page," OF ");push(page,text(i64(b-a)));
+  push(page," VERIFIED</div><h2>");push(page,display(font,gen[g],20,0.2));push(page,"</h2><p>");push(page,esc(ges[g]));
+  push(page,"</p></div><div class=\"entries\">");
+  i=a;
+  while i<b {
+   let evurl=j4("https://github.com/juanlop159/NEX/blob/",commit,"/",evid[i]);
+   if len(evid[i])>5 && slice(evid[i],0,5)=="pull/" {evurl=concat("https://github.com/juanlop159/NEX/",evid[i]);}
+   if len(evid[i])>9 && slice(evid[i],0,9)=="releases/" {evurl=concat("https://github.com/juanlop159/NEX/",evid[i]);}
+   let verb="Inspect plan or candidate";if states[i]=="verified" {verb="Inspect evidence";}
+   push(page,"<details id=\"");push(page,ids[i]);push(page,"\" data-status=\"");push(page,states[i]);push(page,"\" class=\"");
+   push(page,states[i]);push(page,"\" style=\"--tone:");push(page,status_color(states[i]));
+   push(page,"\"><summary><span class=\"dot\" aria-hidden=\"true\"></span><h3><span class=\"index\">");push(page,codes[i]);
+   push(page,"</span> ");push(page,esc(en[i]));push(page,"<br><small>");push(page,esc(es[i]));
+   push(page,"</small></h3><span class=\"state\">");push(page,status_label(states[i],0));
+   push(page,"</span></summary><div class=\"body\"><div class=\"mono\">Scope / acceptance gate</div><p>");push(page,esc(crit[i]));
+   push(page,"</p><div class=\"mono\">Prerequisites</div><div class=\"deps\">");
+   if len(reqs[i])==0 {push(page,"<small>None in this register</small>");}
+   let q=0;
+   while q<len(reqs[i]) {
+    let r=reqs[i][q];push(page,"<a href=\"#");push(page,ids[r]);push(page,"\">");push(page,esc(en[r]));push(page,"</a>");q=q+1;
+   }
+   push(page,"</div><a class=\"evidence\" href=\"");push(page,evurl);push(page,"\">");push(page,verb);push(page," ↗</a></div></details>");
+   i=i+1;
+  }
+  push(page,"</div></section>");g=g+1;
+ }
+ push(page,"</div></main><footer><div class=\"mono\">NEX / OPEN LANGUAGE RESEARCH</div><p>Source-controlled milestone evidence. No telemetry, external fonts or dependencies; the plate and display type are drawn from the NEX stroke font. Counts are derived from the register, never assigned as progress percentages. This page is generated by <a href=\"https://github.com/juanlop159/NEX/blob/main/art/sketch/atlas_web.nex\">a NEX program</a>.</p><a href=\"https://github.com/juanlop159/NEX/blob/main/roadmap.json\">Read the data manifest</a></footer>");
+
+ # --- Graph data for the trace script. ---
+ let graph=list();i=0;
+ while i<n {
+  let q=list();
+  push(q,"{\"id\":");push(q,jq(ids[i]));push(q,",\"code\":");push(q,jq(codes[i]));push(q,",\"name\":");push(q,jq(en[i]));
+  push(q,",\"status\":");push(q,jq(states[i]));push(q,",\"requires\":");push(q,ordered_ids(raw[i]));
+  push(q,",\"up\":");push(q,id_list(ids,reach,i*n,n,1));push(q,",\"down\":");push(q,id_list(ids,reach,i,n,n));
+  push(q,",\"depth\":");push(q,text(i64(memo[i])));push(q,",\"out\":");push(q,text(i64(fan[i])));push(q,"}");
+  push(graph,joined(q));i=i+1;
+ }
+ push(page,"<script id=\"graph-data\" type=\"application/json\">[");push(page,join_commas(graph));
+ push(page,"]</script><script src=\"atlas.js\"></script></body></html>\n");
+ write_text("docs/index.html",joined(page));
+ print("wrote docs/index.html");
+}

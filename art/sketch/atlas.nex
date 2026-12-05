@@ -1,0 +1,219 @@
+# DEVELOPMENT ATLAS — the roadmap register as a graphite sheet, drawn by NEX.
+#
+# Reads roadmap.json from the working directory (run from the repository
+# root) with lib/json.nex, measures the dependency graph
+# and draws it with the pencil of pencil.nex. Every count on the sheet is
+# computed from the register. Output: atlas.png (1600 x 1300).
+#
+# How to read the matrix: each row is a gate. A mark in its row sits under the
+# gate it requires; the diagonal shows the gate's own state. The heavy line is
+# the longest chain of prerequisites.
+use "pencil.nex";
+use "../../lib/json.nex";
+
+# Lettering is capitals; the stroke font has no ampersand.
+fn upper(str) {
+ let alpha="ABCDEFGHIJKLMNOPQRSTUVWXYZ";let out="";let i=0;
+ while i<len(str) {
+  let c=str[i];
+  if c>=97 && c<=122 {out=concat(out,slice(alpha,c-97,c-96));}
+  else {if c==38 {out=concat(out,"AND");} else {out=concat(out,slice(str,i,i+1));}}
+  i=i+1;
+ }
+ return out;
+}
+fn two(n) {if n<10 {return concat("0",text(i64(n)));}return text(i64(n));}
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn index_of(ids,id) {
+ let i=0;
+ while i<len(ids) {if ids[i]==id {return i;}i=i+1;}
+ error(concat("roadmap.json: unknown prerequisite ",id));return 0;
+}
+fn depth_of(reqs,memo,i) {
+ if memo[i]>=0 {return memo[i];}
+ let d=0;let k=0;
+ while k<len(reqs[i]) {let v=depth_of(reqs,memo,reqs[i][k])+1;if v>d {d=v;}k=k+1;}
+ memo[i]=d;return d;
+}
+
+# ---------------------------------------------------------------- marks
+# State of a gate, by shape: verified is a solid dot, planned an open circle,
+# blocked a cross, validation a solid diamond, development an open diamond.
+fn state_mark(s,status,x,y,r,seed) {
+ if status=="verified" {
+  pc_ellipse(s,x,y,r,r,0.9,0.95,seed);pc_ellipse(s,x,y,r*0.62,r*0.62,0.9,0.95,seed+1);pc_ellipse(s,x,y,r*0.26,r*0.26,0.9,0.95,seed+2);
+  return 0;
+ }
+ if status=="planned" {pc_ellipse(s,x,y,r,r,0.7,0.8,seed);return 0;}
+ if status=="blocked" {
+  pc_line(s,x-r,y-r,x+r,y+r,1.0,0.95,seed);pc_line(s,x+r,y-r,x-r,y+r,1.0,0.95,seed+1);return 0;
+ }
+ let q=r+1;
+ pc_line(s,x,y-q,x+q,y,0.8,0.9,seed);pc_line(s,x+q,y,x,y+q,0.8,0.9,seed+1);
+ pc_line(s,x,y+q,x-q,y,0.8,0.9,seed+2);pc_line(s,x-q,y,x,y-q,0.8,0.9,seed+3);
+ if status=="validation" {pc_line(s,x-q*0.5,y,x+q*0.5,y,1.2,0.95,seed+4);pc_line(s,x,y-q*0.5,x,y+q*0.5,1.2,0.95,seed+5);}
+ return 0;
+}
+# A direct prerequisite: a short firm tick.
+fn link_mark(s,x,y,seed) {
+ pc_line(s,x-3.4,y+3.4,x+3.4,y-3.4,1.15,0.95,seed);return 0;
+}
+fn label(s,font,str,x,y,cap,hw,pr,seed) {return pc_text(s,font,str,x,y,cap,hw,pr,0.14,seed);}
+fn label_right(s,font,str,x,y,cap,hw,pr,seed) {
+ return pc_text(s,font,str,x-pc_text_width(font,str,cap,0.14),y,cap,hw,pr,0.14,seed);
+}
+
+fn develop(s,w,h) {
+ let d=s[0];let t=s[1];let img=array(w*h*3);
+ let gw=17;let gh=13;let blot=array(gw*gh);let q=0;
+ while q<gw*gh {blot[q]=pc_hash(q*37+11);q=q+1;}
+ let y=0;
+ while y<h {
+  let x=0;
+  while x<w {
+   let p=y*w+x;
+   let fx=x/w*(gw-1);let fy=y/h*(gh-1);let ix=floor(fx);let iy=floor(fy);let ax=fx-ix;let ay=fy-iy;
+   let ix1=min(gw-1,ix+1);let iy1=min(gh-1,iy+1);
+   let low=blot[iy*gw+ix]*(1-ax)*(1-ay)+blot[iy*gw+ix1]*ax*(1-ay)+blot[iy1*gw+ix]*(1-ax)*ay+blot[iy1*gw+ix1]*ax*ay;
+   let rx=(x/w-0.5)*2;let ry=(y/h-0.5)*2;let vig=1-0.13*(rx*rx*0.8+ry*ry);
+   let paper=vig*(0.975+0.05*low)*(0.985+0.03*t[p]);
+   let a=d[p];if a>1 {a=1;}
+   let o=p*3;
+   img[o]=(233*(1-a)+48*a)*paper;img[o+1]=(228*(1-a)+47*a)*paper;img[o+2]=(213*(1-a)+46*a)*paper;
+   let c=0;
+   while c<3 {
+    let hs=(x*7919+y*104729+c*1299709+12345)%65521;hs=(hs*hs+hs*31+7)%65521;
+    let v=img[o+c]+(hs%256)/255-0.5;
+    if v<0 {v=0;}if v>255 {v=255;}img[o+c]=floor(v);c=c+1;
+   }
+   x=x+1;
+  }
+  y=y+1;
+ }
+ return img;
+}
+
+fn main() {
+ let doc=json_parse(read("roadmap.json"));
+ let groups=json_get(doc,"groups");
+
+ # --- Flatten the register. ---
+ let ids=list();let names=list();let states=list();let raw=list();let codes=list();let starts=list();let gids=list();
+ let g=0;
+ while g<len(groups) {
+  let items=json_get(groups[g],"items");push(starts,len(ids));push(gids,json_get(groups[g],"id"));
+  let j=0;
+  while j<len(items) {
+   push(ids,json_get(items[j],"id"));push(names,upper(json_get(items[j],"en")));push(states,json_get(items[j],"status"));
+   push(raw,json_get(items[j],"requires"));push(codes,cat3(json_get(groups[g],"id"),".",two(j+1)));
+   j=j+1;
+  }
+  g=g+1;
+ }
+ push(starts,len(ids));
+ let n=len(ids);let reqs=list();let links=0;let i=0;
+ while i<n {
+  let r=list();let k=0;
+  while k<len(raw[i]) {push(r,index_of(ids,raw[i][k]));k=k+1;}
+  push(reqs,r);links=links+len(r);i=i+1;
+ }
+ let memo=array(n);i=0;while i<n {memo[i]=-1;i=i+1;}
+ let longest=0;let deepest=0;i=0;
+ while i<n {let d=depth_of(reqs,memo,i);if d>longest {longest=d;deepest=i;}i=i+1;}
+ # One longest chain, walked back through prerequisites one level shallower.
+ let chain=list();let cur=deepest;let walking=1;
+ while walking {
+  push(chain,cur);walking=0;let k=0;
+  while k<len(reqs[cur]) && !walking {
+   if memo[reqs[cur][k]]==memo[cur]-1 {cur=reqs[cur][k];walking=1;}
+   k=k+1;
+  }
+ }
+ let kinds=list();push(kinds,"verified");push(kinds,"validation");push(kinds,"development");push(kinds,"planned");push(kinds,"blocked");
+ let counts=array(5);i=0;
+ while i<n {let k=0;while k<5 {if states[i]==kinds[k] {counts[k]=counts[k]+1;}k=k+1;}i=i+1;}
+ print(cat3(text(i64(n))," gates, ",cat3(text(i64(links))," links, longest chain ",text(i64(longest)))));
+
+ # --- Draw. ---
+ let w=1600;let h=1300;let s=pc_new(w,h);let font=font_new();
+ let x0=560;let y0=318;let c=19;let xr=x0+n*c;let yb=y0+n*c;
+ pc_box(s,34,30,1566,h-32,1.1,0.95,10);pc_box(s,42,38,1558,h-40,0.6,0.7,20);
+ label(s,font,"DEVELOPMENT ATLAS",84,124,50,1.7,0.97,100);
+ label(s,font,cat3(text(i64(n))," GATES AND ",cat3(text(i64(links))," DIRECT PREREQUISITES. LONGEST CHAIN: ",cat3(text(i64(longest))," LINKS.",""))),88,170,14,0.9,0.9,110);
+ label_right(s,font,cat3(json_get(doc,"asOf"),"   ",slice(json_get(doc,"sourceCommit"),0,10)),1516,92,10.5,0.7,0.8,120);
+
+ # Counts by state.
+ let k=0;
+ while k<5 {
+  let bx=96+k*190;
+  state_mark(s,kinds[k],bx,232,6,200+k*10);
+  let e=label(s,font,two(counts[k]),bx+18,243,24,1.2,0.95,260+k);
+  label(s,font,upper(kinds[k]),e+12,241,11,0.75,0.85,280+k);
+  k=k+1;
+ }
+
+ # Guides only where marks can be: below the diagonal. A gate needs only
+ # gates listed before it, so the triangle above stays blank paper.
+ i=0;
+ while i<n {
+  pc_line(s,x0,y0+(i+1)*c,x0+(i+1)*c,y0+(i+1)*c,0.45,0.32,1000+i);
+  pc_line(s,x0+i*c,y0+i*c,x0+i*c,yb,0.45,0.32,1100+i);
+  i=i+1;
+ }
+ # Groups: firmer rules and the group number in the margin and above.
+ g=0;
+ while g<len(gids) {
+  let a=starts[g];let b=starts[g+1];
+  pc_line(s,56,y0+a*c,x0+a*c,y0+a*c,0.85,0.8,1300+g);pc_line(s,x0+a*c,y0-22,x0+a*c,y0,0.85,0.8,1320+g);
+  if a>0 {pc_line(s,x0+a*c,y0+a*c,x0+a*c,yb,0.85,0.8,1330+g);}
+  label(s,font,gids[g],58,y0+a*c+17,12,0.9,0.95,1340+g);
+  pc_line(s,x0+a*c+3,y0-12,x0+b*c-3,y0-12,0.9,0.85,1360+g);
+  label(s,font,gids[g],x0+(a+b)*c/2-9,y0-20,11,0.8,0.9,1380+g);
+  g=g+1;
+ }
+ pc_line(s,56,yb,xr,yb,0.85,0.8,1398);pc_line(s,xr,y0-22,xr,y0,0.85,0.8,1399);pc_line(s,x0,y0,xr,y0,0.85,0.8,1397);pc_line(s,x0,y0,x0,yb,0.85,0.8,1396);
+
+ # Rows: code, state, name, number of prerequisites.
+ label(s,font,"GATE",150,y0-10,10,0.7,0.8,1400);label_right(s,font,"NEEDS",540,y0-10,10,0.7,0.8,1401);
+ i=0;
+ while i<n {
+  let y=y0+(i+0.5)*c;
+  label(s,font,codes[i],96,y+4.5,9.5,0.65,0.78,2000+i);
+  state_mark(s,states[i],150,y,4,2100+i*7);
+  label(s,font,names[i],166,y+5,10.5,0.75,0.92,2500+i);
+  label_right(s,font,two(len(reqs[i])),540,y+4.5,9.5,0.65,0.78,2600+i);
+  state_mark(s,states[i],x0+(i+0.5)*c,y,5.2,3000+i*7);
+  let q=0;
+  while q<len(reqs[i]) {link_mark(s,x0+(reqs[i][q]+0.5)*c,y,3500+i*11+q);q=q+1;}
+  i=i+1;
+ }
+
+ # The longest chain: a firm staircase from the deepest gate back to the first.
+ k=0;
+ while k+1<len(chain) {
+  let a=chain[k];let b=chain[k+1];
+  let ax=x0+(a+0.5)*c;let ay=y0+(a+0.5)*c;let bxp=x0+(b+0.5)*c;let byp=y0+(b+0.5)*c;
+  pc_line(s,ax-7,ay,bxp+4,ay,1.5,1.0,4000+k*2);pc_line(s,bxp,ay-4,bxp,byp+7,1.5,1.0,4001+k*2);
+  k=k+1;
+ }
+ # ...and listed where the matrix is empty, above the diagonal.
+ let lx=x0+24.5*c;let ly=y0+2.6*c;
+ label(s,font,cat3("THE LONGEST CHAIN: ",text(i64(longest))," LINKS"),lx,ly,12,0.9,0.95,4200);
+ pc_line(s,lx,ly+7,lx+250,ly+7,0.9,0.85,4201);
+ k=0;
+ while k<len(chain) {
+  let it=chain[len(chain)-1-k];
+  label(s,font,codes[it],lx,ly+30+k*17,9.5,0.65,0.78,4300+k);
+  label(s,font,names[it],lx+52,ly+30+k*17,10.5,0.75,0.92,4400+k);
+  k=k+1;
+ }
+
+ # How to read it.
+ let fy=yb+34;
+ label(s,font,"READ A ROW: A TICK STANDS UNDER EACH GATE THAT ROW NEEDS. THE DIAGONAL IS THE GATE ITSELF.",84,fy,11,0.75,0.88,5000);
+ label(s,font,"THE HEAVY LINE IS THE LONGEST CHAIN OF PREREQUISITES. COUNTS ARE GATES, NOT A PERCENTAGE OF COMPLETION.",84,fy+20,11,0.75,0.88,5001);
+ label(s,font,"DRAWN BY A NEX PROGRAM FROM ROADMAP.JSON. NO IMAGE FILES, NO FONT FILES.",84,fy+40,11,0.75,0.88,5002);
+
+ png("atlas.png",w,h,develop(s,w,h));
+ print("wrote atlas.png");
+}

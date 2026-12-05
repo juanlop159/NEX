@@ -1,0 +1,280 @@
+# PLATE 004 — THE SEED COMPILES ITSELF.
+# A notebook sheet drawn in graphite by a NEX program. Three figures, one idea:
+#   Fig. 1  three generations of the seed compiler, every byte of each file
+#           drawn as a pencil tick; the middle is their difference.
+#   Fig. 2  the loop that closes: each artefact rebuilds the next.
+#   Fig. 3  the collector regulating itself, from a real run of bootstrap/heap.nex.
+# Everything printed is measured at render time from the files in the working
+# directory (see render.sh); the program draws no image assets and no fonts.
+# Usage: nex run sketch.nex [draft]    (draft = 1 skips the SHA-256 passes)
+use "pencil.nex";
+use "../../bootstrap/rt_vm.nex";
+use "../../bootstrap/heap.nex";
+
+fn commas(n) {
+ let s=text(i64(n));let out="";let k=len(s);
+ while k>3 {out=concat(concat(",",slice(s,k-3,k)),out);k=k-3;}
+ return concat(slice(s,0,k),out);
+}
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn line_of(s,k) {
+ let n=len(s);let i=0;let start=0;let row=0;
+ while i<=n {
+  let ch=10;if i<n {ch=s[i];}
+  if ch==10 {if row==k {return slice(s,start,i);}row=row+1;start=i+1;}
+  i=i+1;
+ }
+ return "";
+}
+fn count_lines(s) {let n=len(s);let i=0;let c=0;while i<n {if s[i]==10 {c=c+1;}i=i+1;}return c;}
+fn count_fns(s) {
+ let n=len(s);let i=0;let c=0;
+ while i+3<n {if s[i]==102 && s[i+1]==110 && s[i+2]==32 && (i==0 || s[i-1]==10) {c=c+1;}i=i+1;}
+ return c;
+}
+fn count_diff(a,b) {
+ let n=max(len(a),len(b));let i=0;let d=0;
+ while i<n {
+  let x=-1;let y=-1;if i<len(a) {x=a[i];}if i<len(b) {y=b[i];}
+  if x!=y {d=d+1;}
+  i=i+1;
+ }
+ return d;
+}
+# Longest run of zero bytes: the page padding of the Mach-O image.
+fn zero_run(s) {
+ let n=len(s);let i=0;let best=0;let at=0;
+ while i<n {
+  if s[i]==0 {let j=i;while j<n && s[j]==0 {j=j+1;}if j-i>best {best=j-i;at=i;}i=j;} else {i=i+1;}
+ }
+ let r=list();push(r,at);push(r,at+best);return r;
+}
+
+# ---------------------------------------------------------------- heap run
+# Allocate, and note every collection: [seen, limit, (per-mille, mode)...].
+fn sim_alloc(m,h,rec,refs,raw) {
+ let o=heap_alloc(m,h,refs,raw);
+ if heap_stat(m,h,10)!=rec[0] {
+  rec[0]=heap_stat(m,h,10);
+  push(rec,floor(heap_stat(m,h,13)*1000/rec[1]));push(rec,heap_mode(m,h));rec[1]=heap_stat(m,h,6);
+ }
+ return o;
+}
+fn sim_churn(m,h,rec,count) {
+ let target=rec[0]+count;
+ while rec[0]<target {sim_alloc(m,h,rec,0,6);}
+ return 0;
+}
+# Quiet, then a large live set (the regulator protects), then release (it
+# recovers). Deterministic: allocation volume is the only clock.
+fn sim_heap() {
+ let m=mem_new();let h=heap_init(m,12000000,100000,8,1);
+ let rec=list();push(rec,0);push(rec,heap_stat(m,h,6));
+ sim_churn(m,h,rec,5);
+ let arr=heap_push_root(m,h,sim_alloc(m,h,rec,400,0));
+ let i=0;
+ while i<400 {
+  let cell=sim_alloc(m,h,rec,0,8);
+  heap_set_ref(m,h,heap_root(m,h,arr),i,cell);i=i+1;
+ }
+ sim_churn(m,h,rec,4);
+ heap_set_root(m,h,arr,0);
+ sim_churn(m,h,rec,10);
+ return rec;
+}
+
+# ---------------------------------------------------------------- figures
+fn label(s,font,str,x,y,cap,hw,pr,seed) {return pc_text(s,font,str,x,y,cap,hw,pr,0.14,seed);}
+fn centered(s,font,str,cx,y,cap,hw,pr,seed) {
+ return pc_text(s,font,str,cx-pc_text_width(font,str,cap,0.14)/2,y,cap,hw,pr,0.14,seed);
+}
+
+# Fig. 1: three rings, each file byte by byte.
+fn draw_rings(s,font,gens,cx,cy,pad) {
+ let tau=6.283185307179586;let cols=720;let rows=12;let cells=cols*rows;
+ let th0=-tau/4-tau*((pad[0]+pad[1])/2)/len(gens[0]);
+ let b=0;
+ while b<3 {
+  let src=gens[b];let n=len(src);let inner=112+72*b;let band=58;let c=0;
+  while c<cells {
+   let from=floor(c*n/cells);let to=floor((c+1)*n/cells);let sum=0;let k=from;
+   while k<to {sum=sum+src[k];k=k+1;}
+   if to>from && sum>0 {
+    let tone=sum/((to-from)*255);tone=exp(0.55*log(tone));
+    let col=floor(c/rows);let row=c%rows;
+    let th=th0+tau*(col+0.5+(pc_hash(c*3+b)-0.5)*0.5)/cols;
+    let r=inner+(row+0.5)*band/rows;let h2=1.9+1.2*pc_hash(c*5+b);
+    let ct=cos(th);let st=sin(th);
+    pc_line(s,cx+(r-h2)*ct,cy+(r-h2)*st,cx+(r+h2)*ct,cy+(r+h2)*st,0.42,0.28+0.72*tone,c+b*100003);
+   }
+   c=c+1;
+  }
+  pc_ellipse(s,cx,cy,inner-3,inner-3,0.7,0.7,900+b);
+  pc_ellipse(s,cx,cy,inner+band+3,inner+band+3,0.7,0.7,950+b);
+  b=b+1;
+ }
+ return 0;
+}
+
+fn node(s,font,x0,y0,x1,y1,name,size,seed) {
+ pc_hatch(s,x1-12,y0+8,x1+8,y1+8,4.2,0.5,0.55,seed);
+ pc_hatch(s,x0+8,y1-12,x1+8,y1+8,4.2,0.5,0.55,seed+40);
+ pc_box(s,x0,y0,x1,y1,0.95,0.95,seed+80);
+ centered(s,font,name,(x0+x1)/2,y0+34,15,0.85,0.92,seed+120);
+ centered(s,font,size,(x0+x1)/2,y0+62,12,0.7,0.78,seed+160);
+ return 0;
+}
+# Fig. 2: the loop.
+fn draw_loop(s,font,sz_a,sz_b,sz_c,closes) {
+ node(s,font,860,412,1090,497,"SEED COMPILER",sz_a,1000);
+ node(s,font,1270,268,1480,353,"NEX VM",sz_b,2000);
+ node(s,font,1270,500,1500,585,"COMPILER BYTECODE",sz_c,3000);
+ pc_arrow(s,1070,410,1150,300,1262,304,1.1,0.95,4000);
+ label(s,font,"COMPILES",1030,345,11,0.7,0.8,4100);
+ pc_arrow(s,1388,358,1462,430,1388,494,1.1,0.95,5000);
+ label(s,font,"REGENERATES",1282,432,11,0.7,0.8,5100);
+ pc_arrow(s,1262,552,1170,604,1080,505,1.1,0.95,6000);
+ label(s,font,"REBUILDS",1118,594,11,0.7,0.8,6100);
+ let rows=closes;let ln=0;
+ while ln<len(rows) {centered(s,font,rows[ln],1178,448+ln*17,10,0.7,0.8,7000+ln);ln=ln+1;}
+ return 0;
+}
+
+# Fig. 3: the collector regulating itself.
+fn draw_chart(s,font,rec) {
+ let x0=900;let x1=1520;let y0=736;let y1=878;let n=floor((len(rec)-2)/2);
+ let top=1000;let i=0;
+ while i<n {if rec[2+i*2]>top {top=rec[2+i*2];}i=i+1;}
+ top=floor((top+499)/500)*500;
+ label(s,font,"OCCUPANCY OF THE HEAP, PER MILLE OF ITS LIMIT",880,694,11,0.75,0.85,8000);
+ pc_line(s,x0,y0-6,x0,y1,1.0,0.95,8100);pc_line(s,x0,y1,x1+6,y1,1.0,0.95,8200);
+ let tick=0;
+ while tick*250<=top {
+  let v=tick*250;let yy=y1-(y1-y0)*v/top;
+  pc_line(s,x0-5,yy,x0,yy,0.8,0.9,8300+tick);
+  pc_text(s,font,text(i64(v)),x0-12-pc_text_width(font,text(i64(v)),9,0.14),yy+4.5,9,0.6,0.75,0.14,8400+tick);
+  tick=tick+1;
+ }
+ let ylo=y1-(y1-y0)*250/top;let yhi=y1-(y1-y0)*600/top;
+ pc_dash(s,x0,ylo,x1,ylo,9,6,0.6,0.7,8500);pc_dash(s,x0,yhi,x1,yhi,9,6,0.6,0.7,8600);
+ label(s,font,"600: ABOVE, PROTECT AND GROW",x1-206,yhi-6,9,0.6,0.75,8700);
+ label(s,font,"250: BELOW, GIVE MEMORY BACK",x1-206,ylo+14,9,0.6,0.75,8800);
+ # Shade the collections where the regulator was protecting.
+ i=0;let run=-1;
+ while i<=n {
+  let on=0;if i<n {if rec[2+i*2+1]>0 {on=1;}}
+  if on==1 && run<0 {run=i;}
+  if on==0 && run>=0 {
+   let ax=x0+(x1-x0)*run/(n-1)-6;let bx=x0+(x1-x0)*(i-1)/(n-1)+6;
+   pc_hatch(s,ax,y0-4,bx,y1-2,5,0.45,0.5,8900+run);
+   centered(s,font,"PROTECTING",(ax+bx)/2,y0-14,9.5,0.65,0.85,8950);
+   run=-1;
+  }
+  i=i+1;
+ }
+ let pts=list();i=0;
+ while i<n {
+  push(pts,x0+(x1-x0)*i/(n-1));push(pts,y1-(y1-y0)*rec[2+i*2]/top);i=i+1;
+ }
+ pc_path(s,pts,1.2,1.0,9100);
+ i=0;
+ while i<n {pc_ellipse(s,pts[i*2],pts[i*2+1],3.2,3.2,0.8,0.9,9200+i);i=i+1;}
+ label(s,font,"COLLECTIONS, IN ORDER",x0+(x1-x0)/2-100,y1+24,10,0.7,0.8,9900);
+ return n;
+}
+
+# ---------------------------------------------------------------- paper
+fn develop(s,w,h) {
+ let d=s[0];let t=s[1];let img=array(w*h*3);
+ let gw=17;let gh=11;let blot=array(gw*gh);let q=0;
+ while q<gw*gh {blot[q]=pc_hash(q*37+5);q=q+1;}
+ let y=0;
+ while y<h {
+  let x=0;
+  while x<w {
+   let p=y*w+x;
+   let fx=x/w*(gw-1);let fy=y/h*(gh-1);let ix=floor(fx);let iy=floor(fy);let ax=fx-ix;let ay=fy-iy;
+   let ix1=min(gw-1,ix+1);let iy1=min(gh-1,iy+1);
+   let low=blot[iy*gw+ix]*(1-ax)*(1-ay)+blot[iy*gw+ix1]*ax*(1-ay)+blot[iy1*gw+ix]*(1-ax)*ay+blot[iy1*gw+ix1]*ax*ay;
+   let rx=(x/w-0.5)*2;let ry=(y/h-0.5)*2;let vig=1-0.13*(rx*rx*0.8+ry*ry);
+   let fold=0;let dxf=x-800;if dxf<0 {dxf=-dxf;}if dxf<5 {fold=0.045*(1-dxf/5);}
+   let paper=vig*(0.975+0.05*low)*(0.985+0.03*t[p])*(1-fold);
+   let a=d[p];if a>1 {a=1;}
+   let o=p*3;
+   img[o]=(233*(1-a)+48*a)*paper;img[o+1]=(228*(1-a)+47*a)*paper;img[o+2]=(213*(1-a)+46*a)*paper;
+   let c=0;
+   while c<3 {
+    let hs=(x*7919+y*104729+c*1299709+12345)%65521;hs=(hs*hs+hs*31+7)%65521;
+    let v=img[o+c]+(hs%256)/255-0.5;
+    if v<0 {v=0;}if v>255 {v=255;}img[o+c]=floor(v);c=c+1;
+   }
+   x=x+1;
+  }
+  y=y+1;
+ }
+ return img;
+}
+
+fn main() {
+ let draft=arg(0);let w=1600;let h=1000;let t0=seconds();
+ let g1=read("nexc1");let g2=read("nexc2");let g3=read("nexc3");
+ let vm=read("nexvm-b");let vmd=read("nexvm-d");let cb=read("core-b.json");
+ let args=read("nexc0.args");let entry=line_of(args,3);
+ let core=read(resolve(entry,"../cmd/nex/core.json"));
+ let seed=read(resolve(entry,"nexc0.nex"));
+
+ # --- Measure. ---
+ let ndiff=count_diff(g1,g2)+count_diff(g2,g3);
+ let vm_same=vm==vmd;let core_same=cb==core;let seed_same=read("nexc-a")==read("nexc-c");
+ let closes=list();push(closes,"EVERY OUTPUT");push(closes,"EQUALS THE FILE");push(closes,"THAT STARTED IT");
+ if !(vm_same && core_same && seed_same) {closes=list();push(closes,"THE LOOP DOES");push(closes,"NOT CLOSE: AN");push(closes,"OUTPUT DIFFERS");}
+ let hash="NOT COMPUTED (DRAFT)";
+ if draft==0 {
+  hash=cat3(slice(sha256(g1),0,16),"...",slice(sha256(g3),48,64));
+  if ndiff!=0 {hash="GENERATIONS DIFFER";}
+ }
+ let pad=zero_run(g1);
+ print(cat3("bytes ",text(i64(len(g1))),cat3("  differing ",text(i64(ndiff)),"")));
+ print(cat3("loop closes ",text(vm_same && core_same && seed_same),""));
+ print(hash);
+ let rec=sim_heap();
+ print(cat3("collections ",text(i64((len(rec)-2)/2)),""));
+
+ # --- Draw. ---
+ let s=pc_new(w,h);let font=font_new();
+ pc_box(s,34,30,1566,968,1.1,0.95,10);pc_box(s,42,38,1558,960,0.6,0.7,20);
+
+ label(s,font,"THE SEED COMPILES ITSELF.",84,128,52,1.7,0.97,100);
+ label(s,font,"A COMPILER WRITTEN IN NEX REBUILDS ITSELF, BYTE FOR BYTE.",88,176,15,0.9,0.9,110);
+
+ label(s,font,"FIG. 1",84,262,15,1.0,0.95,120);
+ label(s,font,"THREE GENERATIONS, EACH BYTE A PENCIL TICK",160,262,12,0.8,0.85,130);
+ let gens=list();push(gens,g1);push(gens,g2);push(gens,g3);
+ draw_rings(s,font,gens,420,590,pad);
+ pc_ellipse(s,420,590,92,92,1.0,0.9,800);
+ centered(s,font,"DIFFERENCE",420,586,14,0.85,0.9,810);
+ centered(s,font,cat3("= ",text(i64(ndiff))," BYTES"),420,610,14,0.85,0.9,820);
+ let b=0;
+ while b<3 {
+  centered(s,font,text(i64(b+1)),420,586-(112+72*b+29)+5,13,0.9,0.95,830+b);
+  b=b+1;
+ }
+ label(s,font,"1 SEED BUILT BY THE HOSTED VM   2 BUILT BY 1   3 BUILT BY 2",84,934,10.5,0.7,0.82,840);
+ label(s,font,"DARKER = HIGHER BYTE VALUE. THE GAP IS PAGE PADDING (ZEROS).",84,952,10.5,0.7,0.82,850);
+
+ label(s,font,"FIG. 2",840,240,15,1.0,0.95,860);
+ label(s,font,"THE LOOP",920,240,12,0.8,0.85,870);
+ draw_loop(s,font,cat3(commas(len(g1))," BYTES","") ,cat3(commas(len(vm))," BYTES",""),cat3(commas(len(core))," BYTES",""),closes);
+
+ label(s,font,"FIG. 3",840,672,15,1.0,0.95,880);
+ label(s,font,"THE COLLECTOR REGULATES ITSELF",920,672,12,0.8,0.85,890);
+ draw_chart(s,font,rec);
+
+ label(s,font,cat3(commas(count_lines(seed))," LINES, ",cat3(commas(count_fns(seed))," FUNCTIONS OF NEX-0 IN THE SEED","")),840,934,10.5,0.7,0.82,950);
+ label(s,font,cat3("SHA-256 ",hash,"   DRAWN BY A NEX PROGRAM, NO IMAGE OR FONT FILES"),840,952,10.5,0.7,0.82,960);
+ print(cat3("drawn ",text(seconds()-t0),""));
+
+ let img=develop(s,w,h);
+ png("sketch.png",w,h,img);
+ print(cat3("done ",text(seconds()-t0),""));
+}
