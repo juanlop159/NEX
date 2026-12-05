@@ -96,8 +96,8 @@ fn native_code(f,fs) {
  let analysis=flow_analyze(f,fs);let states=analysis[0];let seen=analysis[1];let c=f[3];let slots=f[2];let code=list();let fix=list();let positions=array(len(c)+1);let calls=list();let peak=0;let p=0;while p<len(c) {if seen[p] {peak=max(peak,states[p][0]);}p=p+1;}
  let layout=list_layout(c,seen,slots+peak);let bases=layout[0];
  let strings=string_layout(c,seen,layout[1]);let sbases=strings[0];
- let arena=strings[1];let words=arena;let has_arena=bytes_used(c,seen);
- if has_arena {words=words+65;}
+ let arena=strings[1];let words=arena;let capacity=bytes_used(c,seen);
+ if capacity>0 {words=words+1+capacity/8;}
  let frame=16*floor((words+1)/2);if frame>4080 {error("native frame exceeds 4080 bytes");}p=0;
  emit_arm(code,2847898621); # stp x29,x30,[sp,#-16]!
  emit_arm(code,2432697341); # mov x29,sp
@@ -105,7 +105,7 @@ fn native_code(f,fs) {
  let argi=0;while argi<f[1] {store_arm(code,argi,argi);argi=argi+1;}
  string_init(code,c,seen,sbases);
  positions[len(c)]=len(code);
- if has_arena {bytes_init(code,arena); }
+ if capacity>0 {bytes_init(code,arena,capacity); }
  while p<len(c) {
   positions[p]=len(code);
   if seen[p] {
@@ -129,7 +129,7 @@ fn native_code(f,fs) {
    else {if op==18 || op==25 {load_arm(code,slots+d-1,9);flow_branch(code,fix,a,op);}
    else {if op==27 || op==28 {linux_io_lower(code,slots+d-4,op);}
    else {if list_op(c,p)>0 {let kind=list_op(c,p);
-    if kind==7 {bytes_allocate(code,slots+d-1,arena);}
+    if kind==7 {bytes_allocate(code,slots+d-1,arena,capacity,op);}
     else {if kind==6 && states[p][1+slots+d-3]==5 {bytes_store(code,slots+d-3);}
     else {if kind==5 && states[p][1+slots+d-2]>=4 {string_index(code,slots,d);}
     else {list_lower(code,kind,slots,d,bases[p]);}}}}

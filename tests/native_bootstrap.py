@@ -35,6 +35,17 @@ def cases():
         b[i64(0)]=i64(42);return recur(n-i64(1));}fn main(){return recur(i64(10000));}""", 0
     yield """fn mutate(b:bytes,a:bytes){a[i64(1)]=i64(241);return b[i64(1)];}
         fn main(){let a=byte_buffer(i64(2));return mutate(a,a);}""", 241
+    # Large regions are opt-in; the small allocator retains its individual cap.
+    yield 'fn main(){let b=byte_buffer_large(i64(2040));b[i64(2039)]=i64(42);return b[i64(2039)]+b[i64(0)];}',42
+    yield 'fn main(){let a=byte_buffer(i64(504));let b=byte_buffer_large(i64(1528));b[i64(1527)]=i64(42);return b[i64(1527)]+a[i64(503)];}',42
+    yield 'fn main(){let a=byte_buffer(i64(505));let b=byte_buffer_large(i64(0));return i64(len(a));}',"trap"
+    yield 'fn main(){let a=byte_buffer_large(i64(2040));let b=byte_buffer(i64(0));return i64(0);}',"trap"
+    yield 'fn main(){let a=byte_buffer_large(i64(2041));return i64(len(a));}',"trap"
+    yield 'fn main(){let a=byte_buffer_large(i64(-1));return i64(len(a));}',"trap"
+    yield 'fn main(){let a=byte_buffer_large(i64("9223372036854775807"));return i64(len(a));}',"trap"
+    yield 'fn main(){let a=byte_buffer_large(i64(2040));return a[i64(2040)];}',"trap"
+    yield 'fn f(n:i64){let a=byte_buffer_large(i64(2040));if n==i64(0){return a[i64(2039)];}a[i64(2039)]=i64(42);return f(n-i64(1));}fn main(){return f(i64(1000));}',0
+    yield 'fn f(a:bytes){a[i64(1023)]=i64(42);return a[i64(1023)];}fn main(){let a=byte_buffer_large(i64(1024));return f(a);}',42
     # Historical programs may declare a function named byte_buffer.
     yield 'fn byte_buffer(x){return x;} fn main(){return byte_buffer(i64(37));}', 37
 
@@ -53,6 +64,8 @@ def rejected():
     yield 'fn main(){return byte_buffer(i64(8));}', 'type mismatch'
     yield 'fn main(){return byte_buffer(1);}', 'type mismatch'
     yield 'fn main(){return byte_buffer();}', 'wrong arity'
+    yield 'fn main(){return byte_buffer_large();}', 'wrong arity'
+    yield 'fn main(){return byte_buffer_large(i64(8));}', 'type mismatch'
 
 
 def run():

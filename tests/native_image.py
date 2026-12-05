@@ -102,3 +102,6 @@ test_program_parser()
 
 from native_structured_control import run as test_structured_control
 test_structured_control()
+
+from native_large_unit import run as test_large_unit
+test_large_unit()
