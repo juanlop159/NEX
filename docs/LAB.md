@@ -39,7 +39,7 @@ work; this is not an OS sandbox, a wall-clock limit or a memory limit.
 Run only trusted code. The usual VM semantics apply (including f64 indices
 and numeric conditions), not the more restricted native subset.
 
-Current limits: no persistent disk session, imports, native JIT, terminal
+Current limits: no imports, native JIT, terminal
 line editing/history keys, or full debugger. The terminal adapter is in
 the existing Go bootstrap; compilation is done by NEX. The long-term goal
 is to migrate the adapter along with the native runtime.
@@ -58,3 +58,17 @@ for all inputs. Challenge selection is not part of undo; reset clears it.
 ## Execution evidence
 
 `:trace EXPR` executes the expression on a cloned session using only computational builtins. It counts actual VM bytecode dispatches, calls (including builtins), peak user-function depth, and the peak operand depth observed before an instruction. `:compare EXPR` runs the raw and optimized versions separately from identical cloned state. It checks exact scalar results (including floating-point bit patterns), reports dispatch-count differences and prints the optimized execution trace. Collection equality is explicitly not claimed. Neither command commits mutations to session memory or permits external I/O. Counts exclude compilation, state cloning, and work inside builtins; they are not elapsed-time benchmarks or ARM64 instruction counts. Raw compilation still folds constants.
+
+## Save experiments, inspect memory
+
+`:save PATH` creates a new local NEXLAB1 JSON snapshot of bindings, exact values,
+collection references and function definitions. It does not overwrite a file.
+`:load PATH` restores a trusted snapshot, validates its graph and compiles
+its definitions without executing them. Aliases and cycles survive; integer
+values and IEEE 754 bit patterns are preserved. History and challenge progress
+are not stored. A load is undoable in memory. The format is limited to 8 MiB
+and 100,000 items; do not load untrusted sessions or mistake snapshots for a
+sandbox or a permanent cross-version compatibility guarantee. Files may
+contain private data. `:memory` displays logical object IDs and their links,
+not actual addresses or byte allocation measurements. Large graphs are
+truncated for display.

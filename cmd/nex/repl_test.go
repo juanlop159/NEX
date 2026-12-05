@@ -115,3 +115,44 @@ func TestLabScalarComparison(t *testing.T) {
 	if same,ok:=labScalarEqual(intVal(1),number(1));same||!ok {t.Fatal("type mismatch ignored")}
 	if _,ok:=labScalarEqual(listval(),listval());ok {t.Fatal("unsupported graph comparison claimed")}
 }
+
+func TestLabSnapshotRoundTrip(t *testing.T) {
+	s,out:=labTest(t)
+	labCell(t,s,"let a=list(); let b=a; push(a,i64(\"9007199254740993\")); push(a,a);")
+	labCell(t,s,"let z=array(2); let q=z; z[1]=7;")
+	labCell(t,s,"let word=\"NEX\"")
+	labCell(t,s,"fn twice(x) { return x+x; }")
+	path:=filepath.Join(t.TempDir(),"state.nexlab")
+	if e:=s.saveSnapshot(path);e!=nil {t.Fatal(e)}
+	if e:=s.saveSnapshot(path);e==nil {t.Fatal("overwrote snapshot")}
+	s.state=newReplState()
+	if e:=s.loadSnapshot(path);e!=nil {t.Fatal(e)}
+	v:=s.state.vals
+	if v[0].L!=v[1].L||(*v[0].L)[1].L!=v[0].L||&v[2].A[0]!=&v[3].A[0] {t.Fatal("alias or cycle lost")}
+	if (*v[0].L)[0].I!=9007199254740993||v[2].A[1]!=7||v[4].S!="NEX" {t.Fatal("value lost")}
+	labCell(t,s,"twice(i64(21))")
+	if e:=s.showMemory();e!=nil {t.Fatal(e)}
+	for _,x:=range []string{"42  : i64","a -> list #1","b -> list #1","[1] -> list #1","z -> array #2","q -> array #2"} {if !strings.Contains(out.String(),x){t.Fatal(out.String())}}
+}
+func TestLabSnapshotRejectAndNoReplay(t *testing.T) {
+	s,_:=labTest(t)
+	path:=filepath.Join(t.TempDir(),"state.nexlab")
+	effect:=filepath.Join(t.TempDir(),"effect")
+	labCell(t,s,"let n=i64(42)")
+	labCell(t,s,"fn main() { write_text("+strconvQuote(effect)+",\"bad\"); return 0; }")
+	if e:=s.saveSnapshot(path);e!=nil {t.Fatal(e)}
+	if e:=s.loadSnapshot(path);e!=nil {t.Fatal(e)}
+	if _,e:=os.Stat(effect);!os.IsNotExist(e){t.Fatal("replayed code")}
+	for _,bad:=range []string{
+		`{"Format":"NEXLAB1","Names":["n"],"Values":[{"Kind":3,"Ref":99}]}`,
+		`{"Format":"NEXLAB1","Names":["n","n"],"Values":[{"Kind":0},{"Kind":0}]}`,
+		`{"Format":"NEXLAB1","Functions":{"f":"fn f() {return 0;} use \"bad.nex\";"}}`,
+		`{"Format":"NEXLAB1","Unexpected":1}`,
+		`{"Format":"NEXLAB1"} {}`,
+	} {
+		badPath:=filepath.Join(t.TempDir(),"bad")
+		if e:=os.WriteFile(badPath,[]byte(bad),0600);e!=nil {t.Fatal(e)}
+		if e:=s.loadSnapshot(badPath);e==nil {t.Fatal("accepted invalid snapshot",bad)}
+		if s.state.vals[0].I!=42 {t.Fatal("failed load changed state")}
+	}
+}
