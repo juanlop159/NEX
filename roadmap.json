@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "asOf": "2026-12-05",
-  "sourceCommit": "f1e6dd6631947d4b3c3d0b92f72f305ad69a8dff",
+  "sourceCommit": "97bb0798a107ccb319cfa4ff6767734d6178bfd9",
   "release": "0.0.11 FORGE",
   "next": "0.0.12 ANVIL",
   "groups": [
@@ -167,7 +167,7 @@
           "id": "nexvm",
           "en": "Native VM without Go",
           "es": "VM nativa sin Go",
-          "status": "validation",
+          "status": "verified",
           "criterion": "VM in NEX-0 runs the NEX compiler and all 44 repository programs identically to the Go host",
           "evidence": "bootstrap/vm/README.md",
           "requires": [
@@ -179,8 +179,8 @@
           "id": "fixedpoint",
           "en": "Native compiler fixed point",
           "es": "Punto fijo nativo",
-          "status": "validation",
-          "criterion": "Go-free cycle: nexvm and core.json regenerate the seed compiler, the VM and the compiler bytecode byte for byte",
+          "status": "verified",
+          "criterion": "Go-free cycle: nexvm and core.json regenerate the seed compiler, the VM and the compiler bytecode byte for byte (macOS, Linux via QEMU)",
           "evidence": "bootstrap/vm/README.md",
           "requires": [
             "nexvm"

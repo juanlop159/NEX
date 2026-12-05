@@ -114,7 +114,7 @@ arena, byte strings as values) so the compiler stops encoding layouts by hand;
 runtime so complete NEX programs compile natively; (4) a recoverable,
 OS-backed heap with lifetime rules; (5) libSystem binding on macOS.
 
-### Native VM without Go (validation, 5 December 2026)
+### Native VM without Go (verified, 5 December 2026)
 
 [`bootstrap/vm/`](bootstrap/vm/README.md): the NEX VM written in NEX-0 and
 compiled by the self-hosted seed compiler. `nexvm run core.json FILE.nex`
