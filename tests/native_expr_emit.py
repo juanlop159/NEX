@@ -43,6 +43,15 @@ fn verify(src:string,want:string):i64 {
  while i<i64(len(src)) {b[i]=i64(src[i]);i=i+i64(1);}
  return verify_parse(b,want);
 }
+fn multi_verify(raw:string,want:i64,slots:i64):i64 {
+ let b=byte_buffer(i64(len(raw)));let i=i64(0);
+ while i<i64(len(raw)) {b[i]=i64(raw[i]);i=i+i64(1);}
+ let table=byte_buffer(i64(12));let meta=list();push(meta,i64(0));
+ let got=ng_peak_range(b,i64(0),i64(len(b)),meta,table,i64(0),i64(1));
+ if got!=want {return i64(1);}
+ if got>=i64(0) && meta[i64(0)]!=slots {return i64(2);}
+ return i64(0);
+}
 fn invalid(raw:string,n:i64,cap:i64,status:i64):i64 {
  let b=byte_buffer(i64(len(raw)));let i=i64(0);
  while i<i64(len(raw)) {b[i]=i64(raw[i]);i=i+i64(1);}
@@ -115,6 +124,29 @@ def run():
             lines.append(f'if invalid({literal(raw)},i64({n}),i64({cap}),i64({status}))!=i64(0){{return i64({j+1});}}')
         lines.append("return i64(0);}")
         build("\n".join(lines));assert execute()==0,"invalid IR checks"
+        # Independent raw IR: no parser is involved. Test scope joins and
+        # malformed short-circuit regions even if source cannot produce them.
+        put0=bytes([3,0]);get0=bytes([2,0]);cmp=lit+lit+bytes([51])
+        multi=[
+            (lit+lit+bytes([30])+lit+put0+bytes([37])+get0,-2,0),
+            (lit+lit+bytes([30])+lit+put0+bytes([36])+get0+bytes([50,37])+lit,-2,0),
+            (lit+lit+bytes([30])+lit+put0+bytes([36])+lit+put0+bytes([37])+lit,2,1),
+            (bytes([38])+lit+lit+bytes([40])+lit+put0+bytes([46])+get0,-2,0),
+            (cmp+bytes([57])+cmp+bytes([59]),2,0),
+            (cmp+bytes([57])+cmp,-2,0),
+            (lit+bytes([59]),-2,0),
+            (cmp+bytes([58])+lit+put0+lit+bytes([59]),-2,0),
+            (cmp+bytes([57])+lit+lit+bytes([59]),-2,0),
+            (lit+bytes([50])+lit,1,0),
+            (bytes([50])+lit,-2,0),
+            (cmp+bytes([58])+cmp+bytes([57])+cmp+bytes([59,59]),2,0),
+        ]
+        lines=[DRIVER,"fn main(){"]
+        for j,(raw,want,slots) in enumerate(multi):
+            lines.append(f'if multi_verify({literal(raw)},i64({want}),i64({slots}))!=i64(0){{return i64({j+1});}}')
+        lines.append("return i64(0);}")
+        build("\n".join(lines));assert execute()==0,"multi-function verifier checks"
+        print(f"PASS {len(multi)} direct multi-function IR scope and logical checks")
     print(f"PASS native emitter: {len(refs)} exact code-payload comparisons, {len(bad)} malformed/limit checks.")
 
 if __name__=="__main__":run()

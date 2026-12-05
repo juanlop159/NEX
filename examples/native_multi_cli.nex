@@ -1,5 +1,5 @@
 # Experimental multi-function standalone ARM64 Linux compiler.
-# stdin: up to 1024 source bytes. stdout: raw ELF on success.
+# stdin: up to 2024 source bytes. stdout: raw ELF on success.
 use "../core/native_multi_emit.nex";
 use "../core/native_cli_diagnostics.nex";
 fn compile_and_write(src:bytes,size:i64):i64 {
@@ -11,17 +11,18 @@ fn compile_and_write(src:bytes,size:i64):i64 {
  return i64(0);
 }
 fn main():i64 {
- let src=byte_buffer_large(i64(1024));let probe=byte_buffer(i64(1));let i=i64(0);let done=0;
- while i<i64(1024) && !done {
-  let k=linux_read(i64(0),src,i,i64(1024)-i);
+  # 2024 payload + header + rounded probe = exactly 2048 bytes.
+ let src=byte_buffer_large(i64(2024));let probe=byte_buffer(i64(1));let i=i64(0);let done=0;
+ while i<i64(2024) && !done {
+  let k=linux_read(i64(0),src,i,i64(2024)-i);
   if k==i64(0) {done=1;}
-  else {if k!=i64(-4) {if k<i64(0) {return cli_report_input(0);}i=i+k;}}
+  else {if k!=i64(-4) {if k<i64(0) {return cli_report_input_limit(0,i64(2024));}i=i+k;}}
  }
  if !done {
   let k=i64(-4);
   while k==i64(-4) {k=linux_read(i64(0),probe,i64(0),i64(1));}
-  if k<i64(0) {return cli_report_input(0);}
-  if k>i64(0) {return cli_report_input(1);}
+  if k<i64(0) {return cli_report_input_limit(0,i64(2024));}
+  if k>i64(0) {return cli_report_input_limit(1,i64(2024));}
  }
  # The parser sees exactly the bytes read, not the unused buffer tail.
  return compile_and_write(src,i);

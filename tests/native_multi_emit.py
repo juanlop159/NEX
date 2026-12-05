@@ -17,8 +17,27 @@ CASES=[
  ("fn main(){let n=i64(0);while inc(n)<i64(42){n=inc(n);}return inc(n);} fn inc(n:i64){return n+i64(1);}",42),
 ]
 CASES.append(("fn main(){return f14();} "+" ".join(f"fn f{i}(){{return f{i-1}();}}" if i else "fn f0(){return i64(42);}" for i in range(15)),42))
+CASES.append(("fn main(){return f30();} "+" ".join(f"fn f{i}(){{return f{i-1}();}}" if i else "fn f0(){return i64(42);}" for i in range(31)),42))
+CASES.extend([
+ ("fn main(){return f(i64(1))+f(i64(0));} fn f(x:i64){let r=i64(0);if x==i64(1){let a=i64(19);r=a;}else{let a=i64(23);r=a;}return r;}",42),
+ ("fn main(){return f();} fn f(){let x=i64(0);while x<i64(6){let y=i64(7);x=x+i64(1);}let y=i64(7);return x*y;}",42),
+ ("fn main(){f(i64(2));return f(i64(6));} fn f(x:i64){if x>i64(0){let r=x*i64(7);return r;}return i64(0);}",42),
+ ("fn main(){return f(i64(3));} fn f(n:i64){if n>i64(1){let r=f(n-i64(1));return n*r;}return i64(7);}",42),
+])
+CASES.extend([
+ ("fn main(){return f(i64(0));} fn f(x:i64){if x!=i64(0)&&i64(10)/x>i64(0){return i64(1);}return i64(42);}",42),
+ ("fn main(){return f(i64(0));} fn f(x:i64){if x==i64(0)||i64(1)/x>i64(0){return i64(42);}return i64(0);}",42),
+ ("fn main(){return f();} fn f(){if i64(1)==i64(1)||i64(2)==i64(3)&&i64(1)/i64(0)>i64(0){return i64(42);}return i64(0);}",42),
+ ("fn main(){return f();} fn f(){if i64(0)==i64(1)||i64(2)==i64(2)&&i64(3)==i64(3){return i64(42);}return i64(0);}",42),
+ ("fn main(){return f();} fn f(){let x=i64(0);while x<i64(6)&&x<i64(8){x=x+i64(1);}return x*i64(7);}",42),
+ ("fn main(){return f();} fn f(){if i64(-2)<i64(0)&&i64(2)>=i64(2)&&i64(2)<=i64(2)&&i64(4)>i64(3)&&i64(1)!=i64(0){return i64(42);}return i64(0);}",42),
+])
 BAD=[
- "fn main(){return i64(0);}"+" ".join(f"fn f{i}(){{return i64(0);}}" for i in range(16)),
+ "fn main(){if i64(1)==i64(1)||{return i64(42);}return i64(0);}",
+ "fn main(){if i64(1)==i64(1){let x=i64(1);}return x;}",
+ "fn main(){while i64(0)==i64(1){let x=i64(1);}return x;}",
+ "fn main(){let a=i64(0);if a==i64(0){let a=i64(42);}return a;}",
+ "fn main(){return i64(0);}"+" ".join(f"fn f{i}(){{return i64(0);}}" for i in range(32)),
  "fn main(){return unknown();}",
  "fn main(){return f(i64(1));} fn f(){return i64(0);}",
  "fn main(){return main();}",
@@ -67,7 +86,20 @@ def run():
                 offset=src.rindex(needle) if needle!="f(" else src.index(needle)
                 assert r.returncode==2 and r.stdout==b"", (src,r)
                 assert f"near byte {offset} (line {line})".encode() in r.stderr,(src,r.stderr,offset)
-            r=subprocess.run(["qemu-aarch64",compiler],input=b" "*1025,capture_output=True,timeout=15)
-            assert r.returncode==1 and not r.stdout and r.stderr==b"nex: source exceeds 1024 bytes\n",r
+            src=b"fn main(){return i64(42);}"
+            exact=src+b" "*(2024-len(src))
+            def compile_raw(raw):
+                return subprocess.run(["qemu-aarch64",compiler],input=raw,capture_output=True,timeout=15)
+            a,b=compile_raw(src),compile_raw(exact)
+            assert a.returncode==b.returncode==0 and a.stdout==b.stdout and not b.stderr,(a,b)
+            r=compile_raw(exact+b" ")
+            assert r.returncode==1 and not r.stdout and r.stderr==b"nex: source exceeds 2024 bytes\n",r
+            # 9n literal bytes plus n-1 ADDs. 205 terms exceed 2040 IR bytes;
+            # 204 fit IR but exceed the deliberately unchanged code capacity.
+            for n,needle in [(205,b"IR capacity exceeded"),(204,b"code or ELF capacity exceeded")]:
+                raw=("fn main(){return "+"+".join(["i64(1)"]*n)+";}").encode()
+                assert len(raw)<=2024
+                r=compile_raw(raw)
+                assert r.returncode==2 and not r.stdout and needle in r.stderr,(n,r)
     print(f"PASS {len(CASES)} standalone multi-function executions, deterministic BL targets and {len(BAD)} rejections" if not MAC else "PASS multi-function Linux compiler cross-build")
 if __name__=="__main__":run()

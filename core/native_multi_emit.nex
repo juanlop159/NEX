@@ -13,16 +13,16 @@ fn nm_entry(src:bytes,table:bytes,count:i64):i64 {
  }
  return i64(-2);
 }
-fn nm_bl(out:bytes,w:list,layout:list,target:i64):i64 {
+fn nm_bl(out:bytes,w:list,layout:list,offsets:bytes,target:i64):i64 {
  if layout[i64(0)]==i64(0) {return ng_word(out,w,i64(2483027968));}
- let delta=layout[i64(3)+target]-w[i64(0)];
+ let delta=nd_u16(offsets,target*i64(2))-w[i64(0)];
  if delta%i64(4)!=i64(0) {w[i64(1)]=i64(-2);return i64(0);}
  delta=delta/i64(4);
  if delta<i64(-33554432) || delta>=i64(33554432) {w[i64(1)]=i64(-5);return i64(0);}
  if delta<i64(0) {delta=delta+i64(67108864);}
  return ng_word(out,w,i64(2483027968)+delta);
 }
-# layout: pass, function count, entry slot, sixteen code start offsets.
+# layout: pass, function count, entry slot. Offsets: u16 code starts.
 # w: output cursor, sticky error. All local and operand slots are
 # SP-relative, so callers' live operands survive callee execution.
 fn nm_return(out:bytes,w:list,slots:i64,frame:i64):i64 {
@@ -30,7 +30,23 @@ fn nm_return(out:bytes,w:list,slots:i64,frame:i64):i64 {
  ng_word(out,w,i64(2432697343)+frame*i64(1024));ng_word(out,w,i64(2831252477));
  return ng_word(out,w,i64(3596551104));
 }
-fn nm_lower_body(ir:bytes,index:bytes,table:bytes,slot:i64,out:bytes,w:list,layout:list):i64 {
+# Condition comparisons yield canonical 0/1. A short-circuit branch
+# skips the RHS, retaining the left value in the same operand slot.
+fn nm_compare_value(out:bytes,w:list,op:i64,pos:i64):i64 {
+ ng_load(out,w,pos-i64(2),i64(9));ng_load(out,w,pos-i64(1),i64(10));
+ ng_word(out,w,i64(3943301439));
+ ng_word(out,w,i64(2594113513)+ng_inverse(op-i64(51))*i64(4096));
+ return ng_store(out,w,pos-i64(2),i64(9));
+}
+fn nm_logic_begin(out:bytes,w:list,logic:list,op:i64,pos:i64):i64 {
+ ng_load(out,w,pos-i64(1),i64(9));ng_word(out,w,i64(4043309375));
+ push(logic,w[i64(0)]);push(logic,op-i64(57));return ng_word(out,w,i64(0));
+}
+fn nm_logic_end(out:bytes,w:list,logic:list):i64 {
+ let cond=pop(logic);let site=pop(logic);
+ return ng_patch(out,w,site,w[i64(0)],cond);
+}
+fn nm_lower_body(ir:bytes,index:bytes,table:bytes,slot:i64,out:bytes,w:list,layout:list,offsets:bytes):i64 {
  let start=nd_u16(index,slot*i64(4));let end=nd_u16(index,slot*i64(4)+i64(2));
  let arity=table[slot*i64(12)+i64(10)];let count=layout[i64(1)];
  let meta=list();push(meta,i64(0));
@@ -40,7 +56,7 @@ fn nm_lower_body(ir:bytes,index:bytes,table:bytes,slot:i64,out:bytes,w:list,layo
  ng_word(out,w,i64(2847898621));ng_word(out,w,i64(2432697341));
  ng_word(out,w,i64(3506439167)+frame*i64(1024));
  let j=i64(0);while j<arity {ng_store(out,w,j,j);j=j+i64(1);}
- let p=start;let d=i64(0);let blocks=list();
+ let p=start;let d=i64(0);let blocks=list();let logic=list();
  while p<end && w[i64(1)]==i64(0) {
   let op=ir[p];p=p+i64(1);
   if op==i64(0) {
@@ -51,8 +67,13 @@ fn nm_lower_body(ir:bytes,index:bytes,table:bytes,slot:i64,out:bytes,w:list,layo
    if target==layout[i64(2)] {return i64(-2);}
    d=d-argc;j=i64(0);
    while j<argc {ng_load(out,w,slots+d+j,j);j=j+i64(1);}
-   nm_bl(out,w,layout,target);ng_store(out,w,slots+d,i64(0));d=d+i64(1);
-  }else {if op==i64(49) {nm_return(out,w,slots,frame);d=i64(0);}
+   nm_bl(out,w,layout,offsets,target);ng_store(out,w,slots+d,i64(0));d=d+i64(1);
+  }else {if op>=i64(51) && op<=i64(59) {
+   if op<=i64(56) {nm_compare_value(out,w,op,slots+d);d=d-i64(1);}
+   else {if op==i64(59) {nm_logic_end(out,w,logic);}
+   else {nm_logic_begin(out,w,logic,op,slots+d);d=d-i64(1);}}
+  }else {if op==i64(50) {d=i64(0);}
+  else {if op==i64(49) {nm_return(out,w,slots,frame);d=i64(0);}
   else {if op>=i64(30) {ng_control(out,w,blocks,op,slots);d=i64(0);}
   else {if op==i64(2) || op==i64(3) {
    let local=ir[p];p=p+i64(1);
@@ -61,14 +82,14 @@ fn nm_lower_body(ir:bytes,index:bytes,table:bytes,slot:i64,out:bytes,w:list,layo
   }else {if op==i64(9) {
    ng_load(out,w,slots+d-i64(1),i64(9));ng_word(out,w,i64(3943236585));ng_trap(out,w,i64(7));
    ng_store(out,w,slots+d-i64(1),i64(9));
-  }else {ng_binary(out,w,op,slots+d);d=d-i64(1);}}}}}}
+  }else {ng_binary(out,w,op,slots+d);d=d-i64(1);}}}}}}}}
  }
  nm_return(out,w,slots,frame);
  return w[i64(1)];
 }
 fn nm_lower_functions(ir:bytes,index:bytes,table:bytes,count:i64,entry:i64,out:bytes):i64 {
- if count<i64(1) || count>i64(16) || entry<i64(0) || entry>=count ||
- count*i64(4)>i64(len(index)) || count*i64(12)>i64(len(table)) {return i64(-2);}
+ if count<i64(1) || count>i64(32) || entry<i64(0) || entry>=count ||
+ count*i64(4)>i64(len(index)) || count*i64(12)>i64(len(table)) || i64(len(out))>i64(65535) {return i64(-2);}
  if table[entry*i64(12)+i64(10)]!=i64(0) {return i64(-2);}
  let i=i64(0);let last=i64(0);
  while i<count {
@@ -77,7 +98,7 @@ fn nm_lower_functions(ir:bytes,index:bytes,table:bytes,count:i64,entry:i64,out:b
   last=z;i=i+i64(1);
  }
  let layout=list();push(layout,i64(0));push(layout,count);push(layout,entry);
- i=i64(0);while i<i64(16) {push(layout,i64(0));i=i+i64(1);}
+ let offsets=byte_buffer(count*i64(2));
  let w=list();push(w,i64(0));push(w,i64(0));let size=i64(0);let pass=i64(0);
  while pass<i64(2) {
   layout[i64(0)]=pass;w[i64(0)]=i64(0);w[i64(1)]=i64(0);
@@ -85,9 +106,9 @@ fn nm_lower_functions(ir:bytes,index:bytes,table:bytes,count:i64,entry:i64,out:b
   while i<count {
    # Entry is always first: existing ELF stub calls the first code word.
    let slot=(entry+i)%count;
-   if pass==i64(0) {layout[i64(3)+slot]=w[i64(0)];}
-   else {if layout[i64(3)+slot]!=w[i64(0)] {return i64(-2);}}
-   let e=nm_lower_body(ir,index,table,slot,out,w,layout);if e<i64(0) {return e;}
+   if pass==i64(0) {nd_put16(offsets,slot*i64(2),w[i64(0)]);}
+   else {if nd_u16(offsets,slot*i64(2))!=w[i64(0)] {return i64(-2);}}
+   let e=nm_lower_body(ir,index,table,slot,out,w,layout,offsets);if e<i64(0) {return e;}
    i=i+i64(1);
   }
   if pass==i64(0) {size=w[i64(0)];}
@@ -101,9 +122,10 @@ fn nm_image(ir:bytes,index:bytes,table:bytes,count:i64,entry:i64,out:bytes):i64 
  let n=nm_lower_functions(ir,index,table,count,entry,code);
  if n<i64(0) {return n;}return native_elf_bytes(code,n,out);
 }
-fn native_compile_functions_diagnostic(src:bytes,n:i64,out:bytes,diag:list):i64 {
+fn nm_compile_with_directory(src:bytes,n:i64,out:bytes,diag:list,table:bytes,index:bytes):i64 {
  diag[i64(0)]=i64(1);diag[i64(1)]=i64(0);diag[i64(2)]=i64(1);
- let table=byte_buffer_large(i64(192));let ir=byte_buffer_large(i64(1024));let index=byte_buffer_large(i64(64));
+ # The IR occupies a separate frame-owned region; caller owns directory.
+ let ir=byte_buffer_large(i64(2040));
  let p=list();let count=native_parse_functions_state(src,n,table,ir,index,p);
  if count<i64(0) {
   let a=p[i64(2)];if a<i64(0) || a>n || a>i64(len(src)) {a=i64(0);}
@@ -113,6 +135,11 @@ fn native_compile_functions_diagnostic(src:bytes,n:i64,out:bytes,diag:list):i64 
  diag[i64(0)]=i64(2);diag[i64(1)]=i64(-1);diag[i64(2)]=i64(-1);
  let entry=nm_entry(src,table,count);if entry<i64(0) {return entry;}
  return nm_image(ir,index,table,count,entry,out);
+}
+
+fn native_compile_functions_diagnostic(src:bytes,n:i64,out:bytes,diag:list):i64 {
+ let table=byte_buffer_large(i64(384));let index=byte_buffer(i64(128));
+ return nm_compile_with_directory(src,n,out,diag,table,index);
 }
 
 fn native_compile_functions(src:bytes,n:i64,out:bytes):i64 {
