@@ -1,0 +1,540 @@
+{
+  "schema": 1,
+  "asOf": "2026-12-05",
+  "sourceCommit": "46c17d238fbe421a5ac99e77a5cad7e28108ef7e",
+  "release": "0.0.11 FORGE",
+  "next": "0.0.12 ANVIL",
+  "groups": [
+    {
+      "id": "01",
+      "en": "Language & semantics",
+      "es": "Lenguaje y semántica",
+      "items": [
+        {
+          "id": "syntax",
+          "en": "Syntax and VM",
+          "es": "Sintaxis y VM",
+          "status": "verified",
+          "criterion": "PRs and dual-VM regression; hosted runtime",
+          "evidence": "tests/core.nex",
+          "requires": []
+        },
+        {
+          "id": "integer",
+          "en": "Checked i64",
+          "es": "Enteros i64 comprobados",
+          "status": "verified",
+          "criterion": "Exact integer arithmetic and overflow traps",
+          "evidence": "docs/NUMERICS.md",
+          "requires": [
+            "syntax"
+          ]
+        },
+        {
+          "id": "types",
+          "en": "General static types",
+          "es": "Tipos estáticos generales",
+          "status": "planned",
+          "criterion": "Specify structs, generics, effects and conformance",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "integer"
+          ]
+        },
+        {
+          "id": "optimizer",
+          "en": "Guarded rewrites",
+          "es": "Optimizaciones verificadas",
+          "status": "verified",
+          "criterion": "Selected rewrites only; differential fallback",
+          "evidence": "docs/SEMANTIC.md",
+          "requires": [
+            "integer"
+          ]
+        },
+        {
+          "id": "ssa",
+          "en": "Typed SSA optimizer",
+          "es": "Optimizador SSA tipado",
+          "status": "planned",
+          "criterion": "Typed IR and equivalence checks",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "types",
+            "optimizer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "en": "Native compiler",
+      "es": "Compilador nativo",
+      "items": [
+        {
+          "id": "arm",
+          "en": "ARM64 lowering",
+          "es": "Generación ARM64",
+          "status": "verified",
+          "criterion": "Hosted compiler emits native restricted programs",
+          "evidence": "docs/NATIVE.md",
+          "requires": [
+            "integer"
+          ]
+        },
+        {
+          "id": "abi",
+          "en": "Typed native ABI",
+          "es": "ABI nativo tipado",
+          "status": "verified",
+          "criterion": "Scalar results, bounded borrowed collections",
+          "evidence": "pull/14",
+          "requires": [
+            "arm"
+          ]
+        },
+        {
+          "id": "scan",
+          "en": "Native lexer",
+          "es": "Lexer nativo",
+          "status": "verified",
+          "criterion": "Native token spans and explicit lengths",
+          "evidence": "docs/NATIVE_LEXER.md",
+          "requires": [
+            "abi"
+          ]
+        },
+        {
+          "id": "parse",
+          "en": "Native parser & symbols",
+          "es": "Parser y símbolos nativos",
+          "status": "verified",
+          "criterion": "Bounded i64 main with locals and assignments",
+          "evidence": "pull/22",
+          "requires": [
+            "scan"
+          ]
+        },
+        {
+          "id": "emit",
+          "en": "Native instruction emitter",
+          "es": "Emisor nativo de instrucciones",
+          "status": "verified",
+          "criterion": "Exact code comparisons for the expression subset",
+          "evidence": "pull/18",
+          "requires": [
+            "parse"
+          ]
+        },
+        {
+          "id": "flow",
+          "en": "Standalone control flow",
+          "es": "Control de flujo independiente",
+          "status": "verified",
+          "criterion": "Restricted signed comparisons, if/else, while",
+          "evidence": "pull/23",
+          "requires": [
+            "emit"
+          ]
+        },
+        {
+          "id": "functions",
+          "en": "Standalone multi-function compiler",
+          "es": "Compilador independiente multifunción",
+          "status": "planned",
+          "criterion": "Native function resolution, calls and recursion",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "flow",
+            "abi",
+            "regions"
+          ]
+        },
+        {
+          "id": "fixedpoint",
+          "en": "Native compiler fixed point",
+          "es": "Punto fijo nativo",
+          "status": "planned",
+          "criterion": "Rebuild complete compiler without Go, then reproduce bytes",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "functions",
+            "heap",
+            "darwinio",
+            "types"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "en": "Memory & platform",
+      "es": "Memoria y plataforma",
+      "items": [
+        {
+          "id": "regions",
+          "en": "Bounded native regions",
+          "es": "Regiones nativas acotadas",
+          "status": "verified",
+          "criterion": "Opt-in 2048 B frame region; 2040 B per allocation",
+          "evidence": "pull/25",
+          "requires": [
+            "abi"
+          ]
+        },
+        {
+          "id": "heap",
+          "en": "General memory ownership",
+          "es": "Memoria dinámica general",
+          "status": "planned",
+          "criterion": "OS-backed allocation, lifetimes, exhaustion and safety",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "regions"
+          ]
+        },
+        {
+          "id": "images",
+          "en": "Direct ELF / Mach-O",
+          "es": "ELF / Mach-O directos",
+          "status": "verified",
+          "criterion": "Hosted image writer; local ad-hoc signatures",
+          "evidence": "docs/NATIVE_IMAGE.md",
+          "requires": [
+            "arm"
+          ]
+        },
+        {
+          "id": "linux",
+          "en": "Standalone Linux compiler",
+          "es": "Compilador independiente Linux",
+          "status": "verified",
+          "criterion": "ARM64 stdin to ELF; up to 1024 source bytes in large driver",
+          "evidence": "pull/25",
+          "requires": [
+            "images",
+            "emit",
+            "regions"
+          ]
+        },
+        {
+          "id": "darwinio",
+          "en": "Standalone macOS compiler",
+          "es": "Compilador independiente macOS",
+          "status": "planned",
+          "criterion": "Darwin I/O, native Mach-O construction and signing",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "images",
+            "regions",
+            "emit"
+          ]
+        },
+        {
+          "id": "simd",
+          "en": "SIMD & Metal kernels",
+          "es": "SIMD y Metal",
+          "status": "planned",
+          "criterion": "Compare precision, device time and peak memory",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "ssa",
+            "heap"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "en": "Scientific computation",
+      "es": "Cómputo científico",
+      "items": [
+        {
+          "id": "math",
+          "en": "Numerical prototypes",
+          "es": "Prototipos numéricos",
+          "status": "verified",
+          "criterion": "Bounded existing math and physics test cases",
+          "evidence": "tests/matter_math.nex",
+          "requires": [
+            "syntax"
+          ]
+        },
+        {
+          "id": "physics",
+          "en": "Physics prototypes",
+          "es": "Prototipos de física",
+          "status": "verified",
+          "criterion": "Orbital and optical examples; hosted execution",
+          "evidence": "tests/physical.nex",
+          "requires": [
+            "math"
+          ]
+        },
+        {
+          "id": "units",
+          "en": "Dimensions and error bounds",
+          "es": "Dimensiones y cotas de error",
+          "status": "planned",
+          "criterion": "Unit contracts, error budgets and analytic validation",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "types",
+            "math"
+          ]
+        },
+        {
+          "id": "solver",
+          "en": "Validated scientific solvers",
+          "es": "Solvers científicos validados",
+          "status": "planned",
+          "criterion": "Convergence and conservation tests",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "units",
+            "simd"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "en": "Graphics, audio & motion",
+      "es": "Gráficos, audio y movimiento",
+      "items": [
+        {
+          "id": "graphics",
+          "en": "Procedural graphics",
+          "es": "Gráficos procedurales",
+          "status": "verified",
+          "criterion": "PNG and SVG examples, host encoding",
+          "evidence": "examples/aurora.nex",
+          "requires": [
+            "syntax"
+          ]
+        },
+        {
+          "id": "audio",
+          "en": "Physical sound prototypes",
+          "es": "Prototipos de sonido físico",
+          "status": "verified",
+          "criterion": "Bounded modal and instrument synthesis examples",
+          "evidence": "tests/physical.nex",
+          "requires": [
+            "math"
+          ]
+        },
+        {
+          "id": "video",
+          "en": "Frame and AVI prototypes",
+          "es": "Prototipos de video y AVI",
+          "status": "verified",
+          "criterion": "Frame output and host AVI mux regression",
+          "evidence": "tests/cinema.nex",
+          "requires": [
+            "graphics"
+          ]
+        },
+        {
+          "id": "timeline",
+          "en": "Unified media timeline",
+          "es": "Línea temporal multimedia",
+          "status": "planned",
+          "criterion": "Shared deterministic image, motion and sound graph",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "graphics",
+            "audio",
+            "video",
+            "units"
+          ]
+        },
+        {
+          "id": "render",
+          "en": "Advanced rendering and acoustics",
+          "es": "Render y acústica avanzados",
+          "status": "planned",
+          "criterion": "Quality and throughput against reference workloads",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "timeline",
+            "simd"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "en": "Intelligence",
+      "es": "Inteligencia",
+      "items": [
+        {
+          "id": "neural",
+          "en": "Small neural prototypes",
+          "es": "Prototipos neuronales pequeños",
+          "status": "verified",
+          "criterion": "XOR and attention example; not frontier models",
+          "evidence": "examples/intelligence.nex",
+          "requires": [
+            "syntax"
+          ]
+        },
+        {
+          "id": "tensor",
+          "en": "Tensor runtime & autodiff",
+          "es": "Tensores y autodiferenciación",
+          "status": "planned",
+          "criterion": "Reference gradients, kernels and shape contracts",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "types",
+            "simd"
+          ]
+        },
+        {
+          "id": "inference",
+          "en": "Model inference & quantization",
+          "es": "Inferencia y cuantización",
+          "status": "planned",
+          "criterion": "Licensed weights, accuracy, memory and throughput",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "tensor"
+          ]
+        },
+        {
+          "id": "synthesis",
+          "en": "Verified kernel synthesis",
+          "es": "Síntesis verificada de kernels",
+          "status": "planned",
+          "criterion": "Constrained transformations and independent equivalence",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "ssa",
+            "tensor"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "en": "Developer experience",
+      "es": "Experiencia de desarrollo",
+      "items": [
+        {
+          "id": "lab",
+          "en": "Interactive NEX Lab",
+          "es": "NEX Lab interactivo",
+          "status": "verified",
+          "criterion": "REPL, challenges, trace, snapshots; Go-hosted",
+          "evidence": "docs/LAB.md",
+          "requires": [
+            "syntax"
+          ]
+        },
+        {
+          "id": "docs",
+          "en": "Executable documentation",
+          "es": "Documentación ejecutable",
+          "status": "verified",
+          "criterion": "README examples executed on both VM paths",
+          "evidence": "pull/24",
+          "requires": [
+            "lab"
+          ]
+        },
+        {
+          "id": "debug",
+          "en": "Debugger & language server",
+          "es": "Depurador y servidor de lenguaje",
+          "status": "planned",
+          "criterion": "Source mapping, stepping and editor integration",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "types",
+            "lab"
+          ]
+        },
+        {
+          "id": "packages",
+          "en": "Modules & package tooling",
+          "es": "Módulos y paquetes",
+          "status": "planned",
+          "criterion": "Version resolution and reproducible packages",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "types",
+            "heap"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "en": "Distribution & assurance",
+      "es": "Distribución y calidad",
+      "items": [
+        {
+          "id": "forge",
+          "en": "FORGE 0.0.11",
+          "es": "FORGE 0.0.11",
+          "status": "verified",
+          "criterion": "Published prerelease; prebuilt packages",
+          "evidence": "releases/tag/v0.0.11-preview.1",
+          "requires": [
+            "arm"
+          ]
+        },
+        {
+          "id": "anvil",
+          "en": "ANVIL 0.0.12",
+          "es": "ANVIL 0.0.12",
+          "status": "development",
+          "criterion": "Packaging in main; publication and cover replacement pending",
+          "evidence": "pull/20",
+          "requires": [
+            "forge",
+            "images",
+            "lab"
+          ]
+        },
+        {
+          "id": "signed",
+          "en": "Publisher-signed releases",
+          "es": "Versiones firmadas por el autor",
+          "status": "blocked",
+          "criterion": "Owner-controlled signing key and verified release manifest required",
+          "evidence": "docs/RELEASE.md",
+          "requires": [
+            "forge"
+          ]
+        },
+        {
+          "id": "audit",
+          "en": "Independent human audit",
+          "es": "Auditoría humana independiente",
+          "status": "blocked",
+          "criterion": "Reviewer needed; CI is not human approval",
+          "evidence": "docs/COMPILER_REVIEW.md",
+          "requires": [
+            "docs"
+          ]
+        },
+        {
+          "id": "stable",
+          "en": "Stable 1.0 contract",
+          "es": "Contrato estable 1.0",
+          "status": "planned",
+          "criterion": "Native fixed point, compatibility and security review",
+          "evidence": "ROADMAP.md",
+          "requires": [
+            "fixedpoint",
+            "signed",
+            "audit",
+            "packages"
+          ]
+        }
+      ]
+    }
+  ]
+}

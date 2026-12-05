@@ -1,0 +1,28 @@
+name: Roadmap register
+on:
+  pull_request:
+    paths: ['roadmap.json', 'scripts/roadmap.mjs', 'tests/roadmap.mjs', 'tests/roadmap_browser.mjs', 'assets/roadmap.svg', 'docs/index.html', '.github/workflows/roadmap.yml']
+  push:
+    branches: [main]
+    paths: ['roadmap.json', 'scripts/roadmap.mjs', 'tests/roadmap.mjs', 'tests/roadmap_browser.mjs', 'assets/roadmap.svg', 'docs/index.html', '.github/workflows/roadmap.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/roadmap.mjs --check
+      - run: node --check scripts/roadmap.mjs
+
+      - run: node tests/roadmap.mjs
+
+      - name: Browser interaction and visual captures
+        run: node tests/roadmap_browser.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-render-captures
+          path: dist/atlas/*.png
