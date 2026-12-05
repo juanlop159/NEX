@@ -1,0 +1,56 @@
+# Linux standalone driver diagnostics. All output uses the checked syscall
+# adapter. Messages are bounded by construction; no hosted formatting.
+fn cli_write_all(fd:i64,b:bytes,n:i64):i64 {
+ let i=i64(0);
+ while i<n {
+  let k=linux_write(fd,b,i,n-i);
+  if k!=i64(-4) {
+   if k<=i64(0) {return i64(3);}
+   i=i+k;
+  }
+ }
+ return i64(0);
+}
+fn cli_append(b:bytes,pos:i64,s:string):i64 {
+ let i=i64(0);while i<i64(len(s)) {
+  b[pos]=i64(s[i]);pos=pos+i64(1);i=i+i64(1);
+ }
+ return pos;
+}
+fn cli_decimal(b:bytes,pos:i64,n:i64):i64 {
+ let start=pos;let more=1;
+ while more {
+  b[pos]=i64(48)+n%i64(10);pos=pos+i64(1);n=n/i64(10);
+  if n==i64(0) {more=0;}
+ }
+ let a=start;let z=pos-i64(1);
+ while a<z {let x=b[a];b[a]=b[z];b[z]=x;a=a+i64(1);z=z-i64(1);}
+ return pos;
+}
+fn cli_report_input(oversized:bool):i64 {
+ let b=byte_buffer(i64(96));let n=i64(0);
+ if oversized {n=cli_append(b,n,"nex: source exceeds 1024 bytes\n");}
+ else {n=cli_append(b,n,"nex: input read failed\n");}
+ cli_write_all(i64(2),b,n);return i64(1);
+}
+fn cli_report_compile(status:i64,diag:list):i64 {
+ let b=byte_buffer(i64(128));let n=cli_append(b,i64(0),"nex: ");
+ if status==i64(-1) {n=cli_append(b,n,"lexical error");}
+ else {if status==i64(-2) {n=cli_append(b,n,"invalid or unsupported syntax/IR");}
+ else {if status==i64(-3) {n=cli_append(b,n,"integer literal out of range");}
+ else {if status==i64(-4) {
+  if diag[i64(0)]==i64(1) {n=cli_append(b,n,"IR capacity exceeded");}
+  else {n=cli_append(b,n,"code or ELF capacity exceeded");}
+ }else {if status==i64(-5) {n=cli_append(b,n,"compiler limit exceeded");}
+ else {n=cli_append(b,n,"compilation failed");}}}}}
+ if diag[i64(0)]==i64(1) {
+  n=cli_append(b,n," near byte ");n=cli_decimal(b,n,diag[i64(1)]);
+  n=cli_append(b,n," (line ");n=cli_decimal(b,n,diag[i64(2)]);
+  n=cli_append(b,n,")");
+ }
+ n=cli_append(b,n,"\n");cli_write_all(i64(2),b,n);return i64(2);
+}
+fn cli_report_output():i64 {
+ let b=byte_buffer(i64(64));let n=cli_append(b,i64(0),"nex: output write failed\n");
+ cli_write_all(i64(2),b,n);return i64(3);
+}

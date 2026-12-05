@@ -38,3 +38,18 @@ standalone compiler, compares its actual stdout bytes to independently
 checked reference ELF images, then runs the emitted file. Also checks
 invalid input, capacity, kernel error return and buffer bounds.
 This is not a self-hosting compiler fixed point or full language support.
+
+## Large driver diagnostics — candidate
+
+The separate `examples/native_unit_cli.nex` reports failures on stderr.
+The stdout stream contains only generated ELF bytes on success. Parser
+errors include the zero-based byte offset of the current token and its
+one-based line (a nearby location, not a full source-span diagnostic).
+Lexical errors, unsupported syntax, integer literal range, capacity and
+compiler limits are distinguished. Lowering/image capacity errors do not
+claim a source location. Input errors and oversized source retain exit 1,
+compilation failure exit 2, output write failure exit 3. Diagnostics use
+bounded native formatting and the same checked syscall adapter; no host
+runtime is involved after the initial compiler build. A kernel SIGPIPE or
+failed stderr descriptor may prevent reporting, and a write failure can
+leave partial output. The small driver remains unchanged.

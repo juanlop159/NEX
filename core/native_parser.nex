@@ -242,9 +242,10 @@ fn np_statement(src:bytes,p:list,out:bytes):i64 {
  }
  return np_stmt(src,p,out);
 }
-fn native_parse_unit(src:bytes,n:i64,out:bytes):i64 {
+# The caller supplies an empty parser state when it needs diagnostics.
+fn native_parse_unit_state(src:bytes,n:i64,out:bytes,p:list):i64 {
  if n<i64(0) || n>i64(len(src)) {return i64(-2);}
- let p=list();np_init(p,n);
+ np_init(p,n);
  let e=np_scan(src,p);if e!=i64(0) {return e;}
  if np_keyword(src,p,"fn") {
   e=np_scan(src,p);if e!=i64(0) {return e;}
@@ -266,4 +267,8 @@ fn native_parse_unit(src:bytes,n:i64,out:bytes):i64 {
  }else {e=np_sum(src,p,out);if e!=i64(0) {return e;}}
  if p[i64(3)]!=i64(4) {return i64(-2);}
  return p[i64(4)];
+}
+
+fn native_parse_unit(src:bytes,n:i64,out:bytes):i64 {
+ let p=list();return native_parse_unit_state(src,n,out,p);
 }
