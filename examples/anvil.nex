@@ -1,0 +1,87 @@
+# ANVIL 003: a drafting plate derived from an actual signed Mach-O image.
+# Input: native-macos from core/native_image.nex; no image assets.
+use "../lib/sha256.nex";
+fn ac(a,b) {return concat(a,b);}
+fn an(n) {return text(i64(floor(n+0.5)));}
+fn ap(x,y) {return ac(ac(an(x)," "),an(y));}
+fn al32(s,p) {let n=0;let i=3;while i>=0 {n=n*256+s[p+i];i=i-1;}return n;}
+fn ab32(s,p) {let n=0;let i=0;while i<4 {n=n*256+s[p+i];i=i+1;}return n;}
+fn al64(s,p) {return al32(s,p)+4294967296*al32(s,p+4);}
+fn ah(n) {let h="0123456789abcdef";let s="";let i=0;while i<8 {let v=n%16;s=ac(slice(h,v,v+1),s);n=floor(n/16);i=i+1;}return s;}
+fn at(x,y,size,kind,content) {
+ let s=ac(ac(ac(ac("<text x=\"",an(x)),"\" y=\""),an(y)),"\" font-size=\"");
+ s=ac(ac(ac(ac(s,an(size)),"\" class=\""),kind),"\">");return ac(ac(s,content),"</text>\n");
+}
+fn ar(x,y,w,h,fill) {
+ let s=ac(ac(ac(ac("<rect x=\"",an(x)),"\" y=\""),an(y)),"\" width=\"");
+ s=ac(ac(ac(ac(s,an(w)),"\" height=\""),an(h)),"\" fill=\"");
+ return ac(ac(s,fill),"\" stroke=\"#665b49\" stroke-width=\".8\"/>\n");
+}
+fn aline(x,y,u,v) {return ac(ac(ac(ac("<path d=\"M",ap(x,y)),"L"),ap(u,v)),"\" fill=\"none\" stroke=\"#736655\" stroke-width=\".8\"/>\n");}
+fn main() {
+ let raw=read("native-macos");let size=len(raw);
+ assert(size>=1024 && al32(raw,0)==4277009103 && al32(raw,4)==16777228 && al32(raw,12)==2);
+ let nc=al32(raw,16);let cb=al32(raw,20);let head=32+cb;let p=32;let i=0;
+ let codeoff=0;let codesize=0;let entry=0;let linkoff=0;let linksize=0;let sigoff=0;let sigsize=0;
+ while i<nc {
+  let cmd=al32(raw,p);let n=al32(raw,p+4);assert(n>=8 && p+n<=head);
+  if cmd==25 {let name=slice(raw,p+8,p+14);
+   if name=="__TEXT" {assert(n>=152);codeoff=al32(raw,p+120);codesize=al64(raw,p+112);}
+   if slice(raw,p+8,p+18)=="__LINKEDIT" {linkoff=al64(raw,p+40);linksize=al64(raw,p+48);}
+  }
+  if cmd==2147483688 {entry=al64(raw,p+8);}
+  if cmd==29 {sigoff=al32(raw,p+8);sigsize=al32(raw,p+12);}
+  p=p+n;i=i+1;
+ }
+ assert(p==head && codeoff>=head && codesize>0 && codesize%4==0 && codeoff+codesize<=linkoff);
+ assert(entry==codeoff && linkoff+linksize==size && sigoff>=linkoff && sigoff+sigsize==size);
+ assert(ab32(raw,sigoff)==4208856256 && ab32(raw,sigoff+8)==1);
+ let cd=sigoff+ab32(raw,sigoff+16);assert(ab32(raw,cd)==4208856066);
+ let slots=ab32(raw,cd+28);let limit=ab32(raw,cd+32);let hoff=ab32(raw,cd+16);
+ assert(limit==sigoff && slots==floor((limit+4095)/4096) && slots<=40);
+ let words=codesize/4;let shown=min(words,72);
+ let s="<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1600\" height=\"920\" viewBox=\"0 0 1600 920\" role=\"img\" aria-label=\"ANVIL 003 — measured structure of a NEX-generated ARM64 Mach-O executable\">\n";
+ s=ac(s,"<defs><pattern id=\"paper\" width=\"23\" height=\"19\" patternUnits=\"userSpaceOnUse\"><rect width=\"23\" height=\"19\" fill=\"#f2ebdc\"/><path d=\"M3 6l4 .5m8 11h4M19 3h1\" stroke=\"#b8aa91\" stroke-width=\".4\" opacity=\".45\"/></pattern><pattern id=\"hatch\" width=\"5\" height=\"5\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(32)\"><rect width=\"5\" height=\"5\" fill=\"#c9bdab\"/><path d=\"M1 0V5M3.5 0V5\" stroke=\"#62584b\" stroke-width=\".6\"/></pattern><pattern id=\"cross\" width=\"6\" height=\"6\" patternUnits=\"userSpaceOnUse\"><rect width=\"6\" height=\"6\" fill=\"#d9ceba\"/><path d=\"M0 0L6 6M0 6L6 0\" stroke=\"#8c7f6a\" stroke-width=\".45\"/></pattern><style>.title{font-family:Georgia,serif;fill:#3c352c;letter-spacing:3px}.note{font-family:Georgia,serif;font-style:italic;fill:#574b3e}.data{font-family:monospace;fill:#40392f}.accent{font-family:monospace;fill:#805035}</style></defs><rect width=\"1600\" height=\"920\" fill=\"url(#paper)\"/><path d=\"M35 35H1565V885H35Z M48 48H1552V872H48Z M48 102H1552 M48 830H1552\" fill=\"none\" stroke=\"#8a7b67\" stroke-width=\".8\"/>\n");
+ s=ac(s,at(68,79,19,"note","NEX — Studies in computation"));
+ s=ac(s,at(1260,79,17,"note","Plate III / ANVIL"));
+ s=ac(s,at(68,181,72,"title","NEX"));
+ s=ac(s,at(70,229,31,"title","ANVIL"));
+ s=ac(s,at(70,260,18,"note","An executable, opened for inspection."));
+ s=ac(s,at(70,289,15,"data",ac("FILE SIZE   ",ac(an(size)," bytes"))));
+ s=ac(s,at(70,315,15,"data",ac("MACHINE CODE   ",ac(an(words)," ARM64 words"))));
+ s=ac(s,at(70,341,15,"data",ac("ENTRY OFFSET   0x",ah(entry))));
+ s=ac(s,at(70,367,15,"data",ac("LOAD COMMANDS   ",an(nc))));
+ s=ac(s,at(70,393,15,"data",ac("SIGNED BYTES   ",an(limit))));
+ s=ac(s,at(70,425,15,"note","Fig. a — file sections, proportional to byte length."));
+ # Full file map. Text segment spans headers/code/padding; linkedit includes signature.
+ let x=70;let y=452;let w=550;let h=54;
+ let boundaries=list();push(boundaries,0);push(boundaries,head);push(boundaries,codeoff);push(boundaries,codeoff+codesize);push(boundaries,linkoff);push(boundaries,sigoff);push(boundaries,size);
+ let fills=list();push(fills,"url(#cross)");push(fills,"#eee5d5");push(fills,"url(#hatch)");push(fills,"#eee5d5");push(fills,"url(#cross)");push(fills,"#a58b70");
+ i=0;while i<6 {let left=x+w*boundaries[i]/size;let right=x+w*boundaries[i+1]/size;s=ac(s,ar(left,y,right-left,h,fills[i]));i=i+1;}
+ s=ac(s,at(x,y+76,12,"data","0"));
+ s=ac(s,at(x+430,y+76,12,"data",ac(an(size)," bytes")));
+ # Zoom: headers, alignment gap, instructions, and text padding size.
+ s=ac(s,at(70,560,15,"note","Fig. b — layout dimensions (bytes)"));
+ let names=list();push(names,"Header + commands");push(names,"Gap before entry");push(names,"Instruction payload");push(names,"Text padding");push(names,"Link-edit metadata");push(names,"Embedded signature");
+ i=0;while i<6 {let row=590+30*i;let count=boundaries[i+1]-boundaries[i];s=ac(s,ar(70,row-11,12,12,fills[i]));s=ac(s,at(95,row,14,"data",names[i]));s=ac(s,at(355,row,14,"data",an(count)));s=ac(s,aline(70,row+9,620,row+9));i=i+1;}
+ s=ac(s,at(680,145,21,"note","Fig. c — actual instruction words (hexadecimal, file order)"));
+ s=ac(s,at(680,171,13,"data",ac(ac("Showing ",an(shown)),ac(ac(" of ",an(words))," words; each cell = 4 bytes."))));
+ # Every displayed word is read from __text. No pseudo-instructions.
+ i=0;while i<shown {let cx=680+(i%6)*140;let cy=205+floor(i/6)*31;let v=al32(raw,codeoff+4*i);s=ac(s,ar(cx,cy-17,132,27,"#eee5d5"));s=ac(s,at(cx+5,cy-3,9,"accent",an(i)));s=ac(s,at(cx+29,cy+3,14,"data",ah(v)));i=i+1;}
+ s=ac(s,at(680,596,20,"note","Fig. d — CodeDirectory page hashes"));
+ s=ac(s,at(680,619,13,"data","First 16 hex digits shown; full SHA-256 hashes in the signature."));
+ # Page table is limited to the first five pages, labeled accurately.
+ let pages=min(slots,5);i=0;
+ while i<pages {let start=i*4096;let end=min(limit,start+4096);let digest=sha256(slice(raw,start,end));let stored="";let j=0;
+  while j<8 {stored=ac(stored,ah(ab32(raw,cd+hoff+i*32+j*4)));j=j+1;}
+  assert(stored==digest);let row=650+30*i;
+  s=ac(s,at(680,row,13,"data",ac(ac(an(start),".."),an(end-1))));
+  s=ac(s,at(875,row,14,"data",slice(digest,0,16)));
+  s=ac(s,at(1100,row,12,"accent","MATCH"));
+  s=ac(s,aline(680,row+8,1515,row+8));i=i+1;
+ }
+ s=ac(s,at(1180,620,12,"data",ac(ac(an(pages)," / "),ac(an(slots)," pages shown"))));
+ s=ac(s,at(70,855,13,"data","NEX / ANVIL 003"));
+ s=ac(s,at(340,855,13,"data",ac("SHA-256  ",sha256(raw))));
+ s=ac(s,"</svg>\n");write_text("anvil.svg",s);print(len(s));
+}
