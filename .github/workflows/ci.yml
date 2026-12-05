@@ -28,6 +28,12 @@ jobs:
         run: sh build.sh
       - name: Language regression suite
         run: sh test.sh
+      - name: Interactive lab CLI smoke test
+        shell: bash
+        run: |
+          printf 'let n = i64(7)\nn = n * i64(6)\nn\n:inspect n\n:quit\n' | "bin/nex-${{ matrix.target }}" repl > lab.out
+          grep -F '42  : i64' lab.out
+          grep -F 'bytecode | raw' lab.out
       - name: Independent ARM64 instruction simulation
         if: matrix.target == 'linux-amd64'
         run: python3 tests/native_sim.py

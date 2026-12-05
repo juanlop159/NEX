@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -584,9 +585,20 @@ type VM struct {
 	args  []string
 	start time.Time
 	depth int
+	// Optional interactive execution budget; ordinary runs remain unlimited.
+	budget int64
+	limited bool
+	labPure bool
+	out io.Writer
 }
 
 func (v *VM) builtin(s string, a []Val) Val {
+	if v.labPure {
+		switch s {
+		case "i64","f64","is_i64","is_number","array","len","list","push","pop","put","slice","concat","text","parse_number","unquote","sqrt","sin","cos","exp","log","abs","floor","min","max","assert","error":
+		default: fail("builtin %s is unavailable during challenge checks",s)
+		}
+	}
 	var n float64
 	switch s {
 	case "i64":
@@ -691,15 +703,17 @@ func (v *VM) builtin(s string, a []Val) Val {
 		}
 		return v.builtin(name, xs)
 	case "print":
+		out := v.out
+		if out == nil { out = os.Stdout }
 		switch a[0].K {
 		case 0:
-			fmt.Println(a[0].N)
+			fmt.Fprintln(out, a[0].N)
 		case 1:
-			fmt.Println(a[0].A)
+			fmt.Fprintln(out, a[0].A)
 		case 2:
-			fmt.Println(a[0].S)
+			fmt.Fprintln(out, a[0].S)
 		case 4:
-			fmt.Println(a[0].I)
+			fmt.Fprintln(out, a[0].I)
 		}
 	case "assert":
 		if a[0].num() == 0 {
@@ -836,6 +850,10 @@ func (v *VM) run(name string, args []Val) Val {
 		return x
 	}
 	for pc := 0; pc < len(f.Code); pc++ {
+		if v.limited {
+			if v.budget <= 0 { fail("interactive instruction budget exhausted") }
+			v.budget--
+		}
 		i := f.Code[pc]
 		switch i.Op {
 		case Num:
@@ -1006,13 +1024,16 @@ func main() {
 	}()
 	a := os.Args[1:]
 	if len(a) == 0 || (len(a) == 1 && (a[0] == "help" || a[0] == "--help" || a[0] == "-h")) {
-		fmt.Println("nex run FILE [args] | interpret FILE [args] | check FILE | build FILE -o FILE.nxb | exec FILE [args] | interpret-bc FILE | movie DIR FPS COUNT OUTPUT.avi | build-raw FILE -o FILE.nxb | explain FILE | doctor | version | home | update | rollback | help | bootstrap FILE -o FILE.nxb | self-build FILE -o FILE.nxb | self-build-ref FILE -o FILE.nxb")
+		fmt.Println("nex repl | run FILE [args] | interpret FILE [args] | check FILE | build FILE -o FILE.nxb | exec FILE [args] | interpret-bc FILE | movie DIR FPS COUNT OUTPUT.avi | build-raw FILE -o FILE.nxb | explain FILE | doctor | version | home | update | rollback | help | bootstrap FILE -o FILE.nxb | self-build FILE -o FILE.nxb | self-build-ref FILE -o FILE.nxb")
 		return
 	}
 	if a[0] == "run" || a[0] == "build" || a[0] == "check" {
 		autoUpdate()
 	}
 	switch a[0] {
+	case "repl":
+		if len(a) != 1 { fail("usage: nex repl") }
+		if e := runREPL(os.Stdin, os.Stdout); e != nil { fail("%v", e) }
 	case "home":
 		home, e := os.UserHomeDir()
 		if e != nil {

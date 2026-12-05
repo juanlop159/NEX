@@ -28,6 +28,10 @@ Ejecuta:
 nex run hola.nex
 ```
 
+## NEX Lab
+
+El código actual incluye un entorno interactivo: `nex repl`. Prueba expresiones, conserva variables y funciones entre entradas e inspecciona las instrucciones reales del compilador con `:inspect`. Empieza con `:learn`. Consulta la [guía](docs/LAB.md). Necesitas una compilación que incluya Lab; la versión descargable anterior no lo incorpora.
+
 ## ¿Qué puedes hacer hoy?
 
 | Capacidad | Ejemplo |
