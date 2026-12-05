@@ -1,0 +1,11 @@
+# Euclid's algorithm, compiled to ARM64 by the NEX native backend.
+fn main() {
+    let a=i64(1071);
+    let b=i64(462);
+    while b!=i64(0) {
+        let r=a%b;
+        a=b;
+        b=r;
+    }
+    return a;
+}

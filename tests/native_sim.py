@@ -7,8 +7,9 @@ def simulate(data):
  n=struct.unpack_from('<Q',data,80)[0] # LC_SEGMENT_64 filesize
  assert n%4==0
  words=struct.unpack_from('<'+'I'*(n//4),data,312)
- r=[0]*32; mem={}; sp=0x10000; v=eq=False; pc=0
+ r=[0]*32; mem={}; sp=0x10000; v=eq=lt=False; pc=0; steps=0
  while pc<len(words):
+  steps+=1; assert steps<1000000, "instruction limit"
   w=words[pc];pc+=1
   if w&0xffc003ff==0xd10003ff: sp-=(w>>10)&4095
   elif w&0xffc003ff==0x910003ff: sp+=(w>>10)&4095
@@ -22,10 +23,25 @@ def simulate(data):
   elif w==0x9b0a7d2b:r[11]=(S(r[9])*S(r[10]))&MASK
   elif w==0x9b4a7d2c:r[12]=((S(r[9])*S(r[10]))>>64)&MASK
   elif w==0xeb8bfd9f:eq=S(r[12])==(S(r[11])>>63)
-  elif w==0x54000047:
-   if not v:pc+=1
-  elif w==0x54000040:
-   if eq:pc+=1
+  elif w==0xf100015f:eq=r[10]==0
+  elif w==0xb100055f:eq=S(r[10])==-1
+  elif w==0xeb0903eb:
+   x=-S(r[9]);v=not -2**63<=x<2**63;r[11]=x&MASK
+  elif w==0x9aca0d2b:
+   a,b=S(r[9]),S(r[10]);r[11]=(0 if b==0 else (-1 if (a<0)!=(b<0) else 1)*(abs(a)//abs(b)))&MASK
+  elif w==0x9b0aa569:r[9]=(r[9]-r[11]*r[10])&MASK
+  elif w==0xeb0a013f:eq=S(r[9])==S(r[10]);lt=S(r[9])<S(r[10])
+  elif w==0xf100013f:eq=r[9]==0;lt=S(r[9])<0
+  elif w in (0x9a9f17e9,0x9a9f07e9,0x9a9fa7e9,0x9a9fc7e9,0x9a9fd7e9,0x9a9fb7e9):
+   r[9]=int({0x9a9f17e9:eq,0x9a9f07e9:not eq,0x9a9fa7e9:lt,0x9a9fc7e9:lt or eq,0x9a9fd7e9:not(lt or eq),0x9a9fb7e9:not lt}[w])
+  elif w&0xff000010==0x54000000:
+   cond=w&15; off=(w>>5)&0x7ffff;off=off-0x80000 if off&0x40000 else off
+   if {0:eq,1:not eq,7:not v}[cond]:pc=pc-1+off
+  elif w&0xff00001f in (0xb4000009,0xb5000009):
+   off=(w>>5)&0x7ffff;off=off-0x80000 if off&0x40000 else off
+   if (r[9]==0)==(w&0xff00001f==0xb4000009):pc=pc-1+off
+  elif w&0xfc000000==0x14000000:
+   off=w&0x3ffffff;off=off-0x4000000 if off&0x2000000 else off;pc=pc-1+off
   elif w==0xd4200000:return 'trap'
   elif w==0xaa0b03e9:r[9]=r[11]
   elif w==0xaa0903e0:r[0]=r[9]
@@ -42,3 +58,29 @@ with tempfile.TemporaryDirectory() as d:
   subprocess.run([exe,'run',backend],cwd=d,check=True,stdout=subprocess.DEVNULL)
   exp=eval(f'({a}){op}({b})');exp=exp if -2**63<=exp<2**63 else 'trap';res=simulate((d/'native.o').read_bytes());assert exp==res,(a,b,op,exp,res)
 print(f'PASS {len(cases)} ARM64 instruction simulation cases (not hardware)')
+# Exact truncation and remainder, including INT64_MIN % -1.
+with tempfile.TemporaryDirectory() as d:
+ d=pathlib.Path(d)
+ def run(src):
+  (d/'native-input.nex').write_text(src)
+  subprocess.run([exe,'run',backend],cwd=d,check=True,stdout=subprocess.DEVNULL)
+  return simulate((d/'native.o').read_bytes())
+ count=0
+ for a,b in [(a,b) for a in vals for b in vals]+[(rng.randint(-2**63,2**63-1),rng.randint(-2**63,2**63-1)) for _ in range(70)]:
+  for op in ('/','%'):
+   q=0 if b==0 else (-1 if (a<0)!=(b<0) else 1)*(abs(a)//abs(b))
+   expect='trap' if b==0 or (op=='/' and q==2**63) else q if op=='/' else a-q*b
+   got=run(f'fn main() {{return i64("{a}"){op}i64("{b}");}}');assert got==expect,(a,b,op,got,expect);count+=1
+ for a,b in [(a,b) for a in vals for b in vals]:
+  for op in ('==','!=','<','<=','>','>='):
+   got=run(f'fn main() {{if i64("{a}"){op}i64("{b}") {{return i64(1);}}else {{return i64(0);}}}}')
+   assert got==int(eval(f'({a}){op}({b})')),(a,b,op,got);count+=1
+ for n in [0,1,2,7,19,100,1000]:
+  src=f'fn main() {{let n=i64({n});let s=i64(0);let i=i64(0);while i<n {{if i%i64(2)==i64(0) || i%i64(5)==i64(0) {{s=s+i*i;}}i=i+i64(1);}}return s;}}'
+  got=run(src);assert got==sum(i*i for i in range(n) if i%2==0 or i%5==0),(n,got);count+=1
+ for src,expect in [('fn main(){if i64(1)==i64(1) || i64(1)/i64(0)==i64(1){return i64(42);}return i64(0);}',42),('fn main(){if i64(1)==i64(2) && i64(1)/i64(0)==i64(1){return i64(0);}return i64(42);}',42),('fn main(){let a=i64(0);while a<i64(10){let b=i64(1);a=a+b;}return a;}',10),('fn main(){let a=i64(0);if 1 {a=i64(7);}else{a=i64(9);}return a;}',7)]:
+  assert run(src)==expect;count+=1
+ for src in ['fn main(){let a=i64(1);a=1;return a;}','fn main(){if i64(1){return i64(1);}return i64(0);}','fn main(){let a=i64(1);if 1 {a=0;}return a;}','fn main(){if 0 {return i64(1);}}','fn main(){return i64(9007199254740993);}']:
+  (d/'native-input.nex').write_text(src)
+  assert subprocess.run([exe,'run',backend],cwd=d,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0,src
+ print(f'PASS {count} flow/comparison/division cases and 5 rejected programs')
