@@ -71,9 +71,10 @@ fn nd_body(src:bytes,p:list):i64 {
 }
 # Caller-owned table, separate from src. Return number of functions or
 # negative status. Partial directory must be discarded on error.
-fn native_function_directory(src:bytes,n:i64,table:bytes):i64 {
+fn native_function_directory_state(src:bytes,n:i64,table:bytes,p:list):i64 {
+ np_init(p,n);
  if n<i64(0) || n>i64(len(src)) || n>i64(65535) {return i64(-2);}
- let p=list();np_init(p,n);let e=np_scan(src,p);if e!=i64(0) {return e;}
+ let e=np_scan(src,p);if e!=i64(0) {return e;}
  let count=i64(0);let main_seen=0;
  while p[i64(3)]!=i64(4) {
   if count>=i64(16) {return i64(-5);}
@@ -100,4 +101,8 @@ fn native_function_directory(src:bytes,n:i64,table:bytes):i64 {
  }
  if !main_seen {return i64(-2);}
  return count;
+}
+
+fn native_function_directory(src:bytes,n:i64,table:bytes):i64 {
+ let p=list();return native_function_directory_state(src,n,table,p);
 }
