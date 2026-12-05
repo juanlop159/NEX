@@ -12,18 +12,25 @@ fn list_op(c,p) {
  return 0;
 }
 fn list_layout(c,seen,start) {
- let bases=array(len(c));let next=start;let first=-1;let last=-1;let p=0;
- while p<len(c) {if seen[p] && list_op(c,p)==1 {
-  if first<0 {first=p;}last=p;bases[p]=next;next=next+33;
- }p=p+1;}
- # A static allocation site may execute at most once per invocation.
- # Reject any backward branch spanning a reachable allocation site.
- if first>=0 {p=0;while p<len(c) {
+ let bases=array(len(c));let prefix=array(len(c)+1);let next=start;let p=0;
+ while p<len(c) {
+  prefix[p+1]=prefix[p];
+  if seen[p] && list_op(c,p)==1 {
+   bases[p]=next;next=next+33;prefix[p+1]=prefix[p]+1;
+  }
+  p=p+1;
+ }
+ # Reject exactly the backward edges spanning a reachable allocation.
+ # Prefix counts preserve the conservative safety rule without rejecting
+ # loops in the gap between two distinct allocation sites.
+ p=0;while p<len(c) {
   let op=c[p][0];let dest=c[p][1];
-  if seen[p] && (op==17 || op==18 || op==25) && dest<=last && p>=first && dest<=p {
-   error("native list allocation must be outside loops");
-  }p=p+1;
- }}
+  if seen[p] && (op==17 || op==18 || op==25) && dest<=p {
+   if dest<0 || dest>=len(c) {error("invalid native backward branch");}
+   if prefix[p+1]>prefix[dest] {error("native list allocation must be outside loops");}
+  }
+  p=p+1;
+ }
  return pair(bases,next);
 }
 fn list_lower(code,kind,slots,d,base) {
