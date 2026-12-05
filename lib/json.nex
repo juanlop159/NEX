@@ -1,0 +1,65 @@
+# JSON reader. json_parse(text) returns a value:
+#   object  -> flat list [key, value, key, value, ...]   (json_get looks keys up)
+#   array   -> list
+#   string  -> string (\uXXXX escapes become "?": the register is UTF-8 text)
+#   number  -> number;  true/false/null -> 1/0/0
+# Errors stop the program with a message that names what was wrong.
+fn json_skip(s,p) {
+ let n=len(s);
+ while p[0]<n && (s[p[0]]==32 || s[p[0]]==10 || s[p[0]]==13 || s[p[0]]==9) {p[0]=p[0]+1;}
+ return 0;
+}
+fn json_string(s,p) {
+ let a=p[0]+1;let i=a;let out="";
+ while i<len(s) && s[i]!=34 {
+  if s[i]==92 {
+   out=concat(out,slice(s,a,i));let e=s[i+1];
+   if e==117 {out=concat(out,"?");i=i+6;}
+   else {
+    if e==110 {out=concat(out,"\n");} else {if e==116 {out=concat(out,"\t");} else {out=concat(out,slice(s,i+1,i+2));}}
+    i=i+2;
+   }
+   a=i;
+  } else {i=i+1;}
+ }
+ if i>=len(s) {error("json: unterminated string");}
+ p[0]=i+1;return concat(out,slice(s,a,i));
+}
+fn json_value(s,p) {
+ json_skip(s,p);
+ if p[0]>=len(s) {error("json: unexpected end of input");}
+ let c=s[p[0]];
+ if c==34 {return json_string(s,p);}
+ if c==123 || c==91 {
+  let close=125;if c==91 {close=93;}
+  let out=list();p[0]=p[0]+1;json_skip(s,p);
+  while p[0]<len(s) && s[p[0]]!=close {
+   if c==123 {
+    if s[p[0]]!=34 {error("json: expected a key");}
+    push(out,json_string(s,p));json_skip(s,p);
+    if s[p[0]]!=58 {error("json: expected ':'");}
+    p[0]=p[0]+1;
+   }
+   push(out,json_value(s,p));json_skip(s,p);
+   if s[p[0]]==44 {p[0]=p[0]+1;json_skip(s,p);}
+  }
+  if p[0]>=len(s) {error("json: unterminated container");}
+  p[0]=p[0]+1;return out;
+ }
+ let a=p[0];
+ while p[0]<len(s) && s[p[0]]!=44 && s[p[0]]!=125 && s[p[0]]!=93 && s[p[0]]>32 {p[0]=p[0]+1;}
+ let tok=slice(s,a,p[0]);
+ if tok=="true" {return 1;}
+ if tok=="false" || tok=="null" {return 0;}
+ return parse_number(tok);
+}
+fn json_parse(text) {
+ let p=list();push(p,0);let v=json_value(text,p);json_skip(text,p);
+ if p[0]!=len(text) {error("json: trailing characters");}
+ return v;
+}
+fn json_get(obj,key) {
+ let i=0;
+ while i+1<len(obj) {if obj[i]==key {return obj[i+1];}i=i+2;}
+ error(concat("json: missing key ",key));return 0;
+}

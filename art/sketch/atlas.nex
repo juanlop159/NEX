@@ -1,7 +1,7 @@
 # DEVELOPMENT ATLAS — the roadmap register as a graphite sheet, drawn by NEX.
 #
 # Reads roadmap.json from the working directory (run from the repository
-# root) with a small JSON reader written here, measures the dependency graph
+# root) with lib/json.nex, measures the dependency graph
 # and draws it with the pencil of pencil.nex. Every count on the sheet is
 # computed from the register. Output: atlas.png (1600 x 1300).
 #
@@ -9,50 +9,7 @@
 # gate it requires; the diagonal shows the gate's own state. The heavy line is
 # the longest chain of prerequisites.
 use "pencil.nex";
-
-# ---------------------------------------------------------------- JSON
-# Objects become flat lists [key, value, key, value, ...]; arrays, lists.
-fn js_ws(s,p) {
- let n=len(s);
- while p[0]<n && (s[p[0]]==32 || s[p[0]]==10 || s[p[0]]==13 || s[p[0]]==9) {p[0]=p[0]+1;}
- return 0;
-}
-fn js_string(s,p) {
- let a=p[0]+1;let i=a;let out="";
- while s[i]!=34 {
-  if s[i]==92 {
-   out=concat(out,slice(s,a,i));let e=s[i+1];
-   if e==117 {out=concat(out,"?");i=i+6;} else {out=concat(out,slice(s,i+1,i+2));i=i+2;}
-   a=i;
-  } else {i=i+1;}
- }
- p[0]=i+1;return concat(out,slice(s,a,i));
-}
-fn js_value(s,p) {
- js_ws(s,p);let c=s[p[0]];
- if c==34 {return js_string(s,p);}
- if c==123 || c==91 {
-  let close=125;if c==91 {close=93;}
-  let out=list();p[0]=p[0]+1;js_ws(s,p);
-  while s[p[0]]!=close {
-   if c==123 {push(out,js_string(s,p));js_ws(s,p);p[0]=p[0]+1;}
-   push(out,js_value(s,p));js_ws(s,p);
-   if s[p[0]]==44 {p[0]=p[0]+1;js_ws(s,p);}
-  }
-  p[0]=p[0]+1;return out;
- }
- let a=p[0];
- while p[0]<len(s) && s[p[0]]!=44 && s[p[0]]!=125 && s[p[0]]!=93 && s[p[0]]>32 {p[0]=p[0]+1;}
- let tok=slice(s,a,p[0]);
- if tok=="true" {return 1;}
- if tok=="false" || tok=="null" {return 0;}
- return parse_number(tok);
-}
-fn get(obj,key) {
- let i=0;
- while i<len(obj) {if obj[i]==key {return obj[i+1];}i=i+2;}
- error(concat("roadmap.json: missing key ",key));return 0;
-}
+use "../../lib/json.nex";
 
 # Lettering is capitals; the stroke font has no ampersand.
 fn upper(str) {
@@ -137,18 +94,18 @@ fn develop(s,w,h) {
 }
 
 fn main() {
- let src=read("roadmap.json");let p=list();push(p,0);let doc=js_value(src,p);
- let groups=get(doc,"groups");
+ let doc=json_parse(read("roadmap.json"));
+ let groups=json_get(doc,"groups");
 
  # --- Flatten the register. ---
  let ids=list();let names=list();let states=list();let raw=list();let codes=list();let starts=list();let gids=list();
  let g=0;
  while g<len(groups) {
-  let items=get(groups[g],"items");push(starts,len(ids));push(gids,get(groups[g],"id"));
+  let items=json_get(groups[g],"items");push(starts,len(ids));push(gids,json_get(groups[g],"id"));
   let j=0;
   while j<len(items) {
-   push(ids,get(items[j],"id"));push(names,upper(get(items[j],"en")));push(states,get(items[j],"status"));
-   push(raw,get(items[j],"requires"));push(codes,cat3(get(groups[g],"id"),".",two(j+1)));
+   push(ids,json_get(items[j],"id"));push(names,upper(json_get(items[j],"en")));push(states,json_get(items[j],"status"));
+   push(raw,json_get(items[j],"requires"));push(codes,cat3(json_get(groups[g],"id"),".",two(j+1)));
    j=j+1;
   }
   g=g+1;
@@ -183,7 +140,7 @@ fn main() {
  pc_box(s,34,30,1566,h-32,1.1,0.95,10);pc_box(s,42,38,1558,h-40,0.6,0.7,20);
  label(s,font,"DEVELOPMENT ATLAS",84,124,50,1.7,0.97,100);
  label(s,font,cat3(text(i64(n))," GATES AND ",cat3(text(i64(links))," DIRECT PREREQUISITES. LONGEST CHAIN: ",cat3(text(i64(longest))," LINKS.",""))),88,170,14,0.9,0.9,110);
- label_right(s,font,cat3(get(doc,"asOf"),"   ",slice(get(doc,"sourceCommit"),0,10)),1516,92,10.5,0.7,0.8,120);
+ label_right(s,font,cat3(json_get(doc,"asOf"),"   ",slice(json_get(doc,"sourceCommit"),0,10)),1516,92,10.5,0.7,0.8,120);
 
  # Counts by state.
  let k=0;
