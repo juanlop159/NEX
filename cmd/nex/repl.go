@@ -261,7 +261,7 @@ func (s *replSession) command(line string) (quit bool,err error) {
 	switch cmd {
 	case ":quit",":exit":return true,nil
 	case ":help":
-		fmt.Fprintln(s.out,"NEX LAB | commands\n  :learn [es]        small experiments to try\n  :challenge [1-5]   practice with verified exercises\n  :check             check the selected exercise\n  :vars              inspect current values and types\n  :functions         show defined functions\n  :inspect EXPR      show actual compiled bytecode, without execution\n  :history           recent successful source cells (memory only)\n  :undo              restore previous in-memory state\n  :reset             clear session\n  :begin / :end      enter a multi-line cell explicitly\n  :cancel            discard unfinished input\n  :quit              leave the lab")
+		fmt.Fprintln(s.out,"NEX LAB | commands\n  :learn [es]        small experiments to try\n  :challenge [1-5]   practice with verified exercises\n  :check             check the selected exercise\n  :vars              inspect current values and types\n  :functions         show defined functions\n  :inspect EXPR      show actual compiled bytecode, without execution\n  :trace EXPR        execute a computational expression in isolation\n  :compare EXPR      compare raw and optimized execution counts\n  :history           recent successful source cells (memory only)\n  :undo              restore previous in-memory state\n  :reset             clear session\n  :begin / :end      enter a multi-line cell explicitly\n  :cancel            discard unfinished input\n  :quit              leave the lab")
 	case ":learn":
 		if arg=="es" {
 			fmt.Fprintln(s.out,"01  Números      i64(19) + i64(23)\n02  Variables    let n = i64(7)\n                 n = n * i64(6)\n                 n\n03  Funciones    fn twice(x) { return x + x; }\n                 twice(i64(21))\n04  Listas       let a = list()\n                 push(a, i64(42));\n                 a[0]\n05  Texto        let word = \"NEX\"\n                 i64(word[1])\n06  Compilador   :inspect twice(i64(21))\nUsa :challenge para practicar. El punto y coma suprime el resultado de una expresión. Los índices de la VM son números ordinarios.")
@@ -277,6 +277,8 @@ func (s *replSession) command(line string) (quit bool,err error) {
 		if len(s.state.functions)==0 {fmt.Fprintln(s.out,"no functions")}
 		for _,k:=range replKeys(s.state.functions) {fmt.Fprintln(s.out,s.state.functions[k])}
 	case ":inspect":return false,s.inspect(arg)
+	case ":trace":return false,s.traceExpression(arg,false)
+	case ":compare":return false,s.traceExpression(arg,true)
 	case ":history":
 		for i,x:=range s.history {fmt.Fprintf(s.out,"%02d  %s\n",i+1,x)}
 	case ":undo":
