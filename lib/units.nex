@@ -1,0 +1,11 @@
+# SI units for the static checker (docs/TYPES.md, "Units").
+# Units exist only while compiling: at run time a quantity is a plain num.
+unit m; unit kg; unit s; unit A; unit K; unit mol; unit cd;
+unit Hz = 1/s;
+unit N = kg*m/s^2;
+unit Pa = N/m^2;
+unit J = N*m;
+unit W = J/s;
+unit C = A*s;
+unit V = W/A;
+unit Ohm = V/A;

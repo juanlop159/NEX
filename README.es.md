@@ -93,7 +93,7 @@ fn main() {
 }
 ```
 
-Salida: `11`. Si se escribe `first(points).z`, el compilador lo rechaza con `Vec has no field z`. Consulta el [sistema de tipos](docs/TYPES.md) y su suite de conformidad.
+Salida: `11`. Si se escribe `first(points).z`, el compilador lo rechaza con `Vec has no field z`. Los tipos también pueden llevar unidades físicas: `fn kinetic(mass: kg, v: m/s) -> J` se comprueba dimensionalmente y no cuesta nada al ejecutar. Consulta el [sistema de tipos](docs/TYPES.md) y su suite de conformidad.
 
 ### Una imagen matemática
 

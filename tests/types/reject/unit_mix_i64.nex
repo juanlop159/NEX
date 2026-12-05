@@ -1,0 +1,7 @@
+# error: unit_mix_i64.nex:6: operator * cannot mix num and i64; convert with i64() or f64()
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 1;
+ print(d * i64(2));
+}

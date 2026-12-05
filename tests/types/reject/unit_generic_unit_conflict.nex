@@ -1,0 +1,9 @@
+# error: unit_generic_unit_conflict.nex:8: argument 2 of lerp: expected m, found s
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn lerp[unit U](a: U, b: U, t: num) -> U { return a + (b - a) * t; }
+fn main() {
+ let d: m = 1;
+ let t: s = 1;
+ print(lerp(d, t, 0.5));
+}

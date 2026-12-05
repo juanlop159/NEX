@@ -1,0 +1,8 @@
+# error: unit_argument_unit.nex:7: argument 1 of fall: expected s, found m
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn fall(t: s) -> m { return 4.9 * (1: m/s^2) * t * t; }
+fn main() {
+ let d: m = 3;
+ print(fall(d));
+}

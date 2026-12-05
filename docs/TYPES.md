@@ -31,6 +31,7 @@ The checker is part of the compiler written in NEX (`core/compiler.nex`). It run
 | `array` | fixed-length array of `num` |
 | `list[T]` | growable list whose elements are `T` |
 | `Name`, `Name[T, U]` | a struct, with its type arguments if it has parameters |
+| `m`, `m/s`, `kg*m^2/s^2` | a `num` measured in that unit (see [Units](#units)) |
 | `any` | a value whose type is checked only when the program runs |
 
 Two types are *consistent* when they are equal, or equal everywhere neither says `any`. `list[any]` is consistent with `list[num]`; `Pair[num, str]` is not consistent with `Pair[num, num]`. A value may be used wherever a consistent type is expected. Structs are nominal: two structs with the same fields are different types. Nothing converts implicitly; `i64(x)` and `f64(x)` convert between the number types.
@@ -114,6 +115,47 @@ Builtins have fixed signatures:
 | `print is_number is_i64` | `(any) -> num` |
 | `seconds` | `() -> num` |
 
+## Units
+
+A unit is declared once and then used as a type. A value of type `m/s` is a `num` that the compiler knows is a length divided by a time. Units are checked through arithmetic and erased: the running program computes with plain numbers and pays nothing.
+
+```nex
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;                 # a derived unit is a name for a product of powers
+
+pure fn kinetic(mass: kg, v: m/s) -> kg*m^2/s^2 { return 0.5 * mass * v * v; }
+pure fn spring_period(mass: kg, k: N/m) -> s { return 2 * 3.141592653589793 * sqrt(mass / k); }
+
+fn main() {
+ let g: m/s^2 = 9.81;
+ let t: s = 2;
+ let v = g * t;                    # m/s
+ print(kinetic(3, v));
+ print(v + t);                     # refused: operator + needs the same unit on both sides, found m/s and s
+}
+```
+
+`spring_period` compiles only because `sqrt(kg / (kg/s^2))` is `s`: the dimensions of the formula are proved before it runs.
+
+| Construct | Rule |
+|---|---|
+| unit expression | names joined by `*` and `/`, whole powers with `^`, `1` for an empty numerator: `m/s^2`, `1/s`, `s^-1` |
+| `a * b`, `a / b` | units multiply and divide; a plain `num` is a factor without unit |
+| `a + b`, `a - b`, `a % b`, comparisons, `==`, `min`, `max` | the same unit on both sides |
+| `-a`, `abs(a)`, `floor(a)` | the unit of `a` |
+| `sqrt(a)` | half of every power; refused if a power is odd |
+| `sin cos exp log`, an index, a condition | a plain `num`: `exp(-b*t/mass)` is accepted only when the exponent has no unit |
+| `text(a)`, `print(a)` | any quantity; the number is printed without its unit |
+| a number literal | takes the unit expected where it is written: `let g: m/s^2 = 9.81;`, `d > 10`, `move(p, 5)`; as a factor it stays a plain number |
+| `(e: m)`, `(q: num)` | the only way a computed plain number gains a unit or a quantity loses it |
+| `fn lerp[unit U](a: U, b: U, t: num) -> U` | a unit parameter: any quantity, inferred at the call; arithmetic on it is allowed |
+
+A quantity never becomes a plain number, or the reverse, by assignment or by passing it: `let n: num = distance;` is refused. Unit parameters also work on structs (`struct Vec2[unit U] { x: U, y: U }`) and inside products (`fn rate[unit U](total: U, t: s) -> U/s`). Arrays hold plain numbers; a `list[m]` holds quantities.
+
+`lib/units.nex` declares the SI base units and the common derived ones. `lib/laws.nex` states physical laws with their units, and `tests/laws.nex` validates seven of them against analytic references, each within a stated error budget (integrators against closed-form solutions, with budgets taken from the integrator's known error terms).
+
+Not included: scale conversion between units of the same dimension (`km` to `m`), units on array elements, and error bounds propagated through a computation.
+
 ## Returns
 
 A function that declares a return type must return a value of that type on every path. A path ends at `return`, at an `if` whose two branches both end, or at a call to `error(...)` used as a statement. A loop is never taken to end a path, so a `while` that always returns must still be followed by a `return` or an `error`. Functions without a declared return type keep the old rule and return 0 when control reaches the end.
@@ -147,8 +189,8 @@ Every compile error names the file and line, then the problem: `shapes.nex:12: a
 
 `python3 tests/types_conformance.py` runs every case on the Go host and on `nexvm`:
 
-- `tests/types/accept/`: 11 programs that must compile and print exactly the output written in the file, covering structs, inference, generic structs and functions, `i64`, pure functions, return paths, assignment paths, declarations across files, the boundary with untyped code, and stated types.
-- `tests/types/reject/`: 74 programs that must be refused with exactly the diagnostic written in the file, one rule each.
+- `tests/types/accept/`: 13 programs that must compile and print exactly the output written in the file, covering structs, inference, generic structs and functions, `i64`, pure functions, return paths, assignment paths, declarations across files, the boundary with untyped code, stated types, and units.
+- `tests/types/reject/`: 105 programs that must be refused with exactly the diagnostic written in the file, one rule each.
 - `tests/types/erasure/`: an annotated program and the same program without annotations must compile to byte-identical bytecode.
 
 Before this change was accepted, every `.nex` file of the repository was compiled by the previous compiler and by this one: the 47 programs both accept produce byte-identical bytecode. One example the previous compiler accepted is now refused (`examples/native_string.nex` indexes with an `i64`); it already stopped with `expected number` when run on the VM.

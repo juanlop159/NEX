@@ -1,0 +1,7 @@
+# error: unit_ascribe_other_unit.nex:6: a value of type m cannot be treated as s
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 1;
+ print((d: s));
+}

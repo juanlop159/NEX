@@ -1,0 +1,124 @@
+# Validation of lib/laws.nex against analytic references. Each check states its
+# error budget; the program stops if a law leaves it. The output has no
+# measured digits, so it is the same on every host.
+use "../lib/laws.nex";
+
+fn within[unit U](name: str, difference: U, budget: U) -> num {
+ if abs(difference) > budget { error(concat("outside its error budget: ", name)); }
+ print(concat("PASS ", name));
+ return 1;
+}
+
+# Velocity Verlet is exact for constant acceleration: only rounding remains.
+fn uniform_acceleration() -> num {
+ let g = -standard_gravity(); let dt: s = 0.001;
+ let x: m = 100; let v: m/s = 3; let t: s = 0; let n = 0;
+ while n < 2000 { x = x + v*dt + 0.5*g*dt*dt; v = v + g*dt; t = t + dt; n = n + 1; }
+ return within("uniform acceleration: integrated position, budget 1e-9 m", x - position(100, 3, g, t), 1e-9);
+}
+
+# 20 periods of a 0.5 kg mass on a 200 N/m spring, 1000 steps per period.
+# Velocity Verlet theory: the energy oscillates by (w dt)^2/4 = 9.9e-6 and the
+# period is short by (w dt)^2/24 = 1.6e-6; the budgets leave a factor of 2 to 3.
+fn spring() -> num {
+ let mass: kg = 0.5; let k: N/m = 200;
+ let period = spring_period(mass, k); let dt = period/1000;
+ let x: m = 0.1; let v: m/s = 0; let a = -k/mass*x;
+ let e0 = spring_energy(mass, k, x, v); let worst = 0;
+ let t: s = 0; let first: s = -1; let last: s = 0; let crossings = 0; let n = 0;
+ while n < 20000 {
+  let before = x;
+  x = x + v*dt + 0.5*a*dt*dt;
+  let a_next = -k/mass*x;
+  v = v + 0.5*(a + a_next)*dt; a = a_next; t = t + dt;
+  let drift = abs(spring_energy(mass, k, x, v) - e0)/e0;
+  if drift > worst { worst = drift; }
+  if before > 0 && x <= 0 {
+   let cross = t - dt*(x/(x - before));
+   if first < 0 { first = cross; }
+   last = cross; crossings = crossings + 1;
+  }
+  n = n + 1;
+ }
+ within("spring: energy conserved over 20 periods, budget 2e-5 relative", worst, 2e-5);
+ let measured = (last - first)/(crossings - 1);
+ return within("spring: measured period against 2 pi sqrt(m/k), budget 5e-6 relative", (measured - period)/period, 5e-6);
+}
+
+# Nonlinear pendulum released at 0.01 rad. The small-angle law differs from
+# the true period by amplitude^2/16 = 6.25e-6.
+fn pendulum() -> num {
+ let length: m = 1; let g = standard_gravity();
+ let period = pendulum_period(length, g); let dt = period/4000;
+ let theta = 0.01; let omega: 1/s = 0; let alpha = -g/length*sin(theta);
+ let t: s = 0; let first: s = -1; let last: s = 0; let crossings = 0; let n = 0;
+ while n < 12000 {
+  let before = theta;
+  theta = theta + (omega*dt + 0.5*alpha*dt*dt);
+  let alpha_next = -g/length*sin(theta);
+  omega = omega + 0.5*(alpha + alpha_next)*dt; alpha = alpha_next; t = t + dt;
+  if before > 0 && theta <= 0 {
+   let cross = t - dt*(theta/(theta - before));
+   if first < 0 { first = cross; }
+   last = cross; crossings = crossings + 1;
+  }
+  n = n + 1;
+ }
+ let measured = (last - first)/(crossings - 1);
+ return within("pendulum: small-angle period at 0.01 rad, budget 1e-5 relative", (measured - period)/period, 1e-5);
+}
+
+# One circular orbit 7000 km from the centre of the Earth, 8000 steps. A
+# second-order integrator arrives about 9 m along the orbit from its start
+# (phase error (2 pi / 3)(w dt)^2); the budget is 20 m in 44 000 km.
+fn orbit() -> num {
+ let mu: m^3/s^2 = 3.986004418e14; let r0: m = 7000000;
+ let period = orbital_period(r0, mu); let dt = period/8000;
+ let x = r0; let y: m = 0; let vx: m/s = 0; let vy = orbital_speed(r0, mu);
+ let e0 = orbital_energy(r0, vy, mu); let worst = 0;
+ let r = sqrt(x*x + y*y); let ax = -mu*x/(r*r*r); let ay = -mu*y/(r*r*r); let n = 0;
+ while n < 8000 {
+  x = x + vx*dt + 0.5*ax*dt*dt; y = y + vy*dt + 0.5*ay*dt*dt;
+  r = sqrt(x*x + y*y);
+  let ax_next = -mu*x/(r*r*r); let ay_next = -mu*y/(r*r*r);
+  vx = vx + 0.5*(ax + ax_next)*dt; vy = vy + 0.5*(ay + ay_next)*dt;
+  ax = ax_next; ay = ay_next;
+  let drift = abs((orbital_energy(r, sqrt(vx*vx + vy*vy), mu) - e0)/e0);
+  if drift > worst { worst = drift; }
+  n = n + 1;
+ }
+ within("orbit: returns to its start after 2 pi sqrt(r^3/mu), budget 20 m", sqrt((x - r0)*(x - r0) + y*y), 20);
+ return within("orbit: energy conserved, budget 1e-10 relative", worst, 1e-10);
+}
+
+# One mole at 273.15 K in the molar volume of an ideal gas at one atmosphere.
+fn ideal_gas() -> num {
+ return within("ideal gas: one mole at 273.15 K and 22.414 L, budget 0.01 Pa", ideal_gas_pressure(1, 273.15, 0.022413969545014137) - 101325, 0.01);
+}
+
+# Fourth-order Runge-Kutta for 3 s of fall with linear drag against the
+# analytic solution (m g / b)(1 - exp(-b t / m)).
+fn drag() -> num {
+ let mass: kg = 80; let b: kg/s = 12; let g = standard_gravity();
+ let dt: s = 0.001; let v: m/s = 0; let t: s = 0; let n = 0;
+ while n < 3000 {
+  let k1 = drag_acceleration(mass, b, g, v);
+  let k2 = drag_acceleration(mass, b, g, v + 0.5*dt*k1);
+  let k3 = drag_acceleration(mass, b, g, v + 0.5*dt*k2);
+  let k4 = drag_acceleration(mass, b, g, v + dt*k3);
+  v = v + dt/6*(k1 + 2*k2 + 2*k3 + k4); t = t + dt; n = n + 1;
+ }
+ return within("drag: integrated speed against the analytic solution, budget 1e-9 m/s", v - drag_velocity(mass, b, g, t), 1e-9);
+}
+
+# A body dropped from 20 m arrives with the energy it had at the top.
+fn energy() -> num {
+ let mass: kg = 2; let g = standard_gravity(); let height: m = 20;
+ let v = sqrt(2*g*height);
+ return within("energy: kinetic at the bottom equals m g h, budget 1e-9 J", kinetic_energy(mass, v) - potential_energy(mass, g, height), 1e-9);
+}
+
+fn main() {
+ uniform_acceleration(); spring(); pendulum(); orbit(); ideal_gas(); drag(); energy();
+ print("7 laws within their error budgets; every formula dimensionally checked at compile time");
+}

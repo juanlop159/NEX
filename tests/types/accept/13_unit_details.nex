@@ -1,0 +1,36 @@
+#> 6
+#> 2
+#> 9
+#> 3
+#> 12
+#> 4
+#> ok
+# Corners of the unit rules: untyped values, lists of quantities, a type
+# parameter that hides a unit of the same name, negative and repeated powers,
+# and solving for a unit parameter inside a product.
+unit m; unit s; unit A;
+struct Pair[A, B] { first: A, second: B }
+
+fn untyped(x) { return x + x; }
+pure fn area(w: m, h: m) -> m^2 { return w * h; }
+pure fn side(a: m^2) -> m { return sqrt(a); }
+pure fn rate[unit U](total: U, t: s) -> U/s { return total / t; }
+pure fn per_second[unit U](r: U/s) -> U { return r * (1: s); }
+pure fn inverse(t: s) -> s^-1 { return 1 / t; }
+
+fn main() {
+ let w: m = 3;
+ let from_any: m = untyped(w);
+ print(from_any);
+ let lengths: list[m] = list(); push(lengths, w); push(lengths, 2);
+ print(lengths[1]);
+ let a = area(lengths[0], w);
+ print(a);
+ print(side(a));
+ let current: A = 4;
+ let pair = Pair(current, "amps");
+ print(pair.first * 3);
+ print(per_second(rate(a, (2: s))) - 0.5);
+ let hz: 1/s = inverse(2);
+ if hz * (2: s) == 1 && pair.second == "amps" { print("ok"); }
+}

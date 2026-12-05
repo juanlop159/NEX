@@ -1,0 +1,48 @@
+#> 19.62
+#> 19.62
+#> 577.4166
+#> 3.141592653589793
+#> 24.62
+#> 5
+#> 1
+#> 1
+#> 1
+#> 0
+#> 19.62
+#> 49.620000000000005
+# Units of measure: declared once, written in annotations, checked through
+# arithmetic, and gone when the program runs.
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+unit J = N*m;
+unit Hz = 1/s;
+
+struct Vec2[unit U] { x: U, y: U }
+
+pure fn kinetic(mass: kg, v: m/s) -> J { return 0.5 * mass * v * v; }
+pure fn spring_period(mass: kg, k: N/m) -> s { return 2 * 3.141592653589793 * sqrt(mass / k); }
+pure fn lerp[unit U](a: U, b: U, t: num) -> U { return a + (b - a) * t; }
+pure fn norm[unit U](v: Vec2[U]) -> U { return sqrt(v.x*v.x + v.y*v.y); }
+pure fn speed[unit L, unit T](d: L, t: T) -> L/T { return d / t; }
+pure fn frequency(period: s) -> Hz { return 1 / period; }
+
+fn main() {
+ let g: m/s^2 = 9.81;
+ let t: s = 2;
+ let v = g * t;
+ let d = 0.5 * g * t * t;
+ print(v);
+ print(d);
+ print(kinetic(3, v));
+ print(spring_period(2, 8));
+ print(lerp(d, d + 10, 0.5));
+ let p: Vec2[m] = Vec2(3, 4);
+ print(norm(p));
+ print(speed(d, t) == v / 2);
+ print(frequency(t) * t);
+ if d > 10 { print(1); }
+ let ratio: num = d / (5: m);
+ print(sin(ratio - ratio));
+ print((d: num));
+ print(abs(-d) + max(d, 30));
+}

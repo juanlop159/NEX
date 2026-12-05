@@ -1,0 +1,8 @@
+# error: unit_index_with_length.nex:7: an index must be num, found m
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 1;
+ let xs = list(); push(xs, 1); push(xs, 2);
+ print(xs[d]);
+}

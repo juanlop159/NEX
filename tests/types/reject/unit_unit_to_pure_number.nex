@@ -1,0 +1,7 @@
+# error: unit_unit_to_pure_number.nex:6: cannot initialize n: num with a value of type m
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 5;
+ let n: num = d;
+}

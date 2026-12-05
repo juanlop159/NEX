@@ -1,0 +1,6 @@
+# error: unit_unit_named_as_struct.nex:5: reserved or duplicate type: kg2
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+struct kg2 { x: num }
+unit kg2;
+fn main() { }

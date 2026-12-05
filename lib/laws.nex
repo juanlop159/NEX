@@ -1,0 +1,34 @@
+# Physical laws with their units. The compiler checks the dimensions of every
+# formula below; tests/laws.nex checks the numbers against analytic references
+# within a stated error budget.
+use "units.nex";
+
+pure fn pi() -> num { return 3.141592653589793; }
+# CODATA 2018 (exact since the 2019 SI): R = 8.314 462 618... J/(mol K).
+pure fn gas_constant() -> J/mol/K { return 8.314462618; }
+# Standard gravity, exact by definition.
+pure fn standard_gravity() -> m/s^2 { return 9.80665; }
+
+# Motion under constant acceleration.
+pure fn position(x0: m, v0: m/s, a: m/s^2, t: s) -> m { return x0 + v0*t + 0.5*a*t*t; }
+pure fn kinetic_energy(mass: kg, v: m/s) -> J { return 0.5*mass*v*v; }
+pure fn potential_energy(mass: kg, g: m/s^2, height: m) -> J { return mass*g*height; }
+
+# Mass on a spring: period and total energy.
+pure fn spring_period(mass: kg, k: N/m) -> s { return 2*pi()*sqrt(mass/k); }
+pure fn spring_energy(mass: kg, k: N/m, x: m, v: m/s) -> J { return 0.5*mass*v*v + 0.5*k*x*x; }
+
+# Pendulum, small-angle period.
+pure fn pendulum_period(length: m, g: m/s^2) -> s { return 2*pi()*sqrt(length/g); }
+
+# Circular orbit around a body of gravitational parameter mu = G M.
+pure fn orbital_speed(r: m, mu: m^3/s^2) -> m/s { return sqrt(mu/r); }
+pure fn orbital_period(r: m, mu: m^3/s^2) -> s { return 2*pi()*sqrt(r*r*r/mu); }
+pure fn orbital_energy(r: m, v: m/s, mu: m^3/s^2) -> m^2/s^2 { return 0.5*v*v - mu/r; }
+
+# Ideal gas.
+pure fn ideal_gas_pressure(n: mol, temperature: K, volume: m^3) -> Pa { return n*gas_constant()*temperature/volume; }
+
+# Fall with drag proportional to speed (coefficient b).
+pure fn drag_acceleration(mass: kg, b: kg/s, g: m/s^2, v: m/s) -> m/s^2 { return g - b/mass*v; }
+pure fn drag_velocity(mass: kg, b: kg/s, g: m/s^2, t: s) -> m/s { return mass*g/b*(1 - exp(-b*t/mass)); }

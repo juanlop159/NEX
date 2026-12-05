@@ -7,15 +7,19 @@
 # fields in declaration order. The specification is docs/TYPES.md.
 #
 # Parser state p:  0 tokens  1 cursor  2 code  3 scope  4 slot count
-#                  5 program [structs, functions, untyped]
-#                  6 function [return type, pure, type parameters, file]
+#                  5 program [structs, functions, untyped, units]
+#                  6 function [return type, pure, type parameters, file, unit parameters]
 #                  7 whether the last expression built a new value
+#                  8 whether it was a bare number literal
+#                  9 the same flag for each argument of the call being checked
 # Token:           [kind, text, line]   kind 0 symbol 1 name 2 number 3 string 4 end
 # Scope entry:     [name, slot, type, owned]
-# Struct entry:    [name, type parameters, field names, field types, tokens, cursor, file]
+# Struct entry:    [name, type parameters, field names, field types, tokens, cursor, file, unit parameters]
 # Function entry:  [name, type parameters, parameter types, return type, pure,
-#                   tokens, cursor, file, parameter names, name token, body cursor]
-# Type:            a canonical string: any num i64 str array list[T] Name Name[T,U]
+#                   tokens, cursor, file, parameter names, name token, body cursor, unit parameters]
+# Unit entry:      [name, factors, tokens, cursor of its definition or -1, file, state, name token]
+# Type:            a canonical string: any num i64 str array list[T] Name Name[T,U],
+#                  or a quantity such as m, 1/s, kg*m^2/s^2 (see units below)
 #
 # A tool that embeds this parser for another dialect (core/native_abi.nex)
 # creates it with parser_untyped: every expression is then any, and calls are
@@ -53,9 +57,11 @@ fn lex_nex(s) {
 # ---------------------------------------------------------------- parser state
 fn parser_new(tokens,program,file) {
  let p=quad(tokens,0,list(),list()); push(p,0); push(p,program);
- push(p,quad("any",0,list(),file)); push(p,0); return p;
+ let f=quad("any",0,list(),file); push(f,list());
+ push(p,f); push(p,0); push(p,0); push(p,list()); return p;
 }
-fn parser_untyped(tokens,file) { return parser_new(tokens,triple(list(),list(),1),file); }
+fn program_new(untyped) { let g=triple(list(),list(),untyped); push(g,list()); return g; }
+fn parser_untyped(tokens,file) { return parser_new(tokens,program_new(1),file); }
 fn base_name(path) { let i=len(path); while i>0 && path[i-1]!=47 { i=i-1; } return slice(path,i,len(path)); }
 fn fail_at(p,t,message) { error(join5(p[6][3],":",text(t[2]),": ",message)); return 0; }
 fn current(p) { return p[0][p[1]]; }
@@ -107,28 +113,161 @@ fn ty_ok(a,b) {
 fn ty_subst(t,names,vals) {
  let k=find_text(names,t);
  if k>=0 { if vals[k]=="" { return "any"; } return vals[k]; }
+ if un_composite(t) {
+  let v=un_parse(t); let out=list(); let n=0;
+  while n<len(v) {
+   let j=find_text(names,v[n][0]);
+   if j<0 { out=un_mul(out,un_one(v[n][0]),v[n][1]); }
+   else { if vals[j]=="" || vals[j]=="any" { return "any"; } out=un_mul(out,un_parse(vals[j]),v[n][1]); }
+   n=n+1;
+  }
+  return un_text(out);
+ }
  let x=ty_split(t); if len(x)==1 { return t; }
  let i=1; while i<len(x) { x[i]=ty_subst(x[i],names,vals); i=i+1; }
  return ty_join(x);
 }
 # Can a value of type act be used where pat is expected? Binds the type
-# parameters of pat (names) in vals as it goes.
-fn ty_unify(pat,act,names,vals) {
+# parameters of pat (names) in vals as it goes; those listed in unames only
+# accept quantities.
+fn ty_unify(p,pat,act,names,vals,unames) {
  let k=find_text(names,pat);
  if k>=0 {
+  if find_text(unames,pat)>=0 && act!="any" && !un_is(p,act) { return 0; }
   if vals[k]=="" || vals[k]=="any" { vals[k]=act; return 1; }
   return ty_ok(vals[k],act);
  }
  if pat=="any" || act=="any" { return 1; }
+ if un_composite(pat) { return un_unify(p,pat,act,names,vals); }
  let x=ty_split(pat); let y=ty_split(act);
  if x[0]!=y[0] || len(x)!=len(y) { return 0; }
- let i=1; while i<len(x) { if !ty_unify(x[i],y[i],names,vals) { return 0; } i=i+1; }
+ let i=1; while i<len(x) { if !ty_unify(p,x[i],y[i],names,vals,unames) { return 0; } i=i+1; }
  return 1;
 }
 fn ty_blank(names) { let vals=list(); let i=0; while i<len(names) { push(vals,""); i=i+1; } return vals; }
 fn ty_builtin(s) { return s=="any" || s=="num" || s=="i64" || s=="str" || s=="array" || s=="list"; }
+
+# ---------------------------------------------------------------- units
+# A quantity type is a product of powers of base units in canonical form:
+# factors in byte order, numerator first, then each denominator ("m",
+# "1/s", "kg*m^2/s^2"). The dimensionless quantity is num. As a list it is
+# [[name, exponent], ...] in the same order.
+fn text_before(a,b) {
+ let n=len(a); if len(b)<n { n=len(b); }
+ let i=0; while i<n { if a[i]!=b[i] { return a[i]<b[i]; } i=i+1; }
+ return len(a)<len(b);
+}
+fn un_one(name) { let v=list(); push(v,pair(name,1)); return v; }
+# a * b^k
+fn un_mul(a,b,k) {
+ let out=list(); let i=0; let j=0;
+ while i<len(a) || j<len(b) {
+  if j>=len(b) || (i<len(a) && text_before(a[i][0],b[j][0])) { push(out,pair(a[i][0],a[i][1])); i=i+1; }
+  else { if i>=len(a) || text_before(b[j][0],a[i][0]) { if b[j][1]*k!=0 { push(out,pair(b[j][0],b[j][1]*k)); } j=j+1; }
+  else { let e=a[i][1]+b[j][1]*k; if e!=0 { push(out,pair(a[i][0],e)); } i=i+1; j=j+1; } }
+ }
+ return out;
+}
+fn un_text(v) {
+ let top=""; let bottom=""; let i=0;
+ while i<len(v) {
+  let e=v[i][1]; let f=v[i][0];
+  if abs(e)!=1 { f=join3(f,"^",text(abs(e))); }
+  if e>0 { if top!="" { top=concat(top,"*"); } top=concat(top,f); } else { bottom=join3(bottom,"/",f); }
+  i=i+1;
+ }
+ if top=="" { if bottom=="" { return "num"; } top="1"; }
+ return concat(top,bottom);
+}
+fn un_parse(t) {
+ let v=list(); if t=="num" { return v; }
+ let n=len(t); let i=0; let sign=1;
+ while i<n {
+  let a=i; while i<n && t[i]!=42 && t[i]!=47 && t[i]!=94 { i=i+1; }
+  let name=slice(t,a,i); let e=1;
+  if i<n && t[i]==94 { i=i+1; let b=i; while i<n && digit(t[i]) { i=i+1; } e=parse_number(slice(t,b,i)); }
+  if name!="1" { v=un_mul(v,un_one(name),sign*e); }
+  if i<n { if t[i]==47 { sign=-1; } i=i+1; }
+ }
+ return v;
+}
+# A type string with * / ^ outside brackets is a quantity.
+fn un_composite(t) {
+ let i=0; let found=0;
+ while i<len(t) { let c=t[i]; if c==91 { return 0; } if c==42 || c==47 || c==94 { found=1; } i=i+1; }
+ return found;
+}
+# Is t a quantity type (num included) where p is parsing?
+fn un_is(p,t) {
+ if t=="num" || un_composite(t) { return 1; }
+ return find_named(p[5][3],t)>=0 || find_text(p[6][4],t)>=0;
+}
+# Solve pat = act for the one unbound unit parameter of pat, if any.
+fn un_unify(p,pat,act,names,vals) {
+ if !un_is(p,act) { return 0; }
+ let v=un_parse(pat); let rest=un_parse(act); let unknown=-1; let power=0; let count=0; let i=0;
+ while i<len(v) {
+  let j=find_text(names,v[i][0]);
+  if j<0 { rest=un_mul(rest,un_one(v[i][0]),-v[i][1]); }
+  else { if vals[j]=="" || vals[j]=="any" { count=count+1; unknown=j; power=v[i][1]; }
+  else { rest=un_mul(rest,un_parse(vals[j]),-v[i][1]); } }
+  i=i+1;
+ }
+ if count==0 { return len(rest)==0; }
+ if count>1 { return 0; }
+ i=0; while i<len(rest) { if rest[i][1]%power!=0 { return 0; } put(rest[i],1,rest[i][1]/power); i=i+1; }
+ vals[unknown]=un_text(rest); return 1;
+}
+# Factors of a declared unit; a derived unit is resolved on first use.
+fn unit_value(p,u,t) {
+ if u[5]==2 { return u[1]; }
+ if u[5]==1 { fail_at(p,t,join3("unit ",u[0]," is defined in terms of itself")); }
+ put(u,5,1);
+ let v=un_one(u[0]);
+ if u[3]>=0 { let q=parser_new(u[2],p[5],u[4]); put(q,1,u[3]); v=un_parse(unit_nex(q)); want(q,";"); }
+ put(u,1,v); put(u,5,2);
+ return v;
+}
+fn unit_factor(p) {
+ let t=take(p); let v=list();
+ if t[0]!=2 || t[1]!="1" {
+  if find_text(p[6][4],t[1])>=0 { v=un_one(t[1]); }
+  else {
+   let k=find_named(p[5][3],t[1]);
+   if t[0]!=1 || k<0 { fail_at(p,t,concat(t[1]," is not a unit")); }
+   v=unit_value(p,p[5][3][k],t);
+  }
+ }
+ if accept(p,"^") {
+  let negative=accept(p,"-"); let et=take(p);
+  if et[0]!=2 || floor(parse_number(et[1]))!=parse_number(et[1]) { fail_at(p,et,"a unit exponent must be a whole number"); }
+  let e=parse_number(et[1]); if negative { e=-e; }
+  v=un_mul(list(),v,e);
+ }
+ return v;
+}
+# unit expression: factor { ("*" | "/") factor }, factor: name or 1, optionally ^n
+fn unit_nex(p) {
+ let v=unit_factor(p); let more=1;
+ while more {
+  if accept(p,"*") { v=un_mul(v,unit_factor(p),1); }
+  else { if accept(p,"/") { v=un_mul(v,unit_factor(p),-1); } else { more=0; } }
+ }
+ return un_text(v);
+}
+# A bare number literal takes the unit expected of it.
+fn fits(p,wanted,got) { return ty_ok(wanted,got) || (p[8] && got=="num" && un_is(p,wanted)); }
+fn adopts_unit(p,literal,got,pat,unames) {
+ return literal && got=="num" && (find_text(unames,pat)>=0 || un_composite(pat) || find_named(p[5][3],pat)>=0);
+}
+
+# ---------------------------------------------------------------- type syntax
 # Parse a type and return its canonical string.
 fn type_nex(p) {
+ let first=current(p);
+ # A plain type parameter hides a unit of the same name (A, K, V are both).
+ let hidden=find_text(p[6][2],first[1])>=0 && find_text(p[6][4],first[1])<0;
+ if (first[0]==2 && first[1]=="1") || (first[0]==1 && !hidden && (find_text(p[6][4],first[1])>=0 || find_named(p[5][3],first[1])>=0)) { return unit_nex(p); }
  let t=take(p); if t[0]!=1 { fail_at(p,t,concat("expected a type, found ",t[1])); }
  let s=t[1]; let args=list(); push(args,s);
  if accept(p,"[") { push(args,type_nex(p)); while accept(p,",") { push(args,type_nex(p)); } want(p,"]"); }
@@ -141,16 +280,20 @@ fn type_nex(p) {
  if given!=expected { fail_at(p,t,join5(s," takes ",text(expected)," type argument(s), found ",text(given))); }
  return ty_join(args);
 }
-# Type parameter list "[T, U]" after a struct or function name.
-fn type_params(p) {
+# Type parameter list "[T, unit U]" after a struct or function name. A
+# parameter marked unit stands for a quantity and is also added to unames.
+fn type_params(p,unames) {
  let names=list();
  if accept(p,"[") {
   let more=1;
   while more {
+   let is_unit=0;
+   if symbol(p,"unit") && p[0][p[1]+1][0]==1 { take(p); is_unit=1; }
    let t=take(p);
    if t[0]!=1 { fail_at(p,t,concat("expected a type parameter name, found ",t[1])); }
    if ty_builtin(t[1]) || find_named(p[5][0],t[1])>=0 || find_text(names,t[1])>=0 { fail_at(p,t,join3("type parameter ",t[1]," is already a type")); }
-   push(names,t[1]); more=accept(p,",");
+   push(names,t[1]); if is_unit { push(unames,t[1]); }
+   more=accept(p,",");
   }
   want(p,"]");
  }
@@ -180,18 +323,32 @@ fn check_condition(p,t,ty) {
  return 0;
 }
 fn check_arg(p,t,s,k,wanted,got) {
+ if got=="num" && k<=len(p[9]) && p[9][k-1] && un_is(p,wanted) { return 0; }
  if !ty_ok(wanted,got) { fail_at(p,t,join4(join4("argument ",text(k)," of ",s),": expected ",wanted,concat(", found ",got))); }
  return 0;
 }
-fn binary_type(p,t,o,a,b) {
+fn binary_type(p,t,o,a,b,a_literal,b_literal) {
+ # A number literal beside a quantity takes its unit, except as a factor.
+ if o!="*" && o!="/" {
+  if a_literal && a=="num" && un_is(p,b) { a=b; }
+  if b_literal && b=="num" && un_is(p,a) { b=a; }
+ }
  if o=="==" || o=="!=" {
   if !ty_ok(a,b) { fail_at(p,t,join4("cannot compare ",a," with ",b)); }
   if a=="array" && b=="array" { fail_at(p,t,"array equality is undefined; compare elements"); }
   return "num";
  }
- if a!="any" && a!="num" && a!="i64" { fail_at(p,t,join4("operator ",o," needs num or i64, found ",a)); }
- if b!="any" && b!="num" && b!="i64" { fail_at(p,t,join4("operator ",o," needs num or i64, found ",b)); }
- if a!="any" && b!="any" && a!=b { fail_at(p,t,join3("operator ",o," cannot mix num and i64; convert with i64() or f64()")); }
+ let qa=un_is(p,a); let qb=un_is(p,b);
+ if a!="any" && a!="i64" && !qa { fail_at(p,t,join4("operator ",o," needs num or i64, found ",a)); }
+ if b!="any" && b!="i64" && !qb { fail_at(p,t,join4("operator ",o," needs num or i64, found ",b)); }
+ if (a=="i64" && qb) || (b=="i64" && qa) { fail_at(p,t,join3("operator ",o," cannot mix num and i64; convert with i64() or f64()")); }
+ if (o=="*" || o=="/") && qa && qb {
+  let k=1; if o=="/" { k=-1; }
+  return un_text(un_mul(un_parse(a),un_parse(b),k));
+ }
+ # A factor of unknown type may carry any unit.
+ if (o=="*" || o=="/") && a!="i64" && b!="i64" { return "any"; }
+ if a!="any" && b!="any" && a!=b { fail_at(p,t,join5("operator ",o," needs the same unit on both sides, found ",a,concat(" and ",b))); }
  if o=="<" || o=="<=" || o==">" || o==">=" { return "num"; }
  if a=="any" { return b; }
  return a;
@@ -216,8 +373,28 @@ fn builtin_pure(s) {
 }
 # Result type of a builtin call; ts are the argument types.
 fn builtin_type(p,t,s,ts) {
- if s=="sqrt" || s=="sin" || s=="cos" || s=="exp" || s=="log" || s=="abs" || s=="floor" || s=="assert" || s=="arg" { check_arg(p,t,s,1,"num",ts[0]); return "num"; }
- if s=="min" || s=="max" { check_arg(p,t,s,1,"num",ts[0]); check_arg(p,t,s,2,"num",ts[1]); return "num"; }
+ if s=="sin" || s=="cos" || s=="exp" || s=="log" || s=="assert" || s=="arg" { check_arg(p,t,s,1,"num",ts[0]); return "num"; }
+ if s=="abs" || s=="floor" { if un_is(p,ts[0]) { return ts[0]; } check_arg(p,t,s,1,"num",ts[0]); return "num"; }
+ if s=="sqrt" {
+  if ts[0]!="num" && un_is(p,ts[0]) {
+   let v=un_parse(ts[0]); let i=0;
+   while i<len(v) { if v[i][1]%2!=0 { fail_at(p,t,concat("sqrt needs an even power of every unit, found ",ts[0])); } put(v[i],1,v[i][1]/2); i=i+1; }
+   return un_text(v);
+  }
+  check_arg(p,t,s,1,"num",ts[0]); return "num";
+ }
+ if s=="min" || s=="max" {
+  let x=ts[0]; let y=ts[1];
+  if p[9][0] && x=="num" && un_is(p,y) { x=y; }
+  if p[9][1] && y=="num" && un_is(p,x) { y=x; }
+  if x=="any" && (y=="any" || un_is(p,y)) { return y; }
+  if y=="any" && un_is(p,x) { return x; }
+  if un_is(p,x) && un_is(p,y) {
+   if x!=y { fail_at(p,t,join5(s," needs the same unit in both arguments, found ",x," and ",y)); }
+   return x;
+  }
+  check_arg(p,t,s,1,"num",x); check_arg(p,t,s,2,"num",y); return "num";
+ }
  if s=="array" { check_arg(p,t,s,1,"num",ts[0]); return "array"; }
  if s=="list" { return "list[any]"; }
  if s=="len" {
@@ -239,7 +416,7 @@ fn builtin_type(p,t,s,ts) {
  if s=="write_text" { check_arg(p,t,s,1,"str",ts[0]); check_arg(p,t,s,2,"str",ts[1]); return "num"; }
  if s=="error" { check_arg(p,t,s,1,"str",ts[0]); return "any"; }
  if s=="text" {
-  if ts[0]!="any" && ts[0]!="num" && ts[0]!="i64" { fail_at(p,t,concat("argument 1 of text: expected num or i64, found ",ts[0])); }
+  if ts[0]!="any" && ts[0]!="i64" && !un_is(p,ts[0]) { fail_at(p,t,concat("argument 1 of text: expected num or i64, found ",ts[0])); }
   return "str";
  }
  if s=="i64" {
@@ -274,7 +451,7 @@ fn construct_nex(p,t,st) {
    if given[k] { fail_at(p,ft,join3("field ",ft[1]," is given twice")); }
    given[k]=1; op_nex(p,24); emit(p,0,0,k,"");
    let et=expr_nex(p,1); op_nex(p,23);
-   if !ty_unify(types[k],et,st[1],vals) { fail_at(p,ft,join5("field ",ft[1],join3(": expected ",ty_subst(types[k],st[1],vals),", found "),et,"")); }
+   if !adopts_unit(p,p[8],et,types[k],st[7]) && !ty_unify(p,types[k],et,st[1],vals,st[7]) { fail_at(p,ft,join5("field ",ft[1],join3(": expected ",ty_subst(types[k],st[1],vals),", found "),et,"")); }
    more=accept(p,",");
   }
   i=0; while i<n { if !given[i] { fail_at(p,t,join4(st[0],": field ",fields[i]," is missing")); } i=i+1; }
@@ -284,7 +461,7 @@ fn construct_nex(p,t,st) {
    while more {
     if i>=n { fail_at(p,t,join5(st[0]," has ",text(n)," fields, found more values","")); }
     op_nex(p,24); let et=expr_nex(p,1); emit(p,19,2,0,"push"); op_nex(p,21);
-    if !ty_unify(types[i],et,st[1],vals) { fail_at(p,t,join5("field ",fields[i],join3(": expected ",ty_subst(types[i],st[1],vals),", found "),et,"")); }
+    if !adopts_unit(p,p[8],et,types[i],st[7]) && !ty_unify(p,types[i],et,st[1],vals,st[7]) { fail_at(p,t,join5("field ",fields[i],join3(": expected ",ty_subst(types[i],st[1],vals),", found "),et,"")); }
     i=i+1; more=accept(p,",");
    }
   }
@@ -300,14 +477,15 @@ fn call_nex(p,t) {
  let s=t[1]; let program=p[5];
  let si=find_named(program[0],s);
  if si>=0 { return construct_nex(p,t,program[0][si]); }
- let ts=list(); let first=current(p); let c0=p[1]; let single=0;
+ let ts=list(); let literals=list(); let first=current(p); let c0=p[1]; let single=0;
  if !symbol(p,")") {
-  push(ts,expr_nex(p,1)); single=p[1]==c0+1 && first[0]==1;
-  while accept(p,",") { push(ts,expr_nex(p,1)); }
+  push(ts,expr_nex(p,1)); push(literals,p[8]); single=p[1]==c0+1 && first[0]==1;
+  while accept(p,",") { push(ts,expr_nex(p,1)); push(literals,p[8]); }
  }
  want(p,")"); let argc=len(ts);
  emit(p,19,argc,0,s);
  if program[2] { p[7]=0; return "any"; }
+ put(p,9,literals);
  let pure=p[6][1]; let a=arity(s);
  if a>=0 {
   if a!=argc { fail_at(p,t,concat("wrong arity: ",s)); }
@@ -329,7 +507,10 @@ fn call_nex(p,t) {
  if pure && !g[4] { fail_at(p,t,join3("a pure function cannot call ",s,", which is not declared pure")); }
  let vals=ty_blank(g[1]); let i=0;
  while i<argc {
-  if !ty_unify(g[2][i],ts[i],g[1],vals) { check_arg(p,t,s,i+1,ty_subst(g[2][i],g[1],vals),ts[i]); fail_at(p,t,join5("argument ",text(i+1)," of ",s," has the wrong type")); }
+  if !adopts_unit(p,literals[i],ts[i],g[2][i],g[11]) && !ty_unify(p,g[2][i],ts[i],g[1],vals,g[11]) {
+   if find_text(g[11],g[2][i])>=0 && !un_is(p,ts[i]) { fail_at(p,t,join4(join4("argument ",text(i+1)," of ",s),": expected a quantity, found ",ts[i],"")); }
+   check_arg(p,t,s,i+1,ty_subst(g[2][i],g[1],vals),ts[i]); fail_at(p,t,join5("argument ",text(i+1)," of ",s," has the wrong type"));
+  }
   i=i+1;
  }
  p[7]=0;
@@ -352,23 +533,24 @@ fn precedence(s) { if s=="||" {return 1;} if s=="&&" {return 2;} if s=="==" || s
 fn opcode(s) { if s=="+" {return 4;} if s=="-" {return 5;} if s=="*" {return 6;} if s=="/" {return 7;} if s=="%" {return 8;} if s=="==" {return 11;} if s=="!=" {return 12;} if s=="<" {return 13;} if s=="<=" {return 14;} if s==">" {return 15;} if s==">=" {return 16;} error("invalid operator"); return 0; }
 # Parse and emit an expression; returns its type.
 fn expr_nex(p,minimum) {
- let start=len(p[2]); let t=take(p); let k=t[0]; let s=t[1]; let ty="any"; let fresh=0;
- if k==2 { emit(p,0,0,parse_number(s),""); ty="num"; }
+ let start=len(p[2]); let t=take(p); let k=t[0]; let s=t[1]; let ty="any"; let fresh=0; let literal=0;
+ if k==2 { emit(p,0,0,parse_number(s),""); ty="num"; literal=1; }
  else { if k==3 { emit(p,1,0,0,unquote(s)); ty="str"; }
  else { if s=="-" || s=="!" {
   let inner=expr_nex(p,7);
   if s=="-" {
-   if inner!="any" && inner!="num" && inner!="i64" { fail_at(p,t,concat("cannot negate a value of type ",inner)); }
-   op_nex(p,9); ty=inner;
+   if inner!="any" && inner!="i64" && !un_is(p,inner) { fail_at(p,t,concat("cannot negate a value of type ",inner)); }
+   op_nex(p,9); ty=inner; literal=p[8];
   } else { check_condition(p,t,inner); op_nex(p,10); ty="num"; }
  }
  else { if s=="(" {
-  ty=expr_nex(p,1);
+  ty=expr_nex(p,1); literal=p[8];
   # (e: T) states the type of e; like an annotation, it must be consistent.
+  # It is also the one place where a pure number gains a unit or loses it.
   if accept(p,":") {
    let stated=type_nex(p);
-   if !ty_ok(stated,ty) { fail_at(p,t,join4("a value of type ",ty," cannot be treated as ",stated)); }
-   ty=stated;
+   if !ty_ok(stated,ty) && !(un_is(p,stated) && un_is(p,ty) && (stated=="num" || ty=="num")) { fail_at(p,t,join4("a value of type ",ty," cannot be treated as ",stated)); }
+   ty=stated; literal=0;
   }
   want(p,")");
  }
@@ -379,13 +561,13 @@ fn expr_nex(p,minimum) {
  else { fail_at(p,t,concat("expected expression: ",s)); } } } } }
  let selecting=1;
  while selecting {
-  if accept(p,"[") { let it=expr_nex(p,1); want(p,"]"); op_nex(p,22); ty=index_type(p,t,ty,it); fresh=0; }
-  else { if accept(p,".") { let f=field_nex(p,ty); emit(p,0,0,f[0],""); op_nex(p,22); ty=f[1]; fresh=0; }
+  if accept(p,"[") { let it=expr_nex(p,1); want(p,"]"); op_nex(p,22); ty=index_type(p,t,ty,it); fresh=0; literal=0; }
+  else { if accept(p,".") { let f=field_nex(p,ty); emit(p,0,0,f[0],""); op_nex(p,22); ty=f[1]; fresh=0; literal=0; }
   else { selecting=0; } }
  }
  let next=current(p); let pr=precedence(next[1]); if next[0]!=0 { pr=0; }
  while pr>=minimum {
-  let ot=take(p); let o=ot[1]; fresh=0;
+  let ot=take(p); let o=ot[1]; fresh=0; let left_literal=literal; literal=0;
   if o=="&&" || o=="||" {
    check_condition(p,ot,ty);
    op_nex(p,10); op_nex(p,10); op_nex(p,24);
@@ -395,7 +577,7 @@ fn expr_nex(p,minimum) {
    op_nex(p,10); op_nex(p,10); patch(p,j); ty="num";
   } else {
    let mid=len(p[2]); let right=expr_nex(p,pr+1); let code=p[2]; let folded=0;
-   ty=binary_type(p,ot,o,ty,right);
+   ty=binary_type(p,ot,o,ty,right,left_literal,p[8]);
    # Only fold exact small integer arithmetic; no change to floating-point order.
    if mid==start+1 && len(code)==mid+1 && code[start][0]==0 && code[mid][0]==0 && (o=="+" || o=="-" || o=="*") {
     let a=code[start][2]; let b=code[mid][2];
@@ -408,7 +590,7 @@ fn expr_nex(p,minimum) {
   }
   next=current(p); pr=precedence(next[1]); if next[0]!=0 { pr=0; }
  }
- p[7]=fresh;
+ p[7]=fresh; p[8]=literal;
  if p[5][2] { return "any"; }
  return ty;
 }
@@ -428,7 +610,7 @@ fn assign_nex(p,selectors) {
  let t=take(p); let v=var_nex(p,t); let pure=p[6][1];
  if selectors==0 {
   want(p,"="); let et=expr_nex(p,1);
-  if !ty_ok(v[2],et) { fail_at(p,t,join5("cannot assign a value of type ",et," to ",t[1],concat(": ",v[2]))); }
+  if !fits(p,v[2],et) { fail_at(p,t,join5("cannot assign a value of type ",et," to ",t[1],concat(": ",v[2]))); }
   if pure && v[3] && !p[7] { fail_at(p,t,join3("a pure function may only change values it built: ",t[1]," must keep a value built here")); }
   emit(p,3,v[1],0,""); want(p,";"); return 0;
  }
@@ -445,7 +627,7 @@ fn assign_nex(p,selectors) {
   k=k+1;
  }
  want(p,"="); let et=expr_nex(p,1);
- if !ty_ok(ty,et) { fail_at(p,t,join4("cannot store a value of type ",et," where ",concat(ty," is expected"))); }
+ if !fits(p,ty,et) { fail_at(p,t,join4("cannot store a value of type ",et," where ",concat(ty," is expected"))); }
  op_nex(p,23); want(p,";"); return 0;
 }
 fn stmt_nex(p) {
@@ -455,7 +637,7 @@ fn stmt_nex(p) {
   if accept(p,":") { declared=type_nex(p); }
   want(p,"="); let et=expr_nex(p,1); let fresh=p[7];
   if declared!="" {
-   if !ty_ok(declared,et) { fail_at(p,nt,join5("cannot initialize ",nt[1],join3(": ",declared," with a value of type "),et,"")); }
+   if !fits(p,declared,et) { fail_at(p,nt,join5("cannot initialize ",nt[1],join3(": ",declared," with a value of type "),et,"")); }
    et=declared;
   }
   emit(p,3,declare_var(p,nt,nt[1],et,fresh),0,""); want(p,";"); return 0;
@@ -472,7 +654,7 @@ fn stmt_nex(p) {
  }
  if accept(p,"return") {
   let rt=current(p); let et=expr_nex(p,1); want(p,";"); op_nex(p,20);
-  if !ty_ok(p[6][0],et) { fail_at(p,rt,join4("this function returns ",p[6][0],", found ",et)); }
+  if !fits(p,p[6][0],et) { fail_at(p,rt,join4("this function returns ",p[6][0],", found ",et)); }
   return 1;
  }
  let t=current(p); let ts=p[0]; let i=p[1]+1;
@@ -514,30 +696,37 @@ fn declare_file(path,fs,program,seen) {
    let t=take(p); if t[0]!=3 { fail_at(p,t,"expected import path"); }
    let rel=unquote(t[1]); if is_absolute(rel) { fail_at(p,t,"absolute import forbidden"); }
    want(p,";"); declare_file(resolve(path,rel),fs,program,seen);
+  } else { if accept(p,"unit") {
+   # unit m;   or   unit N = kg*m/s^2;
+   let nt=take(p); if nt[0]!=1 { fail_at(p,nt,concat("expected a unit name, found ",nt[1])); }
+   if ty_builtin(nt[1]) || find_named(program[0],nt[1])>=0 || find_named(program[3],nt[1])>=0 { fail_at(p,nt,concat("reserved or duplicate type: ",nt[1])); }
+   let u=quad(nt[1],list(),p[0],-1); push(u,p[6][3]); push(u,0); push(u,nt);
+   if accept(p,"=") { put(u,3,p[1]); while !symbol(p,";") { take(p); } }
+   want(p,";"); push(program[3],u);
   } else { if accept(p,"struct") {
    let nt=take(p); if nt[0]!=1 { fail_at(p,nt,concat("expected a struct name, found ",nt[1])); }
-   if ty_builtin(nt[1]) || find_named(program[0],nt[1])>=0 || find_fn(fs,nt[1])>=0 || arity(nt[1])>=0 { fail_at(p,nt,concat("reserved or duplicate type: ",nt[1])); }
-   let st=quad(nt[1],list(),list(),list()); push(st,p[0]); push(st,p[1]); push(st,p[6][3]);
+   if ty_builtin(nt[1]) || find_named(program[0],nt[1])>=0 || find_named(program[3],nt[1])>=0 || find_fn(fs,nt[1])>=0 || arity(nt[1])>=0 { fail_at(p,nt,concat("reserved or duplicate type: ",nt[1])); }
+   let st=quad(nt[1],list(),list(),list()); push(st,p[0]); push(st,p[1]); push(st,p[6][3]); push(st,list());
    push(program[0],st); skip_block(p);
   } else {
    let pure=accept(p,"pure"); want(p,"fn");
    let nt=current(p); let s=name_nex(p);
    if find_fn(fs,s)>=0 || arity(s)>=0 || find_named(program[0],s)>=0 { fail_at(p,nt,concat("reserved or duplicate function: ",s)); }
-   let g=quad(s,list(),list(),"any"); push(g,pure); push(g,p[0]); push(g,p[1]); push(g,p[6][3]); push(g,list()); push(g,nt); push(g,0);
+   let g=quad(s,list(),list(),"any"); push(g,pure); push(g,p[0]); push(g,p[1]); push(g,p[6][3]); push(g,list()); push(g,nt); push(g,0); push(g,list());
    push(program[1],g); push(fs,quad(s,0,0,list())); skip_block(p);
-  } }
+  } } }
  }
  return 0;
 }
 # Pass 2: type parameters of a struct, now that every type name is known.
 fn resolve_struct_params(program,st) {
  let p=parser_new(st[4],program,st[6]); p[1]=st[5];
- put(st,1,type_params(p)); put(st,5,p[1]);
+ put(st,1,type_params(p,st[7])); put(st,5,p[1]);
  return 0;
 }
 # Pass 2: field types of a struct, once every struct knows its parameters.
 fn resolve_struct(program,st) {
- let p=parser_new(st[4],program,st[6]); p[1]=st[5]; put(p[6],2,st[1]);
+ let p=parser_new(st[4],program,st[6]); p[1]=st[5]; put(p[6],2,st[1]); put(p[6],4,st[7]);
  want(p,"{");
  while !symbol(p,"}") {
   let ft=take(p); if ft[0]!=1 { fail_at(p,ft,concat("expected a field name, found ",ft[1])); }
@@ -551,7 +740,7 @@ fn resolve_struct(program,st) {
 # declares a return type.
 fn resolve_fn(program,g) {
  let p=parser_new(g[5],program,g[7]); p[1]=g[6]; let declares=0;
- put(g,1,type_params(p)); put(p[6],2,g[1]);
+ put(g,1,type_params(p,g[11])); put(p[6],2,g[1]); put(p[6],4,g[11]);
  want(p,"(");
  if !symbol(p,")") {
   let more=1;
@@ -569,7 +758,7 @@ fn resolve_fn(program,g) {
 # Pass 3: one function body. Returns [name, parameters, slots, code].
 fn compile_fn(program,g,declares_return) {
  let p=parser_new(g[5],program,g[7]); p[1]=g[10];
- p[6]=quad(g[3],g[4],g[1],g[7]);
+ p[6]=quad(g[3],g[4],g[1],g[7]); push(p[6],g[11]);
  let i=0;
  while i<len(g[8]) {
   let t=g[8][i]; if t[0]!=1 { fail_at(p,t,concat("expected identifier, found ",t[1])); }
@@ -581,8 +770,10 @@ fn compile_fn(program,g,declares_return) {
  return quad(g[0],len(g[2]),p[4],p[2]);
 }
 fn compile_nex_raw(path) {
- let fs=list(); let program=triple(list(),list(),0);
+ let fs=list(); let program=program_new(0);
  declare_file(path,fs,program,list());
+ let n=0;
+ while n<len(program[3]) { let u=program[3][n]; unit_value(parser_new(u[2],program,u[4]),u,u[6]); n=n+1; }
  let i=0; while i<len(program[0]) { resolve_struct_params(program,program[0][i]); i=i+1; }
  i=0; while i<len(program[0]) { resolve_struct(program,program[0][i]); i=i+1; }
  let declared=list();

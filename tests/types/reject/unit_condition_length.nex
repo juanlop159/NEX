@@ -1,0 +1,7 @@
+# error: unit_condition_length.nex:6: a condition must be num (0 or 1), found m
+unit m; unit s; unit kg;
+unit N = kg*m/s^2;
+fn main() {
+ let d: m = 1;
+ if d { print(1); }
+}
