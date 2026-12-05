@@ -82,3 +82,5 @@ print("PASS seven deterministic direct executable cases, independent page hashes
 # Exercise typed programs on the same platform runner.
 from native_bootstrap import run as test_bootstrap
 test_bootstrap()
+from native_lexer import run as test_lexer
+test_lexer()

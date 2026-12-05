@@ -71,3 +71,13 @@ The preceding milestones are historical records or plans, not current capability
 | Compute | SIMD, typed optimization and Metal | matched workloads, precision, measured timings and memory |
 
 The bootstrap remains hosted in Go; bounded lists are not a general heap, and local code signatures do not authenticate release publishers. Keep the main branch on tested changes and publish new version tags only after both platform gates pass.
+
+### Native bootstrap foundation
+
+The direct-image and object paths accept [typed signatures and borrowed
+collections](docs/NATIVE_ABI.md). Mutable bytes use bounded dynamic
+allocation with frame lifetime. The first [native scanner](docs/NATIVE_LEXER.md)
+consumes those buffers and reports token spans. Native compiler self-build
+remains an open gate. Next validate file input and scanning across buffer
+boundaries on both OSes, including split escaped strings, identifiers and
+numbers, before porting the parser.
