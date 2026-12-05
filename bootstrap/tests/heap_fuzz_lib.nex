@@ -1,0 +1,33 @@
+# Helpers for the randomised graph test: 16 root slots of records with two
+# references, an id and a visit mark.
+use "../heap.nex";
+fn fz_new(m, h, slot, id) {
+  let o = heap_alloc(m, h, 2, 2);
+  if o == 0 { return 0 - 1; }
+  heap_set_raw(m, h, o, 0, id);
+  heap_set_root(m, h, slot, o);
+  return 0;
+}
+fn fz_link(m, h, a, b, f) {
+  let x = heap_root(m, h, a);
+  if x != 0 { heap_set_ref(m, h, x, f, heap_root(m, h, b)); }
+  return 0;
+}
+fn fz_drop(m, h, slot) { heap_set_root(m, h, slot, 0); return 0; }
+fn fz_garbage(m, h, n) {
+  let i = 0;
+  while i < n { heap_alloc(m, h, 1, 5); i = i + 1; }
+  return 0;
+}
+fn fz_visit(m, h, o, epoch) {
+  if o == 0 { return 0; }
+  if heap_raw(m, h, o, 1) == epoch { return 0; }
+  heap_set_raw(m, h, o, 1, epoch);
+  return heap_raw(m, h, o, 0) + fz_visit(m, h, heap_ref(m, h, o, 0), epoch) + fz_visit(m, h, heap_ref(m, h, o, 1), epoch);
+}
+fn fz_init(m) {
+  let h = heap_init(m, 1000000, 120000, 16, 1);
+  let i = 0;
+  while i < 16 { heap_push_root(m, h, 0); i = i + 1; }
+  return h;
+}

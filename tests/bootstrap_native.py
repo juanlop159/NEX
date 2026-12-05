@@ -295,6 +295,102 @@ def check_float_fuzz(nexc, work, count=600, seed=7):
     print(f"PASS {count} IEEE-754 binary64 operations bit-identical to a Python oracle")
 
 
+# ------------------------------------------------------------------ heap
+HEAP_FAULTS = [
+    # stale: an unrooted reference survives a moving collection
+    "let o = heap_alloc(m, h, 0, 1); let i = 0; while i < 5000 { heap_alloc(m, h, 0, 8); i = i + 1; } return heap_raw(m, h, o, 0);",
+    # forged: an aligned address inside an object
+    "let o = heap_alloc(m, h, 1, 3); heap_set_raw(m, h, o, 0, 99); return heap_raw(m, h, o + 8, 0);",
+    "let o = heap_alloc(m, h, 1, 1); let p = heap_alloc(m, h, 1, 1); return heap_set_ref(m, h, o, 0, p + 8);",
+    "let o = heap_alloc(m, h, 1, 1); return heap_set_ref(m, h, o, 0, 123456);",
+    "let o = heap_alloc(m, h, 1, 1); return heap_ref(m, h, o, 1);",
+    "let o = heap_alloc(m, h, 1, 1); return heap_raw(m, h, o, 1);",
+    "let o = heap_alloc(m, h, 1, 1); return heap_raw(m, h, o, 0 - 1);",
+    "let o = heap_alloc(m, h, 0 - 1, 5); return heap_byte(m, h, o, 5);",
+    "let o = heap_alloc(m, h, 0 - 1, 5); return heap_raw(m, h, o, 0);",
+    "let o = heap_alloc(m, h, 2, 0); return heap_len(m, h, o);",
+    "return heap_root(m, h, 0);",
+    "heap_push_root(m, h, 0); return heap_root(m, h, 1);",
+    "return heap_set_root(m, h, 0, 8);",
+    "return heap_alloc(m, h, 0 - 2, 1);",
+]
+
+
+def check_heap(nexc, work):
+    tests = BOOT / "tests"
+    vm = subprocess.run([NEX, "run", str(tests / "heap_vm.nex")], capture_output=True, text=True,
+                        env=dict(os.environ, NEX_NO_UPDATE="1"), timeout=1200)
+    assert vm.returncode == 0, vm.stderr
+    exe = work / "heap"
+    r = compile_program(nexc, HOST_TARGET, exe, [tests / "heap_native.nex"])
+    assert r.returncode == 0, r.stderr
+    native = run_native(exe)
+    assert native.returncode == 0 and native.stdout.decode() == vm.stdout, (native.stdout, vm.stdout)
+    assert "FAIL" not in vm.stdout
+    for i, body in enumerate(HEAP_FAULTS):
+        src = work / f"hfault{i}.nex"
+        src.write_text('fn main() {\n  let m = mem_new();\n  let h = heap_init(m, 1000000, 100000, 4, 1);\n  ' + body + "\n}\n")
+        exe = work / f"hfault{i}"
+        r = compile_program(nexc, HOST_TARGET, exe, [BOOT / "heap.nex", src])
+        assert r.returncode == 0, (body, r.stderr)
+        assert run_native(exe).returncode in TRAP, body
+    stats = dict(line.split(" = ") for line in vm.stdout.splitlines())
+    print(f"PASS heap: VM = native over {stats['total collections']} moving collections; {len(HEAP_FAULTS)} stale, forged or out-of-range accesses trap")
+    print(f"     pacing on one steady workload: fixed {stats['fixed collections']} collections, peak limit {stats['fixed peak limit']} B;"
+          f" adaptive {stats['adaptive collections']} collections, peak limit {stats['adaptive peak limit']} B")
+
+
+def check_heap_fuzz(nexc, work, ops=3000, seed=11):
+    rng = random.Random(seed)
+    roots = [None] * 16
+    objs = {}
+    lines = []
+    next_id = 1
+    for _ in range(ops):
+        r = rng.random()
+        if r < 0.35:
+            slot = rng.randrange(16)
+            objs[next_id] = [None, None]
+            roots[slot] = next_id
+            lines.append(f"  if fz_new(m, h, {slot}, {next_id}) < 0 {{ return 1; }}")
+            next_id += 1
+        elif r < 0.75:
+            a, b, f = rng.randrange(16), rng.randrange(16), rng.randrange(2)
+            if roots[a] is not None:
+                objs[roots[a]][f] = roots[b]
+            lines.append(f"  fz_link(m, h, {a}, {b}, {f});")
+        elif r < 0.9:
+            slot = rng.randrange(16)
+            roots[slot] = None
+            lines.append(f"  fz_drop(m, h, {slot});")
+        else:
+            lines.append(f"  fz_garbage(m, h, {rng.randrange(1, 300)});")
+    expect = []
+    for slot in range(16):
+        seen, stack, total = set(), [roots[slot]], 0
+        while stack:
+            o = stack.pop()
+            if o is None or o in seen:
+                continue
+            seen.add(o)
+            total += o
+            stack.extend(objs[o])
+        expect.append(total)
+    checks = "\n".join(f'  check(m, "root{i}", fz_visit(m, h, heap_root(m, h, {i}), {i + 1000000}), {expect[i]});' for i in range(16))
+    prog = work / "hfuzz.nex"
+    prog.write_text("fn main() {\n  let m = mem_new();\n  let h = fz_init(m);\n  st64(m, 15990000, 0);\n" + "\n".join(lines) + "\n" + checks +
+                    "\n  note_collections(m, h);\n  return ld64(m, 15990000);\n}\n"
+                    "fn note_collections(m, h) { check(m, \"collections\", heap_stat(m, h, 10), heap_stat(m, h, 10)); return 0; }\n")
+    exe = work / "hfuzz"
+    r = compile_program(nexc, HOST_TARGET, exe, [BOOT / "tests" / "heap_fuzz_lib.nex", BOOT / "tests" / "conformance.nex", BOOT / "rt_native.nex", prog])
+    assert r.returncode == 0, r.stderr
+    out = run_native(exe)
+    assert out.returncode == 0 and b"FAIL" not in out.stdout, out.stdout[-400:]
+    collections = int(out.stdout.decode().splitlines()[-1].split(" = ")[1])
+    assert collections > 20, collections
+    print(f"PASS {ops} random graph mutations (cycles, sharing, drops) match a Python model across {collections} collections")
+
+
 # ------------------------------------------------------------------ traps
 TRAPS = [
     "let a = 9223372036854775807; return a + 1;",
@@ -442,6 +538,8 @@ def main():
         check_conformance(nexc, work)
         check_fuzz(nexc, work)
         check_float_fuzz(nexc, work)
+        check_heap(nexc, work)
+        check_heap_fuzz(nexc, work)
         check_traps(nexc, work)
         check_diagnostics(nexc, work)
 

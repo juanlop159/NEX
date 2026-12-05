@@ -1,0 +1,202 @@
+# Heap workloads shared by the VM and native runs: object-graph integrity
+# across many moving collections, byte strings, exhaustion and recovery,
+# and the adaptive pacing against a fixed policy.
+use "../heap.nex";
+use "conformance.nex";
+
+fn note(m, name, v) {
+  let k = put_text(m, 15900000, name);
+  k = put_text(m, k, " = ");
+  k = put_int(m, k, v);
+  emit_line(m, k);
+  return 0;
+}
+
+# A list of n nodes (1 reference, 1 value) with `garbage` dead records
+# allocated between nodes. Returns the heap's collection count.
+fn build_list(m, h, n, garbage) {
+  let mark = heap_stat(m, h, 8);
+  let head = heap_push_root(m, h, 0);
+  let i = 1;
+  while i <= n {
+    let g = 0;
+    while g < garbage { heap_alloc(m, h, 2, 3); g = g + 1; }
+    let node = heap_alloc(m, h, 1, 1);
+    heap_set_raw(m, h, node, 0, i);
+    heap_set_ref(m, h, node, 0, heap_root(m, h, head));
+    heap_set_root(m, h, head, node);
+    i = i + 1;
+  }
+  let count = 0;
+  let total = 0;
+  let p = heap_root(m, h, head);
+  while p != 0 {
+    count = count + 1;
+    total = total + heap_raw(m, h, p, 0);
+    p = heap_ref(m, h, p, 0);
+  }
+  heap_pop_roots(m, h, mark);
+  return count * 1000000000 + total;
+}
+
+# Complete binary tree of the given depth; returns its root (rooted by caller
+# through the slot `slot`).
+fn tree(m, h, depth, slot) {
+  let node = heap_alloc(m, h, 2, 1);
+  heap_set_raw(m, h, node, 0, depth);
+  if depth == 0 { return node; }
+  let s = heap_push_root(m, h, node);
+  let left = tree(m, h, depth - 1, slot);
+  heap_set_ref(m, h, heap_root(m, h, s), 0, left);
+  let right = tree(m, h, depth - 1, slot);
+  heap_set_ref(m, h, heap_root(m, h, s), 1, right);
+  node = heap_root(m, h, s);
+  heap_pop_roots(m, h, s);
+  return node;
+}
+fn tree_nodes(m, h, node) {
+  if node == 0 { return 0; }
+  return 1 + tree_nodes(m, h, heap_ref(m, h, node, 0)) + tree_nodes(m, h, heap_ref(m, h, node, 1));
+}
+
+fn concat_bytes(m, h, a_slot, b_slot) {
+  let a = heap_root(m, h, a_slot);
+  let na = heap_len(m, h, a);
+  let nb = heap_len(m, h, heap_root(m, h, b_slot));
+  let c = heap_alloc(m, h, 0 - 1, na + nb);
+  a = heap_root(m, h, a_slot);
+  let b = heap_root(m, h, b_slot);
+  let i = 0;
+  while i < na { heap_set_byte(m, h, c, i, heap_byte(m, h, a, i)); i = i + 1; }
+  i = 0;
+  while i < nb { heap_set_byte(m, h, c, na + i, heap_byte(m, h, b, i)); i = i + 1; }
+  return c;
+}
+
+# Sliding window of `live` nodes over `total` allocations: steady state.
+fn window(m, h, live, total) {
+  let mark = heap_stat(m, h, 8);
+  let ring = heap_push_root(m, h, heap_alloc(m, h, live, 0));
+  let i = 0;
+  while i < total {
+    let node = heap_alloc(m, h, 0, 4);
+    heap_set_raw(m, h, node, 0, i);
+    heap_set_ref(m, h, heap_root(m, h, ring), i % live, node);
+    i = i + 1;
+  }
+  let sum = 0;
+  let j = 0;
+  while j < live { sum = sum + heap_raw(m, h, heap_ref(m, h, heap_root(m, h, ring), j), 0); j = j + 1; }
+  heap_pop_roots(m, h, mark);
+  return sum;
+}
+
+
+# Churn garbage until `count` more collections happened; returns the
+# supervisor modes observed after each, as decimal digits.
+fn churn(m, h, count) {
+  let target = heap_stat(m, h, 10) + count;
+  let seen = heap_stat(m, h, 10);
+  let trace = 0;
+  while heap_stat(m, h, 10) < target {
+    heap_alloc(m, h, 0, 6);
+    if heap_stat(m, h, 10) != seen {
+      seen = heap_stat(m, h, 10);
+      trace = trace * 10 + heap_mode(m, h);
+    }
+  }
+  return trace;
+}
+
+# Protection hysteresis: enter at high occupancy, leave only after `hold`
+# consecutive quiet collections.
+fn protection(m) {
+  let ph = heap_init(m, 12000000, 100000, 8, 1);
+  let arr = heap_push_root(m, ph, heap_alloc(m, ph, 400, 0));
+  let i = 0;
+  while i < 400 {
+    let cell = heap_alloc(m, ph, 0, 8);
+    heap_set_ref(m, ph, heap_root(m, ph, arr), i, cell);
+    i = i + 1;
+  }
+  let busy = churn(m, ph, 3);
+  check(m, "protecting under high occupancy", busy % 10, 1);
+  heap_set_root(m, ph, arr, 0);
+  check(m, "hysteresis: protect, protect, normal", churn(m, ph, 3), 110);
+  check(m, "stays normal", churn(m, ph, 4), 0);
+  return 0;
+}
+
+fn heap_tests(m) {
+  st64(m, 15990000, 0);
+  let h = heap_init(m, 1000000, 400000, 64, 1);
+  check(m, "list 3000 nodes with garbage", build_list(m, h, 3000, 3), 3000004501500);
+  note(m, "list collections", heap_stat(m, h, 10));
+  let keep = heap_push_root(m, h, tree(m, h, 10, 0));
+  let r = 0;
+  while r < 20 { tree(m, h, 7, 0); r = r + 1; }
+  check(m, "long-lived tree survives", tree_nodes(m, h, heap_root(m, h, keep)), 2047);
+  heap_pop_roots(m, h, keep);
+  let sa = heap_push_root(m, h, heap_alloc(m, h, 0 - 1, 3));
+  heap_set_byte(m, h, heap_root(m, h, sa), 0, 78);
+  heap_set_byte(m, h, heap_root(m, h, sa), 1, 69);
+  heap_set_byte(m, h, heap_root(m, h, sa), 2, 88);
+  let k = 0;
+  while k < 9 {
+    let c = concat_bytes(m, h, sa, sa);
+    heap_set_root(m, h, sa, c);
+    k = k + 1;
+  }
+  let s = heap_root(m, h, sa);
+  let sum = 0;
+  let i = 0;
+  while i < heap_len(m, h, s) { sum = sum + heap_byte(m, h, s, i) * (i % 7 + 1); i = i + 1; }
+  check(m, "bytes doubled nine times", heap_len(m, h, s) * 1000000 + sum, 1536480820);
+  heap_pop_roots(m, h, sa);
+  note(m, "total collections", heap_stat(m, h, 10));
+  note(m, "bytes copied", heap_stat(m, h, 15));
+
+  # Exhaustion: keep everything alive in a small heap until allocation fails.
+  let small = heap_init(m, 6000000, 65536, 8, 1);
+  let chain = heap_push_root(m, small, 0);
+  let n = 0;
+  let going = 1;
+  while going {
+    let node = heap_alloc(m, small, 1, 6);
+    if node == 0 { going = 0; }
+    else {
+      heap_set_ref(m, small, node, 0, heap_root(m, small, chain));
+      heap_set_root(m, small, chain, node);
+      n = n + 1;
+    }
+  }
+  note(m, "nodes before exhaustion", n);
+  check(m, "critical mode on exhaustion", heap_mode(m, small), 2);
+  check(m, "optional work withheld", heap_optional(m, small), 0);
+  heap_set_root(m, small, chain, 0);
+  let after = heap_alloc(m, small, 1, 6);
+  check(m, "allocation after release", after != 0, 1);
+  note(m, "mode after release", heap_mode(m, small));
+  let spin = 0;
+  while spin < 2000 { heap_alloc(m, small, 1, 6); spin = spin + 1; }
+  check(m, "recovered to normal", heap_mode(m, small), 0);
+  note(m, "mode changes", heap_stat(m, small, 23));
+  note(m, "failed allocations", heap_stat(m, small, 24));
+
+  # Pacing: identical steady workload, adaptive versus fixed full-space limit.
+  let fixed = heap_init(m, 7000000, 2000000, 8, 0);
+  check(m, "fixed window", window(m, fixed, 200, 40000), 7979900);
+  let adapt = heap_init(m, 9500000, 2000000, 8, 1);
+  check(m, "adaptive window", window(m, adapt, 200, 40000), 7979900);
+  note(m, "fixed collections", heap_stat(m, fixed, 10));
+  note(m, "fixed peak limit", heap_stat(m, fixed, 22));
+  note(m, "adaptive collections", heap_stat(m, adapt, 10));
+  note(m, "adaptive peak limit", heap_stat(m, adapt, 22));
+  note(m, "adaptive final limit", heap_stat(m, adapt, 6));
+  protection(m);
+  let failures = ld64(m, 15990000);
+  let line = put_text(m, 15900000, "failures = ");
+  line = put_int(m, line, failures);
+  emit_line(m, line);
+  return failures;
+}

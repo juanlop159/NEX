@@ -102,6 +102,46 @@ size and limits live in callee-saved registers `x23`–`x28`, set by a short
 entry stub (`LC_MAIN` on macOS, `_start` on Linux). macOS system calls use
 `svc #0x80` with the carry flag converted to `-errno`; Linux uses `svc #0`.
 
+## Garbage-collected heap (`heap.nex`)
+
+A library in NEX-0 that runs unchanged on the VM and natively:
+
+- **Precise moving collection.** Cheney copying between two semispaces.
+  Each record declares its reference fields, so data is never mistaken for
+  a pointer; byte strings carry no references. References that must survive
+  an allocation live in root slots (handles).
+- **Reference integrity.** A per-space start map (one byte per word) marks
+  object headers. Every accessor checks that a reference is a live object
+  start in the current space and that the field index is in range; stale
+  references (after a move), forged addresses (even aligned ones inside an
+  object) and out-of-range fields trap. The old space is zeroed after each
+  collection.
+- **Homeostatic pacing**, the first runtime use of the policy kernels in
+  `lib/systems.nex`, `lib/homeostasis.nex` and `lib/recovery.nex`, driven
+  only by allocation volume (deterministic, replayable):
+  - *feedback*: after each collection the soft limit moves toward an
+    occupancy band (250–600 per mille) by bounded steps, within a floor and
+    the space capacity;
+  - *protection with hysteresis*: entered at high occupancy, left only after
+    three consecutive quiet collections;
+  - *decompensation and recovery*: when live data plus the request cannot
+    fit, allocation returns null (a recoverable error) instead of aborting;
+    the critical state is latched until the reserve is available, then
+    passes through recovering. `heap_optional` withholds optional work
+    while protecting or recovering.
+
+Evidence (`tests/bootstrap_native.py`): workloads identical on VM and native
+across 19 moving collections; 3 000 random graph mutations with cycles and
+sharing match a Python model across 919 collections; 14 stale, forged or
+out-of-range accesses trap; exhaustion returns null and the heap recovers;
+the protection trace after release is `protect, protect, normal`.
+
+Measured trade-off on one steady workload (200 live nodes, 40 000
+allocations, 888 704-byte spaces): the fixed policy collected once with an
+889 KB limit; the adaptive policy collected 29 times with a peak limit of
+222 KB and settled at its 56 KB floor. It buys footprint with collections;
+it is not faster, and which is preferable depends on the program.
+
 ## Limits — what this is not
 
 - NEX-0 is not the NEX language. There are no float literals, type checking
@@ -109,8 +149,11 @@ entry stub (`LC_MAIN` on macOS, `_start` on Linux). macOS system calls use
   structs, closures or garbage collection. The
   full NEX compiler (`core/compiler.nex`) still runs on the Go-hosted VM;
   compiling it natively is the next gate.
-- The arena is a fixed static segment, not an OS-backed heap. Exhaustion is
-  a bounds trap, not a recoverable error.
+- The arena is a fixed static segment, not OS-backed memory. Raw arena
+  exhaustion is a bounds trap; the heap library turns its own exhaustion
+  into a recoverable null. The heap uses semispaces (half the region idle)
+  and needs explicit root handles; there is no generational or concurrent
+  collection.
 - Stage 0 is exact only for values below 2^53 (VM numbers are binary64);
   `nexc0` itself stays in that range, and `rt_vm.nex` stops with an error
   rather than diverge for bit operations outside it.
