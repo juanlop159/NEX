@@ -146,7 +146,7 @@ fn np_sum(src:bytes,p:list,out:bytes):i64 {
  return i64(0);
 }
 fn np_init(p:list,n:i64):i64 {
- let i=i64(0);while i<i64(25) {push(p,i64(0));i=i+i64(1);}
+ let i=i64(0);while i<i64(26) {push(p,i64(0));i=i+i64(1);}
  p[i64(1)]=i64(1);p[i64(7)]=n;return i64(0);
 }
 fn native_parse_expr(src:bytes,out:bytes):i64 {
@@ -169,9 +169,10 @@ fn np_stmt(src:bytes,p:list,out:bytes):i64 {
  let declare=np_keyword(src,p,"let");let e=i64(0);
  if declare {e=np_scan(src,p);if e!=i64(0) {return e;}}
  if p[i64(3)]!=i64(1) {return i64(-2);}
- if np_keyword(src,p,"let") || np_keyword(src,p,"return") || np_keyword(src,p,"fn") || np_keyword(src,p,"main") || np_keyword(src,p,"i64") {return i64(-2);}
+ if np_keyword(src,p,"let") || np_keyword(src,p,"return") || np_keyword(src,p,"fn") || np_keyword(src,p,"main") || np_keyword(src,p,"i64") || np_keyword(src,p,"if") || np_keyword(src,p,"else") || np_keyword(src,p,"while") || np_keyword(src,p,"use") {return i64(-2);}
  let a=p[i64(2)];let b=p[i64(0)];let slot=np_find(src,p,a,b);
  if declare {
+  if p[i64(25)]>i64(0) {return i64(-2);}
   if slot>=i64(0) {return i64(-2);}
   slot=p[i64(8)];if slot>=i64(8) {return i64(-5);}
  }else {if slot<i64(0) {return i64(-2);}}
@@ -184,6 +185,62 @@ fn np_stmt(src:bytes,p:list,out:bytes):i64 {
   p[i64(8)]=slot+i64(1);
  }
  return np_slot(out,p,i64(3),slot);
+}
+# Structured control IR: IF 30..35, ELSE 36, ENDIF 37, LOOP 38,
+# WHILE_TEST 40..45, ENDLOOP 46. Comparison order: == != < <= > >=.
+fn np_compare(src:bytes,p:list):i64 {
+ if p[i64(3)]!=i64(0) {return i64(-2);}
+ let a=p[i64(2)];let n=p[i64(0)]-a;let c=src[a];
+ if n==i64(1) {
+  if c==i64(60) {return i64(2);}
+  if c==i64(62) {return i64(4);}
+ }
+ if n==i64(2) && src[a+i64(1)]==i64(61) {
+  if c==i64(61) {return i64(0);}
+  if c==i64(33) {return i64(1);}
+  if c==i64(60) {return i64(3);}
+  if c==i64(62) {return i64(5);}
+ }
+ return i64(-2);
+}
+fn np_condition(src:bytes,p:list,out:bytes,base:i64):i64 {
+ let e=np_sum(src,p,out);if e!=i64(0) {return e;}
+ let cmp=np_compare(src,p);if cmp<i64(0) {return cmp;}
+ e=np_scan(src,p);if e!=i64(0) {return e;}
+ e=np_sum(src,p,out);if e!=i64(0) {return e;}
+ return np_emit(out,p,base+cmp);
+}
+fn np_block(src:bytes,p:list,out:bytes):i64 {
+ if p[i64(25)]>=i64(8) {return i64(-5);}
+ let e=np_expect(src,p,i64(123));if e!=i64(0) {return e;}
+ p[i64(25)]=p[i64(25)]+i64(1);
+ while !np_is(src,p,i64(125)) {
+  e=np_statement(src,p,out);if e!=i64(0) {return e;}
+ }
+ p[i64(25)]=p[i64(25)]-i64(1);
+ return np_scan(src,p);
+}
+fn np_statement(src:bytes,p:list,out:bytes):i64 {
+ let e=i64(0);
+ if np_keyword(src,p,"if") {
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_condition(src,p,out,i64(30));if e!=i64(0) {return e;}
+  e=np_block(src,p,out);if e!=i64(0) {return e;}
+  if np_keyword(src,p,"else") {
+   e=np_emit(out,p,i64(36));if e!=i64(0) {return e;}
+   e=np_scan(src,p);if e!=i64(0) {return e;}
+   e=np_block(src,p,out);if e!=i64(0) {return e;}
+  }
+  return np_emit(out,p,i64(37));
+ }
+ if np_keyword(src,p,"while") {
+  e=np_scan(src,p);if e!=i64(0) {return e;}
+  e=np_emit(out,p,i64(38));if e!=i64(0) {return e;}
+  e=np_condition(src,p,out,i64(40));if e!=i64(0) {return e;}
+  e=np_block(src,p,out);if e!=i64(0) {return e;}
+  return np_emit(out,p,i64(46));
+ }
+ return np_stmt(src,p,out);
 }
 fn native_parse_unit(src:bytes,n:i64,out:bytes):i64 {
  if n<i64(0) || n>i64(len(src)) {return i64(-2);}
@@ -200,7 +257,7 @@ fn native_parse_unit(src:bytes,n:i64,out:bytes):i64 {
   }
   e=np_expect(src,p,i64(123));if e!=i64(0) {return e;}
   while !np_keyword(src,p,"return") {
-   e=np_stmt(src,p,out);if e!=i64(0) {return e;}
+   e=np_statement(src,p,out);if e!=i64(0) {return e;}
   }
   e=np_scan(src,p);if e!=i64(0) {return e;}
   e=np_sum(src,p,out);if e!=i64(0) {return e;}
