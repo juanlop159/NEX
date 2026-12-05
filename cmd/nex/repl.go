@@ -301,7 +301,7 @@ func runREPL(in io.Reader,out io.Writer) error {
 	if f,ok:=in.(*os.File);ok {if info,e:=f.Stat();e==nil {interactive=info.Mode()&os.ModeCharDevice!=0}}
 	if interactive {
 		fmt.Fprintf(out,"NEX / LAB  %s\n",version)
-		fmt.Fprintln(out,"An interactive notebook for code.\nNEX compiler · VM execution · session state in memory\n:learn  first experiments    :help  all commands\n")
+		fmt.Fprintln(out,"An interactive notebook for code.\nNEX compiler · VM execution · session state in memory\n:learn  first experiments    :help  all commands")
 	}
 	scanner:=bufio.NewScanner(in);scanner.Buffer(make([]byte,4096),replMaxSource)
 	var pending strings.Builder
