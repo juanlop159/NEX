@@ -1,0 +1,6 @@
+# Native recursive Fibonacci, result 144.
+fn fib(n) {
+    if n <= i64(1) { return n; }
+    return fib(n-i64(1)) + fib(n-i64(2));
+}
+fn main() { return fib(i64(12)); }

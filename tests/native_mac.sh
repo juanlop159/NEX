@@ -42,3 +42,11 @@ for src in 'fn main() {return i64(1)/i64(0);}' 'fn main() {return i64("-92233720
   [ "$status" -gt 128 ] || { echo "expected division trap, got $status" >&2; exit 1; }
 done
 echo 'PASS native control flow and division smoke tests'
+# Native calls and recursive ABI frames, including eight argument registers.
+check 'fn add(a,b){return a+b;} fn main(){return add(i64(19),i64(23));}' 42
+check 'fn main(){return f(i64(21))+f(i64(7));} fn f(x){return x*i64(2);}' 56
+check 'fn f(a,b,c,d,e,f,g,h){return a+b+c+d+e+f+g+h;} fn main(){return f(i64(1),i64(2),i64(3),i64(4),i64(5),i64(6),i64(7),i64(8));}' 36
+check 'fn fact(n){if n<=i64(1){return i64(1);}return n*fact(n-i64(1));} fn main(){return fact(i64(5));}' 120
+check 'fn fib(n){if n<=i64(1){return n;}return fib(n-i64(1))+fib(n-i64(2));} fn main(){return fib(i64(12));}' 144
+check 'fn even(n){if n==i64(0){return i64(1);}return odd(n-i64(1));} fn odd(n){if n==i64(0){return i64(0);}return even(n-i64(1));} fn main(){return even(i64(99));}' 0
+echo 'PASS native function calls and recursion'

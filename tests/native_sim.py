@@ -7,11 +7,16 @@ def simulate(data):
  n=struct.unpack_from('<Q',data,80)[0] # LC_SEGMENT_64 filesize
  assert n%4==0
  words=struct.unpack_from('<'+'I'*(n//4),data,312)
- r=[0]*32; mem={}; sp=0x10000; v=eq=lt=False; pc=0; steps=0
+ r=[0]*32; r[30]=MASK; mem={}; sp=0x1000000; v=eq=lt=False; pc=0; steps=0
  while pc<len(words):
   steps+=1; assert steps<1000000, "instruction limit"
   w=words[pc];pc+=1
-  if w&0xffc003ff==0xd10003ff: sp-=(w>>10)&4095
+  if w==0xa9bf7bfd:
+   sp-=16;mem[sp]=r[29];mem[sp+8]=r[30]
+  elif w==0x910003fd:r[29]=sp
+  elif w==0xa8c17bfd:
+   r[29]=mem[sp];r[30]=mem[sp+8];sp+=16
+  elif w&0xffc003ff==0xd10003ff: sp-=(w>>10)&4095
   elif w&0xffc003ff==0x910003ff: sp+=(w>>10)&4095
   elif w&0xff80001f==0xd2800009: r[9]=((w>>5)&65535)<<(((w>>21)&3)*16)
   elif w&0xff80001f==0xf2800009:
@@ -40,13 +45,17 @@ def simulate(data):
   elif w&0xff00001f in (0xb4000009,0xb5000009):
    off=(w>>5)&0x7ffff;off=off-0x80000 if off&0x40000 else off
    if (r[9]==0)==(w&0xff00001f==0xb4000009):pc=pc-1+off
+  elif w&0xfc000000==0x94000000:
+   off=w&0x3ffffff;off=off-0x4000000 if off&0x2000000 else off;r[30]=pc;pc=pc-1+off
   elif w&0xfc000000==0x14000000:
    off=w&0x3ffffff;off=off-0x4000000 if off&0x2000000 else off;pc=pc-1+off
   elif w==0xd4200000:return 'trap'
   elif w==0xaa0b03e9:r[9]=r[11]
   elif w==0xaa0903e0:r[0]=r[9]
   elif w==0xd65f03c0:
-   assert sp==0x10000;return S(r[0])
+   if r[30]==MASK:
+    assert sp==0x1000000 and r[29]==0;return S(r[0])
+   pc=r[30]
   else:raise Exception(hex(w))
  raise Exception('no return')
 rng=random.Random(19); vals=[-2**63,-2**63+1,-1,0,1,2**63-1,2**53+1,2**32,2**32-1]
@@ -84,3 +93,33 @@ with tempfile.TemporaryDirectory() as d:
   (d/'native-input.nex').write_text(src)
   assert subprocess.run([exe,'run',backend],cwd=d,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0,src
  print(f'PASS {count} flow/comparison/division cases and 5 rejected programs')
+
+# Native calls, nested evaluation, eight argument registers, and recursion.
+with tempfile.TemporaryDirectory() as d:
+ d=pathlib.Path(d)
+ def run(src):
+  (d/'native-input.nex').write_text(src)
+  subprocess.run([exe,'run',backend],cwd=d,check=True,stdout=subprocess.DEVNULL)
+  return simulate((d/'native.o').read_bytes())
+ samples=[
+ ('fn add(a,b){return a+b;} fn main(){return add(i64(19),i64(23));}',42),
+ ('fn main(){return f(i64(21))+f(i64(7));} fn f(x){return x*i64(2);}',56),
+ ('fn f(a,b,c,d,e,f,g,h){return a+b+c+d+e+f+g+h;} fn main(){return f(i64(1),i64(2),i64(3),i64(4),i64(5),i64(6),i64(7),i64(8));}',36),
+ ('fn fact(n){if n<=i64(1){return i64(1);}return n*fact(n-i64(1));} fn main(){return fact(i64(20));}',2432902008176640000),
+ ('fn fib(n){if n<=i64(1){return n;}return fib(n-i64(1))+fib(n-i64(2));} fn main(){return fib(i64(12));}',144),
+ ('fn even(n){if n==i64(0){return i64(1);}return odd(n-i64(1));} fn odd(n){if n==i64(0){return i64(0);}return even(n-i64(1));} fn main(){return even(i64(99));}',0),
+ ('fn f(x){return x*i64(2);} fn main(){return f(i64("9223372036854775807"));}','trap'),
+ ('fn a(){return i64(42);} fn main(){a();return a();}',42),
+ ('fn f(x){return x;} fn main(){return f(f(f(i64(-7))));}',-7)]
+ for src,expect in samples:
+  # Use exact string form for negative constants in the restricted backend.
+  src=src.replace('i64(-7)','i64("-7")')
+  assert run(src)==expect,src
+ for n in range(21):
+  src=f'fn fact(n){{if n<=i64(1){{return i64(1);}}return n*fact(n-i64(1));}} fn main(){{return fact(i64({n}));}}'
+  import math
+  assert run(src)==math.factorial(n),n
+ for src in ['fn f(x){return x;} fn main(){return f(1);}','fn f(x){return x==i64(1);} fn main(){return f(i64(1));}','fn f(a,b,c,d,e,f,g,h,i){return a;} fn main(){return i64(0);}','fn f(x){let y=x;} fn main(){return f(i64(1));}','fn main(){return print(i64(1));}']:
+  (d/'native-input.nex').write_text(src)
+  assert subprocess.run([exe,'run',backend],cwd=d,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0,src
+ print('PASS 30 call/recursion cases and 5 rejected programs')
