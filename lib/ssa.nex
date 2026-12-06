@@ -1,0 +1,1263 @@
+# Typed SSA for NEX bytecode, written in typed NEX.
+#
+#   ssa_build(f)      bytecode of one function -> SSA with phi nodes
+#   ssa_verify(ir)    structural checks, including dominance of every use
+#   ssa_optimize(ir)  folding, branch folding, CSE, phi and dead-code removal
+#   ssa_lower(ir)     back to bytecode, with slot reuse and stack scheduling
+#
+# The operand stack and the local slots become SSA variables, so a join of
+# control flow gets a phi for each stack position or slot that differs. Every
+# value carries a static type found by propagation: 1 num, 2 str, 0 any.
+# Types decide what is allowed: an operation whose operands are both num cannot
+# trap, so it may be deleted or reordered; anything else (a call, an index, a
+# store, arithmetic on values of unknown type) keeps its place in the order of
+# effects. Bytecode written by the compiler passes through unchanged in meaning.
+#
+# Value ops are the bytecode's: 0 number, 1 string, 4..8 arithmetic, 9 neg,
+# 10 not, 11..16 comparison, 19 call, 22 index, 23 store. Added here: 100 phi,
+# 101 parameter. Terminators: 1 jump, 2 jump if zero, 3 jump if not zero, 4 return.
+use "bytecode.nex";
+
+struct Ir {
+ name: str, params: num, slots: num,
+ op: list[num], args: list[list[num]], imm: list[num], sval: list[str], ty: list[num],
+ blk: list[num], repl: list[num], var: list[num],
+ first: list[num], last: list[num], alive: list[num],
+ preds: list[list[num]], succs: list[list[num]], phis: list[list[num]], body: list[list[num]],
+ tk: list[num], tcond: list[num], tt: list[num], tf: list[num],
+ idom: list[num], hin: list[num], hout: list[num]
+}
+
+fn ir_new(name: str, params: num, slots: num) -> Ir {
+ return Ir(name: name, params: params, slots: slots,
+  op: list(), args: list(), imm: list(), sval: list(), ty: list(),
+  blk: list(), repl: list(), var: list(),
+  first: list(), last: list(), alive: list(),
+  preds: list(), succs: list(), phis: list(), body: list(),
+  tk: list(), tcond: list(), tt: list(), tf: list(),
+  idom: list(), hin: list(), hout: list());
+}
+
+pure fn is_binary(op: num) -> num { return (op >= 4 && op <= 8) || (op >= 11 && op <= 16); }
+pure fn is_compare(op: num) -> num { return op >= 11 && op <= 16; }
+
+# Net change of the operand stack of one instruction.
+pure fn stack_delta(op: num, a: num) -> num {
+ if op == 0 || op == 1 || op == 2 || op == 24 { return 1; }
+ if is_binary(op) || op == 3 || op == 21 || op == 22 || op == 18 || op == 25 || op == 20 { return -1; }
+ if op == 19 { return 1 - a; }
+ if op == 23 { return -3; }
+ return 0;
+}
+
+# Result type of a call to a builtin whose result kind never varies.
+pure fn call_type(name: str) -> num {
+ if name == "len" || name == "floor" || name == "sqrt" || name == "sin" || name == "cos" || name == "exp" || name == "log" { return 1; }
+ if name == "is_number" || name == "is_i64" || name == "arity" || name == "parse_number" || name == "is_absolute" || name == "seconds" { return 1; }
+ if name == "concat" || name == "slice" || name == "text" || name == "unquote" || name == "read" || name == "resolve" || name == "absolute" { return 2; }
+ return 0;
+}
+
+# Static type of an operation from the types of its operands.
+pure fn result_type(op: num, a: num, b: num, name: str) -> num {
+ if op == 0 { return 1; }
+ if op == 1 { return 2; }
+ if is_compare(op) || op == 10 { return 1; }
+ if is_binary(op) { if a == 1 && b == 1 { return 1; } return 0; }
+ if op == 9 { if a == 1 { return 1; } return 0; }
+ if op == 19 { return call_type(name); }
+ return 0;
+}
+
+# ---------------------------------------------------------------- values
+fn v_new(ir: Ir, op: num, blk: num, imm: num, sval: str, ty: num) -> num {
+ let id = len(ir.op);
+ push(ir.op, op); push(ir.args, list()); push(ir.imm, imm); push(ir.sval, sval);
+ push(ir.ty, ty); push(ir.blk, blk); push(ir.repl, -1); push(ir.var, -1);
+ return id;
+}
+# Follow replacements to the value now standing for v.
+fn v_res(ir: Ir, v: num) -> num {
+ let x = v;
+ while ir.repl[x] >= 0 { x = ir.repl[x]; }
+ return x;
+}
+fn v_arg(ir: Ir, v: num, k: num) -> num { return v_res(ir, ir.args[v][k]); }
+
+# ---------------------------------------------------------------- graph
+# Reverse postorder of the blocks reachable from block 0 along succs.
+fn ir_rpo(ir: Ir) -> list[num] {
+ let nb = len(ir.first);
+ let seen: list[num] = list(); let i = 0;
+ while i < nb { push(seen, 0); i = i + 1; }
+ let post: list[num] = list(); let stack: list[num] = list(); let next: list[num] = list();
+ push(stack, 0); push(next, 0); seen[0] = 1;
+ while len(stack) > 0 {
+  let b = stack[len(stack) - 1]; let k = next[len(next) - 1];
+  if k < len(ir.succs[b]) {
+   next[len(next) - 1] = k + 1;
+   let s = ir.succs[b][k];
+   if !seen[s] { seen[s] = 1; push(stack, s); push(next, 0); }
+  } else {
+   push(post, b); pop(stack); pop(next);
+  }
+ }
+ let out: list[num] = list(); i = len(post) - 1;
+ while i >= 0 { push(out, post[i]); i = i - 1; }
+ return out;
+}
+
+# Immediate dominators (Cooper, Harvey, Kennedy) of the blocks in rpo; -1 for
+# blocks that cannot be reached.
+fn ir_dominators(ir: Ir, rpo: list[num]) -> list[num] {
+ let nb = len(ir.first);
+ let num_of: list[num] = list(); let idom: list[num] = list(); let i = 0;
+ while i < nb { push(num_of, -1); push(idom, -1); i = i + 1; }
+ i = 0; while i < len(rpo) { num_of[rpo[i]] = i; i = i + 1; }
+ idom[0] = 0;
+ let changed = 1;
+ while changed {
+  changed = 0; i = 1;
+  while i < len(rpo) {
+   let b = rpo[i]; let best = -1; let k = 0;
+   while k < len(ir.preds[b]) {
+    let p = ir.preds[b][k];
+    if idom[p] >= 0 {
+     if best < 0 { best = p; }
+     else {
+      let x = p; let y = best;
+      while x != y {
+       while num_of[x] > num_of[y] { x = idom[x]; }
+       while num_of[y] > num_of[x] { y = idom[y]; }
+      }
+      best = x;
+     }
+    }
+    k = k + 1;
+   }
+   if idom[b] != best { idom[b] = best; changed = 1; }
+   i = i + 1;
+  }
+ }
+ return idom;
+}
+
+pure fn dominates(idom: list[num], a: num, b: num) -> num {
+ let x = b;
+ while x != a {
+  if idom[x] == x || idom[x] < 0 { return 0; }
+  x = idom[x];
+ }
+ return 1;
+}
+
+# ---------------------------------------------------------------- build
+fn ssa_build(f: Func) -> Ir {
+ let n = len(f.code);
+ let code = f.code;
+ let ir = ir_new(f.name, f.params, f.slots);
+ # Blocks start at the entry, at every jump target and after every jump or return.
+ let lead: list[num] = list(); let i = 0;
+ while i <= n { push(lead, 0); i = i + 1; }
+ lead[0] = 1;
+ i = 0;
+ while i < n {
+  let c = code[i];
+  if c.op == 17 || c.op == 18 || c.op == 25 {
+   if c.a < 0 || c.a >= n { error(concat("ssa: jump out of range in ", f.name)); }
+   lead[c.a] = 1; lead[i + 1] = 1;
+  }
+  if c.op == 20 { lead[i + 1] = 1; }
+  i = i + 1;
+ }
+ let block_at: list[num] = list(); i = 0;
+ while i <= n { push(block_at, -1); i = i + 1; }
+ i = 0;
+ while i < n {
+  if lead[i] {
+   block_at[i] = len(ir.first);
+   push(ir.first, i);
+   push(ir.last, n);
+   if len(ir.first) > 1 { ir.last[len(ir.first) - 2] = i; }
+  }
+  i = i + 1;
+ }
+ let nb = len(ir.first);
+ i = 0;
+ while i < nb {
+  push(ir.alive, 0); push(ir.preds, list()); push(ir.succs, list()); push(ir.phis, list()); push(ir.body, list());
+  push(ir.tk, 0); push(ir.tcond, -1); push(ir.tt, -1); push(ir.tf, -1); push(ir.hin, -1); push(ir.hout, -1);
+  i = i + 1;
+ }
+ # Successors from the last instruction of each block.
+ i = 0;
+ while i < nb {
+  let c = code[ir.last[i] - 1];
+  if c.op == 17 { ir.tk[i] = 1; ir.tt[i] = block_at[c.a]; push(ir.succs[i], block_at[c.a]); }
+  else {
+   if c.op == 18 || c.op == 25 {
+    if ir.last[i] >= n { error(concat("ssa: conditional jump ends the code of ", f.name)); }
+    ir.tk[i] = 2; if c.op == 25 { ir.tk[i] = 3; }
+    ir.tt[i] = block_at[c.a]; ir.tf[i] = block_at[ir.last[i]];
+    push(ir.succs[i], ir.tt[i]); push(ir.succs[i], ir.tf[i]);
+   } else {
+    if c.op == 20 { ir.tk[i] = 4; }
+    else {
+     if ir.last[i] >= n { error(concat(concat("ssa: code of ", f.name), " runs off its end")); }
+     ir.tk[i] = 1; ir.tt[i] = block_at[ir.last[i]]; push(ir.succs[i], ir.tt[i]);
+    }
+   }
+  }
+  i = i + 1;
+ }
+ # Reachable blocks only, with their predecessors in block order.
+ let rpo = ir_rpo(ir);
+ i = 0; while i < len(rpo) { ir.alive[rpo[i]] = 1; i = i + 1; }
+ let b = 0;
+ while b < nb {
+  if ir.alive[b] {
+   let k = 0;
+   while k < len(ir.succs[b]) { push(ir.preds[ir.succs[b][k]], b); k = k + 1; }
+  }
+  b = b + 1;
+ }
+ ir.idom = ir_dominators(ir, rpo);
+ # Stack heights at block entry and exit.
+ ir.hin[0] = 0;
+ let max_height = 0;
+ i = 0;
+ while i < len(rpo) {
+  let blk = rpo[i]; let h = ir.hin[blk]; let k = ir.first[blk];
+  while k < ir.last[blk] {
+   h = h + stack_delta(code[k].op, code[k].a);
+   if h < 0 { error(concat("ssa: stack underflow in ", f.name)); }
+   if h > max_height { max_height = h; }
+   k = k + 1;
+  }
+  ir.hout[blk] = h;
+  let s = 0;
+  while s < len(ir.succs[blk]) {
+   let t = ir.succs[blk][s];
+   if ir.hin[t] < 0 { ir.hin[t] = h; }
+   else { if ir.hin[t] != h { error(concat("ssa: stack heights differ at a join in ", f.name)); } }
+   s = s + 1;
+  }
+  i = i + 1;
+ }
+ # Variables: slots first, then stack positions. Where each is assigned.
+ let nvars = f.slots + max_height;
+ let defs: list[list[num]] = list(); i = 0;
+ while i < nvars { push(defs, list()); i = i + 1; }
+ i = 0;
+ while i < f.slots { push(defs[i], 0); i = i + 1; }
+ i = 0;
+ while i < len(rpo) {
+  let blk = rpo[i]; let k = ir.first[blk];
+  while k < ir.last[blk] {
+   if code[k].op == 3 { push(defs[code[k].a], blk); }
+   k = k + 1;
+  }
+  let p = 0;
+  while p < ir.hout[blk] { push(defs[f.slots + p], blk); p = p + 1; }
+  i = i + 1;
+ }
+ # Dominance frontiers.
+ let frontier: list[list[num]] = list(); i = 0;
+ while i < nb { push(frontier, list()); i = i + 1; }
+ i = 0;
+ while i < nb {
+  if ir.alive[i] && len(ir.preds[i]) >= 2 {
+   let k = 0;
+   while k < len(ir.preds[i]) {
+    let runner = ir.preds[i][k];
+    while runner != ir.idom[i] {
+     if find_in(frontier[runner], i) < 0 { push(frontier[runner], i); }
+     runner = ir.idom[runner];
+    }
+    k = k + 1;
+   }
+  }
+  i = i + 1;
+ }
+ # Phi placement on the iterated frontier of each variable's assignments.
+ let has_phi: list[num] = list(); i = 0;
+ while i < nb * nvars { push(has_phi, 0); i = i + 1; }
+ let v = 0;
+ while v < nvars {
+  let work: list[num] = list(); let queued: list[num] = list(); let k = 0;
+  while k < len(defs[v]) { if find_in(queued, defs[v][k]) < 0 { push(work, defs[v][k]); push(queued, defs[v][k]); } k = k + 1; }
+  while len(work) > 0 {
+   let x = pop(work); let fi = 0;
+   while fi < len(frontier[x]) {
+    let y = frontier[x][fi];
+    let wanted = 1;
+    if v >= f.slots && v - f.slots >= ir.hin[y] { wanted = 0; }
+    if wanted && !has_phi[y * nvars + v] {
+     has_phi[y * nvars + v] = 1;
+     let ph = v_new(ir, 100, y, 0, "", 0);
+     ir.var[ph] = v;
+     let pk = 0; while pk < len(ir.preds[y]) { push(ir.args[ph], -1); pk = pk + 1; }
+     push(ir.phis[y], ph);
+     if find_in(queued, y) < 0 { push(work, y); push(queued, y); }
+    }
+    fi = fi + 1;
+   }
+  }
+  v = v + 1;
+ }
+ # Entry definitions: parameters, and zero for every other slot.
+ let cur: list[num] = list(); i = 0;
+ while i < nvars { push(cur, -1); i = i + 1; }
+ let zero = v_new(ir, 0, 0, 0, "", 1);
+ push(ir.body[0], zero);
+ i = 0;
+ while i < f.slots {
+  if i < f.params {
+   let pv = v_new(ir, 101, 0, i, "", 0);
+   push(ir.body[0], pv); cur[i] = pv;
+  } else { cur[i] = zero; }
+  i = i + 1;
+ }
+ ssa_rename(ir, code, 0, cur, f.slots);
+ ssa_retype(ir);
+ return ir;
+}
+
+fn find_in(xs: list[num], x: num) -> num {
+ let i = 0;
+ while i < len(xs) { if xs[i] == x { return i; } i = i + 1; }
+ return -1;
+}
+
+# Rename one block and then the blocks it dominates. cur holds the value each
+# variable has at this point; changes are undone on the way out.
+fn ssa_rename(ir: Ir, code: list[Ins], b: num, cur: list[num], slots: num) -> num {
+ let undo_var: list[num] = list(); let undo_old: list[num] = list();
+ let i = 0;
+ while i < len(ir.phis[b]) {
+  let ph = ir.phis[b][i];
+  push(undo_var, ir.var[ph]); push(undo_old, cur[ir.var[ph]]);
+  cur[ir.var[ph]] = ph;
+  i = i + 1;
+ }
+ let stack: list[num] = list();
+ i = 0; while i < ir.hin[b] { push(stack, cur[slots + i]); i = i + 1; }
+ let k = ir.first[b];
+ while k < ir.last[b] {
+  let c = code[k];
+  let op = c.op;
+  if op == 0 { let x = v_new(ir, 0, b, c.n, "", 1); push(ir.body[b], x); push(stack, x); }
+  if op == 1 { let x = v_new(ir, 1, b, 0, c.s, 2); push(ir.body[b], x); push(stack, x); }
+  if op == 2 { push(stack, cur[c.a]); }
+  if op == 3 { push(undo_var, c.a); push(undo_old, cur[c.a]); cur[c.a] = pop(stack); }
+  if is_binary(op) {
+   let y = pop(stack); let x = pop(stack);
+   let r = v_new(ir, op, b, 0, "", result_type(op, ir.ty[x], ir.ty[y], ""));
+   push(ir.args[r], x); push(ir.args[r], y); push(ir.body[b], r); push(stack, r);
+  }
+  if op == 9 || op == 10 {
+   let x = pop(stack);
+   let r = v_new(ir, op, b, 0, "", result_type(op, ir.ty[x], 0, ""));
+   push(ir.args[r], x); push(ir.body[b], r); push(stack, r);
+  }
+  if op == 18 || op == 25 { ir.tcond[b] = pop(stack); }
+  if op == 20 { ir.tcond[b] = pop(stack); }
+  if op == 19 {
+   let r = v_new(ir, 19, b, 0, c.s, call_type(c.s));
+   let argv: list[num] = list(); let j = 0;
+   while j < c.a { push(argv, pop(stack)); j = j + 1; }
+   j = len(argv) - 1;
+   while j >= 0 { push(ir.args[r], argv[j]); j = j - 1; }
+   push(ir.body[b], r); push(stack, r);
+  }
+  if op == 21 { pop(stack); }
+  if op == 22 {
+   let y = pop(stack); let x = pop(stack);
+   let r = v_new(ir, 22, b, 0, "", 0);
+   push(ir.args[r], x); push(ir.args[r], y); push(ir.body[b], r); push(stack, r);
+  }
+  if op == 23 {
+   let z = pop(stack); let y = pop(stack); let x = pop(stack);
+   let r = v_new(ir, 23, b, 0, "", 0);
+   push(ir.args[r], x); push(ir.args[r], y); push(ir.args[r], z); push(ir.body[b], r);
+  }
+  if op == 24 { push(stack, stack[len(stack) - 1]); }
+  k = k + 1;
+ }
+ i = 0;
+ while i < len(stack) {
+  push(undo_var, slots + i); push(undo_old, cur[slots + i]); cur[slots + i] = stack[i];
+  i = i + 1;
+ }
+ # Feed the phis of every successor with what flows out of this block.
+ let s = 0;
+ while s < len(ir.succs[b]) {
+  let t = ir.succs[b][s];
+  let pk = 0;
+  while pk < len(ir.preds[t]) {
+   if ir.preds[t][pk] == b {
+    let q = 0;
+    while q < len(ir.phis[t]) { ir.args[ir.phis[t][q]][pk] = cur[ir.var[ir.phis[t][q]]]; q = q + 1; }
+   }
+   pk = pk + 1;
+  }
+  s = s + 1;
+ }
+ let child = 0;
+ while child < len(ir.idom) {
+  if ir.idom[child] == b && child != b && ir.alive[child] { ssa_rename(ir, code, child, cur, slots); }
+  child = child + 1;
+ }
+ i = len(undo_var) - 1;
+ while i >= 0 { cur[undo_var[i]] = undo_old[i]; i = i - 1; }
+ return 0;
+}
+
+# Types of phis: the common type of their operands, any otherwise. Computed by
+# iterating from "no information" so that loops settle on the sharpest answer.
+fn ssa_retype(ir: Ir) -> num {
+ let nv = len(ir.op); let i = 0;
+ while i < nv { if ir.op[i] == 100 { ir.ty[i] = -1; } i = i + 1; }
+ let changed = 1;
+ while changed {
+  changed = 0;
+  let b = 0;
+  while b < len(ir.body) {
+   if ir.alive[b] {
+    let p = 0;
+    while p < len(ir.phis[b]) {
+     let ph = ir.phis[b][p]; let t = -1; let a = 0;
+     while a < len(ir.args[ph]) {
+      let x = v_res(ir, ir.args[ph][a]);
+      if x != ph {
+       let xt = ir.ty[x];
+       if xt >= 0 { if t < 0 { t = xt; } else { if t != xt { t = 0; } } }
+      }
+      a = a + 1;
+     }
+     if t != ir.ty[ph] { ir.ty[ph] = t; changed = 1; }
+     p = p + 1;
+    }
+    let q = 0;
+    while q < len(ir.body[b]) {
+     let x = ir.body[b][q];
+     let o = ir.op[x];
+     if is_binary(o) || o == 9 {
+      let ta = ir.ty[v_arg(ir, x, 0)]; let tb = 0;
+      if is_binary(o) { tb = ir.ty[v_arg(ir, x, 1)]; }
+      if ta < 0 { ta = 1; }
+      if tb < 0 { tb = 1; }
+      let r = result_type(o, ta, tb, "");
+      if r != ir.ty[x] { ir.ty[x] = r; changed = 1; }
+     }
+     q = q + 1;
+    }
+   }
+   b = b + 1;
+  }
+ }
+ i = 0;
+ while i < nv { if ir.ty[i] < 0 { ir.ty[i] = 1; } i = i + 1; }
+ return 0;
+}
+
+# ---------------------------------------------------------------- verify
+# Everything the later passes rely on, checked from scratch: edges agree,
+# phis have one operand per predecessor, every use is of a value that still
+# exists and whose definition dominates it.
+fn ssa_verify(ir: Ir) -> num {
+ let nb = len(ir.first); let nv = len(ir.op);
+ let where_blk: list[num] = list(); let where_pos: list[num] = list(); let i = 0;
+ while i < nv { push(where_blk, -1); push(where_pos, -1); i = i + 1; }
+ let b = 0;
+ while b < nb {
+  if ir.alive[b] {
+   let p = 0;
+   while p < len(ir.phis[b]) { let ph = ir.phis[b][p]; where_blk[ph] = b; where_pos[ph] = -1; p = p + 1; }
+   p = 0;
+   while p < len(ir.body[b]) { let x = ir.body[b][p]; where_blk[x] = b; where_pos[x] = p; p = p + 1; }
+  }
+  b = b + 1;
+ }
+ let rpo = ir_rpo(ir);
+ let idom = ir_dominators(ir, rpo);
+ let reach: list[num] = list(); i = 0;
+ while i < nb { push(reach, 0); i = i + 1; }
+ i = 0; while i < len(rpo) { reach[rpo[i]] = 1; i = i + 1; }
+ b = 0;
+ while b < nb {
+  if ir.alive[b] != reach[b] { return ssa_fail(ir, "alive blocks are not the reachable blocks"); }
+  if ir.alive[b] {
+   if ir.tk[b] == 0 { return ssa_fail(ir, "a block has no terminator"); }
+   if ir.tk[b] >= 2 && ir.tk[b] <= 3 && (ir.tcond[b] < 0 || ir.tt[b] < 0 || ir.tf[b] < 0) { return ssa_fail(ir, "incomplete conditional jump"); }
+   if ir.tk[b] == 4 && ir.tcond[b] < 0 { return ssa_fail(ir, "return without a value"); }
+   let k = 0;
+   while k < len(ir.succs[b]) {
+    let t = ir.succs[b][k];
+    if !ir.alive[t] { return ssa_fail(ir, "edge to a removed block"); }
+    let mine = 0; let theirs = 0; let q = 0;
+    while q < len(ir.succs[b]) { if ir.succs[b][q] == t { mine = mine + 1; } q = q + 1; }
+    q = 0;
+    while q < len(ir.preds[t]) { if ir.preds[t][q] == b { theirs = theirs + 1; } q = q + 1; }
+    if mine != theirs { return ssa_fail(ir, "succs and preds disagree"); }
+    k = k + 1;
+   }
+   k = 0;
+   while k < len(ir.phis[b]) {
+    let ph = ir.phis[b][k];
+    if ir.op[ph] != 100 || len(ir.args[ph]) != len(ir.preds[b]) { return ssa_fail(ir, "phi with the wrong number of operands"); }
+    let a = 0;
+    while a < len(ir.args[ph]) {
+     if ir.args[ph][a] < 0 { return ssa_fail(ir, "phi operand missing"); }
+     let y = v_res(ir, ir.args[ph][a]);
+     if where_blk[y] < 0 { return ssa_fail(ir, "phi operand was removed"); }
+     if !dominates(idom, where_blk[y], ir.preds[b][a]) { return ssa_fail(ir, "phi operand does not dominate its edge"); }
+     a = a + 1;
+    }
+    k = k + 1;
+   }
+   k = 0;
+   while k < len(ir.body[b]) {
+    let x = ir.body[b][k];
+    if ir.repl[x] >= 0 { return ssa_fail(ir, "a replaced value is still in a block"); }
+    let a = 0;
+    while a < len(ir.args[x]) {
+     let y = v_res(ir, ir.args[x][a]);
+     if where_blk[y] < 0 { return ssa_fail(ir, "operand was removed"); }
+     if where_blk[y] == b { if where_pos[y] >= k { return ssa_fail(ir, "operand defined after its use"); } }
+     else { if !dominates(idom, where_blk[y], b) { return ssa_fail(ir, "operand does not dominate its use"); } }
+     a = a + 1;
+    }
+    k = k + 1;
+   }
+   if ir.tcond[b] >= 0 {
+    let y = v_res(ir, ir.tcond[b]);
+    if where_blk[y] < 0 { return ssa_fail(ir, "terminator operand was removed"); }
+    if !dominates(idom, where_blk[y], b) { return ssa_fail(ir, "terminator operand does not dominate it"); }
+   }
+  }
+  b = b + 1;
+ }
+ return 1;
+}
+fn ssa_fail(ir: Ir, why: str) -> num { error(concat(concat("ssa: ", ir.name), concat(": ", why))); return 0; }
+
+# ---------------------------------------------------------------- optimize
+# Operations that cannot trap or have effects when their operands are num.
+fn removable(ir: Ir, x: num) -> num {
+ let o = ir.op[x];
+ if o == 0 || o == 1 || o == 100 || o == 101 { return 1; }
+ if is_binary(o) { return ir.ty[v_arg(ir, x, 0)] == 1 && ir.ty[v_arg(ir, x, 1)] == 1; }
+ if o == 9 || o == 10 { return ir.ty[v_arg(ir, x, 0)] == 1; }
+ return 0;
+}
+
+fn make_const(ir: Ir, x: num, r: num) -> num {
+ ir.op[x] = 0; ir.imm[x] = r; ir.ty[x] = 1;
+ while len(ir.args[x]) > 0 { pop(ir.args[x]); }
+ return 1;
+}
+
+# Evaluate or simplify one value. Returns 1 if it changed.
+fn fold_value(ir: Ir, x: num) -> num {
+ let o = ir.op[x];
+ if is_binary(o) {
+  let a = v_arg(ir, x, 0); let b = v_arg(ir, x, 1);
+  let oa = ir.op[a]; let ob = ir.op[b];
+  if oa == 0 && ob == 0 {
+   let p = ir.imm[a]; let q = ir.imm[b]; let r = 0; let ok = 1;
+   if o == 4 { r = p + q; }
+   if o == 5 { r = p - q; }
+   if o == 6 { r = p * q; }
+   if o == 7 { if q == 0 { ok = 0; } else { r = p / q; } }
+   if o == 8 { if q == 0 { ok = 0; } else { r = p % q; } }
+   if o == 11 { r = p == q; }
+   if o == 12 { r = p != q; }
+   if o == 13 { r = p < q; }
+   if o == 14 { r = p <= q; }
+   if o == 15 { r = p > q; }
+   if o == 16 { r = p >= q; }
+   if ok && r - r == 0 && !(r == 0 && 1 / r < 0) { return make_const(ir, x, r); }
+   return 0;
+  }
+  # Values of different kinds are never equal; equal strings are.
+  if (o == 11 || o == 12) && (oa == 0 || oa == 1) && (ob == 0 || ob == 1) {
+   let same = 0;
+   if oa == ob { if oa == 0 { same = ir.imm[a] == ir.imm[b]; } else { same = ir.sval[a] == ir.sval[b]; } }
+   if o == 11 { return make_const(ir, x, same); }
+   return make_const(ir, x, !same);
+  }
+  # Exact identities for num operands: x*1, 1*x, x-0, x/1.
+  if ir.ty[a] == 1 && ir.ty[b] == 1 {
+   if o == 6 && ob == 0 && ir.imm[b] == 1 { ir.repl[x] = a; return 1; }
+   if o == 6 && oa == 0 && ir.imm[a] == 1 { ir.repl[x] = b; return 1; }
+   if o == 5 && ob == 0 && ir.imm[b] == 0 { ir.repl[x] = a; return 1; }
+   if o == 7 && ob == 0 && ir.imm[b] == 1 { ir.repl[x] = a; return 1; }
+  }
+  return 0;
+ }
+ if o == 9 || o == 10 {
+  let a = v_arg(ir, x, 0);
+  if ir.op[a] == 0 {
+   let c = ir.imm[a];
+   if o == 9 && c != 0 { return make_const(ir, x, 0 - c); }
+   if o == 10 { return make_const(ir, x, c == 0); }
+  }
+ }
+ return 0;
+}
+
+# Remove the edge b -> t and the phi operands that came along it.
+fn edge_drop(ir: Ir, b: num, t: num) -> num {
+ let k = find_in(ir.preds[t], b);
+ if k >= 0 {
+  let rest: list[num] = list(); let i = 0;
+  while i < len(ir.preds[t]) { if i != k { push(rest, ir.preds[t][i]); } i = i + 1; }
+  ir.preds[t] = rest;
+  let p = 0;
+  while p < len(ir.phis[t]) {
+   let ph = ir.phis[t][p]; let left: list[num] = list(); i = 0;
+   while i < len(ir.args[ph]) { if i != k { push(left, ir.args[ph][i]); } i = i + 1; }
+   ir.args[ph] = left;
+   p = p + 1;
+  }
+ }
+ let j = find_in(ir.succs[b], t);
+ if j >= 0 {
+  let rest: list[num] = list(); let i = 0;
+  while i < len(ir.succs[b]) { if i != j { push(rest, ir.succs[b][i]); } i = i + 1; }
+  ir.succs[b] = rest;
+ }
+ return 0;
+}
+
+# Conditional jumps on a constant become jumps; a jump on `not x` tests x.
+fn fold_branches(ir: Ir) -> num {
+ let changed = 0; let b = 0;
+ while b < len(ir.first) {
+  if ir.alive[b] && (ir.tk[b] == 2 || ir.tk[b] == 3) {
+   let c = v_res(ir, ir.tcond[b]);
+   while ir.op[c] == 10 {
+    ir.tk[b] = 5 - ir.tk[b]; ir.tcond[b] = v_arg(ir, c, 0); c = v_res(ir, ir.tcond[b]); changed = 1;
+   }
+   if ir.op[c] == 0 {
+    let zero = ir.imm[c] == 0;
+    let take = ir.tt[b]; let drop = ir.tf[b];
+    if (ir.tk[b] == 2 && !zero) || (ir.tk[b] == 3 && zero) { take = ir.tf[b]; drop = ir.tt[b]; }
+    edge_drop(ir, b, drop);
+    ir.tk[b] = 1; ir.tt[b] = take; ir.tf[b] = -1; ir.tcond[b] = -1; changed = 1;
+   }
+  }
+  b = b + 1;
+ }
+ return changed;
+}
+
+# Blocks that can no longer be reached disappear, with their edges.
+fn prune_blocks(ir: Ir) -> num {
+ let rpo = ir_rpo(ir);
+ let reach: list[num] = list(); let i = 0;
+ while i < len(ir.first) { push(reach, 0); i = i + 1; }
+ i = 0; while i < len(rpo) { reach[rpo[i]] = 1; i = i + 1; }
+ let changed = 0; let b = 0;
+ while b < len(ir.first) {
+  if ir.alive[b] && !reach[b] {
+   changed = 1;
+   while len(ir.succs[b]) > 0 { edge_drop(ir, b, ir.succs[b][0]); }
+   ir.alive[b] = 0; ir.tk[b] = 0; ir.tcond[b] = -1;
+   ir.body[b] = list(); ir.phis[b] = list();
+  }
+  b = b + 1;
+ }
+ ir.idom = ir_dominators(ir, ir_rpo(ir));
+ return changed;
+}
+
+# A phi whose operands are all one value (or itself) is that value.
+fn simplify_phis(ir: Ir) -> num {
+ let changed = 0; let b = 0;
+ while b < len(ir.first) {
+  if ir.alive[b] {
+   let keep: list[num] = list(); let p = 0;
+   while p < len(ir.phis[b]) {
+    let ph = ir.phis[b][p]; let only = -1; let many = 0; let a = 0;
+    while a < len(ir.args[ph]) {
+     let y = v_res(ir, ir.args[ph][a]);
+     if y != ph { if only < 0 { only = y; } else { if only != y { many = 1; } } }
+     a = a + 1;
+    }
+    if only >= 0 && !many { ir.repl[ph] = only; changed = 1; } else { push(keep, ph); }
+    p = p + 1;
+   }
+   ir.phis[b] = keep;
+  }
+  b = b + 1;
+ }
+ return changed;
+}
+
+# Same operation on the same operands earlier in the block: reuse it.
+fn cse_blocks(ir: Ir) -> num {
+ let changed = 0; let b = 0;
+ while b < len(ir.first) {
+  if ir.alive[b] {
+   let seen: list[num] = list(); let k = 0;
+   while k < len(ir.body[b]) {
+    let x = ir.body[b][k]; let o = ir.op[x];
+    if ir.repl[x] < 0 && (is_binary(o) || o == 9 || o == 10) {
+     let found = -1; let q = 0;
+     while q < len(seen) && found < 0 {
+      let y = seen[q];
+      if ir.op[y] == o && v_arg(ir, y, 0) == v_arg(ir, x, 0) {
+       if o == 9 || o == 10 { found = y; }
+       else { if v_arg(ir, y, 1) == v_arg(ir, x, 1) { found = y; } }
+      }
+      q = q + 1;
+     }
+     if found >= 0 { ir.repl[x] = found; changed = 1; } else { push(seen, x); }
+    }
+    k = k + 1;
+   }
+  }
+  b = b + 1;
+ }
+ return changed;
+}
+
+# Keep what an effect or a terminator needs, and what those need in turn.
+fn dead_values(ir: Ir) -> num {
+ let nv = len(ir.op); let live: list[num] = list(); let i = 0;
+ while i < nv { push(live, 0); i = i + 1; }
+ let work: list[num] = list(); let b = 0;
+ while b < len(ir.first) {
+  if ir.alive[b] {
+   if ir.tcond[b] >= 0 { let c = v_res(ir, ir.tcond[b]); if !live[c] { live[c] = 1; push(work, c); } }
+   let k = 0;
+   while k < len(ir.body[b]) {
+    let x = ir.body[b][k];
+    if ir.repl[x] < 0 && !live[x] && !removable(ir, x) { live[x] = 1; push(work, x); }
+    k = k + 1;
+   }
+  }
+  b = b + 1;
+ }
+ while len(work) > 0 {
+  let x = pop(work); let a = 0;
+  while a < len(ir.args[x]) {
+   let y = v_res(ir, ir.args[x][a]);
+   if !live[y] { live[y] = 1; push(work, y); }
+   a = a + 1;
+  }
+ }
+ let removed = 0; b = 0;
+ while b < len(ir.first) {
+  if ir.alive[b] {
+   let keep: list[num] = list(); let k = 0;
+   while k < len(ir.body[b]) {
+    let x = ir.body[b][k];
+    if live[x] && ir.repl[x] < 0 { push(keep, x); } else { removed = removed + 1; }
+    k = k + 1;
+   }
+   ir.body[b] = keep;
+   let keep_phis: list[num] = list(); k = 0;
+   while k < len(ir.phis[b]) {
+    let ph = ir.phis[b][k];
+    if live[ph] && ir.repl[ph] < 0 { push(keep_phis, ph); } else { removed = removed + 1; }
+    k = k + 1;
+   }
+   ir.phis[b] = keep_phis;
+  }
+  b = b + 1;
+ }
+ return removed;
+}
+
+# Run the passes until none finds anything more. Returns the number of rounds.
+fn ssa_optimize(ir: Ir) -> num {
+ let rounds = 0; let again = 1;
+ while again && rounds < 12 {
+  again = 0; rounds = rounds + 1;
+  let b = 0;
+  while b < len(ir.first) {
+   if ir.alive[b] {
+    let k = 0;
+    while k < len(ir.body[b]) {
+     let x = ir.body[b][k];
+     if ir.repl[x] < 0 && fold_value(ir, x) { again = 1; }
+     k = k + 1;
+    }
+   }
+   b = b + 1;
+  }
+  if fold_branches(ir) { again = 1; }
+  if prune_blocks(ir) { again = 1; }
+  if simplify_phis(ir) { again = 1; }
+  if cse_blocks(ir) { again = 1; }
+  if dead_values(ir) > 0 { again = 1; }
+  ssa_retype(ir);
+ }
+ return rounds;
+}
+
+# ---------------------------------------------------------------- lower
+# What the lowering knows about every value.
+struct Lo {
+ uses: list[num], user: list[num], sunk: list[num], slot: list[num],
+ pos: list[num], idx: list[num], lo: list[num], hi: list[num],
+ layout: list[num], start: list[num], tpos: list[num],
+ code: list[Ins], label: list[num]
+}
+
+pure fn inline_value(ir: Ir, x: num) -> num { return ir.op[x] == 0 || ir.op[x] == 1; }
+
+# Where a value is computed: its own position, or that of the instruction or
+# terminator it was folded into.
+fn emit_pos(ir: Ir, lo: Lo, x: num) -> num {
+ if !lo.sunk[x] { return lo.pos[x]; }
+ if lo.user[x] == -2 { return lo.tpos[ir.blk[x]]; }
+ return emit_pos(ir, lo, lo.user[x]);
+}
+
+# The values whose slots are read when x is computed.
+fn read_leaves(ir: Ir, lo: Lo, x: num, out: list[num]) -> num {
+ let a = 0;
+ while a < len(ir.args[x]) {
+  let y = v_res(ir, ir.args[x][a]);
+  if lo.sunk[y] { read_leaves(ir, lo, y, out); }
+  else { if !inline_value(ir, y) { push(out, y); } }
+  a = a + 1;
+ }
+ return 0;
+}
+
+fn lo_touch(lo: Lo, x: num, q: num) -> num {
+ if q < lo.lo[x] { lo.lo[x] = q; }
+ if q > lo.hi[x] { lo.hi[x] = q; }
+ return 0;
+}
+
+fn ssa_lower(ir: Ir) -> Func {
+ let nb = len(ir.first); let nv = len(ir.op);
+ let lo = Lo(uses: list(), user: list(), sunk: list(), slot: list(), pos: list(), idx: list(),
+  lo: list(), hi: list(), layout: list(), start: list(), tpos: list(), code: list(), label: list());
+ let i = 0;
+ while i < nv {
+  push(lo.uses, 0); push(lo.user, -1); push(lo.sunk, 0); push(lo.slot, -1); push(lo.pos, 0);
+  push(lo.idx, -1); push(lo.lo, 1000000000); push(lo.hi, -2); i = i + 1;
+ }
+ i = 0;
+ while i < nb {
+  push(lo.start, 0); push(lo.tpos, 0);
+  if ir.alive[i] { push(lo.layout, i); }
+  i = i + 1;
+ }
+ # Uses, and who uses.
+ let li = 0;
+ while li < len(lo.layout) {
+  let b = lo.layout[li];
+  let p = 0;
+  while p < len(ir.phis[b]) {
+   let ph = ir.phis[b][p]; let a = 0;
+   while a < len(ir.args[ph]) { let y = v_res(ir, ir.args[ph][a]); lo.uses[y] = lo.uses[y] + 1; lo.user[y] = -3; a = a + 1; }
+   p = p + 1;
+  }
+  let k = 0;
+  while k < len(ir.body[b]) {
+   let x = ir.body[b][k]; lo.idx[x] = k; let a = 0;
+   while a < len(ir.args[x]) { let y = v_res(ir, ir.args[x][a]); lo.uses[y] = lo.uses[y] + 1; lo.user[y] = x; a = a + 1; }
+   k = k + 1;
+  }
+  if ir.tcond[b] >= 0 { let y = v_res(ir, ir.tcond[b]); lo.uses[y] = lo.uses[y] + 1; lo.user[y] = -2; }
+  li = li + 1;
+ }
+ # Fold a value into its single user when no effect can be reordered by it.
+ li = 0;
+ while li < len(lo.layout) {
+  let b = lo.layout[li]; let n = len(ir.body[b]);
+  let ordered_before: list[num] = list(); let k = 0; let count = 0;
+  while k <= n {
+   push(ordered_before, count);
+   if k < n && !removable(ir, ir.body[b][k]) { count = count + 1; }
+   k = k + 1;
+  }
+  k = n - 1;
+  while k >= 0 {
+   let x = ir.body[b][k]; let o = ir.op[x];
+   if o != 0 && o != 1 && o != 23 && o != 101 && lo.uses[x] == 1 && lo.user[x] != -3 {
+    let u = lo.user[x]; let root = n; let same = 1;
+    if u >= 0 {
+     if ir.blk[u] != b { same = 0; }
+     else { if lo.sunk[u] { root = root_index(ir, lo, u); } else { root = lo.idx[u]; } }
+    } else { if ir.blk[x] != b { same = 0; } }
+    if same {
+     let blocked = 0;
+     if !removable(ir, x) {
+      # Effects strictly between x and where it will be computed, not counting
+      # the users it is folded into: those always run after their operands.
+      let between = ordered_before[root] - ordered_before[k + 1];
+      let anc = u;
+      while anc >= 0 && lo.sunk[anc] {
+       if !removable(ir, anc) { between = between - 1; }
+       anc = lo.user[anc];
+      }
+      if u >= 0 && !lo.sunk[u] && lo.idx[u] < root { between = between; }
+      if between > 0 { blocked = 1; }
+     }
+     if !blocked { lo.sunk[x] = 1; }
+    }
+   }
+   k = k - 1;
+  }
+  li = li + 1;
+ }
+ # Positions in emission order.
+ let p = 0; li = 0;
+ while li < len(lo.layout) {
+  let b = lo.layout[li]; lo.start[b] = p; let k = 0;
+  while k < len(ir.body[b]) {
+   let x = ir.body[b][k];
+   if !lo.sunk[x] && !inline_value(ir, x) { lo.pos[x] = p; p = p + 1; }
+   k = k + 1;
+  }
+  lo.tpos[b] = p; p = p + 1;
+  li = li + 1;
+ }
+ # Values that live in a slot, with the first and last point they are needed.
+ let slotted: list[num] = list(); let order_pos = p;
+ li = 0;
+ while li < len(lo.layout) {
+  let b = lo.layout[li]; let k = 0;
+  while k < len(ir.phis[b]) {
+   let ph = ir.phis[b][k]; lo.pos[ph] = lo.start[b];
+   if lo.uses[ph] > 0 { push(slotted, ph); lo_touch(lo, ph, lo.start[b]); }
+   k = k + 1;
+  }
+  k = 0;
+  while k < len(ir.body[b]) {
+   let x = ir.body[b][k];
+   if ir.op[x] == 101 { if lo.uses[x] > 0 { push(slotted, x); lo.lo[x] = -1; lo.hi[x] = -1; } }
+   else { if !lo.sunk[x] && !inline_value(ir, x) && ir.op[x] != 23 && lo.uses[x] > 0 { push(slotted, x); lo_touch(lo, x, lo.pos[x]); } }
+   k = k + 1;
+  }
+  li = li + 1;
+ }
+ li = 0;
+ while li < len(lo.layout) {
+  let b = lo.layout[li]; let k = 0;
+  while k < len(ir.body[b]) {
+   let x = ir.body[b][k];
+   if !lo.sunk[x] && ir.op[x] != 101 && !inline_value(ir, x) || (ir.op[x] == 23) {
+    let leaves: list[num] = list(); read_leaves(ir, lo, x, leaves);
+    let j = 0; while j < len(leaves) { lo_touch(lo, leaves[j], lo.pos[x]); j = j + 1; }
+   }
+   k = k + 1;
+  }
+  if ir.tcond[b] >= 0 {
+   let y = v_res(ir, ir.tcond[b]);
+   if lo.sunk[y] { let leaves: list[num] = list(); read_leaves(ir, lo, y, leaves); let j = 0; while j < len(leaves) { lo_touch(lo, leaves[j], lo.tpos[b]); j = j + 1; } }
+   else { if !inline_value(ir, y) { lo_touch(lo, y, lo.tpos[b]); } }
+  }
+  # Phi copies happen at the end of each predecessor.
+  let s = 0;
+  while s < len(ir.succs[b]) {
+   let t = ir.succs[b][s]; let pk = find_in(ir.preds[t], b); let q = 0;
+   while q < len(ir.phis[t]) {
+    let ph = ir.phis[t][q];
+    if lo.uses[ph] > 0 {
+     let y = v_res(ir, ir.args[ph][pk]);
+     if !inline_value(ir, y) { lo_touch(lo, y, lo.tpos[b]); }
+     lo_touch(lo, ph, lo.tpos[b]);
+    }
+    q = q + 1;
+   }
+   s = s + 1;
+  }
+  li = li + 1;
+ }
+ let live_out = ssa_liveness(ir, lo, slotted);
+ let merged = ssa_coalesce(ir, lo, slotted, live_out);
+ ssa_assign_slots(ir, lo, slotted, order_pos, merged);
+ # Emit.
+ i = 0; while i < nb { push(lo.label, -1); i = i + 1; }
+ li = 0;
+ while li < len(lo.layout) {
+  let b = lo.layout[li];
+  lo.label[b] = len(lo.code);
+  let k = 0;
+  while k < len(ir.body[b]) {
+   let x = ir.body[b][k];
+   if !lo.sunk[x] && !inline_value(ir, x) && ir.op[x] != 101 {
+    emit_tree(ir, lo, x);
+    if ir.op[x] != 23 {
+     if lo.uses[x] == 0 { push(lo.code, Ins(21, 0, 0, "")); }
+     else { push(lo.code, Ins(3, lo.slot[x], 0, "")); }
+    }
+   }
+   k = k + 1;
+  }
+  let next = -1; if li + 1 < len(lo.layout) { next = lo.layout[li + 1]; }
+  emit_terminator(ir, lo, b, next);
+  li = li + 1;
+ }
+ # Resolve jump labels to instruction indexes.
+ i = 0;
+ while i < len(lo.code) {
+  let c = lo.code[i];
+  if c.s == "L" { c.a = lo.label[c.a]; c.s = ""; }
+  i = i + 1;
+ }
+ let nslots = ir.params; i = 0;
+ while i < nv { if lo.slot[i] + 1 > nslots { nslots = lo.slot[i] + 1; } i = i + 1; }
+ return Func(ir.name, ir.params, nslots, lo.code);
+}
+
+# Index within its block of the instruction a sunk value is finally computed at.
+fn root_index(ir: Ir, lo: Lo, x: num) -> num {
+ let u = lo.user[x];
+ if u < 0 { return len(ir.body[ir.blk[x]]); }
+ if lo.sunk[u] { return root_index(ir, lo, u); }
+ return lo.idx[u];
+}
+
+# Live ranges across blocks, so that a value used in a loop stays in its slot
+# for the whole loop. Extends lo and hi of every slotted value.
+fn ssa_liveness(ir: Ir, lo: Lo, slotted: list[num]) -> list[num] {
+ let nb = len(ir.first); let nv = len(ir.op);
+ let live_in: list[num] = list(); let live_out: list[num] = list(); let i = 0;
+ while i < nb * nv { push(live_in, 0); push(live_out, 0); i = i + 1; }
+ let gen: list[num] = list(); i = 0;
+ while i < nb * nv { push(gen, 0); i = i + 1; }
+ let li = 0;
+ while li < len(lo.layout) {
+  let b = lo.layout[li]; let k = 0;
+  while k < len(ir.body[b]) {
+   let x = ir.body[b][k];
+   if (!lo.sunk[x] && !inline_value(ir, x) && ir.op[x] != 101) {
+    let leaves: list[num] = list(); read_leaves(ir, lo, x, leaves);
+    let j = 0; while j < len(leaves) { if ir.blk[leaves[j]] != b { gen[b * nv + leaves[j]] = 1; } j = j + 1; }
+   }
+   k = k + 1;
+  }
+  if ir.tcond[b] >= 0 {
+   let y = v_res(ir, ir.tcond[b]); let leaves: list[num] = list();
+   if lo.sunk[y] { read_leaves(ir, lo, y, leaves); } else { if !inline_value(ir, y) { push(leaves, y); } }
+   let j = 0; while j < len(leaves) { if ir.blk[leaves[j]] != b { gen[b * nv + leaves[j]] = 1; } j = j + 1; }
+  }
+  li = li + 1;
+ }
+ let changed = 1;
+ while changed {
+  changed = 0; li = len(lo.layout) - 1;
+  while li >= 0 {
+   let b = lo.layout[li]; let s = 0;
+   while s < len(ir.succs[b]) {
+    let t = ir.succs[b][s]; let v = 0;
+    while v < len(slotted) {
+     let x = slotted[v];
+     if live_in[t * nv + x] && !live_out[b * nv + x] { live_out[b * nv + x] = 1; changed = 1; }
+     v = v + 1;
+    }
+    let pk = find_in(ir.preds[t], b); let q = 0;
+    while q < len(ir.phis[t]) {
+     let ph = ir.phis[t][q];
+     if lo.uses[ph] > 0 {
+      let y = v_res(ir, ir.args[ph][pk]);
+      if !inline_value(ir, y) && !live_out[b * nv + y] { live_out[b * nv + y] = 1; changed = 1; }
+     }
+     q = q + 1;
+    }
+    s = s + 1;
+   }
+   let v = 0;
+   while v < len(slotted) {
+    let x = slotted[v];
+    if !live_in[b * nv + x] {
+     if gen[b * nv + x] || (live_out[b * nv + x] && ir.blk[x] != b) { live_in[b * nv + x] = 1; changed = 1; }
+    }
+    v = v + 1;
+   }
+   li = li - 1;
+  }
+ }
+ li = 0;
+ while li < len(lo.layout) {
+  let b = lo.layout[li]; let v = 0;
+  while v < len(slotted) {
+   let x = slotted[v];
+   if live_in[b * nv + x] { lo_touch(lo, x, lo.start[b]); }
+   if live_out[b * nv + x] { lo_touch(lo, x, lo.tpos[b]); }
+   v = v + 1;
+  }
+  li = li + 1;
+ }
+ return live_out;
+}
+
+# Linear scan over the ranges, lowest free slot first. Parameters keep slots 0..n-1.
+fn ssa_assign_slots(ir: Ir, lo: Lo, slotted: list[num], span: num, merged: list[num]) -> num {
+ let freeat: list[num] = list(); let i = 0;
+ while i < ir.params { push(freeat, -2); i = i + 1; }
+ let buckets: list[list[num]] = list(); i = 0;
+ while i < span + 2 { push(buckets, list()); i = i + 1; }
+ i = 0;
+ while i < len(slotted) {
+  let x = slotted[i];
+  if ir.op[x] == 101 { lo.slot[x] = ir.imm[x]; freeat[ir.imm[x]] = lo.hi[x]; }
+  else { if merged[x] < 0 { push(buckets[lo.lo[x] + 1], x); } }
+  i = i + 1;
+ }
+ let t = 0;
+ while t < len(buckets) {
+  let j = 0;
+  while j < len(buckets[t]) {
+   let x = buckets[t][j]; let chosen = -1; let s = 0;
+   while s < len(freeat) && chosen < 0 {
+    if freeat[s] < lo.lo[x] || (freeat[s] == lo.lo[x] && ir.op[x] != 100) { chosen = s; }
+    s = s + 1;
+   }
+   if chosen < 0 { chosen = len(freeat); push(freeat, -2); }
+   lo.slot[x] = chosen; freeat[chosen] = lo.hi[x];
+   j = j + 1;
+  }
+  t = t + 1;
+ }
+ i = 0;
+ while i < len(slotted) { if merged[slotted[i]] >= 0 { lo.slot[slotted[i]] = lo.slot[merged[slotted[i]]]; } i = i + 1; }
+ return 0;
+}
+
+# Is p read in block b by anything computed after position after, including by
+# the terminator and by the phi copies at the end of b?
+fn read_after(ir: Ir, lo: Lo, b: num, p: num, after: num) -> num {
+ let k = 0;
+ while k < len(ir.body[b]) {
+  let x = ir.body[b][k];
+  if !lo.sunk[x] && !inline_value(ir, x) && ir.op[x] != 101 && lo.pos[x] > after {
+   let leaves: list[num] = list(); read_leaves(ir, lo, x, leaves);
+   if find_in(leaves, p) >= 0 { return 1; }
+  }
+  k = k + 1;
+ }
+ if ir.tcond[b] >= 0 {
+  let y = v_res(ir, ir.tcond[b]); let leaves: list[num] = list();
+  if lo.sunk[y] { read_leaves(ir, lo, y, leaves); } else { push(leaves, y); }
+  if find_in(leaves, p) >= 0 { return 1; }
+ }
+ let s = 0;
+ while s < len(ir.succs[b]) {
+  let t = ir.succs[b][s]; let pk = find_in(ir.preds[t], b); let q = 0;
+  while q < len(ir.phis[t]) {
+   let ph = ir.phis[t][q];
+   if lo.uses[ph] > 0 && v_res(ir, ir.args[ph][pk]) == p && ph != p { return 1; }
+   q = q + 1;
+  }
+  s = s + 1;
+ }
+ return 0;
+}
+
+# A value that is used once, by a phi, can be computed straight into the phi's
+# slot when the phi is dead from that point to the end of the block. Returns,
+# for each value, the phi it is merged into or -1; ranges are merged to match.
+fn ssa_coalesce(ir: Ir, lo: Lo, slotted: list[num], live_out: list[num]) -> list[num] {
+ let nv = len(ir.op); let merged: list[num] = list(); let i = 0;
+ while i < nv { push(merged, -1); i = i + 1; }
+ let li = 0;
+ while li < len(lo.layout) {
+  let b = lo.layout[li]; let s = 0;
+  while s < len(ir.succs[b]) {
+   let t = ir.succs[b][s]; let pk = find_in(ir.preds[t], b);
+   if find_in(ir.succs[b], t) == s {
+    let q = 0;
+    while q < len(ir.phis[t]) {
+     let ph = ir.phis[t][q];
+     if lo.uses[ph] > 0 && merged[ph] < 0 {
+      let y = v_res(ir, ir.args[ph][pk]);
+      let o = ir.op[y];
+      if ir.blk[y] == b && o != 0 && o != 1 && o != 23 && o != 100 && o != 101 && !lo.sunk[y] && lo.uses[y] == 1 && merged[y] < 0 && !live_out[b * nv + ph] && !read_after(ir, lo, b, ph, lo.pos[y]) {
+       merged[y] = ph;
+       lo_touch(lo, ph, lo.lo[y]); lo_touch(lo, ph, lo.hi[y]);
+      }
+     }
+     q = q + 1;
+    }
+   }
+   s = s + 1;
+  }
+  li = li + 1;
+ }
+ return merged;
+}
+
+# Push the value of x, computing it here if it was folded into its user.
+fn emit_operand(ir: Ir, lo: Lo, x: num) -> num {
+ if ir.op[x] == 0 { push(lo.code, Ins(0, 0, ir.imm[x], "")); return 0; }
+ if ir.op[x] == 1 { push(lo.code, Ins(1, 0, 0, ir.sval[x])); return 0; }
+ if lo.sunk[x] { emit_tree(ir, lo, x); return 0; }
+ push(lo.code, Ins(2, lo.slot[x], 0, ""));
+ return 0;
+}
+
+fn emit_tree(ir: Ir, lo: Lo, x: num) -> num {
+ let a = 0;
+ while a < len(ir.args[x]) { emit_operand(ir, lo, v_res(ir, ir.args[x][a])); a = a + 1; }
+ let o = ir.op[x];
+ if o == 19 { push(lo.code, Ins(19, len(ir.args[x]), 0, ir.sval[x])); return 0; }
+ push(lo.code, Ins(o, 0, 0, ""));
+ return 0;
+}
+
+# Copy the operands of the phis of t, as one parallel assignment.
+fn emit_edge(ir: Ir, lo: Lo, b: num, t: num) -> num {
+ let pk = find_in(ir.preds[t], b);
+ let src: list[num] = list(); let dst: list[num] = list(); let q = 0;
+ while q < len(ir.phis[t]) {
+  let ph = ir.phis[t][q];
+  if lo.uses[ph] > 0 {
+   let y = v_res(ir, ir.args[ph][pk]);
+   if inline_value(ir, y) || lo.slot[y] != lo.slot[ph] { push(src, y); push(dst, lo.slot[ph]); }
+  }
+  q = q + 1;
+ }
+ q = 0;
+ while q < len(src) { emit_operand(ir, lo, src[q]); q = q + 1; }
+ q = len(dst) - 1;
+ while q >= 0 { push(lo.code, Ins(3, dst[q], 0, "")); q = q - 1; }
+ return 0;
+}
+
+fn emit_jump(lo: Lo, op: num, target: num) -> num { push(lo.code, Ins(op, target, 0, "L")); return 0; }
+
+fn emit_terminator(ir: Ir, lo: Lo, b: num, next: num) -> num {
+ let k = ir.tk[b];
+ if k == 4 { emit_operand(ir, lo, v_res(ir, ir.tcond[b])); push(lo.code, Ins(20, 0, 0, "")); return 0; }
+ if k == 1 {
+  emit_edge(ir, lo, b, ir.tt[b]);
+  if ir.tt[b] != next { emit_jump(lo, 17, ir.tt[b]); }
+  return 0;
+ }
+ # Conditional. The copies of both edges are made before the jump: a phi slot is
+# never shared with a value that is live out of the block (the ranges overlap at
+# its end), so writing it on the path that does not need it is harmless, and no
+# stub block is needed.
+ emit_operand(ir, lo, v_res(ir, ir.tcond[b]));
+ let jop = 18; if k == 3 { jop = 25; }
+ let t = ir.tt[b]; let f = ir.tf[b];
+ emit_edge(ir, lo, b, t);
+ if f != t { emit_edge(ir, lo, b, f); }
+ emit_jump(lo, jop, t);
+ if f != next { emit_jump(lo, 17, f); }
+ return 0;
+}
+
+# Optimize one function: build, optimize, check, lower. The lowered code is
+# used only when it is shorter than what came in; otherwise the original stays.
+fn ssa_function(f: Func) -> Func {
+ let ir = ssa_build(f);
+ ssa_verify(ir);
+ ssa_optimize(ir);
+ ssa_verify(ir);
+ let lowered = ssa_lower(ir);
+ if len(lowered.code) < len(f.code) { return lowered; }
+ return f;
+}

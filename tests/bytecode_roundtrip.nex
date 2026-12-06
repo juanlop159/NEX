@@ -1,0 +1,10 @@
+# bc_dump(bc_load(x)) is x, byte for byte, for the compiler's own bytecode.
+use "../lib/bytecode.nex";
+
+fn main() {
+ let source = read("core.json");
+ let fs = bc_load(source);
+ let again = bc_dump(fs);
+ if again != source { error("bytecode round trip differs"); }
+ print(concat(concat(text(len(fs)), " functions, "), concat(text(bc_size(fs)), " instructions: round trip is byte-identical")));
+}

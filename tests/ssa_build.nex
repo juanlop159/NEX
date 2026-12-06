@@ -1,0 +1,18 @@
+# Build and verify SSA for every function of the compiler's own bytecode.
+use "../lib/ssa.nex";
+
+fn main() {
+ let fs = bc_load(read("core.json"));
+ let i = 0; let blocks = 0; let phis = 0; let values = 0;
+ while i < len(fs) {
+  let ir = ssa_build(fs[i]);
+  ssa_verify(ir);
+  let b = 0;
+  while b < len(ir.first) {
+   if ir.alive[b] { blocks = blocks + 1; phis = phis + len(ir.phis[b]); values = values + len(ir.body[b]); }
+   b = b + 1;
+  }
+  i = i + 1;
+ }
+ print(concat(concat(text(len(fs)), " functions: "), concat(concat(text(blocks), " blocks, "), concat(concat(text(phis), " phis, "), concat(text(values), " values, all verified")))));
+}
