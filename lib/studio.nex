@@ -85,10 +85,10 @@ fn st_shake(img, w, h, t, amp, seed) {
   return img_affine(img, w, h, w, h, 1, 0, 0, 1, ox, oy);
 }
 fn st_glitch(img, w, h, seed, amount) {
-  let m = img_noise(w, h, seed, 24, 2);
+  let m = img_gauss(img_noise(w, h, seed, 24, 2), w, h, 3);
   return img_chroma(img_displace(img, w, h, m, amount), w, h, amount / 4, 0);
 }
-fn st_ripple(img, w, h, seed, amount) { return img_displace(img, w, h, img_noise(w, h, seed, w / 6, 3), amount); }
+fn st_ripple(img, w, h, seed, amount) { return img_displace(img, w, h, img_gauss(img_noise(w, h, seed, w / 6, 3), w, h, 4), amount); }
 
 # A film look: lifted contrast, gentle bloom, vignette and grain.
 fn st_film(img, w, h, seed) {

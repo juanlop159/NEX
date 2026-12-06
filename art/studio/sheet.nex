@@ -5,8 +5,8 @@ fn main() {
   let field = st_field(540, 800, 21, 90, 4);
   let navy = st_rgb(10, 14, 40); let teal = st_rgb(20, 120, 140); let pink = st_rgb(255, 80, 130);
   let bg = st_aurora(field, 540, 800, w, h, 2.2, navy, teal, pink);
-  let orb = st_orb(w, h, 135, 230, 120, st_rgb(255, 210, 120));
-  let hero = st_bloom(img_blend(bg, orb, 1, 1), w, h, 0.45, 0.25, 14, 0.9);
+  let orb = st_orb(w, h, 135, 230, 110, st_rgb(255, 150, 60));
+  let hero = st_bloom(img_blend(bg, orb, 3, 0.85), w, h, 0.62, 0.2, 18, 0.55);
   let b2 = st_aurora(field, 540, 800, w, h, 7.5, st_rgb(40, 8, 30), st_rgb(120, 40, 160), st_rgb(60, 220, 200));
   let t1 = bg;
   let t2 = st_film(hero, w, h, 4);
