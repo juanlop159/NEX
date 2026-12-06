@@ -72,6 +72,8 @@ jobs:
           python3 -m pip install --user --break-system-packages numpy || python3 -m pip install --user numpy
       - name: Studio audio against ffmpeg ebur128 and the analytic filter response
         run: python3 tests/studio_audio_check.py
+      - name: Studio timeline refuses bad edits and renders deterministically
+        run: python3 tests/timeline_check.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
       - name: PLATE 004 is drawn from the real toolchain, identically by nexvm and the Go host

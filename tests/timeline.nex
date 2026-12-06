@@ -1,0 +1,93 @@
+use "../lib/timeline.nex";
+fn max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn two_scene(kind) {
+  return concat(concat("{\"w\":32,\"h\":24,\"fps\":10,\"scenes\":[{\"start\":0,\"dur\":2,\"transition\":{\"kind\":\"", kind), "\",\"dur\":1},\"clips\":[{\"kind\":\"solid\",\"color\":\"#c80000\"}]},{\"start\":1,\"dur\":2,\"clips\":[{\"kind\":\"solid\",\"color\":\"#0000c8\"}]}]}");
+}
+fn main() {
+  let n = 0; let tol = 0.0001; let w = 32; let h = 24;
+  let tl = tl_load(two_scene("fade")); let font = font_new(); let ctx = tl_prepare(tl);
+  assert(tl_frame_count(tl) == 30); assert(tl_width(tl) == 32); assert(tl_fps(tl) == 10); n = n + 3;
+  let red = st_solid(w, h, 13107200); let blue = st_solid(w, h, 200);
+  # before the transition: pure scene one; after it: pure scene two; inside: the transition at its progress
+  assert(max_diff(tl_frame(tl, ctx, font, 0), red) < tol);
+  assert(max_diff(tl_frame(tl, ctx, font, 9), red) < tol);
+  assert(max_diff(tl_frame(tl, ctx, font, 25), blue) < tol);
+  assert(max_diff(tl_frame(tl, ctx, font, 15), st_tr_fade(red, blue, w, h, 0.5)) < tol);
+  assert(max_diff(tl_frame(tl, ctx, font, 12), st_tr_fade(red, blue, w, h, 0.2)) < tol);
+  n = n + 5;
+  # every transition kind runs and starts at scene one
+  let kinds = list(); push(kinds, "wipe"); push(kinds, "push"); push(kinds, "zoom"); push(kinds, "flash"); push(kinds, "glitch"); push(kinds, "ripple");
+  let k = 0;
+  while k < 6 {
+    let t2 = tl_load(two_scene(kinds[k])); let c2 = tl_prepare(t2);
+    assert(max_diff(tl_frame(t2, c2, font, 5), red) < tol);
+    assert(len(tl_frame(t2, c2, font, 15)) == w * h * 3);
+    n = n + 2; k = k + 1;
+  }
+  # clip fades and relative timing: half-way through a 1 s fade-in the clip is half opaque
+  let fd = tl_load("{\"w\":32,\"h\":24,\"fps\":10,\"scenes\":[{\"start\":0,\"dur\":2,\"clips\":[{\"kind\":\"solid\",\"color\":\"#c80000\",\"start\":0.5,\"dur\":1,\"fade_in\":1}]}]}");
+  let fc = tl_prepare(fd);
+  assert(max_diff(tl_frame(fd, fc, font, 2), st_black(w, h)) < tol);          # before the clip
+  assert(max_diff(tl_frame(fd, fc, font, 10), img_blend(st_black(w, h), red, 0, 0.5)) < tol);
+  assert(max_diff(tl_frame(fd, fc, font, 18), st_black(w, h)) < tol);          # after it
+  n = n + 3;
+  # global fades from the look
+  let lk = tl_load("{\"w\":32,\"h\":24,\"fps\":10,\"look\":{\"fade_in\":1,\"fade_out\":1},\"scenes\":[{\"start\":0,\"dur\":4,\"clips\":[{\"kind\":\"solid\",\"color\":\"#c80000\"}]}]}");
+  let lc = tl_prepare(lk);
+  assert(max_diff(tl_frame(lk, lc, font, 0), st_black(w, h)) < tol);
+  assert(max_diff(tl_frame(lk, lc, font, 5), img_blend(st_black(w, h), red, 0, 0.5)) < tol);
+  assert(max_diff(tl_frame(lk, lc, font, 20), red) < tol);
+  assert(max_diff(tl_frame(lk, lc, font, 35), img_blend(st_black(w, h), red, 0, 0.5)) < tol);
+  n = n + 4;
+  # an image clip at zoom 1 with the frame's own aspect ratio is a plain rescale of the file
+  let src = array(8 * 6 * 3); let i = 0;
+  while i < len(src) { src[i] = (i * 37) % 256; i = i + 1; }
+  png("timeline_src.png", 8, 6, src);
+  let im = tl_load("{\"w\":32,\"h\":24,\"fps\":10,\"scenes\":[{\"start\":0,\"dur\":1,\"clips\":[{\"kind\":\"image\",\"path\":\"timeline_src.png\"}]}]}");
+  let ic = tl_prepare(im);
+  assert(max_diff(tl_frame(im, ic, font, 0), img_scale(src, 8, 6, 32, 24)) < 0.0001);
+  # and a zoom-in crops: the centre pixel stays, a corner changes
+  let iz = tl_load("{\"w\":32,\"h\":24,\"fps\":10,\"scenes\":[{\"start\":0,\"dur\":1,\"clips\":[{\"kind\":\"image\",\"path\":\"timeline_src.png\",\"zoom\":[2,2]}]}]}");
+  let zf = tl_frame(iz, tl_prepare(iz), font, 0); let plain = tl_frame(im, ic, font, 0);
+  assert(max_diff(zf, plain) > 5);
+  n = n + 3;
+  # zoom animates over the clip: [1,2] starts as the plain image and moves
+  let ia = tl_load("{\"w\":32,\"h\":24,\"fps\":10,\"scenes\":[{\"start\":0,\"dur\":1,\"clips\":[{\"kind\":\"image\",\"path\":\"timeline_src.png\",\"zoom\":[1,2]}]}]}");
+  let iac = tl_prepare(ia);
+  assert(max_diff(tl_frame(ia, iac, font, 0), plain) < 0.0001);
+  assert(max_diff(tl_frame(ia, iac, font, 5), plain) > 2);
+  assert(max_diff(tl_frame(ia, iac, font, 5), tl_frame(ia, iac, font, 9)) > 2);
+  n = n + 3;
+  # cover: a landscape file in a portrait frame fills it (no black bars)
+  let flat = array(8 * 6 * 3); i = 0; while i < len(flat) { flat[i] = 200; i = i + 1; }
+  png("timeline_flat.png", 8, 6, flat);
+  let cv = tl_load("{\"w\":24,\"h\":32,\"fps\":10,\"scenes\":[{\"start\":0,\"dur\":1,\"clips\":[{\"kind\":\"image\",\"path\":\"timeline_flat.png\"}]}]}");
+  let cvf = tl_frame(cv, tl_prepare(cv), font, 0); let lowest = 255; i = 0;
+  while i < len(cvf) { if cvf[i] < lowest { lowest = cvf[i]; } i = i + 1; }
+  assert(lowest > 199);
+  n = n + 1;
+  # the film look changes the picture and keeps its size
+  let fl = tl_load("{\"w\":32,\"h\":24,\"fps\":10,\"look\":{\"film\":1},\"scenes\":[{\"start\":0,\"dur\":1,\"clips\":[{\"kind\":\"solid\",\"color\":\"#808080\"}]}]}");
+  let flf = tl_frame(fl, tl_prepare(fl), font, 0);
+  assert(len(flf) == w * h * 3); assert(max_diff(flf, st_solid(w, h, 8421504)) > 3);
+  n = n + 2;
+  # text clips draw ink; reveal at its delay draws none yet
+  let tx = tl_load("{\"w\":96,\"h\":48,\"fps\":10,\"scenes\":[{\"start\":0,\"dur\":3,\"clips\":[{\"kind\":\"text\",\"text\":\"NEX\",\"cap\":20,\"y\":0.7,\"reveal\":1,\"delay\":1}]}]}");
+  let xc = tl_prepare(tx); let blank = st_black(96, 48);
+  assert(max_diff(tl_frame(tx, xc, font, 5), blank) < tol);
+  assert(max_diff(tl_frame(tx, xc, font, 25), blank) > 100);
+  n = n + 2;
+  # an aurora clip is deterministic and the same asset serves every frame
+  let au = tl_load("{\"w\":40,\"h\":30,\"fps\":10,\"scenes\":[{\"start\":0,\"dur\":2,\"clips\":[{\"kind\":\"aurora\",\"c0\":\"#0a0e22\",\"c1\":\"#126096\",\"c2\":\"#ff5c8c\",\"seed\":3,\"cell\":12}]}]}");
+  let ac = tl_prepare(au);
+  assert(max_diff(tl_frame(au, ac, font, 3), tl_frame(au, ac, font, 3)) == 0);
+  assert(max_diff(tl_frame(au, ac, font, 3), tl_frame(au, ac, font, 14)) > 0.5);
+  n = n + 2;
+  print(concat("timeline: ", concat(text(n), " checks pass")));
+  return 0;
+}

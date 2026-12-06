@@ -1,0 +1,214 @@
+# STUDIO timeline: an edit described as JSON, rendered by NEX.
+#
+#   {"w":540,"h":960,"fps":24,
+#    "look":{"film":1,"fade_in":0.3,"fade_out":0.5},
+#    "scenes":[
+#      {"start":0,"dur":4,"bloom":[0.6,0.2,18,0.5],"grade":[0,1.05,1,1],
+#       "transition":{"kind":"zoom","dur":0.5},
+#       "clips":[
+#         {"kind":"aurora","c0":"#0a0e22","c1":"#126096","c2":"#ff5c8c","seed":31,"cell":140},
+#         {"kind":"orb","x":0.5,"y":0.42,"r":150,"color":"#ff5c8c"},
+#         {"kind":"image","path":"photo.png","zoom":[1,1.15],"fade_in":0.4},
+#         {"kind":"text","text":"NEX","cap":160,"y":0.6,"reveal":1.2,"delay":0.6,"color":"#ffffff"}]},
+#      {"start":3.5,"dur":3.5,"clips":[...]}]}
+#
+# Times are seconds; clip times are relative to their scene. A scene that has
+# a "transition" overlaps the next scene by exactly that transition's "dur"
+# (the next scene must start at start+dur-tdur); scenes without one are
+# back to back. Transition kinds: fade, wipe, push, zoom, flash, glitch, ripple.
+# Everything the file says is checked before a frame is drawn.
+use "json.nex";
+use "studio_text.nex";
+
+fn tl_has(o, key) { let i = 0; while i < len(o) { if o[i] == key { return 1; } i = i + 2; } return 0; }
+fn tl_get(o, key, def) { if tl_has(o, key) { return json_get(o, key); } return def; }
+fn tl_hexv(c) {
+  if c >= 48 && c <= 57 { return c - 48; }
+  if c >= 97 && c <= 102 { return c - 87; }
+  if c >= 65 && c <= 70 { return c - 55; }
+  error("timeline: bad colour digit");
+  return 0;
+}
+fn tl_color(s) {
+  if len(s) != 7 || s[0] != 35 { error("timeline: colours are #rrggbb"); }
+  let v = 0; let i = 1;
+  while i < 7 { v = v * 16 + tl_hexv(s[i]); i = i + 1; }
+  return v;
+}
+fn tl_num_in(o, key, def, lo, hi) {
+  let v = tl_get(o, key, def);
+  if !is_number(v) || v < lo || v > hi { error(concat("timeline: bad value for ", key)); }
+  return v;
+}
+fn tl_kind_ok(k) { return k == "solid" || k == "aurora" || k == "orb" || k == "image" || k == "text"; }
+fn tl_trans_ok(k) { return k == "fade" || k == "wipe" || k == "push" || k == "zoom" || k == "flash" || k == "glitch" || k == "ripple"; }
+
+# Parse and validate. Returns the parsed value.
+fn tl_load(src) {
+  let tl = json_parse(src);
+  let w = tl_num_in(tl, "w", 540, 16, 4000); let h = tl_num_in(tl, "h", 960, 16, 4000);
+  let fps = tl_num_in(tl, "fps", 24, 1, 60);
+  if w != floor(w) || h != floor(h) || fps != floor(fps) { error("timeline: w, h and fps must be whole numbers"); }
+  let scenes = json_get(tl, "scenes");
+  if len(scenes) < 1 || len(scenes) > 200 { error("timeline: 1 to 200 scenes"); }
+  let si = 0; let prev_end = 0;
+  while si < len(scenes) {
+    let sc = scenes[si];
+    let st = tl_num_in(sc, "start", 0, 0, 100000); let du = tl_num_in(sc, "dur", 1, 0.05, 100000);
+    if si == 0 && st != 0 { error("timeline: the first scene starts at 0"); }
+    if si > 0 && abs(st - prev_end) > 0.0001 { error(concat("timeline: scene starts where the previous one ends minus its transition: scene ", text(si + 1))); }
+    prev_end = st + du;
+    if tl_has(sc, "transition") {
+      let tr = json_get(sc, "transition");
+      if !tl_trans_ok(json_get(tr, "kind")) { error("timeline: unknown transition kind"); }
+      let td = tl_num_in(tr, "dur", 0.5, 0.04, 100);
+      if td > du { error("timeline: a transition cannot be longer than its scene"); }
+      if si == len(scenes) - 1 { error("timeline: the last scene cannot have a transition"); }
+      prev_end = st + du - td;
+    }
+    let clips = json_get(sc, "clips");
+    if len(clips) > 200 { error("timeline: at most 200 clips per scene"); }
+    let ci = 0;
+    while ci < len(clips) {
+      let c = clips[ci]; let k = json_get(c, "kind");
+      if !tl_kind_ok(k) { error(concat("timeline: unknown clip kind ", k)); }
+      tl_num_in(c, "start", 0, 0, 100000); tl_num_in(c, "dur", du, 0.05, 100000);
+      if k == "aurora" { tl_color(json_get(c, "c0")); tl_color(json_get(c, "c1")); tl_color(json_get(c, "c2")); }
+      if k == "solid" || k == "orb" { tl_color(json_get(c, "color")); }
+      if k == "orb" { tl_num_in(c, "r", 100, 1, 10000); }
+      if k == "text" { json_get(c, "text"); tl_color(tl_get(c, "color", "#ffffff")); tl_num_in(c, "cap", 100, 4, 3000); }
+      if k == "image" { json_get(c, "path"); }
+      ci = ci + 1;
+    }
+    si = si + 1;
+  }
+  return tl;
+}
+fn tl_width(tl) { return json_get(tl, "w"); }
+fn tl_height(tl) { return json_get(tl, "h"); }
+fn tl_fps(tl) { return json_get(tl, "fps"); }
+fn tl_duration(tl) {
+  let scenes = json_get(tl, "scenes"); let last = scenes[len(scenes) - 1];
+  return json_get(last, "start") + json_get(last, "dur");
+}
+fn tl_frame_count(tl) { return floor(tl_duration(tl) * tl_fps(tl) + 0.0001); }
+
+# Assets that are expensive to make once: aurora noise fields and image files.
+# ctx = [key, value, key, value, ...]; key = scene * 1000 + clip.
+fn tl_prepare(tl) {
+  let ctx = list(); let scenes = json_get(tl, "scenes"); let si = 0;
+  while si < len(scenes) {
+    let clips = json_get(scenes[si], "clips"); let ci = 0;
+    while ci < len(clips) {
+      let c = clips[ci]; let k = json_get(c, "kind");
+      if k == "aurora" {
+        push(ctx, si * 1000 + ci);
+        push(ctx, st_field(floor(tl_width(tl) * 1.6), floor(tl_height(tl) * 1.55), tl_get(c, "seed", 1), tl_get(c, "cell", 140), 4));
+      }
+      if k == "image" {
+        let im = image_read(json_get(c, "path"));
+        push(ctx, si * 1000 + ci); push(ctx, im);
+      }
+      ci = ci + 1;
+    }
+    si = si + 1;
+  }
+  return ctx;
+}
+fn tl_ctx(ctx, key) { let i = 0; while i < len(ctx) { if ctx[i] == key { return ctx[i + 1]; } i = i + 2; } error("timeline: asset missing"); return 0; }
+
+fn tl_envelope(c, ts, dur) {
+  let a = 1; let fi = tl_get(c, "fade_in", 0); let fo = tl_get(c, "fade_out", 0);
+  if fi > 0 { a = min(a, ts / fi); }
+  if fo > 0 { a = min(a, (dur - ts) / fo); }
+  return st_clamp(a, 0, 1);
+}
+
+fn tl_draw_clip(tl, ctx, font, base, c, key, ts, dur) {
+  let w = tl_width(tl); let h = tl_height(tl); let k = json_get(c, "kind");
+  if k == "solid" { return st_solid(w, h, tl_color(json_get(c, "color"))); }
+  if k == "aurora" {
+    let fw = floor(w * 1.6); let fh = floor(h * 1.55);
+    return st_aurora(tl_ctx(ctx, key), fw, fh, w, h, ts + tl_get(c, "offset", 0), tl_color(json_get(c, "c0")), tl_color(json_get(c, "c1")), tl_color(json_get(c, "c2")));
+  }
+  if k == "orb" {
+    let pulse = 0.5 + 0.5 * sin(ts * tl_get(c, "pulse", 2.4));
+    let r = json_get(c, "r") * (1 + 0.15 * pulse * tl_get(c, "swell", 0));
+    let orb = st_orb(w, h, tl_get(c, "x", 0.5) * w, tl_get(c, "y", 0.5) * h, r, tl_color(json_get(c, "color")));
+    return img_blend(base, orb, 3, tl_get(c, "opacity", 0.8));
+  }
+  if k == "image" {
+    let im = tl_ctx(ctx, key); let z = tl_get(c, "zoom", 0);
+    let z0 = 1; let z1 = 1;
+    if !is_number(z) { z0 = z[0]; z1 = z[1]; }
+    let zz = z0 + (z1 - z0) * st_clamp(ts / dur, 0, 1);
+    # cover the frame: scale the image so it fills w x h, then zoom about the centre
+    let sc = max(w / im[0], h / im[1]);
+    let fit = img_affine(im[2], im[0], im[1], w, h, 1 / (sc * zz), 0, 0, 1 / (sc * zz), im[0] / 2 - w / (2 * sc * zz), im[1] / 2 - h / (2 * sc * zz));
+    return fit;
+  }
+  # text
+  let s = json_get(c, "text"); let cap = json_get(c, "cap"); let track = tl_get(c, "track", 0.14); let hw = tl_get(c, "hw", cap / 28);
+  let x = (w - st_text_width(font, s, cap, track)) / 2 + tl_get(c, "dx", 0);
+  let y = tl_get(c, "y", 0.5) * h;
+  let rv = tl_get(c, "reveal", 0); let color = tl_color(tl_get(c, "color", "#ffffff"));
+  if rv > 0 { return st_text_reveal(base, w, h, font, s, x, y, cap, track, hw, color, (ts - tl_get(c, "delay", 0)) / rv, cap * 0.4); }
+  return st_text(base, w, h, font, s, x, y, cap, track, hw, color, tl_get(c, "outline", 0), tl_get(c, "shadow", 0), tl_get(c, "glow", 0));
+}
+
+# One scene at global time t (seconds).
+fn tl_scene(tl, ctx, font, si, t) {
+  let w = tl_width(tl); let h = tl_height(tl); let sc = json_get(tl, "scenes")[si];
+  let ts = t - json_get(sc, "start"); let dur = json_get(sc, "dur");
+  let img = st_black(w, h); let clips = json_get(sc, "clips"); let ci = 0;
+  while ci < len(clips) {
+    let c = clips[ci]; let cs = tl_get(c, "start", 0); let cd = tl_get(c, "dur", dur); let lt = ts - cs;
+    if lt >= 0 && lt < cd {
+      let drawn = tl_draw_clip(tl, ctx, font, img, c, si * 1000 + ci, lt, cd);
+      img = img_blend(img, drawn, 0, tl_envelope(c, lt, cd));
+    }
+    ci = ci + 1;
+  }
+  if tl_has(sc, "bloom") { let b = json_get(sc, "bloom"); img = st_bloom(img, w, h, b[0], b[1], b[2], b[3]); }
+  if tl_has(sc, "grade") { let g = json_get(sc, "grade"); img = st_grade(img, g[0], g[1], g[2], g[3]); }
+  return img;
+}
+fn tl_mix(kind, a, b, w, h, u, seed) {
+  if kind == "fade" { return st_tr_fade(a, b, w, h, u); }
+  if kind == "wipe" { return st_tr_wipe(a, b, w, h, u, w * 0.15); }
+  if kind == "push" { return st_tr_push(a, b, w, h, u); }
+  if kind == "zoom" { return st_tr_zoom(a, b, w, h, u); }
+  if kind == "flash" { return st_tr_flash(a, b, w, h, u); }
+  if kind == "glitch" { return st_tr_glitch(a, b, w, h, u, seed); }
+  return st_tr_ripple(a, b, w, h, u, seed);
+}
+
+# Frame i of the whole timeline.
+fn tl_frame(tl, ctx, font, i) {
+  let w = tl_width(tl); let h = tl_height(tl); let t = i / tl_fps(tl);
+  let scenes = json_get(tl, "scenes"); let img = 0; let si = 0; let found = 0;
+  while si < len(scenes) && found == 0 {
+    let sc = scenes[si]; let st = json_get(sc, "start"); let du = json_get(sc, "dur");
+    if t >= st - 0.00001 && t < st + du - 0.00001 {
+      found = 1;
+      if tl_has(sc, "transition") {
+        let tr = json_get(sc, "transition"); let td = json_get(tr, "dur");
+        if t >= st + du - td - 0.00001 {
+          let u = (t - (st + du - td)) / td;
+          img = tl_mix(json_get(tr, "kind"), tl_scene(tl, ctx, font, si, t), tl_scene(tl, ctx, font, si + 1, t), w, h, u, i);
+        } else { img = tl_scene(tl, ctx, font, si, t); }
+      } else { img = tl_scene(tl, ctx, font, si, t); }
+    }
+    si = si + 1;
+  }
+  if found == 0 { return st_black(w, h); }
+  if tl_has(tl, "look") {
+    let lk = json_get(tl, "look");
+    if tl_get(lk, "film", 0) > 0 { img = st_film(img, w, h, i); }
+    let fi = tl_get(lk, "fade_in", 0); let fo = tl_get(lk, "fade_out", 0); let a = 1;
+    if fi > 0 { a = min(a, t / fi); }
+    if fo > 0 { a = min(a, (tl_duration(tl) - t) / fo); }
+    if a < 1 { img = img_blend(st_black(w, h), img, 0, st_clamp(a, 0, 1)); }
+  }
+  return img;
+}

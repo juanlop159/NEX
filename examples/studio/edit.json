@@ -1,0 +1,13 @@
+{"w": 270, "h": 480, "fps": 12,
+ "look": {"film": 1, "fade_in": 0.3, "fade_out": 0.4},
+ "scenes": [
+  {"start": 0, "dur": 2.5, "bloom": [0.6, 0.2, 10, 0.5],
+   "transition": {"kind": "wipe", "dur": 0.5},
+   "clips": [
+    {"kind": "aurora", "c0": "#0a0e22", "c1": "#126096", "c2": "#ff5c8c", "seed": 31, "cell": 70},
+    {"kind": "orb", "x": 0.5, "y": 0.42, "r": 75, "color": "#ff5c8c", "swell": 1},
+    {"kind": "text", "text": "NEX", "cap": 80, "y": 0.62, "reveal": 1, "delay": 0.3}]},
+  {"start": 2, "dur": 2.5, "bloom": [0.6, 0.2, 10, 0.5],
+   "clips": [
+    {"kind": "aurora", "c0": "#1e0626", "c1": "#6e24aa", "c2": "#3cdcc8", "seed": 5, "cell": 70},
+    {"kind": "text", "text": "EDIT AS DATA", "cap": 24, "y": 0.55, "reveal": 1, "delay": 0.3, "color": "#ffd778", "shadow": 3}]}]}
