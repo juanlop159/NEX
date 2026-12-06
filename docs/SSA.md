@@ -24,15 +24,16 @@ Run it on a program: `nex build prog.nex -o in.json`, then `nex run tests/ssa/op
 `python3 tests/ssa_conformance.py` runs:
 
 1. `bc_dump(bc_load(x))` equals `x` byte for byte for the compiler's own bytecode.
-2. SSA of all 84 functions of the compiler (1534 blocks, 663 phis, 5803 values) verifies, including dominance of every use, recomputed from scratch.
-3. Every program of `tests/` and `examples/` is compiled, optimized, and both versions run; exit status, output, errors and written files are identical (44 programs).
-4. 80 random programs with loops, branches, `&&`, `||`, repeated and constant expressions, and deliberate run-time traps behave identically.
-5. The optimized compiler, run on `nexvm`, compiles the compiler to the same bytecode as the original.
+2. SSA of every function of the compiler (85 functions, 1559 blocks, 676 phis, 5890 values) verifies, including dominance of every use, recomputed from scratch.
+3. Every program of `tests/` and `examples/` that the compiler accepts is compiled, optimized, and both versions run; exit status, output, errors and written files are identical.
+4. 60 random programs with loops, branches, `&&`, `||`, repeated and constant expressions, and deliberate run-time traps behave identically.
+5. Four fixed programs that once hung or broke the optimizer (`tests/ssa/programs`, found by an independent review) behave identically.
+6. The optimized compiler, run on `nexvm`, compiles the compiler to the same bytecode as the original.
 
 ## Measured, and not claimed
 
-- Instructions in the 44 corpus programs: 67 320 → 66 847 (−0.7 %). The compiler's own bytecode: 10 764 → 10 716 (−0.4 %); 23 of 84 functions were replaced.
-- Execution time of the corpus: 22.1 s before and after. **No speedup was measured.** Most of the saving is the unreachable `Num 0; Ret` the compiler appends to every function. Bytecode written by the compiler is already close to what a stack machine needs, and lowering SSA back to it costs copies where a value crosses blocks.
+- Instructions in the 40 corpus programs: 32 934 → 32 498 (−1.3 %). The compiler's own bytecode: 10 915 → 10 867 (−0.4 %).
+- Execution time of the corpus: 24.0 s before, 23.8 s after, within noise. **No speedup was measured.** Most of the saving is the unreachable `Num 0; Ret` the compiler appends to every function. Bytecode written by the compiler is already close to what a stack machine needs, and lowering SSA back to it costs copies where a value crosses blocks.
 - Without the profitability check the lowered code was 13–30 % *longer* than the input (copies at joins and `&&`/`||`); the check is what keeps the pass from making code worse.
 
 ## Limits

@@ -1,0 +1,17 @@
+#> 3
+#> 0
+#> 7
+#> 4
+# match on a parenthesised expression, the form the diagnostic for `any` recommends,
+# beside a function that happens to be named like the keyword.
+enum Shape { Circle(r: num), Empty }
+fn raw(x) { return x; }
+fn mk() -> Shape { return Empty; }
+fn main() {
+ let v = raw(Circle(3));
+ match (v: Shape) { Circle(r) { print(r); } Empty { print(0); } }
+ match (mk()) { Circle(r) { print(r); } Empty { print(0); } }
+ match (Circle(7)) { Circle(r) { print(r); } _ { print(0); } }
+ let match = 4;
+ print(match);
+}

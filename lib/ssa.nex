@@ -413,11 +413,19 @@ fn ssa_rename(ir: Ir, code: list[Ins], b: num, cur: list[num], slots: num) -> nu
  return 0;
 }
 
-# Types of phis: the common type of their operands, any otherwise. Computed by
-# iterating from "no information" so that loops settle on the sharpest answer.
+# Types of phis and of the arithmetic that depends on them. Everything starts
+# with no information (-1, read as num) and can only move down the lattice
+#   no information -> num or str -> any
+# so the iteration always ends, and ends on the sharpest consistent answer. A
+# value that once became any never returns: without that, two loop phis that
+# exchange values through a temporary flipped between num and any forever.
 fn ssa_retype(ir: Ir) -> num {
  let nv = len(ir.op); let i = 0;
- while i < nv { if ir.op[i] == 100 { ir.ty[i] = -1; } i = i + 1; }
+ while i < nv {
+  let o = ir.op[i];
+  if o == 100 || is_binary(o) || o == 9 { ir.ty[i] = -1; }
+  i = i + 1;
+ }
  let changed = 1;
  while changed {
   changed = 0;
@@ -435,6 +443,7 @@ fn ssa_retype(ir: Ir) -> num {
       }
       a = a + 1;
      }
+     if ir.ty[ph] >= 0 && t != ir.ty[ph] { t = 0; }
      if t != ir.ty[ph] { ir.ty[ph] = t; changed = 1; }
      p = p + 1;
     }
@@ -448,6 +457,7 @@ fn ssa_retype(ir: Ir) -> num {
       if ta < 0 { ta = 1; }
       if tb < 0 { tb = 1; }
       let r = result_type(o, ta, tb, "");
+      if ir.ty[x] >= 0 && r != ir.ty[x] { r = 0; }
       if r != ir.ty[x] { ir.ty[x] = r; changed = 1; }
      }
      q = q + 1;

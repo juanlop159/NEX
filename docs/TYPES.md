@@ -84,7 +84,7 @@ Leaving out `Empty` is refused: `match is not exhaustive: missing Empty`.
 - The value must have a known enum type; a value of type `any` needs `(value: Shape)` first.
 - A `match` returns on every path exactly when all of its arms do, so a function can end in one.
 - Arms bind copies of the references, as everywhere else in NEX: inside a `pure fn` a bound value is not a local built there and cannot be changed.
-- **Run time:** an enum value is a list `[tag, field, ...]` with the tag the variant's position; `match` compares the tag and indexes the fields. No opcode was added. A value that reaches a `match` without being one of its variants (only possible through `any`) stops the program with `no variant matched`.
+- **Run time:** an enum value is a list `[tag, field, ...]` with the tag the variant's position; `match` compares the tag and indexes the fields. No opcode was added. A value that reaches a `match` without being a variant of its enum (only possible through `any`) is not reliably detected: the tag is read from position 0, so a struct or array whose first element is a valid tag is taken for that variant, and other values stop the program with whatever error indexing them gives. `no variant matched` is reached only when the tag is outside the enum.
 
 `lib/option.nex` provides `Option[T]` and `Result[T, E]` with `is_some`, `unwrap_or`, `expect`, `is_ok`, `ok_or` and `result_or`; `tests/option.nex` checks them.
 
@@ -217,7 +217,7 @@ Every compile error names the file and line, then the problem: `shapes.nex:12: a
 
 `python3 tests/types_conformance.py` runs every case on the Go host and on `nexvm`:
 
-- `tests/types/accept/`: 16 programs that must compile and print exactly the output written in the file, covering structs, inference, generic structs and functions, `i64`, pure functions, return paths, assignment paths, declarations across files, the boundary with untyped code, stated types, units, enums and `match`.
+- `tests/types/accept/`: 17 programs that must compile and print exactly the output written in the file, covering structs, inference, generic structs and functions, `i64`, pure functions, return paths, assignment paths, declarations across files, the boundary with untyped code, stated types, units, enums and `match`.
 - `tests/types/reject/`: 135 programs that must be refused with exactly the diagnostic written in the file, one rule each.
 - `tests/types/erasure/`: an annotated program and the same program without annotations must compile to byte-identical bytecode.
 

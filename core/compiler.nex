@@ -654,6 +654,19 @@ fn assign_nex(p,selectors) {
  if !fits(p,ty,et) { fail_at(p,t,join4("cannot store a value of type ",et," where ",concat(ty," is expected"))); }
  op_nex(p,23); want(p,";"); return 0;
 }
+# After `match`, does a parenthesised expression end with `{`? Then it is a match
+# on that expression, as in match (value: Shape) { ... }, and not a call of a
+# function that happens to be named match.
+fn paren_then_brace(p) {
+ let ts=p[0]; let i=p[1]+1; let depth=0; let more=1;
+ while more && i<len(ts) {
+  if ts[i][0]==0 && ts[i][1]=="(" { depth=depth+1; }
+  if ts[i][0]==0 && ts[i][1]==")" { depth=depth-1; if depth==0 { more=0; } }
+  if ts[i][0]==4 { more=0; }
+  i=i+1;
+ }
+ return i<len(ts) && ts[i][0]==0 && ts[i][1]=="{";
+}
 # match value { Variant(a, b) { ... } Other { ... } _ { ... } }
 # Every variant must be handled, or a final _ arm takes the rest.
 fn match_nex(p) {
@@ -735,6 +748,7 @@ fn stmt_nex(p) {
  if symbol(p,"match") {
   let after=p[0][p[1]+1][1];
   if after!="=" && after!="(" && after!="[" && after!="." && after!=";" { return match_nex(p); }
+  if after=="(" && paren_then_brace(p) { return match_nex(p); }
  }
  if accept(p,"while") {
   let start=len(p[2]); let ct=current(p); check_condition(p,ct,expr_nex(p,1));

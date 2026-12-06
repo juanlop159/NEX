@@ -9,7 +9,8 @@
      in size and in executed instructions.
   4. Fuzz: random programs with loops, branches, && and ||, repeated and
      constant expressions, and deliberate traps, run before and after.
-  5. Fixed point: the optimized compiler, run on nexvm, compiles the compiler
+  5. Regressions: tests/ssa/programs, found by an independent review.
+  6. Fixed point: the optimized compiler, run on nexvm, compiles the compiler
      to the same bytecode as the original.
 
     python3 tests/ssa_conformance.py [--fuzz N]
@@ -100,6 +101,22 @@ def check_corpus(work):
         slow += t1 - t0; quick += t2 - t1
         before += static_counts(built); after += static_counts(opt); compared += 1
     print(f"PASS corpus: {compared} programs run before and after SSA with identical status, output and files ({rejected} refused by the compiler); instructions {before} -> {after}; execution {slow:.1f} s -> {quick:.1f} s")
+
+
+def check_programs(work):
+    """Fixed programs that once broke the optimizer: tests/ssa/programs/*.nex."""
+    d = work / "fixed"
+    d.mkdir()
+    names = sorted((ROOT / "tests" / "ssa" / "programs").glob("*.nex"))
+    for src in names:
+        built = d / (src.stem + ".json")
+        r = run([NEX, "build", src, "-o", built], d)
+        assert r.returncode == 0, (src.name, r.stderr.decode())
+        opt, _ = optimize(work, built)
+        a = execute(built, [], d, 30)
+        b = execute(opt, [], d, 30)
+        assert a[:3] == b[:3], (src.name, a[:3], b[:3])
+    print(f"PASS regressions: {len(names)} programs that once hung or broke the optimizer behave identically")
 
 
 def program(rng, n):
@@ -208,6 +225,7 @@ def main():
         check_round_trip(work)
         check_build(work)
         check_corpus(work)
+        check_programs(work)
         check_fuzz(work, count)
         _, vm = nv.build(work)
         check_fixed_point(work, vm)
