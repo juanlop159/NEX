@@ -45,6 +45,8 @@ done
 "$BIN" run "$ROOT/examples/cinema.nex" 32 24 3
 "$BIN" movie . 24 3 test.avi
 [ "$(head -c 4 test.avi)" = RIFF ]
+if "$BIN" movie . 24 3601 toolong.avi 2>/dev/null; then echo 'movie accepted more than 3600 frames'; exit 1; fi
+[ ! -e toolong.avi ]
 echo 'PASS native AVI mux smoke test'
 "$BIN" run "$ROOT/tests/physical.nex"
 "$BIN" run "$ROOT/tests/option.nex" > option-fast.txt

@@ -43,7 +43,7 @@ func ash(typ, codec string, scale, rate, len_, buf, sample, w, h int) []byte {
 	return b.Bytes()
 }
 func makeMovie(dir, out string, fps, count int) {
-	if fps < 1 || fps > 60 || count < 1 || count > 240 {
+	if fps < 1 || fps > 60 || count < 1 || count > 3600 {
 		fail("invalid frame count or fps")
 	}
 	wav, e := os.ReadFile(filepath.Join(dir, "resonance.wav"))

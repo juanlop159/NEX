@@ -1,0 +1,612 @@
+# NEX TODAY — a film about the language as it is now, made entirely with NEX.
+# Frames are drawn in graphite by this program, the soundtrack is synthesised by it, and
+# `nex movie` joins them (see render.sh). Every figure on screen is measured when the
+# film is rendered, from the files of the repository (run from the repository root):
+# the roadmap counts, the size of the compiler, the unit exponents, the diagnostics the
+# compiler gives, and the package resolver's choices.
+#   nex run art/video/nex_today.nex 0     renders every frame and the sound
+#   nex run art/video/nex_today.nex N     renders only frame N-1 to preview.png (a still)
+use "../sketch/pencil.nex";
+use "../../lib/pkg.nex";
+
+# ------------------------------------------------------------------ constants
+fn width() { return 800; }
+fn height() { return 450; }
+fn fps() { return 24; }
+fn rate() { return 24000; }
+fn total() { return 960; }
+# First frame of each scene; the last scene ends at total().
+fn scene_start(k) {
+ if k==0 {return 0;} if k==1 {return 120;} if k==2 {return 288;}
+ if k==3 {return 456;} if k==4 {return 624;} if k==5 {return 792;}
+ return 960;
+}
+
+# ------------------------------------------------------------------ text helpers
+fn ink(s) {
+ let out="";let i=0;
+ while i<len(s) {
+  let c=s[i];
+  if c>=97 && c<=122 {c=c-32;}
+  if c==91 {c=40;} if c==93 {c=41;} if c==123 || c==125 {c=32;}
+  if c>=65 && c<=90 {out=concat(out,slice("ABCDEFGHIJKLMNOPQRSTUVWXYZ",c-65,c-64));} else {out=concat(out,slice(s,i,i+1));}
+  i=i+1;
+ }
+ return out;
+}
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn commas(n) {
+ let s=text(i64(n));let out="";let k=len(s);
+ while k>3 {out=concat(concat(",",slice(s,k-3,k)),out);k=k-3;}
+ return concat(slice(s,0,k),out);
+}
+fn line_of(s,k) {
+ let n=len(s);let i=0;let start=0;let row=0;
+ while i<=n {
+  let ch=10;if i<n {ch=s[i];}
+  if ch==10 {if row==k {return slice(s,start,i);}row=row+1;start=i+1;}
+  i=i+1;
+ }
+ return "";
+}
+fn amp_fix(s) {
+ let out="";let i=0;
+ while i<len(s) {if s[i]==38 {out=concat(out,"AND");} else {out=concat(out,slice(s,i,i+1));}i=i+1;}
+ return out;
+}
+fn count_lines(s) {let n=len(s);let i=0;let c=0;while i<n {if s[i]==10 {c=c+1;}i=i+1;}return c;}
+fn find_at(s,needle,from) {
+ let i=from;
+ while i+len(needle)<=len(s) {if slice(s,i,i+len(needle))==needle {return i;}i=i+1;}
+ return -1;
+}
+fn diagnostic_of(name) {
+ let t=read(cat3("tests/types/reject/",name,".nex"));
+ let l=line_of(t,0);
+ if len(l)<9 || slice(l,0,9)!="# error: " {error(cat3("fixture ",name," lost its expectation"));}
+ let m=slice(l,9,len(l));let at=find_at(m,".nex:",0);
+ let rest=slice(m,at+5,len(m));let c=find_at(rest,": ",0);return slice(rest,c+2,len(rest));
+}
+
+# ------------------------------------------------------------------ units (as in PLATE 006)
+fn units_read(src) {
+ let names=list();let vecs=list();let nbase=0;
+ let at=find_at(src,"unit ",0);
+ while at>=0 {
+  let i=at+5;let j=i;
+  while j<len(src) && src[j]!=59 && src[j]!=32 {j=j+1;}
+  let name=slice(src,i,j);
+  while j<len(src) && src[j]==32 {j=j+1;}
+  let v=array(7);
+  if j<len(src) && src[j]==61 {
+   let e=j+1;while e<len(src) && src[e]==32 {e=e+1;}
+   let k=e;while k<len(src) && src[k]!=59 {k=k+1;}
+   let expr=slice(src,e,k);let p=0;let sign=1;
+   while p<len(expr) {
+    let q=p;while q<len(expr) && expr[q]!=42 && expr[q]!=47 {q=q+1;}
+    let term=slice(expr,p,q);let ex=1;
+    let caret=find_at(term,"^",0);
+    if caret>=0 {ex=parse_number(slice(term,caret+1,len(term)));term=slice(term,0,caret);}
+    let t=0;while t<len(names) {
+     if names[t]==term {let d=0;while d<7 {v[d]=v[d]+sign*ex*vecs[t][d];d=d+1;}}
+     t=t+1;
+    }
+    if q<len(expr) {if expr[q]==47 {sign=-1;} else {sign=1;}}
+    p=q+1;
+   }
+  } else {v[nbase]=1;nbase=nbase+1;}
+  push(names,name);push(vecs,v);
+  at=find_at(src,"unit ",j);
+ }
+ let r=list();push(r,names);push(r,vecs);return r;
+}
+
+# ------------------------------------------------------------------ packages (as in PLATE 005)
+fn dq(s) {
+ let out="";let i=0;
+ while i<len(s) {if s[i]==39 {out=concat(out,slice("\"",0,1));} else {out=concat(out,slice(s,i,i+1));}i=i+1;}
+ return out;
+}
+fn file2(path,body) {let f=list();push(f,path);push(f,body);return f;}
+fn archive_of(files) {
+ let r=pkg_pack(files);
+ match r {Ok(a) {return a;} Err(e) {error(e);}}
+}
+fn stand_in(name,version) {
+ let files=list();
+ push(files,file2("nex.pkg",cat3(name," ",version)));
+ push(files,file2("src/lib.nex",cat3("# ",name,cat3(" ",version,"\n"))));
+ return sha256(archive_of(files));
+}
+fn entry_json(name,version,deps) {
+ return cat3(cat3("'",version,"':{'sha256':'"),stand_in(name,version),cat3("','deps':{",deps,"}}"));
+}
+fn fixture() {
+ let util=cat3(cat3(entry_json("util","1.0.0",""),",",entry_json("util","1.1.0","")),",",cat3(entry_json("util","1.2.0",""),",",entry_json("util","2.0.0","")));
+ let graph=entry_json("graph","1.0.0","'util':'^1.0.0'");
+ let plot=entry_json("plot","1.0.0","'util':'^1.1.0'");
+ let wave=cat3(entry_json("wave","1.0.0","'util':'^1.0.0'"),",",entry_json("wave","1.1.0","'util':'^2.0.0'"));
+ return dq(cat3(cat3("{'packages':{'graph':{",graph,"},'plot':{"),cat3(plot,"},'util':{",util),cat3("},'wave':{",wave,"}}}")));
+}
+fn vt(s) {
+ let out="";let i=0;
+ while i<len(s) {if s[i]==46 {out=concat(out," .");} else {out=concat(out,slice(s,i,i+1));}i=i+1;}
+ return out;
+}
+
+# ------------------------------------------------------------------ groups: ink that appears over time
+# A group is whatever is drawn between grp_begin and grp_end. Its pixels get a reveal time
+# that sweeps across their bounding box in a direction: 0 left to right, 1 right to left,
+# 2 bottom to top, 3 top to bottom. plan collects [start, duration] for the soundtrack.
+fn grp_begin(s: Sheet) {
+ let n=s.w*s.h;let snap=array(n);let d=s.dark;let i=0;
+ while i<n {snap[i]=d[i];i=i+1;}
+ return snap;
+}
+fn grp_end(s: Sheet,snap,rt,plan,start,dur,dir) {
+ let w=s.w;let h=s.h;let d=s.dark;let n=w*h;
+ let x0=w;let x1=0;let y0=h;let y1=0;let i=0;
+ while i<n {
+  if d[i]!=snap[i] {let x=i%w;let y=floor(i/w);if x<x0 {x0=x;}if x>x1 {x1=x;}if y<y0 {y0=y;}if y>y1 {y1=y;}}
+  i=i+1;
+ }
+ if x1<x0 {return 0;}
+ let sx=max(1,x1-x0);let sy=max(1,y1-y0);i=0;
+ while i<n {
+  if d[i]!=snap[i] {
+   let x=i%w;let y=floor(i/w);let u=0;
+   if dir==0 {u=(x-x0)/sx;} if dir==1 {u=(x1-x)/sx;} if dir==2 {u=(y1-y)/sy;} if dir==3 {u=(y-y0)/sy;}
+   rt[i]=start+dur*(u*0.9+0.1*pc_hash(i));
+  }
+  i=i+1;
+ }
+ let p=list();push(p,start);push(p,dur);push(plan,p);
+ return 0;
+}
+fn clear_sheet(s: Sheet,rt) {
+ let n=s.w*s.h;let d=s.dark;let c=s.scratch;let i=0;
+ while i<n {d[i]=0;c[i]=0;rt[i]=0;i=i+1;}
+ s.x0=s.w;s.y0=s.h;s.x1=0;s.y1=0;
+ return 0;
+}
+fn lab(s,font,str,x,y,cap,hw,pr,seed) {return pc_text(s,font,str,x,y,cap,hw,pr,0.14,seed);}
+fn mid(s,font,str,cx,y,cap,hw,pr,seed) {
+ return pc_text(s,font,str,cx-pc_text_width(font,str,cap,0.14)/2,y,cap,hw,pr,0.14,seed);
+}
+fn frame_border(s,rt,plan) {
+ let snap=grp_begin(s);
+ pc_box(s,17,15,783,435,1.0,0.95,10);pc_box(s,22,20,778,430,0.55,0.7,20);
+ grp_end(s,snap,rt,plan,-1000,1,0);
+ return 0;
+}
+
+# ------------------------------------------------------------------ scenes
+fn scene0(s: Sheet,font,rt,plan,c0) {
+ let snap=grp_begin(s);
+ mid(s,font,"NEX",400,255,150,3.4,0.98,100);
+ grp_end(s,snap,rt,plan,c0+6,54,0);
+ snap=grp_begin(s);
+ pc_line(s,170,278,630,280,1.2,0.9,200);
+ mid(s,font,"A LANGUAGE WRITTEN IN ITSELF",400,326,19,1.1,0.92,210);
+ grp_end(s,snap,rt,plan,c0+52,42,0);
+ snap=grp_begin(s);
+ mid(s,font,"VERSION 0 .0 .13  LEDGER",400,372,15,0.9,0.9,220);
+ grp_end(s,snap,rt,plan,c0+86,26,0);
+ return 0;
+}
+# Three things checked while compiling.
+fn scene1(s: Sheet,font,rt,plan,c0,ur,msgs) {
+ let snap=grp_begin(s);
+ mid(s,font,"REFUSED BEFORE IT RUNS",400,72,26,1.3,0.95,300);
+ pc_line(s,150,84,650,85,0.9,0.85,310);
+ grp_end(s,snap,rt,plan,c0+4,34,0);
+ # types
+ snap=grp_begin(s);
+ mid(s,font,"TYPES",140,128,15,1.0,0.95,320);
+ pc_box(s,50,142,230,198,0.9,0.92,330);
+ lab(s,font,"STRUCT VEC",62,163,11,0.7,0.88,340);
+ lab(s,font,"X: NUM   Y: NUM",62,186,11,0.7,0.88,341);
+ grp_end(s,snap,rt,plan,c0+26,30,0);
+ snap=grp_begin(s);
+ pc_arrow(s,140,200,150,222,140,240,0.9,0.9,350);
+ lab(s,font,"V.Z",118,262,13,0.9,0.95,360);
+ pc_line(s,100,248,190,274,1.1,0.95,370);pc_line(s,190,248,100,274,1.1,0.95,371);
+ mid(s,font,ink(msgs[0]),140,298,10.5,0.7,0.88,372);
+ grp_end(s,snap,rt,plan,c0+52,36,0);
+ # units
+ snap=grp_begin(s);
+ mid(s,font,"UNITS",400,128,15,1.0,0.95,380);
+ let names=ur[0];let vecs=ur[1];let jx=0;let q=0;
+ while q<len(names) {if names[q]=="J" {jx=q;}q=q+1;}
+ pc_line(s,320,230,480,230,0.6,0.7,390);
+ let cols=list();push(cols,0);push(cols,1);push(cols,2);
+ let labs=list();push(labs,"M");push(labs,"KG");push(labs,"S");
+ q=0;
+ while q<3 {
+  let e=vecs[jx][cols[q]];let x=340+q*60;let top=230-18*e;
+  pc_line(s,x,230,x,top,2.0,0.92,400+q);
+  pc_hatch(s,x-7,min(230,top),x+7,max(230,top),4,0.4,0.55,410+q);
+  mid(s,font,labs[q],x,252,11,0.8,0.9,420+q);
+  let ty=top+4;
+  mid(s,font,text(e),x+20,ty,10,0.7,0.85,430+q);
+  q=q+1;
+ }
+ mid(s,font,"J = KG M^2 S^-2",400,172,12,0.8,0.9,440);
+ grp_end(s,snap,rt,plan,c0+52,38,2);
+ snap=grp_begin(s);
+ lab(s,font,"OPERATOR + NEEDS THE SAME",292,322,10.5,0.7,0.88,450);
+ lab(s,font,"UNIT ON BOTH SIDES",292,338,10.5,0.7,0.88,451);
+ grp_end(s,snap,rt,plan,c0+86,26,0);
+ # enums and match
+ snap=grp_begin(s);
+ mid(s,font,"ENUMS + MATCH",660,128,15,1.0,0.95,460);
+ pc_ellipse(s,660,190,52,52,1.0,0.92,470);
+ pc_line(s,660,190,712,190,0.8,0.85,471);
+ pc_line(s,660,190,634,235,0.8,0.85,472);
+ pc_line(s,660,190,634,145,0.8,0.85,473);
+ mid(s,font,"CIRCLE",690,172,8.5,0.6,0.8,474);
+ mid(s,font,"RECT",626,172,8.5,0.6,0.8,475);
+ mid(s,font,"EMPTY",664,222,8.5,0.6,0.8,476);
+ grp_end(s,snap,rt,plan,c0+78,40,3);
+ snap=grp_begin(s);
+ lab(s,font,"CIRCLE(R)   OK",588,268,10.5,0.7,0.88,480);
+ lab(s,font,"RECT(W, H)   OK",588,284,10.5,0.7,0.88,481);
+ pc_line(s,588,299,700,299,1.0,0.95,482);
+ mid(s,font,"MATCH IS NOT EXHAUSTIVE:",660,322,10.5,0.75,0.9,483);
+ mid(s,font,"MISSING EMPTY",660,338,10.5,0.75,0.9,484);
+ grp_end(s,snap,rt,plan,c0+104,36,0);
+ snap=grp_begin(s);
+ mid(s,font,"CHECKED WHEN IT COMPILES, ERASED BEFORE IT RUNS",400,386,15,0.9,0.92,490);
+ grp_end(s,snap,rt,plan,c0+130,30,0);
+ return 0;
+}
+# The roadmap as bars of verified gates.
+fn scene2(s: Sheet,font,rt,plan,c0,rows,names,done,tot) {
+ let snap=grp_begin(s);
+ mid(s,font,"THE ROADMAP, MEASURED",400,66,24,1.2,0.95,500);
+ grp_end(s,snap,rt,plan,c0+4,34,0);
+ let r=0;let all=0;let ok=0;
+ while r<rows {
+  snap=grp_begin(s);
+  let y=102+r*36;
+  lab(s,font,ink(amp_fix(names[r])),48,y+6,11,0.75,0.9,510+r);
+  let unit=24;let wtot=tot[r]*unit;
+  pc_box(s,372,y-12,372+wtot,y+12,0.8,0.9,520+r*5);
+  pc_hatch(s,374,y-10,372+done[r]*unit-2,y+10,4.2,0.5,0.6,530+r*5);
+  lab(s,font,cat3(text(done[r])," OF ",text(tot[r])),378+wtot,y+5,11,0.8,0.92,540+r);
+  all=all+tot[r];ok=ok+done[r];
+  grp_end(s,snap,rt,plan,c0+30+r*13,26,0);
+  r=r+1;
+ }
+ snap=grp_begin(s);
+ pc_line(s,48,396,752,397,0.9,0.9,590);
+ mid(s,font,cat3(text(ok)," OF ",cat3(text(all)," GATES VERIFIED. THE REST IS PLANNED OR BLOCKED.","")),400,418,13,0.9,0.92,591);
+ grp_end(s,snap,rt,plan,c0+138,28,0);
+ return 0;
+}
+fn node(s: Sheet,font,x0,y0,x1,y1,l1,l2,seed) {
+ pc_hatch(s,x1-8,y0+6,x1+6,y1+6,4.2,0.5,0.55,seed);
+ pc_box(s,x0,y0,x1,y1,0.95,0.95,seed+80);
+ mid(s,font,l1,(x0+x1)/2,y0+27,12,0.8,0.92,seed+120);
+ mid(s,font,l2,(x0+x1)/2,y0+47,10,0.65,0.82,seed+160);
+ return 0;
+}
+fn scene3(s: Sheet,font,rt,plan,c0,core_bytes,comp_lines,vm_lines) {
+ let snap=grp_begin(s);
+ mid(s,font,"IT BUILDS ITSELF",400,66,26,1.3,0.95,600);
+ grp_end(s,snap,rt,plan,c0+4,30,0);
+ snap=grp_begin(s);
+ node(s,font,70,170,280,236,"CORE/COMPILER.NEX",cat3(commas(comp_lines)," LINES OF NEX",""),700);
+ grp_end(s,snap,rt,plan,c0+24,26,0);
+ snap=grp_begin(s);
+ pc_arrow(s,282,192,360,150,438,192,1.0,0.9,710);
+ lab(s,font,"COMPILES",330,140,10,0.7,0.85,711);
+ node(s,font,440,170,660,236,"CORE.JSON",cat3(commas(core_bytes)," BYTES OF BYTECODE",""),720);
+ grp_end(s,snap,rt,plan,c0+48,34,0);
+ snap=grp_begin(s);
+ pc_arrow(s,552,240,600,300,552,330,1.0,0.9,730);
+ lab(s,font,"RUNS ON",610,290,10,0.7,0.85,731);
+ node(s,font,420,332,680,398,"BOOTSTRAP/VM/MAIN.NEX",cat3(commas(vm_lines)," LINES, NO GO",""),740);
+ grp_end(s,snap,rt,plan,c0+82,34,0);
+ snap=grp_begin(s);
+ pc_arrow(s,418,366,170,372,160,242,1.0,0.9,750);
+ lab(s,font,"REBUILDS THE COMPILER",150,386,10,0.7,0.85,751);
+ grp_end(s,snap,rt,plan,c0+116,34,0);
+ snap=grp_begin(s);
+ mid(s,font,"EVERY OUTPUT EQUALS THE FILE THAT STARTED IT",300,414,12,0.8,0.9,760);
+ grp_end(s,snap,rt,plan,c0+142,24,0);
+ return 0;
+}
+fn pbox(s: Sheet,font,reg: list[Entry],picks: list[Pick],name: str,cx,y,seed) {
+ let w=110;let x0=cx-w/2;
+ pc_hatch(s,x0+w-8,y+6,x0+w+6,y+34,4.2,0.5,0.55,seed);
+ pc_box(s,x0,y,x0+w,y+30,0.9,0.92,seed+10);
+ mid(s,font,ink(name),cx,y+21,12,0.8,0.92,seed+20);
+ let pv=pkg_picked(picks,name);
+ match pv {
+  Some(v) {mid(s,font,vt(ver_text(v)),cx,y+50,11,0.75,0.9,seed+30);}
+  None {}
+ }
+ return 0;
+}
+fn scene4(s: Sheet,font,rt,plan,c0,reg: list[Entry],picks: list[Pick],lock_prefix,nver) {
+ let snap=grp_begin(s);
+ mid(s,font,"PACKAGES",400,66,26,1.3,0.95,800);
+ mid(s,font,"VERSIONS CHOSEN BY A RESOLVER WRITTEN IN NEX",400,92,12,0.8,0.9,801);
+ grp_end(s,snap,rt,plan,c0+4,32,0);
+ snap=grp_begin(s);
+ pc_box(s,50,184,150,216,0.9,0.92,810);
+ mid(s,font,"APP 1 .0 .0",100,205,12,0.8,0.92,811);
+ grp_end(s,snap,rt,plan,c0+30,22,0);
+ snap=grp_begin(s);
+ pbox(s,font,reg,picks,"graph",330,118,820);
+ pbox(s,font,reg,picks,"wave",330,194,830);
+ pbox(s,font,reg,picks,"plot",330,270,840);
+ pc_arrow(s,152,192,230,150,272,133,0.9,0.88,850);
+ pc_arrow(s,152,200,220,206,272,209,0.9,0.88,851);
+ pc_arrow(s,152,208,230,262,272,285,0.9,0.88,852);
+ grp_end(s,snap,rt,plan,c0+52,40,0);
+ snap=grp_begin(s);
+ pbox(s,font,reg,picks,"util",620,194,860);
+ pc_arrow(s,388,133,500,140,562,202,0.9,0.88,870);
+ pc_arrow(s,388,209,470,208,562,210,0.9,0.88,871);
+ pc_arrow(s,388,285,500,280,562,218,0.9,0.88,872);
+ grp_end(s,snap,rt,plan,c0+90,40,0);
+ snap=grp_begin(s);
+ lab(s,font,"WAVE 1 .1 .0 NEEDS UTIL 2, SO THE RESOLVER BACKS OFF TO WAVE 1 .0 .0",70,372,11,0.75,0.9,880);
+ lab(s,font,cat3("THE LOCK PINS EVERY HASH: UTIL ",lock_prefix,"..."),70,392,11,0.75,0.9,881);
+ lab(s,font,cat3(text(len(picks))," OF ",cat3(text(nver)," KNOWN VERSIONS CHOSEN, SAME BYTES ON EVERY RUN.","")),70,412,11,0.75,0.9,882);
+ grp_end(s,snap,rt,plan,c0+120,40,0);
+ return 0;
+}
+fn scene5(s: Sheet,font,rt,plan,c0,nlines,nfiles) {
+ let snap=grp_begin(s);
+ mid(s,font,"WRITTEN IN NEX.",400,140,40,2.0,0.97,900);
+ grp_end(s,snap,rt,plan,c0+8,34,0);
+ snap=grp_begin(s);
+ mid(s,font,"DRAWN IN NEX.",400,214,40,2.0,0.97,910);
+ grp_end(s,snap,rt,plan,c0+46,34,0);
+ snap=grp_begin(s);
+ mid(s,font,"HEARD IN NEX.",400,288,40,2.0,0.97,920);
+ grp_end(s,snap,rt,plan,c0+84,34,0);
+ snap=grp_begin(s);
+ pc_line(s,160,314,640,316,1.2,0.9,930);
+ mid(s,font,cat3(commas(nlines)," LINES OF NEX IN ",cat3(text(nfiles)," FILES MEASURED FOR THIS FILM","")),400,346,13,0.85,0.92,931);
+ mid(s,font,"NEX 0 .0 .13 LEDGER",400,384,16,1.0,0.95,932);
+ grp_end(s,snap,rt,plan,c0+116,36,0);
+ return 0;
+}
+
+# ------------------------------------------------------------------ painting
+# Paper that does not change from frame to frame: [factor, grain] per pixel.
+fn paper_new(w,h) {
+ let pf=array(w*h);let gr=array(w*h);
+ let gw=11;let gh=7;let blot=array(gw*gh);let q=0;
+ while q<gw*gh {blot[q]=pc_hash(q*37+5);q=q+1;}
+ let y=0;
+ while y<h {
+  let x=0;
+  while x<w {
+   let fx=x/w*(gw-1);let fy=y/h*(gh-1);let ix=floor(fx);let iy=floor(fy);let ax=fx-ix;let ay=fy-iy;
+   let ix1=min(gw-1,ix+1);let iy1=min(gh-1,iy+1);
+   let low=blot[iy*gw+ix]*(1-ax)*(1-ay)+blot[iy*gw+ix1]*ax*(1-ay)+blot[iy1*gw+ix]*(1-ax)*ay+blot[iy1*gw+ix1]*ax*ay;
+   let rx=(x/w-0.5)*2;let ry=(y/h-0.5)*2;let vig=1-0.13*(rx*rx*0.8+ry*ry);
+   pf[y*w+x]=vig*(0.975+0.05*low);
+   let hs=(x*7919+y*104729+12345)%65521;hs=(hs*hs+hs*31+7)%65521;
+   gr[y*w+x]=(hs%256)/255-0.5;
+   x=x+1;
+  }
+  y=y+1;
+ }
+ let r=list();push(r,pf);push(r,gr);return r;
+}
+# One frame: the ink revealed so far, laid on the paper, plus moving details.
+fn paint(f,s: Sheet,rt,paper,fade,dots) {
+ let w=s.w;let h=s.h;let n=w*h;let d=s.dark;let img=array(n*3);
+ let pf=paper[0];let gr=paper[1];let p=0;
+ while p<n {
+  let a=0;let dd=d[p];
+  if dd>0 {let t=f-rt[p];if t>0 {let k=t/3;if k>1 {k=1;}a=dd*k*fade;}}
+  if a>1 {a=1;}
+  let o=p*3;let v=pf[p];let g=gr[p]*1.0;
+  let r=(233*(1-a)+48*a)*v+g;let gg=(228*(1-a)+47*a)*v+g;let b=(213*(1-a)+46*a)*v+g;
+  if r<0 {r=0;} if gg<0 {gg=0;} if b<0 {b=0;}
+  if r>255 {r=255;} if gg>255 {gg=255;} if b>255 {b=255;}
+  img[o]=floor(r);img[o+1]=floor(gg);img[o+2]=floor(b);
+  p=p+1;
+ }
+ # moving dots: [x, y, radius] triples, drawn as soft graphite
+ let k=0;
+ while k+2<len(dots) {
+  let cx=dots[k];let cy=dots[k+1];let rad=dots[k+2];
+  let y=max(0,floor(cy-rad-1));let yb=min(h-1,floor(cy+rad+1));
+  while y<=yb {
+   let x=max(0,floor(cx-rad-1));let xb=min(w-1,floor(cx+rad+1));
+   while x<=xb {
+    let dx=x+0.5-cx;let dy=y+0.5-cy;let dist=sqrt(dx*dx+dy*dy);
+    if dist<rad {
+     let a=1-dist/rad;a=a*a*fade;let o=(y*w+x)*3;
+     img[o]=floor(img[o]*(1-a)+48*a);img[o+1]=floor(img[o+1]*(1-a)+47*a);img[o+2]=floor(img[o+2]*(1-a)+46*a);
+    }
+    x=x+1;
+   }
+   y=y+1;
+  }
+  k=k+3;
+ }
+ return img;
+}
+# Pulses travelling round the self-building loop in scene 3.
+fn loop_dots(f,c0) {
+ let dots=list();let t=f-c0-150;
+ if t<0 {return dots;}
+ let path=list();
+ push(path,282);push(path,192);push(path,360);push(path,150);push(path,438);push(path,192);
+ push(path,552);push(path,240);push(path,600);push(path,300);push(path,552);push(path,330);
+ push(path,418);push(path,366);push(path,170);push(path,372);push(path,160);push(path,242);
+ let seg=0;
+ while seg<3 {
+  let u=((t*0.045)+seg/3)%1;
+  # three arrows, each a quadratic curve
+  let a=floor(u*3);let v=u*3-a;let i0=a*6;
+  let x0=path[i0];let y0=path[i0+1];let cx=path[i0+2];let cy=path[i0+3];let x1=path[i0+4];let y1=path[i0+5];
+  let m=1-v;
+  push(dots,m*m*x0+2*v*m*cx+v*v*x1);push(dots,m*m*y0+2*v*m*cy+v*v*y1);push(dots,4.5);
+  seg=seg+1;
+ }
+ return dots;
+}
+fn frame_file(i) {
+ let name=text(i);
+ if i<10 {name=concat("00",name);} else {if i<100 {name=concat("0",name);}}
+ return concat(concat("frame_",name),".png");
+}
+
+# ------------------------------------------------------------------ sound
+fn soft(x) {if x>1 {return 1;} if x<-1 {return -1;} return x;}
+fn chord_note(scene,k) {
+ # four voices per scene: A minor, F, C, G, D, A major
+ if scene==0 {if k==0 {return 110;} if k==1 {return 164.81;} if k==2 {return 220;} return 261.63;}
+ if scene==1 {if k==0 {return 87.31;} if k==1 {return 130.81;} if k==2 {return 174.61;} return 220;}
+ if scene==2 {if k==0 {return 130.81;} if k==1 {return 196;} if k==2 {return 261.63;} return 329.63;}
+ if scene==3 {if k==0 {return 98;} if k==1 {return 146.83;} if k==2 {return 196;} return 246.94;}
+ if scene==4 {if k==0 {return 73.42;} if k==1 {return 110;} if k==2 {return 146.83;} return 185;}
+ if k==0 {return 110;} if k==1 {return 138.59;} if k==2 {return 164.81;} return 220;
+}
+# A struck bar: a few decaying partials.
+fn bell(dt,freq,amp) {
+ if dt<0 || dt>2.4 {return 0;}
+ let onset=min(1,dt*900);
+ return amp*onset*(0.50*exp(-2.2*dt)*sin(6.2831853*freq*dt)+0.22*exp(-3.6*dt)*sin(6.2831853*freq*2.76*dt)+0.12*exp(-5.5*dt)*sin(6.2831853*freq*5.4*dt));
+}
+fn bell_freq(k) {
+ if k==0 {return 440;} if k==1 {return 523.25;} if k==2 {return 659.26;} if k==3 {return 587.33;}
+ if k==4 {return 783.99;} return 880;
+}
+# Ink activity per frame (how many groups are being drawn), for the pencil sound.
+fn activity(plan,nframes) {
+ let a=array(nframes);let g=0;
+ while g<len(plan) {
+  let s0=plan[g][0];let du=plan[g][1];let f=max(0,floor(s0));
+  while f<s0+du && f<nframes {a[f]=a[f]+1;f=f+1;}
+  g=g+1;
+ }
+ return a;
+}
+fn soundtrack(plan) {
+ let sr=rate();let nf=total();let n=nf*sr/fps();let out=array(n*2);
+ let act=activity(plan,nf);
+ let prev=0;let prev2=0;let i=0;
+ let marks=list();
+ # scene starts ring a bell; the last scene rings one per line
+ push(marks,0.3);push(marks,5.0);push(marks,12.0);push(marks,19.0);push(marks,26.0);
+ push(marks,33.0);push(marks,34.4);push(marks,36.0);push(marks,37.6);
+ while i<n {
+  let t=i/sr;let f=floor(t*fps());if f>=nf {f=nf-1;}
+  let scene=0;let k=1;while k<6 {if f>=scene_start(k) {scene=k;}k=k+1;}
+  let lt=t-scene_start(scene)/fps();let le=scene_start(scene+1)/fps()-t;
+  let env=min(1,lt/1.2)*min(1,le/1.2);
+  if scene==5 {env=min(1,lt/1.2)*min(1,le/2.5);}
+  let l=0;let r=0;let v=0;
+  while v<4 {
+   let fr=chord_note(scene,v);
+   let ph=6.2831853*fr*t;
+   let s1=0.045*sin(ph+0.4*sin(6.2831853*0.15*t+v))+0.02*sin(2*ph*1.002);
+   let pan=(v-1.5)/3;
+   l=l+env*s1*(0.7-0.3*pan);r=r+env*s1*(0.7+0.3*pan);
+   v=v+1;
+  }
+  # pencil: noise shaped into strokes, louder when more is being drawn
+  let nz=pc_hash(i*13+7)-0.5;
+  let hp=nz-0.85*prev;prev=nz;
+  let strokes=sin(6.2831853*(5.5+1.3*sin(t*0.9))*t);if strokes<0 {strokes=-strokes;}
+  let amt=act[f];if amt>2 {amt=2;}
+  let sc=0.16*hp*strokes*(amt/2)*(0.4+0.6*pc_hash(floor(t*40)+3));
+  l=l+sc*0.9;r=r+sc*1.1;
+  # bells
+  let m=0;
+  while m<len(marks) {
+   let dt=t-marks[m];
+   if dt>=0 && dt<2.4 {let fq=bell_freq(m%6);let b=bell(dt,fq,0.16);let pn=(m%3-1)*0.35;l=l+b*(0.7-0.3*pn);r=r+b*(0.7+0.3*pn);}
+   m=m+1;
+  }
+  # a soft closing swell
+  if t>36 {let sw=min(1,(t-36)/3)*min(1,(40-t)/1.0);if sw<0 {sw=0;}let pad=0.05*sw*(sin(6.2831853*220*t)+sin(6.2831853*277.18*t)+sin(6.2831853*329.63*t));l=l+pad;r=r+pad;}
+  out[2*i]=soft(l*1.6);out[2*i+1]=soft(r*1.6);
+  i=i+1;
+ }
+ return out;
+}
+
+# ------------------------------------------------------------------ main
+fn main() {
+ let which=arg(0);
+ let w=width();let h=height();let t0=seconds();
+ # --- measure ---
+ let ur=units_read(read("lib/units.nex"));
+ let msgs=list();push(msgs,diagnostic_of("field_unknown"));push(msgs,diagnostic_of("enum_not_exhaustive"));
+ let doc=json_parse(read("roadmap.json"));
+ let groups=json_get(doc,"groups");
+ let rows=len(groups);let gnames=list();let gdone=list();let gtot=list();
+ let gi=0;
+ while gi<rows {
+  let items=json_get(groups[gi],"items");let ok=0;let k=0;
+  while k<len(items) {if json_get(items[k],"status")=="verified" {ok=ok+1;}k=k+1;}
+  push(gnames,json_get(groups[gi],"en"));push(gdone,ok);push(gtot,len(items));
+  gi=gi+1;
+ }
+ let core_bytes=len(read("cmd/nex/core.json"));
+ let comp_lines=count_lines(read("core/compiler.nex"));
+ let vm_lines=count_lines(read("bootstrap/vm/main.nex"));
+ let rr=registry_parse(fixture());let reg=list();match rr {Ok(x) {reg=x;} Err(e) {error(e);}}
+ let mr=manifest_parse(dq("{'name':'app','version':'1.0.0','deps':{'graph':'^1.0.0','plot':'^1.0.0','wave':'^1.0.0'},'files':[]}"));
+ let m: any=0;match mr {Ok(x) {m=x;} Err(e) {error(e);}}
+ let pr=pkg_resolve(reg,m);let picks=list();match pr {Ok(x) {picks=x;} Err(e) {error(e);}}
+ let lock=lock_make(reg,m,picks);
+ let util_sha="";let li=0;
+ let lp=find_at(lock,"\"name\":\"util\"",0);
+ if lp>=0 {let sp=find_at(lock,"\"sha256\":\"",lp);util_sha=slice(lock,sp+10,sp+22);}
+ let files=list();
+ push(files,"core/compiler.nex");push(files,"core/optimizer.nex");push(files,"core/runtime.nex");push(files,"lib/pkg.nex");
+ push(files,"lib/semver.nex");push(files,"lib/ssa.nex");push(files,"lib/units.nex");push(files,"lib/laws.nex");
+ push(files,"lib/option.nex");push(files,"lib/json.nex");push(files,"lib/sha256.nex");push(files,"bootstrap/vm/main.nex");
+ let nlines=0;let fi=0;while fi<len(files) {nlines=nlines+count_lines(read(files[fi]));fi=fi+1;}
+ print(cat3("measured ",text(rows),cat3(" groups, ",text(core_bytes),cat3(" core bytes, ",text(nlines)," lines"))));
+
+ # --- draw every scene once, with the time at which each stroke appears ---
+ let s=pc_new(w,h);let font=font_new();let paper=paper_new(w,h);
+ let rt=array(w*h);let plan=list();
+ let preview=-1;if which>0 {preview=which-1;}
+ let sc=0;let f=0;
+ while sc<6 {
+  let c0=scene_start(sc);let c1=scene_start(sc+1);
+  if preview<0 || (preview>=c0 && preview<c1) {
+   clear_sheet(s,rt);
+   frame_border(s,rt,plan);
+   if sc==0 {scene0(s,font,rt,plan,c0);}
+   if sc==1 {scene1(s,font,rt,plan,c0,ur,msgs);}
+   if sc==2 {scene2(s,font,rt,plan,c0,rows,gnames,gdone,gtot);}
+   if sc==3 {scene3(s,font,rt,plan,c0,core_bytes,comp_lines,vm_lines);}
+   if sc==4 {scene4(s,font,rt,plan,c0,reg,picks,util_sha,len(reg));}
+   if sc==5 {scene5(s,font,rt,plan,c0,nlines,len(files));}
+   print(cat3("scene ",text(sc),cat3(" drawn at ",text(seconds()-t0),"")));
+   f=c0;
+   while f<c1 {
+    if preview<0 || f==preview {
+     let fade=1;let left=c1-f;if left<10 {fade=left/10;}
+     let dots=list();if sc==3 {dots=loop_dots(f,c0);}
+     png(frame_file(f),w,h,paint(f,s,rt,paper,fade,dots));
+     if preview>=0 {print(cat3("frame ",text(f),""));}
+    }
+    f=f+1;
+   }
+  } else {
+   # scenes skipped in preview still contribute to the plan only when rendering the sound
+  }
+  sc=sc+1;
+ }
+ if preview>=0 {return 0;}
+ print(cat3("frames done ",text(seconds()-t0),""));
+ wav("resonance.wav",rate(),soundtrack(plan));
+ print(cat3("sound done ",text(seconds()-t0),""));
+}
