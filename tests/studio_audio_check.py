@@ -96,8 +96,8 @@ def main():
             import numpy as np
             x = np.array(out); up = 16; X = np.fft.rfft(x); Y = np.zeros(len(x) * up // 2 + 1, dtype=complex); Y[:len(X)] = X
             os_peak = float(np.max(np.abs(np.fft.irfft(Y, len(x) * up)))) * up
-        except Exception:
-            os_peak = sp
+        except ImportError:
+            sys.exit("numpy is required for the oversampled peak check")
         print(f"limiter: ceiling {ceil:.4f}  sample peak {sp:.4f}  16x peak {os_peak:.4f}")
         assert sp <= ceil + 1e-4 and os_peak <= ceil * 1.03, "limiter exceeded its ceiling"
         print("studio audio check: ok")
