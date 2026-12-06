@@ -1,0 +1,51 @@
+use "../lib/score_render.nex";
+fn peak_in(a, lo, hi) { let m = 0; let i = lo * 2; while i < hi * 2 && i < len(a) { if abs(a[i]) > m { m = abs(a[i]); } i = i + 1; } return m; }
+fn ch_peak(a, ch) { let m = 0; let i = ch; while i < len(a) { if abs(a[i]) > m { m = abs(a[i]); } i = i + 2; } return m; }
+fn one(voice, dyn, pan, gain, note, dur) {
+  let s = concat("{\"tempo\":{\"bpm\":120},\"meter\":[4,4],\"parts\":[{\"name\":\"p\",\"voice\":\"", voice);
+  s = concat(s, concat("\",\"pan\":", text(pan)));
+  s = concat(s, concat(",\"gain\":", text(gain)));
+  s = concat(s, concat(",\"measures\":[\"", concat(dyn, concat(" ", concat(note, concat(":", concat(dur, " r:h\"]}]}")))))));
+  return sc_load(s);
+}
+fn main() {
+  let n = 0; let rate = 8000;
+  # the buffer holds the whole piece plus the tail, stereo
+  let a = sc_render(one("sine", "mf", 0, 0, "A4", "h"), rate);
+  assert(len(a) % 2 == 0); assert(len(a) / 2 >= (2 + 0.5) * rate); n = n + 2;
+  # a note starts when the score says: silence before, sound after
+  let two = "{\"tempo\":{\"bpm\":120},\"meter\":[4,4],\"parts\":[{\"name\":\"p\",\"voice\":\"sine\",\"measures\":[\"r:h A4:h\"]}]}";
+  let b = sc_render(sc_load(two), rate);
+  assert(peak_in(b, 0, 8000) < 0.0000001); assert(peak_in(b, 8000, 8040) > 0.001); assert(peak_in(b, 8100, 12000) > 0.03); n = n + 3;       # the second half starts at 1.0 s = frame 8000 (a few frames of attack)
+  # dynamics are decibels: ff against pp differs by sc_vel_db(112) - sc_vel_db(33)
+  let pp = ch_peak(sc_render(one("sine", "pp", 0, 0, "A4", "h"), rate), 0); let ff = ch_peak(sc_render(one("sine", "ff", 0, 0, "A4", "h"), rate), 0);
+  let want = sc_vel_db(112) - sc_vel_db(33); let got = 20 * log(ff / pp) / log(10);
+  assert(abs(got - want) < 0.01); assert(abs(want - 27.65) < 0.01); n = n + 2;
+  # part gain is added to it
+  let g6 = ch_peak(sc_render(one("sine", "mf", 0, 0 - 6, "A4", "h"), rate), 0); let g0 = ch_peak(sc_render(one("sine", "mf", 0, 0, "A4", "h"), rate), 0);
+  assert(abs(20 * log(g0 / g6) / log(10) - 6) < 0.01); n = n + 1;
+  # pan: hard left silences the right, centre is equal power, hard right the opposite
+  let L = sc_render(one("sine", "mf", 0 - 1, 0, "A4", "h"), rate); assert(ch_peak(L, 1) < 0.000001); assert(ch_peak(L, 0) > 0.04);
+  let R = sc_render(one("sine", "mf", 1, 0, "A4", "h"), rate); assert(ch_peak(R, 0) < 0.000001); assert(ch_peak(R, 1) > 0.04);
+  let C = sc_render(one("sine", "mf", 0, 0, "A4", "h"), rate); assert(abs(ch_peak(C, 0) - ch_peak(C, 1)) < 0.000001);
+  assert(abs(ch_peak(C, 0) - ch_peak(L, 0) * 0.7071067811865476) < 0.0001); n = n + 6;               # centre is 3 dB below a hard pan
+  # a note sounds for its length (90 percent of a half note at 120 bpm = 0.9 s) and then its release ends it
+  assert(peak_in(a, 5000, 7000) > 0.03); assert(peak_in(a, 7700, 8300) < 0.001); n = n + 2;
+  # every voice renders, and each voice is a different sound
+  let vs = list(); push(vs, "sine"); push(vs, "pluck"); push(vs, "pad"); push(vs, "bell"); push(vs, "bass"); push(vs, "piano");
+  let k = 0; let ok = 1;
+  while k < 6 { let r = sc_render(one(vs[k], "mf", 0, 0, "C4", "h"), rate); if peak_in(r, 0, 8000) < 0.01 { ok = 0; } k = k + 1; }
+  assert(ok == 1); n = n + 1;
+  let outs = list(); k = 0; while k < 6 { push(outs, sc_render(one(vs[k], "mf", 0, 0, "C4", "h"), rate)); k = k + 1; }
+  let x = 0; let distinct = 1;
+  while x < 6 { let y = x + 1; while y < 6 { let d = 0; let q = 0; while q < 8000 { let df = abs(outs[x][q * 2] - outs[y][q * 2]); if df > d { d = df; } q = q + 1; } if d < 0.001 { distinct = 0; } y = y + 1; } x = x + 1; }
+  assert(distinct == 1); n = n + 1;
+  # tuning: a4 moves the pitch (more zero crossings at 466 Hz than at 440)
+  let tuned = "{\"a4\":466.16,\"tempo\":{\"bpm\":120},\"meter\":[4,4],\"parts\":[{\"name\":\"p\",\"voice\":\"sine\",\"measures\":[\"A4:w\"]}]}";
+  let std = "{\"tempo\":{\"bpm\":120},\"meter\":[4,4],\"parts\":[{\"name\":\"p\",\"voice\":\"sine\",\"measures\":[\"A4:w\"]}]}";
+  let t1 = sc_render(sc_load(tuned), rate); let t0 = sc_render(sc_load(std), rate);
+  let c1 = 0; let c0 = 0; let i = 2; while i < 16000 { if t1[i - 2] < 0 && t1[i] >= 0 { c1 = c1 + 1; } if t0[i - 2] < 0 && t0[i] >= 0 { c0 = c0 + 1; } i = i + 2; }
+  assert(c1 > c0 + 1); n = n + 1;
+  print(concat("score render: ", concat(text(n), " checks pass")));
+  return 0;
+}

@@ -1,0 +1,43 @@
+# SCORE RENDER: a score becomes sound.
+#
+# Each part names an instrument ("voice") and may set "gain" (dB) and "pan" (-1 left .. 1 right):
+#   {"name":"melody","voice":"piano","gain":0,"pan":-0.2,"measures":[...]}
+# Voices: sine, pluck (Karplus-Strong string), pad, bell, bass, piano (stiff string).
+# A dynamic marking becomes loudness through sc_vel_db: 0.35 dB per velocity step,
+# so mf to f is 5.6 dB and pp to ff is 27.7 dB. "a4" in the score sets the tuning (default 440).
+use "score.nex";
+
+fn sr_voice_kind(name) {
+  if name == "sine" { return 0; } if name == "pluck" { return 1; } if name == "pad" { return 2; }
+  if name == "bell" { return 3; } if name == "bass" { return 4; } if name == "piano" { return 5; }
+  error(concat("score: unknown voice ", name));
+  return 0;
+}
+fn sr_tail(kind) {
+  if kind == 3 { return 2.5; } if kind == 2 { return 0.35; } if kind == 1 { return 0.25; }
+  return 0.4;
+}
+fn sr_db(x) { return exp(x * log(10) / 20); }
+# Constant-power pan: pan -1 is all left, 0 is centre, 1 all right.
+fn sr_pan_left(p) { return cos((p + 1) * 0.7853981633974483); }
+fn sr_pan_right(p) { return sin((p + 1) * 0.7853981633974483); }
+
+# Render to stereo-interleaved samples at `rate`.
+fn sc_render(sc, rate) {
+  let parts = json_get(sc, "parts"); let ev = sc_events(sc); let a4 = sc_get(sc, "a4", 440);
+  let tail = 0.5; let pi = 0;
+  while pi < len(parts) { let t = sr_tail(sr_voice_kind(sc_get(parts[pi], "voice", "sine"))); if t > tail { tail = t; } pi = pi + 1; }
+  let frames = floor((sc_duration(sc) + tail) * rate) + 2;
+  let mix = array(frames * 2); let i = 0;
+  while i < len(ev) {
+    let e = ev[i]; let part = parts[e[4]];
+    let kind = sr_voice_kind(sc_get(part, "voice", "sine"));
+    let gain = sr_db(sc_vel_db(e[3]) + sc_get(part, "gain", 0)) * 0.35;
+    let pan = sc_get(part, "pan", 0);
+    let dur = max(e[1], 0.02);
+    let v = audio_voice(kind, mu_freq(e[2], a4), dur, 1, rate);
+    mix = audio_mix(mix, v, floor(e[0] * rate + 0.5), gain * sr_pan_left(pan), gain * sr_pan_right(pan));
+    i = i + 1;
+  }
+  return mix;
+}
