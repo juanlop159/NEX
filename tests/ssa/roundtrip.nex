@@ -1,5 +1,5 @@
 # bc_dump(bc_load(x)) is x, byte for byte, for the compiler's own bytecode.
-use "../lib/bytecode.nex";
+use "../../lib/bytecode.nex";
 
 fn main() {
  let source = read("core.json");

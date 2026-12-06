@@ -2,7 +2,7 @@
 
   1. Round trip: lib/bytecode.nex rewrites the compiler's bytecode byte for byte.
   2. Build and verify: SSA of every function of the compiler, with dominance of
-     every use, checked by tests/ssa_build.nex.
+     every use, checked by tests/ssa/build.nex.
   3. Corpus: every program of tests/ and examples/ is compiled, optimized
      through SSA, and both versions are executed. Exit status, stdout, stderr
      and written files must be identical (traps included). Reports the change
@@ -41,7 +41,7 @@ def optimize(work, program_json):
     """Return the optimized bytecode of a program, computed by the NEX tool."""
     d = pathlib.Path(tempfile.mkdtemp(dir=work))
     shutil.copy(program_json, d / "in.json")
-    r = run([NEX, "run", ROOT / "tests" / "ssa_optimize.nex"], d)
+    r = run([NEX, "run", ROOT / "tests" / "ssa" / "optimize.nex"], d)
     assert r.returncode == 0, r.stderr.decode()
     return d / "out.json", r.stdout.decode().strip()
 
@@ -60,7 +60,7 @@ def static_counts(path):
 def check_round_trip(work):
     d = pathlib.Path(tempfile.mkdtemp(dir=work))
     shutil.copy(nv.CORE, d / "core.json")
-    r = run([NEX, "run", ROOT / "tests" / "bytecode_roundtrip.nex"], d)
+    r = run([NEX, "run", ROOT / "tests" / "ssa" / "roundtrip.nex"], d)
     assert r.returncode == 0, r.stderr.decode()
     print("PASS", r.stdout.decode().strip())
 
@@ -68,7 +68,7 @@ def check_round_trip(work):
 def check_build(work):
     d = pathlib.Path(tempfile.mkdtemp(dir=work))
     shutil.copy(nv.CORE, d / "core.json")
-    r = run([NEX, "run", ROOT / "tests" / "ssa_build.nex"], d)
+    r = run([NEX, "run", ROOT / "tests" / "ssa" / "build.nex"], d)
     assert r.returncode == 0, r.stderr.decode()
     print("PASS", r.stdout.decode().strip())
 

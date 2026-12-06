@@ -1,5 +1,5 @@
 # Optimize every function of in.json through SSA and write out.json.
-use "../lib/ssa.nex";
+use "../../lib/ssa.nex";
 
 fn main() {
  let fs = bc_load(read("in.json"));

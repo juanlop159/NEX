@@ -10,7 +10,7 @@ ssa_lower(ir)     SSA -> bytecode, with slot reuse and stack scheduling
 ssa_function(f)   all of the above; keeps the original if the result is not shorter
 ```
 
-Run it on a program: `nex build prog.nex -o in.json`, then `nex run tests/ssa_optimize.nex` in that directory writes `out.json`, executable with `nex exec out.json`.
+Run it on a program: `nex build prog.nex -o in.json`, then `nex run tests/ssa/optimize.nex` in that directory writes `out.json`, executable with `nex exec out.json`.
 
 ## Design
 

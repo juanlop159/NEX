@@ -1,5 +1,5 @@
 # Build and verify SSA for every function of the compiler's own bytecode.
-use "../lib/ssa.nex";
+use "../../lib/ssa.nex";
 
 fn main() {
  let fs = bc_load(read("core.json"));
