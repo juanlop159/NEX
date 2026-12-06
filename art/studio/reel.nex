@@ -2,6 +2,7 @@ use "../../lib/studio_text.nex";
 # NEX STUDIO teaser: 10 s, 540 x 960, 24 fps, drawn and scored by NEX only.
 #   nex run art/studio/reel.nex 0   -> frames frame_000.png ... and resonance.wav (the name nex movie reads)
 #   nex run art/studio/reel.nex N   -> only frame N-1 as a still
+#   nex run art/studio/reel.nex -1  -> only the sound (48 kHz: nex movie wants rate % fps == 0)
 #   nex movie . 24 240 studio.avi   -> joins frames and sound
 fn W() { return 540; }
 fn H() { return 960; }
@@ -90,9 +91,15 @@ fn main() {
   if which == 0 {
     let i = 0;
     while i < TOTAL() { png(frame_file(i), w, h, frame(i, field, font)); i = i + 1; }
-    let au = soundtrack(44100);
-    wav("resonance.wav", 44100, au);
-    print(concat("loudness LUFS: ", text(audio_lufs(au, 44100))));
+    let au = soundtrack(48000);
+    wav("resonance.wav", 48000, au);
+    print(concat("loudness LUFS: ", text(audio_lufs(au, 48000))));
+    return 0;
+  }
+  if which == 0 - 1 {
+    let au = soundtrack(48000);
+    wav("resonance.wav", 48000, au);
+    print(concat("loudness LUFS: ", text(audio_lufs(au, 48000))));
     return 0;
   }
   png(frame_file(which - 1), w, h, frame(which - 1, field, font));
