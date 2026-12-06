@@ -80,7 +80,7 @@ try{
  check(document.querySelector('.matrix-scroll').classList.contains('expanded'),'expanded plate');
  document.getElementById('matrix-scale').click();
  document.querySelector('[data-filter="blocked"]').click();
- check([...document.querySelectorAll('details[data-status]')].filter(e=>!e.hidden).length===2,'filter');
+ check([...document.querySelectorAll('details[data-status]')].filter(e=>!e.hidden).length===__BLOCKED__,'filter');
  document.querySelector('[data-filter="all"]').click();
  const q=document.getElementById('query');q.value='NEX Lab';q.dispatchEvent(new Event('input'));
  check([...document.querySelectorAll('details[data-status]')].filter(e=>!e.hidden).some(e=>e.id==='lab'),'search');
@@ -98,7 +98,7 @@ def check_browser():
     with tempfile.TemporaryDirectory(dir=docs) as tmp:
         probe = pathlib.Path(tmp) / "probe.html"
         # The probe lives under docs/ so the relative atlas.css and atlas.js resolve.
-        probe.write_text(html.replace('href="atlas.css"', 'href="../atlas.css"').replace('src="atlas.js"', 'src="../atlas.js"').replace("</body>", BROWSER_SCRIPT + "</body>"))
+        probe.write_text(html.replace('href="atlas.css"', 'href="../atlas.css"').replace('src="atlas.js"', 'src="../atlas.js"').replace("</body>", BROWSER_SCRIPT.replace("__BLOCKED__", str(sum(i["status"] == "blocked" for g in json.loads((ROOT / "roadmap.json").read_text())["groups"] for i in g["items"]))) + "</body>"))
         r = subprocess.run([chrome, *flags, "--dump-dom", probe.as_uri()], capture_output=True, text=True, timeout=120)
         assert r.returncode == 0, r.stderr
         assert 'data-browser-test="pass"' in r.stdout, (re.search(r'data-browser-error="[^"]*"', r.stdout) or ["browser checks did not pass"])[0]

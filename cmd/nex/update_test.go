@@ -41,7 +41,7 @@ func fixture(t *testing.T, b []byte) (releaseManifest, updateConfig, fetchFunc) 
 		t.Fatal(e)
 	}
 	h := sha256.Sum256(b)
-	m := releaseManifest{Version: "0.0.13", Assets: map[string]releaseAsset{platformAsset(): {SHA256: hex.EncodeToString(h[:]), Size: int64(len(b))}}}
+	m := releaseManifest{Version: "0.0.99", Assets: map[string]releaseAsset{platformAsset(): {SHA256: hex.EncodeToString(h[:]), Size: int64(len(b))}}}
 	j, _ := json.Marshal(m)
 	sig := []byte(hex.EncodeToString(ed25519.Sign(priv, j)))
 	c := updateConfig{Base: "https://example.invalid", Key: hex.EncodeToString(pub), Auto: true}
@@ -103,7 +103,7 @@ func TestInstallAndRollback(t *testing.T) {
 	}
 	userFile := filepath.Join(home, "my-program.nex")
 	os.WriteFile(userFile, []byte("user code"), 0600)
-	files := map[string]string{"nex": "#!/bin/sh\nif [ \"$1\" = version ]; then echo 'NEX 0.0.13 bytecode NEXBC1'; else echo 'PASS checked i64'; fi\n", "core/main.nex": "core", "lib/graphics.nex": "lib", "tests/i64.nex": "test"}
+	files := map[string]string{"nex": "#!/bin/sh\nif [ \"$1\" = version ]; then echo 'NEX 0.0.99 bytecode NEXBC1'; else echo 'PASS checked i64'; fi\n", "core/main.nex": "core", "lib/graphics.nex": "lib", "tests/i64.nex": "test"}
 	b := fixtureZip(t, files)
 	m, c, f := fixture(t, b)
 	if e := saveConfig(home, c); e != nil {
@@ -121,7 +121,7 @@ func TestInstallAndRollback(t *testing.T) {
 	if got, _ := os.ReadFile(bin); string(got) != files["nex"] {
 		t.Fatal("install mismatch")
 	}
-	if got, _ := os.ReadFile(filepath.Join(home, ".local/share/nex/0.0.13/lib/graphics.nex")); string(got) != "lib" {
+	if got, _ := os.ReadFile(filepath.Join(home, ".local/share/nex/0.0.99/lib/graphics.nex")); string(got) != "lib" {
 		t.Fatal("libraries missing")
 	}
 	// The original process must refuse to update again once its installed
