@@ -74,6 +74,8 @@ jobs:
         run: python3 tests/studio_audio_check.py
       - name: Studio timeline refuses bad edits and renders deterministically
         run: python3 tests/timeline_check.py
+      - name: Studio audio analysis against numpy and the demo soundtrack's known hits
+        run: python3 tests/studio_analysis_check.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
       - name: PLATE 004 is drawn from the real toolchain, identically by nexvm and the Go host

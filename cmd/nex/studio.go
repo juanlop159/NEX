@@ -43,6 +43,9 @@ var studioArities = map[string]int{
 	"audio_compress":   8,
 	"audio_limit":      4,
 	"audio_lufs":       2,
+	"audio_bands":      4,
+	"audio_envelope":   3,
+	"audio_onsets":     4,
 }
 
 func studioImage(a Val, w, h int) []float64 {
