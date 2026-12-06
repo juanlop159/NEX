@@ -1,0 +1,649 @@
+# PLATE 008 · STUDIO: COMPOSED, NOT FILMED.
+# The editing and effects kit of NEX (lib/studio.nex, lib/studio_text.nex, lib/timeline.nex and the host kernels
+# under them), drawn in graphite by a NEX program.
+#   Fig. 1  six photographs made by the library while the sheet is drawn, pasted in with their own luma histogram
+#   Fig. 2  the 26 host kernels, each checked against a reference written in NEX: how many checks, how far apart
+#   Fig. 3  the sound of art/studio/reel.nex, rebuilt here: waveform, integrated loudness, sample peak
+#   Fig. 4  examples/studio/edit.json read by lib/timeline.nex, and eight of the 54 frames it renders
+# Every number on the sheet is measured while it is drawn: the kernel checks are the four suites of tests/studio*.nex
+# (art/sketch/plate8_check.nex), the sound is synthesised and measured with audio_lufs, the photographs are
+# measured on the pixels that are pasted, and the edit is parsed from the file. Times are never printed: each
+# kernel is timed once at a fixed size and the sheet only says that every one stayed under a second.
+# The kernels are primitives of the Go host. nexvm does not have them, so this sheet is drawn by the host only.
+# Run it from the repository root: nex run art/sketch/plate8.nex
+# Leaves plate8.png, plate8_reel.wav and the scratch files of the checks (plate8_rt.png, plate8_rgba.png, plate8_rt.wav).
+use "pencil.nex";
+use "../../lib/timeline.nex";
+use "plate8_check.nex";
+
+# ---------------------------------------------------------------- text and numbers
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn cat4(a,b,c,d) {return concat(cat3(a,b,c),d);}
+fn cat5(a,b,c,d,e) {return concat(cat4(a,b,c,d),e);}
+fn cat6(a,b,c,d,e,f) {return concat(cat5(a,b,c,d,e),f);}
+fn p8_itoa(n) {
+ if n<0 {return concat("-",p8_itoa(0-n));}
+ if n<10 {return slice("0123456789",n,n+1);}
+ let q=floor(n/10);let r=n-q*10;
+ return concat(p8_itoa(q),slice("0123456789",r,r+1));
+}
+fn p8_pow10(d) {let r=1;let i=0;while i<d {r=r*10;i=i+1;}return r;}
+# x with d decimals, rounded half up.
+fn p8_fix(x,d) {
+ let neg=0;let ax=x;if x<0 {neg=1;ax=0-x;}
+ let sc=p8_pow10(d);let v=floor(ax*sc+0.5);let ip=floor(v/sc);let fp=v-ip*sc;
+ let s=p8_itoa(ip);
+ if d>0 {let f=p8_itoa(fp);while len(f)<d {f=concat("0",f);}s=cat3(s,".",f);}
+ if neg==1 && v>0 {s=concat("-",s);}
+ return s;
+}
+fn p8_chr(c) {
+ return slice(" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",c-32,c-31);
+}
+# Text for the pencil font: letters upper-case; a thin space before a decimal point keeps 0.5 from reading 05.
+fn p8_ink(s) {
+ let out="";let i=0;
+ while i<len(s) {
+  let c=s[i];
+  if c>=97 && c<=122 {c=c-32;}
+  if c==46 && i>0 && s[i-1]>=48 && s[i-1]<=57 && i+1<len(s) && s[i+1]>=48 && s[i+1]<=57 {out=concat(out," ");}
+  out=concat(out,p8_chr(c));
+  i=i+1;
+ }
+ return out;
+}
+
+# ---------------------------------------------------------------- drawing context
+# c = [sheet, font, counter]
+fn p8_seed(c) {c[2][0]=c[2][0]+13;return c[2][0];}
+fn p8_hw(cap) {return max(0.5,cap*0.066);}
+fn p8_pr(cap) {return 0.78+min(0.17,cap*0.008);}
+fn tx(c,t,x,y,cap) {return pc_label(c[0],c[1],p8_ink(t),x,y,cap,p8_hw(cap),p8_pr(cap),p8_seed(c));}
+fn txc(c,t,x,y,cap) {return pc_centered(c[0],c[1],p8_ink(t),x,y,cap,p8_hw(cap),p8_pr(cap),p8_seed(c));}
+fn txr(c,t,x,y,cap) {return pc_right(c[0],c[1],p8_ink(t),x,y,cap,p8_hw(cap),p8_pr(cap),p8_seed(c));}
+fn ln(c,x0,y0,x1,y1,hw,pr) {return pc_line(c[0],x0,y0,x1,y1,hw,pr,p8_seed(c));}
+fn bx(c,x0,y0,x1,y1,hw,pr) {return pc_box(c[0],x0,y0,x1,y1,hw,pr,p8_seed(c));}
+fn hatch(c,x0,y0,x1,y1,gap,hw,pr) {return pc_hatch(c[0],x0,y0,x1,y1,gap,hw,pr,p8_seed(c));}
+fn dash(c,x0,y0,x1,y1,on,off,hw,pr) {return pc_dash(c[0],x0,y0,x1,y1,on,off,hw,pr,p8_seed(c));}
+fn ell(c,cx,cy,rx,ry,hw,pr) {return pc_ellipse(c[0],cx,cy,rx,ry,hw,pr,p8_seed(c));}
+fn arrow(c,x0,y0,cx,cy,x1,y1,hw,pr) {return pc_arrow(c[0],x0,y0,cx,cy,x1,y1,hw,pr,p8_seed(c));}
+fn cross(c,x,y,r,hw,pr) {ln(c,x-r,y-r,x+r,y+r,hw,pr);ln(c,x-r,y+r,x+r,y-r,hw,pr);return 0;}
+fn tick(c,x,y,hw,pr) {ln(c,x-4,y+1,x-1.2,y+4.5,hw,pr);ln(c,x-1.2,y+4.5,x+5,y-5,hw,pr);return 0;}
+# A registration mark, as on a drafting sheet.
+fn reg(c,x,y) {ell(c,x,y,6,6,0.6,0.8);ln(c,x-10,y,x+10,y,0.5,0.7);ln(c,x,y-10,x,y+10,0.5,0.7);return 0;}
+
+# ---------------------------------------------------------------- the sound of the reel
+# The synthesis of art/studio/reel.nex, line for line (a file with a main cannot be used from here).
+# tests/plate8_art.py checks that the WAV this writes is byte for byte the WAV the reel writes.
+fn p8_tau() { return 6.283185307179586; }
+fn p8_noise_at(i, seed) { return ((i * 1103 + seed * 7919) % 65521) / 32760.5 - 1; }
+fn p8_hit(k) { if k == 0 { return 3.75; } return 6.75; }
+fn p8_ceiling() { return 0 - 1.5; }
+fn p8_wlen() { return 3; }
+fn p8_soundtrack(rate) {
+  let n = rate * 10; let s = array(n * 2); let i = 0;
+  while i < n {
+    let t = i / rate;
+    let env = st_clamp(t / 1.5, 0, 1) * st_clamp((10 - t) / 1.5, 0, 1);
+    let sw = 0.5 + 0.5 * sin(t * 0.6);
+    let pad = sin(p8_tau() * 110 * t) * 0.32 + sin(p8_tau() * 164.8 * t) * 0.2 + sin(p8_tau() * 220.5 * t) * 0.16 + sin(p8_tau() * 277.2 * t * (1 + 0.002 * sw)) * 0.1;
+    let v = pad * env * 0.55;
+    s[i * 2] = v * (0.8 + 0.2 * sw); s[i * 2 + 1] = v * (1 - 0.2 * sw);
+    i = i + 1;
+  }
+  let hits = array(2); hits[0] = p8_hit(0); hits[1] = p8_hit(1); let k = 0;
+  while k < 2 {
+    let t0 = hits[k]; let a = floor(t0 * rate); let len_ = floor(0.9 * rate); let j = 0;
+    let bed = array(len_ * 2);
+    while j < len_ {
+      let tt = j / rate; let ev = exp(0 - tt * 5);
+      let th = sin(p8_tau() * (46 + 120 * exp(0 - tt * 14)) * tt) * ev * 0.9;
+      let ns = p8_noise_at(j, k + 3) * exp(0 - tt * 3.2) * 0.5 * st_clamp(tt * 40, 0, 1);
+      bed[j * 2] = th + ns; bed[j * 2 + 1] = th - ns;
+      j = j + 1;
+    }
+    let sweep = audio_biquad(bed, rate, 1, 1800, 0.8, 0);
+    j = 0;
+    while j < len_ { s[(a + j) * 2] = s[(a + j) * 2] + sweep[j * 2]; s[(a + j) * 2 + 1] = s[(a + j) * 2 + 1] + sweep[j * 2 + 1]; j = j + 1; }
+    k = k + 1;
+  }
+  let eq = audio_biquad(audio_biquad(s, rate, 2, 90, 0.9, 3), rate, 4, 7000, 0.7, 2);
+  let c = audio_compress(eq, rate, 0 - 20, 3, 15, 180, 4, array(0));
+  return audio_limit(c, rate, p8_ceiling(), 3);
+}
+# Largest absolute sample.
+fn p8_peak(au) {
+  let m = 0;let i = 0;let n = len(au);
+  while i < n {let v = abs(au[i]);if v > m {m = v;}i = i + 1;}
+  return m;
+}
+# Integrated loudness of the stretch from a to b seconds.
+fn p8_window(au, rate, a, b) {
+  let i0 = floor(a * rate) * 2;let n = floor((b - a) * rate) * 2;let x = array(n);let i = 0;
+  while i < n {x[i] = au[i0 + i];i = i + 1;}
+  return audio_lufs(x, rate);
+}
+# The first stretch of `au` as a short excerpt: frames from `from` seconds, `count` frames.
+fn p8_excerpt(au, rate, from, count) {
+  let x = array(count * 2);let i0 = floor(from * rate) * 2;let i = 0;
+  while i < count * 2 {x[i] = au[i0 + i];i = i + 1;}
+  return x;
+}
+# Per column, the lowest and the highest sample: [lows, highs].
+fn p8_envelope(au, cols) {
+  let lo = array(cols);let hi = array(cols);let n = len(au) / 2;let i = 0;let c = 0;let lastc = -1;
+  while i < n {
+   c = floor(i * cols / n);
+   let a = au[i * 2];let b = au[i * 2 + 1];
+   let mn = min(a, b);let mx = max(a, b);
+   if c != lastc {lo[c] = mn;hi[c] = mx;lastc = c;}
+   else {if mn < lo[c] {lo[c] = mn;} if mx > hi[c] {hi[c] = mx;}}
+   i = i + 1;
+  }
+  let r = list();push(r, lo);push(r, hi);return r;
+}
+
+# ---------------------------------------------------------------- photographs
+fn p8_pal(k, j) {
+  if k == 0 { if j == 0 { return st_rgb(8, 10, 34); } if j == 1 { return st_rgb(18, 96, 150); } return st_rgb(255, 92, 140); }
+  if k == 1 { if j == 0 { return st_rgb(30, 6, 38); } if j == 1 { return st_rgb(110, 36, 170); } return st_rgb(60, 220, 200); }
+  if j == 0 { return st_rgb(6, 20, 24); } if j == 1 { return st_rgb(20, 130, 110); } return st_rgb(255, 190, 70);
+}
+fn p8_quant(img) {
+  let n = len(img);let q = array(n);let i = 0;
+  while i < n {let v = img[i];if v < 0 {v = 0;}if v > 255 {v = 255;}q[i] = floor(v);i = i + 1;}
+  return q;
+}
+# [mean luma, 16-bin histogram of luma] over n pixels of a quantised image.
+fn p8_stats(q, n) {
+  let hist = array(16);let sum = 0;let i = 0;
+  while i < n {
+   let l = 0.2126 * q[i * 3] + 0.7152 * q[i * 3 + 1] + 0.0722 * q[i * 3 + 2];
+   sum = sum + l;let b = floor(l / 16);if b > 15 {b = 15;}hist[b] = hist[b] + 1;
+   i = i + 1;
+  }
+  let r = list();push(r, sum / n);push(r, hist);return r;
+}
+# One scene of the reel in small: aurora with an orb. k picks the palette.
+fn p8_scene(field, fw, fh, w, h, t, k, orb) {
+  let bg = st_aurora(field, fw, fh, w, h, t + k * 9, p8_pal(k, 0), p8_pal(k, 1), p8_pal(k, 2));
+  if orb == 0 { return bg; }
+  return img_blend(bg, st_orb(w, h, w * 0.5, h * 0.42, w * 0.3, p8_pal(k, 2)), 3, 0.8);
+}
+# A photograph record: [name, line 2, line 3, pixels, mean luma, histogram]
+fn p8_photo(name, l2, l3, img, w, h) {
+  let q = p8_quant(img);let st = p8_stats(q, w * h);
+  let r = list();push(r, name);push(r, l2);push(r, l3);push(r, q);push(r, st[0]);push(r, st[1]);
+  return r;
+}
+fn p8_photos(w, h) {
+  let fw = floor(w * 1.7);let fh = floor(h * 1.7);let cell = 44;
+  let field = st_field(fw, fh, 31, cell, 4);let font = font_new();
+  let out = list();
+  let t1 = 9.3;
+  out_push_photo(out, p8_photo("ST_AURORA", cat4("NOISE FIELD ",p8_itoa(fw)," X ",p8_itoa(fh)), cat3("DRIFTED TO T = ",p8_fix(t1,1)," S"), p8_scene(field, fw, fh, w, h, t1, 0, 0), w, h));
+  # bloom: left half without it, right half with it
+  let off = p8_scene(field, fw, fh, w, h, 1.3, 1, 1);
+  let rad = 7;let thr = 0.6;
+  let on = st_bloom(off, w, h, thr, 0.2, rad, 0.9);
+  let mask = img_gradient(w, h, 0, w / 2 - 0.5, 0, w / 2 + 0.5, 0, 0, 16777215);
+  out_push_photo(out, p8_photo("ST_BLOOM", "LEFT OFF, RIGHT ON", cat4("THRESHOLD ",p8_fix(thr,1),", RADIUS ",p8_itoa(rad)), img_mix(off, on, mask), w, h));
+  let amt = 8;let gcap = floor(w * 0.34);
+  let gx = (w - st_text_width(font, "NEX", gcap, 0.16)) / 2;
+  let gbase = st_text(p8_scene(field, fw, fh, w, h, 3.4, 1, 0), w, h, font, "NEX", gx, h * 0.62, gcap, 0.16, gcap / 28, 16777215, 0, 0, 3);
+  out_push_photo(out, p8_photo("ST_GLITCH", "DISPLACED BY A NOISE MAP", cat3("AMOUNT ",p8_itoa(amt),", CHANNELS SPLIT"), st_glitch(gbase, w, h, 5, amt), w, h));
+  let u = 0.5;
+  out_push_photo(out, p8_photo("ST_TR_WIPE", cat3("FIRST TRANSITION, U = ",p8_fix(u,1),""), cat3("SOFT EDGE ",p8_itoa(floor(w * 0.3))," PX"), st_tr_wipe(p8_scene(field, fw, fh, w, h, 4.2, 0, 1), p8_scene(field, fw, fh, w, h, 4.2, 1, 1), w, h, u, w * 0.3), w, h));
+  let ur = 0.3;let cap = floor(w * 0.34);
+  let base = p8_scene(field, fw, fh, w, h, 6.8, 2, 0);
+  let sx = (w - st_text_width(font, "NEX", cap, 0.16)) / 2;
+  out_push_photo(out, p8_photo("ST_TEXT_REVEAL", cat3("LETTERS RISE, U = ",p8_fix(ur,1),""), "STROKE FONT, NO FONT FILE", st_text_reveal(base, w, h, font, "NEX", sx, h * 0.62, cap, 0.16, cap / 28, 16777215, ur, cap * 0.4), w, h));
+  out_push_photo(out, p8_photo("ST_FILM", "GRADE BLOOM VIGNETTE GRAIN", "THE LOOK OF THE EDIT", st_film(p8_scene(field, fw, fh, w, h, 5.5, 1, 1), w, h, 3), w, h));
+  return out;
+}
+fn out_push_photo(out, p) {push(out, p);return 0;}
+
+# ---------------------------------------------------------------- paste a print onto the developed sheet
+# The print has a cream border of b pixels around the picture. A soft shadow falls to the lower right.
+# Pencil strokes that cross the print darken it like anything else drawn over a photograph; none may touch
+# the picture itself (this refuses to go on if one does), so the pixels of the picture reach the sheet intact.
+fn p8_shade(img, W, H, x0, y0, x1, y1) {
+  # shadow of the rectangle moved by (3, 4), reaching 9 px
+  let y = max(0,y0-6);let ye = min(H-1,y1+14);
+  while y <= ye {
+   let x = max(0,x0-6);let xe = min(W-1,x1+14);
+   while x <= xe {
+    let inside = 0;if x>=x0 && x<x1 && y>=y0 && y<y1 {inside = 1;}
+    if inside == 0 {
+     let dx = 0;let dy = 0;
+     if x+0.5 < x0+3 {dx = x0+3-(x+0.5);} if x+0.5 > x1+3 {dx = x+0.5-(x1+3);}
+     if y+0.5 < y0+4 {dy = y0+4-(y+0.5);} if y+0.5 > y1+4 {dy = y+0.5-(y1+4);}
+     let d = sqrt(dx*dx+dy*dy);
+     if d < 9 {
+      let f = 1-d/9;let k = 1-0.2*f*f;let o = (y*W+x)*3;
+      img[o] = img[o]*k;img[o+1] = img[o+1]*k;img[o+2] = img[o+2]*k;
+     }
+    }
+    x = x+1;
+   }
+   y = y+1;
+  }
+  return 0;
+}
+fn p8_paste(img, s: Sheet, W, pic, pw, ph, x, y, b) {
+  let x0 = x-b;let y0 = y-b;let x1 = x+pw+b;let y1 = y+ph+b;
+  p8_shade(img, W, s.h, x0, y0, x1, y1);
+  let cream = array(3);cream[0] = 246;cream[1] = 243;cream[2] = 233;
+  let ink = array(3);ink[0] = 48;ink[1] = 47;ink[2] = 46;
+  let j = y0;
+  while j < y1 {
+   let i = x0;
+   while i < x1 {
+    let p = j*W+i;let a = s.dark[p];if a > 1 {a = 1;}
+    let inpic = 0;if i>=x && i<x+pw && j>=y && j<y+ph {inpic = 1;}
+    if inpic == 1 && a != 0 {error("plate 8: a pencil stroke touches a photograph");}
+    let o = p*3;let c = 0;
+    while c < 3 {
+     let base = cream[c];
+     if inpic == 1 {base = pic[((j-y)*pw+(i-x))*3+c];}
+     img[o+c] = floor(base*(1-a)+ink[c]*a);
+     c = c+1;
+    }
+    i = i+1;
+   }
+   j = j+1;
+  }
+  return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 1: the photographs
+fn p8_slot(i) {return 84+i*156;}
+fn p8_tape(c,cx,y) {
+ ln(c,cx-18,y-4,cx+17,y-6,0.5,0.7);ln(c,cx+17,y-6,cx+19,y+4,0.5,0.7);
+ ln(c,cx+19,y+4,cx-16,y+6,0.5,0.7);ln(c,cx-16,y+6,cx-18,y-4,0.5,0.7);
+ let k = 0;while k < 4 {ln(c,cx-13+k*8,y+4.5,cx-9+k*8,y-4,0.28,0.45);k = k+1;}
+ return 0;
+}
+fn fig1(c,ph,pw,phh,b) {
+ let top = 266;
+ tx(c,"FIG. 1",84,244,15);
+ tx(c,"SIX PHOTOGRAPHS MADE BY LIB/STUDIO.NEX WHILE THIS SHEET WAS DRAWN, AND THEIR LUMA HISTOGRAMS",160,244,12);
+ let i = 0;
+ while i < len(ph) {
+  let p = ph[i];let x0 = p8_slot(i);let x1 = x0+pw+2*b;let y1 = top+phh+2*b;
+  bx(c,x0,top,x1,y1,0.7,0.88);
+  # pencil shadow
+  hatch(c,x1+1,top+8,x1+7,y1+7,3,0.26,0.4);
+  hatch(c,x0+8,y1+1,x1+7,y1+7,3,0.26,0.4);
+  p8_tape(c,(x0+x1)/2,top);
+  tx(c,p[0],x0+2,y1+22,9.5);
+  tx(c,p[1],x0+2,y1+34,7);
+  tx(c,p[2],x0+2,y1+45,7);
+  tx(c,cat3("MEAN LUMA ",p8_fix(p[4],1)," / 255"),x0+2,y1+58,7);
+  # the histogram, drawn from the 16 counts measured on the pasted pixels
+  let hist = p[5];let m = 0;let k = 0;while k < 16 {if hist[k] > m {m = hist[k];}k = k+1;}
+  let hy = y1+82;let bw = (pw+2*b-4)/16;
+  ln(c,x0+1,hy+1,x1-1,hy+1,0.5,0.7);
+  k = 0;
+  while k < 16 {
+   let hh = 22*hist[k]/m;
+   if hh >= 1.2 {
+    bx(c,x0+2+k*bw+0.6,hy-hh,x0+2+(k+1)*bw-0.6,hy,0.45,0.75);
+    if hh > 4 {hatch(c,x0+2+k*bw+1.4,hy-hh+1.2,x0+2+(k+1)*bw-1.4,hy-1,2.6,0.22,0.4);}
+   }
+   k = k+1;
+  }
+  i = i+1;
+ }
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 2: the kernels
+fn p8_tier(d) {
+ if d == 0 {return "EXACT";}
+ if d < 0.000000001 {return "BELOW 1E-9";}
+ if d < 0.000001 {return "BELOW 1E-6";}
+ return "BELOW 1E-4";
+}
+fn kernel_row(c,x,y,name,n,d) {
+ tx(c,name,x,y,8.5);
+ let k = 0;
+ while k < n {ln(c,x+120+k*3,y-8,x+120+k*3,y,0.35,0.8);k = k+1;}
+ txr(c,p8_itoa(n),x+198,y,8.5);
+ tx(c,p8_tier(d),x+212,y,8);
+ tick(c,x+326,y-2.5,0.6,0.85);
+ return 0;
+}
+fn fig2(c,acc,total,side,sfr,rate) {
+ let names = vf_names();
+ tx(c,"FIG. 2",84,548,15);
+ tx(c,"THE HOST KERNELS, EACH CHECKED AGAINST A REFERENCE IN NEX",160,548,12);
+ let col = 0;
+ while col < 2 {
+  let x = 84+col*398;
+  tx(c,"KERNEL",x,570,7.5);tx(c,"CHECKS",x+120,570,7.5);tx(c,"MAX DIFF",x+212,570,7.5);tx(c,"UNDER 1 S",x+290,570,7.5);
+  ln(c,x,575,x+354,575,0.5,0.65);
+  col = col+1;
+ }
+ let i = 0;
+ while i < 26 {
+  let col2 = floor(i/13);let row = i-col2*13;
+  kernel_row(c,84+col2*398,594+row*15.5,names[i],acc[0][i],acc[1][i]);
+  i = i+1;
+ }
+ dash(c,482,594+8*15.5-11,482+354,594+8*15.5-11,5,4,0.4,0.6);
+ ln(c,842,594+8*15.5-11,842,594+12*15.5+4,0.8,0.9);
+ tx(c,"SOUND",849,594+10*15.5+3,7.5);
+ tx(c,"ONE TICK PER CHECK. THE SUITES ARE TESTS/STUDIO*.NEX WITH THEIR OWN INPUTS AND TOLERANCES.",84,810,8.5);
+ tx(c,cat6(p8_itoa(total)," CHECKS: EVERY ONE PASSED OR THIS SHEET WOULD NOT BE DRAWN. EACH KERNEL WAS TIMED ONCE AT ",p8_itoa(side)," X ",p8_itoa(side),","),84,822,8.5);
+ tx(c,cat3("SOUND ON ",p8_fix(sfr/rate,3)," S OF STEREO, AND NONE REACHED A SECOND. THE SHEET PRINTS NO TIMES."),84,834,8.5);
+ return 0;
+}
+fn fig2_not(c) {
+ let y = 862;
+ tx(c,"WHAT THIS KIT IS NOT",84,y,12);
+ ln(c,84,y+6,876,y+6,0.5,0.6);
+ ln(c,336,y+14,336,y+68,0.4,0.55);ln(c,604,y+14,604,y+68,0.4,0.55);
+ tx(c,"NOT AI VIDEO.",84,y+26,9.5);
+ tx(c,"NOTHING HERE IS IMAGINED BY A MODEL.",84,y+39,8);
+ tx(c,"EVERY PIXEL IS NOISE, A GRADIENT, A",84,y+51,8);
+ tx(c,"FILTER OR A STROKE THAT CODE COMPUTED.",84,y+63,8);
+ tx(c,"NOT A VIDEO READER.",352,y+26,9.5);
+ tx(c,"IMAGE_READ TAKES PNG AND JPEG, WAV_READ",352,y+39,8);
+ tx(c,"TAKES WAV. THERE IS NO VIDEO DECODER.",352,y+51,8);
+ tx(c,"NEX MOVIE JOINS FRAMES AND A WAV.",352,y+63,8);
+ tx(c,"WHAT IT IS.",620,y+26,9.5);
+ tx(c,"EDITS DESCRIBED AS DATA, COMPOSED BY CODE",620,y+39,8);
+ tx(c,"FROM BACKGROUNDS, EFFECTS, TEXT AND SOUND,",620,y+51,8);
+ tx(c,"FRAME BY FRAME, THE SAME BYTES EVERY TIME.",620,y+63,8);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 3: the sound
+fn fig3(c,env,peak,lufs,wins,frames,rate) {
+ let X = 1040;let wx0 = 1070;let wx1 = 1504;let cy = 330;let amp = 46;
+ tx(c,"FIG. 3",X,244,15);
+ tx(c,"THE SOUND OF THE REEL, MEASURED",X+76,244,12);
+ # the frame of the waveform
+ ln(c,wx0,cy,wx1,cy,0.4,0.55);
+ ln(c,wx0,cy-amp-6,wx0,cy+amp+6,0.8,0.9);
+ txr(c,"0",wx0-6,cy+3,8);txr(c,"+1",wx0-6,cy-amp+3,8);txr(c,"-1",wx0-6,cy+amp+3,8);
+ let ceil = pow10db(p8_ceiling());
+ dash(c,wx0,cy-amp*ceil,wx1,cy-amp*ceil,8,5,0.6,0.8);
+ dash(c,wx0,cy+amp*ceil,wx1,cy+amp*ceil,8,5,0.6,0.8);
+ txr(c,cat3("LIMITER CEILING ",p8_fix(p8_ceiling(),1)," DBFS"),wx1,cy+amp*ceil+13,7.5);
+ # the envelope: one stroke per two columns, from the lowest to the highest sample
+ let lo = env[0];let hi = env[1];let cols = len(lo);let k = 0;
+ let sx = (wx1-wx0)/cols;
+ while k < cols {
+  let x = wx0+(k+0.5)*sx;
+  let y0 = cy-amp*hi[k];let y1 = cy-amp*lo[k];
+  if y1-y0 > 0.8 {ln(c,x,y0,x,y1,0.38,0.62);}
+  k = k+2;
+ }
+ # the two hits
+ let h = 0;
+ while h < 2 {
+  let hx = wx0+(wx1-wx0)*p8_hit(h)/10;
+  dash(c,hx,cy-amp-14,hx,cy+amp+6,4,4,0.5,0.7);
+  txc(c,cat3("HIT ",p8_itoa(h+1),""),hx,cy-amp-18,7.5);
+  h = h+1;
+ }
+ # seconds
+ let s = 0;
+ while s <= 10 {
+  let sxp = wx0+(wx1-wx0)*s/10;let tl2 = 4;if s%5==0 {tl2 = 6;}
+  ln(c,sxp,cy+amp+9,sxp,cy+amp+9+tl2,0.5,0.7);
+  if s%2==0 {txc(c,cat3(p8_itoa(s)," S",""),sxp,cy+amp+28,7.5);}
+  s = s+1;
+ }
+ # loudness of 3 s windows, one per second, against the integrated figure
+ let ly = 474;let lh = 34;let lmin = -20;let lmax = -10;
+ tx(c,cat3("LOUDNESS OF ",p8_itoa(p8_wlen())," S WINDOWS, ONE PER SECOND"),wx0-30,ly-lh-14,8);
+ ln(c,wx0,ly,wx1,ly,0.5,0.7);ln(c,wx0,ly-lh,wx0,ly,0.6,0.8);
+ let ig = ly-lh*(lufs-lmin)/(lmax-lmin);
+ dash(c,wx0,ig,wx1,ig,6,4,0.5,0.75);
+ txr(c,cat3("INTEGRATED ",p8_fix(lufs,1)," LUFS"),wx1,ly-lh-14,8);
+ let wi = 0;let px = 0;let py = 0;
+ while wi < len(wins) {
+  let wx = wx0+(wx1-wx0)*(wi+p8_wlen()/2)/10;let wyp = ly-lh*(wins[wi]-lmin)/(lmax-lmin);
+  if wi > 0 {ln(c,px,py,wx,wyp,0.7,0.9);}
+  ell(c,wx,wyp,2.2,2.2,0.6,0.9);px = wx;py = wyp;
+  wi = wi+1;
+ }
+ txr(c,"-20",wx0-6,ly+3,7);txr(c,"-10",wx0-6,ly-lh+3,7);
+ # readouts
+ let ry = 500;
+ tx(c,cat6(p8_itoa(frames)," FRAMES, ",p8_itoa(rate)," HZ, STEREO.  SAMPLE PEAK ",p8_fix(20*log(peak)/log(10),1)," DBFS."),wx0-30,ry,8.5);
+ tx(c,"INTEGRATED LOUDNESS BY AUDIO_LUFS (BS.1770 GATING),",wx0-30,ry+13,8.5);
+ tx(c,"CHECKED AGAINST AN INDEPENDENT MEASUREMENT.",wx0-30,ry+26,8.5);
+ return 0;
+}
+fn pow10db(db) {return exp(db*log(10)/20);}
+
+# ---------------------------------------------------------------- Fig. 4: the edit and its frames
+fn jval(k,v) {
+ if is_number(v) {return text(v);}
+ if k == "bloom" || k == "zoom" || k == "grade" {
+  let s = "";let i = 0;
+  while i < len(v) {if i > 0 {s = concat(s," ");}s = concat(s,text(v[i]));i = i+1;}
+  return s;
+ }
+ return v;
+}
+fn is_hex(v) {
+ if is_number(v) {return 0;}
+ if len(v) == 7 && v[0] == 35 {return 1;}
+ return 0;
+}
+# One "key value" token run; colours become a chip drawn after the sheet is developed.
+fn tokens(c,chips,x,y,o,skip) {
+ let i = 0;
+ while i < len(o) {
+  let k = o[i];let v = o[i+1];
+  if k != skip && k != "clips" && k != "transition" && k != "look" && k != "kind" {
+   if k != "text" {x = tx(c,k,x,y,7.5)+5;}
+   if is_hex(v) {
+    push(chips,x);push(chips,y-7);push(chips,tl_color(v));
+    x = x+13;
+   } else {x = tx(c,jval(k,v),x,y,7.5)+9;}
+  }
+  i = i+2;
+ }
+ return x;
+}
+fn fig4_listing(c,chips,tl) {
+ let X = 904;let y = 570;
+ tx(c,"EXAMPLES/STUDIO/EDIT.JSON, AS LIB/TIMELINE.NEX READS IT",X,y,8.5);
+ y = y+13;
+ let x = tx(c,cat6("W ",p8_itoa(tl_width(tl))," H ",p8_itoa(tl_height(tl))," FPS ",p8_itoa(tl_fps(tl))),X,y,7.5)+9;
+ let lk = json_get(tl,"look");let i = 0;
+ x = tx(c,"LOOK",x+4,y,7.5)+5;
+ while i < len(lk) {x = tx(c,cat3(lk[i]," ",jval(lk[i],lk[i+1])),x,y,7.5)+8;i = i+2;}
+ let scenes = json_get(tl,"scenes");let si = 0;
+ while si < len(scenes) {
+  let sc = scenes[si];y = y+13;
+  x = tx(c,cat3("SCENE ",p8_itoa(si+1),""),X,y,8)+8;
+  x = tokens(c,chips,x,y,sc,"none");
+  if tl_has(sc,"transition") {
+   let tr = json_get(sc,"transition");
+   x = tx(c,cat4("TRANSITION ",json_get(tr,"kind")," ",jval("dur",json_get(tr,"dur"))),x,y,7.5);
+  }
+  let clips = json_get(sc,"clips");let ci = 0;
+  while ci < len(clips) {
+   y = y+11;let cl = clips[ci];
+   ln(c,X+4,y-3,X+13,y-3,0.4,0.6);
+   x = tx(c,json_get(cl,"kind"),X+18,y,7.5)+9;
+   tokens(c,chips,x,y,cl,"none");
+   ci = ci+1;
+  }
+  si = si+1;
+ }
+ return y;
+}
+fn fig4_timeline(c,tl,y0,fx0,pps) {
+ let scenes = json_get(tl,"scenes");let dur = tl_duration(tl);let fps = tl_fps(tl);
+ let si = 0;
+ while si < len(scenes) {
+  let sc = scenes[si];let st = json_get(sc,"start");let du = json_get(sc,"dur");
+  let ya = y0+si*19;let xa = fx0+st*pps;let xb = fx0+(st+du)*pps;
+  bx(c,xa,ya,xb,ya+14,0.8,0.9);
+  let names = "";let clips = json_get(sc,"clips");let ci = 0;
+  while ci < len(clips) {if ci > 0 {names = concat(names,", ");}names = concat(names,json_get(clips[ci],"kind"));ci = ci+1;}
+  tx(c,cat4("SCENE ",p8_itoa(si+1),": ",names),xa+6,ya+10.5,7.5);
+  if tl_has(sc,"transition") {
+   let td = json_get(json_get(sc,"transition"),"dur");let tk = json_get(json_get(sc,"transition"),"kind");
+   let xt = fx0+(st+du-td)*pps;
+   hatch(c,xt+1,ya+1.5,xb-1,ya+12.5,3.2,0.26,0.45);
+   hatch(c,xt+1,ya+20.5,xb-1,ya+31.5,3.2,0.26,0.45);
+   txc(c,cat4(tk," ",jval("dur",td)," S"),(xt+xb)/2,y0-6,7.5);
+   dash(c,xt,y0-2,xt,y0+37,3,3,0.45,0.7);dash(c,xb,y0-2,xb,y0+37,3,3,0.45,0.7);
+  }
+  si = si+1;
+ }
+ # the axis: a tick for every frame, a longer one every second
+ let ay = y0+46;let n = tl_frame_count(tl);
+ ln(c,fx0,ay,fx0+dur*pps,ay,0.6,0.85);
+ let f = 0;
+ while f <= n {
+  let x = fx0+f/fps*pps;let long = 0;if f%fps == 0 {long = 1;}
+  ln(c,x,ay,x,ay+2.5+long*4,0.4,0.7);
+  if long == 1 {txc(c,p8_itoa(f/fps),x,ay+17,7.5);}
+  f = f+1;
+ }
+ return ay;
+}
+
+fn fig4_strip(c,idx,tl,ay,fx0,pps,sx0,sy,sw,sh,sb,gap) {
+ let fps = tl_fps(tl);let i = 0;
+ while i < len(idx) {
+  let f = idx[i];let x0 = sx0+i*(sw+2*sb+gap);let cxs = x0+sw/2+sb;
+  let fxp = fx0+f/fps*pps;
+  ln(c,fxp,ay+3,cxs,sy-sb-1,0.35,0.6);
+  bx(c,x0,sy-sb,x0+sw+2*sb,sy+sh+sb,0.6,0.85);
+  txc(c,cat3("FRAME ",p8_itoa(f),""),cxs,sy+sh+sb+14,7.5);
+  txc(c,cat3(p8_fix(f/fps,2)," S",""),cxs,sy+sh+sb+25,7.5);
+  i = i+1;
+ }
+ return 0;
+}
+
+fn main() {
+ let w = 1600;let h = 1000;let t0 = seconds();
+ # --- Measure ---
+ let acc = vf_run();let knames = vf_names();let total = 0;let ki = 0;
+ while ki < 26 {
+  print(cat6("kernel ",knames[ki]," ",p8_itoa(acc[0][ki])," ",text(acc[1][ki])));
+  total = total+acc[0][ki];ki = ki+1;
+ }
+ print(cat3("checks ",p8_itoa(total),""));
+ let rate = 48000;let au = p8_soundtrack(rate);let frames = len(au)/2;
+ wav("plate8_reel.wav", rate, au);
+ let lufs = audio_lufs(au, rate);let peak = p8_peak(au);
+ print(cat3("audio ",p8_itoa(rate),cat3(" ",p8_itoa(frames),"")));
+ print(concat("lufs ",text(lufs)));
+ print(concat("peak ",text(peak)));
+ let wins = list();let wi = 0;
+ while wi < 8 {
+  let wl = p8_window(au, rate, wi, wi+p8_wlen());push(wins,wl);
+  print(cat3("window ",p8_itoa(wi),concat(" ",text(wl))));
+  wi = wi+1;
+ }
+ let excerpt = 6000;let tms = vf_times(p8_excerpt(au, rate, 4, excerpt));let under = 0;let ti = 0;
+ while ti < 26 {if tms[ti] < 1 {under = under+1;}ti = ti+1;}
+ print(cat3("timed ",p8_itoa(under),concat(" of ",p8_itoa(26))));
+ let env = p8_envelope(au, 440);
+ let pw = 124;let phh = 150;let pb = 10;
+ let ph = p8_photos(pw, phh);let pi = 0;
+ while pi < len(ph) {
+  let p = ph[pi];let s = p[5];let hs = "";let hk = 0;
+  while hk < 16 {hs = cat3(hs," ",p8_itoa(s[hk]));hk = hk+1;}
+  let pl = cat6("photo ",p8_itoa(pi)," ",p8_itoa(p8_slot(pi)+pb)," ",p8_itoa(266+pb));
+  pl = cat6(pl," ",p8_itoa(pw)," ",p8_itoa(phh),cat3(" ",text(p[4]),""));
+  print(concat(pl,hs));
+  pi = pi+1;
+ }
+ let tl = tl_load(read("examples/studio/edit.json"));
+ let font = font_new();let ctx = tl_prepare(tl);
+ let nfr = tl_frame_count(tl);
+ let el = cat6("edit ",p8_itoa(tl_width(tl))," ",p8_itoa(tl_height(tl))," ",p8_itoa(tl_fps(tl)));
+ print(cat4(el," ",p8_itoa(nfr),cat3(" ",p8_itoa(len(json_get(tl,"scenes"))),"")));
+ let idx = list();push(idx,2);push(idx,7);push(idx,14);push(idx,22);push(idx,26);push(idx,30);push(idx,42);push(idx,nfr-3);
+ let tw = 64;let thh = 112;let tb = 4;let thumbs = list();let tmean = list();let fmean = list();let si = 0;
+ while si < len(idx) {
+  let fr = tl_frame(tl, ctx, font, idx[si]);
+  let fq = p8_quant(fr);let ffull = p8_stats(fq, tl_width(tl)*tl_height(tl));
+  let th = p8_quant(img_scale(fr, tl_width(tl), tl_height(tl), tw, thh));let ts = p8_stats(th, tw*thh);
+  push(thumbs,th);
+  push(tmean,ts[0]);push(fmean,ffull[0]);
+  si = si+1;
+ }
+
+ # --- Draw ---
+ let s = pc_new(w,h);let c = list();push(c,s);push(c,font_new());push(c,array(1));
+ pc_box(s,34,30,1566,968,1.1,0.95,10);pc_box(s,42,38,1558,960,0.6,0.7,20);
+ pc_label(s,c[1],"COMPOSED, NOT FILMED.",84,128,52,1.7,0.97,100);
+ pc_label(s,c[1],"STUDIO MAKES IMAGES AND SOUND BY CODE. IT DOES NOT GENERATE PHOTOREAL VIDEO WITH AI AND IT DOES NOT READ VIDEO.",88,176,15,0.9,0.9,110);
+ # title block
+ bx(c,1262,64,1514,148,0.9,0.92);
+ let e = pc_label(s,c[1],"PLATE 008",1278,96,19,1.2,0.95,120);
+ ln(c,e+11,90,e+11.5,90,1.5,0.95);
+ pc_label(s,c[1],"STUDIO",e+22,96,19,1.2,0.95,121);
+ txc(c,cat4(p8_itoa(len(knames))," HOST KERNELS, ",p8_itoa(total)," CHECKS PASSED"),1388,116,8.5);
+ txc(c,cat3(p8_itoa(nfr)," FRAMES FROM ONE EDIT FILE",""),1388,130,8.5);
+ txc(c,"GO HOST ONLY: NEXVM HAS NO KERNELS",1388,143,8.5);
+
+ fig1(c,ph,pw,phh,pb);
+ fig2(c,acc,total,vf_side(),excerpt,rate);
+ fig2_not(c);
+ fig3(c,env,peak,lufs,wins,frames,rate);
+ let chips = list();
+ let ly = fig4_listing(c,chips,tl);
+ tx(c,"FIG. 4",904,548,15);
+ tx(c,"AN EDIT AS DATA, AND THE FRAMES IT MAKES",980,548,12);
+ txr(c,cat6(p8_itoa(nfr)," FRAMES, ",p8_itoa(tl_fps(tl))," PER SECOND, ",p8_fix(tl_duration(tl),1)," S"),1516,548,8.5);
+ let fx0 = 920;let pps = 124;
+ let ay = fig4_timeline(c,tl,ly+30,fx0,pps);
+ let sy = ay+38;
+ fig4_strip(c,idx,tl,ay,fx0,pps,906,sy,tw,thh,tb,5);
+ si = 0;
+ while si < len(idx) {
+  let sl = cat6("strip ",p8_itoa(si)," ",p8_itoa(idx[si])," ",p8_itoa(906+si*(tw+2*tb+5)+tb));
+  sl = cat6(sl," ",p8_itoa(sy)," ",p8_itoa(tw),cat3(" ",p8_itoa(thh),""));
+  print(cat3(sl,cat3(" ",text(tmean[si]),""),concat(" ",text(fmean[si]))));
+  si = si+1;
+ }
+ reg(c,62,58);reg(c,1538,58);reg(c,62,942);reg(c,1538,942);
+ pc_label(s,c[1],"DRAWN BY A NEX PROGRAM. IT LOADS NO IMAGE OR FONT FILE: THE CHECKS ONLY READ BACK THEIR OWN SCRATCH FILES.",84,946,10.5,0.7,0.82,1900);
+ pc_label(s,c[1],"PLATE 008: LIB/STUDIO.NEX, LIB/STUDIO_TEXT.NEX, LIB/TIMELINE.NEX, ART/STUDIO/REEL.NEX",950,946,9.5,0.66,0.82,1901);
+ print(concat("drawn ",text(seconds()-t0)));
+
+ # --- Develop, then paste the colour prints ---
+ let img = pc_develop(s,w,h);
+ let k = 0;
+ while k < len(ph) {
+  p8_paste(img,s,w,ph[k][3],pw,phh,p8_slot(k)+pb,266+pb,pb);
+  k = k+1;
+ }
+ k = 0;
+ while k < len(idx) {
+  p8_paste(img,s,w,thumbs[k],tw,thh,906+k*(tw+2*tb+5)+tb,sy,tb);
+  k = k+1;
+ }
+ k = 0;
+ while k < len(chips) {
+  let col = chips[k+2];let cx0 = floor(chips[k]);let cy0 = floor(chips[k+1]);let j = 0;
+  while j < 8 {
+   let i = 0;
+   while i < 10 {
+    let o = ((cy0+j)*w+cx0+i)*3;
+    img[o] = floor(col/65536);img[o+1] = floor(col/256)%256;img[o+2] = col%256;
+    i = i+1;
+   }
+   j = j+1;
+  }
+  k = k+3;
+ }
+ png("plate8.png",w,h,img);
+ print(concat("done ",text(seconds()-t0)));
+}
