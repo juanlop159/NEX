@@ -173,8 +173,7 @@ func studioAudio(s string, a []Val) Val {
 		x := studioStereo(a[0], rate)
 		return number(integratedLUFS(x, float64(rate)))
 	}
-	fail("unknown studio builtin %s", s)
-	return Val{}
+	return analysisBuiltin(s, a)
 }
 
 // lanczosAt interpolates the signal at i + t (0 < t < 1) with a Lanczos-32 window.

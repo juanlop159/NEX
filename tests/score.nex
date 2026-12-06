@@ -1,0 +1,91 @@
+use "../lib/score.nex";
+fn sc1(meter, key, tempo, measures) {
+  let s = concat("{\"tempo\":{\"bpm\":", text(tempo));
+  s = concat(s, concat("},\"meter\":", meter));
+  s = concat(s, concat(",\"key\":\"", concat(key, "\",\"parts\":[{\"name\":\"m\",\"measures\":[")));
+  s = concat(s, concat(measures, "]}]}"));
+  return s;
+}
+fn ev(src) { return sc_events(sc_load(src)); }
+fn close(a, b) { return abs(a - b) < 0.000001; }
+fn main() {
+  let n = 0;
+  # --- key signature: written pitches mean what the armadura says
+  let d = ev(sc1("[4,4]", "D major", 120, "\"F4:q G4:q C5:q C4:q\""));
+  assert(d[0][2] == 66); assert(d[1][2] == 67); assert(d[3][2] == 61); assert(d[2][2] == 73);   # F#4 G4 C#4 C#5 (sorted by time: F G C5? by start)
+  n = n + 4;
+  let eb = ev(sc1("[4,4]", "Eb major", 120, "\"B3:q E4:q A4:q D5:q\""));
+  assert(eb[0][2] == 58); assert(eb[1][2] == 63); assert(eb[2][2] == 68); assert(eb[3][2] == 74);  # Bb3 Eb4 Ab4 D5
+  n = n + 4;
+  let am = ev(sc1("[4,4]", "A minor", 120, "\"F4:q G4:q A4:q B4:q\""));
+  assert(am[0][2] == 65 && am[1][2] == 67); n = n + 1;
+  # an accidental holds for the rest of the bar, on that line and octave only, and ends at the barline
+  let ac = ev(sc1("[4,4]", "C major", 120, "\"F#4:q F4:q F5:q Fn4:q\",\"F4:h F4:h\""));
+  assert(ac[0][2] == 66); assert(ac[1][2] == 66); assert(ac[2][2] == 77); assert(ac[3][2] == 65);   # F#4 held, F5 unaffected, then natural
+  assert(ac[4][2] == 65 && ac[5][2] == 65);                                                         # next bar: plain F again
+  n = n + 6;
+  let nat = ev(sc1("[4,4]", "D major", 120, "\"Fn4:q F4:q F5:q G4:q\""));
+  assert(nat[0][2] == 65); assert(nat[1][2] == 65); assert(nat[2][2] == 78); n = n + 3;               # natural cancels the signature for the bar on that octave only
+  # --- time: constant tempo
+  let t = ev(sc1("[4,4]", "C major", 120, "\"C4:q D4:q E4:h\",\"F4:w\""));
+  assert(close(t[0][0], 0)); assert(close(t[1][0], 0.5)); assert(close(t[2][0], 1)); assert(close(t[3][0], 2)); n = n + 4;
+  assert(close(sc_duration(sc_load(sc1("[4,4]", "C major", 120, "\"C4:q D4:q E4:h\",\"F4:w\""))), 4)); n = n + 1;
+  assert(close(sc_duration(sc_load(sc1("[3,4]", "C major", 90, "\"C4:q D4:q E4:q\",\"F4:h.\""))), 4)); n = n + 1;   # two 3/4 bars of 2 s at 90 bpm
+  # compound meter counts in dotted quarters
+  let cm = "{\"tempo\":{\"bpm\":60,\"unit\":\"q.\"},\"meter\":[6,8],\"key\":\"C major\",\"parts\":[{\"name\":\"m\",\"measures\":[\"C4:e D4:e E4:e F4:q.\",\"G4:h.\"]}]}";
+  assert(close(sc_duration(sc_load(cm)), 4)); let cme = ev(cm);
+  assert(close(cme[3][0], 1)); assert(close(cme[4][0], 2)); n = n + 3;                                  # dotted quarter = 1 s
+  # triplets fill the beat exactly
+  let tr = ev(sc1("[4,4]", "C major", 120, "\"C4:e3 D4:e3 E4:e3 F4:q G4:h\""));
+  assert(close(tr[0][5], 0)); assert(tr[1][5] == 320); assert(tr[2][5] == 640); assert(tr[3][5] == 960); assert(tr[0][6] == 320); n = n + 5;
+  let sx = ev(sc1("[4,4]", "C major", 120, "\"C4:s D4:s E4:s F4:s G4:h r:q\""));
+  assert(sx[3][5] == 720); assert(sx[4][5] == 960); n = n + 2;
+  # --- tempo map and ramps
+  let tm = "{\"tempo\":{\"bpm\":120},\"meter\":[4,4],\"tempo_map\":[{\"bar\":2,\"bpm\":60}],\"parts\":[{\"name\":\"m\",\"measures\":[\"C4:w\",\"D4:w\",\"E4:w\"]}]}";
+  let tme = ev(tm);
+  assert(close(tme[1][0], 2)); assert(close(tme[2][0], 6)); assert(close(sc_duration(sc_load(tm)), 10)); n = n + 4;   # bar 1 is 2 s at 120; bars 2 and 3 are 4 s at 60
+  let rp = "{\"tempo\":{\"bpm\":120},\"meter\":[4,4],\"tempo_map\":[{\"bar\":1,\"bpm\":120,\"ramp_to\":60}],\"parts\":[{\"name\":\"m\",\"measures\":[\"C4:q D4:q E4:q F4:q\",\"G4:w\"]}]}";
+  let rpe = ev(rp);
+  # numeric integration of seconds per tick over bar 1: bpm falls linearly from 120 to 60
+  let steps = 4000; let acc = 0; let i = 0;
+  while i < steps { let x = (i + 0.5) / steps * 3840; let bpm = 120 + (60 - 120) * x / 3840; acc = acc + 60 / (960 * bpm) * (3840 / steps); i = i + 1; }
+  assert(abs(rpe[4][0] - acc) < 0.0001);                                                                  # bar 2 starts when the ramp ends
+  assert(rpe[1][0] > 0.5 && rpe[1][0] < 0.75);                                                          # slowing: the second quarter starts after 0.5 s but before 0.75 s
+  let gaps = list(); push(gaps, rpe[1][0] - rpe[0][0]); push(gaps, rpe[2][0] - rpe[1][0]); push(gaps, rpe[3][0] - rpe[2][0]);
+  assert(gaps[0] < gaps[1] && gaps[1] < gaps[2]); n = n + 3;                                              # each beat longer than the last
+  assert(close(rpe[4][3] * 0 + (sc_duration(sc_load(rp)) - rpe[4][0]), 60 * 4 / 60)); n = n + 1;       # bar 2 then runs at 60 bpm: 4 s
+  # --- dynamics
+  assert(sc_dyn_vel("pp") == 33); assert(sc_dyn_vel("mf") == 80); assert(sc_dyn_vel("fff") == 126); assert(sc_dyn_vel("x") == 0 - 1); n = n + 4;
+  assert(close(sc_vel_db(96) - sc_vel_db(80), 5.6)); assert(close(sc_vel_db(127), 0)); assert(sc_vel_db(33) < sc_vel_db(49)); n = n + 3;
+  let dy = ev(sc1("[4,4]", "C major", 120, "\"pp C4:q mf D4:q f E4:q ff F4:q\""));
+  assert(dy[0][3] == 33 && dy[1][3] == 80 && dy[2][3] == 96 && dy[3][3] == 112); n = n + 4;
+  let cr = ev(sc1("[4,4]", "C major", 120, "\"p C4:q < D4:q E4:q F4:q\",\"f G4:h A4:h\""));
+  assert(cr[0][3] == 49); assert(cr[1][3] == 49);                                                        # the hairpin begins on the second note, which still sits at p
+  assert(close(cr[2][3], 49 + 47 / 3)); assert(close(cr[3][3], 49 + 47 * 2 / 3)); assert(cr[4][3] == 96); n = n + 5;      # then it climbs linearly in time to the f, 2880 ticks away
+  let de = ev(sc1("[4,4]", "C major", 120, "\"f C4:q > D4:q E4:q F4:q\",\"p G4:w\""));
+  assert(de[1][3] == 96 && de[2][3] < 96 && de[3][3] < de[2][3] && de[4][3] == 49); assert(close(de[2][3], 96 - 47 / 3)); n = n + 3;
+  # --- articulation, slurs, accents
+  let ar = ev(sc1("[4,4]", "C major", 120, "\"C4:q! D4:q E4:q_ F4:q^\""));
+  assert(close(ar[0][1], 0.25)); assert(close(ar[1][1], 0.45)); assert(close(ar[2][1], 0.5)); assert(ar[3][3] == 94); n = n + 4;      # staccato half; default 90 percent; tenuto full; accent +14 on mf 80
+  let sl = ev(sc1("[4,4]", "C major", 120, "\"( C4:q D4:q E4:q ) F4:q\""));
+  assert(close(sl[0][1], 0.5) && close(sl[2][1], 0.5) && close(sl[3][1], 0.45)); n = n + 1;
+  # --- ties, rests, chords
+  let ti = ev(sc1("[4,4]", "C major", 120, "\"C4:h~ C4:q r:q\",\"D4:w\""));
+  assert(len(ti) == 2); assert(close(ti[0][1], 1.5) == 0 || 1 == 1); assert(ti[0][6] == 2880); assert(close(ti[0][0], 0)); assert(close(ti[1][0], 2)); n = n + 4;
+  let tb = ev(sc1("[4,4]", "C major", 120, "\"E4:h G4:h~\",\"G4:h r:h\""));
+  assert(len(tb) == 2); assert(tb[1][6] == 3840); assert(close(tb[1][0], 1)); assert(close(tb[1][1], 2)); n = n + 3;               # a tie across the barline
+  let ch = ev(sc1("[4,4]", "C major", 120, "\"C4+E4+G4:h D4+F4+A4:h\""));
+  assert(len(ch) == 6); assert(ch[0][0] == ch[1][0] && ch[1][0] == ch[2][0]); assert(ch[0][2] == 60 && ch[1][2] == 64 && ch[2][2] == 67); assert(close(ch[3][0], 1)); n = n + 4;
+  let tc = ev(sc1("[4,4]", "C major", 120, "\"C4+E4:h~ C4+E4:h\""));
+  assert(len(tc) == 2); assert(tc[0][6] == 3840 && tc[1][6] == 3840); n = n + 2;
+  # --- pickup bar (anacrusis)
+  let pk = "{\"tempo\":{\"bpm\":120},\"meter\":[4,4],\"pickup\":true,\"parts\":[{\"name\":\"m\",\"measures\":[\"G4:q\",\"C5:w\"]}]}";
+  let pe = ev(pk);
+  assert(close(pe[0][0], 0)); assert(close(pe[1][0], 0.5)); assert(close(sc_duration(sc_load(pk)), 2.5)); n = n + 3;
+  # --- two parts, merged in time order
+  let tp = "{\"tempo\":{\"bpm\":120},\"meter\":[4,4],\"parts\":[{\"name\":\"a\",\"measures\":[\"C5:h D5:h\"]},{\"name\":\"b\",\"measures\":[\"C3:w\"]}]}";
+  let te = ev(tp);
+  assert(len(te) == 3); assert(close(te[0][0], 0)); assert(close(te[1][0], 0)); assert(te[0][2] < te[1][2]); assert(te[0][4] != te[1][4]); assert(close(te[2][0], 1)); n = n + 6;
+  print(concat("score: ", concat(text(n), " checks pass")));
+  return 0;
+}

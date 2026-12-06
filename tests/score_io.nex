@@ -1,0 +1,8 @@
+# Driver for tests/score_check.py: loads score.json and prints the events and the duration.
+use "../lib/score.nex";
+fn main() {
+  let sc = sc_load(read("score.json")); let ev = sc_events(sc); let i = 0;
+  while i < len(ev) { print(concat(text(ev[i][2]), concat(" ", text(ev[i][0])))); i = i + 1; }
+  print(concat("duration ", text(sc_duration(sc))));
+  return 0;
+}

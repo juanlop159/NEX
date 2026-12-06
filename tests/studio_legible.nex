@@ -1,0 +1,61 @@
+use "../lib/studio_legible.nex";
+fn main() {
+  let n = 0;
+  # WCAG reference values
+  assert(abs(st_contrast(16777215, 0) - 21) < 0.0001);                  # white on black
+  assert(abs(st_contrast(0, 16777215) - 21) < 0.0001);                  # symmetric
+  assert(abs(st_contrast(7829367, 16777215) - 4.4778) < 0.01);          # #777777 on white: 4.48
+  assert(abs(st_contrast(7763574, 16777215) - 4.54) < 0.01);             # #767676 on white: 4.54, the darkest grey that passes AA
+  assert(abs(st_contrast(8421504, 8421504) - 1) < 0.0001);              # same colour
+  assert(abs(st_luminance(16777215) - 1) < 0.0001); assert(st_luminance(0) == 0);
+  assert(abs(st_luminance(16711680) - 0.2126) < 0.0001);                # pure red
+  assert(abs(st_luminance(328965) - 0.001518) < 0.000002);              # dark end of the sRGB curve (the linear toe)
+  n = n + 8;
+  # a mid-grey picture: white text is not legible, the scrim makes it so, and only as much as needed
+  let w = 120; let h = 80; let grey = st_solid(w, h, 11184810);        # #aaaaaa
+  assert(st_region_contrast(grey, w, h, 10, 10, 110, 70, 16777215) < 3);
+  let a = st_scrim_amount(grey, w, h, 10, 10, 110, 70, 16777215, 4.5);
+  assert(abs(a - 0.35) < 0.001);                                         # the lightest 5 percent step that reaches 4.5
+  let fixed = st_legible(grey, w, h, 10, 10, 110, 70, 16777215, 4.5);
+  assert(st_region_contrast(fixed, w, h, 20, 20, 100, 60, 16777215) >= 4.45);
+  # an already legible background is returned untouched
+  let dark = st_solid(w, h, 1118498);
+  assert(st_scrim_amount(dark, w, h, 10, 10, 110, 70, 16777215, 4.5) == 0);
+  let same = st_legible(dark, w, h, 10, 10, 110, 70, 16777215, 4.5);
+  assert(len(same) == len(dark)); assert(same[100] == dark[100]);
+  # dark text on a dark picture gets a light scrim
+  let a2 = st_scrim_amount(dark, w, h, 10, 10, 110, 70, 1118498, 4.5);
+  assert(abs(a2 - 0.45) < 0.001);                                        # light text colour on dark ground needs a light scrim, 45 percent
+  let mid = st_solid(w, h, 5592405);                                    # #555555: white text already has 7.5:1
+  assert(st_scrim_amount(mid, w, h, 10, 10, 110, 70, 16777215, 4.5) == 0);
+  let f2 = st_legible(dark, w, h, 10, 10, 110, 70, 1118498, 4.5);
+  assert(f2[(40 * w + 60) * 3] > dark[(40 * w + 60) * 3] + 30);
+  # pixels far outside the rectangle are not touched
+  let bw = 300; let bh = 200; let big = st_solid(bw, bh, 11184810);
+  let bf = st_legible(big, bw, bh, 100, 80, 200, 120, 16777215, 4.5);
+  assert(bf[3] == big[3]); assert(bf[(199 * bw + 299) * 3] == big[(199 * bw + 299) * 3]);
+  assert(bf[(100 * bw + 150) * 3] < big[(100 * bw + 150) * 3] - 20);
+  assert(bf[(100 * bw + 90) * 3] < big[(100 * bw + 90) * 3] - 5);        # the scrim reaches past the text box
+  assert(bf[(100 * bw + 10) * 3] == big[(100 * bw + 10) * 3]);            # and stops well short of the edge
+  n = n + 15;
+  # the lightest passing scrim: one step lighter would fail
+  assert(a >= 0.05);
+  let m = st_rect_mask(w, h, 10, 10, 110, 70, 0, a - 0.05);
+  let lighter = img_mix(grey, st_solid(w, h, 0), m);
+  assert(st_region_contrast(lighter, w, h, 10, 10, 110, 70, 16777215) < 4.5);
+  n = n + 2;
+  # for a range of target ratios the amount is the lightest step on the 5 percent grid that reaches it
+  let ratio = 3.5;
+  while ratio < 10 {
+    let am = st_scrim_amount(grey, w, h, 10, 10, 110, 70, 16777215, ratio);
+    let pass = img_mix(grey, st_solid(w, h, 0), st_rect_mask(w, h, 10, 10, 110, 70, 0, am));
+    assert(st_region_contrast(pass, w, h, 10, 10, 110, 70, 16777215) >= ratio);
+    if am > 0.06 {
+      let below = img_mix(grey, st_solid(w, h, 0), st_rect_mask(w, h, 10, 10, 110, 70, 0, am - 0.05));
+      assert(st_region_contrast(below, w, h, 10, 10, 110, 70, 16777215) < ratio);
+    }
+    n = n + 2; ratio = ratio + 0.5;
+  }
+  print(concat("studio legible: ", concat(text(n), " checks pass")));
+  return 0;
+}

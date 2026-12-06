@@ -1,0 +1,109 @@
+# Spectrum bands, envelope and onsets: a naive DFT reference, and a click track whose onsets are known.
+fn pi() { return 3.141592653589793; }
+fn max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn log10(x) { return log(x) / log(10); }
+fn sine(n, rate, f, amp) {
+  let x = array(n * 2); let i = 0;
+  while i < n { let v = amp * sin(2 * pi() * f * i / rate); x[i * 2] = v; x[i * 2 + 1] = v; i = i + 1; }
+  return x;
+}
+fn noise_at(i, seed) { return ((i * 1103 + seed * 7919) % 65521) / 32760.5 - 1; }
+# bands by the definition: Hann window, naive DFT, log-spaced edges from 40 Hz to min(16000, 0.45 rate)
+fn ref_bands(x, rate, hop, nb) {
+  let n = 2048; let m = array(len(x) / 2); let i = 0;
+  while i < len(m) { m[i] = (x[i * 2] + x[i * 2 + 1]) / 2; i = i + 1; }
+  let frames = floor((len(m) - n) / hop) + 1; let out = array(frames * nb);
+  let hi = min(16000, 0.45 * rate); let f = 0;
+  while f < frames {
+    let k = 1; let e = array(nb);
+    while k < n / 2 {
+      let re = 0; let im = 0; let j = 0;
+      while j < n {
+        let w = 0.5 - 0.5 * cos(2 * pi() * j / n); let v = m[f * hop + j] * w; let a = 2 * pi() * k * j / n;
+        re = re + v * cos(a); im = im - v * sin(a); j = j + 1;
+      }
+      let mag = sqrt(re * re + im * im) / (n / 4); let fr = k * rate / n; let b = 0;
+      while b < nb {
+        let lo_e = 40 * exp(b / nb * log(hi / 40)); let hi_e = 40 * exp((b + 1) / nb * log(hi / 40));
+        if fr >= lo_e && fr < hi_e { e[b] = e[b] + mag * mag; }
+        b = b + 1;
+      }
+      k = k + 1;
+    }
+    let b = 0; while b < nb { out[f * nb + b] = 10 * log10(e[b] + 0.000000000001); b = b + 1; }
+    f = f + 1;
+  }
+  return out;
+}
+fn ref_envelope(x, hop) {
+  let n = len(x) / 2; let cnt = floor(n / hop); let out = array(cnt); let i = 0;
+  while i < cnt {
+    let s0 = i * hop; let s1 = min(n, i * hop + 2 * hop); let e = 0; let j = s0;
+    while j < s1 { e = e + x[j * 2] * x[j * 2] + x[j * 2 + 1] * x[j * 2 + 1]; j = j + 1; }
+    out[i] = 10 * log10(e / (2 * (s1 - s0)) + 0.000000000001); i = i + 1;
+  }
+  return out;
+}
+fn click_track(rate, secs, times, seed) {
+  let n = rate * secs; let x = array(n * 2); let i = 0;
+  while i < n {
+    let v = 0.04 * sin(2 * pi() * 110 * i / rate) + 0.01 * noise_at(i, seed);
+    let k = 0;
+    while k < len(times) {
+      let dt = i / rate - times[k];
+      if dt >= 0 && dt < 0.12 { v = v + 0.8 * noise_at(i, k + 11) * exp(0 - dt / 0.012); }
+      k = k + 1;
+    }
+    x[i * 2] = v; x[i * 2 + 1] = v * 0.9; i = i + 1;
+  }
+  return x;
+}
+fn main() {
+  let rate = 44100; let n = 0;
+  # envelope against the definition; a constant tone reads its RMS level
+  let t = sine(rate, rate, 440, 0.5);
+  assert(max_diff(audio_envelope(t, rate, 441), ref_envelope(t, 441)) < 0.000001);
+  let env = audio_envelope(t, rate, 441);
+  assert(abs(env[10] - (0 - 9.03)) < 0.1);        # 0.5 sine, RMS 0.3536 -> -9.03 dB
+  assert(len(env) == 100); n = n + 3;
+  # bands: a short signal against the naive DFT; a pure tone lands in its own band
+  let sig = array((2048 + 512) * 2); let i = 0;
+  while i < 2048 + 512 { let v = 0.4 * sin(2 * pi() * 1000 * i / rate) + 0.2 * sin(2 * pi() * 300 * i / rate) + 0.05 * noise_at(i, 3); sig[i * 2] = v; sig[i * 2 + 1] = v; i = i + 1; }
+  assert(max_diff(audio_bands(sig, rate, 512, 6), ref_bands(sig, rate, 512, 6)) < 0.0001); n = n + 1;
+  assert(len(audio_bands(sig, rate, 512, 6)) == 12);   # two frames of six bands
+  let tone = audio_bands(sine(8192, rate, 1000, 0.8), rate, 1024, 8);
+  let best = 0; let b = 0; while b < 8 { if tone[b] > tone[best] { best = b; } b = b + 1; }
+  let second = 0 - 1000; b = 0; while b < 8 { if b != best && tone[b] > second { second = tone[b]; } b = b + 1; }
+  assert(tone[best] - second > 20); n = n + 2;
+  assert(len(audio_bands(sine(1000, rate, 440, 0.5), rate, 512, 4)) == 0); n = n + 1;   # too short for one frame
+  # onsets: a click track with known times; every click found, nothing else
+  let times = array(5); times[0] = 0.5; times[1] = 1.2; times[2] = 1.9; times[3] = 2.8; times[4] = 3.3;
+  let trk = click_track(rate, 4, times, 5);
+  let found = audio_onsets(trk, rate, 512, 1.5); let ok = 0; let k = 0;
+  while k < 5 {
+    let hit = 0; let j = 0; while j < len(found) { if abs(found[j] - times[k]) < 0.02 { hit = hit + 1; } j = j + 1; }
+    if hit == 1 { ok = ok + 1; }
+    k = k + 1;
+  }
+  assert(ok == 5); assert(len(found) == 5); n = n + 2;
+  # two clicks 40 ms apart are one onset (the minimum gap is 80 ms); 200 ms apart they are two
+  let close = array(3); close[0] = 1.0; close[1] = 1.04; close[2] = 2.2;
+  assert(len(audio_onsets(click_track(rate, 3, close, 2), rate, 512, 1.5)) == 2);
+  let apart = array(2); apart[0] = 1.0; apart[1] = 1.2;
+  assert(len(audio_onsets(click_track(rate, 2, apart, 2), rate, 512, 1.5)) == 2);
+  n = n + 2;
+  # no onsets in a steady tone, in noise, in silence; higher strictness never finds more
+  assert(len(audio_onsets(sine(rate * 3, rate, 330, 0.5), rate, 512, 1.5)) == 0);
+  let nz = array(rate * 2 * 2); i = 0; while i < len(nz) { nz[i] = 0.2 * noise_at(i, 9); i = i + 1; }
+  assert(len(audio_onsets(nz, rate, 512, 1.5)) == 0);
+  assert(len(audio_onsets(array(rate * 2 * 2), rate, 512, 1.5)) == 0);
+  assert(len(audio_onsets(trk, rate, 512, 6)) <= len(audio_onsets(trk, rate, 512, 0.5)));
+  n = n + 4;
+  print(concat("studio analysis: ", concat(text(n), " checks pass")));
+  return 0;
+}

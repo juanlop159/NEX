@@ -1,0 +1,39 @@
+use "../lib/studio_key.nex";
+fn max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn count_above(img, v) { let c = 0; let i = 0; while i < len(img) { if img[i] > v { c = c + 1; } i = i + 3; } return c; }
+fn main() {
+  let w = 60; let h = 40; let n = 0;
+  # a "person": a skin-coloured disc on a green wall
+  let shot = st_solid(w, h, 45377); let y = 0;
+  while y < h { let x = 0; while x < w {
+    let dx = x - 30; let dy = y - 20;
+    if dx * dx + dy * dy < 12 * 12 { let p = (y * w + x) * 3; shot[p] = 224; shot[p + 1] = 172; shot[p + 2] = 105; }
+    x = x + 1; } y = y + 1; }
+  let bg = st_solid(w, h, 3355545);
+  let k = st_key(shot, w, h, 45377, 0.1, 0.05, 0.5, 0, 0);
+  let comp = st_over(bg, k[0], k[1]);
+  # centre is the subject, a corner is the new background
+  let c = (20 * w + 30) * 3; let e = 0;
+  assert(abs(comp[c] - 224) < 2 && abs(comp[c + 1] - 172) < 4); assert(abs(comp[0] - bg[0]) < 1 && abs(comp[1] - bg[1]) < 1 && abs(comp[2] - bg[2]) < 1);
+  n = n + 2;
+  # shrinking the matte removes subject pixels at the rim; feathering keeps the area about the same
+  let tight = st_key(shot, w, h, 45377, 0.1, 0.05, 0.5, 2, 0);
+  assert(count_above(tight[1], 127) < count_above(k[1], 127));
+  let soft = st_key(shot, w, h, 45377, 0.1, 0.05, 0.5, 0, 3);
+  assert(abs(count_above(soft[1], 127) - count_above(k[1], 127)) < 40);
+  let e0 = (20 * w + 18) * 3;                        # just outside the disc edge: partly covered after feathering
+  assert(soft[1][e0] > 0 && soft[1][e0] < 255);
+  n = n + 3;
+  # shadow: darkens the background near the subject and leaves the far corner alone
+  let sh = st_shadow(bg, w, h, k[1], 6, 6, 4, 0.7);
+  assert(sh[(34 * w + 36) * 3] < bg[(34 * w + 36) * 3] - 5); assert(abs(sh[0] - bg[0]) < 0.5);
+  assert(max_diff(st_shadow(bg, w, h, k[1], 6, 6, 4, 0), bg) < 0.0001);
+  n = n + 3;
+  print(concat("studio key library: ", concat(text(n), " checks pass")));
+  return 0;
+}

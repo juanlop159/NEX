@@ -1,0 +1,10 @@
+# Driver for tests/studio_analysis_check.py. Reads in.wav; prints values one per line.
+#   mode 0 bands (hop 512, 8 bands)   mode 1 onsets (hop 512, strictness 1.5)   mode 2 envelope (hop 480)
+fn main() {
+  let mode = arg(0); let w = wav_read("in.wav"); let v = array(0); let i = 0;
+  if mode == 0 { v = audio_bands(w[1], w[0], 512, 8); }
+  if mode == 1 { v = audio_onsets(w[1], w[0], 512, 1.5); }
+  if mode == 2 { v = audio_envelope(w[1], w[0], 480); }
+  while i < len(v) { print(v[i]); i = i + 1; }
+  return 0;
+}
