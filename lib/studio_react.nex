@@ -1,0 +1,41 @@
+# STUDIO react: pictures driven by the sound they accompany.
+# Everything here is a function of measured audio (audio_onsets, audio_bands),
+# never of times typed by hand.
+use "studio.nex";
+
+# 1 at an onset, falling to 1/e after `decay` seconds; the strongest recent hit wins.
+fn st_hit(onsets, t, decay) {
+  let v = 0; let i = 0;
+  while i < len(onsets) {
+    if onsets[i] <= t {
+      let e = exp(0 - (t - onsets[i]) / decay);
+      if e > v { v = e; }
+    }
+    i = i + 1;
+  }
+  return v;
+}
+# index of the most recent onset at or before t, or -1
+fn st_hit_index(onsets, t) {
+  let k = 0 - 1; let i = 0;
+  while i < len(onsets) { if onsets[i] <= t { k = i; } i = i + 1; }
+  return k;
+}
+# Band level at time t as 0..1: the frame's dB between a floor and a ceiling.
+# bands is the flat array from audio_bands(.., hop, nb); hop and rate give frame times.
+fn st_band_level(bands, nb, hop, rate, band, t, floor_db, ceil_db) {
+  let frames = len(bands) / nb;
+  if frames < 1 { return 0; }
+  let f = floor((t * rate - 1024) / hop + 0.5);
+  if f < 0 { f = 0; } if f > frames - 1 { f = frames - 1; }
+  return st_clamp((bands[f * nb + band] - floor_db) / (ceil_db - floor_db), 0, 1);
+}
+# Cut points chosen from the onsets: the first onset after each `min_gap` seconds.
+fn st_cut_points(onsets, min_gap) {
+  let cuts = list(); let last = 0 - 1000; let i = 0;
+  while i < len(onsets) {
+    if onsets[i] - last >= min_gap { push(cuts, onsets[i]); last = onsets[i]; }
+    i = i + 1;
+  }
+  return cuts;
+}

@@ -1,0 +1,10 @@
+# Driver for tests/studio_audio_check.py: reads in.wav, writes out files the
+# Python side measures independently. Mode via argument: 0 lufs, 1 filter, 2 limit.
+fn main() {
+  let mode = arg(0); let f = arg(1); let q = arg(2); let g = arg(3); let kind = arg(4);
+  let w = wav_read("in.wav");
+  if mode == 0 { print(audio_lufs(w[1], w[0])); return 0; }
+  if mode == 1 { wav("out.wav", w[0], audio_biquad(w[1], w[0], kind, f, q, g)); return 0; }
+  wav("out.wav", w[0], audio_limit(w[1], w[0], g, f));
+  return 0;
+}

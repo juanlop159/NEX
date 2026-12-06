@@ -1,0 +1,294 @@
+# SCORE: sheet music as data, checked like a program.
+#
+#   {"title":"Ode","tempo":{"bpm":108,"unit":"q"},"meter":[4,4],"key":"D major","pickup":false,
+#    "parts":[{"name":"melody","voice":"pluck",
+#      "measures":["mf F#4:q F#4:q G4:q A4:q", "A4:q G4:q F#4:q E4:q",
+#                  "D4:q D4:q E4:q F#4:q", "F#4:q. E4:e E4:h"]}],
+#    "tempo_map":[{"bar":3,"bpm":96,"ramp_to":84}]}
+# tempo_map changes the tempo from the start of bar `bar` (1-based); ramp_to makes it
+# glide linearly to that bpm by the end of the bar (a ritardando or accelerando).
+#
+# Measure text is a list of tokens separated by spaces:
+#   PITCH:DURATION      F#4:q  Bb3:e.  C5:h  r:q (a rest)  C4+E4+G4:h (a chord)
+#   endings on a note   ~ tie to the next note of the same pitch   ! staccato   ^ accent   _ tenuto
+#   dynamics            ppp pp p mp mf f ff fff       < crescendo   > diminuendo (up to the next dynamic)
+#   slurs               ( ... )
+# Durations: w h q e s t x (whole to sixty-fourth), "." dotted, ".." double dotted, e3 triplet, q5 quintuplet.
+# Pitches follow the key signature like printed music: in D major a plain F4 is F#4;
+# an accidental (# b x n) holds for the rest of the bar on that line and octave.
+# A bar must fill its time signature exactly, to the tick; the first bar may be short with "pickup":true.
+use "json.nex";
+use "music.nex";
+
+fn sc_has(o, key) { let i = 0; while i < len(o) { if o[i] == key { return 1; } i = i + 2; } return 0; }
+fn sc_get(o, key, def) { if sc_has(o, key) { return json_get(o, key); } return def; }
+fn sc_words(s) {
+  let out = list(); let i = 0; let n = len(s); let start = 0 - 1;
+  while i < n {
+    if s[i] == 32 { if start >= 0 { push(out, slice(s, start, i)); start = 0 - 1; } }
+    else { if start < 0 { start = i; } }
+    i = i + 1;
+  }
+  if start >= 0 { push(out, slice(s, start, n)); }
+  return out;
+}
+fn sc_split(s, ch) {
+  let out = list(); let i = 0; let start = 0;
+  while i < len(s) { if s[i] == ch { push(out, slice(s, start, i)); start = i + 1; } i = i + 1; }
+  push(out, slice(s, start, len(s)));
+  return out;
+}
+fn sc_dyn_vel(w) {
+  if w == "ppp" { return 20; } if w == "pp" { return 33; } if w == "p" { return 49; } if w == "mp" { return 64; }
+  if w == "mf" { return 80; } if w == "f" { return 96; } if w == "ff" { return 112; } if w == "fff" { return 126; }
+  return 0 - 1;
+}
+# Decibels relative to full velocity: the one place dynamics become loudness.
+fn sc_vel_db(v) { return (v - 127) * 0.35; }
+
+# One pitch of the key signature context. memo holds [letter*100+octave, shift, ...] for this bar.
+fn sc_pitch(text_, fifths, memo) {
+  let n = len(text_); let letter = text_[0]; let pc = mu_letter_pc(letter);
+  if pc < 0 { error(concat("score: bad note ", text_)); }
+  let i = 1; let acc = 0; let explicit = 0;
+  while i < n && (text_[i] == 35 || text_[i] == 98 || text_[i] == 120 || text_[i] == 110) {
+    explicit = 1;
+    if text_[i] == 35 { acc = acc + 1; } if text_[i] == 120 { acc = acc + 2; } if text_[i] == 98 { acc = acc - 1; }
+    i = i + 1;
+  }
+  let neg = 0; if i < n && text_[i] == 45 { neg = 1; i = i + 1; }
+  if i >= n { error(concat("score: no octave in ", text_)); }
+  let oct = 0;
+  while i < n { if !mu_is_digit(text_[i]) { error(concat("score: bad octave in ", text_)); } oct = oct * 10 + text_[i] - 48; i = i + 1; }
+  if neg == 1 { oct = 0 - oct; }
+  let key = letter * 100 + oct; let shift = 0; let found = 0; let j = 0;
+  if explicit == 1 {
+    shift = acc;
+    while j < len(memo) { if memo[j] == key { memo[j + 1] = shift; found = 1; } j = j + 2; }
+    if found == 0 { push(memo, key); push(memo, shift); }
+  } else {
+    while j < len(memo) { if memo[j] == key { shift = memo[j + 1]; found = 1; } j = j + 2; }
+    if found == 0 { shift = mu_signature_shift(fifths, letter); }
+  }
+  let m = (oct + 1) * 12 + pc + shift;
+  if m < 0 || m > 127 { error(concat("score: pitch out of range: ", text_)); }
+  return m;
+}
+
+# Parse a score value. Returns the validated score (the parsed JSON, which later calls read).
+fn sc_load(src) {
+  let sc = json_parse(src);
+  let meter = json_get(sc, "meter"); let num = meter[0]; let den = meter[1];
+  if num < 1 || num > 32 || (den != 1 && den != 2 && den != 4 && den != 8 && den != 16) { error("score: the meter must be n/d with d one of 1 2 4 8 16"); }
+  let bar = mu_bar_ticks(num, den);
+  let tempo = json_get(sc, "tempo"); let bpm = json_get(tempo, "bpm");
+  if !is_number(bpm) || bpm < 20 || bpm > 400 { error("score: bpm must be 20 to 400"); }
+  mu_ticks(sc_get(tempo, "unit", "q"));
+  let keyname = sc_get(sc, "key", "C major");
+  let sp = sc_split(keyname, 32);
+  if len(sp) < 2 { error("score: the key is written like \"D major\" or \"A minor\""); }
+  mu_fifths(sp[0], slice(keyname, len(sp[0]) + 1, len(keyname)));
+  let parts = json_get(sc, "parts"); let pi = 0;
+  if len(parts) < 1 { error("score: at least one part"); }
+  while pi < len(parts) {
+    let ms = json_get(parts[pi], "measures");
+    if len(ms) < 1 { error("score: a part needs measures"); }
+    pi = pi + 1;
+  }
+  return sc;
+}
+fn sc_fifths(sc) {
+  let keyname = sc_get(sc, "key", "C major"); let sp = sc_split(keyname, 32);
+  return mu_fifths(sp[0], slice(keyname, len(sp[0]) + 1, len(keyname)));
+}
+
+# Does `ticks_` fit? Reports like "bar 3 of melody has 5 quarter notes (5/4 of a bar needs 4)".
+fn sc_bar_error(part, bar, got, need, num, den) {
+  let m = concat("score: bar ", text(bar));
+  m = concat(m, concat(" of ", part));
+  m = concat(m, concat(" holds ", text(got / 960)));
+  m = concat(m, concat(" quarter notes but ", text(num)));
+  m = concat(m, concat("/", text(den)));
+  return concat(m, concat(" needs ", concat(text(need / 960), " quarter notes")));
+}
+
+# Parse the notes of one part into events. An event is a list:
+#   [start_tick, sounding_ticks, midi, velocity, part_index, written_ticks, bar]
+# Ties merge, rests make no event, chords make one event per pitch.
+fn sc_part_events(sc, pi) {
+  let parts = json_get(sc, "parts"); let part = parts[pi]; let pname = sc_get(part, "name", concat("part ", text(pi + 1)));
+  let meter = json_get(sc, "meter"); let num = meter[0]; let den = meter[1]; let need = mu_bar_ticks(num, den);
+  let fifths = sc_fifths(sc); let pickup = sc_get(sc, "pickup", 0);
+  let ms = json_get(part, "measures"); let events = list(); let marks = list(); let tick = 0; let mi = 0;
+  let pending = list();                 # indexes of events waiting for a tie
+  let barlens = list();
+  let slur = 0;
+  while mi < len(ms) {
+    let words = sc_words(ms[mi]); let memo = list(); let used = 0; let wi = 0;
+    while wi < len(words) {
+      let w = words[wi];
+      let dv = sc_dyn_vel(w);
+      if dv >= 0 { push(marks, tick + used); push(marks, 0); push(marks, dv); }
+      else { if w == "<" { push(marks, tick + used); push(marks, 1); push(marks, 1); }
+      else { if w == ">" { push(marks, tick + used); push(marks, 1); push(marks, 0 - 1); }
+      else { if w == "(" { slur = 1; }
+      else { if w == ")" { slur = 0; }
+      else {
+        let colon = 0 - 1; let ci = 0;
+        while ci < len(w) { if w[ci] == 58 { colon = ci; } ci = ci + 1; }
+        if colon < 1 { error(concat("score: expected PITCH:DURATION, found ", w)); }
+        let pitchtext = slice(w, 0, colon); let durtext = slice(w, colon + 1, len(w));
+        let tie = 0; let stac = 0; let acc = 0; let ten = 0;
+        let end = len(durtext);
+        while end > 0 && (durtext[end - 1] == 126 || durtext[end - 1] == 33 || durtext[end - 1] == 94 || durtext[end - 1] == 95) {
+          let ch = durtext[end - 1];
+          if ch == 126 { tie = 1; } if ch == 33 { stac = 1; } if ch == 94 { acc = 1; } if ch == 95 { ten = 1; }
+          end = end - 1;
+        }
+        let dt = mu_ticks(slice(durtext, 0, end));
+        if pitchtext != "r" {
+          let ps = sc_split(pitchtext, 43); let pj = 0;
+          let newpending = list();
+          while pj < len(ps) {
+            let midi = sc_pitch(ps[pj], fifths, memo);
+            # a tie continues the pending event of the same pitch
+            let merged = 0; let q = 0;
+            while q < len(pending) {
+              let ev = events[pending[q]];
+              if ev[2] == midi && merged == 0 { ev[1] = ev[1] + dt; ev[5] = ev[5] + dt; merged = 1; if tie == 1 { push(newpending, pending[q]); } }
+              q = q + 1;
+            }
+            if merged == 0 {
+              let sounding = dt * 9 / 10;
+              if stac == 1 { sounding = dt / 2; }
+              if ten == 1 || slur == 1 || tie == 1 { sounding = dt; }
+              let ev = list(); push(ev, tick + used); push(ev, sounding); push(ev, midi); push(ev, acc); push(ev, pi); push(ev, dt); push(ev, mi + 1);
+              push(events, ev);
+              if tie == 1 { push(newpending, len(events) - 1); }
+            }
+            pj = pj + 1;
+          }
+          # every pending tie must have been continued by a note of the same pitch
+          let r = 0;
+          while r < len(pending) {
+            let pe = events[pending[r]]; let cont = 0; let u = 0;
+            while u < len(ps) { if sc_pitch(ps[u], fifths, memo) == pe[2] { cont = 1; } u = u + 1; }
+            if cont == 0 { error(concat("score: a tie in bar ", concat(text(mi + 1), " goes to a different pitch"))); }
+            r = r + 1;
+          }
+          pending = newpending;
+        } else {
+          if len(pending) > 0 { error(concat("score: a tied note is followed by a rest in bar ", text(mi + 1))); }
+        }
+        used = used + dt;
+      } } } } }
+      wi = wi + 1;
+    }
+    let expected = need;
+    if mi == 0 && pickup == 1 { expected = used; if used >= need || used < 1 { error(concat("score: the pickup of ", concat(pname, " must be shorter than a bar"))); } }
+    if used != expected { error(sc_bar_error(pname, mi + 1, used, need, num, den)); }
+    push(barlens, used); tick = tick + used; mi = mi + 1;
+  }
+  if len(pending) > 0 { error(concat("score: the last note of ", concat(pname, " is tied to nothing"))); }
+  let out = list(); push(out, events); push(out, marks); push(out, tick); push(out, barlens);
+  return out;
+}
+
+# --- time: the tempo map -------------------------------------------------------------------------
+# bpm at the start of bar b (0-based) and at its end (they differ only inside a ramp).
+fn sc_bar_tempo(sc, b, which) {
+  let base = json_get(json_get(sc, "tempo"), "bpm"); let tm = sc_get(sc, "tempo_map", list());
+  let cur = base; let ramp = 0 - 1; let i = 0; let k = 0;
+  # entries in order; later bars override earlier ones
+  while k <= b {
+    let i2 = 0; ramp = 0 - 1;
+    while i2 < len(tm) {
+      let e = tm[i2];
+      if json_get(e, "bar") == k + 1 { cur = json_get(e, "bpm"); if sc_has(e, "ramp_to") { ramp = json_get(e, "ramp_to"); } }
+      i2 = i2 + 1;
+    }
+    if k < b && ramp > 0 { cur = ramp; }
+    k = k + 1;
+  }
+  if which == 0 { return cur; }
+  if ramp > 0 { return ramp; }
+  return cur;
+}
+# Seconds from the start of a bar to `x` ticks into it, with bpm gliding linearly from b0 to b1 across the bar.
+fn sc_bar_seconds(b0, b1, bar_len, unit, x) {
+  if b0 == b1 { return x * 60 / (unit * b0); }
+  let k = (b1 - b0) / bar_len;
+  return 60 / (unit * k) * log((b0 + k * x) / b0);
+}
+fn sc_unit_ticks(sc) { return mu_ticks(sc_get(json_get(sc, "tempo"), "unit", "q")); }
+# Start of each bar in seconds: returns a list with one entry per bar plus the total at the end.
+fn sc_bar_times(sc, barlens) {
+  let unit = sc_unit_ticks(sc); let out = list(); let t = 0; let b = 0;
+  push(out, 0);
+  while b < len(barlens) {
+    t = t + sc_bar_seconds(sc_bar_tempo(sc, b, 0), sc_bar_tempo(sc, b, 1), barlens[b], unit, barlens[b]);
+    push(out, t); b = b + 1;
+  }
+  return out;
+}
+fn sc_tick_seconds(sc, barlens, bartimes, tick) {
+  let unit = sc_unit_ticks(sc); let b = 0; let start = 0;
+  while b < len(barlens) - 1 && tick >= start + barlens[b] { start = start + barlens[b]; b = b + 1; }
+  return bartimes[b] + sc_bar_seconds(sc_bar_tempo(sc, b, 0), sc_bar_tempo(sc, b, 1), barlens[b], unit, tick - start);
+}
+
+# --- dynamics: velocity at a tick, with hairpins -----------------------------------------------------------
+# marks = [tick, kind, value, ...]  kind 0: a dynamic (value = velocity), kind 1: a hairpin (value = +1 or -1)
+fn sc_velocity_at(marks, tick) {
+  let cur = 80; let i = 0;
+  while i < len(marks) && marks[i] <= tick {
+    if marks[i + 1] == 0 { cur = marks[i + 2]; }
+    else {
+      # a hairpin that began at marks[i]: goes to the next dynamic, or 24 steps if there is none
+      let t0 = marks[i]; let dir = marks[i + 2]; let j = i + 3; let t1 = 0 - 1; let target = cur + 24 * dir;
+      while j < len(marks) && t1 < 0 { if marks[j + 1] == 0 { t1 = marks[j]; target = marks[j + 2]; } j = j + 3; }
+      if t1 < 0 { t1 = t0 + 3840; }
+      let nxt = i + 3; let stop = 0;
+      # a later mark inside the hairpin's span ends it early only if it is a dynamic (handled by t1)
+      if tick >= t1 { cur = target; } else { return cur + (target - cur) * (tick - t0) / (t1 - t0); }
+    }
+    i = i + 3;
+  }
+  return cur;
+}
+
+# All notes of the score as a time-ordered list of
+#   [start_s, sounding_s, midi, velocity, part, start_tick, written_ticks, bar]
+fn sc_events(sc) {
+  let parts = json_get(sc, "parts"); let all = list(); let barlens = list(); let total = 0 - 1; let pi = 0;
+  while pi < len(parts) {
+    let r = sc_part_events(sc, pi);
+    if total >= 0 && r[2] != total { error("score: the parts have different lengths"); }
+    total = r[2]; barlens = r[3];
+    let evs = r[0]; let marks = r[1]; let i = 0;
+    while i < len(evs) {
+      let e = evs[i]; let v = sc_velocity_at(marks, e[0]);
+      if e[3] == 1 { v = v + 14; } if v > 127 { v = 127; } if v < 1 { v = 1; }
+      e[3] = v; push(all, e); i = i + 1;
+    }
+    pi = pi + 1;
+  }
+  let bartimes = sc_bar_times(sc, barlens); let out = list(); let i = 0;
+  while i < len(all) {
+    let e = all[i]; let s0 = sc_tick_seconds(sc, barlens, bartimes, e[0]); let s1 = sc_tick_seconds(sc, barlens, bartimes, e[0] + e[1]);
+    let ev = list(); push(ev, s0); push(ev, s1 - s0); push(ev, e[2]); push(ev, e[3]); push(ev, e[4]); push(ev, e[0]); push(ev, e[5]); push(ev, e[6]);
+    push(out, ev); i = i + 1;
+  }
+  # insertion sort by start time, then pitch
+  let n = len(out); let a = 1;
+  while a < n {
+    let v = out[a]; let b = a - 1;
+    while b >= 0 && (out[b][0] > v[0] || (out[b][0] == v[0] && out[b][2] > v[2])) { out[b + 1] = out[b]; b = b - 1; }
+    out[b + 1] = v; a = a + 1;
+  }
+  return out;
+}
+fn sc_duration(sc) {
+  let r = sc_part_events(sc, 0); let bt = sc_bar_times(sc, r[3]);
+  return bt[len(bt) - 1];
+}

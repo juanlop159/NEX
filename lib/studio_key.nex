@@ -1,0 +1,23 @@
+# STUDIO key: green-screen cut-outs and compositing.
+use "studio.nex";
+
+# Key a picture and clean the matte. Returns [rgb, matte]:
+#   key colour 0xRRGGBB, tol/soft in the Cb/Cr plane (about 0.05 to 0.3),
+#   spill 0..1, shrink = erosion radius in pixels (removes the fringe),
+#   feather = Gaussian sigma in pixels (softens the edge).
+fn st_key(img, w, h, key, tol, soft, spill, shrink, feather) {
+  let k = img_chroma_key(img, w, h, key, tol, soft, spill);
+  let m = k[1];
+  if shrink > 0 { m = img_morph(m, w, h, shrink, 0); }
+  if feather > 0 { m = img_gauss(m, w, h, feather); }
+  let out = list(); push(out, k[0]); push(out, m); return out;
+}
+# Put the keyed subject over a background of the same size.
+fn st_over(bg, rgb, matte) { return img_mix(bg, rgb, matte); }
+# Drop a shadow of the subject on the background: the matte, offset and blurred, darkens it.
+fn st_shadow(bg, w, h, matte, dx, dy, blur, strength) {
+  let moved = img_affine(matte, w, h, w, h, 1, 0, 0, 1, 0 - dx, 0 - dy);
+  let soft = img_gauss(moved, w, h, blur);
+  let scaled = img_blend(st_black(w, h), soft, 0, st_clamp(strength, 0, 1));
+  return img_mix(bg, st_black(w, h), scaled);
+}

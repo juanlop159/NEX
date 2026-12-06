@@ -1,0 +1,145 @@
+# Audio kernels against NEX references (small arrays; independent code paths).
+fn max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn pi() { return 3.141592653589793; }
+fn tone(n, rate, f, amp, phase) {
+  let x = array(n * 2); let i = 0;
+  while i < n { let v = amp * sin(2 * pi() * f * i / rate + phase); x[i * 2] = v; x[i * 2 + 1] = v * 0.8; i = i + 1; }
+  return x;
+}
+fn noise(n, seed) {
+  let x = array(n * 2); let i = 0; let s = seed;
+  while i < n * 2 { s = (s * 1103 + 12345) % 65521; x[i] = (s % 2000) / 1000 - 1; i = i + 1; }
+  return x;
+}
+fn db(x) { return 20 * log(x) / log(10); }
+fn lin(d) { return exp(d * log(10) / 20); }
+fn ref_biquad(x, rate, kind, f0, q, g) {
+  let w = 2 * pi() * f0 / rate; let cw = cos(w); let sw = sin(w); let al = sw / (2 * q);
+  let A = exp(g / 40 * log(10));
+  let b0 = 0; let b1 = 0; let b2 = 0; let a0 = 1; let a1 = 0; let a2 = 0;
+  if kind == 0 { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2; a0 = 1 + al; a1 = 0 - 2 * cw; a2 = 1 - al; }
+  if kind == 1 { b0 = (1 + cw) / 2; b1 = 0 - (1 + cw); b2 = (1 + cw) / 2; a0 = 1 + al; a1 = 0 - 2 * cw; a2 = 1 - al; }
+  if kind == 2 { b0 = 1 + al * A; b1 = 0 - 2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = 0 - 2 * cw; a2 = 1 - al / A; }
+  if kind == 3 {
+    let sq = 2 * sqrt(A) * al;
+    b0 = A * ((A + 1) - (A - 1) * cw + sq); b1 = 2 * A * ((A - 1) - (A + 1) * cw); b2 = A * ((A + 1) - (A - 1) * cw - sq);
+    a0 = (A + 1) + (A - 1) * cw + sq; a1 = 0 - 2 * ((A - 1) + (A + 1) * cw); a2 = (A + 1) + (A - 1) * cw - sq;
+  }
+  if kind == 4 {
+    let sq = 2 * sqrt(A) * al;
+    b0 = A * ((A + 1) + (A - 1) * cw + sq); b1 = 0 - 2 * A * ((A - 1) + (A + 1) * cw); b2 = A * ((A + 1) + (A - 1) * cw - sq);
+    a0 = (A + 1) - (A - 1) * cw + sq; a1 = 2 * ((A - 1) - (A + 1) * cw); a2 = (A + 1) - (A - 1) * cw - sq;
+  }
+  let out = array(len(x)); let c = 0;
+  while c < 2 {
+    let i = c; let n = len(x) / 2; let k = 0;
+    while k < n {
+      let xi = x[i];
+      let x1 = 0; let x2 = 0; let y1 = 0; let y2 = 0;
+      if k >= 1 { x1 = x[i - 2]; y1 = out[i - 2]; }
+      if k >= 2 { x2 = x[i - 4]; y2 = out[i - 4]; }
+      out[i] = (b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0 * 1;
+      i = i + 2; k = k + 1;
+    }
+    c = c + 1;
+  }
+  return out;
+}
+fn ref_compress(x, rate, th, ratio, at, rl, mk, sc) {
+  let ca = exp(0 - 1 / (rate * at / 1000)); let cr = exp(0 - 1 / (rate * rl / 1000));
+  let out = array(len(x)); let gr = 0; let i = 0;
+  while i < len(x) {
+    let l = max(abs(sc[i]), abs(sc[i + 1])); let ldb = 0 - 200;
+    if l > 0.0000000001 { ldb = db(l); }
+    let over = ldb - th; let target = 0;
+    if over > 0 { target = over * (1 - 1 / ratio); }
+    if target > gr { gr = ca * gr + (1 - ca) * target; } else { gr = cr * gr + (1 - cr) * target; }
+    let gain = lin(mk - gr);
+    out[i] = x[i] * gain; out[i + 1] = x[i + 1] * gain;
+    i = i + 2;
+  }
+  return out;
+}
+# densest check of the limiter: Lanczos-32 interpolation at 16x between every pair of samples
+fn sincv(v) { if v == 0 { return 1; } return sin(pi() * v) / (pi() * v); }
+fn lanczos_at(x, n, i, c, t) {
+  let acc = 0; let k = 0 - 31;
+  while k <= 32 {
+    let j = min(max(i + k, 0), n - 1); let d = t - k;
+    acc = acc + x[j * 2 + c] * sincv(d) * sincv(d / 32);
+    k = k + 1;
+  }
+  return acc;
+}
+fn dense_peak(x) {
+  let n = len(x) / 2; let pk = 0; let c = 0;
+  while c < 2 {
+    let i = 0;
+    while i < n {
+      if abs(x[i * 2 + c]) > pk { pk = abs(x[i * 2 + c]); }
+      let k = 1;
+      if i + 1 < n { while k < 16 { let v = abs(lanczos_at(x, n, i, c, k / 16)); if v > pk { pk = v; } k = k + 1; } }
+      i = i + 1;
+    }
+    c = c + 1;
+  }
+  return pk;
+}
+fn tail_peak(x, from) { let m = 0; let i = from; while i < len(x) { if abs(x[i]) > m { m = abs(x[i]); } i = i + 1; } return m; }
+fn main() {
+  let rate = 44100; let n = 0; let tol = 0.000000001;
+  let x = noise(300, 7);
+  # biquad: all five kinds against the reference; unit gain bell = identity
+  let kind = 0;
+  while kind < 5 {
+    assert(max_diff(audio_biquad(x, rate, kind, 1200, 0.9, 6), ref_biquad(x, rate, kind, 1200, 0.9, 6)) < tol);
+    n = n + 1; kind = kind + 1;
+  }
+  assert(max_diff(audio_biquad(x, rate, 2, 800, 1.4, 0), x) < tol); n = n + 1;
+  assert(max_diff(audio_biquad(x, rate, 2, 800, 1.4, 0 - 9), ref_biquad(x, rate, 2, 800, 1.4, 0 - 9)) < tol); n = n + 1;
+  # compressor: matches the reference, ratio 1 with no makeup is identity, sidechain drives the gain
+  let loud = tone(800, rate, 440, 0.9, 0);
+  assert(max_diff(audio_compress(loud, rate, 0 - 18, 4, 5, 80, 3, array(0)), ref_compress(loud, rate, 0 - 18, 4, 5, 80, 3, loud)) < tol);
+  assert(max_diff(audio_compress(loud, rate, 0 - 18, 1, 5, 80, 0, array(0)), loud) < tol);
+  let key = tone(800, rate, 60, 0.95, 0); let quiet = tone(800, rate, 440, 0.2, 0);
+  assert(max_diff(audio_compress(quiet, rate, 0 - 24, 8, 1, 120, 0, key), ref_compress(quiet, rate, 0 - 24, 8, 1, 120, 0, key)) < tol);
+  # sidechain ducking: quiet signal gets quieter than the same signal compressed by itself
+  let ducked = audio_compress(quiet, rate, 0 - 24, 8, 1, 120, 0, key); let selfc = audio_compress(quiet, rate, 0 - 24, 8, 1, 120, 0, array(0));
+  assert(tail_peak(ducked, 1200) < tail_peak(selfc, 1200) * 0.9);
+  assert(tail_peak(selfc, 1200) < tail_peak(quiet, 1200) * 0.99);   # self compression also acts
+  n = n + 4;
+  # limiter: nothing above the ceiling, quiet signals untouched, ceiling respected on hot signals
+  let hot = tone(2000, rate, 997, 1.8, 0.3); let ceil = lin(0 - 1);
+  let lim = audio_limit(hot, rate, 0 - 1, 1.5);
+  assert(dense_peak(lim) <= ceil * 1.005);
+  assert(dense_peak(lim) > ceil * 0.8);   # it limits, it does not flatten everything
+  let soft = tone(2000, rate, 997, 0.3, 0);
+  assert(max_diff(audio_limit(soft, rate, 0 - 1, 1.5), soft) < tol);
+  let clip = noise(3000, 3); let li = 0; while li < len(clip) { clip[li] = clip[li] * 3; li = li + 1; }
+  assert(dense_peak(audio_limit(clip, rate, 0 - 3, 1)) <= lin(0 - 3) * 1.005);
+  n = n + 4;
+  # LUFS: EBU Tech 3341 calibration, stereo 997 Hz at -23 dBFS reads -23.0 LUFS
+  let cal = array(rate * 2 * 5); let i = 0; let a = lin(0 - 23);
+  while i < rate * 5 { let v = a * sin(2 * pi() * 997 * i / rate); cal[i * 2] = v; cal[i * 2 + 1] = v; i = i + 1; }
+  let l1 = audio_lufs(cal, rate);
+  assert(abs(l1 - (0 - 23)) < 0.1);
+  # +6.02 dB of gain is +6.02 LU; silence reads as the floor value
+  let cal2 = array(len(cal)); i = 0; while i < len(cal) { cal2[i] = cal[i] * 2; i = i + 1; }
+  assert(abs(audio_lufs(cal2, rate) - l1 - 6.0206) < 0.01);
+  assert(audio_lufs(array(rate * 2 * 3), rate) < 0 - 100);
+  n = n + 3;
+  # wav round trip: 16-bit quantisation only
+  let src = tone(500, rate, 330, 0.7, 0.1);
+  wav("studio_au.wav", rate, src);
+  let back = wav_read("studio_au.wav");
+  assert(back[0] == rate); assert(len(back[1]) == len(src));
+  assert(max_diff(back[1], src) < 0.0001);
+  n = n + 3;
+  print(concat("studio audio: ", concat(text(n), " checks pass")));
+  return 0;
+}

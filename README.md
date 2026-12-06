@@ -130,6 +130,8 @@ The current source includes an interactive environment: `nex repl`. Try expressi
 | Machine learning | Experiment with small neural networks. |
 | Native code | Compile a limited set of programs to ARM64 machine instructions. |
 | Packages | Resolve versions, lock content hashes and pack reproducible archives from a local registry ([packages](docs/PACKAGES.md)). |
+| Studio | Compose images, colour, keying, text, transitions and sound by code, and render an edit described as data ([studio](docs/STUDIO.md), [coverage](docs/STUDIO_COVERAGE.md)). Not a generative model; no video input. |
+| Music | Notes, keys, meters, dynamics and tempo as data; a bar that does not add up is refused ([music](docs/MUSIC.md)). |
 | Safer code | Types, units of measure and exhaustive `match` are checked before the program runs ([types](docs/TYPES.md)). |
 
 Explore the [examples](examples/) for working research prototypes. NEX does not yet replace mature numerical, graphics or machine-learning frameworks.

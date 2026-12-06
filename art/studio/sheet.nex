@@ -1,0 +1,25 @@
+use "../../lib/studio.nex";
+# Contact sheet: six looks built only from lib/studio.nex, each 270 x 480.
+fn main() {
+  let w = 270; let h = 480;
+  let field = st_field(540, 800, 21, 90, 4);
+  let navy = st_rgb(10, 14, 40); let teal = st_rgb(20, 120, 140); let pink = st_rgb(255, 80, 130);
+  let bg = st_aurora(field, 540, 800, w, h, 2.2, navy, teal, pink);
+  let orb = st_orb(w, h, 135, 230, 110, st_rgb(255, 150, 60));
+  let hero = st_bloom(img_blend(bg, orb, 3, 0.85), w, h, 0.62, 0.2, 18, 0.55);
+  let b2 = st_aurora(field, 540, 800, w, h, 7.5, st_rgb(40, 8, 30), st_rgb(120, 40, 160), st_rgb(60, 220, 200));
+  let t1 = bg;
+  let t2 = st_film(hero, w, h, 4);
+  let t3 = st_glitch(hero, w, h, 5, 34);
+  let t4 = st_ripple(hero, w, h, 6, 46);
+  let t5 = st_tr_wipe(hero, b2, w, h, 0.5, 70);
+  let t6 = st_tr_zoom(hero, b2, w, h, 0.5);
+  let cw = 6 * w + 70; let ch = h + 20;
+  let sheet = st_solid(cw, ch, st_rgb(8, 8, 12));
+  let tiles = list(); push(tiles, t1); push(tiles, t2); push(tiles, t3); push(tiles, t4); push(tiles, t5); push(tiles, t6);
+  let i = 0;
+  while i < 6 { sheet = st_place(sheet, cw, ch, tiles[i], w, h, 10 + i * (w + 10), 10); i = i + 1; }
+  png("studio_sheet.png", cw, ch, sheet);
+  print(concat("sheet ", concat(text(cw), concat("x", text(ch)))));
+  return 0;
+}

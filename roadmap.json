@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "asOf": "2026-12-05",
-  "sourceCommit": "cc55dbe764daf22b8f93323b67ad5a5ce24b3583",
-  "release": "0.0.12 ANVIL",
-  "next": "0.0.13 LEDGER",
+  "asOf": "2026-12-06",
+  "sourceCommit": "0d6f4f13f62ac4c2edbaa12b3d816479e587a8e8",
+  "release": "0.0.13 LEDGER",
+  "next": "0.0.14 STUDIO",
   "groups": [
     {
       "id": "01",
@@ -392,11 +392,36 @@
           ]
         },
         {
+          "id": "studio",
+          "en": "Compositing, colour and audio kernels",
+          "es": "Composición, color y audio",
+          "status": "verified",
+          "criterion": "Whole-image, colour, keying, audio and analysis kernels each checked against a NEX reference and, where one exists, an independent oracle (ffmpeg, numpy); library and JSON edit rendered deterministically",
+          "evidence": "docs/STUDIO.md",
+          "requires": [
+            "graphics",
+            "audio",
+            "video"
+          ]
+        },
+        {
+          "id": "score",
+          "en": "Music theory and sheet music",
+          "es": "Teoría musical y partituras",
+          "status": "verified",
+          "criterion": "Exact note values and bars, key signatures, ties, dynamics and tempo ramps; malformed scores refused; voices in tune by independent FFT",
+          "evidence": "docs/MUSIC.md",
+          "requires": [
+            "audio",
+            "studio"
+          ]
+        },
+        {
           "id": "timeline",
           "en": "Unified media timeline",
           "es": "Línea temporal multimedia",
           "status": "planned",
-          "criterion": "Shared deterministic image, motion and sound graph",
+          "criterion": "Shared deterministic image, motion and sound graph (image and motion exist in lib/timeline.nex; sound is not yet in the same graph)",
           "evidence": "ROADMAP.md",
           "requires": [
             "graphics",

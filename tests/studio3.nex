@@ -1,0 +1,201 @@
+# Alpha, Gaussian, morphology, temporal median and motion blur against NEX references.
+fn clamp01(x) { if x > 1 { return 1; } if x > 0 { return x; } return 0; }
+fn test_image(w, h, seed) {
+  let img = array(w * h * 3); let i = 0; let s = seed;
+  while i < w * h * 3 { s = (s * 1103 + 12345) % 65521; img[i] = s % 256; i = i + 1; }
+  return img;
+}
+fn max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn cl(v, n) { if v < 0 { return 0; } if v > n - 1 { return n - 1; } return v; }
+fn bil(src, w, h, px, py, c) {
+  let fx = px - 0.5; let fy = py - 0.5;
+  let x0 = floor(fx); let y0 = floor(fy); let tx = fx - x0; let ty = fy - y0;
+  let xa = cl(x0, w); let xb = cl(x0 + 1, w); let ya = cl(y0, h); let yb = cl(y0 + 1, h);
+  let top = src[(ya * w + xa) * 3 + c] * (1 - tx) + src[(ya * w + xb) * 3 + c] * tx;
+  let bot = src[(yb * w + xa) * 3 + c] * (1 - tx) + src[(yb * w + xb) * 3 + c] * tx;
+  return top * (1 - ty) + bot * ty;
+}
+fn ref_gauss(img, w, h, sg) {
+  if sg == 0 { return img; }
+  let r = ceil3(sg); let wt = array(2 * r + 1); let tot = 0; let i = 0 - r;
+  while i <= r { wt[i + r] = exp(0 - i * i / (2 * sg * sg)); tot = tot + wt[i + r]; i = i + 1; }
+  i = 0; while i < 2 * r + 1 { wt[i] = wt[i] / tot; i = i + 1; }
+  let tmp = array(len(img)); let out = array(len(img)); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0;
+      while c < 3 {
+        let acc = 0; let k = 0 - r;
+        while k <= r { acc = acc + img[(y * w + cl(x + k, w)) * 3 + c] * wt[k + r]; k = k + 1; }
+        tmp[(y * w + x) * 3 + c] = acc; c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0;
+      while c < 3 {
+        let acc = 0; let k = 0 - r;
+        while k <= r { acc = acc + tmp[(cl(y + k, h) * w + x) * 3 + c] * wt[k + r]; k = k + 1; }
+        out[(y * w + x) * 3 + c] = acc; c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn ceil3(sg) { let v = 3 * sg; let f = floor(v); if f < v { return f + 1; } return f; }
+fn ref_morph(img, w, h, r, mode) {
+  let out = array(len(img)); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0;
+      while c < 3 {
+        let v = img[(y * w + x) * 3 + c]; let yy = y - r;
+        while yy <= y + r {
+          let xx = x - r;
+          while xx <= x + r {
+            if yy >= 0 && yy < h && xx >= 0 && xx < w {
+              let o = img[(yy * w + xx) * 3 + c];
+              if mode == 0 { if o < v { v = o; } } else { if o > v { v = o; } }
+            }
+            xx = xx + 1;
+          }
+          yy = yy + 1;
+        }
+        out[(y * w + x) * 3 + c] = v; c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn ref_median(imgs) {
+  let n = len(imgs); let out = array(len(imgs[0])); let i = 0;
+  while i < len(out) {
+    let col = list(); let j = 0;
+    while j < n { push(col, imgs[j][i]); j = j + 1; }
+    # insertion sort
+    let a = 1;
+    while a < n { let v = col[a]; let b = a - 1; while b >= 0 && col[b] > v { col[b + 1] = col[b]; b = b - 1; } col[b + 1] = v; a = a + 1; }
+    if n % 2 == 1 { out[i] = col[(n - 1) / 2]; } else { out[i] = (col[n / 2 - 1] + col[n / 2]) / 2; }
+    i = i + 1;
+  }
+  return out;
+}
+fn ref_motion(src, w, h, dx, dy, n) {
+  let out = array(len(src)); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0;
+      while c < 3 {
+        let acc = 0; let i = 0;
+        while i < n {
+          let t = 0; if n > 1 { t = i / (n - 1) - 0.5; }
+          acc = acc + bil(src, w, h, x + 0.5 + dx * t, y + 0.5 + dy * t, c); i = i + 1;
+        }
+        out[(y * w + x) * 3 + c] = acc / n; c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn ref_motion_field(src, w, h, fx, fy, k, n) {
+  let out = array(len(src)); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let p = (y * w + x) * 3;
+      let dx = (clamp01(fx[p] / 255) - 0.5) * k; let dy = (clamp01(fy[p] / 255) - 0.5) * k;
+      let c = 0;
+      while c < 3 {
+        let acc = 0; let i = 0;
+        while i < n {
+          let t = 0; if n > 1 { t = i / (n - 1) - 0.5; }
+          acc = acc + bil(src, w, h, x + 0.5 + dx * t, y + 0.5 + dy * t, c); i = i + 1;
+        }
+        out[p + c] = acc / n; c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn main() {
+  let w = 10; let h = 7; let img = test_image(w, h, 12); let n = 0; let tol = 0.000001;
+  # gaussian: sigma 0 identity, several sigmas, flat stays flat, wider than the image
+  assert(max_diff(img_gauss(img, w, h, 0), img) < tol);
+  assert(max_diff(img_gauss(img, w, h, 0.7), ref_gauss(img, w, h, 0.7)) < tol);
+  assert(max_diff(img_gauss(img, w, h, 2), ref_gauss(img, w, h, 2)) < tol);
+  assert(max_diff(img_gauss(img, w, h, 9.5), ref_gauss(img, w, h, 9.5)) < tol);
+  n = n + 4;
+  # morphology: erode <= original <= dilate, matches the 2D reference, r=0 identity
+  assert(max_diff(img_morph(img, w, h, 0, 0), img) < tol);
+  assert(max_diff(img_morph(img, w, h, 1, 0), ref_morph(img, w, h, 1, 0)) < tol);
+  assert(max_diff(img_morph(img, w, h, 2, 1), ref_morph(img, w, h, 2, 1)) < tol);
+  assert(max_diff(img_morph(img, w, h, 15, 1), ref_morph(img, w, h, 15, 1)) < tol);
+  let er = img_morph(img, w, h, 1, 0); let di = img_morph(img, w, h, 1, 1); let i = 0; let ok = 1;
+  while i < len(img) { if er[i] > img[i] || di[i] < img[i] { ok = 0; } i = i + 1; }
+  assert(ok == 1);
+  n = n + 5;
+  # median: odd and even counts, one image is identity, robust to a moving outlier
+  let a = test_image(w, h, 1); let b = test_image(w, h, 2); let c = test_image(w, h, 3); let d = test_image(w, h, 4);
+  let three = list(); push(three, a); push(three, b); push(three, c);
+  let four = list(); push(four, a); push(four, b); push(four, c); push(four, d);
+  let one = list(); push(one, a);
+  assert(max_diff(img_median(three), ref_median(three)) < tol);
+  assert(max_diff(img_median(four), ref_median(four)) < tol);
+  assert(max_diff(img_median(one), a) < tol);
+  let wall = array(w * h * 3); i = 0; while i < len(wall) { wall[i] = 100; i = i + 1; }
+  let frames = list(); let f = 0;
+  while f < 5 {
+    let fr = array(len(wall)); i = 0; while i < len(wall) { fr[i] = 100; i = i + 1; }
+    let px = (3 * w + f) * 3; fr[px] = 250; fr[px + 1] = 250; fr[px + 2] = 250;   # a passer-by moving across
+    push(frames, fr); f = f + 1;
+  }
+  assert(max_diff(img_median(frames), wall) < tol);
+  n = n + 4;
+  # motion blur: zero vector identity, directional and field versions vs references
+  assert(max_diff(img_motion(img, w, h, 0, 0, 5), img) < tol);
+  assert(max_diff(img_motion(img, w, h, 4, 0, 5), ref_motion(img, w, h, 4, 0, 5)) < tol);
+  assert(max_diff(img_motion(img, w, h, -3, 2.5, 8), ref_motion(img, w, h, -3, 2.5, 8)) < tol);
+  assert(max_diff(img_motion(img, w, h, 6, 6, 1), img) < tol);
+  let fx = test_image(w, h, 61); let fy = test_image(w, h, 62);
+  assert(max_diff(img_motion_field(img, w, h, fx, fy, 8, 6), ref_motion_field(img, w, h, fx, fy, 8, 6)) < tol);
+  n = n + 5;
+  # alpha: split / join round trip, png_rgba round trip keeps the alpha channel exactly
+  let rgba = array(w * h * 4); i = 0;
+  while i < w * h { rgba[i * 4] = (i * 37) % 256; rgba[i * 4 + 1] = (i * 91) % 256; rgba[i * 4 + 2] = (i * 13) % 256; rgba[i * 4 + 3] = (i * 29) % 256; i = i + 1; }
+  let parts = img_alpha_split(rgba, w, h);
+  assert(max_diff(img_alpha_join(parts[0], parts[1]), rgba) == 0);
+  i = 0;
+  while i < w * h {
+    assert(parts[1][i * 3] == rgba[i * 4 + 3]); assert(parts[1][i * 3 + 1] == rgba[i * 4 + 3]); assert(parts[1][i * 3 + 2] == rgba[i * 4 + 3]);
+    assert(parts[0][i * 3] == rgba[i * 4]); assert(parts[0][i * 3 + 2] == rgba[i * 4 + 2]);
+    i = i + 1;
+  }
+  png_rgba("studio_rgba.png", w, h, rgba);
+  let back = image_read_rgba("studio_rgba.png");
+  assert(back[0] == w); assert(back[1] == h);
+  assert(max_diff(back[2], rgba) == 0);
+  n = n + 6;
+  print(concat("studio kernels 3: ", concat(text(n), " checks agree with the NEX reference")));
+  return 0;
+}

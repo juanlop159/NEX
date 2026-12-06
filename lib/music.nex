@@ -1,0 +1,241 @@
+# MUSIC: the theory of music as part of the language.
+#
+# Pitches are MIDI numbers (C4 = 60, A4 = 69). Names use scientific pitch
+# notation: letter, accidentals (# sharp, b flat, x double sharp, bb double flat,
+# n natural), octave: "C4", "F#3", "Bb5", "Ebb4".
+# Durations are exact integers of ticks, 960 per quarter note (the MIDI
+# standard), so a bar either fills its time signature exactly or it does not.
+# Nothing here uses floating point for time.
+
+# --- pitch ------------------------------------------------------------------
+fn mu_letter_pc(c) {              # c is a byte: C D E F G A B
+  if c == 67 { return 0; } if c == 68 { return 2; } if c == 69 { return 4; } if c == 70 { return 5; }
+  if c == 71 { return 7; } if c == 65 { return 9; } if c == 66 { return 11; }
+  return 0 - 1;
+}
+fn mu_is_digit(c) { return c >= 48 && c <= 57; }
+# Parse a pitch name to MIDI. Stops the program on anything malformed.
+fn mu_midi(name) {
+  let n = len(name);
+  if n < 2 { error(concat("music: bad pitch ", name)); }
+  let pc = mu_letter_pc(name[0]);
+  if pc < 0 { error(concat("music: bad pitch letter in ", name)); }
+  let i = 1; let acc = 0;
+  while i < n && (name[i] == 35 || name[i] == 98 || name[i] == 120 || name[i] == 110) {
+    if name[i] == 35 { acc = acc + 1; } if name[i] == 120 { acc = acc + 2; } if name[i] == 98 { acc = acc - 1; }
+    i = i + 1;
+  }
+  let neg = 0;
+  if i < n && name[i] == 45 { neg = 1; i = i + 1; }
+  if i >= n { error(concat("music: no octave in ", name)); }
+  let oct = 0;
+  while i < n { if !mu_is_digit(name[i]) { error(concat("music: bad octave in ", name)); } oct = oct * 10 + name[i] - 48; i = i + 1; }
+  if neg == 1 { oct = 0 - oct; }
+  let m = (oct + 1) * 12 + pc + acc;
+  if m < 0 || m > 127 { error(concat("music: pitch out of the MIDI range: ", name)); }
+  return m;
+}
+fn mu_pc_name(pc, flats) {
+  let sharp = list(); push(sharp, "C"); push(sharp, "C#"); push(sharp, "D"); push(sharp, "D#"); push(sharp, "E"); push(sharp, "F"); push(sharp, "F#"); push(sharp, "G"); push(sharp, "G#"); push(sharp, "A"); push(sharp, "A#"); push(sharp, "B");
+  let flat = list(); push(flat, "C"); push(flat, "Db"); push(flat, "D"); push(flat, "Eb"); push(flat, "E"); push(flat, "F"); push(flat, "Gb"); push(flat, "G"); push(flat, "Ab"); push(flat, "A"); push(flat, "Bb"); push(flat, "B");
+  let p = pc % 12; if p < 0 { p = p + 12; }
+  if flats == 1 { return flat[p]; }
+  return sharp[p];
+}
+fn mu_name(midi, flats) { return concat(mu_pc_name(midi, flats), text(floor(midi / 12) - 1)); }
+# Frequency in Hz in equal temperament, with A4 at `a4` (440 is the usual).
+fn mu_freq(midi, a4) { return a4 * exp((midi - 69) / 12 * log(2)); }
+fn mu_cents(f1, f2) { return 1200 * log(f2 / f1) / log(2); }
+
+# --- intervals ----------------------------------------------------------------
+fn mu_interval_name(semitones) {
+  let s = semitones; if s < 0 { s = 0 - s; }
+  let names = list(); push(names, "unison"); push(names, "minor 2nd"); push(names, "major 2nd"); push(names, "minor 3rd"); push(names, "major 3rd");
+  push(names, "perfect 4th"); push(names, "tritone"); push(names, "perfect 5th"); push(names, "minor 6th"); push(names, "major 6th");
+  push(names, "minor 7th"); push(names, "major 7th"); push(names, "octave");
+  if s <= 12 { return names[s]; }
+  return concat(mu_interval_name(s % 12), concat(" + ", concat(text(floor(s / 12)), " octave(s)")));
+}
+
+# --- scales and modes -----------------------------------------------------------
+# Returns the semitone steps from the tonic, ascending, one octave without the repeated tonic.
+fn mu_mode(name) {
+  let r = list();
+  if name == "major" || name == "ionian" { push(r, 0); push(r, 2); push(r, 4); push(r, 5); push(r, 7); push(r, 9); push(r, 11); return r; }
+  if name == "minor" || name == "aeolian" { push(r, 0); push(r, 2); push(r, 3); push(r, 5); push(r, 7); push(r, 8); push(r, 10); return r; }
+  if name == "harmonic minor" { push(r, 0); push(r, 2); push(r, 3); push(r, 5); push(r, 7); push(r, 8); push(r, 11); return r; }
+  if name == "melodic minor" { push(r, 0); push(r, 2); push(r, 3); push(r, 5); push(r, 7); push(r, 9); push(r, 11); return r; }
+  if name == "dorian" { push(r, 0); push(r, 2); push(r, 3); push(r, 5); push(r, 7); push(r, 9); push(r, 10); return r; }
+  if name == "phrygian" { push(r, 0); push(r, 1); push(r, 3); push(r, 5); push(r, 7); push(r, 8); push(r, 10); return r; }
+  if name == "lydian" { push(r, 0); push(r, 2); push(r, 4); push(r, 6); push(r, 7); push(r, 9); push(r, 11); return r; }
+  if name == "mixolydian" { push(r, 0); push(r, 2); push(r, 4); push(r, 5); push(r, 7); push(r, 9); push(r, 10); return r; }
+  if name == "locrian" { push(r, 0); push(r, 1); push(r, 3); push(r, 5); push(r, 6); push(r, 8); push(r, 10); return r; }
+  if name == "phrygian dominant" || name == "flamenco" { push(r, 0); push(r, 1); push(r, 4); push(r, 5); push(r, 7); push(r, 8); push(r, 10); return r; }
+  if name == "major pentatonic" { push(r, 0); push(r, 2); push(r, 4); push(r, 7); push(r, 9); return r; }
+  if name == "minor pentatonic" { push(r, 0); push(r, 3); push(r, 5); push(r, 7); push(r, 10); return r; }
+  if name == "blues" { push(r, 0); push(r, 3); push(r, 5); push(r, 6); push(r, 7); push(r, 10); return r; }
+  if name == "whole tone" { push(r, 0); push(r, 2); push(r, 4); push(r, 6); push(r, 8); push(r, 10); return r; }
+  if name == "chromatic" { let i = 0; while i < 12 { push(r, i); i = i + 1; } return r; }
+  error(concat("music: unknown mode ", name));
+  return r;
+}
+# The pitch `degree` steps up the scale (0 = tonic), crossing octaves.
+fn mu_scale_pitch(tonic, mode, degree) {
+  let m = mu_mode(mode); let n = len(m); let oct = floor(degree / n); let d = degree - oct * n;
+  return tonic + oct * 12 + m[d];
+}
+fn mu_in_scale(tonic, mode, pitch) {
+  let m = mu_mode(mode); let pc = ((pitch - tonic) % 12 + 12) % 12; let i = 0;
+  while i < len(m) { if m[i] == pc { return 1; } i = i + 1; }
+  return 0;
+}
+
+# --- key signatures and the circle of fifths ----------------------------------------
+# Number of sharps (positive) or flats (negative) of a key. tonic is a pitch class
+# 0..11 spelled as the key is written: pass the name, e.g. "Bb", "F#", "D".
+fn mu_pc_of_name(n) {
+  let pc = mu_letter_pc(n[0]); let i = 1;
+  while i < len(n) { if n[i] == 35 { pc = pc + 1; } if n[i] == 98 { pc = pc - 1; } i = i + 1; }
+  return (pc % 12 + 12) % 12;
+}
+fn mu_fifths(tonic_name, mode) {
+  # fifths of the major key on the same tonic, then shift by mode
+  if len(tonic_name) < 1 { error("music: the key needs a tonic"); }
+  let letter = mu_letter_pc(tonic_name[0]); let acc = 0; let i = 1;
+  if letter < 0 { error(concat("music: bad key tonic ", tonic_name)); }
+  while i < len(tonic_name) {
+    if tonic_name[i] == 35 { acc = acc + 1; } else { if tonic_name[i] == 98 { acc = acc - 1; } else { error(concat("music: bad key tonic ", tonic_name)); } }
+    i = i + 1;
+  }
+  # fifths of natural-letter major keys: C0 G1 D2 A3 E4 B5 F-1
+  let base = 0;
+  if letter == 7 { base = 1; } if letter == 2 { base = 2; } if letter == 9 { base = 3; } if letter == 4 { base = 4; } if letter == 11 { base = 5; } if letter == 5 { base = 0 - 1; }
+  let major = base + acc * 7;
+  if mode == "major" || mode == "ionian" { return major; }
+  if mode == "minor" || mode == "aeolian" { return major - 3; }
+  if mode == "dorian" { return major - 2; } if mode == "phrygian" { return major - 4; }
+  if mode == "lydian" { return major + 1; } if mode == "mixolydian" { return major - 1; } if mode == "locrian" { return major - 5; }
+  error(concat("music: no key signature for mode ", mode));
+  return 0;
+}
+# The letters that carry accidentals, in order: sharps F C G D A E B, flats the reverse.
+fn mu_signature_letters(fifths) {
+  let order = list(); push(order, 70); push(order, 67); push(order, 71); push(order, 68); push(order, 65); push(order, 69); push(order, 66);
+  let out = list(); let i = 0;
+  if fifths > 0 { while i < fifths && i < 7 { push(out, order[i]); i = i + 1; } }
+  if fifths < 0 { while i < 0 - fifths && i < 7 { push(out, order[6 - i]); i = i + 1; } }
+  return out;
+}
+# The semitone shift the key signature gives a written letter (0, +1 or -1).
+fn mu_signature_shift(fifths, letter) {
+  let ls = mu_signature_letters(fifths); let i = 0;
+  while i < len(ls) { if ls[i] == letter { if fifths > 0 { return 1; } return 0 - 1; } i = i + 1; }
+  return 0;
+}
+
+# --- durations, exact -----------------------------------------------------------------
+fn mu_ppq() { return 960; }
+# Base values: w whole, h half, q quarter, e eighth, s sixteenth, t thirty-second, x sixty-fourth.
+fn mu_base_ticks(c) {
+  if c == 119 { return 3840; } if c == 104 { return 1920; } if c == 113 { return 960; } if c == 101 { return 480; }
+  if c == 115 { return 240; } if c == 116 { return 120; } if c == 120 { return 60; }
+  return 0 - 1;
+}
+# "q" quarter, "q." dotted, "q.." double dotted, "e3" an eighth in a triplet (2/3), "q5" in a quintuplet (4/5).
+fn mu_ticks(dur) {
+  let b = mu_base_ticks(dur[0]);
+  if b < 0 { error(concat("music: unknown duration ", dur)); }
+  let i = 1; let dots = 0;
+  while i < len(dur) && dur[i] == 46 { dots = dots + 1; i = i + 1; }
+  let t = b;
+  if dots == 1 { t = b * 3 / 2; } if dots == 2 { t = b * 7 / 4; } if dots > 2 { error(concat("music: too many dots in ", dur)); }
+  if t != floor(t) { error(concat("music: not a whole number of ticks: ", dur)); }
+  if i < len(dur) {
+    let tup = parse_number(slice(dur, i, len(dur)));
+    if tup == 3 { t = t * 2 / 3; } else { if tup == 5 { t = t * 4 / 5; } else { if tup == 7 { t = t * 4 / 7; } else { error(concat("music: unknown tuplet in ", dur)); } } }
+    if t != floor(t) { error(concat("music: not a whole number of ticks: ", dur)); }
+  }
+  return t;
+}
+# Ticks in one bar of n/d.
+fn mu_bar_ticks(n, d) {
+  let t = n * 3840 / d;
+  if t != floor(t) { error("music: this time signature does not divide the tick grid"); }
+  return t;
+}
+# Beats per bar as felt: compound meters (6/8, 9/8, 12/8) count in dotted quarters.
+fn mu_beats(n, d) {
+  if d == 8 && n % 3 == 0 && n > 3 { return n / 3; }
+  return n;
+}
+fn mu_beat_ticks(n, d) {
+  if d == 8 && n % 3 == 0 && n > 3 { return 1440; }
+  return 3840 / d;
+}
+
+# --- chords ------------------------------------------------------------------------------
+fn mu_quality(q) {
+  let r = list();
+  if q == "" || q == "maj" { push(r, 0); push(r, 4); push(r, 7); return r; }
+  if q == "m" || q == "min" { push(r, 0); push(r, 3); push(r, 7); return r; }
+  if q == "dim" { push(r, 0); push(r, 3); push(r, 6); return r; }
+  if q == "aug" { push(r, 0); push(r, 4); push(r, 8); return r; }
+  if q == "sus2" { push(r, 0); push(r, 2); push(r, 7); return r; }
+  if q == "sus4" { push(r, 0); push(r, 5); push(r, 7); return r; }
+  if q == "maj7" { push(r, 0); push(r, 4); push(r, 7); push(r, 11); return r; }
+  if q == "7" { push(r, 0); push(r, 4); push(r, 7); push(r, 10); return r; }
+  if q == "m7" { push(r, 0); push(r, 3); push(r, 7); push(r, 10); return r; }
+  if q == "m7b5" { push(r, 0); push(r, 3); push(r, 6); push(r, 10); return r; }
+  if q == "dim7" { push(r, 0); push(r, 3); push(r, 6); push(r, 9); return r; }
+  if q == "mmaj7" { push(r, 0); push(r, 3); push(r, 7); push(r, 11); return r; }
+  if q == "6" { push(r, 0); push(r, 4); push(r, 7); push(r, 9); return r; }
+  if q == "m6" { push(r, 0); push(r, 3); push(r, 7); push(r, 9); return r; }
+  if q == "9" { push(r, 0); push(r, 4); push(r, 7); push(r, 10); push(r, 14); return r; }
+  if q == "maj9" { push(r, 0); push(r, 4); push(r, 7); push(r, 11); push(r, 14); return r; }
+  if q == "m9" { push(r, 0); push(r, 3); push(r, 7); push(r, 10); push(r, 14); return r; }
+  if q == "add9" { push(r, 0); push(r, 4); push(r, 7); push(r, 14); return r; }
+  error(concat("music: unknown chord quality ", q));
+  return r;
+}
+fn mu_chord(root, quality) {
+  let q = mu_quality(quality); let out = list(); let i = 0;
+  while i < len(q) { push(out, root + q[i]); i = i + 1; }
+  return out;
+}
+# Quality names, for identification, in the order they are tried (simplest first).
+fn mu_quality_names() {
+  let l = list(); push(l, ""); push(l, "m"); push(l, "dim"); push(l, "aug"); push(l, "sus2"); push(l, "sus4");
+  push(l, "maj7"); push(l, "7"); push(l, "m7"); push(l, "m7b5"); push(l, "dim7"); push(l, "mmaj7"); push(l, "6"); push(l, "m6");
+  push(l, "9"); push(l, "maj9"); push(l, "m9"); push(l, "add9");
+  return l;
+}
+fn mu_pc_mask(pitches) { let m = 0; let i = 0; while i < len(pitches) { let pc = ((pitches[i] % 12) + 12) % 12; m = m - floor(m / pow2(pc)) % 2 * pow2(pc) + pow2(pc); i = i + 1; } return m; }
+fn pow2(k) { let r = 1; let i = 0; while i < k { r = r * 2; i = i + 1; } return r; }
+fn mu_mask_of(root_pc, quality) {
+  let q = mu_quality(quality); let m = 0; let i = 0;
+  while i < len(q) { let pc = (root_pc + q[i]) % 12; if floor(m / pow2(pc)) % 2 == 0 { m = m + pow2(pc); } i = i + 1; }
+  return m;
+}
+# Name a set of pitches as a chord: "Cmaj7", "Am", "G7/B" (inversion shown after the slash).
+# Returns "" if no chord in the table fits exactly. The lowest pitch decides the bass note.
+fn mu_identify(pitches, flats) {
+  if len(pitches) < 3 { return ""; }
+  let mask = mu_pc_mask(pitches); let bass = pitches[0]; let i = 0;
+  while i < len(pitches) { if pitches[i] < bass { bass = pitches[i]; } i = i + 1; }
+  let names = mu_quality_names(); let found = ""; let pc = 0;
+  # prefer the bass note as root, then the other pitch classes
+  let order = list(); push(order, ((bass % 12) + 12) % 12);
+  i = 0; while i < len(pitches) { let p = ((pitches[i] % 12) + 12) % 12; let seen = 0; let j = 0; while j < len(order) { if order[j] == p { seen = 1; } j = j + 1; } if seen == 0 { push(order, p); } i = i + 1; }
+  let r = 0;
+  while r < len(order) && found == "" {
+    let q = 0;
+    while q < len(names) && found == "" {
+      if mu_mask_of(order[r], names[q]) == mask { found = concat(mu_pc_name(order[r], flats), names[q]); pc = order[r]; }
+      q = q + 1;
+    }
+    r = r + 1;
+  }
+  if found == "" { return ""; }
+  if ((bass % 12) + 12) % 12 != pc { return concat(found, concat("/", mu_pc_name(bass, flats))); }
+  return found;
+}

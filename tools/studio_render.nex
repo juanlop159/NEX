@@ -1,0 +1,27 @@
+use "../lib/timeline.nex";
+# Render the timeline in ./edit.json.
+#   nex run tools/studio_render.nex 0   all frames  -> frame_000.png ...  (nex movie reads these)
+#   nex run tools/studio_render.nex N   only frame N-1
+#   nex run tools/studio_render.nex -1  only print the frame count and duration
+# Run it from the directory that holds edit.json; image paths in the file are relative to it.
+fn frame_file(i) {
+  let n = text(i);
+  if i < 10 { n = concat("00", n); } else { if i < 100 { n = concat("0", n); } }
+  return concat(concat("frame_", n), ".png");
+}
+fn main() {
+  let which = arg(0);
+  let tl = tl_load(read("edit.json"));
+  let n = tl_frame_count(tl);
+  if which == 0 - 1 { print(concat(text(n), " frames")); return 0; }
+  if n < 1 || n > 3600 { error("timeline: the edit must be 1 to 3600 frames long"); }
+  let font = font_new(); let ctx = tl_prepare(tl); let w = tl_width(tl); let h = tl_height(tl);
+  if which == 0 {
+    let i = 0;
+    while i < n { png(frame_file(i), w, h, tl_frame(tl, ctx, font, i)); i = i + 1; }
+    return 0;
+  }
+  if which > n { error("timeline: no such frame"); }
+  png(frame_file(which - 1), w, h, tl_frame(tl, ctx, font, which - 1));
+  return 0;
+}

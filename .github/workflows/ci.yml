@@ -67,8 +67,27 @@ jobs:
         run: python3 tests/plate6_art.py
       - name: PLATE 007 is what the heap measures today, natively and on the hosted VM
         run: python3 tests/plate7_art.py
+      - name: PLATE 008 is what STUDIO measures and composes today (kernels against NEX references, sound against an independent meter, photographs on their pixels)
+        run: python3 tests/plate8_art.py
       - name: NEX TODAY film frames are deterministic, 800x450 and reveal their ink
         run: python3 tests/film_check.py
+      - name: Install the independent audio oracle (ffmpeg, numpy)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then brew install ffmpeg; else sudo apt-get install -y ffmpeg; fi
+          python3 -m pip install --user --break-system-packages numpy || python3 -m pip install --user numpy
+      - name: Studio audio against ffmpeg ebur128 and the analytic filter response
+        run: python3 tests/studio_audio_check.py
+      - name: Studio timeline refuses bad edits and renders deterministically
+        run: python3 tests/timeline_check.py
+      - name: Studio audio analysis against numpy and the demo soundtrack's known hits
+        run: python3 tests/studio_analysis_check.py
+      - name: Studio 3D LUT against ffmpeg lut3d and the .cube reader's refusals
+        run: python3 tests/studio_color_check.py
+      - name: Sheet music is checked like a program (bars, ties, keys, meters)
+        run: python3 tests/score_check.py
+      - name: Instrument voices are in tune (FFT pitch within their stated cents)
+        run: python3 tests/studio_voice_check.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
       - name: PLATE 004 is drawn from the real toolchain, identically by nexvm and the Go host

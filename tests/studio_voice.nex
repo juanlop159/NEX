@@ -1,0 +1,48 @@
+fn max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn peak(a) { let m = 0; let i = 0; while i < len(a) { if abs(a[i]) > m { m = abs(a[i]); } i = i + 1; } return m; }
+fn crossings(a) { let c = 0; let i = 2; while i < len(a) { if a[i - 2] < 0 && a[i] >= 0 { c = c + 1; } i = i + 2; } return c; }
+fn main() {
+  let n = 0; let rate = 48000;
+  # length is the note plus the release of its voice, in whole frames, stereo
+  let s = audio_voice(0, 440, 1, 1, rate);
+  assert(len(s) == 2 * 49920); n = n + 1;
+  let k = 0; let ok = 1;
+  while k < 6 { let v = audio_voice(k, 220, 0.5, 1, rate); if len(v) <= 2 * 24000 || len(v) % 2 != 0 { ok = 0; } k = k + 1; }
+  assert(ok == 1); n = n + 1;
+  # deterministic, channels equal, amplitude scales linearly, never louder than asked
+  k = 0;
+  while k < 6 {
+    let a = audio_voice(k, 330, 0.4, 1, rate); let b = audio_voice(k, 330, 0.4, 1, rate); let h = audio_voice(k, 330, 0.4, 0.5, rate);
+    assert(max_diff(a, b) == 0);
+    let i = 0; let same = 1; while i < len(a) { if a[i] != a[i + 1] { same = 0; } i = i + 2; }
+    assert(same == 1);
+    let hh = array(len(a)); i = 0; while i < len(a) { hh[i] = a[i] * 0.5; i = i + 1; }
+    assert(max_diff(hh, h) < 0.000000001);
+    assert(abs(peak(a) - 1) < 0.000001);
+    n = n + 5; k = k + 1;
+  }
+  # tail: every voice ends in silence
+  k = 0; ok = 1;
+  while k < 6 { let v = audio_voice(k, 220, 0.3, 1, rate); let i = len(v) - 40; while i < len(v) { if abs(v[i]) > 0.001 { ok = 0; } i = i + 1; } k = k + 1; }
+  assert(ok == 1); n = n + 1;
+  # a sine of f Hz crosses zero upward about f times a second
+  let c = crossings(audio_voice(0, 440, 1, 1, rate)); assert(abs(c - 440 * 1.04) <= 1.5); n = n + 1;        # upward crossings: f times the length, tail included
+  c = crossings(audio_voice(0, 110, 2, 1, rate)); assert(abs(c - 110 * 2.04) <= 1.5); n = n + 1;
+  # voices differ
+  let a0 = audio_voice(0, 440, 0.3, 1, rate); let a1 = audio_voice(1, 440, 0.3, 1, rate); let a5 = audio_voice(5, 440, 0.3, 1, rate);
+  assert(max_diff(slice_arr(a0, 5000), slice_arr(a1, 5000)) > 0.1); assert(max_diff(slice_arr(a1, 5000), slice_arr(a5, 5000)) > 0.1); n = n + 2;
+  # mixing: placement, gains per side, truncation, the destination is untouched
+  let dst = array(20); let src = array(6); src[0] = 1; src[1] = 1; src[2] = 2; src[3] = 2; src[4] = 3; src[5] = 3;
+  let mx = audio_mix(dst, src, 2, 0.5, 2);
+  assert(mx[4] == 0.5 && mx[5] == 2 && mx[6] == 1 && mx[7] == 4 && mx[8] == 1.5 && mx[9] == 6); assert(mx[3] == 0 && mx[10] == 0); assert(dst[4] == 0); n = n + 5;
+  let tr = audio_mix(array(8), src, 3, 1, 1); assert(len(tr) == 8); assert(tr[6] == 1 && tr[7] == 1); n = n + 2;
+  let two = audio_mix(audio_mix(array(10), src, 0, 1, 1), src, 0, 1, 1); assert(two[0] == 2 && two[4] == 6); n = n + 1;
+  print(concat("studio voice: ", concat(text(n), " checks pass")));
+  return 0;
+}
+fn slice_arr(a, n) { let r = array(n); let i = 0; while i < n { r[i] = a[i + 2000]; i = i + 1; } return r; }

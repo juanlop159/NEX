@@ -1,0 +1,762 @@
+# PLATE 008 support: the STUDIO kernels checked against references written in NEX, with the count and the
+# largest difference kept per kernel.
+#
+# The helpers and the four suites below are tests/studio.nex, studio2.nex, studio3.nex and studio_audio.nex
+# with their assertions turned into accounting: the same inputs, the same references, the same tolerances and
+# the same counting of checks (tests/plate8_art.py compares the totals with what those four programs print).
+# A check that fails stops the program, exactly as it does in the tests. Nothing here is a model of the
+# kernels: the references are the slow NEX versions the tests have always held them to.
+# The suites leave plate8_rt.png, plate8_rgba.png and plate8_rt.wav in the working directory.
+
+# acc = [checks per kernel, largest difference per kernel, [index of the kernel being checked]]
+fn vf_names() {
+  let n = list();
+  push(n, "img_scale"); push(n, "img_blur"); push(n, "img_gauss"); push(n, "img_blend"); push(n, "img_mix");
+  push(n, "img_grade"); push(n, "img_threshold"); push(n, "img_noise"); push(n, "img_gradient"); push(n, "img_affine");
+  push(n, "img_displace"); push(n, "img_chroma"); push(n, "img_morph"); push(n, "img_median"); push(n, "img_motion");
+  push(n, "img_motion_field"); push(n, "img_alpha_split"); push(n, "img_alpha_join"); push(n, "image_read");
+  push(n, "image_read_rgba"); push(n, "png_rgba"); push(n, "wav_read"); push(n, "audio_biquad");
+  push(n, "audio_compress"); push(n, "audio_limit"); push(n, "audio_lufs");
+  return n;
+}
+fn vf_new() {
+  let a = list(); push(a, array(26)); push(a, array(26)); push(a, array(1));
+  return a;
+}
+fn vf_sec(acc, name) {
+  let n = vf_names(); let i = 0;
+  while i < len(n) { if n[i] == name { acc[2][0] = i; return 0; } i = i + 1; }
+  error(concat("plate 8: no kernel called ", name));
+  return 0;
+}
+fn vf_add(acc, k) { let c = acc[0]; let i = acc[2][0]; c[i] = c[i] + k; return 0; }
+fn vf_note(acc, d) { let m = acc[1]; let i = acc[2][0]; if d > m[i] { m[i] = d; } return 0; }
+# The difference must be under the tolerance; it is kept when it is the largest so far.
+fn vf_lt(acc, d, tol) { assert(d < tol); vf_note(acc, d); return 0; }
+fn vf_eq0(acc, d) { assert(d == 0); vf_note(acc, d); return 0; }
+
+fn vf_clamp01(x) { if x > 1 { return 1; } if x > 0 { return x; } return 0; }
+fn vf_px_at(w, h, x, y) {
+  let xx = x; let yy = y;
+  if xx < 0 { xx = 0; } if xx > w - 1 { xx = w - 1; }
+  if yy < 0 { yy = 0; } if yy > h - 1 { yy = h - 1; }
+  return (yy * w + xx) * 3;
+}
+fn vf_test_image(w, h, seed) {
+  let img = array(w * h * 3);
+  let i = 0; let s = seed;
+  while i < w * h * 3 {
+    s = (s * 1103 + 12345) % 65521;
+    img[i] = s % 256;
+    i = i + 1;
+  }
+  return img;
+}
+fn vf_max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn vf_ref_scale(src, w, h, nw, nh) {
+  let out = array(nw * nh * 3);
+  let y = 0;
+  while y < nh {
+    let fy = (y + 0.5) * h / nh - 0.5;
+    let y0 = floor(fy); let ty = fy - y0; let y1 = y0 + 1;
+    let x = 0;
+    while x < nw {
+      let fx = (x + 0.5) * w / nw - 0.5;
+      let x0 = floor(fx); let tx = fx - x0; let x1 = x0 + 1;
+      let c = 0;
+      while c < 3 {
+        let a = src[vf_px_at(w, h, x0, y0) + c] * (1 - tx) + src[vf_px_at(w, h, x1, y0) + c] * tx;
+        let b = src[vf_px_at(w, h, x0, y1) + c] * (1 - tx) + src[vf_px_at(w, h, x1, y1) + c] * tx;
+        out[(y * nw + x) * 3 + c] = a * (1 - ty) + b * ty;
+        c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_ref_box(img, w, h, r, horizontal) {
+  let out = array(w * h * 3);
+  let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0;
+      while c < 3 {
+        let sum = 0; let k = 0 - r;
+        while k <= r {
+          if horizontal { sum = sum + img[vf_px_at(w, h, x + k, y) + c]; }
+          else { sum = sum + img[vf_px_at(w, h, x, y + k) + c]; }
+          k = k + 1;
+        }
+        out[(y * w + x) * 3 + c] = sum / (2 * r + 1);
+        c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_ref_blur(img, w, h, r) {
+  let cur = img; let pass = 0;
+  while pass < 3 {
+    cur = vf_ref_box(vf_ref_box(cur, w, h, r, 1), w, h, r, 0);
+    pass = pass + 1;
+  }
+  return cur;
+}
+fn vf_ref_bmix(x, y, mode) {
+  if mode == 0 { return y; }
+  if mode == 1 { return min(1, x + y); }
+  if mode == 2 { return x * y; }
+  if mode == 3 { return 1 - (1 - x) * (1 - y); }
+  if mode == 4 { if x < 0.5 { return 2 * x * y; } return 1 - 2 * (1 - x) * (1 - y); }
+  if mode == 5 { return (1 - 2 * y) * x * x + 2 * y * x; }
+  return abs(x - y);
+}
+fn vf_ref_blend(d, s, mode, op) {
+  let out = array(len(d)); let i = 0;
+  while i < len(d) {
+    let x = vf_clamp01(d[i] / 255); let y = vf_clamp01(s[i] / 255);
+    out[i] = (x + (vf_ref_bmix(x, y, mode) - x) * op) * 255;
+    i = i + 1;
+  }
+  return out;
+}
+fn vf_ref_pow(v, e) { if v <= 0 { return 0; } return exp(log(v) * e); }
+fn vf_ref_grade(img, ex, ct, sat, gm) {
+  let out = array(len(img)); let gain = exp(ex * log(2)); let i = 0;
+  while i < len(img) {
+    let r = (img[i] / 255 * gain - 0.5) * ct + 0.5;
+    let g = (img[i + 1] / 255 * gain - 0.5) * ct + 0.5;
+    let b = (img[i + 2] / 255 * gain - 0.5) * ct + 0.5;
+    let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    out[i] = vf_ref_pow(vf_clamp01(lum + (r - lum) * sat), 1 / gm) * 255;
+    out[i + 1] = vf_ref_pow(vf_clamp01(lum + (g - lum) * sat), 1 / gm) * 255;
+    out[i + 2] = vf_ref_pow(vf_clamp01(lum + (b - lum) * sat), 1 / gm) * 255;
+    i = i + 3;
+  }
+  return out;
+}
+fn vf_lattice(ix, iy, seed, oct) {
+  let m = 2147483647;
+  let v = ((ix * 1597 + iy * 51749 + seed * 7919 + oct * 104729) % m + m) % m;
+  v = (v * 48271) % m; v = (v * 48271) % m; v = (v * 48271) % m;
+  return v / m;
+}
+fn vf_ref_noise(w, h, seed, cell, oct) {
+  let out = array(w * h * 3); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let sum = 0; let tot = 0; let amp = 1; let cs = cell; let o = 0;
+      while o < oct {
+        let u = (x + 0.5) / cs; let v = (y + 0.5) / cs;
+        let fx = floor(u); let fy = floor(v);
+        let tx = u - fx; let ty = v - fy;
+        let sx = tx * tx * (3 - 2 * tx); let sy = ty * ty * (3 - 2 * ty);
+        let a = vf_lattice(fx, fy, seed, o); let b = vf_lattice(fx + 1, fy, seed, o);
+        let c = vf_lattice(fx, fy + 1, seed, o); let d = vf_lattice(fx + 1, fy + 1, seed, o);
+        sum = sum + ((a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy) * amp;
+        tot = tot + amp; amp = amp * 0.5; cs = cs / 2; o = o + 1;
+      }
+      let p = (y * w + x) * 3; let val = sum / tot * 255;
+      out[p] = val; out[p + 1] = val; out[p + 2] = val;
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_ref_gradient(w, h, mode, x0, y0, x1, y1, c0, c1) {
+  let out = array(w * h * 3);
+  let r0 = floor(c0 / 65536) % 256; let g0 = floor(c0 / 256) % 256; let b0 = c0 % 256;
+  let r1 = floor(c1 / 65536) % 256; let g1 = floor(c1 / 256) % 256; let b1 = c1 % 256;
+  let dx = x1 - x0; let dy = y1 - y0; let den = dx * dx + dy * dy; let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let X = x + 0.5; let Y = y + 0.5; let t = 0;
+      if mode == 0 { t = ((X - x0) * dx + (Y - y0) * dy) / den; }
+      else { t = sqrt(((X - x0) * (X - x0) + (Y - y0) * (Y - y0)) / den); }
+      t = vf_clamp01(t);
+      let p = (y * w + x) * 3;
+      out[p] = r0 + (r1 - r0) * t; out[p + 1] = g0 + (g1 - g0) * t; out[p + 2] = b0 + (b1 - b0) * t;
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_cl(v, n) { if v < 0 { return 0; } if v > n - 1 { return n - 1; } return v; }
+fn vf_bil(src, w, h, px, py, c) {
+  let fx = px - 0.5; let fy = py - 0.5;
+  let x0 = floor(fx); let y0 = floor(fy); let tx = fx - x0; let ty = fy - y0;
+  let xa = vf_cl(x0, w); let xb = vf_cl(x0 + 1, w); let ya = vf_cl(y0, h); let yb = vf_cl(y0 + 1, h);
+  let top = src[(ya * w + xa) * 3 + c] * (1 - tx) + src[(ya * w + xb) * 3 + c] * tx;
+  let bot = src[(yb * w + xa) * 3 + c] * (1 - tx) + src[(yb * w + xb) * 3 + c] * tx;
+  return top * (1 - ty) + bot * ty;
+}
+fn vf_ref_displace(src, w, h, m, k) {
+  let out = array(len(src)); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let p = (y * w + x) * 3;
+      let ox = (vf_clamp01(m[p] / 255) - 0.5) * k; let oy = (vf_clamp01(m[p + 1] / 255) - 0.5) * k;
+      let c = 0;
+      while c < 3 { out[p + c] = vf_bil(src, w, h, x + 0.5 + ox, y + 0.5 + oy, c); c = c + 1; }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_ref_affine(src, w, h, nw, nh, a, b, c, d, e, f) {
+  let out = array(nw * nh * 3); let y = 0;
+  while y < nh {
+    let x = 0;
+    while x < nw {
+      let X = x + 0.5; let Y = y + 0.5;
+      let sx = a * X + b * Y + e; let sy = c * X + d * Y + f;
+      if !(sx < 0 || sx > w || sy < 0 || sy > h) {
+        let k = 0;
+        while k < 3 { out[(y * nw + x) * 3 + k] = vf_bil(src, w, h, sx, sy, k); k = k + 1; }
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_ref_mix(d, s, m) {
+  let out = array(len(d)); let i = 0;
+  while i < len(d) { out[i] = d[i] + (s[i] - d[i]) * vf_clamp01(m[i] / 255); i = i + 1; }
+  return out;
+}
+fn vf_ref_threshold(src, t, knee) {
+  let k = max(knee, 0.000001); let out = array(len(src)); let i = 0;
+  while i < len(src) {
+    let lum = (0.2126 * src[i] + 0.7152 * src[i + 1] + 0.0722 * src[i + 2]) / 255;
+    let wg = vf_clamp01((lum - t) / k + 0.5);
+    out[i] = src[i] * wg; out[i + 1] = src[i + 1] * wg; out[i + 2] = src[i + 2] * wg;
+    i = i + 3;
+  }
+  return out;
+}
+fn vf_ref_chroma(src, w, h, sx, sy) {
+  let out = array(len(src)); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let p = (y * w + x) * 3;
+      out[p] = vf_bil(src, w, h, x + 0.5 + sx, y + 0.5 + sy, 0);
+      out[p + 1] = src[p + 1];
+      out[p + 2] = vf_bil(src, w, h, x + 0.5 - sx, y + 0.5 - sy, 2);
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_ref_gauss(img, w, h, sg) {
+  if sg == 0 { return img; }
+  let r = vf_ceil3(sg); let wt = array(2 * r + 1); let tot = 0; let i = 0 - r;
+  while i <= r { wt[i + r] = exp(0 - i * i / (2 * sg * sg)); tot = tot + wt[i + r]; i = i + 1; }
+  i = 0; while i < 2 * r + 1 { wt[i] = wt[i] / tot; i = i + 1; }
+  let tmp = array(len(img)); let out = array(len(img)); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0;
+      while c < 3 {
+        let acc = 0; let k = 0 - r;
+        while k <= r { acc = acc + img[(y * w + vf_cl(x + k, w)) * 3 + c] * wt[k + r]; k = k + 1; }
+        tmp[(y * w + x) * 3 + c] = acc; c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0;
+      while c < 3 {
+        let acc = 0; let k = 0 - r;
+        while k <= r { acc = acc + tmp[(vf_cl(y + k, h) * w + x) * 3 + c] * wt[k + r]; k = k + 1; }
+        out[(y * w + x) * 3 + c] = acc; c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_ceil3(sg) { let v = 3 * sg; let f = floor(v); if f < v { return f + 1; } return f; }
+fn vf_ref_morph(img, w, h, r, mode) {
+  let out = array(len(img)); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0;
+      while c < 3 {
+        let v = img[(y * w + x) * 3 + c]; let yy = y - r;
+        while yy <= y + r {
+          let xx = x - r;
+          while xx <= x + r {
+            if yy >= 0 && yy < h && xx >= 0 && xx < w {
+              let o = img[(yy * w + xx) * 3 + c];
+              if mode == 0 { if o < v { v = o; } } else { if o > v { v = o; } }
+            }
+            xx = xx + 1;
+          }
+          yy = yy + 1;
+        }
+        out[(y * w + x) * 3 + c] = v; c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_ref_median(imgs) {
+  let n = len(imgs); let out = array(len(imgs[0])); let i = 0;
+  while i < len(out) {
+    let col = list(); let j = 0;
+    while j < n { push(col, imgs[j][i]); j = j + 1; }
+    # insertion sort
+    let a = 1;
+    while a < n { let v = col[a]; let b = a - 1; while b >= 0 && col[b] > v { col[b + 1] = col[b]; b = b - 1; } col[b + 1] = v; a = a + 1; }
+    if n % 2 == 1 { out[i] = col[(n - 1) / 2]; } else { out[i] = (col[n / 2 - 1] + col[n / 2]) / 2; }
+    i = i + 1;
+  }
+  return out;
+}
+fn vf_ref_motion(src, w, h, dx, dy, n) {
+  let out = array(len(src)); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0;
+      while c < 3 {
+        let acc = 0; let i = 0;
+        while i < n {
+          let t = 0; if n > 1 { t = i / (n - 1) - 0.5; }
+          acc = acc + vf_bil(src, w, h, x + 0.5 + dx * t, y + 0.5 + dy * t, c); i = i + 1;
+        }
+        out[(y * w + x) * 3 + c] = acc / n; c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_ref_motion_field(src, w, h, fx, fy, k, n) {
+  let out = array(len(src)); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let p = (y * w + x) * 3;
+      let dx = (vf_clamp01(fx[p] / 255) - 0.5) * k; let dy = (vf_clamp01(fy[p] / 255) - 0.5) * k;
+      let c = 0;
+      while c < 3 {
+        let acc = 0; let i = 0;
+        while i < n {
+          let t = 0; if n > 1 { t = i / (n - 1) - 0.5; }
+          acc = acc + vf_bil(src, w, h, x + 0.5 + dx * t, y + 0.5 + dy * t, c); i = i + 1;
+        }
+        out[p + c] = acc / n; c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn vf_pi() { return 3.141592653589793; }
+fn vf_tone(n, rate, f, amp, phase) {
+  let x = array(n * 2); let i = 0;
+  while i < n { let v = amp * sin(2 * vf_pi() * f * i / rate + phase); x[i * 2] = v; x[i * 2 + 1] = v * 0.8; i = i + 1; }
+  return x;
+}
+fn vf_noise(n, seed) {
+  let x = array(n * 2); let i = 0; let s = seed;
+  while i < n * 2 { s = (s * 1103 + 12345) % 65521; x[i] = (s % 2000) / 1000 - 1; i = i + 1; }
+  return x;
+}
+fn vf_db(x) { return 20 * log(x) / log(10); }
+fn vf_lin(d) { return exp(d * log(10) / 20); }
+fn vf_ref_biquad(x, rate, kind, f0, q, g) {
+  let w = 2 * vf_pi() * f0 / rate; let cw = cos(w); let sw = sin(w); let al = sw / (2 * q);
+  let A = exp(g / 40 * log(10));
+  let b0 = 0; let b1 = 0; let b2 = 0; let a0 = 1; let a1 = 0; let a2 = 0;
+  if kind == 0 { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2; a0 = 1 + al; a1 = 0 - 2 * cw; a2 = 1 - al; }
+  if kind == 1 { b0 = (1 + cw) / 2; b1 = 0 - (1 + cw); b2 = (1 + cw) / 2; a0 = 1 + al; a1 = 0 - 2 * cw; a2 = 1 - al; }
+  if kind == 2 { b0 = 1 + al * A; b1 = 0 - 2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = 0 - 2 * cw; a2 = 1 - al / A; }
+  if kind == 3 {
+    let sq = 2 * sqrt(A) * al;
+    b0 = A * ((A + 1) - (A - 1) * cw + sq); b1 = 2 * A * ((A - 1) - (A + 1) * cw); b2 = A * ((A + 1) - (A - 1) * cw - sq);
+    a0 = (A + 1) + (A - 1) * cw + sq; a1 = 0 - 2 * ((A - 1) + (A + 1) * cw); a2 = (A + 1) + (A - 1) * cw - sq;
+  }
+  if kind == 4 {
+    let sq = 2 * sqrt(A) * al;
+    b0 = A * ((A + 1) + (A - 1) * cw + sq); b1 = 0 - 2 * A * ((A - 1) + (A + 1) * cw); b2 = A * ((A + 1) + (A - 1) * cw - sq);
+    a0 = (A + 1) - (A - 1) * cw + sq; a1 = 2 * ((A - 1) - (A + 1) * cw); a2 = (A + 1) - (A - 1) * cw - sq;
+  }
+  let out = array(len(x)); let c = 0;
+  while c < 2 {
+    let i = c; let n = len(x) / 2; let k = 0;
+    while k < n {
+      let xi = x[i];
+      let x1 = 0; let x2 = 0; let y1 = 0; let y2 = 0;
+      if k >= 1 { x1 = x[i - 2]; y1 = out[i - 2]; }
+      if k >= 2 { x2 = x[i - 4]; y2 = out[i - 4]; }
+      out[i] = (b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0 * 1;
+      i = i + 2; k = k + 1;
+    }
+    c = c + 1;
+  }
+  return out;
+}
+fn vf_ref_compress(x, rate, th, ratio, at, rl, mk, sc) {
+  let ca = exp(0 - 1 / (rate * at / 1000)); let cr = exp(0 - 1 / (rate * rl / 1000));
+  let out = array(len(x)); let gr = 0; let i = 0;
+  while i < len(x) {
+    let l = max(abs(sc[i]), abs(sc[i + 1])); let ldb = 0 - 200;
+    if l > 0.0000000001 { ldb = vf_db(l); }
+    let over = ldb - th; let target = 0;
+    if over > 0 { target = over * (1 - 1 / ratio); }
+    if target > gr { gr = ca * gr + (1 - ca) * target; } else { gr = cr * gr + (1 - cr) * target; }
+    let gain = vf_lin(mk - gr);
+    out[i] = x[i] * gain; out[i + 1] = x[i + 1] * gain;
+    i = i + 2;
+  }
+  return out;
+}
+fn vf_sincv(v) { if v == 0 { return 1; } return sin(vf_pi() * v) / (vf_pi() * v); }
+fn vf_lanczos_at(x, n, i, c, t) {
+  let acc = 0; let k = 0 - 31;
+  while k <= 32 {
+    let j = min(max(i + k, 0), n - 1); let d = t - k;
+    acc = acc + x[j * 2 + c] * vf_sincv(d) * vf_sincv(d / 32);
+    k = k + 1;
+  }
+  return acc;
+}
+fn vf_dense_peak(x) {
+  let n = len(x) / 2; let pk = 0; let c = 0;
+  while c < 2 {
+    let i = 0;
+    while i < n {
+      if abs(x[i * 2 + c]) > pk { pk = abs(x[i * 2 + c]); }
+      let k = 1;
+      if i + 1 < n { while k < 16 { let v = abs(vf_lanczos_at(x, n, i, c, k / 16)); if v > pk { pk = v; } k = k + 1; } }
+      i = i + 1;
+    }
+    c = c + 1;
+  }
+  return pk;
+}
+fn vf_tail_peak(x, from) { let m = 0; let i = from; while i < len(x) { if abs(x[i]) > m { m = abs(x[i]); } i = i + 1; } return m; }
+
+fn vf_suite1(acc) {
+  let w = 9; let h = 6;
+  let img = vf_test_image(w, h, 7);
+  let other = vf_test_image(w, h, 99);
+  vf_sec(acc, "img_scale");
+  # scale: up, down, identity, one pixel, extreme aspect
+  let dims = list();
+  push(dims, 17); push(dims, 11); push(dims, 4); push(dims, 3); push(dims, 9); push(dims, 6); push(dims, 1); push(dims, 1); push(dims, 40); push(dims, 2);
+  let i = 0;
+  while i < len(dims) {
+    let nw = dims[i]; let nh = dims[i + 1];
+    vf_lt(acc, vf_max_diff(img_scale(img, w, h, nw, nh), vf_ref_scale(img, w, h, nw, nh)), 0.000001);
+    vf_add(acc, 1); i = i + 2;
+  }
+  vf_lt(acc, vf_max_diff(img_scale(img, w, h, w, h), img), 0.000001); vf_add(acc, 1);
+
+  vf_sec(acc, "img_blur");
+  # blur: radii 0 (identity), 1, 2, larger than the image
+  let radii = list(); push(radii, 0); push(radii, 1); push(radii, 2); push(radii, 12);
+  i = 0;
+  while i < len(radii) {
+    vf_lt(acc, vf_max_diff(img_blur(img, w, h, radii[i]), vf_ref_blur(img, w, h, radii[i])), 0.000001);
+    vf_add(acc, 1); i = i + 1;
+  }
+  # a flat image stays flat under blur
+  let flat = array(w * h * 3); i = 0;
+  while i < len(flat) { flat[i] = 77; i = i + 1; }
+  vf_lt(acc, vf_max_diff(img_blur(flat, w, h, 3), flat), 0.000001); vf_add(acc, 1);
+
+  vf_sec(acc, "img_blend");
+  # blend: every mode, several opacities; opacity 0 returns dst
+  let mode = 0;
+  while mode < 7 {
+    vf_lt(acc, vf_max_diff(img_blend(img, other, mode, 1), vf_ref_blend(img, other, mode, 1)), 0.000001);
+    vf_lt(acc, vf_max_diff(img_blend(img, other, mode, 0.35), vf_ref_blend(img, other, mode, 0.35)), 0.000001);
+    vf_lt(acc, vf_max_diff(img_blend(img, other, mode, 0), img), 0.000001);
+    vf_add(acc, 3); mode = mode + 1;
+  }
+
+  vf_sec(acc, "img_grade");
+  # grade: identity, and a spread of settings
+  vf_lt(acc, vf_max_diff(img_grade(img, 0, 1, 1, 1), img), 0.000001); vf_add(acc, 1);
+  vf_lt(acc, vf_max_diff(img_grade(img, 0.5, 1.2, 0.7, 1.1), vf_ref_grade(img, 0.5, 1.2, 0.7, 1.1)), 0.000001);
+  vf_lt(acc, vf_max_diff(img_grade(img, -1, 0.8, 1.5, 0.8), vf_ref_grade(img, -1, 0.8, 1.5, 0.8)), 0.000001);
+  vf_lt(acc, vf_max_diff(img_grade(img, 0, 1, 0, 1), vf_ref_grade(img, 0, 1, 0, 1)), 0.000001);
+  vf_add(acc, 3);
+
+  # inputs are never mutated
+  let keep = vf_test_image(w, h, 7);
+  vf_eq0(acc, vf_max_diff(img, keep)); vf_add(acc, 1);
+
+  vf_sec(acc, "image_read");
+  # png round trip through the host encoder and image_read
+  png("plate8_rt.png", w, h, img);
+  let back = image_read("plate8_rt.png");
+  assert(back[0] == w); assert(back[1] == h);
+  vf_eq0(acc, vf_max_diff(back[2], img));
+  vf_add(acc, 3);
+  return 0;
+}
+
+fn vf_suite2(acc) {
+  let w = 11; let h = 7; let img = vf_test_image(w, h, 5); let mp = vf_test_image(w, h, 41); let other = vf_test_image(w, h, 88);
+  let tol = 0.000001;
+  vf_sec(acc, "img_noise");
+  vf_lt(acc, vf_max_diff(img_noise(13, 9, 3, 4, 3), vf_ref_noise(13, 9, 3, 4, 3)), tol);
+  vf_lt(acc, vf_max_diff(img_noise(13, 9, 77, 2.5, 1), vf_ref_noise(13, 9, 77, 2.5, 1)), tol);
+  vf_lt(acc, vf_max_diff(img_noise(8, 8, 0, 16, 5), vf_ref_noise(8, 8, 0, 16, 5)), tol);
+  # noise is deterministic and the seed changes it
+  vf_eq0(acc, vf_max_diff(img_noise(13, 9, 3, 4, 3), img_noise(13, 9, 3, 4, 3)));
+  assert(vf_max_diff(img_noise(13, 9, 3, 4, 3), img_noise(13, 9, 4, 4, 3)) > 1);
+  vf_add(acc, 5);
+  vf_sec(acc, "img_gradient");
+  vf_lt(acc, vf_max_diff(img_gradient(w, h, 0, 0, 0, 11, 7, 16711680, 255), vf_ref_gradient(w, h, 0, 0, 0, 11, 7, 16711680, 255)), tol);
+  vf_lt(acc, vf_max_diff(img_gradient(w, h, 1, 5, 3, 11, 3, 1193046, 15658734), vf_ref_gradient(w, h, 1, 5, 3, 11, 3, 1193046, 15658734)), tol);
+  vf_lt(acc, vf_max_diff(img_gradient(w, h, 0, 3, 2, 3, 6, 0, 16777215), vf_ref_gradient(w, h, 0, 3, 2, 3, 6, 0, 16777215)), tol);
+  vf_add(acc, 3);
+  vf_sec(acc, "img_displace");
+  vf_lt(acc, vf_max_diff(img_displace(img, w, h, mp, 0), img), tol);
+  vf_lt(acc, vf_max_diff(img_displace(img, w, h, mp, 6), vf_ref_displace(img, w, h, mp, 6)), tol);
+  vf_lt(acc, vf_max_diff(img_displace(img, w, h, mp, -13), vf_ref_displace(img, w, h, mp, -13)), tol);
+  vf_add(acc, 3);
+  vf_sec(acc, "img_affine");
+  vf_lt(acc, vf_max_diff(img_affine(img, w, h, w, h, 1, 0, 0, 1, 0, 0), img), tol);
+  vf_lt(acc, vf_max_diff(img_affine(img, w, h, 14, 9, 0.8, 0.3, -0.3, 0.8, 1.5, 0.5), vf_ref_affine(img, w, h, 14, 9, 0.8, 0.3, -0.3, 0.8, 1.5, 0.5)), tol);
+  vf_lt(acc, vf_max_diff(img_affine(img, w, h, 6, 6, 2, 0, 0, 2, -3, 4), vf_ref_affine(img, w, h, 6, 6, 2, 0, 0, 2, -3, 4)), tol);
+  vf_lt(acc, vf_max_diff(img_affine(img, w, h, 9, 9, 0.5, 0, 0, 0.5, 0, 0), vf_ref_affine(img, w, h, 9, 9, 0.5, 0, 0, 0.5, 0, 0)), tol);
+  vf_add(acc, 4);
+  vf_sec(acc, "img_mix");
+  vf_lt(acc, vf_max_diff(img_mix(img, other, mp), vf_ref_mix(img, other, mp)), tol);
+  let zero = array(len(img)); let full = array(len(img)); let i = 0;
+  while i < len(full) { full[i] = 255; i = i + 1; }
+  vf_lt(acc, vf_max_diff(img_mix(img, other, zero), img), tol);
+  vf_lt(acc, vf_max_diff(img_mix(img, other, full), other), tol);
+  vf_add(acc, 3);
+  vf_sec(acc, "img_threshold");
+  vf_lt(acc, vf_max_diff(img_threshold(img, 0.4, 0.2), vf_ref_threshold(img, 0.4, 0.2)), tol);
+  vf_lt(acc, vf_max_diff(img_threshold(img, 0.8, 0), vf_ref_threshold(img, 0.8, 0)), tol);
+  vf_add(acc, 2);
+  vf_sec(acc, "img_chroma");
+  vf_lt(acc, vf_max_diff(img_chroma(img, w, h, 0, 0), img), tol);
+  vf_lt(acc, vf_max_diff(img_chroma(img, w, h, 1.5, -0.5), vf_ref_chroma(img, w, h, 1.5, -0.5)), tol);
+  vf_lt(acc, vf_max_diff(img_chroma(img, w, h, -30, 30), vf_ref_chroma(img, w, h, -30, 30)), tol);
+  vf_add(acc, 3);
+  return 0;
+}
+
+fn vf_suite3(acc) {
+  let w = 10; let h = 7; let img = vf_test_image(w, h, 12); let tol = 0.000001;
+  vf_sec(acc, "img_gauss");
+  # gaussian: sigma 0 identity, several sigmas, flat stays flat, wider than the image
+  vf_lt(acc, vf_max_diff(img_gauss(img, w, h, 0), img), tol);
+  vf_lt(acc, vf_max_diff(img_gauss(img, w, h, 0.7), vf_ref_gauss(img, w, h, 0.7)), tol);
+  vf_lt(acc, vf_max_diff(img_gauss(img, w, h, 2), vf_ref_gauss(img, w, h, 2)), tol);
+  vf_lt(acc, vf_max_diff(img_gauss(img, w, h, 9.5), vf_ref_gauss(img, w, h, 9.5)), tol);
+  vf_add(acc, 4);
+  vf_sec(acc, "img_morph");
+  # morphology: erode <= original <= dilate, matches the 2D reference, r=0 identity
+  vf_lt(acc, vf_max_diff(img_morph(img, w, h, 0, 0), img), tol);
+  vf_lt(acc, vf_max_diff(img_morph(img, w, h, 1, 0), vf_ref_morph(img, w, h, 1, 0)), tol);
+  vf_lt(acc, vf_max_diff(img_morph(img, w, h, 2, 1), vf_ref_morph(img, w, h, 2, 1)), tol);
+  vf_lt(acc, vf_max_diff(img_morph(img, w, h, 15, 1), vf_ref_morph(img, w, h, 15, 1)), tol);
+  let er = img_morph(img, w, h, 1, 0); let di = img_morph(img, w, h, 1, 1); let i = 0; let ok = 1;
+  while i < len(img) { if er[i] > img[i] || di[i] < img[i] { ok = 0; } i = i + 1; }
+  assert(ok == 1);
+  vf_add(acc, 5);
+  vf_sec(acc, "img_median");
+  # median: odd and even counts, one image is identity, robust to a moving outlier
+  let a = vf_test_image(w, h, 1); let b = vf_test_image(w, h, 2); let c = vf_test_image(w, h, 3); let d = vf_test_image(w, h, 4);
+  let three = list(); push(three, a); push(three, b); push(three, c);
+  let four = list(); push(four, a); push(four, b); push(four, c); push(four, d);
+  let one = list(); push(one, a);
+  vf_lt(acc, vf_max_diff(img_median(three), vf_ref_median(three)), tol);
+  vf_lt(acc, vf_max_diff(img_median(four), vf_ref_median(four)), tol);
+  vf_lt(acc, vf_max_diff(img_median(one), a), tol);
+  let wall = array(w * h * 3); i = 0; while i < len(wall) { wall[i] = 100; i = i + 1; }
+  let frames = list(); let f = 0;
+  while f < 5 {
+    let fr = array(len(wall)); i = 0; while i < len(wall) { fr[i] = 100; i = i + 1; }
+    let px = (3 * w + f) * 3; fr[px] = 250; fr[px + 1] = 250; fr[px + 2] = 250;   # a passer-by moving across
+    push(frames, fr); f = f + 1;
+  }
+  vf_lt(acc, vf_max_diff(img_median(frames), wall), tol);
+  vf_add(acc, 4);
+  vf_sec(acc, "img_motion");
+  # motion blur: zero vector identity, directional and field versions vs references
+  vf_lt(acc, vf_max_diff(img_motion(img, w, h, 0, 0, 5), img), tol);
+  vf_lt(acc, vf_max_diff(img_motion(img, w, h, 4, 0, 5), vf_ref_motion(img, w, h, 4, 0, 5)), tol);
+  vf_lt(acc, vf_max_diff(img_motion(img, w, h, -3, 2.5, 8), vf_ref_motion(img, w, h, -3, 2.5, 8)), tol);
+  vf_lt(acc, vf_max_diff(img_motion(img, w, h, 6, 6, 1), img), tol);
+  vf_add(acc, 4);
+  vf_sec(acc, "img_motion_field");
+  let fx = vf_test_image(w, h, 61); let fy = vf_test_image(w, h, 62);
+  vf_lt(acc, vf_max_diff(img_motion_field(img, w, h, fx, fy, 8, 6), vf_ref_motion_field(img, w, h, fx, fy, 8, 6)), tol);
+  vf_add(acc, 1);
+  # alpha: split / join round trip, png_rgba round trip keeps the alpha channel exactly
+  vf_sec(acc, "img_alpha_join");
+  let rgba = array(w * h * 4); i = 0;
+  while i < w * h { rgba[i * 4] = (i * 37) % 256; rgba[i * 4 + 1] = (i * 91) % 256; rgba[i * 4 + 2] = (i * 13) % 256; rgba[i * 4 + 3] = (i * 29) % 256; i = i + 1; }
+  let parts = img_alpha_split(rgba, w, h);
+  vf_eq0(acc, vf_max_diff(img_alpha_join(parts[0], parts[1]), rgba)); vf_add(acc, 1);
+  vf_sec(acc, "img_alpha_split");
+  i = 0;
+  while i < w * h {
+    assert(parts[1][i * 3] == rgba[i * 4 + 3]); assert(parts[1][i * 3 + 1] == rgba[i * 4 + 3]); assert(parts[1][i * 3 + 2] == rgba[i * 4 + 3]);
+    assert(parts[0][i * 3] == rgba[i * 4]); assert(parts[0][i * 3 + 2] == rgba[i * 4 + 2]);
+    i = i + 1;
+  }
+  vf_add(acc, 2);
+  vf_sec(acc, "png_rgba");
+  png_rgba("plate8_rgba.png", w, h, rgba);
+  vf_add(acc, 1);
+  vf_sec(acc, "image_read_rgba");
+  let back = image_read_rgba("plate8_rgba.png");
+  assert(back[0] == w); assert(back[1] == h);
+  vf_eq0(acc, vf_max_diff(back[2], rgba));
+  vf_add(acc, 2);
+  return 0;
+}
+
+fn vf_suite4(acc) {
+  let rate = 44100; let tol = 0.000000001;
+  let x = vf_noise(300, 7);
+  vf_sec(acc, "audio_biquad");
+  # biquad: all five kinds against the reference; unit gain bell = identity
+  let kind = 0;
+  while kind < 5 {
+    vf_lt(acc, vf_max_diff(audio_biquad(x, rate, kind, 1200, 0.9, 6), vf_ref_biquad(x, rate, kind, 1200, 0.9, 6)), tol);
+    vf_add(acc, 1); kind = kind + 1;
+  }
+  vf_lt(acc, vf_max_diff(audio_biquad(x, rate, 2, 800, 1.4, 0), x), tol); vf_add(acc, 1);
+  vf_lt(acc, vf_max_diff(audio_biquad(x, rate, 2, 800, 1.4, 0 - 9), vf_ref_biquad(x, rate, 2, 800, 1.4, 0 - 9)), tol); vf_add(acc, 1);
+  vf_sec(acc, "audio_compress");
+  # compressor: matches the reference, ratio 1 with no makeup is identity, sidechain drives the gain
+  let loud = vf_tone(800, rate, 440, 0.9, 0);
+  vf_lt(acc, vf_max_diff(audio_compress(loud, rate, 0 - 18, 4, 5, 80, 3, array(0)), vf_ref_compress(loud, rate, 0 - 18, 4, 5, 80, 3, loud)), tol);
+  vf_lt(acc, vf_max_diff(audio_compress(loud, rate, 0 - 18, 1, 5, 80, 0, array(0)), loud), tol);
+  let key = vf_tone(800, rate, 60, 0.95, 0); let quiet = vf_tone(800, rate, 440, 0.2, 0);
+  vf_lt(acc, vf_max_diff(audio_compress(quiet, rate, 0 - 24, 8, 1, 120, 0, key), vf_ref_compress(quiet, rate, 0 - 24, 8, 1, 120, 0, key)), tol);
+  # sidechain ducking: quiet signal gets quieter than the same signal compressed by itself
+  let ducked = audio_compress(quiet, rate, 0 - 24, 8, 1, 120, 0, key); let selfc = audio_compress(quiet, rate, 0 - 24, 8, 1, 120, 0, array(0));
+  assert(vf_tail_peak(ducked, 1200) < vf_tail_peak(selfc, 1200) * 0.9);
+  assert(vf_tail_peak(selfc, 1200) < vf_tail_peak(quiet, 1200) * 0.99);   # self compression also acts
+  vf_add(acc, 4);
+  vf_sec(acc, "audio_limit");
+  # limiter: nothing above the ceiling, quiet signals untouched, ceiling respected on hot signals
+  let hot = vf_tone(2000, rate, 997, 1.8, 0.3); let ceil = vf_lin(0 - 1);
+  let lim = audio_limit(hot, rate, 0 - 1, 1.5);
+  assert(vf_dense_peak(lim) <= ceil * 1.005);
+  assert(vf_dense_peak(lim) > ceil * 0.8);   # it limits, it does not flatten everything
+  let soft = vf_tone(2000, rate, 997, 0.3, 0);
+  vf_lt(acc, vf_max_diff(audio_limit(soft, rate, 0 - 1, 1.5), soft), tol);
+  let clip = vf_noise(3000, 3); let li = 0; while li < len(clip) { clip[li] = clip[li] * 3; li = li + 1; }
+  assert(vf_dense_peak(audio_limit(clip, rate, 0 - 3, 1)) <= vf_lin(0 - 3) * 1.005);
+  vf_add(acc, 4);
+  vf_sec(acc, "audio_lufs");
+  # LUFS: EBU Tech 3341 calibration, stereo 997 Hz at -23 dBFS reads -23.0 LUFS
+  let cal = array(rate * 2 * 5); let i = 0; let a = vf_lin(0 - 23);
+  while i < rate * 5 { let v = a * sin(2 * vf_pi() * 997 * i / rate); cal[i * 2] = v; cal[i * 2 + 1] = v; i = i + 1; }
+  let l1 = audio_lufs(cal, rate);
+  assert(abs(l1 - (0 - 23)) < 0.1);
+  # +6.02 dB of gain is +6.02 LU; silence reads as the floor value
+  let cal2 = array(len(cal)); i = 0; while i < len(cal) { cal2[i] = cal[i] * 2; i = i + 1; }
+  assert(abs(audio_lufs(cal2, rate) - l1 - 6.0206) < 0.01);
+  assert(audio_lufs(array(rate * 2 * 3), rate) < 0 - 100);
+  vf_add(acc, 3);
+  vf_sec(acc, "wav_read");
+  # wav round trip: 16-bit quantisation only
+  let src = vf_tone(500, rate, 330, 0.7, 0.1);
+  wav("plate8_rt.wav", rate, src);
+  let back = wav_read("plate8_rt.wav");
+  assert(back[0] == rate); assert(len(back[1]) == len(src));
+  vf_lt(acc, vf_max_diff(back[1], src), 0.0001);
+  vf_add(acc, 3);
+  return 0;
+}
+
+# All four suites. Returns acc.
+fn vf_run() {
+  let acc = vf_new();
+  vf_suite1(acc); vf_suite2(acc); vf_suite3(acc); vf_suite4(acc);
+  return acc;
+}
+
+# One call of every kernel at a fixed size, timed with seconds(): images are 256 x 256 (the median takes five),
+# sound is the stereo excerpt `au` handed in (a quarter of a second at 48 kHz). Returns the seconds per kernel, in vf_names() order.
+# The sheet never prints a time: it only states that every kernel stayed under one second, and this refuses
+# to go on if one did not.
+fn vf_side() { return 256; }
+fn vf_times(au) {
+  let n = vf_side(); let t = array(26); let w = n; let h = n;
+  let a = vf_test_image(w, h, 3); let b = vf_test_image(w, h, 4); let m = vf_test_image(w, h, 5);
+  let fl = vf_test_image(w, h, 6);
+  let rgba = array(w * h * 4); let i = 0;
+  while i < w * h { rgba[i * 4] = (i * 37) % 256; rgba[i * 4 + 1] = (i * 91) % 256; rgba[i * 4 + 2] = (i * 13) % 256; rgba[i * 4 + 3] = (i * 29) % 256; i = i + 1; }
+  let c0 = seconds(); let r = 0;
+  c0 = seconds(); r = img_scale(a, w, h, 192, 144); t[0] = seconds() - c0;
+  c0 = seconds(); r = img_blur(a, w, h, 6); t[1] = seconds() - c0;
+  c0 = seconds(); r = img_gauss(a, w, h, 4); t[2] = seconds() - c0;
+  c0 = seconds(); r = img_blend(a, b, 3, 0.7); t[3] = seconds() - c0;
+  c0 = seconds(); r = img_mix(a, b, m); t[4] = seconds() - c0;
+  c0 = seconds(); r = img_grade(a, 0.1, 1.1, 0.9, 1.05); t[5] = seconds() - c0;
+  c0 = seconds(); r = img_threshold(a, 0.6, 0.2); t[6] = seconds() - c0;
+  c0 = seconds(); r = img_noise(w, h, 7, 40, 4); t[7] = seconds() - c0;
+  c0 = seconds(); r = img_gradient(w, h, 1, 128, 128, 256, 128, 16711680, 255); t[8] = seconds() - c0;
+  c0 = seconds(); r = img_affine(a, w, h, w, h, 0.9, 0.2, -0.2, 0.9, 10, 5); t[9] = seconds() - c0;
+  c0 = seconds(); r = img_displace(a, w, h, m, 12); t[10] = seconds() - c0;
+  c0 = seconds(); r = img_chroma(a, w, h, 3, 1); t[11] = seconds() - c0;
+  c0 = seconds(); r = img_morph(a, w, h, 3, 1); t[12] = seconds() - c0;
+  let five = list(); push(five, a); push(five, b); push(five, m); push(five, fl); push(five, a);
+  c0 = seconds(); r = img_median(five); t[13] = seconds() - c0;
+  c0 = seconds(); r = img_motion(a, w, h, 8, 3, 8); t[14] = seconds() - c0;
+  c0 = seconds(); r = img_motion_field(a, w, h, b, m, 8, 6); t[15] = seconds() - c0;
+  c0 = seconds(); let parts = img_alpha_split(rgba, w, h); t[16] = seconds() - c0;
+  c0 = seconds(); r = img_alpha_join(parts[0], parts[1]); t[17] = seconds() - c0;
+  png("plate8_rt.png", w, h, a);
+  c0 = seconds(); r = image_read("plate8_rt.png"); t[18] = seconds() - c0;
+  png_rgba("plate8_rgba.png", w, h, rgba);
+  c0 = seconds(); r = image_read_rgba("plate8_rgba.png"); t[19] = seconds() - c0;
+  c0 = seconds(); png_rgba("plate8_rgba.png", w, h, rgba); t[20] = seconds() - c0;
+  wav("plate8_rt.wav", 48000, au);
+  c0 = seconds(); r = wav_read("plate8_rt.wav"); t[21] = seconds() - c0;
+  c0 = seconds(); r = audio_biquad(au, 48000, 0, 1200, 0.9, 0); t[22] = seconds() - c0;
+  c0 = seconds(); r = audio_compress(au, 48000, 0 - 18, 4, 5, 80, 3, array(0)); t[23] = seconds() - c0;
+  c0 = seconds(); r = audio_limit(au, 48000, 0 - 1, 1.5); t[24] = seconds() - c0;
+  c0 = seconds(); r = audio_lufs(au, 48000); t[25] = seconds() - c0;
+  i = 0; let names = vf_names();
+  while i < 26 { if t[i] >= 1 { error(concat("plate 8: a kernel took one second or more: ", names[i])); } i = i + 1; }
+  return t;
+}

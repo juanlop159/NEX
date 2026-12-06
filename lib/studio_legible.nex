@@ -1,0 +1,72 @@
+# STUDIO legibility: contrast measured on the pixels actually behind the text.
+# WCAG 2.x relative luminance and contrast ratio, sRGB, packed 0xRRGGBB colours.
+use "studio.nex";
+
+fn st_lin(c) {                       # c in 0..255 -> linear light 0..1
+  let v = c / 255;
+  if v <= 0.04045 { return v / 12.92; }
+  return exp(2.4 * log((v + 0.055) / 1.055));
+}
+fn st_luminance(color) {
+  return 0.2126 * st_lin(floor(color / 65536) % 256) + 0.7152 * st_lin(floor(color / 256) % 256) + 0.0722 * st_lin(color % 256);
+}
+fn st_contrast(c1, c2) {
+  let a = st_luminance(c1); let b = st_luminance(c2);
+  if a < b { let t = a; a = b; b = t; }
+  return (a + 0.05) / (b + 0.05);
+}
+# Mean relative luminance of a rectangle of an image (every second pixel).
+fn st_region_luminance(img, w, h, x0, y0, x1, y1) {
+  let sum = 0; let cnt = 0; let y = max(0, floor(y0));
+  while y < min(h, y1) {
+    let x = max(0, floor(x0));
+    while x < min(w, x1) {
+      let p = (y * w + x) * 3;
+      sum = sum + 0.2126 * st_lin(img[p]) + 0.7152 * st_lin(img[p + 1]) + 0.0722 * st_lin(img[p + 2]);
+      cnt = cnt + 1; x = x + 2;
+    }
+    y = y + 2;
+  }
+  if cnt == 0 { return 0; }
+  return sum / cnt;
+}
+fn st_region_contrast(img, w, h, x0, y0, x1, y1, color) {
+  let bg = st_region_luminance(img, w, h, x0, y0, x1, y1); let fg = st_luminance(color);
+  let a = fg; let b = bg; if a < b { a = bg; b = fg; }
+  return (a + 0.05) / (b + 0.05);
+}
+# Feathered rectangle mask scaled to `amount` (0..1), 3 channels.
+fn st_rect_mask(w, h, x0, y0, x1, y1, feather, amount) {
+  let m = array(w * h * 3); let y = max(0, floor(y0)); let v = 255 * amount;
+  while y < min(h, y1) {
+    let x = max(0, floor(x0));
+    while x < min(w, x1) { let p = (y * w + x) * 3; m[p] = v; m[p + 1] = v; m[p + 2] = v; x = x + 1; }
+    y = y + 1;
+  }
+  if feather > 0 { return img_gauss(m, w, h, feather); }
+  return m;
+}
+# Make `color` text legible over the rectangle: if its contrast is below
+# `ratio`, put a soft scrim behind it, as light as it can be and still reach
+# the ratio (dark scrim for light text, light scrim for dark text). Returns
+# the image; the amount used is st_scrim_amount with the same arguments.
+fn st_scrim_amount(img, w, h, x0, y0, x1, y1, color, ratio) {
+  if st_region_contrast(img, w, h, x0, y0, x1, y1, color) >= ratio { return 0; }
+  let light_text = st_luminance(color) > 0.4;
+  let target = 0; if !light_text { target = 16777215; }
+  let a = 0.05;
+  while a <= 0.95 {
+    let m = st_rect_mask(w, h, x0, y0, x1, y1, 0, a);
+    let t = img_mix(img, st_solid(w, h, target), m);
+    if st_region_contrast(t, w, h, x0, y0, x1, y1, color) >= ratio { return a; }
+    a = a + 0.05;
+  }
+  return 0.95;
+}
+fn st_legible(img, w, h, x0, y0, x1, y1, color, ratio) {
+  let a = st_scrim_amount(img, w, h, x0, y0, x1, y1, color, ratio);
+  if a == 0 { return img; }
+  let target = 0; if st_luminance(color) <= 0.4 { target = 16777215; }
+  let pad = 24;
+  return img_mix(img, st_solid(w, h, target), st_rect_mask(w, h, x0 - pad, y0 - pad, x1 + pad, y1 + pad, pad / 2, a));
+}

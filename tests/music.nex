@@ -1,0 +1,93 @@
+use "../lib/music.nex";
+fn same(a, b) { assert(len(a) == len(b)); let i = 0; while i < len(a) { assert(a[i] == b[i]); i = i + 1; } return 1; }
+fn pitches3(a, b, c) { let l = list(); push(l, a); push(l, b); push(l, c); return l; }
+fn pitches4(a, b, c, d) { let l = list(); push(l, a); push(l, b); push(l, c); push(l, d); return l; }
+fn main() {
+  let n = 0;
+  # pitch names and numbers
+  assert(mu_midi("C4") == 60); assert(mu_midi("A4") == 69); assert(mu_midi("C-1") == 0); assert(mu_midi("G9") == 127);
+  assert(mu_midi("Bb3") == 58); assert(mu_midi("F#4") == 66); assert(mu_midi("Cb4") == 59); assert(mu_midi("B#3") == 60);
+  assert(mu_midi("Ebb4") == 62); assert(mu_midi("Fx4") == 67); assert(mu_midi("A0") == 21); assert(mu_midi("C8") == 108);
+  n = n + 12;
+  assert(mu_name(60, 0) == "C4"); assert(mu_name(61, 0) == "C#4"); assert(mu_name(61, 1) == "Db4"); assert(mu_name(0, 0) == "C-1");
+  assert(mu_name(127, 0) == "G9"); assert(mu_name(58, 1) == "Bb3"); assert(mu_name(58, 0) == "A#3");
+  n = n + 7;
+  # round trip over the whole MIDI range, both spellings
+  let m = 0; let ok = 1;
+  while m < 128 { if mu_midi(mu_name(m, 0)) != m || mu_midi(mu_name(m, 1)) != m { ok = 0; } m = m + 1; }
+  assert(ok == 1); n = n + 1;
+  # frequency in equal temperament
+  assert(abs(mu_freq(69, 440) - 440) < 0.0000001); assert(abs(mu_freq(81, 440) - 880) < 0.0001); assert(abs(mu_freq(57, 440) - 220) < 0.0001);
+  assert(abs(mu_freq(60, 440) - 261.6256) < 0.0001); assert(abs(mu_freq(69, 432) - 432) < 0.0000001); assert(abs(mu_freq(0, 440) - 8.1758) < 0.0001);
+  assert(abs(mu_cents(440, 880) - 1200) < 0.0000001); assert(abs(mu_cents(mu_freq(60, 440), mu_freq(67, 440)) - 700) < 0.0000001);
+  assert(abs(mu_cents(440, 440)) < 0.0000001);
+  n = n + 9;
+  # intervals
+  assert(mu_interval_name(7) == "perfect 5th"); assert(mu_interval_name(0 - 4) == "major 3rd"); assert(mu_interval_name(6) == "tritone"); assert(mu_interval_name(12) == "octave");
+  assert(mu_interval_name(19) == "perfect 5th + 1 octave(s)");
+  n = n + 5;
+  # scales and modes
+  let mj = mu_mode("major"); assert(len(mj) == 7); assert(mj[2] == 4 && mj[6] == 11);
+  assert(mu_scale_pitch(60, "major", 0) == 60); assert(mu_scale_pitch(60, "major", 6) == 71); assert(mu_scale_pitch(60, "major", 7) == 72);
+  assert(mu_scale_pitch(60, "major", 0 - 1) == 59); assert(mu_scale_pitch(60, "major", 14) == 84); assert(mu_scale_pitch(60, "major", 0 - 8) == 47);
+  assert(mu_scale_pitch(64, "flamenco", 1) == 65); assert(mu_scale_pitch(64, "flamenco", 2) == 68); assert(mu_scale_pitch(64, "phrygian dominant", 5) == 72);
+  assert(mu_scale_pitch(62, "dorian", 2) == 65); assert(mu_scale_pitch(57, "minor", 2) == 60); assert(mu_scale_pitch(57, "harmonic minor", 6) == 68);
+  assert(mu_scale_pitch(60, "major pentatonic", 4) == 69); assert(mu_scale_pitch(60, "blues", 3) == 66); assert(len(mu_mode("chromatic")) == 12); assert(len(mu_mode("whole tone")) == 6);
+  assert(mu_in_scale(60, "major", 64) == 1); assert(mu_in_scale(60, "major", 66) == 0); assert(mu_in_scale(60, "major", 76) == 1); assert(mu_in_scale(60, "major", 48) == 1);
+  n = n + 21;
+  # the seven modes of one scale share a key signature
+  assert(mu_fifths("C", "major") == 0); assert(mu_fifths("D", "dorian") == 0); assert(mu_fifths("E", "phrygian") == 0); assert(mu_fifths("F", "lydian") == 0);
+  assert(mu_fifths("G", "mixolydian") == 0); assert(mu_fifths("A", "minor") == 0); assert(mu_fifths("B", "locrian") == 0);
+  n = n + 7;
+  # the circle of fifths
+  assert(mu_fifths("G", "major") == 1); assert(mu_fifths("D", "major") == 2); assert(mu_fifths("A", "major") == 3); assert(mu_fifths("E", "major") == 4);
+  assert(mu_fifths("B", "major") == 5); assert(mu_fifths("F#", "major") == 6); assert(mu_fifths("C#", "major") == 7);
+  assert(mu_fifths("F", "major") == 0 - 1); assert(mu_fifths("Bb", "major") == 0 - 2); assert(mu_fifths("Eb", "major") == 0 - 3); assert(mu_fifths("Ab", "major") == 0 - 4);
+  assert(mu_fifths("Db", "major") == 0 - 5); assert(mu_fifths("Gb", "major") == 0 - 6); assert(mu_fifths("Cb", "major") == 0 - 7);
+  assert(mu_fifths("E", "minor") == 1); assert(mu_fifths("D", "minor") == 0 - 1); assert(mu_fifths("C", "minor") == 0 - 3); assert(mu_fifths("F#", "minor") == 3); assert(mu_fifths("G", "minor") == 0 - 2);
+  n = n + 19;
+  # key signature letters and shifts
+  let d = mu_signature_letters(2); assert(len(d) == 2); assert(d[0] == 70); assert(d[1] == 67);
+  let eb = mu_signature_letters(0 - 3); assert(len(eb) == 3); assert(eb[0] == 66); assert(eb[1] == 69); assert(eb[2] == 65);
+  assert(len(mu_signature_letters(0)) == 0); assert(len(mu_signature_letters(7)) == 7); assert(len(mu_signature_letters(0 - 7)) == 7);
+  assert(mu_signature_shift(2, 70) == 1); assert(mu_signature_shift(2, 67) == 1); assert(mu_signature_shift(2, 71) == 0);
+  assert(mu_signature_shift(0 - 3, 66) == 0 - 1); assert(mu_signature_shift(0 - 3, 70) == 0); assert(mu_signature_shift(0, 70) == 0);
+  n = n + 17;
+  # durations are exact
+  assert(mu_ticks("w") == 3840); assert(mu_ticks("h") == 1920); assert(mu_ticks("q") == 960); assert(mu_ticks("e") == 480);
+  assert(mu_ticks("s") == 240); assert(mu_ticks("t") == 120); assert(mu_ticks("x") == 60);
+  assert(mu_ticks("q.") == 1440); assert(mu_ticks("h.") == 2880); assert(mu_ticks("q..") == 1680); assert(mu_ticks("e.") == 720);
+  assert(mu_ticks("e3") == 320); assert(mu_ticks("q3") == 640); assert(mu_ticks("s3") == 160); assert(mu_ticks("e5") == 384);
+  assert(mu_ticks("e3") * 3 == mu_ticks("q")); assert(mu_ticks("q3") * 3 == mu_ticks("h")); assert(mu_ticks("e") * 2 == mu_ticks("q")); assert(mu_ticks("s") * 4 == mu_ticks("q"));
+  assert(mu_ticks("q.") == mu_ticks("q") + mu_ticks("e")); assert(mu_ticks("q..") == mu_ticks("q") + mu_ticks("e") + mu_ticks("s"));
+  n = n + 20;
+  # bars
+  assert(mu_bar_ticks(4, 4) == 3840); assert(mu_bar_ticks(3, 4) == 2880); assert(mu_bar_ticks(2, 4) == 1920); assert(mu_bar_ticks(6, 8) == 2880);
+  assert(mu_bar_ticks(5, 8) == 2400); assert(mu_bar_ticks(7, 8) == 3360); assert(mu_bar_ticks(12, 8) == 5760); assert(mu_bar_ticks(2, 2) == 3840); assert(mu_bar_ticks(3, 8) == 1440);
+  assert(mu_beats(4, 4) == 4); assert(mu_beats(3, 4) == 3); assert(mu_beats(6, 8) == 2); assert(mu_beats(9, 8) == 3); assert(mu_beats(12, 8) == 4); assert(mu_beats(3, 8) == 3); assert(mu_beats(5, 8) == 5);
+  assert(mu_beat_ticks(4, 4) == 960); assert(mu_beat_ticks(6, 8) == 1440); assert(mu_beat_ticks(2, 2) == 1920); assert(mu_beat_ticks(3, 8) == 480);
+  n = n + 20;
+  # chords, built and recognised
+  assert(same(mu_chord(60, ""), pitches3(60, 64, 67)) == 1); assert(same(mu_chord(57, "m"), pitches3(57, 60, 64)) == 1);
+  assert(len(mu_chord(60, "maj9")) == 5); assert(mu_chord(60, "maj9")[4] == 74);
+  assert(mu_identify(pitches3(60, 64, 67), 0) == "C"); assert(mu_identify(pitches3(64, 67, 72), 0) == "C/E"); assert(mu_identify(pitches3(67, 72, 76), 0) == "C/G");
+  assert(mu_identify(pitches3(57, 60, 64), 0) == "Am"); assert(mu_identify(pitches4(60, 64, 67, 71), 0) == "Cmaj7"); assert(mu_identify(pitches4(55, 59, 62, 65), 0) == "G7");
+  assert(mu_identify(pitches4(59, 62, 65, 67), 0) == "G7/B"); assert(mu_identify(pitches4(59, 62, 65, 69), 0) == "Bm7b5"); assert(mu_identify(pitches4(57, 60, 64, 67), 0) == "Am7");
+  assert(mu_identify(pitches4(60, 64, 67, 69), 0) == "C6"); assert(mu_identify(pitches4(60, 63, 66, 69), 0) == "Cdim7"); assert(mu_identify(pitches4(60, 64, 67, 74), 0) == "Cadd9");
+  assert(mu_identify(pitches3(60, 65, 67), 0) == "Csus4"); assert(mu_identify(pitches3(62, 66, 70), 0) == "Daug"); assert(mu_identify(pitches3(60, 61, 62), 0) == "");
+  assert(mu_identify(pitches3(58, 62, 65), 1) == "Bb"); assert(mu_identify(pitches3(58, 62, 65), 0) == "A#"); assert(mu_identify(pitches3(60, 64, 67), 0) == mu_identify(pitches3(72, 76, 79), 0));
+  assert(mu_identify(pitches3(52, 60, 67), 0) == "C/E");                 # spread voicing, bass E
+  assert(mu_identify(array(0), 0) == "");
+  assert(mu_identify(pitches4(74, 71, 77, 81), 0) == "Bm7b5");           # the bass (B) decides between Bm7b5 and Dm6, whatever the listing order
+  n = n + 25;
+  # every quality survives a round trip from every root (the name may use a simpler enharmonic reading)
+  let names = mu_quality_names(); let qi = 0; let bad = 0;
+  while qi < len(names) {
+    let root = 48;
+    while root < 60 { let id = mu_identify(mu_chord(root, names[qi]), 0); if id == "" { bad = bad + 1; } root = root + 1; }
+    qi = qi + 1;
+  }
+  assert(bad == 0); n = n + 1;
+  print(concat("music theory: ", concat(text(n), " checks pass")));
+  return 0;
+}
