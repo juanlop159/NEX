@@ -129,6 +129,8 @@ The current source includes an interactive environment: `nex repl`. Try expressi
 | Audio | Explore sound synthesis and physical instrument models. |
 | Machine learning | Experiment with small neural networks. |
 | Native code | Compile a limited set of programs to ARM64 machine instructions. |
+| Packages | Resolve versions, lock content hashes and pack reproducible archives from a local registry ([packages](docs/PACKAGES.md)). |
+| Safer code | Types, units of measure and exhaustive `match` are checked before the program runs ([types](docs/TYPES.md)). |
 
 Explore the [examples](examples/) for working research prototypes. NEX does not yet replace mature numerical, graphics or machine-learning frameworks.
 

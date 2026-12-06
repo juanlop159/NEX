@@ -1,0 +1,155 @@
+# Semantic versions and version constraints (docs/PACKAGES.md).
+# A version is MAJOR.MINOR.PATCH, digits only, no leading zeros, at most 9 digits each.
+# A constraint is one or more comparators joined by commas, all of which must hold:
+#   1.2.3   exactly 1.2.3          >=1.2.0  >1.2.0  <2.0.0  <=1.9.9
+#   ^1.2.3  >=1.2.3 <2.0.0         ^0.2.3  >=0.2.3 <0.3.0        ^0.0.3  exactly 0.0.3
+#   ~1.2.3  >=1.2.3 <1.3.0         *       any version
+# Nothing here reads files or the clock: the same input always gives the same answer.
+use "option.nex";
+
+struct Ver { major: num, minor: num, patch: num }
+# op: 0 equal, 1 greater, 2 greater or equal, 3 less, 4 less or equal.
+struct Cmp { op: num, v: Ver }
+
+pure fn is_digit(c: num) -> num { return c >= 48 && c <= 57; }
+
+# Parse "N.N.N". The text may not contain spaces, signs, prefixes or extra parts.
+pure fn ver_parse(s: str) -> Result[Ver, str] {
+ let parts = list();
+ let n = len(s);
+ let i = 0;
+ let value = 0;
+ let digits = 0;
+ let first = 0;
+ while i <= n {
+  let c = 46;
+  if i < n { c = s[i]; }
+  if c == 46 {
+   if digits == 0 { return Err(concat("bad version: ", s)); }
+   if digits > 1 && first == 48 { return Err(concat("leading zero in version: ", s)); }
+   push(parts, value);
+   value = 0;
+   digits = 0;
+  } else {
+   if !is_digit(c) { return Err(concat("bad version: ", s)); }
+   if digits == 0 { first = c; }
+   digits = digits + 1;
+   if digits > 9 { return Err(concat("version number too large: ", s)); }
+   value = value * 10 + (c - 48);
+  }
+  i = i + 1;
+ }
+ if len(parts) != 3 { return Err(concat("a version has three numbers: ", s)); }
+ return Ok(Ver(parts[0], parts[1], parts[2]));
+}
+
+# A non-negative whole number in decimal. text() would write 1e+06 for a million.
+pure fn int_text(n: num) -> str {
+ if n == 0 { return "0"; }
+ let out = "";
+ while n > 0 {
+  let d = n % 10;
+  out = concat(slice("0123456789", d, d + 1), out);
+  n = floor(n / 10);
+ }
+ return out;
+}
+
+pure fn ver_text(v: Ver) -> str {
+ return concat(concat(concat(concat(int_text(v.major), "."), int_text(v.minor)), "."), int_text(v.patch));
+}
+
+# -1, 0 or 1.
+pure fn ver_cmp(a: Ver, b: Ver) -> num {
+ if a.major != b.major { if a.major < b.major { return -1; } return 1; }
+ if a.minor != b.minor { if a.minor < b.minor { return -1; } return 1; }
+ if a.patch != b.patch { if a.patch < b.patch { return -1; } return 1; }
+ return 0;
+}
+
+pure fn cmp_holds(c: Cmp, v: Ver) -> num {
+ let d = ver_cmp(v, c.v);
+ if c.op == 0 { return d == 0; }
+ if c.op == 1 { return d > 0; }
+ if c.op == 2 { return d >= 0; }
+ if c.op == 3 { return d < 0; }
+ return d <= 0;
+}
+
+pure fn sv_trim(s: str) -> str {
+ let a = 0;
+ let b = len(s);
+ while a < b && s[a] == 32 { a = a + 1; }
+ while b > a && s[b - 1] == 32 { b = b - 1; }
+ return slice(s, a, b);
+}
+
+# The comparators one constraint term stands for.
+pure fn term_parse(raw: str) -> Result[list[Cmp], str] {
+ let t = sv_trim(raw);
+ let out: list[Cmp] = list();
+ if len(t) == 0 { return Err("empty constraint"); }
+ if t == "*" { push(out, Cmp(2, Ver(0, 0, 0))); return Ok(out); }
+ let c = t[0];
+ let skip = 0;
+ let op = 0;
+ let caret = 0;
+ let tilde = 0;
+ if c == 94 { caret = 1; skip = 1; }
+ if c == 126 { tilde = 1; skip = 1; }
+ if c == 62 || c == 60 {
+  let eq = 0;
+  if len(t) > 1 && t[1] == 61 { eq = 1; }
+  if c == 62 { op = 1 + eq; } else { op = 3 + eq; }
+  skip = 1 + eq;
+ }
+ let rv = ver_parse(sv_trim(slice(t, skip, len(t))));
+ match rv {
+  Err(e) { return Err(e); }
+  Ok(v) {
+   if caret {
+    push(out, Cmp(2, v));
+    if v.major > 0 { push(out, Cmp(3, Ver(v.major + 1, 0, 0))); }
+    else { if v.minor > 0 { push(out, Cmp(3, Ver(0, v.minor + 1, 0))); }
+    else { push(out, Cmp(3, Ver(0, 0, v.patch + 1))); } }
+    return Ok(out);
+   }
+   if tilde {
+    push(out, Cmp(2, v));
+    push(out, Cmp(3, Ver(v.major, v.minor + 1, 0)));
+    return Ok(out);
+   }
+   push(out, Cmp(op, v));
+   return Ok(out);
+  }
+ }
+}
+
+# A constraint is a list of comparators; every one must hold.
+pure fn con_parse(s: str) -> Result[list[Cmp], str] {
+ let out: list[Cmp] = list();
+ let n = len(s);
+ let start = 0;
+ let i = 0;
+ while i <= n {
+  if i == n || s[i] == 44 {
+   let r = term_parse(slice(s, start, i));
+   match r {
+    Err(e) { return Err(e); }
+    Ok(cs) { let k = 0; while k < len(cs) { push(out, cs[k]); k = k + 1; } }
+   }
+   start = i + 1;
+  }
+  i = i + 1;
+ }
+ return Ok(out);
+}
+
+pure fn con_holds(cs: list[Cmp], v: Ver) -> num {
+ let i = 0;
+ while i < len(cs) {
+  if !cmp_holds(cs[i], v) { return 0; }
+  i = i + 1;
+ }
+ return 1;
+}

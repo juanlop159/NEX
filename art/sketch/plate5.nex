@@ -1,0 +1,319 @@
+# PLATE 005 — THE SAME INPUT, THE SAME BYTES.
+# The package manager of NEX (lib/pkg.nex), drawn in graphite by a NEX program.
+#   Fig. 1  the resolver choosing versions, with the candidates it turned down
+#   Fig. 2  an archive of the package manager's own sources, packed in two different
+#           orders: the two tapes and their difference
+#   Fig. 3  one changed byte and the SHA-256 that results
+# Everything printed is measured when the sheet is drawn: the resolution runs the real
+# resolver, the archives are packed and hashed by the real packer from the real files of
+# the repository (run from the repository root), and no image or font file is loaded.
+# Usage: nex run art/sketch/plate5.nex
+use "pencil.nex";
+use "../../lib/pkg.nex";
+
+# The plate font draws a dot very small; a thin space before it keeps 1.2.0 from reading 120.
+fn vt(s) {
+ let out="";let i=0;
+ while i<len(s) {if s[i]==46 {out=concat(out," .");} else {out=concat(out,slice(s,i,i+1));}i=i+1;}
+ return out;
+}
+fn up(s) {
+ let out="";let i=0;
+ while i<len(s) {
+  let c=s[i];if c>=97 && c<=122 {c=c-32;}
+  out=concat(out,slice("ABCDEFGHIJKLMNOPQRSTUVWXYZ",c-65,c-64));i=i+1;
+ }
+ return out;
+}
+fn dq(s) {
+ let out="";let i=0;
+ while i<len(s) {if s[i]==39 {out=concat(out,slice("\"",0,1));} else {out=concat(out,slice(s,i,i+1));}i=i+1;}
+ return out;
+}
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn commas(n) {
+ let s=text(i64(n));let out="";let k=len(s);
+ while k>3 {out=concat(concat(",",slice(s,k-3,k)),out);k=k-3;}
+ return concat(slice(s,0,k),out);
+}
+fn file2(path,body) {let f=list();push(f,path);push(f,body);return f;}
+fn archive_of(files) {
+ let r=pkg_pack(files);
+ match r {Ok(a) {return a;} Err(e) {error(e);}}
+}
+# A tiny stand-in package: two files named after it. Its archive hash is real.
+fn stand_in(name,version) {
+ let files=list();
+ push(files,file2("nex.pkg",cat3(name," ",version)));
+ push(files,file2("src/lib.nex",cat3("# ",name,cat3(" ",version,"\n"))));
+ return sha256(archive_of(files));
+}
+fn entry_json(name,version,deps) {
+ return cat3(cat3("'",version,"':{'sha256':'"),stand_in(name,version),cat3("','deps':{",deps,"}}"));
+}
+# The fixture registry: util has four versions, wave 1.1.0 wants util 2, graph and plot want util 1.
+fn fixture() {
+ let util=cat3(cat3(entry_json("util","1.0.0",""),",",entry_json("util","1.1.0","")),",",cat3(entry_json("util","1.2.0",""),",",entry_json("util","2.0.0","")));
+ let graph=entry_json("graph","1.0.0","'util':'^1.0.0'");
+ let plot=entry_json("plot","1.0.0","'util':'^1.1.0'");
+ let wave=cat3(entry_json("wave","1.0.0","'util':'^1.0.0'"),",",entry_json("wave","1.1.0","'util':'^2.0.0'"));
+ return dq(cat3(cat3("{'packages':{'graph':{",graph,"},'plot':{"),cat3(plot,"},'util':{",util),cat3("},'wave':{",wave,"}}}")));
+}
+
+# ---------------------------------------------------------------- figure 1
+# What became of a candidate version, given the final choice.
+#   0 chosen   1 outside the range asked   2 its own needs clash with the choice   3 older, not needed
+fn fate(reg: list[Entry],picks: list[Pick],m: Manifest,e: Entry) {
+ let pv=pkg_picked(picks,e.name);
+ match pv {
+  None {return 3;}
+  Some(v) {
+   if ver_cmp(v,e.ver)==0 {return 0;}
+   let k=0;
+   while k<len(e.deps) {
+    let dv=pkg_picked(picks,e.deps[k].name);
+    match dv {
+     Some(x) {let c=con_parse(e.deps[k].con);match c {Ok(cs) {if !con_holds(cs,x) {return 2;}} Err(_) {}}}
+     None {}
+    }
+    k=k+1;
+   }
+   if !range_ok(reg,picks,m,e.name,e.ver) {return 1;}
+   return 3;
+  }
+ }
+}
+# Does v satisfy what the manifest and every chosen package ask of name?
+fn range_ok(reg: list[Entry],picks: list[Pick],m: Manifest,name: str,v: Ver) {
+ if !reqs_hold_root(m,name,v) {return 0;}
+ let i=0;
+ while i<len(picks) {
+  let eo=find_entry(reg,picks[i].name,picks[i].ver);
+  match eo {
+   Some(e) {
+    let k=0;
+    while k<len(e.deps) {
+     if e.deps[k].name==name {
+      let c=con_parse(e.deps[k].con);
+      match c {Ok(cs) {if !con_holds(cs,v) {return 0;}} Err(_) {}}
+     }
+     k=k+1;
+    }
+   }
+   None {}
+  }
+  i=i+1;
+ }
+ return 1;
+}
+fn reqs_hold_root(m: Manifest,name: str,v: Ver) {
+ let i=0;
+ while i<len(m.deps) {
+  if m.deps[i].name==name {
+   let c=con_parse(m.deps[i].con);
+   match c {Ok(cs) {if !con_holds(cs,v) {return 0;}} Err(_) {}}
+  }
+  i=i+1;
+ }
+ return 1;
+}
+fn pick_of(picks: list[Pick],name: str) {
+ let pv=pkg_picked(picks,name);
+ match pv {Some(v) {return ver_text(v);} None {return "";}}
+}
+# A package box with its candidate versions underneath, highest first.
+fn package(s,font,reg: list[Entry],picks: list[Pick],m: Manifest,name: str,cx,y) {
+ let w=150;let x0=cx-w/2;
+ pc_hatch(s,x0+w-10,y+8,x0+w+8,y+52,4.2,0.5,0.55,7000+y);
+ pc_box(s,x0,y,x0+w,y+44,0.95,0.95,7100+y);
+ pc_centered(s,font,up(name),cx,y+28,15,0.85,0.92,7200+y);
+ let row=0;let i=len(reg)-1;
+ while i>=0 {
+  let e=reg[i];
+  if e.name==name {
+   let f=fate(reg,picks,m,e);
+   let ty=y+70+row*20;
+   pc_label(s,font,vt(ver_text(e.ver)),x0+14,ty,11,0.7,0.85,7300+y+row);
+   if f==0 {
+    pc_ellipse(s,x0+14+pc_text_width(font,vt(ver_text(e.ver)),11,0.14)/2,ty-4,40,10,0.9,0.95,7400+y+row);
+    pc_label(s,font,"CHOSEN",x0+w-60,ty,9.5,0.65,0.85,7450+y+row);
+   }
+   if f==1 || f==2 {
+    pc_line(s,x0+8,ty-5,x0+16+pc_text_width(font,vt(ver_text(e.ver)),11,0.14),ty-5,1.1,0.95,7500+y+row);
+    if f==2 {pc_label(s,font,"CLASH",x0+w-52,ty,9.5,0.65,0.85,7550+y+row);}
+    if f==1 {pc_label(s,font,"RANGE",x0+w-52,ty,9.5,0.65,0.85,7560+y+row);}
+   }
+   row=row+1;
+  }
+  i=i-1;
+ }
+ return row;
+}
+fn edge(s,font,x0,y0,cx,cy,x1,y1,con,lx,ly,seed) {
+ pc_arrow(s,x0,y0,cx,cy,x1,y1,1.0,0.9,seed);
+ pc_label(s,font,con,lx,ly,10,0.65,0.8,seed+30);
+ return 0;
+}
+
+# ---------------------------------------------------------------- figure 2
+# One strip of an archive: each cell is the mean byte of its slice, as a pencil tick.
+fn tape(s,a,x0,y,w,cells,seed) {
+ let n=len(a);let c=0;
+ while c<cells {
+  let from=floor(c*n/cells);let to=floor((c+1)*n/cells);let sum=0;let k=from;
+  while k<to {sum=sum+a[k];k=k+1;}
+  if to>from {
+   let tone=sum/((to-from)*255);tone=exp(0.55*log(tone+0.0001));
+   let x=x0+w*(c+0.5)/cells;
+   pc_line(s,x,y-14,x,y+14,0.42,0.25+0.75*tone,seed+c);
+  }
+  c=c+1;
+ }
+ return 0;
+}
+fn tape_diff(s,a,b,x0,y,w,cells,seed) {
+ let n=len(a);let c=0;let marks=0;
+ while c<cells {
+  let from=floor(c*n/cells);let to=floor((c+1)*n/cells);let k=from;let d=0;
+  while k<to {if a[k]!=b[k] {d=d+1;}k=k+1;}
+  if d>0 {let x=x0+w*(c+0.5)/cells;pc_line(s,x,y-14,x,y+14,0.9,1.0,seed+c);marks=marks+1;}
+  c=c+1;
+ }
+ return marks;
+}
+fn count_diff(a,b) {
+ let n=max(len(a),len(b));let i=0;let d=0;
+ while i<n {
+  let x=-1;let y=-1;if i<len(a) {x=a[i];}if i<len(b) {y=b[i];}
+  if x!=y {d=d+1;}
+  i=i+1;
+ }
+ return d;
+}
+
+fn main() {
+ let w=1600;let h=1000;let t0=seconds();
+ # --- Measure ---
+ let rr=registry_parse(fixture());
+ let reg=list();match rr {Ok(x) {reg=x;} Err(e) {error(e);}}
+ let mr=manifest_parse(dq("{'name':'app','version':'1.0.0','deps':{'graph':'^1.0.0','plot':'^1.0.0','wave':'^1.0.0'},'files':[]}"));
+ let m: any=0;match mr {Ok(x) {m=x;} Err(e) {error(e);}}
+ let pr=pkg_resolve(reg,m);
+ let picks=list();match pr {Ok(x) {picks=x;} Err(e) {error(e);}}
+ let lock=lock_make(reg,m,picks);
+ match lock_check(reg,m,lock) {Ok(_) {} Err(e) {error(e);}}
+ let n_versions=len(reg);
+ print(cat3("resolved ",text(len(picks))," packages"));
+ print(cat3("registry versions ",text(n_versions),""));
+
+ # The package manager's own sources, packed in two orders.
+ let names=list();
+ push(names,"lib/semver.nex");push(names,"lib/pkg.nex");push(names,"lib/json.nex");push(names,"lib/sha256.nex");push(names,"lib/option.nex");
+ let fa=list();let fb=list();let i=0;
+ while i<len(names) {push(fa,file2(names[i],read(names[i])));push(fb,file2(names[len(names)-1-i],read(names[len(names)-1-i])));i=i+1;}
+ let arc_a=archive_of(fa);let arc_b=archive_of(fb);
+ let ha=sha256(arc_a);let hb=sha256(arc_b);
+ let ndiff=count_diff(arc_a,arc_b);
+ print(cat3("archive bytes ",text(i64(len(arc_a))),cat3("  differing ",text(i64(ndiff)),"")));
+ print(ha);
+ # One byte changed in the middle of the archive.
+ let at=floor(len(arc_a)/2);let was=arc_a[at];let repl="a";if was==97 {repl="b";}
+ let arc_c=concat(concat(slice(arc_a,0,at),repl),slice(arc_a,at+1,len(arc_a)));
+ let hc=sha256(arc_c);
+ let changed=0;i=0;while i<64 {if ha[i]!=hc[i] {changed=changed+1;}i=i+1;}
+ print(cat3("digits changed ",text(changed),""));
+
+ # --- Draw ---
+ let s=pc_new(w,h);let font=font_new();
+ pc_box(s,34,30,1566,968,1.1,0.95,10);pc_box(s,42,38,1558,960,0.6,0.7,20);
+ pc_label(s,font,"THE SAME INPUT, THE SAME BYTES.",84,128,52,1.7,0.97,100);
+ pc_label(s,font,"THE PACKAGE MANAGER OF NEX CHOOSES, LOCKS AND PACKS WITHOUT DEPENDING ON ORDER OR CLOCK.",88,176,15,0.9,0.9,110);
+
+ # Fig. 1
+ pc_label(s,font,"FIG. 1",84,262,15,1.0,0.95,120);
+ pc_label(s,font,"THE RESOLVER, ONE LINE PER VERSION IT KNOWS",160,262,12,0.8,0.85,130);
+ pc_box(s,84,300,214,356,0.95,0.95,140);
+ pc_centered(s,font,"APP 1 .0 .0",149,334,13,0.85,0.92,150);
+ package(s,font,reg,picks,m,"graph",400,290);
+ package(s,font,reg,picks,m,"wave",400,430);
+ package(s,font,reg,picks,m,"plot",400,590);
+ package(s,font,reg,picks,m,"util",730,440);
+ edge(s,font,214,318,300,300,326,310,"^1.0.0",236,288,160);
+ edge(s,font,214,334,280,380,326,452,"^1.0.0",226,420,170);
+ edge(s,font,214,350,250,520,326,604,"^1.0.0",218,520,180);
+ edge(s,font,475,312,610,340,655,454,"^1.0.0",560,324,190);
+ edge(s,font,475,452,560,446,655,464,"^1.0.0",548,430,200);
+ edge(s,font,475,612,610,560,655,484,"^1.1.0",560,590,210);
+
+ # The lock
+ pc_label(s,font,"THE LOCK, FROM THE SAME RUN",84,770,12,0.8,0.85,300);
+ let li=0;let row=0;let start=0;let nlock=len(lock);
+ while li<nlock {
+  if lock[li]==10 {
+   let line=slice(lock,start,li);
+   if len(line)>6 && slice(line,0,7)=="{\"name\"" {
+    let q=0;let k=0;let parts=list();
+    # name, version, sha256 are the three quoted strings after their keys
+    let p1=li;
+    let nm="";let vs="";let sh="";let pos=0;let fieldn=0;
+    while pos<len(line) {
+     if line[pos]==34 {
+      let e=pos+1;while e<len(line) && line[e]!=34 {e=e+1;}
+      let tok=slice(line,pos+1,e);
+      if fieldn==1 {nm=tok;} if fieldn==3 {vs=tok;} if fieldn==5 {sh=tok;}
+      fieldn=fieldn+1;pos=e+1;
+     } else {pos=pos+1;}
+    }
+    pc_label(s,font,up(nm),104,806+row*22,11,0.75,0.9,310+row);
+    pc_label(s,font,vt(vs),214,806+row*22,11,0.75,0.9,320+row);
+    pc_label(s,font,cat3(slice(sh,0,16),"...",slice(sh,56,64)),304,806+row*22,11,0.7,0.85,330+row);
+    row=row+1;
+   }
+   start=li+1;
+  }
+  li=li+1;
+ }
+ pc_label(s,font,"EACH LINE IS A VERSION AND A HASH, NOTHING ELSE: NO DATE, NO PATH.",84,934,10.5,0.7,0.82,340);
+ pc_label(s,font,cat3("RESOLVED ",text(len(picks)),cat3(" OF ",text(n_versions)," VERSIONS KNOWN. WAVE 1 .1 .0 NEEDS UTIL 2.")),84,952,10.5,0.7,0.82,350);
+
+ # Fig. 2
+ pc_label(s,font,"FIG. 2",960,240,15,1.0,0.95,860);
+ pc_label(s,font,"AN ARCHIVE OF THE PACKAGE MANAGER ITSELF, PACKED TWICE",1040,240,12,0.8,0.85,870);
+ pc_label(s,font,"ORDER A",960,292,11,0.8,0.9,880);
+ tape(s,arc_a,1060,288,440,330,1000);
+ pc_label(s,font,"ORDER B",960,342,11,0.8,0.9,881);
+ tape(s,arc_b,1060,338,440,330,2000);
+ pc_label(s,font,"DIFFERENCE",960,392,11,0.8,0.9,882);
+ let marks=tape_diff(s,arc_a,arc_b,1060,388,440,330,3000);
+ pc_line(s,1060,388,1500,388,0.5,0.55,3900);
+ pc_label(s,font,cat3("A = B: ",text(i64(ndiff)),cat3(" BYTES DIFFER. 5 FILES, ",commas(len(arc_a))," BYTES, SORTED BY PATH, NO TIMESTAMP.")),960,430,10.5,0.7,0.82,890);
+ pc_label(s,font,cat3("SHA-256 ",cat3(slice(ha,0,16),"...",slice(ha,48,64)),"  (SAME FOR A AND B)"),960,450,10.5,0.7,0.82,891);
+
+ # Fig. 3
+ pc_label(s,font,"FIG. 3",960,520,15,1.0,0.95,900);
+ pc_label(s,font,"ONE BYTE CHANGED, THE HASH ANSWERS",1040,520,12,0.8,0.85,910);
+ pc_label(s,font,cat3("BYTE ",commas(at)," OF THE ARCHIVE BECOMES A LETTER A OR B. THE HASH BEFORE AND AFTER:") ,960,552,10.5,0.7,0.82,920);
+ let line_no=0;
+ while line_no<2 {
+  let lo=line_no*32;
+  pc_label(s,font,"BEFORE",960,620+line_no*70,10,0.7,0.85,930+line_no);
+  pc_label(s,font,"AFTER",960,642+line_no*70,10,0.7,0.85,940+line_no);
+  let d=0;
+  while d<32 {
+   let x=1030+d*15.4;
+   pc_label(s,font,slice(ha,lo+d,lo+d+1),x,620+line_no*70,11,0.7,0.88,1100+lo+d);
+   pc_label(s,font,slice(hc,lo+d,lo+d+1),x,642+line_no*70,11,0.7,0.88,1200+lo+d);
+   if ha[lo+d]!=hc[lo+d] {pc_ellipse(s,x+3.5,638+line_no*70,7.5,10,0.6,0.7,1300+lo+d);}
+   d=d+1;
+  }
+  line_no=line_no+1;
+ }
+ pc_label(s,font,concat(text(changed)," OF 64 DIGITS CHANGED, CIRCLED. NONE OF THEM CAN BE GUESSED."),960,770,10.5,0.7,0.82,950);
+ pc_label(s,font,"A PACKAGE WHOSE BYTES CHANGE IS ANOTHER PACKAGE: THE LOCK REFUSES IT.",960,792,10.5,0.7,0.82,951);
+
+ pc_label(s,font,"DRAWN BY A NEX PROGRAM FROM THE REAL RESOLVER AND PACKER.",960,934,10.5,0.7,0.82,960);
+ pc_label(s,font,"PLATE 005: LIB/PKG.NEX, LIB/SEMVER.NEX, TOOLS/NEXPKG.NEX",960,952,10.5,0.7,0.82,961);
+ print(cat3("drawn ",text(seconds()-t0),""));
+ png("plate5.png",w,h,pc_develop(s,w,h));
+ print(cat3("done ",text(seconds()-t0),""));
+}

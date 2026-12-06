@@ -55,6 +55,21 @@ tail -1 option-fast.txt
 "$BIN" interpret "$ROOT/tests/laws.nex" > laws-ref.txt
 cmp laws-fast.txt laws-ref.txt
 tail -1 laws-fast.txt
+"$BIN" run "$ROOT/tests/packages.nex" > packages-fast.txt
+"$BIN" interpret "$ROOT/tests/packages.nex" > packages-ref.txt
+cmp packages-fast.txt packages-ref.txt
+tail -1 packages-fast.txt
+mkdir pkgproj && (cd pkgproj
+  printf '{"name":"app","version":"1.0.0","deps":{"util":"^1.0.0"},"files":["a.nex"]}\n' > nex.pkg
+  printf 'fn main() { print(1); }\n' > a.nex
+  printf '{"packages":{"util":{"1.0.0":{"sha256":"%s","deps":{}},"1.1.0":{"sha256":"%s","deps":{}}}}}\n' "$(printf 1%.0s $(seq 64))" "$(printf 2%.0s $(seq 64))" > registry.json
+  "$BIN" run "$ROOT/tools/nexpkg.nex" 0 && cp nex.lock first.lock && "$BIN" run "$ROOT/tools/nexpkg.nex" 0 && cmp nex.lock first.lock
+  "$BIN" run "$ROOT/tools/nexpkg.nex" 1
+  "$BIN" run "$ROOT/tools/nexpkg.nex" 2 > pack1.txt && "$BIN" run "$ROOT/tools/nexpkg.nex" 2 > pack2.txt && cmp pack1.txt pack2.txt
+  sed 's/2222/9999/' first.lock > nex.lock
+  if "$BIN" run "$ROOT/tools/nexpkg.nex" 1 2> tamper.txt; then echo "FAIL: tampered lock accepted" >&2; exit 1; fi
+  grep -F "hash of util" tamper.txt > /dev/null )
+echo 'PASS package tool: reproducible lock and archive, tampered lock refused'
 "$BIN" run "$ROOT/tests/systems.nex" > systems-fast.txt
 "$BIN" interpret "$ROOT/tests/systems.nex" > systems-ref.txt
 cmp systems-fast.txt systems-ref.txt

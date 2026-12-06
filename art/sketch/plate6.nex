@@ -1,0 +1,226 @@
+# PLATE 006 — REFUSED BEFORE IT RUNS.
+# What the language of 0.0.12 checks while it compiles, drawn in graphite by a NEX program.
+#   Fig. 1  the units of measure, read from lib/units.nex and reduced to exponents
+#   Fig. 2  mistakes the compiler refuses, with the diagnostics recorded in tests/types/reject
+#   Fig. 3  erasure: a typed and an unannotated program compiled by the real compiler
+# Everything is measured when the sheet is drawn, from the files of the repository (run it
+# from the repository root): the unit table is computed from the declarations, the
+# diagnostics are read from the fixtures that tests/types_conformance.py holds the compiler
+# to, and the two programs of Fig. 3 are compiled here by core/compiler.nex.
+# Usage: nex run art/sketch/plate6.nex
+use "pencil.nex";
+use "../../core/compiler.nex";
+
+fn up(s) {
+ let out="";let i=0;
+ while i<len(s) {
+  let c=s[i];if c>=97 && c<=122 {c=c-32;}
+  if c==91 {c=40;} if c==93 {c=41;}
+  out=concat(out,slice("ABCDEFGHIJKLMNOPQRSTUVWXYZ",c-65,c-64));
+  i=i+1;
+ }
+ return out;
+}
+# Text for the pencil font: letters upper-case, brackets as parentheses, anything else kept.
+fn ink(s) {
+ let out="";let i=0;
+ while i<len(s) {
+  let c=s[i];
+  if c>=97 && c<=122 {c=c-32;}
+  if c==91 {c=40;} if c==93 {c=41;} if c==123 || c==125 {c=32;}
+  if (c>=65 && c<=90) {out=concat(out,slice("ABCDEFGHIJKLMNOPQRSTUVWXYZ",c-65,c-64));} else {out=concat(out,slice(s,i,i+1));}
+  i=i+1;
+ }
+ return out;
+}
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn line_of(s,k) {
+ let n=len(s);let i=0;let start=0;let row=0;
+ while i<=n {
+  let ch=10;if i<n {ch=s[i];}
+  if ch==10 {if row==k {return slice(s,start,i);}row=row+1;start=i+1;}
+  i=i+1;
+ }
+ return "";
+}
+fn find_at(s,needle,from) {
+ let i=from;
+ while i+len(needle)<=len(s) {if slice(s,i,i+len(needle))==needle {return i;}i=i+1;}
+ return -1;
+}
+
+# ---------------------------------------------------------------- units
+# [names, expression texts, exponent vectors] from the `unit` declarations of lib/units.nex.
+fn units_read(src) {
+ let names=list();let exprs=list();let vecs=list();let nbase=0;
+ let at=find_at(src,"unit ",0);
+ while at>=0 {
+  let i=at+5;let j=i;
+  while j<len(src) && src[j]!=59 && src[j]!=32 {j=j+1;}
+  let name=slice(src,i,j);
+  while j<len(src) && src[j]==32 {j=j+1;}
+  let v=array(7);let expr="";
+  if j<len(src) && src[j]==61 {
+   let e=j+1;while e<len(src) && src[e]==32 {e=e+1;}
+   let k=e;while k<len(src) && src[k]!=59 {k=k+1;}
+   expr=slice(src,e,k);
+   # terms joined by * or /; a term is a name or 1, with an optional ^n
+   let p=0;let sign=1;
+   while p<len(expr) {
+    let q=p;while q<len(expr) && expr[q]!=42 && expr[q]!=47 {q=q+1;}
+    let term=slice(expr,p,q);let ex=1;
+    let caret=find_at(term,"^",0);
+    if caret>=0 {ex=parse_number(slice(term,caret+1,len(term)));term=slice(term,0,caret);}
+    let t=0;while t<len(names) {
+     if names[t]==term {let d=0;while d<7 {v[d]=v[d]+sign*ex*vecs[t][d];d=d+1;}}
+     t=t+1;
+    }
+    if q<len(expr) {if expr[q]==47 {sign=-1;} else {sign=1;}}
+    p=q+1;
+   }
+  } else {v[nbase]=1;nbase=nbase+1;}
+  push(names,name);push(exprs,expr);push(vecs,v);
+  at=find_at(src,"unit ",j);
+ }
+ let r=list();push(r,names);push(r,exprs);push(r,vecs);return r;
+}
+
+# ---------------------------------------------------------------- erasure
+fn same_code(a,b) {
+ if len(a)!=len(b) {return 0;}
+ let i=0;
+ while i<len(a) {
+  if a[i][0]!=b[i][0] || a[i][1]!=b[i][1] || a[i][2]!=b[i][2] || a[i][3]!=b[i][3] {return 0;}
+  i=i+1;
+ }
+ return 1;
+}
+# Every instruction of every function, in order: [ops...].
+fn flat_ops(fs) {
+ let out=list();let i=0;
+ while i<len(fs) {let code=fs[i][3];let k=0;while k<len(code) {push(out,code[k][0]);k=k+1;}i=i+1;}
+ return out;
+}
+fn same_program(a,b) {
+ if len(a)!=len(b) {return 0;}
+ let i=0;
+ while i<len(a) {
+  if a[i][0]!=b[i][0] || a[i][1]!=b[i][1] || a[i][2]!=b[i][2] {return 0;}
+  if !same_code(a[i][3],b[i][3]) {return 0;}
+  i=i+1;
+ }
+ return 1;
+}
+fn ops_tape(s,ops,x0,y,w,seed) {
+ let n=len(ops);let i=0;
+ while i<n {
+  let x=x0+w*(i+0.5)/n;
+  pc_line(s,x,y+14,x,y+14-1-ops[i]*0.5,0.45,0.9,seed+i);
+  i=i+1;
+ }
+ return 0;
+}
+
+fn card(s,font,x,y,name,msg,seed) {
+ pc_box(s,x,y,x+560,y+62,0.8,0.9,seed);
+ pc_label(s,font,ink(name),x+14,y+18,9,0.6,0.8,seed+1);
+ let at=find_at(msg,".nex:",0);
+ let rest=msg;if at>=0 {rest=cat3("LINE ",slice(msg,at+5,len(msg)),"");}
+ let m=ink(rest);let row=0;let from=0;
+ while from<len(m) && row<2 {
+  let to=from+56;if to>len(m) {to=len(m);}
+  if to<len(m) {let b=to;while b>from+30 && m[b]!=32 {b=b-1;}if b>from+30 {to=b;}}
+  pc_label(s,font,slice(m,from,to),x+14,y+38+row*15,10.5,0.7,0.88,seed+2+row);
+  from=to;while from<len(m) && m[from]==32 {from=from+1;}
+  row=row+1;
+ }
+ return 0;
+}
+fn diagnostic_of(name) {
+ let t=read(cat3("tests/types/reject/",name,".nex"));
+ let l=line_of(t,0);
+ if len(l)<9 || slice(l,0,9)!="# error: " {error(cat3("fixture ",name," lost its expectation"));}
+ return slice(l,9,len(l));
+}
+
+fn main() {
+ let w=1600;let h=1000;let t0=seconds();
+ # --- Measure ---
+ let ur=units_read(read("lib/units.nex"));
+ let names=ur[0];let exprs=ur[1];let vecs=ur[2];
+ print(cat3("units ",text(len(names))," declared"));
+ let cards=list();
+ push(cards,"call_argument_type");push(cards,"call_arity");push(cards,"field_unknown");
+ push(cards,"pure_calls_impure");push(cards,"enum_arm_leaves_missing");push(cards,"unit_add_computed_number");
+ let msgs=list();let ci=0;
+ while ci<len(cards) {push(msgs,diagnostic_of(cards[ci]));ci=ci+1;}
+ let plain=compile_nex_raw("tests/types/erasure/kernel.plain.nex");
+ let typed=compile_nex_raw("tests/types/erasure/kernel.typed.nex");
+ let same=same_program(plain,typed);
+ let ops_p=flat_ops(plain);let ops_t=flat_ops(typed);
+ print(cat3("erasure ",text(same),cat3(" instructions ",text(len(ops_p)),cat3(" ",text(len(ops_t)),""))));
+ print(cat3("cards ",text(len(cards)),""));
+
+ # --- Draw ---
+ let s=pc_new(w,h);let font=font_new();
+ pc_box(s,34,30,1566,968,1.1,0.95,10);pc_box(s,42,38,1558,960,0.6,0.7,20);
+ pc_label(s,font,"REFUSED BEFORE IT RUNS.",84,128,52,1.7,0.97,100);
+ pc_label(s,font,"TYPES, UNITS AND ENUMS ARE CHECKED WHEN A NEX PROGRAM IS COMPILED, THEN ERASED. NOTHING IS PAID WHILE IT RUNS.",88,176,15,0.9,0.9,110);
+
+ # Fig. 1: units
+ pc_label(s,font,"FIG. 1",84,262,15,1.0,0.95,120);
+ pc_label(s,font,"UNITS OF MEASURE AS EXPONENTS, READ FROM LIB/UNITS.NEX",160,262,12,0.8,0.85,130);
+ let bases=list();push(bases,"M");push(bases,"KG");push(bases,"S");push(bases,"A");push(bases,"K");push(bases,"MOL");push(bases,"CD");
+ let gx=470;let step=46;let d=0;
+ while d<7 {pc_centered(s,font,bases[d],gx+d*step,296,10.5,0.75,0.9,200+d);d=d+1;}
+ let u=7;let row=0;
+ while u<len(names) {
+  let y=330+row*36;
+  pc_label(s,font,ink(names[u]),104,y+5,13,0.85,0.92,300+u);
+  pc_label(s,font,ink(exprs[u]),182,y+5,11,0.7,0.85,400+u);
+  pc_line(s,gx-24,y,gx+6*step+24,y,0.5,0.55,500+u);
+  d=0;
+  while d<7 {
+   let e=vecs[u][d];
+   if e!=0 {
+    let top=y-8*e;
+    pc_line(s,gx+d*step,y,gx+d*step,top,1.5,0.9,600+u*10+d);
+    pc_hatch(s,gx+d*step-5,min(y,top),gx+d*step+5,max(y,top),3.6,0.35,0.5,700+u*10+d);
+    let ty=top-6;if e<0 {ty=top+14;}
+    pc_centered(s,font,text(e),gx+d*step+14,ty,9,0.6,0.8,800+u*10+d);
+   }
+   d=d+1;
+  }
+  row=row+1;u=u+1;
+ }
+ pc_label(s,font,"A BAR UP IS A POWER, A BAR DOWN IS A DIVISOR. N = KG M / S^2 AND J = N M FOLLOW FROM THE BASE UNITS.",84,646,10.5,0.7,0.82,900);
+ pc_label(s,font,"ADDING A METRE TO A SECOND, OR RETURNING JOULES WHERE WATTS ARE DECLARED, IS REFUSED.",84,664,10.5,0.7,0.82,901);
+
+ # Fig. 2: refusals
+ pc_label(s,font,"FIG. 2",84,706,15,1.0,0.95,910);
+ pc_label(s,font,"SIX OF THE MISTAKES THE COMPILER REFUSES, WORD FOR WORD",160,706,12,0.8,0.85,920);
+ ci=0;
+ while ci<len(cards) {
+  card(s,font,84+(ci%2)*600,726+floor(ci/2)*68,cards[ci],msgs[ci],1000+ci*10);
+  ci=ci+1;
+ }
+
+ # Fig. 3: erasure
+ pc_label(s,font,"FIG. 3",960,262,15,1.0,0.95,1500);
+ pc_label(s,font,"ERASURE: THE TYPES LEAVE NO TRACE",1040,262,12,0.8,0.85,1510);
+ pc_label(s,font,"THE SAME PROGRAM, WITH TYPES",960,330,11,0.8,0.9,1520);
+  ops_tape(s,ops_t,960,372,560,1600);
+ pc_label(s,font,"AND WITHOUT ANY ANNOTATION",960,430,11,0.8,0.9,1522);
+ ops_tape(s,ops_p,960,452,560,2600);
+ let verdict="BYTECODE IDENTICAL";if !same {verdict="BYTECODE DIFFERS";}
+ pc_label(s,font,verdict,960,520,12,0.9,0.95,1530);
+ pc_label(s,font,concat(text(len(ops_t))," INSTRUCTIONS EACH"),960,542,10.5,0.7,0.85,1531);
+ pc_label(s,font,"ONE TICK PER INSTRUCTION, HEIGHT = ITS OPCODE.",960,580,10,0.65,0.8,1532);
+  pc_label(s,font,"COMPILED BY CORE/COMPILER.NEX FROM TESTS/TYPES/ERASURE.",960,610,10.5,0.7,0.85,1534);
+ 
+ pc_label(s,font,"DRAWN BY A NEX PROGRAM WITH THE REAL COMPILER. NO IMAGE OR FONT FILES.",84,946,10.5,0.7,0.82,1900);
+ pc_label(s,font,"PLATE 006: CORE/COMPILER.NEX, LIB/UNITS.NEX, DOCS/TYPES.MD",960,946,10.5,0.7,0.82,1901);
+ print(cat3("drawn ",text(seconds()-t0),""));
+ png("plate6.png",w,h,pc_develop(s,w,h));
+ print(cat3("done ",text(seconds()-t0),""));
+}

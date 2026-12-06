@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "asOf": "2026-12-05",
-  "sourceCommit": "97bb0798a107ccb319cfa4ff6767734d6178bfd9",
-  "release": "0.0.11 FORGE",
-  "next": "0.0.12 ANVIL",
+  "sourceCommit": "cc55dbe764daf22b8f93323b67ad5a5ce24b3583",
+  "release": "0.0.12 ANVIL",
+  "next": "0.0.13 LEDGER",
   "groups": [
     {
       "id": "01",
@@ -515,12 +515,11 @@
           "id": "packages",
           "en": "Modules & package tooling",
           "es": "Módulos y paquetes",
-          "status": "planned",
-          "criterion": "Version resolution and reproducible packages",
-          "evidence": "ROADMAP.md",
+          "status": "verified",
+          "criterion": "Semantic versions, constraint resolution with backtracking, content-hashed lockfile and deterministic NEXPKG1 archives; 107 checks on both VMs and 150 random registries against exhaustive search. Local registry only: no network, no package signing, no automatic install. Native tooling waits for heap",
+          "evidence": "docs/PACKAGES.md",
           "requires": [
-            "types",
-            "heap"
+            "types"
           ]
         }
       ]
@@ -545,9 +544,9 @@
           "id": "anvil",
           "en": "ANVIL 0.0.12",
           "es": "ANVIL 0.0.12",
-          "status": "development",
-          "criterion": "Packaging in main; publication and cover replacement pending",
-          "evidence": "pull/20",
+          "status": "verified",
+          "criterion": "Published as the signed release v0.0.12 with macOS and Linux archives",
+          "evidence": "releases/tag/v0.0.12",
           "requires": [
             "forge",
             "images",
@@ -558,9 +557,9 @@
           "id": "signed",
           "en": "Publisher-signed releases",
           "es": "Versiones firmadas por el autor",
-          "status": "blocked",
-          "criterion": "Owner-controlled signing key and verified release manifest required",
-          "evidence": "docs/RELEASE.md",
+          "status": "verified",
+          "criterion": "Ed25519 manifest signed with the owner-held key, checked independently with OpenSSL and published as release v0.0.12; nex update configured with the public key",
+          "evidence": "releases/tag/v0.0.12",
           "requires": [
             "forge"
           ]

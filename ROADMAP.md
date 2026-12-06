@@ -61,7 +61,7 @@ Prior art: Remotion (https://www.remotion.dev/docs/), Taichi (https://docs.taich
 The preceding milestones are historical records or plans, not current capability claims. The public repository is now `juanlop159/NEX` (same repository ID and history).
 
 - FORGE 0.0.11 is a downloadable preview. The tested source additionally supports direct ARM64 ELF/Mach-O images, embedded ad-hoc signatures, local bounded i64 lists, and self-tail recursion. Physical M4 execution has been confirmed for the direct signed list demo (exit status 245).
-- ANVIL 0.0.12 is not yet a released package. Artwork is generated from an actual signed executable and checked independently; publication requires visual review and matching release artifacts.
+- ANVIL 0.0.12 is released as the first signed release (v0.0.12, Ed25519 manifest). Artwork is generated from an actual signed executable and checked independently. The next release is 0.0.13 LEDGER: the package manager (docs/PACKAGES.md) with PLATE 005.
 
 ### Next gates toward a native bootstrap
 
