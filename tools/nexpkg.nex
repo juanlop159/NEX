@@ -1,0 +1,57 @@
+# nexpkg: the package tool, in NEX. Run it inside a package directory:
+#   nex run <repo>/tools/nexpkg.nex 0     lock   resolve nex.pkg against registry.json, write nex.lock
+#   nex run <repo>/tools/nexpkg.nex 1     check  does nex.lock still describe nex.pkg and registry.json?
+#   nex run <repo>/tools/nexpkg.nex 2     pack   archive the files named in nex.pkg into package.nexpkg
+# (Arguments to nex programs are numbers, so the mode is a number.)
+# Files read: nex.pkg, registry.json, nex.lock and the files nex.pkg lists. Nothing else.
+use "../lib/pkg.nex";
+
+fn load_manifest() -> Manifest {
+ let r = manifest_parse(read("nex.pkg"));
+ match r { Ok(m) { return m; } Err(e) { error(e); } }
+}
+fn load_registry() -> list[Entry] {
+ let r = registry_parse(read("registry.json"));
+ match r { Ok(reg) { return reg; } Err(e) { error(e); } }
+}
+fn main() {
+ let mode = arg(0);
+ if mode != 0 && mode != 1 && mode != 2 { error("mode is 0 (lock), 1 (check) or 2 (pack)"); }
+ let m = load_manifest();
+ if mode == 0 {
+  let reg = load_registry();
+  let r = pkg_resolve(reg, m);
+  match r {
+   Err(e) { error(e); }
+   Ok(picks) {
+    write_text("nex.lock", lock_make(reg, m, picks));
+    print(concat(concat("locked ", text(len(picks))), " packages"));
+   }
+  }
+ } else {
+  if mode == 1 {
+   let r = lock_check(load_registry(), m, read("nex.lock"));
+   match r { Ok(_) { print("lock is consistent"); } Err(e) { error(e); } }
+  } else {
+   if mode == 2 {
+    let files: list[any] = list();
+    let i = 0;
+    while i < len(m.files) {
+     let f: list[any] = list();
+     push(f, m.files[i]);
+     push(f, read(m.files[i]));
+     push(files, f);
+     i = i + 1;
+    }
+    let r = pkg_pack(files);
+    match r {
+     Err(e) { error(e); }
+     Ok(arc) {
+      write_text("package.nexpkg", arc);
+      print(sha256(arc));
+     }
+    }
+   } else { error("mode is 0 (lock), 1 (check) or 2 (pack)"); }
+  }
+ }
+}

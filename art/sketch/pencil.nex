@@ -186,3 +186,43 @@ fn pc_text_width(font,str,cap,track) {
  }
  return x-track*cap;
 }
+
+# Text helpers shared by the plates drawn after PLATE 004.
+fn pc_label(s,font,str,x,y,cap,hw,pr,seed) {return pc_text(s,font,str,x,y,cap,hw,pr,0.14,seed);}
+fn pc_centered(s,font,str,cx,y,cap,hw,pr,seed) {
+ return pc_text(s,font,str,cx-pc_text_width(font,str,cap,0.14)/2,y,cap,hw,pr,0.14,seed);
+}
+fn pc_right(s,font,str,x,y,cap,hw,pr,seed) {
+ return pc_text(s,font,str,x-pc_text_width(font,str,cap,0.14),y,cap,hw,pr,0.14,seed);
+}
+# The sheet developed onto warm paper: the same paper as PLATE 004 and the atlas.
+fn pc_develop(s: Sheet,w,h) {
+ let d=s.dark;let t=s.tooth;let img=array(w*h*3);
+ let gw=17;let gh=11;let blot=array(gw*gh);let q=0;
+ while q<gw*gh {blot[q]=pc_hash(q*37+5);q=q+1;}
+ let y=0;
+ while y<h {
+  let x=0;
+  while x<w {
+   let p=y*w+x;
+   let fx=x/w*(gw-1);let fy=y/h*(gh-1);let ix=floor(fx);let iy=floor(fy);let ax=fx-ix;let ay=fy-iy;
+   let ix1=min(gw-1,ix+1);let iy1=min(gh-1,iy+1);
+   let low=blot[iy*gw+ix]*(1-ax)*(1-ay)+blot[iy*gw+ix1]*ax*(1-ay)+blot[iy1*gw+ix]*(1-ax)*ay+blot[iy1*gw+ix1]*ax*ay;
+   let rx=(x/w-0.5)*2;let ry=(y/h-0.5)*2;let vig=1-0.13*(rx*rx*0.8+ry*ry);
+   let fold=0;let dxf=x-800;if dxf<0 {dxf=-dxf;}if dxf<5 {fold=0.045*(1-dxf/5);}
+   let paper=vig*(0.975+0.05*low)*(0.985+0.03*t[p])*(1-fold);
+   let a=d[p];if a>1 {a=1;}
+   let o=p*3;
+   img[o]=(233*(1-a)+48*a)*paper;img[o+1]=(228*(1-a)+47*a)*paper;img[o+2]=(213*(1-a)+46*a)*paper;
+   let c=0;
+   while c<3 {
+    let hs=(x*7919+y*104729+c*1299709+12345)%65521;hs=(hs*hs+hs*31+7)%65521;
+    let v=img[o+c]+(hs%256)/255-0.5;
+    if v<0 {v=0;}if v>255 {v=255;}img[o+c]=floor(v);c=c+1;
+   }
+   x=x+1;
+  }
+  y=y+1;
+ }
+ return img;
+}

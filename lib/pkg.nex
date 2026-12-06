@@ -1,0 +1,732 @@
+# Packages: manifests, a deterministic resolver, lockfiles and reproducible archives
+# (docs/PACKAGES.md). Written in NEX; the only host services are read/write_text.
+#
+#   registry  an index of every known package version (a JSON text)
+#   manifest  nex.pkg, what one package is and needs
+#   lock      the exact versions and SHA-256 hashes chosen, in canonical text
+#   archive   NEXPKG1: files sorted by path, no timestamps, so equal inputs give equal bytes
+use "semver.nex";
+use "json.nex";
+use "sha256.nex";
+
+struct Dep { name: str, con: str }
+struct Entry { name: str, ver: Ver, deps: list[Dep], sha: str }
+struct Manifest { name: str, ver: Ver, deps: list[Dep], files: list[str] }
+struct Req { name: str, con: str, by: str }
+struct Pick { name: str, ver: Ver }
+
+# ------------------------------------------------------------------ names and text
+# A package name: lower-case letters, digits, '-' and '_'; starts with a letter; 1..64 bytes.
+pure fn name_ok(s: str) -> num {
+ let n = len(s);
+ if n < 1 || n > 64 { return 0; }
+ let i = 0;
+ while i < n {
+  let c = s[i];
+  let letter = c >= 97 && c <= 122;
+  let rest = is_digit(c) || c == 45 || c == 95;
+  if i == 0 { if !letter { return 0; } } else { if !(letter || rest) { return 0; } }
+  i = i + 1;
+ }
+ return 1;
+}
+pure fn hex_ok(s: str) -> num {
+ if len(s) != 64 { return 0; }
+ let i = 0;
+ while i < 64 {
+  let c = s[i];
+  if !(is_digit(c) || (c >= 97 && c <= 102)) { return 0; }
+  i = i + 1;
+ }
+ return 1;
+}
+# -1, 0, 1 on the bytes.
+pure fn str_cmp(a: str, b: str) -> num {
+ let n = min(len(a), len(b));
+ let i = 0;
+ while i < n {
+  if a[i] != b[i] { if a[i] < b[i] { return -1; } return 1; }
+  i = i + 1;
+ }
+ if len(a) == len(b) { return 0; }
+ if len(a) < len(b) { return -1; }
+ return 1;
+}
+
+# ------------------------------------------------------------------ manifests
+# deps in a manifest or registry: a JSON object {"name": "constraint", ...}.
+# The first key an object (a flat [key, value, ...] list) repeats, or "". json_get would
+# silently use the first of two equal keys; a second one is always a mistake or an attack.
+pure fn dup_key(obj: list[any]) -> str {
+ let i = 0;
+ while i + 1 < len(obj) {
+  let j = i + 2;
+  while j + 1 < len(obj) {
+   if obj[j] == obj[i] { return obj[i]; }
+   j = j + 2;
+  }
+  i = i + 2;
+ }
+ return "";
+}
+fn dep_before(a: Dep, b: Dep) -> num { return str_cmp(a.name, b.name) < 0; }
+# Dependencies sorted by name, so the order of the keys in a file never reaches the lock.
+fn deps_read(obj: list[any], who: str, owner: str) -> Result[list[Dep], str] {
+ let out: list[Dep] = list();
+ if len(dup_key(obj)) > 0 { return Err(concat(concat(who, ": repeated dependency key "), dup_key(obj))); }
+ let i = 0;
+ while i + 1 < len(obj) {
+  let name: str = obj[i];
+  let con: str = obj[i + 1];
+  if !name_ok(name) { return Err(concat(concat(who, ": bad dependency name "), name)); }
+  if name == owner { return Err(concat(who, ": a package cannot depend on itself")); }
+  let c = con_parse(con);
+  match c {
+   Err(e) { return Err(concat(concat(concat(who, ": "), name), concat(": ", e))); }
+   Ok(_) { push(out, Dep(name, con)); }
+  }
+  i = i + 2;
+ }
+ let n = 1;
+ while n < len(out) {
+  let x = out[n];
+  let m = n - 1;
+  while m >= 0 && dep_before(x, out[m]) { out[m + 1] = out[m]; m = m - 1; }
+  out[m + 1] = x;
+  n = n + 1;
+ }
+ return Ok(out);
+}
+
+# nex.pkg: {"name": "app", "version": "1.0.0", "deps": {"core": "^1.0.0"}, "files": ["a.nex"]}
+fn manifest_parse(text_in: str) -> Result[Manifest, str] {
+ let doc = json_parse(text_in);
+ if len(dup_key(doc)) > 0 { return Err(concat("manifest: repeated key ", dup_key(doc))); }
+ let name: str = json_get(doc, "name");
+ if !name_ok(name) { return Err(concat("bad package name: ", name)); }
+ let vr = ver_parse(json_get(doc, "version"));
+ match vr {
+  Err(e) { return Err(concat(concat(name, ": "), e)); }
+  Ok(v) {
+   let dr = deps_read(json_get(doc, "deps"), name, name);
+   match dr {
+    Err(e) { return Err(e); }
+    Ok(deps) {
+     let k = 0;
+     while k < len(deps) {
+      if deps[k].name == name { return Err(concat(name, ": a package cannot depend on itself")); }
+      k = k + 1;
+     }
+     let files: list[str] = list();
+     let raw = json_get(doc, "files");
+     let i = 0;
+     while i < len(raw) {
+      let fp: str = raw[i];
+      if !path_ok(fp) { return Err(concat(concat(name, ": bad file path "), fp)); }
+      push(files, fp);
+      i = i + 1;
+     }
+     let clash = paths_clash(files);
+     if len(clash) > 0 { return Err(concat(concat(name, ": "), clash)); }
+     return Ok(Manifest(name, v, deps, files));
+    }
+   }
+  }
+ }
+}
+
+# ------------------------------------------------------------------ registry
+# {"packages": {"core": {"1.0.0": {"sha256": "<64 hex>", "deps": {"util": "^1.0.0"}}}}}
+# Loaded into a list sorted by (name, version): the order of the file never matters.
+pure fn entry_before(a: Entry, b: Entry) -> num {
+ let c = str_cmp(a.name, b.name);
+ if c != 0 { return c < 0; }
+ return ver_cmp(a.ver, b.ver) < 0;
+}
+fn registry_parse(text_in: str) -> Result[list[Entry], str] {
+ let doc = json_parse(text_in);
+ let pk = json_get(doc, "packages");
+ if len(dup_key(doc)) > 0 || len(dup_key(pk)) > 0 { return Err("registry: a package or key is listed twice"); }
+ let all: list[Entry] = list();
+ let i = 0;
+ while i + 1 < len(pk) {
+  let name: str = pk[i];
+  let versions = pk[i + 1];
+  if len(dup_key(versions)) > 0 { return Err(concat(concat("registry: ", name), " lists a version twice")); }
+  if !name_ok(name) { return Err(concat("registry: bad package name ", name)); }
+  let j = 0;
+  while j + 1 < len(versions) {
+   let vtext: str = versions[j];
+   let body = versions[j + 1];
+   let who = concat(concat(name, " "), vtext);
+   let vr = ver_parse(vtext);
+   match vr {
+    Err(e) { return Err(concat(concat("registry: ", who), concat(": ", e))); }
+    Ok(v) {
+     if len(dup_key(body)) > 0 { return Err(concat(concat("registry: ", who), ": repeated key in the entry")); }
+     let sha: str = json_get(body, "sha256");
+     if !hex_ok(sha) { return Err(concat(concat("registry: ", who), ": sha256 must be 64 lower-case hex digits")); }
+     let dr = deps_read(json_get(body, "deps"), who, name);
+     match dr {
+      Err(e) { return Err(concat("registry: ", e)); }
+      Ok(deps) {
+       let k = 0;
+       while k < len(all) {
+        if all[k].name == name && ver_cmp(all[k].ver, v) == 0 { return Err(concat("registry: duplicate ", who)); }
+        k = k + 1;
+       }
+       push(all, Entry(name, v, deps, sha));
+      }
+     }
+    }
+   }
+   j = j + 2;
+  }
+  i = i + 2;
+ }
+ # insertion sort: registries are small and the order must not depend on the host
+ let n = 1;
+ while n < len(all) {
+  let x = all[n];
+  let m = n - 1;
+  while m >= 0 && entry_before(x, all[m]) { all[m + 1] = all[m]; m = m - 1; }
+  all[m + 1] = x;
+  n = n + 1;
+ }
+ return Ok(all);
+}
+
+pure fn find_entry(reg: list[Entry], name: str, v: Ver) -> Option[Entry] {
+ let i = 0;
+ while i < len(reg) {
+  if reg[i].name == name && ver_cmp(reg[i].ver, v) == 0 { return Some(reg[i]); }
+  i = i + 1;
+ }
+ return None;
+}
+
+# ------------------------------------------------------------------ resolution
+pure fn pkg_picked(picks: list[Pick], name: str) -> Option[Ver] {
+ let i = 0;
+ while i < len(picks) {
+  if picks[i].name == name { return Some(picks[i].ver); }
+  i = i + 1;
+ }
+ return None;
+}
+# Every constraint on name, as comparators; the first one that fails to parse is reported.
+pure fn reqs_hold(reqs: list[Req], name: str, v: Ver) -> num {
+ let i = 0;
+ while i < len(reqs) {
+  if reqs[i].name == name {
+   let c = con_parse(reqs[i].con);
+   match c {
+    Err(_) { return 0; }
+    Ok(cs) { if !con_holds(cs, v) { return 0; } }
+   }
+  }
+  i = i + 1;
+ }
+ return 1;
+}
+pure fn first_undecided(picks: list[Pick], reqs: list[Req]) -> Option[str] {
+ let best = "";
+ let have = 0;
+ let i = 0;
+ while i < len(reqs) {
+  let nm = reqs[i].name;
+  let is_none = !is_some(pkg_picked(picks, nm));
+  if is_none {
+   if !have || str_cmp(nm, best) < 0 { best = nm; have = 1; }
+  }
+  i = i + 1;
+ }
+ if have { return Some(best); }
+ return None;
+}
+pure fn pkg_explain(reg: list[Entry], reqs: list[Req], name: str) -> str {
+ let msg = concat(concat("no version of ", name), " satisfies");
+ let i = 0;
+ let first = 1;
+ while i < len(reqs) {
+  if reqs[i].name == name {
+   if !first { msg = concat(msg, " and"); }
+   msg = concat(concat(concat(concat(msg, " "), reqs[i].con), " (required by "), concat(reqs[i].by, ")"));
+   first = 0;
+  }
+  i = i + 1;
+ }
+ let have = "";
+ let k = 0;
+ while k < len(reg) {
+  if reg[k].name == name {
+   if len(have) > 0 { have = concat(have, ", "); }
+   have = concat(have, ver_text(reg[k].ver));
+  }
+  k = k + 1;
+ }
+ if len(have) == 0 { return concat(msg, "; the registry has no such package"); }
+ return concat(concat(msg, "; available: "), have);
+}
+
+pure fn budget_message() -> str { return "resolution gave up after 20000 steps; the dependency graph is too tangled to decide"; }
+
+# Depth-first with backtracking. Packages are decided in name order and versions are
+# tried highest first, so the answer is one fixed function of (registry, requirements).
+fn pkg_solve(reg: list[Entry], picks: list[Pick], reqs: list[Req], budget: list[num]) -> Result[list[Pick], str] {
+ budget[0] = budget[0] + 1;
+ if budget[0] > 20000 { return Err(budget_message()); }
+ let nx = first_undecided(picks, reqs);
+ match nx {
+  None {
+   # every package is decided: a cycle among the choices sends the search back to an older version
+   let seen: list[str] = list();
+   let k = 0;
+   while k < len(picks) {
+    let trail: list[str] = list();
+    let c = cycle_from(reg, picks, picks[k].name, trail, seen);
+    if len(c) > 0 { return Err(concat("dependency cycle: ", c)); }
+    k = k + 1;
+   }
+   return Ok(picks);
+  }
+  Some(name) {
+   let tried = 0;
+   let failure = "";
+   let i = len(reg) - 1;
+   while i >= 0 {
+    let e = reg[i];
+    if e.name == name && reqs_hold(reqs, name, e.ver) {
+     tried = tried + 1;
+     let np: list[Pick] = list();
+     let a = 0;
+     while a < len(picks) { push(np, picks[a]); a = a + 1; }
+     push(np, Pick(name, e.ver));
+     let nr: list[Req] = list();
+     a = 0;
+     while a < len(reqs) { push(nr, reqs[a]); a = a + 1; }
+     let by = concat(concat(name, " "), ver_text(e.ver));
+     a = 0;
+     let clash = "";
+     while a < len(e.deps) {
+      push(nr, Req(e.deps[a].name, e.deps[a].con, by));
+      let pv = pkg_picked(np, e.deps[a].name);
+      match pv {
+       Some(v) {
+        let cc = con_parse(e.deps[a].con);
+        match cc {
+         Ok(cs) {
+          if !con_holds(cs, v) {
+           clash = concat(concat(concat(concat(by, " needs "), e.deps[a].name), concat(" ", e.deps[a].con)), concat(" but ", concat(ver_text(v), " is already chosen")));
+          }
+         }
+         Err(_) { clash = "bad constraint"; }
+        }
+       }
+       None { }
+      }
+      a = a + 1;
+     }
+     if len(clash) == 0 {
+      let r = pkg_solve(reg, np, nr, budget);
+      match r {
+       Ok(done) { return Ok(done); }
+       Err(msg) {
+        if msg == budget_message() { return Err(msg); }
+        if len(failure) == 0 { failure = msg; }
+       }
+      }
+     } else { if len(failure) == 0 { failure = clash; } }
+    }
+    i = i - 1;
+   }
+   if tried == 0 { return Err(pkg_explain(reg, reqs, name)); }
+   return Err(failure);
+  }
+ }
+}
+
+pure fn pick_before(a: Pick, b: Pick) -> num { return str_cmp(a.name, b.name) < 0; }
+fn sort_picks(p: list[Pick]) -> list[Pick] {
+ let n = 1;
+ while n < len(p) {
+  let x = p[n];
+  let m = n - 1;
+  while m >= 0 && pick_before(x, p[m]) { p[m + 1] = p[m]; m = m - 1; }
+  p[m + 1] = x;
+  n = n + 1;
+ }
+ return p;
+}
+
+# A cycle among the chosen packages, as "a -> b -> a", or "" when there is none. Packages
+# already proved free of cycles are kept in seen, so a diamond is walked once, not once per path.
+fn cycle_from(reg: list[Entry], picks: list[Pick], name: str, trail: list[str], seen: list[str]) -> str {
+ let t = 0;
+ while t < len(trail) {
+  if trail[t] == name {
+   let path = "";
+   while t < len(trail) { path = concat(concat(path, trail[t]), " -> "); t = t + 1; }
+   return concat(path, name);
+  }
+  t = t + 1;
+ }
+ let s = 0;
+ while s < len(seen) { if seen[s] == name { return ""; } s = s + 1; }
+ let pv = pkg_picked(picks, name);
+ match pv {
+  None { return ""; }
+  Some(v) {
+   let eo = find_entry(reg, name, v);
+   match eo {
+    None { return ""; }
+    Some(e) {
+     push(trail, name);
+     let k = 0;
+     while k < len(e.deps) {
+      let c = cycle_from(reg, picks, e.deps[k].name, trail, seen);
+      if len(c) > 0 { return c; }
+      k = k + 1;
+     }
+     pop(trail);
+     push(seen, name);
+     return "";
+    }
+   }
+  }
+ }
+}
+
+# Resolve the dependencies of a manifest against a registry.
+fn pkg_resolve(reg: list[Entry], m: Manifest) -> Result[list[Pick], str] {
+ let reqs: list[Req] = list();
+ let by = concat(concat(m.name, " "), ver_text(m.ver));
+ let i = 0;
+ while i < len(m.deps) { push(reqs, Req(m.deps[i].name, m.deps[i].con, by)); i = i + 1; }
+ let budget: list[num] = list();
+ push(budget, 0);
+ let none: list[Pick] = list();
+ let r = pkg_solve(reg, none, reqs, budget);
+ match r {
+  Err(e) { return Err(e); }
+  Ok(picks) {
+   return Ok(sort_picks(picks));
+  }
+ }
+}
+
+# ------------------------------------------------------------------ lockfile
+# Canonical text: one package per line, sorted by name; no timestamps, no host paths.
+pure fn lock_make(reg: list[Entry], m: Manifest, picks: list[Pick]) -> str {
+ let out = concat(concat(concat("{\"lock\":1,\"root\":\"", m.name), "\",\"version\":\""), concat(ver_text(m.ver), "\",\"packages\":[\n"));
+ let i = 0;
+ while i < len(picks) {
+  let eo = find_entry(reg, picks[i].name, picks[i].ver);
+  match eo {
+   None { error("lock_make: a chosen package is not in the registry"); }
+   Some(e) {
+    out = concat(out, concat(concat(concat("{\"name\":\"", e.name), "\",\"version\":\""), concat(ver_text(e.ver), "\",\"sha256\":\"")));
+    out = concat(out, concat(e.sha, "\",\"deps\":["));
+    let k = 0;
+    while k < len(e.deps) {
+     if k > 0 { out = concat(out, ","); }
+     out = concat(out, concat(concat("\"", e.deps[k].name), "\""));
+     k = k + 1;
+    }
+    out = concat(out, "]}");
+   }
+  }
+  if i + 1 < len(picks) { out = concat(out, ","); }
+  out = concat(out, "\n");
+  i = i + 1;
+ }
+ return concat(out, "]}\n");
+}
+
+# Is a lockfile still a faithful, pinned description of the registry and the manifest?
+# Locked versions stay put when newer ones are published; what is checked is that
+#   - every locked package exists in the registry with the same SHA-256 and the same
+#     dependency names, and its locked dependencies satisfy its constraints;
+#   - every manifest dependency is locked at a version its constraint accepts;
+#   - nothing is locked twice or unreachable from the manifest.
+# Ok(1) when it is, Err(reason) otherwise. The lock text must be valid JSON.
+fn lock_check(reg: list[Entry], m: Manifest, lock_text: str) -> Result[num, str] {
+ let doc = json_parse(lock_text);
+ if len(dup_key(doc)) > 0 { return Err("lock: repeated key"); }
+ if json_get(doc, "lock") != 1 { return Err("not a version 1 lockfile"); }
+ if json_get(doc, "root") != m.name { return Err("lockfile belongs to another package"); }
+ if json_get(doc, "version") != ver_text(m.ver) { return Err("lockfile was made for another version of the package"); }
+ let rows = json_get(doc, "packages");
+ let picks: list[Pick] = list();
+ let i = 0;
+ while i < len(rows) {
+  if len(dup_key(rows[i])) > 0 { return Err("lock: repeated key in a package line"); }
+  let name: str = json_get(rows[i], "name");
+  let vr = ver_parse(json_get(rows[i], "version"));
+  match vr {
+   Err(e) { return Err(concat(concat("lock: ", name), concat(": ", e))); }
+   Ok(v) {
+    if is_some(pkg_picked(picks, name)) { return Err(concat("lock: duplicate package ", name)); }
+    push(picks, Pick(name, v));
+   }
+  }
+  i = i + 1;
+ }
+ let reach: list[str] = list();
+ let j = 0;
+ while j < len(m.deps) {
+  let pv = pkg_picked(picks, m.deps[j].name);
+  match pv {
+   None { return Err(concat("lock: missing dependency ", m.deps[j].name)); }
+   Some(v) {
+    let cc = con_parse(m.deps[j].con);
+    match cc {
+     Err(e) { return Err(e); }
+     Ok(cs) { if !con_holds(cs, v) { return Err(concat(concat("lock: ", m.deps[j].name), " is locked outside the manifest constraint")); } }
+    }
+    push(reach, m.deps[j].name);
+   }
+  }
+  j = j + 1;
+ }
+ let r = 0;
+ while r < len(reach) {
+  let nm = reach[r];
+  let k = 0;
+  while k < len(rows) {
+   if json_get(rows[k], "name") == nm {
+    let pv = pkg_picked(picks, nm);
+    match pv {
+     None { return Err("lock: internal"); }
+     Some(v) {
+      let eo = find_entry(reg, nm, v);
+      match eo {
+       None { return Err(concat(concat(concat("lock: ", nm), " "), concat(ver_text(v), " is not in the registry"))); }
+       Some(e) {
+        if json_get(rows[k], "sha256") != e.sha { return Err(concat(concat("lock: hash of ", nm), " does not match the registry")); }
+        let names = json_get(rows[k], "deps");
+        if len(names) != len(e.deps) { return Err(concat(concat("lock: dependencies of ", nm), " differ from the registry")); }
+        let d = 0;
+        while d < len(e.deps) {
+         let found = 0;
+         let z = 0;
+         while z < len(names) { if names[z] == e.deps[d].name { found = 1; } z = z + 1; }
+         if !found { return Err(concat(concat("lock: dependencies of ", nm), " differ from the registry")); }
+         let dv = pkg_picked(picks, e.deps[d].name);
+         match dv {
+          None { return Err(concat(concat("lock: ", e.deps[d].name), " is needed but not locked")); }
+          Some(x) {
+           let cd = con_parse(e.deps[d].con);
+           match cd {
+            Err(er) { return Err(er); }
+            Ok(cs2) { if !con_holds(cs2, x) { return Err(concat(concat("lock: ", e.deps[d].name), concat(" is locked outside the constraint of ", nm))); } }
+           }
+          }
+         }
+         let seen = 0;
+         let y = 0;
+         while y < len(reach) { if reach[y] == e.deps[d].name { seen = 1; } y = y + 1; }
+         if !seen { push(reach, e.deps[d].name); }
+         d = d + 1;
+        }
+       }
+      }
+     }
+    }
+   }
+   k = k + 1;
+  }
+  r = r + 1;
+ }
+ if len(reach) != len(picks) { return Err("lock: it holds packages nothing depends on"); }
+ let seen: list[str] = list();
+ let q = 0;
+ while q < len(picks) {
+  let trail: list[str] = list();
+  let c = cycle_from(reg, picks, picks[q].name, trail, seen);
+  if len(c) > 0 { return Err(concat("lock: dependency cycle: ", c)); }
+  q = q + 1;
+ }
+ return Ok(1);
+}
+
+# ------------------------------------------------------------------ archives
+pure fn path_ok(p: str) -> num {
+ let n = len(p);
+ if n < 1 || n > 200 { return 0; }
+ let seg = 0;
+ let i = 0;
+ while i <= n {
+  let c = 47;
+  if i < n { c = p[i]; }
+  if c == 47 {
+   if seg == 0 { return 0; }
+   if seg == 1 && p[i - 1] == 46 { return 0; }
+   if seg == 2 && p[i - 1] == 46 && p[i - 2] == 46 { return 0; }
+   seg = 0;
+  } else {
+   let ok = is_digit(c) || (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c == 46 || c == 95 || c == 45;
+   if !ok { return 0; }
+   seg = seg + 1;
+  }
+  i = i + 1;
+ }
+ return 1;
+}
+pure fn lower_path(p: str) -> str {
+ let out = "";
+ let i = 0;
+ while i < len(p) {
+  let c = p[i];
+  if c >= 65 && c <= 90 { out = concat(out, slice("abcdefghijklmnopqrstuvwxyz", c - 65, c - 64)); }
+  else { out = concat(out, slice(p, i, i + 1)); }
+  i = i + 1;
+ }
+ return out;
+}
+
+# files: a list of [path, content] pairs in any order. Ok(archive text) or Err(reason).
+# Paths that cannot live together on disk: equal up to case, or one a file and the other inside it.
+pure fn paths_clash(paths: list[str]) -> str {
+ let i = 0;
+ while i < len(paths) {
+  let a = lower_path(paths[i]);
+  let j = 0;
+  while j < len(paths) {
+   if j != i {
+    let b = lower_path(paths[j]);
+    if a == b { return concat(concat(concat("two paths collide on a case-insensitive disk: ", paths[i]), " and "), paths[j]); }
+    if len(b) > len(a) && slice(b, 0, len(a) + 1) == concat(a, "/") { return concat(concat(concat("a file and a directory share a name: ", paths[i]), " and "), paths[j]); }
+   }
+   j = j + 1;
+  }
+  i = i + 1;
+ }
+ return "";
+}
+
+pure fn pkg_pack(files: list[any]) -> Result[str, str] {
+ let idx: list[num] = list();
+ let names: list[str] = list();
+ let i = 0;
+ while i < len(files) {
+  let p: str = files[i][0];
+  if !path_ok(p) { return Err(concat("bad path in package: ", p)); }
+  push(names, p);
+  push(idx, i);
+  i = i + 1;
+ }
+ let clash = paths_clash(names);
+ if len(clash) > 0 { return Err(clash); }
+ let n = 1;
+ while n < len(idx) {
+  let x = idx[n];
+  let m = n - 1;
+  while m >= 0 && str_cmp(files[x][0], files[idx[m]][0]) < 0 { idx[m + 1] = idx[m]; m = m - 1; }
+  idx[m + 1] = x;
+  n = n + 1;
+ }
+ let out = concat(concat("NEXPKG1\n", int_text(len(files))), "\n");
+ let k = 0;
+ while k < len(idx) {
+  let f = files[idx[k]];
+  let body: str = f[1];
+  out = concat(out, concat(concat(f[0], "\n"), concat(int_text(len(body)), "\n")));
+  out = concat(concat(out, body), "\n");
+  k = k + 1;
+ }
+ return Ok(out);
+}
+
+# The next line of s from position at: [line, next position], or an empty list at the end.
+pure fn next_line(s: str, at: num) -> list[any] {
+ let i = at;
+ while i < len(s) && s[i] != 10 { i = i + 1; }
+ let r = list();
+ if i >= len(s) { return r; }
+ push(r, slice(s, at, i));
+ push(r, i + 1);
+ return r;
+}
+pure fn count_ok(t: str) -> num {
+ if len(t) < 1 || len(t) > 9 { return 0; }
+ let i = 0;
+ while i < len(t) { if !is_digit(t[i]) { return 0; } i = i + 1; }
+ if len(t) > 1 && t[0] == 48 { return 0; }
+ return 1;
+}
+# Strict reader: anything that pack would not have written is refused.
+pure fn pkg_unpack(a: str) -> Result[list[any], str] {
+ let l1 = next_line(a, 0);
+ if len(l1) == 0 || l1[0] != "NEXPKG1" { return Err("not a NEXPKG1 archive"); }
+ let l2 = next_line(a, l1[1]);
+ if len(l2) == 0 || !count_ok(l2[0]) { return Err("bad file count"); }
+ let count = parse_number(l2[0]);
+ let at = l2[1];
+ let files = list();
+ let prev = "";
+ let i = 0;
+ while i < count {
+  let lp = next_line(a, at);
+  if len(lp) == 0 { return Err("truncated archive"); }
+  let p: str = lp[0];
+  if !path_ok(p) { return Err(concat("bad path in archive: ", p)); }
+  if i > 0 && str_cmp(prev, p) >= 0 { return Err(concat("files out of order or repeated at ", p)); }
+  let ll = next_line(a, lp[1]);
+  if len(ll) == 0 || !count_ok(ll[0]) { return Err(concat("bad length for ", p)); }
+  let size = parse_number(ll[0]);
+  let start = ll[1];
+  if start + size + 1 > len(a) { return Err(concat("truncated file ", p)); }
+  if a[start + size] != 10 { return Err(concat("file length does not match for ", p)); }
+  let pair = list();
+  push(pair, p);
+  push(pair, slice(a, start, start + size));
+  push(files, pair);
+  prev = p;
+  at = start + size + 1;
+  i = i + 1;
+ }
+ if at != len(a) { return Err("trailing bytes after the last file"); }
+ let names: list[str] = list();
+ let z = 0;
+ while z < len(files) { push(names, files[z][0]); z = z + 1; }
+ let clash = paths_clash(names);
+ if len(clash) > 0 { return Err(clash); }
+ return Ok(files);
+}
+
+# Does an archive hash to what the registry or lock says it should?
+fn archive_matches(archive: str, expected: str) -> num {
+ return sha256(archive) == expected;
+}
+
+# ------------------------------------------------------------------ installing
+# store: a list of [name, version text, archive text]. Every locked package must have
+# an archive whose SHA-256 is the one in the lock, and which unpacks cleanly. Nothing is
+# trusted until it has been hashed: a name and a version prove nothing.
+fn lock_archives(lock_text: str, store: list[any]) -> Result[num, str] {
+ let doc = json_parse(lock_text);
+ let rows = json_get(doc, "packages");
+ let i = 0;
+ while i < len(rows) {
+  let name: str = json_get(rows[i], "name");
+  let vtext: str = json_get(rows[i], "version");
+  let want: str = json_get(rows[i], "sha256");
+  let k = 0;
+  let got = 0;
+  while k < len(store) {
+   if store[k][0] == name && store[k][1] == vtext {
+    got = got + 1;
+    let arc: str = store[k][2];
+    if sha256(arc) != want { return Err(concat(concat(concat("archive of ", name), " "), concat(vtext, " does not match its locked hash"))); }
+    let u = pkg_unpack(arc);
+    match u { Err(e) { return Err(concat(concat(name, ": "), e)); } Ok(_) { } }
+   }
+   k = k + 1;
+  }
+  if got == 0 { return Err(concat(concat(concat("no archive for ", name), " "), vtext)); }
+  if got > 1 { return Err(concat(concat(concat("two archives claim ", name), " "), vtext)); }
+  i = i + 1;
+ }
+ return Ok(1);
+}

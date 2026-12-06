@@ -57,6 +57,12 @@ jobs:
         run: python3 tests/ssa_conformance.py
       - name: Independent SHA-256 vectors
         run: python3 tests/sha256.py
+      - name: Package manager against exhaustive search, independent archive parser and tampering
+        run: python3 tests/packages_check.py
+      - name: PLATE 005 is what the package manager draws today
+        run: python3 tests/plate5_art.py
+      - name: PLATE 006 is what the compiler checks and erases today
+        run: python3 tests/plate6_art.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
       - name: PLATE 004 is drawn from the real toolchain, identically by nexvm and the Go host

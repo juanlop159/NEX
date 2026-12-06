@@ -129,6 +129,8 @@ El código actual incluye un entorno interactivo: `nex repl`. Prueba expresiones
 | Audio | Experimentar con síntesis de sonido y modelos físicos de instrumentos. |
 | Aprendizaje automático | Experimentar con redes neuronales pequeñas. |
 | Código nativo | Compilar un conjunto limitado de programas a instrucciones ARM64. |
+| Paquetes | Resolver versiones, fijar hashes de contenido y empacar archivos reproducibles desde un registro local ([paquetes](docs/PACKAGES.md)). |
+| Código más seguro | Tipos, unidades de medida y `match` exhaustivo se comprueban antes de ejecutar ([tipos](docs/TYPES.md)). |
 
 Consulta los [ejemplos](examples/). Son prototipos de investigación, no sustitutos completos de las herramientas especializadas existentes.
 

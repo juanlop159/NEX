@@ -1,0 +1,392 @@
+# lib/semver.nex and lib/pkg.nex: versions, constraints, resolution, lockfiles, archives.
+# Every check names what it protects; a failure stops the run with that name.
+use "../lib/pkg.nex";
+
+fn check(name: str, ok: num) -> num {
+ if !ok { error(concat("failed: ", name)); }
+ print(concat("PASS ", name));
+ return 1;
+}
+# JSON written with ' instead of " so fixtures stay readable.
+fn dq(s: str) -> str {
+ let out = "";
+ let i = 0;
+ while i < len(s) {
+  if s[i] == 39 { out = concat(out, slice("\"", 0, 1)); } else { out = concat(out, slice(s, i, i + 1)); }
+  i = i + 1;
+ }
+ return out;
+}
+fn ver(s: str) -> Ver {
+ let r = ver_parse(s);
+ match r { Ok(v) { return v; } Err(e) { error(e); } }
+}
+fn bad_ver(s: str) -> num {
+ let r = ver_parse(s);
+ match r { Ok(_) { return 0; } Err(_) { return 1; } }
+}
+fn holds(con: str, v: str) -> num {
+ let r = con_parse(con);
+ match r { Ok(cs) { return con_holds(cs, ver(v)); } Err(e) { error(e); } }
+}
+fn bad_con(con: str) -> num {
+ let r = con_parse(con);
+ match r { Ok(_) { return 0; } Err(_) { return 1; } }
+}
+fn contains(hay: str, needle: str) -> num {
+ let i = 0;
+ while i + len(needle) <= len(hay) {
+  if slice(hay, i, i + len(needle)) == needle { return 1; }
+  i = i + 1;
+ }
+ return 0;
+}
+
+fn registry(text_in: str) -> list[Entry] {
+ let r = registry_parse(dq(text_in));
+ match r { Ok(reg) { return reg; } Err(e) { error(e); } }
+}
+fn manifest(text_in: str) -> Manifest {
+ let r = manifest_parse(dq(text_in));
+ match r { Ok(m) { return m; } Err(e) { error(e); } }
+}
+# "name version name version ..." of a successful resolution, or the error text.
+fn solved(reg: list[Entry], m: Manifest) -> str {
+ let r = pkg_resolve(reg, m);
+ match r {
+  Err(e) { return concat("ERR ", e); }
+  Ok(picks) {
+   let out = "";
+   let i = 0;
+   while i < len(picks) {
+    if i > 0 { out = concat(out, " "); }
+    out = concat(concat(concat(out, picks[i].name), "="), ver_text(picks[i].ver));
+    i = i + 1;
+   }
+   return out;
+  }
+ }
+}
+fn lock_of(reg: list[Entry], m: Manifest) -> str {
+ let r = pkg_resolve(reg, m);
+ match r { Ok(picks) { return lock_make(reg, m, picks); } Err(e) { error(e); } }
+}
+fn lock_ok(reg: list[Entry], m: Manifest, lock_text: str) -> num {
+ let r = lock_check(reg, m, lock_text);
+ match r { Ok(_) { return 1; } Err(_) { return 0; } }
+}
+fn lock_err(reg: list[Entry], m: Manifest, lock_text: str) -> str {
+ let r = lock_check(reg, m, lock_text);
+ match r { Ok(_) { return ""; } Err(e) { return e; } }
+}
+fn packed(files: list[any]) -> str {
+ let r = pkg_pack(files);
+ match r { Ok(a) { return a; } Err(e) { error(e); } }
+}
+fn pack_err(files: list[any]) -> num {
+ let r = pkg_pack(files);
+ match r { Ok(_) { return 0; } Err(_) { return 1; } }
+}
+fn file(path: str, body: str) -> list[any] {
+ let f: list[any] = list();
+ push(f, path);
+ push(f, body);
+ return f;
+}
+fn unpack_err(a: str) -> num {
+ let r = pkg_unpack(a);
+ match r { Ok(_) { return 0; } Err(_) { return 1; } }
+}
+
+fn test_versions() -> num {
+ let n = 0;
+ n = n + check("version parses", ver_text(ver("1.20.300")) == "1.20.300");
+ n = n + check("zero version parses", ver_text(ver("0.0.0")) == "0.0.0");
+ n = n + check("leading zero refused", bad_ver("01.2.3") && bad_ver("1.02.3") && bad_ver("1.2.03"));
+ n = n + check("wrong shape refused", bad_ver("1.2") && bad_ver("1.2.3.4") && bad_ver("") && bad_ver("1..3") && bad_ver(".1.2") && bad_ver("1.2."));
+ n = n + check("non-digits refused", bad_ver("1.2.x") && bad_ver("-1.0.0") && bad_ver("+1.0.0") && bad_ver("1.0.0 ") && bad_ver(" 1.0.0") && bad_ver("v1.0.0") && bad_ver("1.0.0-rc1"));
+ n = n + check("ten digit number refused", bad_ver("1234567890.0.0"));
+ n = n + check("nine digits accepted", !bad_ver("999999999.0.0"));
+ n = n + check("order is numeric, not textual", ver_cmp(ver("1.2.3"), ver("1.10.0")) < 0 && ver_cmp(ver("2.0.0"), ver("1.99.99")) > 0);
+ n = n + check("order is total and symmetric", ver_cmp(ver("1.2.3"), ver("1.2.3")) == 0 && ver_cmp(ver("1.2.4"), ver("1.2.3")) == 1 && ver_cmp(ver("1.2.3"), ver("1.2.4")) == -1);
+ return n;
+}
+
+fn test_constraints() -> num {
+ let n = 0;
+ n = n + check("exact", holds("1.2.3", "1.2.3") && !holds("1.2.3", "1.2.4"));
+ n = n + check("caret keeps the major", holds("^1.2.3", "1.2.3") && holds("^1.2.3", "1.99.0") && !holds("^1.2.3", "2.0.0") && !holds("^1.2.3", "1.2.2"));
+ n = n + check("caret on 0.x keeps the minor", holds("^0.2.3", "0.2.9") && !holds("^0.2.3", "0.3.0") && !holds("^0.2.3", "0.2.2"));
+ n = n + check("caret on 0.0.x is exact", holds("^0.0.3", "0.0.3") && !holds("^0.0.3", "0.0.4") && !holds("^0.0.3", "0.0.2"));
+ n = n + check("tilde keeps the minor", holds("~1.2.3", "1.2.9") && !holds("~1.2.3", "1.3.0") && !holds("~1.2.3", "1.2.2"));
+ n = n + check("comparators", holds(">=1.0.0", "1.0.0") && !holds(">1.0.0", "1.0.0") && holds("<2.0.0", "1.9.9") && !holds("<=1.0.0", "1.0.1"));
+ n = n + check("comparators combine", holds(">=1.0.0,<2.0.0", "1.5.0") && !holds(">=1.0.0,<2.0.0", "2.0.0") && !holds(">=1.0.0,<2.0.0", "0.9.9"));
+ n = n + check("spaces around terms are fine", holds(" >=1.0.0 , <2.0.0 ", "1.1.0") && holds(">= 1.0.0", "1.0.0"));
+ n = n + check("star accepts anything", holds("*", "0.0.0") && holds("*", "99.9.9"));
+ n = n + check("bad constraints refused", bad_con("") && bad_con("^") && bad_con(">=") && bad_con("~1.2") && bad_con(">>1.0.0") && bad_con("1.0.0,,2.0.0") && bad_con("^1.x.0") && bad_con("=1.0.0,") && bad_con("^1.0.0 extra"));
+ return n;
+}
+
+# The diamond and its neighbours.
+fn lib_registry() -> list[Entry] {
+ return registry("{'packages':{ 'util':{'1.0.0':{'sha256':'1111111111111111111111111111111111111111111111111111111111111111','deps':{}}, '1.1.0':{'sha256':'2222222222222222222222222222222222222222222222222222222222222222','deps':{}}, '1.2.0':{'sha256':'3333333333333333333333333333333333333333333333333333333333333333','deps':{}}, '2.0.0':{'sha256':'4444444444444444444444444444444444444444444444444444444444444444','deps':{}}}, 'graph':{'1.0.0':{'sha256':'5555555555555555555555555555555555555555555555555555555555555555','deps':{'util':'^1.0.0'}}}, 'plot':{'1.0.0':{'sha256':'6666666666666666666666666666666666666666666666666666666666666666','deps':{'util':'^1.1.0'}}}, 'wave':{'1.0.0':{'sha256':'7777777777777777777777777777777777777777777777777777777777777777','deps':{'util':'^1.0.0'}}, '1.1.0':{'sha256':'8888888888888888888888888888888888888888888888888888888888888888','deps':{'util':'^2.0.0'}}}, 'old':{'1.0.0':{'sha256':'9999999999999999999999999999999999999999999999999999999999999999','deps':{'util':'^2.0.0'}}} }}");
+}
+
+fn test_resolution() -> num {
+ let n = 0;
+ let reg = lib_registry();
+ n = n + check("a lone dependency takes the highest match", solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'util':'^1.0.0'},'files':[]}")) == "util=1.2.0");
+ n = n + check("the highest match respects the upper bound", solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'util':'<2.0.0'},'files':[]}")) == "util=1.2.0");
+ n = n + check("an exact constraint pins", solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'util':'1.1.0'},'files':[]}")) == "util=1.1.0");
+ n = n + check("a diamond unifies on one version", solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'graph':'^1.0.0','plot':'^1.0.0'},'files':[]}")) == "graph=1.0.0 plot=1.0.0 util=1.2.0");
+ n = n + check("transitive packages are included", solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'graph':'*'},'files':[]}")) == "graph=1.0.0 util=1.2.0");
+ # wave 1.1.0 wants util 2, graph wants util 1: the resolver must back off to wave 1.0.0
+ n = n + check("it backtracks to an older version", solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'graph':'^1.0.0','wave':'^1.0.0'},'files':[]}")) == "graph=1.0.0 util=1.2.0 wave=1.0.0");
+ n = n + check("it does not backtrack past a constraint", solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'graph':'^1.0.0','wave':'1.1.0'},'files':[]}")) != "graph=1.0.0 util=1.2.0 wave=1.1.0");
+ let clash = solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'graph':'*','old':'*'},'files':[]}"));
+ n = n + check("a conflict is reported", contains(clash, "ERR"));
+ n = n + check("the conflict names the package and who asked", contains(clash, "util") && contains(clash, "graph 1.0.0") && contains(clash, "old 1.0.0"));
+ let missing = solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'nothere':'*'},'files':[]}"));
+ n = n + check("an unknown package is reported", contains(missing, "no such package") && contains(missing, "nothere"));
+ let range = solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'util':'^3.0.0'},'files':[]}"));
+ n = n + check("an empty range lists what exists", contains(range, "available: 1.0.0, 1.1.0, 1.2.0, 2.0.0"));
+ n = n + check("no dependencies resolve to nothing", solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{},'files':[]}")) == "");
+ return n;
+}
+
+fn test_cycles() -> num {
+ let n = 0;
+ let reg = registry("{'packages':{ 'a':{'1.0.0':{'sha256':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','deps':{'b':'*'}}}, 'b':{'1.0.0':{'sha256':'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','deps':{'c':'*'}}}, 'c':{'1.0.0':{'sha256':'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','deps':{'a':'*'}}} }}");
+ let r = solved(reg, manifest("{'name':'app','version':'1.0.0','deps':{'a':'*'},'files':[]}"));
+ n = n + check("a three package cycle is refused with its path", contains(r, "dependency cycle: a -> b -> c -> a"));
+  n = n + check("a package that needs itself is refused when the registry is read", bad_registry("{'packages':{'self':{'1.0.0':{'sha256':'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd','deps':{'self':'*'}}}}}"));
+ return n;
+}
+
+fn bad_manifest(t: str) -> num {
+ let r = manifest_parse(dq(t));
+ match r { Ok(_) { return 0; } Err(_) { return 1; } }
+}
+fn bad_registry(t: str) -> num {
+ let r = registry_parse(dq(t));
+ match r { Ok(_) { return 0; } Err(_) { return 1; } }
+}
+fn test_inputs() -> num {
+ let n = 0;
+ n = n + check("bad package names are refused", bad_manifest("{'name':'App','version':'1.0.0','deps':{},'files':[]}") && bad_manifest("{'name':'1app','version':'1.0.0','deps':{},'files':[]}") && bad_manifest("{'name':'','version':'1.0.0','deps':{},'files':[]}") && bad_manifest("{'name':'a b','version':'1.0.0','deps':{},'files':[]}") && bad_manifest("{'name':'a/b','version':'1.0.0','deps':{},'files':[]}"));
+ n = n + check("a bad version is refused", bad_manifest("{'name':'app','version':'1.0','deps':{},'files':[]}"));
+ n = n + check("a bad dependency constraint is refused", bad_manifest("{'name':'app','version':'1.0.0','deps':{'x':'^'},'files':[]}"));
+ n = n + check("a bad dependency name is refused", bad_manifest("{'name':'app','version':'1.0.0','deps':{'../x':'*'},'files':[]}"));
+ n = n + check("depending on yourself is refused", bad_manifest("{'name':'app','version':'1.0.0','deps':{'app':'*'},'files':[]}"));
+ n = n + check("a duplicate dependency is refused", bad_manifest("{'name':'app','version':'1.0.0','deps':{'x':'*','x':'^1.0.0'},'files':[]}"));
+ n = n + check("a short hash is refused", bad_registry("{'packages':{'a':{'1.0.0':{'sha256':'abc','deps':{}}}}}"));
+ n = n + check("an upper-case hash is refused", bad_registry("{'packages':{'a':{'1.0.0':{'sha256':'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA','deps':{}}}}}"));
+ n = n + check("a bad version in the registry is refused", bad_registry("{'packages':{'a':{'1.0':{'sha256':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','deps':{}}}}}"));
+ n = n + check("a duplicate version is refused", bad_registry("{'packages':{'a':{'1.0.0':{'sha256':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','deps':{}},'1.0.0':{'sha256':'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','deps':{}}}}}"));
+ return n;
+}
+
+fn test_lockfile() -> num {
+ let n = 0;
+ let reg = lib_registry();
+ let m = manifest("{'name':'app','version':'1.0.0','deps':{'graph':'^1.0.0','plot':'^1.0.0'},'files':[]}");
+ let lock = lock_of(reg, m);
+ n = n + check("a fresh lock verifies", lock_ok(reg, m, lock));
+ n = n + check("the lock is the same every time", lock == lock_of(reg, m));
+ n = n + check("the lock lists packages in name order", contains(lock, "\"name\":\"graph\"") && contains(lock, "\"name\":\"plot\"") && contains(lock, "\"name\":\"util\""));
+ # the registry file order must not matter
+ let shuffled = registry("{'packages':{ 'wave':{'1.1.0':{'sha256':'8888888888888888888888888888888888888888888888888888888888888888','deps':{'util':'^2.0.0'}}, '1.0.0':{'sha256':'7777777777777777777777777777777777777777777777777777777777777777','deps':{'util':'^1.0.0'}}}, 'old':{'1.0.0':{'sha256':'9999999999999999999999999999999999999999999999999999999999999999','deps':{'util':'^2.0.0'}}}, 'plot':{'1.0.0':{'sha256':'6666666666666666666666666666666666666666666666666666666666666666','deps':{'util':'^1.1.0'}}}, 'util':{'2.0.0':{'sha256':'4444444444444444444444444444444444444444444444444444444444444444','deps':{}}, '1.2.0':{'sha256':'3333333333333333333333333333333333333333333333333333333333333333','deps':{}}, '1.0.0':{'sha256':'1111111111111111111111111111111111111111111111111111111111111111','deps':{}}, '1.1.0':{'sha256':'2222222222222222222222222222222222222222222222222222222222222222','deps':{}}}, 'graph':{'1.0.0':{'sha256':'5555555555555555555555555555555555555555555555555555555555555555','deps':{'util':'^1.0.0'}}} }}");
+ n = n + check("registry order never changes the lock", lock == lock_of(shuffled, m));
+ # tampering
+ let forged = lock;
+ let at = 0;
+ while at + 4 < len(forged) && slice(forged, at, at + 4) != "3333" { at = at + 1; }
+ forged = concat(concat(slice(forged, 0, at), "0000"), slice(forged, at + 4, len(forged)));
+ n = n + check("a changed hash is caught", !lock_ok(reg, m, forged) && contains(lock_err(reg, m, forged), "hash of util"));
+ let wrongroot = manifest("{'name':'other','version':'1.0.0','deps':{'graph':'^1.0.0','plot':'^1.0.0'},'files':[]}");
+ n = n + check("a lock for another package is refused", !lock_ok(reg, wrongroot, lock));
+ let dropped = "{\"lock\":1,\"root\":\"app\",\"version\":\"1.0.0\",\"packages\":[\n{\"name\":\"graph\",\"version\":\"1.0.0\",\"sha256\":\"5555555555555555555555555555555555555555555555555555555555555555\",\"deps\":[\"util\"]}\n]}\n";
+ n = n + check("a missing dependency is caught", !lock_ok(reg, m, dropped));
+ let extra = lock_of(reg, manifest("{'name':'app','version':'1.0.0','deps':{'graph':'^1.0.0','plot':'^1.0.0'},'files':[]}"));
+ let fewer = manifest("{'name':'app','version':'1.0.0','deps':{'graph':'^1.0.0'},'files':[]}");
+ n = n + check("a package nothing depends on is caught", !lock_ok(reg, fewer, extra) && contains(lock_err(reg, fewer, extra), "nothing depends"));
+ let tighter = manifest("{'name':'app','version':'1.0.0','deps':{'graph':'^1.0.0','plot':'^2.0.0'},'files':[]}");
+ n = n + check("a constraint the lock no longer meets is caught", !lock_ok(reg, tighter, lock));
+ # pinning: a newer util published later must not disturb the lock
+ let newer = registry("{'packages':{ 'util':{'1.0.0':{'sha256':'1111111111111111111111111111111111111111111111111111111111111111','deps':{}}, '1.1.0':{'sha256':'2222222222222222222222222222222222222222222222222222222222222222','deps':{}}, '1.2.0':{'sha256':'3333333333333333333333333333333333333333333333333333333333333333','deps':{}}, '1.3.0':{'sha256':'abababababababababababababababababababababababababababababababab','deps':{}}}, 'graph':{'1.0.0':{'sha256':'5555555555555555555555555555555555555555555555555555555555555555','deps':{'util':'^1.0.0'}}}, 'plot':{'1.0.0':{'sha256':'6666666666666666666666666666666666666666666666666666666666666666','deps':{'util':'^1.1.0'}}} }}");
+ n = n + check("a lock stays pinned when newer versions appear", lock_ok(newer, m, lock));
+ n = n + check("a fresh resolution would take the newer one", contains(solved(newer, m), "util=1.3.0"));
+ # the registry rewrote a version's content
+ let rewritten = registry("{'packages':{ 'util':{'1.2.0':{'sha256':'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff','deps':{}}}, 'graph':{'1.0.0':{'sha256':'5555555555555555555555555555555555555555555555555555555555555555','deps':{'util':'^1.0.0'}}}, 'plot':{'1.0.0':{'sha256':'6666666666666666666666666666666666666666666666666666666666666666','deps':{'util':'^1.1.0'}}} }}");
+ n = n + check("a version whose content changed in the registry is caught", !lock_ok(rewritten, m, lock));
+ return n;
+}
+
+fn test_archives() -> num {
+ let n = 0;
+  let a = file("src/main.nex", "fn main() { print(1); }\n");
+ let b = file("nex.pkg", "{}");
+ let c = file("lib/util.nex", "");
+ let d = file("README", "line one\nline two\nNEXPKG1\n3\n");
+ let one: list[any] = list();
+ push(one, a); push(one, b); push(one, c); push(one, d);
+ let two: list[any] = list();
+ push(two, d); push(two, c); push(two, b); push(two, a);
+ let arc = packed(one);
+ n = n + check("input order never changes the archive", arc == packed(two));
+ n = n + check("equal archives have equal hashes", sha256(arc) == sha256(packed(two)));
+ n = n + check("the hash is a function of the bytes", archive_matches(arc, sha256(arc)));
+ let flipped = concat(slice(arc, 0, len(arc) - 3), "X\n");
+ n = n + check("a changed byte changes the hash", !archive_matches(flipped, sha256(arc)));
+ let r = pkg_unpack(arc);
+ match r {
+  Err(e) { error(e); }
+  Ok(files) {
+   n = n + check("unpacking returns every file", len(files) == 4);
+   n = n + check("files come back sorted by path", files[0][0] == "README" && files[1][0] == "lib/util.nex" && files[2][0] == "nex.pkg" && files[3][0] == "src/main.nex");
+   n = n + check("content survives byte for byte", files[0][1] == "line one\nline two\nNEXPKG1\n3\n" && files[1][1] == "" && files[3][1] == "fn main() { print(1); }\n");
+   n = n + check("pack of unpack is the same archive", packed(files) == arc);
+  }
+ }
+ let none: list[any] = list();
+ n = n + check("an empty package is an archive too", packed(none) == "NEXPKG1\n0\n");
+ n = n + check("path with .. refused", pack_err(wrap(file("../x", "1"))));
+ n = n + check("absolute path refused", pack_err(wrap(file("/etc/x", "1"))));
+ n = n + check("empty segment refused", pack_err(wrap(file("a//b", "1"))));
+ n = n + check("dot segment refused", pack_err(wrap(file("a/./b", "1"))));
+ n = n + check("dot dot inside refused", pack_err(wrap(file("a/../b", "1"))));
+ n = n + check("trailing slash refused", pack_err(wrap(file("a/", "1"))));
+ n = n + check("empty path refused", pack_err(wrap(file("", "1"))));
+ n = n + check("backslash refused", pack_err(wrap(file("a\\b", "1"))));
+ n = n + check("space refused", pack_err(wrap(file("a b", "1"))));
+ n = n + check("a control byte refused", pack_err(wrap(file("a\nb", "1"))));
+ n = n + check("dots inside a name are fine", !pack_err(wrap(file("a..b/c...d", "1"))));
+ let long = "";
+ let k = 0;
+ while k < 201 { long = concat(long, "a"); k = k + 1; }
+ n = n + check("a path over 200 bytes refused", pack_err(wrap(file(long, "1"))));
+ let dup: list[any] = list();
+ push(dup, file("a", "1")); push(dup, file("a", "2"));
+ n = n + check("a repeated path refused", pack_err(dup));
+ let clash: list[any] = list();
+ push(clash, file("Readme", "1")); push(clash, file("README", "2"));
+ n = n + check("two paths equal ignoring case refused", pack_err(clash));
+ n = n + check("wrong magic refused", unpack_err("NEXPKG2\n0\n"));
+ n = n + check("no input refused", unpack_err(""));
+ n = n + check("count with leading zero refused", unpack_err("NEXPKG1\n00\n"));
+ n = n + check("count larger than the files refused", unpack_err("NEXPKG1\n1\n"));
+ n = n + check("truncated body refused", unpack_err(slice(arc, 0, len(arc) - 5)));
+ n = n + check("trailing bytes refused", unpack_err(concat(arc, "x")));
+ n = n + check("a length that lies refused", unpack_err("NEXPKG1\n1\na\n5\nabc\n"));
+ n = n + check("files out of order refused", unpack_err("NEXPKG1\n2\nb\n1\nx\na\n1\ny\n"));
+ n = n + check("a repeated file refused", unpack_err("NEXPKG1\n2\na\n1\nx\na\n1\ny\n"));
+ n = n + check("a dangerous path inside an archive refused", unpack_err("NEXPKG1\n1\n../a\n1\nx\n"));
+ n = n + check("a missing terminator refused", unpack_err("NEXPKG1\n1\na\n1\nxy"));
+ n = n + check("a signed length refused", unpack_err("NEXPKG1\n1\na\n-1\n\n"));
+ return n;
+}
+fn wrap(f: list[any]) -> list[any] {
+ let w: list[any] = list();
+ push(w, f);
+ return w;
+}
+
+fn rep(c: str, k: num) -> str {
+ let out = "";
+ let i = 0;
+ while i < k { out = concat(out, c); i = i + 1; }
+ return out;
+}
+fn ent(name: str, v: str, deps: str) -> str {
+ return concat(concat(concat(concat("'", v), "':{'sha256':'"), rep("a", 64)), concat("','deps':{", concat(deps, "}}")));
+}
+fn lines_of(items: list[str]) -> str {
+ let out = "";
+ let i = 0;
+ while i < len(items) { if i > 0 { out = concat(out, ","); } out = concat(out, items[i]); i = i + 1; }
+ return out;
+}
+# Defects found by the independent review of this library; each stays fixed.
+fn test_review() -> num {
+ let n = 0;
+ # numbers of a million and more must print as digits, not as 1e+06
+ n = n + check("a large version prints in full", ver_text(ver("999999999.1000000.0")) == "999999999.1000000.0");
+ let big = registry(concat(concat("{'packages':{'util':{", ent("util", "1000000.0.0", "")), "}}}"));
+ let mbig = manifest("{'name':'app','version':'2000000.0.0','deps':{'util':'*'},'files':[]}");
+ let lbig = lock_of(big, mbig);
+ n = n + check("a lock with large versions says them in full and reads back", contains(lbig, "\"version\":\"1000000.0.0\"") && contains(lbig, "\"version\":\"2000000.0.0\"") && lock_ok(big, mbig, lbig));
+ let body = "x";
+ let k = 0;
+ while k < 20 { body = concat(body, body); k = k + 1; }
+ let arc = packed(wrap(file("big.bin", body)));
+ let back = pkg_unpack(arc);
+ match back {
+  Err(e) { error(e); }
+  Ok(files) { n = n + check("a file of a million bytes survives the archive", len(files[0][1]) == 1048576 && contains(slice(arc, 0, 40), "1048576")); }
+ }
+ # paths that would collide on disk are refused when reading too
+ n = n + check("an archive with paths equal up to case is refused", unpack_err("NEXPKG1\n2\nA\n1\nx\na\n1\ny\n"));
+ let clash: list[any] = list();
+ push(clash, file("a", "1")); push(clash, file("a/b", "2"));
+ n = n + check("a file and a directory of one name are refused", pack_err(clash) && unpack_err("NEXPKG1\n2\na\n1\nx\na/b\n1\ny\n"));
+ # a cycle must send the search back to an older version, not end it
+ let cyc = registry("{'packages':{'a':{'1.0.0':{'sha256':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','deps':{}},'2.0.0':{'sha256':'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','deps':{'b':'*'}}},'b':{'1.0.0':{'sha256':'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','deps':{'a':'*'}}}}}");
+ n = n + check("a cycle in the newest version falls back to an older one", solved(cyc, manifest("{'name':'app','version':'1.0.0','deps':{'b':'*'},'files':[]}")) == "a=1.0.0 b=1.0.0");
+ # a layered diamond has no cycle and must not be walked once per path
+ let packs: list[str] = list();
+ let layer = 0;
+ while layer < 16 {
+  let deps = "";
+  if layer < 15 { deps = concat(concat(concat("'xa", text(layer + 1)), "':'*','xb"), concat(text(layer + 1), "':'*'")); }
+  push(packs, concat(concat(concat("'xa", text(layer)), "':{"), concat(ent("x", "1.0.0", deps), "}")));
+  push(packs, concat(concat(concat("'xb", text(layer)), "':{"), concat(ent("x", "1.0.0", deps), "}")));
+  layer = layer + 1;
+ }
+ let dia = registry(concat(concat("{'packages':{", lines_of(packs)), "}}"));
+ n = n + check("a sixteen layer diamond resolves", len(solved(dia, manifest("{'name':'app','version':'1.0.0','deps':{'xa0':'*','xb0':'*'},'files':[]}"))) > 100);
+ # running out of budget is reported as that, not as an unrelated conflict
+ let ps: list[str] = list();
+ let ids = "abcdefghij";
+ let q = 0;
+ while q < 10 {
+  let nm = concat("p", slice(ids, q, q + 1));
+  push(ps, concat(concat(concat("'", nm), "':{"), concat(lines_of(list3(ent(nm, "1.0.0", ""), ent(nm, "2.0.0", "'zz':'^9.0.0'"), ent(nm, "3.0.0", "'zz':'^9.0.0'"))), "}")));
+  q = q + 1;
+ }
+ push(ps, concat(concat("'zz':{", ent("zz", "1.0.0", "")), "}"));
+ let hard = registry(concat(concat("{'packages':{", lines_of(ps)), "}}"));
+ let want = "'pa':'*','pb':'*','pc':'*','pd':'*','pe':'*','pf':'*','pg':'*','ph':'*','pi':'*','pj':'*','zz':'*'";
+ let hr = solved(hard, manifest(concat(concat("{'name':'app','version':'1.0.0','deps':{", want), "},'files':[]}")));
+ n = n + check("exhausting the budget is reported as giving up", contains(hr, "gave up"));
+ # the order of dependency keys in the registry never reaches the lock
+ let r1 = registry("{'packages':{'p':{'1.0.0':{'sha256':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','deps':{}}},'q':{'1.0.0':{'sha256':'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','deps':{}}},'r':{'1.0.0':{'sha256':'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','deps':{'p':'*','q':'*'}}}}}");
+ let r2 = registry("{'packages':{'p':{'1.0.0':{'sha256':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','deps':{}}},'q':{'1.0.0':{'sha256':'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','deps':{}}},'r':{'1.0.0':{'sha256':'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','deps':{'q':'*','p':'*'}}}}}");
+ let mr = manifest("{'name':'app','version':'1.0.0','deps':{'r':'*'},'files':[]}");
+ n = n + check("dependency key order never changes the lock", lock_of(r1, mr) == lock_of(r2, mr));
+ # a hand-made lock with a cycle, or for another version, is refused
+ let la = "{\"lock\":1,\"root\":\"app\",\"version\":\"1.0.0\",\"packages\":[\n{\"name\":\"a\",\"version\":\"1.0.0\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"deps\":[\"b\"]},\n{\"name\":\"b\",\"version\":\"1.0.0\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"deps\":[\"a\"]}\n]}\n";
+ let cr = registry("{'packages':{'a':{'1.0.0':{'sha256':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','deps':{'b':'*'}}},'b':{'1.0.0':{'sha256':'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','deps':{'a':'*'}}}}}");
+ n = n + check("a lock that holds a cycle is refused", contains(lock_err(cr, manifest("{'name':'app','version':'1.0.0','deps':{'a':'*'},'files':[]}"), la), "dependency cycle"));
+ let m1 = manifest("{'name':'app','version':'1.0.0','deps':{'r':'*'},'files':[]}");
+ let lk = lock_of(r1, m1);
+ let stale = manifest("{'name':'app','version':'1.1.0','deps':{'r':'*'},'files':[]}");
+ n = n + check("a lock made for another version of the package is refused", contains(lock_err(r1, stale, lk), "another version"));
+ # repeated keys are never silently resolved to the first
+ n = n + check("a repeated key in a manifest is refused", bad_manifest("{'name':'app','name':'evil','version':'1.0.0','deps':{},'files':[]}"));
+ n = n + check("a repeated hash key in the registry is refused", bad_registry("{'packages':{'a':{'1.0.0':{'sha256':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','sha256':'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','deps':{}}}}}"));
+ n = n + check("a package listed twice in the registry is refused", bad_registry("{'packages':{'a':{'1.0.0':{'sha256':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','deps':{}}},'a':{'2.0.0':{'sha256':'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','deps':{}}}}}"));
+ n = n + check("a repeated dependency key is refused", bad_registry("{'packages':{'a':{'1.0.0':{'sha256':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','deps':{'b':'*','b':'^1.0.0'}}}}}"));
+ n = n + check("a manifest file path that escapes is refused", bad_manifest("{'name':'app','version':'1.0.0','deps':{},'files':['../x']}"));
+ n = n + check("a manifest file listed twice is refused", bad_manifest("{'name':'app','version':'1.0.0','deps':{},'files':['a.nex','a.nex']}"));
+ return n;
+}
+fn list3(a: str, b: str, c: str) -> list[str] {
+ let l: list[str] = list();
+ push(l, a); push(l, b); push(l, c);
+ return l;
+}
+
+fn main() {
+ let total = test_versions() + test_constraints() + test_resolution() + test_cycles() + test_inputs() + test_lockfile() + test_archives() + test_review();
+ print(concat(text(total), " package checks passed"));
+}
