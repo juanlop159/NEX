@@ -63,6 +63,8 @@ jobs:
         run: python3 tests/plate5_art.py
       - name: PLATE 006 is what the compiler checks and erases today
         run: python3 tests/plate6_art.py
+      - name: NEX TODAY film frames are deterministic, 800x450 and reveal their ink
+        run: python3 tests/film_check.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
       - name: PLATE 004 is drawn from the real toolchain, identically by nexvm and the Go host
