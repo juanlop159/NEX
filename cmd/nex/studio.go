@@ -29,6 +29,15 @@ var studioArities = map[string]int{
 	"img_mix":    3,
 	"img_threshold": 3,
 	"img_chroma": 5,
+	"image_read_rgba": 1,
+	"png_rgba":        4,
+	"img_alpha_split": 3,
+	"img_alpha_join":  2,
+	"img_gauss":       4,
+	"img_morph":       5,
+	"img_median":      1,
+	"img_motion":      6,
+	"img_motion_field": 7,
 }
 
 func studioImage(a Val, w, h int) []float64 {

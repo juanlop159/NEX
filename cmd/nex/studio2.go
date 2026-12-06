@@ -202,6 +202,5 @@ func studioBuiltin2(s string, a []Val) Val {
 		}
 		return Val{A: out, K: 1}
 	}
-	fail("unknown studio builtin %s", s)
-	return Val{}
+	return studioBuiltin3(s, a)
 }
