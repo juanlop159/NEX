@@ -101,6 +101,10 @@ to the program's own commit call; the program sees `-12`, the limit does not
 move, `heap_open` returns `0` and execution continues. Without the profile the
 same probe fails, so the profile is what the test measured.
 
+![PLATE 007 · HEAP: the reservation, the limit call by call, rounding to 64 KiB, refusals and three nested heaps](../assets/plate-007.png)
+
+PLATE 007 · HEAP draws these measurements. A NEX-0 probe (`art/sketch/plate7_probe.nex`) runs natively with real `mmap` and on the hosted VM; the sheet is refused unless they agree on every record but the reservation, and `tests/plate7_art.py` regenerates the numbers and the picture and checks them against an independent model.
+
 ## What it is not
 
 - **Not a general-purpose allocator.** There is no `free` of an individual object
