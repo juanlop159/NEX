@@ -1,0 +1,172 @@
+# Studio kernels against reference implementations written in NEX.
+# Each kernel is computed by the host and again, slowly and independently,
+# here; the results must agree to 1e-6. Run on the Go host (the kernels are
+# host primitives, not available in nexvm).
+fn clamp01(x) { if x > 1 { return 1; } if x > 0 { return x; } return 0; }
+fn px_at(w, h, x, y) {
+  let xx = x; let yy = y;
+  if xx < 0 { xx = 0; } if xx > w - 1 { xx = w - 1; }
+  if yy < 0 { yy = 0; } if yy > h - 1 { yy = h - 1; }
+  return (yy * w + xx) * 3;
+}
+fn test_image(w, h, seed) {
+  let img = array(w * h * 3);
+  let i = 0; let s = seed;
+  while i < w * h * 3 {
+    s = (s * 1103 + 12345) % 65521;
+    img[i] = s % 256;
+    i = i + 1;
+  }
+  return img;
+}
+fn max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn ref_scale(src, w, h, nw, nh) {
+  let out = array(nw * nh * 3);
+  let y = 0;
+  while y < nh {
+    let fy = (y + 0.5) * h / nh - 0.5;
+    let y0 = floor(fy); let ty = fy - y0; let y1 = y0 + 1;
+    let x = 0;
+    while x < nw {
+      let fx = (x + 0.5) * w / nw - 0.5;
+      let x0 = floor(fx); let tx = fx - x0; let x1 = x0 + 1;
+      let c = 0;
+      while c < 3 {
+        let a = src[px_at(w, h, x0, y0) + c] * (1 - tx) + src[px_at(w, h, x1, y0) + c] * tx;
+        let b = src[px_at(w, h, x0, y1) + c] * (1 - tx) + src[px_at(w, h, x1, y1) + c] * tx;
+        out[(y * nw + x) * 3 + c] = a * (1 - ty) + b * ty;
+        c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn ref_box(img, w, h, r, horizontal) {
+  let out = array(w * h * 3);
+  let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0;
+      while c < 3 {
+        let sum = 0; let k = 0 - r;
+        while k <= r {
+          if horizontal { sum = sum + img[px_at(w, h, x + k, y) + c]; }
+          else { sum = sum + img[px_at(w, h, x, y + k) + c]; }
+          k = k + 1;
+        }
+        out[(y * w + x) * 3 + c] = sum / (2 * r + 1);
+        c = c + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  return out;
+}
+fn ref_blur(img, w, h, r) {
+  let cur = img; let pass = 0;
+  while pass < 3 {
+    cur = ref_box(ref_box(cur, w, h, r, 1), w, h, r, 0);
+    pass = pass + 1;
+  }
+  return cur;
+}
+fn ref_mix(x, y, mode) {
+  if mode == 0 { return y; }
+  if mode == 1 { return min(1, x + y); }
+  if mode == 2 { return x * y; }
+  if mode == 3 { return 1 - (1 - x) * (1 - y); }
+  if mode == 4 { if x < 0.5 { return 2 * x * y; } return 1 - 2 * (1 - x) * (1 - y); }
+  if mode == 5 { return (1 - 2 * y) * x * x + 2 * y * x; }
+  return abs(x - y);
+}
+fn ref_blend(d, s, mode, op) {
+  let out = array(len(d)); let i = 0;
+  while i < len(d) {
+    let x = clamp01(d[i] / 255); let y = clamp01(s[i] / 255);
+    out[i] = (x + (ref_mix(x, y, mode) - x) * op) * 255;
+    i = i + 1;
+  }
+  return out;
+}
+fn ref_pow(v, e) { if v <= 0 { return 0; } return exp(log(v) * e); }
+fn ref_grade(img, ex, ct, sat, gm) {
+  let out = array(len(img)); let gain = exp(ex * log(2)); let i = 0;
+  while i < len(img) {
+    let r = (img[i] / 255 * gain - 0.5) * ct + 0.5;
+    let g = (img[i + 1] / 255 * gain - 0.5) * ct + 0.5;
+    let b = (img[i + 2] / 255 * gain - 0.5) * ct + 0.5;
+    let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    out[i] = ref_pow(clamp01(lum + (r - lum) * sat), 1 / gm) * 255;
+    out[i + 1] = ref_pow(clamp01(lum + (g - lum) * sat), 1 / gm) * 255;
+    out[i + 2] = ref_pow(clamp01(lum + (b - lum) * sat), 1 / gm) * 255;
+    i = i + 3;
+  }
+  return out;
+}
+fn main() {
+  let w = 9; let h = 6;
+  let img = test_image(w, h, 7);
+  let other = test_image(w, h, 99);
+  let checks = 0;
+
+  # scale: up, down, identity, one pixel, extreme aspect
+  let dims = list();
+  push(dims, 17); push(dims, 11); push(dims, 4); push(dims, 3); push(dims, 9); push(dims, 6); push(dims, 1); push(dims, 1); push(dims, 40); push(dims, 2);
+  let i = 0;
+  while i < len(dims) {
+    let nw = dims[i]; let nh = dims[i + 1];
+    assert(max_diff(img_scale(img, w, h, nw, nh), ref_scale(img, w, h, nw, nh)) < 0.000001);
+    checks = checks + 1; i = i + 2;
+  }
+  assert(max_diff(img_scale(img, w, h, w, h), img) < 0.000001); checks = checks + 1;
+
+  # blur: radii 0 (identity), 1, 2, larger than the image
+  let radii = list(); push(radii, 0); push(radii, 1); push(radii, 2); push(radii, 12);
+  i = 0;
+  while i < len(radii) {
+    assert(max_diff(img_blur(img, w, h, radii[i]), ref_blur(img, w, h, radii[i])) < 0.000001);
+    checks = checks + 1; i = i + 1;
+  }
+  # a flat image stays flat under blur
+  let flat = array(w * h * 3); i = 0;
+  while i < len(flat) { flat[i] = 77; i = i + 1; }
+  assert(max_diff(img_blur(flat, w, h, 3), flat) < 0.000001); checks = checks + 1;
+
+  # blend: every mode, several opacities; opacity 0 returns dst
+  let mode = 0;
+  while mode < 7 {
+    assert(max_diff(img_blend(img, other, mode, 1), ref_blend(img, other, mode, 1)) < 0.000001);
+    assert(max_diff(img_blend(img, other, mode, 0.35), ref_blend(img, other, mode, 0.35)) < 0.000001);
+    assert(max_diff(img_blend(img, other, mode, 0), img) < 0.000001);
+    checks = checks + 3; mode = mode + 1;
+  }
+
+  # grade: identity, and a spread of settings
+  assert(max_diff(img_grade(img, 0, 1, 1, 1), img) < 0.000001); checks = checks + 1;
+  assert(max_diff(img_grade(img, 0.5, 1.2, 0.7, 1.1), ref_grade(img, 0.5, 1.2, 0.7, 1.1)) < 0.000001);
+  assert(max_diff(img_grade(img, -1, 0.8, 1.5, 0.8), ref_grade(img, -1, 0.8, 1.5, 0.8)) < 0.000001);
+  assert(max_diff(img_grade(img, 0, 1, 0, 1), ref_grade(img, 0, 1, 0, 1)) < 0.000001);
+  checks = checks + 3;
+
+  # inputs are never mutated
+  let keep = test_image(w, h, 7);
+  assert(max_diff(img, keep) == 0); checks = checks + 1;
+
+  # png round trip through the host encoder and image_read
+  png("studio_rt.png", w, h, img);
+  let back = image_read("studio_rt.png");
+  assert(back[0] == w); assert(back[1] == h);
+  assert(max_diff(back[2], img) == 0);
+  checks = checks + 3;
+  print(concat("studio kernels: ", concat(text(checks), " checks agree with the NEX reference")));
+  return 0;
+}

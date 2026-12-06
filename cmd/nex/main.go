@@ -425,7 +425,7 @@ func compileFile(path string, prog *Program, seen map[string]bool) {
 	}
 }
 
-var arities = map[string]int{"array": 1, "len": 1, "sqrt": 1, "sin": 1, "cos": 1, "exp": 1, "log": 1, "abs": 1, "floor": 1, "min": 2, "max": 2, "print": 1, "ppm": 4, "png": 4, "assert": 1, "seconds": 0, "arg": 1, "list": 0, "push": 2, "pop": 1, "put": 3, "slice": 3, "concat": 2, "text": 1, "parse_number": 1, "unquote": 1, "read": 1, "resolve": 2, "absolute": 1, "is_absolute": 1, "error": 1, "arity": 1, "primitive": 2, "wav": 3, "write_text": 2, "is_number": 1, "i64": 1, "f64": 1, "is_i64": 1}
+var arities = studioMerge(map[string]int{"array": 1, "len": 1, "sqrt": 1, "sin": 1, "cos": 1, "exp": 1, "log": 1, "abs": 1, "floor": 1, "min": 2, "max": 2, "print": 1, "ppm": 4, "png": 4, "assert": 1, "seconds": 0, "arg": 1, "list": 0, "push": 2, "pop": 1, "put": 3, "slice": 3, "concat": 2, "text": 1, "parse_number": 1, "unquote": 1, "read": 1, "resolve": 2, "absolute": 1, "is_absolute": 1, "error": 1, "arity": 1, "primitive": 2, "wav": 3, "write_text": 2, "is_number": 1, "i64": 1, "f64": 1, "is_i64": 1})
 
 func check(p *Program) {
 	if p.Magic != "NEXBC1" || p.Functions["main"] == nil || p.Functions["main"].Params != 0 {
@@ -807,6 +807,9 @@ func (v *VM) builtin(s string, a []Val) Val {
 	case "max":
 		return number(math.Max(a[0].num(), a[1].num()))
 	default:
+		if _, ok := studioArities[s]; ok {
+			return studioBuiltin(s, a)
+		}
 		x := a[0].num()
 		switch s {
 		case "sqrt":
