@@ -1,0 +1,6 @@
+fn main() {
+ let a = 1;
+ let b = 2;
+ while a < 7 { let t = a; a = b; b = t + 1; }
+ print(a);
+}

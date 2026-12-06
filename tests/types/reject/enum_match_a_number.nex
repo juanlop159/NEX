@@ -1,0 +1,5 @@
+# error: enum_match_a_number.nex:4: match needs a value of an enum type, found num
+fn main() {
+ let n = 1;
+ match n { _ { print(1); } }
+}

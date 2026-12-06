@@ -24,6 +24,16 @@ go run ./cmd/release package 0.0.9 "$HOME/.config/nex-release/signing.seed" dist
 
 Upload `dist/manifest.json`, `dist/manifest.sig`, `dist/nex-darwin-arm64.zip` and `dist/nex-linux-amd64.zip` to a stable GitHub Release tagged `v0.0.9`. Use the GitHub web UI or authenticated `gh release create v0.0.9 dist/manifest.json dist/manifest.sig dist/nex-darwin-arm64.zip dist/nex-linux-amd64.zip --title 'NEX 0.0.9'`. Do not mark it latest until CI and review pass. Rebuild, test, and sign new versions with the same key. Release ZIPs contain the executable plus core/lib/examples/tests; the source tree remains in Git.
 
+## Official public key
+
+Ed25519, 2026-12-05, generated and held by the repository owner (the private seed never enters this repository):
+
+```
+f2cdba2e33f475627e30832603e0a2b9af2c7182ab9a4c254067a3be48c4fa0b
+```
+
+This file travels through the same repository as the releases, so it cannot authenticate itself. Before trusting a key, compare it with a copy published on a second channel controlled by the owner, such as the GitHub profile.
+
 ## Users: configure once
 
 After installing 0.0.9, run (substitute the independently verified public key):

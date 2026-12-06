@@ -1,0 +1,11 @@
+# Optimize every function of in.json through SSA and write out.json.
+use "../../lib/ssa.nex";
+
+fn main() {
+ let fs = bc_load(read("in.json"));
+ let out: list[Func] = list();
+ let i = 0;
+ while i < len(fs) { push(out, ssa_function(fs[i])); i = i + 1; }
+ write_text("out.json", bc_dump(out));
+ print(concat(concat(text(len(fs)), " functions: "), concat(concat(text(bc_size(fs)), " instructions -> "), text(bc_size(out)))));
+}

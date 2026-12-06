@@ -1,0 +1,50 @@
+#> 12
+#> 12
+#> 0
+#> 1
+#> -1
+#> 7
+#> 2
+#> nothing
+#> 3
+#> 5
+#> 1
+# Enums with data, generic enums, recursion, exhaustive match with returns in
+# every arm, a catch-all arm, a variant used by untyped code, and bare variants.
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+enum Tree { Leaf(value: num), Node(left: Tree, right: Tree) }
+
+pure fn area(s: Shape) -> num {
+ match s {
+  Circle(r) { return 3 * r * r; }
+  Rect(w, h) { return w * h; }
+  Empty { return 0; }
+ }
+}
+pure fn unwrap_or[T](o: Option[T], fallback: T) -> T {
+ match o { Some(v) { return v; } None { return fallback; } }
+}
+pure fn find(xs: list[num], x: num) -> Option[num] {
+ let i = 0;
+ while i < len(xs) { if xs[i] == x { return Some(i); } i = i + 1; }
+ return None;
+}
+pure fn total(t: Tree) -> num {
+ match t { Leaf(v) { return v; } Node(l, r) { return total(l) + total(r); } }
+}
+fn tag_of(raw) { return raw[0]; }
+fn main() {
+ print(area(Circle(2))); print(area(Rect(3, 4))); print(area(Empty));
+ let xs: list[num] = list(); push(xs, 5); push(xs, 7);
+ print(unwrap_or(find(xs, 7), -1)); print(unwrap_or(find(xs, 9), -1));
+ print(total(Node(Node(Leaf(1), Leaf(2)), Leaf(4))));
+ let s = Rect(w: 2, h: 5);
+ match s { Rect(w, _) { print(w); } _ { print(0); } }
+ let o: Option[str] = None;
+ match o { None { print("nothing"); } Some(t) { print(t); } }
+ print(tag_of(Empty) + 1);
+ let found: Option[num] = Some(5);
+ match found { Some(n) { print(n); } None { print(0); } }
+ match found { Some(_) { print(1); } _ { print(0); } }
+}

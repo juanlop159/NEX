@@ -1,9 +1,21 @@
 # JSON reader. json_parse(text) returns a value:
 #   object  -> flat list [key, value, key, value, ...]   (json_get looks keys up)
 #   array   -> list
-#   string  -> string (\uXXXX escapes become "?": the register is UTF-8 text)
+#   string  -> string (\uXXXX escapes become their UTF-8 bytes; a surrogate pair becomes "?")
 #   number  -> number;  true/false/null -> 1/0/0
 # Errors stop the program with a message that names what was wrong.
+fn json_hex(c) {
+ if c>=48 && c<=57 {return c-48;}
+ if c>=97 && c<=102 {return c-87;}
+ if c>=65 && c<=70 {return c-55;}
+ error("json: bad \\u escape");return 0;
+}
+# The UTF-8 text of a \uXXXX escape; four hex digits in h.
+fn json_unicode(h) {
+ let cp=json_hex(h[0])*4096+json_hex(h[1])*256+json_hex(h[2])*16+json_hex(h[3]);
+ if cp>=55296 && cp<=57343 {return "?";}
+ return unquote(concat(concat("\"\\u",h),"\""));
+}
 fn json_skip(s,p) {
  let n=len(s);
  while p[0]<n && (s[p[0]]==32 || s[p[0]]==10 || s[p[0]]==13 || s[p[0]]==9) {p[0]=p[0]+1;}
@@ -14,7 +26,7 @@ fn json_string(s,p) {
  while i<len(s) && s[i]!=34 {
   if s[i]==92 {
    out=concat(out,slice(s,a,i));let e=s[i+1];
-   if e==117 {out=concat(out,"?");i=i+6;}
+   if e==117 {out=concat(out,json_unicode(slice(s,i+2,i+6)));i=i+6;}
    else {
     if e==110 {out=concat(out,"\n");} else {if e==116 {out=concat(out,"\t");} else {out=concat(out,slice(s,i+1,i+2));}}
     i=i+2;

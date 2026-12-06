@@ -1,0 +1,6 @@
+# error: enum_construct_arity.nex:5: Rect has 2 fields, found 1
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn main() {
+ let s = Rect(1);
+}

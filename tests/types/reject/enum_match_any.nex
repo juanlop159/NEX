@@ -1,0 +1,7 @@
+# error: enum_match_any.nex:5: match needs a value of a known enum type, found any; annotate it, as in (value: Shape)
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn f(raw) {
+ match raw { _ { print(1); } }
+}
+fn main() { }

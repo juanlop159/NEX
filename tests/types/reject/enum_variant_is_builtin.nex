@@ -1,0 +1,3 @@
+# error: enum_variant_is_builtin.nex:2: reserved or duplicate variant: list
+enum A { list, Q }
+fn main() { }

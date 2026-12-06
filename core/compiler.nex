@@ -7,14 +7,16 @@
 # fields in declaration order. The specification is docs/TYPES.md.
 #
 # Parser state p:  0 tokens  1 cursor  2 code  3 scope  4 slot count
-#                  5 program [structs, functions, untyped, units]
+#                  5 program [structs and enums, functions, untyped, units, variants]
 #                  6 function [return type, pure, type parameters, file, unit parameters]
 #                  7 whether the last expression built a new value
 #                  8 whether it was a bare number literal
 #                  9 the same flag for each argument of the call being checked
 # Token:           [kind, text, line]   kind 0 symbol 1 name 2 number 3 string 4 end
 # Scope entry:     [name, slot, type, owned]
-# Struct entry:    [name, type parameters, field names, field types, tokens, cursor, file, unit parameters]
+# Struct entry:    [name, type parameters, field names, field types, tokens, cursor, file, unit parameters,
+#                   variants, is enum]   (an enum has no fields of its own)
+# Variant entry:   [name, enum name, tag, field names, field types]
 # Function entry:  [name, type parameters, parameter types, return type, pure,
 #                   tokens, cursor, file, parameter names, name token, body cursor, unit parameters]
 # Unit entry:      [name, factors, tokens, cursor of its definition or -1, file, state, name token]
@@ -60,7 +62,7 @@ fn parser_new(tokens,program,file) {
  let f=quad("any",0,list(),file); push(f,list());
  push(p,f); push(p,0); push(p,0); push(p,list()); return p;
 }
-fn program_new(untyped) { let g=triple(list(),list(),untyped); push(g,list()); return g; }
+fn program_new(untyped) { let g=triple(list(),list(),untyped); push(g,list()); push(g,list()); return g; }
 fn parser_untyped(tokens,file) { return parser_new(tokens,program_new(1),file); }
 fn base_name(path) { let i=len(path); while i>0 && path[i-1]!=47 { i=i-1; } return slice(path,i,len(path)); }
 fn fail_at(p,t,message) { error(join5(p[6][3],":",text(t[2]),": ",message)); return 0; }
@@ -311,6 +313,11 @@ fn slot(p,s,declare) {
  if declare { return declare_var(p,current(p),s,"any",0); }
  return var_nex(p,triple(1,s,current(p)[2]))[1];
 }
+fn var_find(p,s) {
+ let names=p[3]; let j=len(names)-1;
+ while j>=0 { if names[j][0]==s { return names[j]; } j=j-1; }
+ return 0;
+}
 fn var_nex(p,t) {
  let names=p[3]; let j=len(names)-1;
  while j>=0 { if names[j][0]==t[1] { return names[j]; } j=j-1; }
@@ -436,10 +443,19 @@ fn builtin_type(p,t,s,ts) {
 
 # ---------------------------------------------------------------- expressions
 # Struct construction: Name(a, b) in field order, or Name(x: a, y: b).
-fn construct_nex(p,t,st) {
- let fields=st[2]; let types=st[3]; let n=len(fields); let vals=ty_blank(st[1]);
+# Struct construction: Name(a, b) in field order, or Name(x: a, y: b). A variant
+# of an enum is built the same way into [tag, fields...]; bare is a variant
+# without fields written without parentheses.
+fn construct_nex(p,t,st,v,bare) {
+ let fields=st[2]; let types=st[3]; let label=st[0]; let off=0; let tag=-1;
+ if v!=0 { fields=v[3]; types=v[4]; label=v[0]; off=1; tag=v[2]; }
+ let n=len(fields); let vals=ty_blank(st[1]);
  emit(p,19,0,0,"list");
+ if tag>=0 { op_nex(p,24); emit(p,0,0,tag,""); emit(p,19,2,0,"push"); op_nex(p,21); }
  let ts=p[0]; let i=0;
+ if bare {
+  if n>0 { fail_at(p,t,join4(label," has ",text(n)," field(s); write its values in parentheses")); }
+ } else {
  if current(p)[0]==1 && ts[p[1]+1][0]==0 && ts[p[1]+1][1]==":" {
   let given=list();
   while i<n { op_nex(p,24); emit(p,0,0,0,""); emit(p,19,2,0,"push"); op_nex(p,21); push(given,0); i=i+1; }
@@ -447,27 +463,29 @@ fn construct_nex(p,t,st) {
   while more {
    let ft=take(p); want(p,":");
    let k=find_text(fields,ft[1]);
-   if k<0 { fail_at(p,ft,join4(st[0]," has no field ",ft[1],"")); }
+   if k<0 { fail_at(p,ft,join4(label," has no field ",ft[1],"")); }
    if given[k] { fail_at(p,ft,join3("field ",ft[1]," is given twice")); }
-   given[k]=1; op_nex(p,24); emit(p,0,0,k,"");
+   given[k]=1; op_nex(p,24); emit(p,0,0,k+off,"");
    let et=expr_nex(p,1); op_nex(p,23);
    if !adopts_unit(p,p[8],et,types[k],st[7]) && !ty_unify(p,types[k],et,st[1],vals,st[7]) { fail_at(p,ft,join5("field ",ft[1],join3(": expected ",ty_subst(types[k],st[1],vals),", found "),et,"")); }
    more=accept(p,",");
   }
-  i=0; while i<n { if !given[i] { fail_at(p,t,join4(st[0],": field ",fields[i]," is missing")); } i=i+1; }
+  i=0; while i<n { if !given[i] { fail_at(p,t,join4(label,": field ",fields[i]," is missing")); } i=i+1; }
  } else {
   if !symbol(p,")") {
    let more=1;
    while more {
-    if i>=n { fail_at(p,t,join5(st[0]," has ",text(n)," fields, found more values","")); }
+    if i>=n { fail_at(p,t,join5(label," has ",text(n)," fields, found more values","")); }
     op_nex(p,24); let et=expr_nex(p,1); emit(p,19,2,0,"push"); op_nex(p,21);
     if !adopts_unit(p,p[8],et,types[i],st[7]) && !ty_unify(p,types[i],et,st[1],vals,st[7]) { fail_at(p,t,join5("field ",fields[i],join3(": expected ",ty_subst(types[i],st[1],vals),", found "),et,"")); }
     i=i+1; more=accept(p,",");
    }
   }
-  if i!=n { fail_at(p,t,join5(st[0]," has ",text(n)," fields, found ",text(i))); }
+  if i!=n { fail_at(p,t,join5(label," has ",text(n)," fields, found ",text(i))); }
  }
- want(p,")"); p[7]=1;
+ want(p,")");
+ }
+ p[7]=1;
  let out=list(); push(out,st[0]); i=0;
  while i<len(vals) { if vals[i]=="" { push(out,"any"); } else { push(out,vals[i]); } i=i+1; }
  return ty_join(out);
@@ -476,7 +494,9 @@ fn construct_nex(p,t,st) {
 fn call_nex(p,t) {
  let s=t[1]; let program=p[5];
  let si=find_named(program[0],s);
- if si>=0 { return construct_nex(p,t,program[0][si]); }
+ if si>=0 { return construct_nex(p,t,program[0][si],0,0); }
+ let vi=find_named(program[4],s);
+ if vi>=0 { return construct_nex(p,t,program[0][find_named(program[0],program[4][vi][1])],program[4][vi],0); }
  let ts=list(); let literals=list(); let first=current(p); let c0=p[1]; let single=0;
  if !symbol(p,")") {
   push(ts,expr_nex(p,1)); push(literals,p[8]); single=p[1]==c0+1 && first[0]==1;
@@ -556,7 +576,11 @@ fn expr_nex(p,minimum) {
  }
  else { if k==1 {
   if accept(p,"(") { ty=call_nex(p,t); fresh=p[7]; }
-  else { let v=var_nex(p,t); emit(p,2,v[1],0,""); ty=v[2]; }
+  else {
+   let v=var_find(p,s); let vi=find_named(p[5][4],s);
+   if v==0 && vi>=0 { ty=construct_nex(p,t,p[5][0][find_named(p[5][0],p[5][4][vi][1])],p[5][4][vi],1); fresh=p[7]; }
+   else { v=var_nex(p,t); emit(p,2,v[1],0,""); ty=v[2]; }
+  }
  }
  else { fail_at(p,t,concat("expected expression: ",s)); } } } } }
  let selecting=1;
@@ -630,6 +654,85 @@ fn assign_nex(p,selectors) {
  if !fits(p,ty,et) { fail_at(p,t,join4("cannot store a value of type ",et," where ",concat(ty," is expected"))); }
  op_nex(p,23); want(p,";"); return 0;
 }
+# After `match`, does a parenthesised expression end with `{`? Then it is a match
+# on that expression, as in match (value: Shape) { ... }, and not a call of a
+# function that happens to be named match.
+fn paren_then_brace(p) {
+ let ts=p[0]; let i=p[1]+1; let depth=0; let more=1;
+ while more && i<len(ts) {
+  if ts[i][0]==0 && ts[i][1]=="(" { depth=depth+1; }
+  if ts[i][0]==0 && ts[i][1]==")" { depth=depth-1; if depth==0 { more=0; } }
+  if ts[i][0]==4 { more=0; }
+  i=i+1;
+ }
+ return i<len(ts) && ts[i][0]==0 && ts[i][1]=="{";
+}
+# match value { Variant(a, b) { ... } Other { ... } _ { ... } }
+# Every variant must be handled, or a final _ arm takes the rest.
+fn match_nex(p) {
+ let mt=take(p);
+ let ty=expr_nex(p,1);
+ if ty=="any" { fail_at(p,mt,"match needs a value of a known enum type, found any; annotate it, as in (value: Shape)"); }
+ let x=ty_split(ty); let si=find_named(p[5][0],x[0]);
+ if si<0 || !p[5][0][si][9] { fail_at(p,mt,concat("match needs a value of an enum type, found ",ty)); }
+ let st=p[5][0][si]; let variants=st[8]; let vals=list(); let i=1;
+ while i<len(x) { push(vals,x[i]); i=i+1; }
+ let names=p[3]; let outer=len(names);
+ let tmp=declare_var(p,mt,concat("%match",text(outer)),ty,0);
+ emit(p,3,tmp,0,"");
+ want(p,"{");
+ let seen=list(); let ends=list(); let all_leave=1; let has_default=0;
+ while !symbol(p,"}") {
+  if has_default { fail_at(p,current(p),"no arm may follow _"); }
+  let at=take(p); if at[0]!=1 { fail_at(p,at,concat("expected a variant name, found ",at[1])); }
+  let mark=len(names);
+  if at[1]=="_" {
+   has_default=1;
+   if len(seen)==len(variants) { fail_at(p,at,"_ is unreachable: every variant is already handled"); }
+   if !block_nex(p) { all_leave=0; }
+  } else {
+   let k=find_named(variants,at[1]);
+   if k<0 { fail_at(p,at,join4(at[1]," is not a variant of ",st[0],"")); }
+   if find_text(seen,at[1])>=0 { fail_at(p,at,join3("variant ",at[1]," is handled twice")); }
+   push(seen,at[1]);
+   let v=variants[k]; let n=len(v[3]);
+   emit(p,2,tmp,0,""); emit(p,0,0,0,""); op_nex(p,22); emit(p,0,0,v[2],""); op_nex(p,11);
+   let j=emit(p,18,0,0,"");
+   let bound=0;
+   if accept(p,"(") {
+    if !symbol(p,")") {
+     let more=1;
+     while more {
+      let bt=take(p); if bt[0]!=1 { fail_at(p,bt,concat("expected a name, found ",bt[1])); }
+      if bound>=n { fail_at(p,bt,join5(at[1]," has ",text(n)," field(s), found more names","")); }
+      if bt[1]!="_" { emit(p,2,tmp,0,""); emit(p,0,0,bound+1,""); op_nex(p,22); emit(p,3,declare_var(p,bt,bt[1],ty_subst(v[4][bound],st[1],vals),0),0,""); }
+      bound=bound+1; more=accept(p,",");
+     }
+    }
+    want(p,")");
+   }
+   if bound!=n {
+    if bound==0 { fail_at(p,at,join5(at[1]," has ",text(n),concat(" field(s); name them, or write _ for each: ",at[1]),"(_)")); }
+    fail_at(p,at,join5(at[1]," has ",text(n)," field(s), found ",text(bound)));
+   }
+   if !block_nex(p) { all_leave=0; }
+   while len(names)>mark { pop(names); }
+   push(ends,emit(p,17,0,0,"")); patch(p,j);
+  }
+ }
+ want(p,"}");
+ if !has_default {
+  if len(seen)<len(variants) {
+   let missing=""; let m=0;
+   while m<len(variants) { if find_text(seen,variants[m][0])<0 { if missing!="" { missing=concat(missing,", "); } missing=concat(missing,variants[m][0]); } m=m+1; }
+   fail_at(p,mt,concat("match is not exhaustive: missing ",missing));
+  }
+  emit(p,1,0,0,"no variant matched"); emit(p,19,1,0,"error"); op_nex(p,21);
+ }
+ let e=0; while e<len(ends) { patch(p,ends[e]); e=e+1; }
+ while len(names)>outer { pop(names); }
+ return all_leave;
+}
 fn stmt_nex(p) {
  if accept(p,"let") {
   let nt=take(p); if nt[0]!=1 { fail_at(p,nt,concat("expected identifier, found ",nt[1])); }
@@ -641,6 +744,11 @@ fn stmt_nex(p) {
    et=declared;
   }
   emit(p,3,declare_var(p,nt,nt[1],et,fresh),0,""); want(p,";"); return 0;
+ }
+ if symbol(p,"match") {
+  let after=p[0][p[1]+1][1];
+  if after!="=" && after!="(" && after!="[" && after!="." && after!=";" { return match_nex(p); }
+  if after=="(" && paren_then_brace(p) { return match_nex(p); }
  }
  if accept(p,"while") {
   let start=len(p[2]); let ct=current(p); check_condition(p,ct,expr_nex(p,1));
@@ -703,10 +811,15 @@ fn declare_file(path,fs,program,seen) {
    let u=quad(nt[1],list(),p[0],-1); push(u,p[6][3]); push(u,0); push(u,nt);
    if accept(p,"=") { put(u,3,p[1]); while !symbol(p,";") { take(p); } }
    want(p,";"); push(program[3],u);
+  } else { if accept(p,"enum") {
+   let nt=take(p); if nt[0]!=1 { fail_at(p,nt,concat("expected an enum name, found ",nt[1])); }
+   if ty_builtin(nt[1]) || find_named(program[0],nt[1])>=0 || find_named(program[3],nt[1])>=0 || find_fn(fs,nt[1])>=0 || arity(nt[1])>=0 { fail_at(p,nt,concat("reserved or duplicate type: ",nt[1])); }
+   let st=quad(nt[1],list(),list(),list()); push(st,p[0]); push(st,p[1]); push(st,p[6][3]); push(st,list()); push(st,list()); push(st,1);
+   push(program[0],st); skip_block(p);
   } else { if accept(p,"struct") {
    let nt=take(p); if nt[0]!=1 { fail_at(p,nt,concat("expected a struct name, found ",nt[1])); }
    if ty_builtin(nt[1]) || find_named(program[0],nt[1])>=0 || find_named(program[3],nt[1])>=0 || find_fn(fs,nt[1])>=0 || arity(nt[1])>=0 { fail_at(p,nt,concat("reserved or duplicate type: ",nt[1])); }
-   let st=quad(nt[1],list(),list(),list()); push(st,p[0]); push(st,p[1]); push(st,p[6][3]); push(st,list());
+   let st=quad(nt[1],list(),list(),list()); push(st,p[0]); push(st,p[1]); push(st,p[6][3]); push(st,list()); push(st,list()); push(st,0);
    push(program[0],st); skip_block(p);
   } else {
    let pure=accept(p,"pure"); want(p,"fn");
@@ -714,7 +827,7 @@ fn declare_file(path,fs,program,seen) {
    if find_fn(fs,s)>=0 || arity(s)>=0 || find_named(program[0],s)>=0 { fail_at(p,nt,concat("reserved or duplicate function: ",s)); }
    let g=quad(s,list(),list(),"any"); push(g,pure); push(g,p[0]); push(g,p[1]); push(g,p[6][3]); push(g,list()); push(g,nt); push(g,0); push(g,list());
    push(program[1],g); push(fs,quad(s,0,0,list())); skip_block(p);
-  } } }
+  } } } }
  }
  return 0;
 }
@@ -724,10 +837,35 @@ fn resolve_struct_params(program,st) {
  put(st,1,type_params(p,st[7])); put(st,5,p[1]);
  return 0;
 }
+# Pass 2: the variants of an enum: Name or Name(field: Type, ...), comma separated.
+fn resolve_variants(program,st,p) {
+ while !symbol(p,"}") {
+  let vt=take(p); if vt[0]!=1 { fail_at(p,vt,concat("expected a variant name, found ",vt[1])); }
+  let s=vt[1];
+  if ty_builtin(s) || arity(s)>=0 || s=="_" || find_named(program[4],s)>=0 || find_named(program[0],s)>=0 || find_named(program[3],s)>=0 || find_named(program[1],s)>=0 { fail_at(p,vt,concat("reserved or duplicate variant: ",s)); }
+  let v=quad(s,st[0],len(st[8]),list()); push(v,list());
+  if accept(p,"(") {
+   if !symbol(p,")") {
+    let more=1;
+    while more {
+     let ft=take(p); if ft[0]!=1 { fail_at(p,ft,concat("expected a field name, found ",ft[1])); }
+     if find_text(v[3],ft[1])>=0 { fail_at(p,ft,concat("duplicate field ",ft[1])); }
+     want(p,":"); push(v[3],ft[1]); push(v[4],type_nex(p)); more=accept(p,",");
+    }
+   }
+   want(p,")");
+  }
+  push(st[8],v); push(program[4],v);
+  if !symbol(p,"}") { want(p,","); }
+ }
+ if len(st[8])==0 { fail_at(p,current(p),join3("enum ",st[0]," needs at least one variant")); }
+ return 0;
+}
 # Pass 2: field types of a struct, once every struct knows its parameters.
 fn resolve_struct(program,st) {
  let p=parser_new(st[4],program,st[6]); p[1]=st[5]; put(p[6],2,st[1]); put(p[6],4,st[7]);
  want(p,"{");
+ if st[9] { return resolve_variants(program,st,p); }
  while !symbol(p,"}") {
   let ft=take(p); if ft[0]!=1 { fail_at(p,ft,concat("expected a field name, found ",ft[1])); }
   if find_text(st[2],ft[1])>=0 { fail_at(p,ft,concat("duplicate field ",ft[1])); }

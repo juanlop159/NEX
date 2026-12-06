@@ -1,0 +1,10 @@
+# error: enum_generic_binder_type.nex:6: operator + needs num or i64, found str
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn f(o: Option[str]) -> num {
+ match o {
+  Some(v) { return v + 1; }
+  None { return 0; }
+ }
+}
+fn main() { }

@@ -1,0 +1,3 @@
+# error: enum_empty.nex:2: enum Nothing needs at least one variant
+enum Nothing { }
+fn main() { }

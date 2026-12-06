@@ -1,0 +1,7 @@
+# error: enum_assign_other_enum.nex:6: cannot initialize s: Shape with a value of type Color
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+enum Color { Red, Green }
+fn main() {
+ let s: Shape = Red;
+}

@@ -1,0 +1,12 @@
+# error: enum_default_unreachable.nex:9: _ is unreachable: every variant is already handled
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn f(s: Shape) -> num {
+ match s {
+  Circle(r) { return r; }
+  Rect(w, h) { return w; }
+  Empty { return 0; }
+  _ { return 1; }
+ }
+}
+fn main() { }

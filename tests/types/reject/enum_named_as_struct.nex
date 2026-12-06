@@ -1,0 +1,4 @@
+# error: enum_named_as_struct.nex:3: reserved or duplicate type: A
+struct A { x: num }
+enum A { P }
+fn main() { }

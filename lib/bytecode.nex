@@ -1,0 +1,111 @@
+# NEX bytecode as data: read and write the program format of `nex build` and
+# cmd/nex/core.json, so a NEX program can analyse and rewrite bytecode.
+#
+#   {"Magic":"NEXBC1","Functions":{"name":{"Name":..,"Params":..,"Slots":..,
+#     "Code":[{"Op":..,"A":..,"N":..,"S":".."}, ...]}, ...}}
+#
+# bc_dump(bc_load(text)) is byte-identical to text for what the compiler writes.
+use "json.nex";
+
+struct Ins { op: num, a: num, n: num, s: str }
+struct Func { name: str, params: num, slots: num, code: list[Ins] }
+
+fn bc_ins(op: num, a: num, n: num, s: str) -> Ins { return Ins(op, a, n, s); }
+
+fn bc_load(source: str) -> list[Func] {
+ let doc = json_parse(source);
+ if json_get(doc, "Magic") != "NEXBC1" { error("bytecode: not a NEXBC1 program"); }
+ let table = (json_get(doc, "Functions"): list[any]);
+ let out: list[Func] = list();
+ let i = 0;
+ while i < len(table) {
+  let f = (table[i + 1]: list[any]);
+  let raw = (json_get(f, "Code"): list[any]);
+  let code: list[Ins] = list();
+  let k = 0;
+  while k < len(raw) {
+   let r = (raw[k]: list[any]);
+   push(code, Ins((json_get(r, "Op"): num), (json_get(r, "A"): num), (json_get(r, "N"): num), (json_get(r, "S"): str)));
+   k = k + 1;
+  }
+  push(out, Func((json_get(f, "Name"): str), (json_get(f, "Params"): num), (json_get(f, "Slots"): num), code));
+  i = i + 2;
+ }
+ return out;
+}
+
+# Concatenate many strings in n log n.
+fn bc_join(parts: list[str], lo: num, hi: num) -> str {
+ if hi - lo == 0 { return ""; }
+ if hi - lo == 1 { return parts[lo]; }
+ let mid = lo + floor((hi - lo) / 2);
+ return concat(bc_join(parts, lo, mid), bc_join(parts, mid, hi));
+}
+
+# A JSON string as Go's encoding/json writes it, HTML-safe escapes included.
+fn bc_quote(s: str) -> str {
+ let hex = "0123456789abcdef";
+ let parts: list[str] = list();
+ push(parts, "\"");
+ let i = 0; let a = 0;
+ while i < len(s) {
+  let c = s[i]; let r = "";
+  if c == 34 { r = "\\\""; }
+  if c == 92 { r = "\\\\"; }
+  if c == 10 { r = "\\n"; }
+  if c == 13 { r = "\\r"; }
+  if c == 9 { r = "\\t"; }
+  if c < 32 && len(r) == 0 { r = concat(concat("\\u00", slice(hex, floor(c / 16), floor(c / 16) + 1)), slice(hex, c % 16, c % 16 + 1)); }
+  if c == 60 { r = "\\u003c"; }
+  if c == 62 { r = "\\u003e"; }
+  if c == 38 { r = "\\u0026"; }
+  if len(r) > 0 { push(parts, slice(s, a, i)); push(parts, r); a = i + 1; }
+  i = i + 1;
+ }
+ push(parts, slice(s, a, len(s)));
+ push(parts, "\"");
+ return bc_join(parts, 0, len(parts));
+}
+
+# A number as encoding/json writes it: plain digits below 1e21.
+fn bc_number(x: num) -> str {
+ if x == floor(x) && abs(x) < 9007199254740992 { return text(i64(x)); }
+ return text(x);
+}
+
+fn bc_dump(fs: list[Func]) -> str {
+ let parts: list[str] = list();
+ push(parts, "{\"Magic\":\"NEXBC1\",\"Functions\":{");
+ let i = 0;
+ while i < len(fs) {
+  let f = fs[i];
+  if i > 0 { push(parts, ","); }
+  push(parts, concat(bc_quote(f.name), ":{\"Name\":"));
+  push(parts, bc_quote(f.name));
+  push(parts, concat(",\"Params\":", bc_number(f.params)));
+  push(parts, concat(",\"Slots\":", bc_number(f.slots)));
+  push(parts, ",\"Code\":[");
+  let k = 0;
+  while k < len(f.code) {
+   let c = f.code[k];
+   if k > 0 { push(parts, ","); }
+   push(parts, concat("{\"Op\":", bc_number(c.op)));
+   push(parts, concat(",\"A\":", bc_number(c.a)));
+   push(parts, concat(",\"N\":", bc_number(c.n)));
+   push(parts, concat(",\"S\":", bc_quote(c.s)));
+   push(parts, "}");
+   k = k + 1;
+  }
+  push(parts, "]}");
+  i = i + 1;
+ }
+ push(parts, "}}");
+ return bc_join(parts, 0, len(parts));
+}
+
+# Instructions in all functions, and the largest function.
+fn bc_size(fs: list[Func]) -> num {
+ let n = 0; let i = 0;
+ while i < len(fs) { n = n + len(fs[i].code); i = i + 1; }
+ return n;
+}

@@ -30,7 +30,7 @@ The checker is part of the compiler written in NEX (`core/compiler.nex`). It run
 | `str` | byte string |
 | `array` | fixed-length array of `num` |
 | `list[T]` | growable list whose elements are `T` |
-| `Name`, `Name[T, U]` | a struct, with its type arguments if it has parameters |
+| `Name`, `Name[T, U]` | a struct or an enum, with its type arguments if it has parameters |
 | `m`, `m/s`, `kg*m^2/s^2` | a `num` measured in that unit (see [Units](#units)) |
 | `any` | a value whose type is checked only when the program runs |
 
@@ -59,6 +59,34 @@ let x: Type = expression;
 Assignment works through any chain of indexes and fields: `board.rows[0][1].value = 5;`.
 
 A struct value is a list of its fields in declaration order. Field access compiles to an index with a constant, so it costs what `v[0]` cost before. Untyped code that receives a struct sees that list. Structs are compared by identity, like lists.
+
+## Enums and `match`
+
+An enum is a value that is exactly one of several named variants, each with its own fields. `match` takes it apart and the compiler checks that every variant is handled.
+
+```nex
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+
+pure fn area(s: Shape) -> num {
+ match s {
+  Circle(r)  { return 3 * r * r; }
+  Rect(w, h) { return w * h; }
+  Empty      { return 0; }
+ }
+}
+```
+
+Leaving out `Empty` is refused: `match is not exhaustive: missing Empty`.
+
+- **Variants** are written like structs, `Circle(2)` or `Rect(w: 3, h: 4)`; one without fields is a bare name, `Empty`. Variant names are global and cannot repeat a type, function or other variant name. A local variable of the same name wins.
+- **Generic enums** take type parameters: `enum Option[T] { Some(value: T), None }`. `None` has type `Option[any]` and is accepted wherever any `Option[T]` is expected. Recursive enums are allowed.
+- **`match value { Variant(a, b) { ... } ... }`** binds the fields by position; `_` ignores one. A variant with fields must list them (`Circle(_)` if none is wanted). A final arm named `_` takes every variant not listed; it is refused if nothing is left for it, and no arm may follow it. Every arm is a block.
+- The value must have a known enum type; a value of type `any` needs `(value: Shape)` first.
+- A `match` returns on every path exactly when all of its arms do, so a function can end in one.
+- Arms bind copies of the references, as everywhere else in NEX: inside a `pure fn` a bound value is not a local built there and cannot be changed.
+- **Run time:** an enum value is a list `[tag, field, ...]` with the tag the variant's position; `match` compares the tag and indexes the fields. No opcode was added. A value that reaches a `match` without being a variant of its enum (only possible through `any`) is not reliably detected: the tag is read from position 0, so a struct or array whose first element is a valid tag is taken for that variant, and other values stop the program with whatever error indexing them gives. `no variant matched` is reached only when the tag is outside the enum.
+
+`lib/option.nex` provides `Option[T]` and `Result[T, E]` with `is_some`, `unwrap_or`, `expect`, `is_ok`, `ok_or` and `result_or`; `tests/option.nex` checks them.
 
 ## Generics
 
@@ -189,15 +217,15 @@ Every compile error names the file and line, then the problem: `shapes.nex:12: a
 
 `python3 tests/types_conformance.py` runs every case on the Go host and on `nexvm`:
 
-- `tests/types/accept/`: 13 programs that must compile and print exactly the output written in the file, covering structs, inference, generic structs and functions, `i64`, pure functions, return paths, assignment paths, declarations across files, the boundary with untyped code, stated types, and units.
-- `tests/types/reject/`: 105 programs that must be refused with exactly the diagnostic written in the file, one rule each.
+- `tests/types/accept/`: 17 programs that must compile and print exactly the output written in the file, covering structs, inference, generic structs and functions, `i64`, pure functions, return paths, assignment paths, declarations across files, the boundary with untyped code, stated types, units, enums and `match`.
+- `tests/types/reject/`: 135 programs that must be refused with exactly the diagnostic written in the file, one rule each.
 - `tests/types/erasure/`: an annotated program and the same program without annotations must compile to byte-identical bytecode.
 
 Before this change was accepted, every `.nex` file of the repository was compiled by the previous compiler and by this one: the 47 programs both accept produce byte-identical bytecode. One example the previous compiler accepted is now refused (`examples/native_string.nex` indexes with an `i64`); it already stopped with `expected number` when run on the VM.
 
 ## Not in this version
 
-- No optional or sum types and no `null`: a field that may be empty is `any`.
+- No `null`: a value that may be absent is an `Option[T]`. No `if let` or `match` as an expression; no guards or nested patterns in `match` arms.
 - No methods, traits or interfaces; no first-class functions.
 - No explicit type arguments at calls and no bounds on type parameters.
 - No run-time checks where `any` meets a type (see above).

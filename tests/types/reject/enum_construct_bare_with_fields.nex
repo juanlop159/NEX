@@ -1,0 +1,6 @@
+# error: enum_construct_bare_with_fields.nex:5: Circle has 1 field(s); write its values in parentheses
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn main() {
+ let s = Circle;
+}

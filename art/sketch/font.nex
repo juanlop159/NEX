@@ -1,4 +1,4 @@
-# Monoline stroke font for IGNITION. Every glyph is a short path program:
+# Monoline stroke font of the NEX plates and the web atlas. Every glyph is a short path program:
 #   M x,y   move      L x,y   line      A cx,cy,rx,ry,a0,a1   elliptical arc (degrees)
 # Unit square: cap top y=0, baseline y=1, x to the right, y down.
 # Nothing is loaded from the host: no font files, no text rasteriser.
