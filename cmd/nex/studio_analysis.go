@@ -175,6 +175,5 @@ func analysisBuiltin(s string, a []Val) Val {
 		}
 		return Val{A: out, K: 1}
 	}
-	fail("unknown studio builtin %s", s)
-	return Val{}
+	return colorBuiltin(s, a)
 }

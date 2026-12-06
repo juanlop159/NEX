@@ -1,0 +1,6 @@
+# Driver for tests/studio_color_check.py: applies look.cube to in.png and writes out.png.
+fn main() {
+  let im = image_read("in.png"); let lut = lut_read_cube("look.cube");
+  png("out.png", im[0], im[1], img_lut(im[2], lut[0], lut[1]));
+  return 0;
+}

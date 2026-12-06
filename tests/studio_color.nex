@@ -1,0 +1,160 @@
+# Colour tools against NEX references.
+fn clamp01(x) { if x > 1 { return 1; } if x > 0 { return x; } return 0; }
+fn test_image(w, h, seed) {
+  let img = array(w * h * 3); let i = 0; let s = seed;
+  while i < w * h * 3 { s = (s * 1103 + 12345) % 65521; img[i] = s % 256; i = i + 1; }
+  return img;
+}
+fn max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn pw(v, e) { if v <= 0 { return 0; } return exp(log(v) * e); }
+fn ref_levels(img, ib, iw, gm, ob, ow) {
+  let out = array(len(img)); let i = 0;
+  while i < len(img) { let t = clamp01((img[i] - ib) / (iw - ib)); out[i] = ob + pw(t, 1 / gm) * (ow - ob); i = i + 1; }
+  return out;
+}
+fn ref_curve(img, lut) {
+  let out = array(len(img)); let i = 0;
+  while i < len(img) {
+    let base = 0; if len(lut) == 768 { base = (i % 3) * 256; }
+    let x = max(0, min(255, img[i])); let i0 = floor(x); let i1 = min(255, i0 + 1); let t = x - i0;
+    out[i] = lut[base + i0] * (1 - t) + lut[base + i1] * t; i = i + 1;
+  }
+  return out;
+}
+fn ref_cdl(img, sl, of, p, sat) {
+  let out = array(len(img)); let i = 0;
+  while i < len(img) {
+    let c = array(3); let k = 0;
+    while k < 3 { c[k] = pw(max(0, img[i + k] / 255 * sl[k] + of[k]), p[k]); k = k + 1; }
+    let l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; k = 0;
+    while k < 3 { out[i + k] = clamp01(l + (c[k] - l) * sat) * 255; k = k + 1; }
+    i = i + 3;
+  }
+  return out;
+}
+# hue/lightness/saturation by the textbook conversion (chroma form), independent of the host code
+fn hue_of(r, g, b) {
+  let mx = max(r, max(g, b)); let mn = min(r, min(g, b)); let d = mx - mn;
+  if d == 0 { return 0; }
+  let h = 0;
+  if mx == r { h = (g - b) / d; if h < 0 { h = h + 6; } }
+  else { if mx == g { h = (b - r) / d + 2; } else { h = (r - g) / d + 4; } }
+  return h * 60;
+}
+fn hsl_to_rgb(h0, s, l) {
+  let c = (1 - abs(2 * l - 1)) * s; let h = h0; while h < 0 { h = h + 360; } while h >= 360 { h = h - 360; }
+  let hp = h / 60; let m = hp - 2 * floor(hp / 2); let x = c * (1 - abs(m - 1)); let r = 0; let g = 0; let b = 0;
+  if hp < 1 { r = c; g = x; } else { if hp < 2 { r = x; g = c; } else { if hp < 3 { g = c; b = x; } else { if hp < 4 { g = x; b = c; } else { if hp < 5 { r = x; b = c; } else { r = c; b = x; } } } } }
+  let o = l - c / 2; let out = array(3); out[0] = r + o; out[1] = g + o; out[2] = b + o; return out;
+}
+fn ref_hsl(img, hs, sm, la, ce, wd, fe) {
+  let out = array(len(img)); let i = 0;
+  while i < len(img) {
+    let r = img[i] / 255; let g = img[i + 1] / 255; let b = img[i + 2] / 255;
+    let mx = max(r, max(g, b)); let mn = min(r, min(g, b)); let l = (mx + mn) / 2; let d = mx - mn; let sa = 0;
+    if d > 0 { if l > 0.5 { sa = d / (2 - mx - mn); } else { sa = d / (mx + mn); } }
+    let h = hue_of(r, g, b);
+    let dd = h - ce + 540; dd = dd - 360 * floor(dd / 360); dd = abs(dd - 180);
+    let w = 1;
+    if wd < 360 { if dd <= wd / 2 { w = 1; } else { if fe > 0 && dd < wd / 2 + fe { w = 1 - (dd - wd / 2) / fe; } else { w = 0; } } }
+    w = w * min(1, sa * 4);
+    let nh = h + hs * w; let ns = clamp01(sa * (1 + (sm - 1) * w)); let nl = clamp01(l + la * w);
+    let rgb = hsl_to_rgb(nh, ns, nl);
+    out[i] = rgb[0] * 255; out[i + 1] = rgb[1] * 255; out[i + 2] = rgb[2] * 255; i = i + 3;
+  }
+  return out;
+}
+fn ref_lut(img, n, data) {
+  let out = array(len(img)); let i = 0;
+  while i < len(img) {
+    let f = array(3); let lo = array(3); let hi = array(3); let k = 0;
+    while k < 3 { let x = clamp01(img[i + k] / 255) * (n - 1); lo[k] = floor(x); hi[k] = min(n - 1, lo[k] + 1); f[k] = x - lo[k]; k = k + 1; }
+    let c = 0;
+    while c < 3 {
+      let acc = 0; let corner = 0;
+      while corner < 8 {
+        let br = corner % 2; let bg = floor(corner / 2) % 2; let bb = floor(corner / 4);
+        let wt = 1; let ir = lo[0]; let ig = lo[1]; let ib = lo[2];
+        if br == 1 { wt = wt * f[0]; ir = hi[0]; } else { wt = wt * (1 - f[0]); }
+        if bg == 1 { wt = wt * f[1]; ig = hi[1]; } else { wt = wt * (1 - f[1]); }
+        if bb == 1 { wt = wt * f[2]; ib = hi[2]; } else { wt = wt * (1 - f[2]); }
+        acc = acc + wt * data[((ib * n + ig) * n + ir) * 3 + c]; corner = corner + 1;
+      }
+      out[i + c] = clamp01(acc) * 255; c = c + 1;
+    }
+    i = i + 3;
+  }
+  return out;
+}
+fn identity_lut(n) {
+  let d = array(n * n * n * 3); let b = 0;
+  while b < n { let g = 0; while g < n { let r = 0; while r < n {
+    let p = ((b * n + g) * n + r) * 3; d[p] = r / (n - 1); d[p + 1] = g / (n - 1); d[p + 2] = b / (n - 1); r = r + 1; } g = g + 1; } b = b + 1; }
+  return d;
+}
+fn main() {
+  let w = 9; let h = 6; let img = test_image(w, h, 21); let n = 0; let tol = 0.00001;
+  # levels
+  assert(max_diff(img_levels(img, 0, 255, 1, 0, 255), img) < tol);
+  assert(max_diff(img_levels(img, 20, 230, 1.4, 10, 240), ref_levels(img, 20, 230, 1.4, 10, 240)) < tol);
+  assert(max_diff(img_levels(img, 100, 101, 0.5, 0, 255), ref_levels(img, 100, 101, 0.5, 0, 255)) < tol);
+  n = n + 3;
+  # curves: identity, inverted, per channel
+  let id = array(256); let inv = array(256); let k = 0;
+  while k < 256 { id[k] = k; inv[k] = 255 - k; k = k + 1; }
+  assert(max_diff(img_curve(img, id), img) < tol); assert(max_diff(img_curve(img, inv), ref_curve(img, inv)) < tol);
+  let per = array(768); k = 0; while k < 256 { per[k] = k; per[256 + k] = 255 - k; per[512 + k] = (k * k) / 255; k = k + 1; }
+  assert(max_diff(img_curve(img, per), ref_curve(img, per)) < tol);
+  assert(abs(img_curve(img, inv)[0] - (255 - img[0])) < tol);
+  let fr = array(len(img)); k = 0; while k < len(img) { fr[k] = img[k] * 0.37 + 0.3; k = k + 1; }
+  assert(max_diff(img_curve(fr, per), ref_curve(fr, per)) < tol);       # fractional values interpolate between table entries
+  n = n + 5;
+  # ASC CDL: identity, a grade, saturation 0 gives Rec.709 luma
+  let one = array(3); one[0] = 1; one[1] = 1; one[2] = 1; let zero = array(3);
+  assert(max_diff(img_cdl(img, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1), img) < 0.001);
+  let sl = array(3); sl[0] = 1.2; sl[1] = 1; sl[2] = 0.8; let of = array(3); of[0] = 0.02; of[1] = 0 - 0.03; of[2] = 0.05; let pp = array(3); pp[0] = 1.1; pp[1] = 0.9; pp[2] = 1;
+  assert(max_diff(img_cdl(img, 1.2, 1, 0.8, 0.02, 0 - 0.03, 0.05, 1.1, 0.9, 1, 1.3), ref_cdl(img, sl, of, pp, 1.3)) < 0.0001);
+  let grey = img_cdl(img, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0);
+  assert(abs(grey[0] - grey[1]) < tol && abs(grey[1] - grey[2]) < tol);
+  assert(abs(grey[0] - (0.2126 * img[0] + 0.7152 * img[1] + 0.0722 * img[2])) < 0.001);
+  n = n + 4;
+  # hue/saturation by range
+  let red = array(3); red[0] = 255; let rr = img_hsl(red, 120, 1, 0, 0, 40, 10);
+  assert(abs(rr[1] - 255) < 0.01 && rr[0] < 0.01 && rr[2] < 0.01);        # red turned green
+  let blue = array(3); blue[2] = 255; let bb = img_hsl(blue, 120, 1, 0, 0, 40, 10);
+  assert(max_diff(bb, blue) < 0.01);                                       # outside the range: unchanged
+  assert(max_diff(img_hsl(img, 0, 1, 0, 0, 360, 0), img) < 0.01);          # nothing asked: unchanged
+  assert(max_diff(img_hsl(img, 40, 1.4, 0.05, 200, 80, 30), ref_hsl(img, 40, 1.4, 0.05, 200, 80, 30)) < 0.001);
+  assert(max_diff(img_hsl(img, 0 - 25, 0.4, 0 - 0.1, 0, 360, 0), ref_hsl(img, 0 - 25, 0.4, 0 - 0.1, 0, 360, 0)) < 0.001);
+  let gr = array(3); gr[0] = 120; gr[1] = 120; gr[2] = 120;
+  assert(max_diff(img_hsl(gr, 90, 3, 0, 0, 360, 0), gr) < 0.01);           # a grey has no hue to move
+  n = n + 6;
+  # 3D LUT: identity, a channel swap, a random one against the reference
+  let idl = identity_lut(5); assert(max_diff(img_lut(img, 5, idl), img) < 0.0001);
+  let sw = identity_lut(4); let q = 0;
+  while q < 4 * 4 * 4 { let t = sw[q * 3]; sw[q * 3] = sw[q * 3 + 2]; sw[q * 3 + 2] = t; q = q + 1; }
+  let swapped = img_lut(img, 4, sw);
+  assert(abs(swapped[0] - img[2]) < 0.0001 && abs(swapped[2] - img[0]) < 0.0001 && abs(swapped[1] - img[1]) < 0.0001);
+  let rl = array(27 * 3); q = 0; let sd = 5; while q < 27 * 3 { sd = (sd * 1103 + 12345) % 65521; rl[q] = (sd % 1000) / 1000; q = q + 1; }
+  assert(max_diff(img_lut(img, 3, rl), ref_lut(img, 3, rl)) < 0.0001);
+  n = n + 3;
+  # unsharp: nothing at amount 0 or on flat areas, overshoot at an edge, matches gauss
+  assert(max_diff(img_unsharp(img, w, h, 1.5, 0, 0), img) < tol);
+  let flat = array(w * h * 3); k = 0; while k < len(flat) { flat[k] = 100; k = k + 1; }
+  assert(max_diff(img_unsharp(flat, w, h, 1.5, 2, 0), flat) < tol);
+  let edge = array(20 * 4 * 3); k = 0; while k < 20 * 4 { let v = 60; if k % 20 >= 10 { v = 180; } edge[k * 3] = v; edge[k * 3 + 1] = v; edge[k * 3 + 2] = v; k = k + 1; }
+  let sh = img_unsharp(edge, 20, 4, 2, 1.5, 0);
+  assert(sh[9 * 3] < 60 && sh[10 * 3] > 180);                              # undershoot and overshoot either side of the edge
+  let gs = img_gauss(img, w, h, 1.5); let want = array(len(img)); k = 0;
+  while k < len(img) { want[k] = max(0, min(255, img[k] + 1.2 * (img[k] - gs[k]))); k = k + 1; }
+  assert(max_diff(img_unsharp(img, w, h, 1.5, 1.2, 0), want) < 0.0001);
+  assert(max_diff(img_unsharp(img, w, h, 1.5, 1.2, 255), img) < tol);       # threshold above any difference: untouched
+  n = n + 5;
+  print(concat("studio color: ", concat(text(n), " checks agree with the NEX reference")));
+  return 0;
+}
