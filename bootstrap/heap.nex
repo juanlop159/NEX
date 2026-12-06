@@ -35,6 +35,8 @@
 # 16 low  17 high  18 step  19 minimum limit  20 hold  21 reserve
 # 22 peak limit  23 mode changes  24 failed allocations  25 adaptive (0/1)
 # 26 start map A  27 start map B  28 from-map  29 to-map
+# 30 bytes mapped from the OS (0 for a heap placed with heap_init)
+# 31 magic, set only while an OS-backed heap is open (see heap_open)
 # A start map has one byte per word of its space: 1 marks an object header.
 # Only addresses marked there are references, so a forged address into the
 # middle of an object is rejected even if the word there looks like a header.
@@ -42,12 +44,15 @@ fn hp(m, h, k) { return ld64(m, h + k * 8); }
 fn hps(m, h, k, v) { st64(m, h + k * 8, v); return 0; }
 fn heap_fault(m) { return ld8(m, 0 - 1); }
 
+# Capacity of each semispace for a region of `bytes` with `roots` root slots.
+fn heap_space_for(bytes, roots) { return div((bytes - 256 - roots * 8) * 4, 9 * 64) * 64; }
+
 # Region [base, base + bytes) is split into the state block, roots and two
 # semispaces. Returns the heap handle (base).
 fn heap_init(m, base, bytes, roots, adaptive) {
   let state = 256;
   let rootbytes = roots * 8;
-  let space = div((bytes - state - rootbytes) * 4, 9 * 64) * 64;
+  let space = heap_space_for(bytes, roots);
   let maps = div(space, 8);
   if space < 4096 || roots < 1 { heap_fault(m); }
   let i = 0;
@@ -349,3 +354,48 @@ fn heap_optional(m, h) {
   return free - hp(m, h, 21);
 }
 fn heap_stat(m, h, k) { return hp(m, h, k); }
+
+# ------------------------------------------------------------------ OS-backed heaps
+# heap_init places a heap in memory the program already owns. heap_open asks
+# the operating system for it (sys_map: mmap) and heap_close gives it back
+# (sys_unmap). The lifetime rules are those of the arena's limit:
+#   - the memory is requested at open and exists exactly until close; once it
+#     is released every access to the heap, through the handle or through any
+#     reference, is outside the arena and traps;
+#   - regions are nested like a stack: only the most recently opened heap
+#     can be closed, so closing out of order is refused (-22), not undone;
+#   - capacity is fixed at open: it does not grow, and the semispaces are
+#     both mapped (half idle, as with heap_init);
+#   - the handle is an offset, and an offset that has been released and then
+#     reused by a newer region is NOT recognised as stale.
+# Failure is recoverable and distinct from misuse: a request the OS or the
+# program's ceiling (sys_cap) refuses returns 0, like an exhausted heap;
+# invalid arguments and closing something that is not an open OS-backed heap
+# trap.
+fn heap_magic() { return 5390361870281; }
+
+# `bytes` is the whole heap region as in heap_init (state, roots, bitmaps and
+# both semispaces); 64 more bytes are mapped so that the last 8 bytes of the
+# arena, which are never writable, are not part of the heap.
+fn heap_open(m, bytes, roots, adaptive) {
+  if roots < 1 || roots >= 1048576 || bytes < 0 { heap_fault(m); }
+  if bytes >= 1099511627776 { return 0; }
+  if heap_space_for(bytes, roots) < 4096 { heap_fault(m); }
+  let base = sys_map(m, bytes + 64);
+  if base < 0 { return 0; }
+  heap_init(m, base, bytes, roots, adaptive);
+  hps(m, base, 30, bytes + 64);
+  hps(m, base, 31, heap_magic());
+  return base;
+}
+
+# Returns 0, or -22 if h is not the most recently opened heap (it stays open).
+fn heap_close(m, h) {
+  if hp(m, h, 31) != heap_magic() || hp(m, h, 30) <= 0 { heap_fault(m); }
+  let size = hp(m, h, 30);
+  hps(m, h, 31, 0);
+  let rc = sys_unmap(m, h, size);
+  if rc < 0 { hps(m, h, 31, heap_magic()); }
+  return rc;
+}
+

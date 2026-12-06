@@ -1,0 +1,466 @@
+# PLATE 007 · HEAP: ASKED FOR, GIVEN BACK.
+# What a NEX-0 program sees when it asks the operating system for memory while it runs, drawn in
+# graphite by a NEX program.
+#   Fig. 1  the reservation: 1 GiB of arena and 512 MiB of address space above it
+#   Fig. 2  the limit, call by call: it rises only when a map succeeds, and falls in stack order
+#   Fig. 3  rounding to 64 KiB
+#   Fig. 4  refusals: the codes returned, and what did not move
+#   Fig. 5  three heaps opened with heap_open, nested like a stack, closed with heap_close
+# Every number on the sheet is measured. art/sketch/plate7_probe.nex is run here, on the hosted VM
+# (bootstrap/rt_vm.nex simulates the contract), and compared record by record with the same program
+# compiled by nexc0 and run natively, whose output is kept in art/sketch/plate7.measure and checked
+# by tests/plate7_art.py. The sheet is refused if the two executions disagree. The two records of the
+# reservation, and the two native traps at the end of the file, only exist in the native run.
+# Run it from the repository root: nex run art/sketch/plate7.nex
+use "pencil.nex";
+use "../../bootstrap/rt_vm.nex";
+use "plate7_probe.nex";
+
+# ---------------------------------------------------------------- text and numbers
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn cat4(a,b,c,d) {return concat(cat3(a,b,c),d);}
+fn cat5(a,b,c,d,e) {return concat(cat4(a,b,c,d),e);}
+fn p7_itoa(n) {
+ if n<0 {return concat("-",p7_itoa(0-n));}
+ if n<10 {return slice("0123456789",n,n+1);}
+ let q=floor(n/10);let r=n-q*10;
+ return concat(p7_itoa(q),slice("0123456789",r,r+1));
+}
+# A byte count the way a person reads it.
+fn p7_size(n) {
+ if n>=1073741824 && n%1073741824==0 {return concat(p7_itoa(n/1073741824)," GIB");}
+ if n>=1048576 && n%1048576==0 {return concat(p7_itoa(n/1048576)," MIB");}
+ if n>=1024 && n%1024==0 {return concat(p7_itoa(n/1024)," KIB");}
+ return concat(p7_itoa(n)," B");
+}
+fn p7_chr(c) {
+ return slice(" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",c-32,c-31);
+}
+# Text for the pencil font: letters upper-case, anything else kept.
+fn p7_ink(s) {
+ let out="";let i=0;
+ while i<len(s) {
+  let c=s[i];
+  if c>=97 && c<=122 {c=c-32;}
+  out=concat(out,p7_chr(c));
+  i=i+1;
+ }
+ return out;
+}
+fn p7_find(s,needle,from) {
+ let i=from;
+ while i+len(needle)<=len(s) {if slice(s,i,i+len(needle))==needle {return i;}i=i+1;}
+ return -1;
+}
+
+# ---------------------------------------------------------------- measurements
+# T = [names, values, records the VM reproduced, records in the probe]
+fn p7_get(T,key) {
+ let names=T[0];let i=0;
+ while i<len(names) {if names[i]==key {return T[1][i];}i=i+1;}
+ error(concat("plate 7: no measurement called ",key));
+}
+fn p7_delta(T,k1,k2) {
+ let d=p7_get(T,k1)-p7_get(T,k2);
+ if d<0 {d=0-d;}
+ return d;
+}
+fn p7_vm_table() {
+ let m=mem_new();
+ probe(m);
+ let n=ld64(m,15700000);let names=list();let vals=list();let i=0;
+ while i<n {
+  let at=15710000+i*48;let s="";let j=0;
+  while ld8(m,at+j)!=0 {s=concat(s,p7_chr(ld8(m,at+j)));j=j+1;}
+  push(names,s);push(vals,ld64(m,15700008+i*8));
+  i=i+1;
+ }
+ let T=list();push(T,names);push(T,vals);return T;
+}
+# The native run, as kept in art/sketch/plate7.measure: "name = value" per line.
+fn p7_native_table(src) {
+ let names=list();let vals=list();let from=0;let i=0;
+ while i<=len(src) {
+  if i==len(src) || src[i]==10 {
+   if i>from {
+    let line=slice(src,from,i);let eq=p7_find(line," = ",0);
+    if eq<0 {error("plate 7: malformed line in plate7.measure");}
+    push(names,slice(line,0,eq));push(vals,parse_number(slice(line,eq+3,len(line))));
+   }
+   from=i+1;
+  }
+  i=i+1;
+ }
+ let T=list();push(T,names);push(T,vals);return T;
+}
+# The sheet keeps the native values. The hosted VM must reproduce every record but the reservation.
+fn p7_measure() {
+ let vm=p7_vm_table();let nat=p7_native_table(read("art/sketch/plate7.measure"));
+ let n=len(vm[0]);let i=0;let agree=0;
+ if len(nat[0])<n+2 {error("plate 7: plate7.measure is shorter than the probe");}
+ while i<n {
+  if vm[0][i]!=nat[0][i] {error(cat3("plate 7: record name differs: ",vm[0][i],concat(" / ",nat[0][i])));}
+  if i>=2 {
+   if vm[1][i]!=nat[1][i] {error(concat("plate 7: the VM and the native run disagree on ",vm[0][i]));}
+   agree=agree+1;
+  }
+  i=i+1;
+ }
+ let T=nat;push(T,agree);push(T,n);return T;
+}
+
+# ---------------------------------------------------------------- drawing context
+# c = [sheet, font, counter]
+fn p7_seed(c) {c[2][0]=c[2][0]+13;return c[2][0];}
+fn p7_hw(cap) {return max(0.5,cap*0.066);}
+fn p7_pr(cap) {return 0.78+min(0.17,cap*0.008);}
+fn tx(c,t,x,y,cap) {return pc_label(c[0],c[1],p7_ink(t),x,y,cap,p7_hw(cap),p7_pr(cap),p7_seed(c));}
+fn txc(c,t,x,y,cap) {return pc_centered(c[0],c[1],p7_ink(t),x,y,cap,p7_hw(cap),p7_pr(cap),p7_seed(c));}
+fn txr(c,t,x,y,cap) {return pc_right(c[0],c[1],p7_ink(t),x,y,cap,p7_hw(cap),p7_pr(cap),p7_seed(c));}
+fn ln(c,x0,y0,x1,y1,hw,pr) {return pc_line(c[0],x0,y0,x1,y1,hw,pr,p7_seed(c));}
+fn bx(c,x0,y0,x1,y1,hw,pr) {return pc_box(c[0],x0,y0,x1,y1,hw,pr,p7_seed(c));}
+fn hatch(c,x0,y0,x1,y1,gap,hw,pr) {return pc_hatch(c[0],x0,y0,x1,y1,gap,hw,pr,p7_seed(c));}
+fn dash(c,x0,y0,x1,y1,on,off,hw,pr) {return pc_dash(c[0],x0,y0,x1,y1,on,off,hw,pr,p7_seed(c));}
+fn ell(c,cx,cy,rx,ry,hw,pr) {return pc_ellipse(c[0],cx,cy,rx,ry,hw,pr,p7_seed(c));}
+fn arrow(c,x0,y0,cx,cy,x1,y1,hw,pr) {return pc_arrow(c[0],x0,y0,cx,cy,x1,y1,hw,pr,p7_seed(c));}
+fn cross(c,x,y,r,hw,pr) {
+ ln(c,x-r,y-r,x+r,y+r,hw,pr);ln(c,x-r,y+r,x+r,y-r,hw,pr);return 0;
+}
+# A dimension line with a head and a stop at each end.
+fn dim(c,x0,x1,y,hw,pr) {
+ ln(c,x0,y,x1,y,hw,pr);
+ ln(c,x0,y,x0+8,y-3.5,hw,pr);ln(c,x0,y,x0+8,y+3.5,hw,pr);
+ ln(c,x1,y,x1-8,y-3.5,hw,pr);ln(c,x1,y,x1-8,y+3.5,hw,pr);
+ ln(c,x0,y-7,x0,y+7,hw,pr);ln(c,x1,y-7,x1,y+7,hw,pr);
+ return 0;
+}
+# A bracket over a run of columns.
+fn bracket(c,x0,x1,y,hw,pr) {
+ ln(c,x0,y+6,x0,y,hw,pr);ln(c,x0,y,x1,y,hw,pr);ln(c,x1,y,x1,y+6,hw,pr);return 0;
+}
+# A registration mark, as on a drafting sheet.
+fn reg(c,x,y) {
+ ell(c,x,y,6,6,0.6,0.8);ln(c,x-10,y,x+10,y,0.5,0.7);ln(c,x,y-10,x,y+10,0.5,0.7);return 0;
+}
+# A granule: an outlined cell with a hatched part, 0..1 of its width.
+fn cell(c,x0,y0,x1,y1,part,gap) {
+ bx(c,x0,y0,x1,y1,0.75,0.85);
+ if part>0 {hatch(c,x0+1.5,y0+2,x0+1.5+(x1-x0-3)*part,y1-2,gap,0.3,0.5);}
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 1: the reservation
+fn fig1(c,T) {
+ let arena=p7_get(T,"arena at start");let res=p7_get(T,"reservation above the arena");
+ let ceil=p7_get(T,"ceiling set");let gran=p7_get(T,"round 65536");
+ let tot=arena+res;let x0=100;let wpx=1400;let x1=x0+wpx;let ax=x0+wpx*arena/tot;
+ let y0=312;let y1=352;
+ tx(c,"FIG. 1",84,244,15);
+ tx(c,cat5("THE RESERVATION: ",p7_size(arena)," OF ARENA AND ",p7_size(res)," OF ADDRESS SPACE ABOVE IT, GIVEN TO THE PROGRAM AT LOAD"),160,244,12);
+ # the marks: start, limit, ceiling
+ txc(c,"0",x0,y0-46,10);
+ ln(c,x0,y0-38,x0,y0,0.9,0.9);
+ txc(c,concat("LIMIT AT START ",p7_itoa(arena)),ax,y0-46,10);
+ ln(c,ax,y0-40,ax,y0-14,0.9,0.9);
+ txr(c,concat("CEILING ",p7_itoa(tot)),x1,y0-46,10);
+ ln(c,x1,y0-38,x1,y0,0.9,0.9);
+ # names and sizes above the strip
+ txc(c,cat3("PROGRAM ARENA: ",p7_itoa(arena)," BYTES"),(x0+ax)/2,y0-22,10.5);
+ txc(c,cat3("RESERVED: ",p7_itoa(res)," BYTES"),(ax+x1)/2,y0-22,10.5);
+ # the arena
+ bx(c,x0,y0,ax,y1,1.1,0.95);hatch(c,x0+4,y0+4,ax-4,y1-4,6,0.4,0.6);
+ # the reservation: drawn open, nothing in it yet
+ dash(c,ax,y0,x1,y0,12,6,1.0,0.9);dash(c,ax,y1,x1,y1,12,6,1.0,0.9);dash(c,x1,y0,x1,y1,12,6,1.0,0.9);
+ hatch(c,ax+8,y0+5,x1-6,y1-5,34,0.28,0.4);
+ ln(c,ax,y0-14,ax,y1+16,1.3,0.97);
+ # a ruler along the strip, a tick every 128 MiB
+ let step=134217728;let t=0;
+ while t*step<=tot {
+  let tx0=x0+wpx*t*step/tot;let tl=5;if (t*step)%arena==0 {tl=10;}
+  ln(c,tx0,y1+3,tx0,y1+3+tl,0.6,0.8);
+  t=t+1;
+ }
+ dim(c,x0,ax,y1+26,0.8,0.9);dim(c,ax,x1,y1+26,0.8,0.9);
+ txc(c,p7_size(arena),(x0+ax)/2,y1+46,11);
+ txc(c,p7_size(res),(ax+x1)/2,y1+46,11);
+ # the detail: the first stretch above the limit, in granules
+ let zx0=ax;let zx1=ax+8*56;let zy0=y1+76;let zy1=zy0+28;
+ dash(c,ax,y1+30,zx0,zy0,5,5,0.7,0.8);dash(c,ax+1,y1+30,zx1,zy0,5,5,0.7,0.8);
+ let k=0;let cells=ceil/gran;
+ while k<cells {
+  bx(c,zx0+k*56,zy0,zx0+(k+1)*56,zy1,0.8,0.85);
+  txc(c,p7_itoa(k+1),zx0+k*56+28,zy0+18,9);
+  k=k+1;
+ }
+ ln(c,zx1+4,zy0-8,zx1+4,zy1+8,1.4,0.97);
+ txr(c,cat5("DETAIL, NOT TO SCALE: THE FIRST ",p7_itoa(ceil)," BYTES ABOVE THE LIMIT, IN GRANULES OF ",p7_size(gran),". THE CEILING IS SET AT ITS END."),zx1+4,zy1+22,9);
+ tx(c,"EVERY LOAD AND STORE IS CHECKED AGAINST THE LIMIT, KEPT IN A REGISTER:",100,y1+84,10.5);
+ tx(c,"ABOVE IT THE PROGRAM TRAPS. SYS_MAP RAISES THE LIMIT INTO THE",100,y1+100,10.5);
+ tx(c,"RESERVATION. NOTHING ELSE DOES.",100,y1+116,10.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 2: the limit, call by call
+fn fig2(c,T) {
+ let gran=p7_get(T,"round 65536");let ceil=p7_get(T,"ceiling set");
+ let levels=ceil/gran;let lh=22;let by=720;let top=by-levels*lh;
+ let cw=47;let cx0=204;let ax=198;
+ tx(c,"FIG. 2",84,498,15);
+ tx(c,"THE LIMIT, CALL BY CALL: IT RISES ONLY WHEN A MAP SUCCEEDS",160,498,12);
+ let calls=list();let args=list();let keys=list();
+ push(calls,"MAP");push(args,"1");push(keys,"map 1");
+ push(calls,"MAP");push(args,"65536");push(keys,"map 65536");
+ push(calls,"MAP");push(args,"65537");push(keys,"map 65537");
+ push(calls,"MAP");push(args,"0");push(keys,"map 0");
+ push(calls,"MAP");push(args,"-5");push(keys,"map -5");
+ push(calls,"MAP");push(args,"MAX");push(keys,"map max i64");
+ push(calls,"MAP");push(args,"262145");push(keys,"map room+1");
+ push(calls,"FREE A");push(args,"65536");push(keys,"free a");
+ push(calls,"FREE C");push(args,"65536");push(keys,"free c short");
+ push(calls,"FREE C");push(args,"65537");push(keys,"free c");
+ push(calls,"FREE B");push(args,"65536");push(keys,"free b");
+ push(calls,"FREE A");push(args,"1");push(keys,"free a again");
+ let n=len(keys);let right=cx0+n*cw+6;
+ ln(c,ax,by,ax,top-18,1.0,0.9);ln(c,ax,by,right,by,1.0,0.9);
+ let lv=0;
+ while lv<=levels {
+  let ly=by-lv*lh;
+  if lv%2==0 {txr(c,p7_itoa(lv*gran/1024),ax-8,ly+3,8.5);}
+  if lv>0 && lv<levels {ln(c,ax,ly,right,ly,0.3,0.26);}
+  ln(c,ax-4,ly,ax,ly,0.7,0.8);
+  lv=lv+1;
+ }
+ dash(c,ax,top,right,top,11,6,1.0,0.9);
+ txr(c,"KIB",ax-8,top-16,8.5);
+ tx(c,concat("CEILING ",p7_itoa(ceil)),cx0,top-8,9.5);
+ # the bars and the staircase
+ let i=0;let prevx=ax;let prevy=by;let badmaps=0;let badfrees=0;
+ while i<n {
+  let cx=cx0+i*cw+cw/2;
+  let res=p7_get(T,concat(keys[i]," result"));let lim=p7_get(T,concat(keys[i]," limit"));
+  let ly=by-lim/gran*lh;
+  if lim>0 {
+   bx(c,cx-10,ly,cx+10,by,0.7,0.85);hatch(c,cx-9,ly+1,cx+9,by-1,4.4,0.32,0.5);
+  }
+  ln(c,prevx,prevy,cx,ly,1.15,0.95);
+  if res<0 {cross(c,cx,ly,6.5,1.25,0.97);} else {ell(c,cx,ly,4.6,4.6,1.0,0.95);ell(c,cx,ly,2.2,2.2,0.9,0.95);}
+  if res<0 && i<7 {badmaps=badmaps+1;}
+  if res<0 && i>=7 {badfrees=badfrees+1;}
+  prevx=cx;prevy=ly;
+  txc(c,calls[i],cx,by+22,8.5);
+  txc(c,args[i],cx,by+36,8.5);
+  txc(c,p7_itoa(res),cx,by+53,9);
+  if res<0 {ell(c,cx,by+50.5,19,8.5,0.8,0.9);}
+  i=i+1;
+ }
+ txr(c,"CALL",ax-8,by+22,8);txr(c,"ARGUMENT",ax-8,by+36,8);txr(c,"RESULT",ax-8,by+53,8);
+ ln(c,ax-60,by+8,right,by+8,0.4,0.55);
+ txc(c,"MAX = 9223372036854775807. A, B, C ARE THE FIRST THREE REGIONS.",(ax+right)/2,by+72,8.5);
+ # notes on the chart
+ let r1=p7_get(T,"round 1");
+ let lflat=p7_get(T,"map 0 limit");let l3=p7_get(T,"map 65537 limit");let lc=p7_get(T,"free c limit");
+ let yflat=by-lflat/gran*lh-24;let y3=by-l3/gran*lh-24;let ydown=by-lc/gran*lh-44;
+ txc(c,"1 BYTE ASKED,",cx0+36,by-3.2*lh,9);
+ txc(c,concat(p7_size(r1)," GIVEN"),cx0+36,by-3.2*lh+12,9);
+ arrow(c,cx0+cw/2,by-3.2*lh+19,cx0+cw/2+4,by-2*lh,cx0+cw/2,by-lh-10,0.7,0.8);
+ bracket(c,cx0+3*cw+8,cx0+7*cw-8,yflat,0.8,0.9);
+ txc(c,concat(p7_itoa(badmaps)," MAPS REFUSED:"),cx0+5*cw-6,yflat-21,9);
+ txc(c,concat("LIMIT STAYS AT ",p7_itoa(lflat)),cx0+5*cw-6,yflat-8,9);
+ bracket(c,cx0+7*cw+8,cx0+9*cw-8,y3,0.8,0.9);
+ txc(c,concat(p7_itoa(badfrees)," FREES REFUSED:"),cx0+8*cw+8,y3-21,9);
+ txc(c,"ONLY THE TOP GOES",cx0+8*cw+8,y3-8,9);
+ bracket(c,cx0+9*cw+8,cx0+12*cw-8,ydown,0.8,0.9);
+ txc(c,"C, B, A: LAST IN,",cx0+10.5*cw+6,ydown-21,9);
+ txc(c,"FIRST OUT",cx0+10.5*cw+6,ydown-8,9);
+ return 0;
+}
+
+# Reuse and exhaustion, under the chart.
+fn fig2b(c,T) {
+ let gran=p7_get(T,"round 65536");let y=822;
+ tx(c,"A PAGE OWES NOTHING TO ITS PREVIOUS OWNER.",100,y,10.5);
+ tx(c,cat3("WROTE ",p7_itoa(p7_get(T,"written word"))," AT +8, GAVE THE PAGE BACK, MAPPED IT AGAIN"),100,y+15,9.5);
+ tx(c,cat5("AT OFFSET ",p7_itoa(p7_get(T,"remapped at the same offset")),": THE WORD READS ",p7_itoa(p7_get(T,"word after remap")),"."),100,y+29,9.5);
+ let cells=p7_get(T,"granules until refusal");let k=0;let gx=100;let gy=y+46;
+ while k<cells {cell(c,gx+k*34,gy,gx+(k+1)*34,gy+18,1,4.4);k=k+1;}
+ cross(c,gx+cells*34+18,gy+9,7,1.3,0.97);
+ tx(c,cat5(p7_itoa(cells)," GRANULES, THEN ",p7_itoa(p7_get(T,"map at the ceiling")),": THE LIMIT STANDS AT ",p7_itoa(p7_get(T,"limit at the ceiling"))),gx+cells*34+36,gy+13,9.5);
+ tx(c,concat("ALL OF IT RELEASED, LAST FIRST: LIMIT ",p7_itoa(p7_get(T,"limit after release"))),gx,gy+36,9.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 3: rounding
+fn fig3(c,T) {
+ let gran=p7_get(T,"round 65536");
+ let X=830;
+ tx(c,"FIG. 3",X,498,15);
+ tx(c,concat("ROUNDING TO ",p7_size(gran)),X+76,498,12);
+ let sizes=list();push(sizes,1);push(sizes,65535);push(sizes,65536);push(sizes,65537);push(sizes,131073);push(sizes,200000);
+ let cw=34;let gx=X+112;let y=534;
+ txr(c,"ASKED",gx-14,y-14,8.5);tx(c,"GIVEN",gx+4*cw+12,y-14,8.5);
+ ln(c,X,y-8,X+300,y-8,0.5,0.6);
+ let i=0;
+ while i<len(sizes) {
+  let ry=y+i*26;let asked=sizes[i];let given=p7_get(T,concat("round ",p7_itoa(asked)));
+  let cells=given/gran;let k=0;
+  txr(c,p7_itoa(asked),gx-14,ry+14,9.5);
+  while k<cells {
+   let fill=asked-k*gran;if fill>gran {fill=gran;}
+   cell(c,gx+k*cw,ry,gx+(k+1)*cw,ry+19,fill/gran,3.8);
+   k=k+1;
+  }
+  tx(c,p7_itoa(given),gx+4*cw+12,ry+14,9.5);
+  i=i+1;
+ }
+ tx(c,"HATCHED: THE BYTES ASKED FOR. THE REST OF THE",X,y+6*26+8,9);
+ tx(c,"LAST GRANULE IS MAPPED TOO.",X,y+6*26+21,9);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 4: refusals
+fn refusal_row(c,T,x,y,label,key,codekey) {
+ let r=p7_get(T,concat(key,codekey));
+ ell(c,x+22,y-3,22,8,0.9,0.95);txc(c,p7_itoa(r),x+22,y,10);
+ tx(c,label,x+54,y,9.5);
+ return 0;
+}
+fn fig4(c,T) {
+ let X=830;let y=740;
+ tx(c,"FIG. 4",X,y,15);
+ tx(c,"REFUSED, AND NOTHING MOVED",X+76,y,12);
+ refusal_row(c,T,X,y+28,"MAP 0","map 0"," result");
+ refusal_row(c,T,X,y+44,"MAP -5","map -5"," result");
+ refusal_row(c,T,X,y+60,"MAP MAX I64","map max i64"," result");
+ refusal_row(c,T,X,y+76,"MAP ONE BYTE OVER THE ROOM","map room+1"," result");
+ refusal_row(c,T,X,y+92,"HEAP_OPEN OVER THE CEILING","heap 600000"," granted");
+ refusal_row(c,T,X,y+108,"HEAP_OPEN 1 TIB","heap 1 TiB"," granted");
+ refusal_row(c,T,X,y+124,"HEAP_OPEN 2^62 BYTES","heap 2^62"," granted");
+ let moved=p7_delta(T,"map 0 limit","map 65537 limit")+p7_delta(T,"map -5 limit","map 0 limit")+p7_delta(T,"map max i64 limit","map -5 limit");
+ moved=moved+p7_delta(T,"map room+1 limit","map max i64 limit")+p7_delta(T,"heap 600000 limit","close 1 limit");
+ moved=moved+p7_delta(T,"heap 1 TiB limit","heap 600000 limit")+p7_delta(T,"heap 2^62 limit","heap 1 TiB limit");
+ tx(c,"-22 BAD REQUEST. -12 NO ROOM. 0 NO HEAP.",X,y+148,9);
+ tx(c,cat3("ACROSS THE SEVEN, THE LIMIT MOVED ",p7_itoa(moved)," BYTES."),X,y+161,9);
+ tx(c,concat("NATIVE: A READ ONE BYTE PAST THE LIMIT, SIGNAL ",p7_itoa(p7_get(T,"native trap past the limit"))),X,y+176,8.5);
+ tx(c,concat("NATIVE: A READ AFTER A RELEASE, SIGNAL ",p7_itoa(p7_get(T,"native trap after release"))),X,y+189,8.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 5: nested heaps
+fn fig5(c,T) {
+ let gran=p7_get(T,"round 65536");let ceil=p7_get(T,"ceiling set");
+ let X=1190;let gp=20;let yb=716;let bxl=X+62;let bw=104;
+ tx(c,"FIG. 5",X,498,15);
+ tx(c,"THREE HEAPS, NESTED LIKE A STACK",X+76,498,12);
+ let ytop=yb-ceil/gran*gp;
+ dash(c,bxl-12,ytop,bxl+bw+12,ytop,10,5,0.9,0.9);
+ txr(c,p7_itoa(ceil),bxl-16,ytop+4,8.5);
+ ln(c,bxl-12,yb,bxl+bw+12,yb,1.0,0.9);txr(c,"0",bxl-16,yb+4,8.5);
+ let l3=p7_get(T,"heap 3 limit");
+ let h=1;let prev=0;
+ while h<=3 {
+  let key=concat("heap ",p7_itoa(h));
+  let lim=p7_get(T,concat(key," limit"));
+  let y1=yb-prev/gran*gp;let y0=yb-lim/gran*gp;
+  bx(c,bxl,y0,bxl+bw,y1,1.0,0.95);
+  ln(c,bxl+bw/2,y0,bxl+bw/2,y1,0.6,0.7);
+  let space=p7_get(T,concat(key," space bytes"));let live=p7_get(T,concat(key," live bytes"));
+  let fh=(y1-y0-4)*live/space;
+  hatch(c,bxl+3,y1-2-fh,bxl+bw/2-3,y1-2,4.4,0.32,0.55);
+  txr(c,p7_itoa(lim),bxl-16,y0+4,8.5);
+  let ty=(y0+y1)/2-3;
+  tx(c,cat3("HEAP ",p7_itoa(h),cat3(": ",p7_itoa(p7_get(T,concat(key," nodes found")))," NODES")),bxl+bw+12,ty-4,9);
+  tx(c,concat(p7_itoa(p7_get(T,concat(key," collections")))," COLLECTIONS"),bxl+bw+12,ty+7,8.5);
+  prev=lim;h=h+1;
+ }
+ # the fourth, refused
+ let gy1=yb-l3/gran*gp;let gy0=gy1-4*gp;
+ dash(c,bxl,gy0,bxl+bw,gy0,6,5,0.8,0.8);dash(c,bxl,gy0,bxl,gy1,6,5,0.8,0.8);dash(c,bxl+bw,gy0,bxl+bw,gy1,6,5,0.8,0.8);
+ cross(c,bxl+bw/2,(gy0+gy1)/2,9,1.3,0.97);
+ tx(c,"HEAP_OPEN 200000",bxl+bw+12,(gy0+gy1)/2-4,9);
+ tx(c,concat("RETURNS ",p7_itoa(p7_get(T,"heap 4 granted"))),bxl+bw+12,(gy0+gy1)/2+8,9);
+ tx(c,"EACH BOX: TWO SEMISPACES, ONE IN USE AT A TIME.",X,yb+22,8.5);
+ tx(c,"HATCHED: LIVE BYTES AFTER THE LAST COLLECTION.",X,yb+34,8.5);
+ return 0;
+}
+fn fig5b(c,T) {
+ let X=1190;let y=776;
+ tx(c,"CLOSING THEM, NEWEST FIRST",X,y,9.5);
+ ln(c,X,y+5,X+330,y+5,0.5,0.6);
+ let keys=list();let labels=list();
+ push(keys,"close 1 first");push(labels,"CLOSE HEAP 1 FIRST");
+ push(keys,"close 2 first");push(labels,"CLOSE HEAP 2 FIRST");
+ push(keys,"close 3");push(labels,"CLOSE HEAP 3");
+ push(keys,"close 2");push(labels,"CLOSE HEAP 2");
+ push(keys,"close 1");push(labels,"CLOSE HEAP 1");
+ let i=0;
+ while i<len(keys) {
+  let r=p7_get(T,concat(keys[i]," result"));let lim=p7_get(T,concat(keys[i]," limit"));let ry=y+22+i*15;
+  tx(c,labels[i],X,ry,9);
+  if r<0 {ell(c,X+176,ry-3,17,7.5,0.8,0.9);}
+  txc(c,p7_itoa(r),X+176,ry,9);
+  tx(c,concat("LIMIT ",p7_itoa(lim)),X+206,ry,9);
+  i=i+1;
+ }
+ return 0;
+}
+# Back off: when the ceiling says no, ask for half.
+fn fig5c(c,T) {
+ let X=1190;let y=922;
+ let size=4194304;let tries=p7_get(T,"backoff tries");let got=p7_get(T,"backoff size");
+ let list1="";let sz=size;let i=1;
+ while i<tries {
+  if i>1 {list1=concat(list1,", ");}
+  list1=concat(list1,p7_size(sz));sz=sz/2;i=i+1;
+ }
+ tx(c,cat3("REFUSED: ",list1,"."),X,y-40,8.5);
+ tx(c,cat4("ASK FOR HALF, ",p7_size(got)," GRANTED, ON TRY ",p7_itoa(tries)),X,y-27,8.5);
+ let bxx=X;sz=size;i=1;
+ while i<=tries {
+  let wpx=max(8,sz/size*150);
+  bx(c,bxx,y-14,bxx+wpx,y,0.7,0.85);
+  if i<tries {cross(c,bxx+wpx/2,y-7,4,0.9,0.9);} else {hatch(c,bxx+1.5,y-12.5,bxx+wpx-1.5,y-1.5,3.4,0.3,0.5);}
+  bxx=bxx+wpx+12;sz=sz/2;i=i+1;
+ }
+ return 0;
+}
+
+fn main() {
+ let w=1600;let h=1000;let t0=seconds();
+ # --- Measure ---
+ let T=p7_measure();
+ let agree=T[2];let nvm=T[3];
+ let names=T[0];let vals=T[1];let i=0;
+ while i<len(names) {print(cat3(names[i]," = ",p7_itoa(vals[i])));i=i+1;}
+ print(cat4("agree ",p7_itoa(agree)," of ",p7_itoa(nvm-2)));
+ print(cat3("records ",p7_itoa(nvm),""));
+
+ # --- Draw ---
+ let s=pc_new(w,h);let font=font_new();let c=list();push(c,s);push(c,font);push(c,array(1));
+ pc_box(s,34,30,1566,968,1.1,0.95,10);pc_box(s,42,38,1558,960,0.6,0.7,20);
+ pc_label(s,font,"ASKED FOR, GIVEN BACK.",84,128,52,1.7,0.97,100);
+ pc_label(s,font,"A NEX-0 PROGRAM ASKS THE OPERATING SYSTEM FOR MEMORY WHILE IT RUNS, SURVIVES A REFUSAL AND RETURNS IT LAST IN, FIRST OUT.",88,176,15,0.9,0.9,110);
+ # title block
+ bx(c,1262,64,1514,148,0.9,0.92);
+ let e=pc_label(s,font,"PLATE 007",1278,96,19,1.2,0.95,120);
+ ln(c,e+11,90,e+11.5,90,1.5,0.95);
+ pc_label(s,font,"HEAP",e+22,96,19,1.2,0.95,121);
+ txc(c,cat3(p7_itoa(len(names))," RECORDS FROM A NATIVE RUN"," "),1388,116,8.5);
+ txc(c,cat3(p7_itoa(agree)," REPRODUCED ON THE HOSTED VM"," "),1388,130,8.5);
+ txc(c,cat3("THE OTHER ",p7_itoa(len(names)-agree)," EXIST ONLY NATIVELY"),1388,143,8.5);
+
+ fig1(c,T);
+ fig2(c,T);
+ fig2b(c,T);
+ fig3(c,T);
+ fig4(c,T);
+ fig5(c,T);
+ fig5b(c,T);
+ fig5c(c,T);
+
+ reg(c,62,58);reg(c,1538,58);reg(c,62,942);reg(c,1538,942);
+ pc_label(s,font,"DRAWN BY A NEX PROGRAM FROM A RUN OF A NEX-0 PROGRAM. NO IMAGE OR FONT FILES.",84,946,10.5,0.7,0.82,1900);
+ pc_label(s,font,"PLATE 007: BOOTSTRAP/HEAP.NEX, DOCS/HEAP.MD, ART/SKETCH/PLATE7_PROBE.NEX",960,946,10.5,0.7,0.82,1901);
+ print(concat("drawn ",text(seconds()-t0)));
+ png("plate7.png",w,h,pc_develop(s,w,h));
+ print(concat("done ",text(seconds()-t0)));
+}

@@ -45,6 +45,10 @@ Measured locally on Apple M4 (macOS) and on Linux ARM64 (Docker), then in CI:
   must not; 24
   diagnostics with file, line, status and no partial output; module
   diamonds, cycles and `..` paths.
+- OS-backed memory (`docs/HEAP.md`): the same program on the VM and natively
+  prints 76 identical checked lines; 38 accesses to unmapped or released memory
+  trap and 22 boundary cases do not; `tests/heap_check.py` compares 120 random
+  programs with a Python model.
 
 Exact hashes depend on the source revision; CI recomputes them every run.
 
@@ -73,7 +77,7 @@ hosted VM and natively.
 
 | Intrinsic | Meaning |
 |---|---|
-| `mem_new()` | handle for the program arena (1 GiB natively, zero-filled and committed lazily by the OS; stage 0 provides the 16 000 000 bytes nexc0 uses) |
+| `mem_new()` | handle for the program arena (1 GiB natively, zero-filled and committed lazily by the OS; stage 0 provides the 16 000 000 bytes nexc0 uses). A further 512 MiB of address space sits above it, unreachable until `sys_map` |
 | `ld8(m,a)` `st8(m,a,v)` | byte access; `v` must be 0–255 |
 | `ld64(m,a)` `st64(m,a,v)` | little-endian 64-bit access |
 | `div band bor bxor shl shr` | truncating division and bitwise operations; shifts 0–63 |
@@ -86,9 +90,13 @@ hosted VM and natively.
 | `f_fma(a,b,c)` | a·b + c with a single rounding (native only) |
 | `wadd wsub wmul umulh ult clz` | two's-complement wrapping arithmetic, high half of an unsigned product, unsigned less-than, leading zeros (native only; never trap) |
 | `sys_ticks(m)` `sys_tick_hz(m)` `sys_cwd(m,dst,max)` | monotonic timer counter and frequency; working directory |
+| `sys_map(m,bytes)` | OS memory: raises the arena limit by `bytes` rounded up to 64 KiB with a fresh zero-filled region (`mmap`) and returns its offset, or `-22` (size ≤ 0) / `-12` (over the ceiling or refused by the kernel). The limit moves only on success |
+| `sys_unmap(m,off,bytes)` | gives the top of the mapped memory back to the OS; the range must end exactly at the limit and lie above the program arena, else `-22`. Released memory is outside the arena again |
+| `sys_limit(m)` `sys_cap(m,top)` | the current arena size; lowers the ceiling for `sys_map` to `top` (never raises it: `-1`; never below the limit: `-16`; `-1` as `top` reads it) |
 
-Every arena access is checked against the arena bounds before it happens.
-The last eight bytes can be read but never written, so a path handed to the
+Every arena access is checked against the current arena limit before it happens
+(the program arena, plus whatever `sys_map` has added). The last eight bytes
+below the limit can be read but never written, so a path handed to the
 kernel always ends in NUL inside the arena. Failed checks execute
 `brk #code` (1 overflow, 2 division by zero, 3 arena bounds, 4 byte value,
 5 string bounds, 6 shift, 7 argument index, 8 float conversion), which the OS delivers as
@@ -101,7 +109,7 @@ observe identical values.
 A single recursive-descent pass emits A64 words: expression results in `x0`,
 operands on the stack, locals in the frame at `x29 - 8(k+1)`, arguments in
 `x0`–`x7`, calls resolved by a fixup table after parsing. The arena base,
-size and limits live in callee-saved registers `x23`–`x28`, set by a short
+size and limits live in callee-saved registers `x22`–`x28`, set by a short
 entry stub (`LC_MAIN` on macOS, `_start` on Linux). macOS system calls use
 `svc #0x80` with the carry flag converted to `-errno`; Linux uses `svc #0`.
 
@@ -133,6 +141,10 @@ A library in NEX-0 that runs unchanged on the VM and natively:
     passes through recovering. `heap_optional` withholds optional work
     while protecting or recovering.
 
+- **OS-backed heaps.** `heap_open` maps a region from the OS and places a heap
+  in it; `heap_close` returns it. A refusal returns 0, misuse traps, regions
+  nest like a stack. See [docs/HEAP.md](../docs/HEAP.md).
+
 Evidence (`tests/bootstrap_native.py`): workloads identical on VM and native
 across 19 moving collections; 3 000 random graph mutations with cycles and
 sharing match a Python model across 919 collections; 14 stale, forged or
@@ -160,12 +172,16 @@ from each other, byte for byte, with no Go process.
   structs, closures or garbage collection. The
   full NEX compiler (`core/compiler.nex`) still runs on the Go-hosted VM;
   compiling it natively is the next gate.
-- The arena is a fixed static segment (1 GiB of zero-fill virtual memory),
-  not OS-managed growth. Raw arena
+- The program arena is a fixed static segment (1 GiB of zero-fill virtual
+  memory). Above it, 512 MiB of reserved address space can be mapped from the
+  OS with `sys_map` and released with `sys_unmap`, last-in first-out; see
+  [docs/HEAP.md](../docs/HEAP.md). A heap opened there has a fixed capacity: it
+  does not grow, individual objects are not freed except by collection, and
+  a stale handle is only caught while its memory is unmapped. Raw arena
   exhaustion is a bounds trap; the heap library turns its own exhaustion
-  into a recoverable null. The heap uses semispaces (half the region idle)
-  and needs explicit root handles; there is no generational or concurrent
-  collection.
+  and an OS refusal into a recoverable null. The heap uses semispaces (half
+  the region idle) and needs explicit root handles; there is no generational
+  or concurrent collection.
 - Stage 0 is exact only for values below 2^53 (VM numbers are binary64);
   `nexc0` itself stays in that range, and `rt_vm.nex` stops with an error
   rather than diverge for bit operations outside it.

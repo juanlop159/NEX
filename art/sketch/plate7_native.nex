@@ -1,0 +1,23 @@
+# PLATE 007, native side: compiled by nexc0 and run for real. Prints one `name = value` line per
+# record of plate7_probe.nex; tests/plate7_art.py compares them with the sheet's measurements.
+use "../../bootstrap/rt_native.nex";
+use "../../bootstrap/tests/conformance.nex";
+use "plate7_probe.nex";
+
+fn main() {
+  let m = mem_new();
+  probe(m);
+  let n = ld64(m, 15700000);
+  let i = 0;
+  while i < n {
+    let k = 15900000;
+    let at = 15710000 + i * 48;
+    let j = 0;
+    while ld8(m, at + j) != 0 { st8(m, k + j, ld8(m, at + j)); j = j + 1; }
+    k = put_text(m, k + j, " = ");
+    k = put_int(m, k, ld64(m, 15700008 + i * 8));
+    emit_line(m, k);
+    i = i + 1;
+  }
+  return 0;
+}
