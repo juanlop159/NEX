@@ -78,6 +78,8 @@ jobs:
         run: python3 tests/studio_analysis_check.py
       - name: Studio 3D LUT against ffmpeg lut3d and the .cube reader's refusals
         run: python3 tests/studio_color_check.py
+      - name: Sheet music is checked like a program (bars, ties, keys, meters)
+        run: python3 tests/score_check.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
       - name: PLATE 004 is drawn from the real toolchain, identically by nexvm and the Go host
