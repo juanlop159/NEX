@@ -1,0 +1,110 @@
+# STUDIO
+
+NEX can compose images, text, transitions, effects and sound from code, and join them into a video with `nex movie`. This is **compositing and synthesis**, the kind of look that motion-graphics tools and AI-video tools produce when they are driven by an edit: flowing backgrounds, glow, grain, glitch, kinetic type, cuts and transitions, mixed audio.
+
+It is **not** a generative model. NEX does not turn a prompt into photoreal footage, it does not read video files, and it does not read fonts (text is drawn with the monoline stroke font of the plates). What it gives you is a deterministic, testable pipeline: the same program and the same inputs give the same bytes.
+
+![PLATE 008](../assets/plate-008.png)
+
+*PLATE 008 is drawn by [`art/sketch/plate8.nex`](../art/sketch/plate8.nex) using the same toolkit it describes.*
+
+## Layers
+
+| Layer | Where | What |
+|---|---|---|
+| Kernels | `cmd/nex/studio*.go` | Whole-image and whole-clip operations that would take minutes per frame in the interpreter. Host primitives: they exist on the Go host, **not** in `nexvm`. |
+| Library | `lib/studio.nex`, `lib/studio_text.nex` | Easing, keyframes, backgrounds, effects, transitions, text. Written in NEX, composed from the kernels. |
+| Timeline | `lib/timeline.nex`, `tools/studio_render.nex` | An edit described as JSON, validated, rendered frame by frame. |
+| Film | `nex movie` | Joins `frame_%03d.png` and `resonance.wav` into an AVI. |
+
+Images are packed RGB arrays: `w*h*3` numbers, 0 to 255. Colours are packed `0xRRGGBB` numbers. Audio is stereo-interleaved floats in -1..1, the layout `wav` writes. Every function returns a new value and never changes its arguments.
+
+## Kernels
+
+All limits are checked: sizes up to 4000 per side, finite numbers, matching lengths. A bad call stops the program with a message.
+
+**Images**
+
+| Call | Meaning |
+|---|---|
+| `image_read(path)` | PNG or JPEG to `[w, h, pixels]`. Transparency is composited on black. |
+| `image_read_rgba(path)` / `png_rgba(path, w, h, px)` | RGBA, **not** premultiplied: `w*h*4` numbers. |
+| `img_alpha_split(rgba, w, h)` / `img_alpha_join(rgb, mask)` | Split into `[rgb, mask]` (the mask is a 3-channel image usable with `img_mix`) and back. |
+| `img_scale(img, w, h, nw, nh)` | Bilinear resize. |
+| `img_blur(img, w, h, r)` | Three box passes (a Gaussian approximation). |
+| `img_gauss(img, w, h, sigma)` | Separable Gaussian, radius `ceil(3 sigma)`. |
+| `img_blend(dst, src, mode, opacity)` | 0 normal, 1 add, 2 multiply, 3 screen, 4 overlay, 5 soft light, 6 difference. |
+| `img_mix(dst, src, mask)` | Per-pixel, per-channel mask (0 to 255). |
+| `img_grade(img, exposure, contrast, saturation, gamma)` | Exposure in stops. |
+| `img_threshold(img, t, knee)` | Keeps the bright parts (for glow). |
+| `img_noise(w, h, seed, cell, octaves)` | Value noise, deterministic, up to 8 octaves. |
+| `img_gradient(w, h, mode, x0, y0, x1, y1, c0, c1)` | 0 linear, 1 radial. |
+| `img_displace(img, w, h, map, k)` | Offsets taken from the red and green channels of `map`. |
+| `img_affine(img, w, h, nw, nh, a, b, c, d, e, f)` | Destination to source mapping; outside the source is black. |
+| `img_chroma(img, w, h, sx, sy)` | Chromatic aberration. |
+| `img_morph(img, w, h, r, mode)` | Square erosion (0) or dilation (1). |
+| `img_median(list_of_images)` | Per-pixel median of up to 512 images (a clean plate from many frames). |
+| `img_motion(img, w, h, dx, dy, samples)` | Directional motion blur. |
+| `img_motion_field(img, w, h, fx, fy, k, samples)` | Motion blur whose vector comes from two images. |
+
+**Audio**
+
+| Call | Meaning |
+|---|---|
+| `wav_read(path)` | `[rate, samples]`; 16 or 24 bit PCM and 32 bit float; mono is duplicated. |
+| `audio_biquad(s, rate, kind, f, q, gain_db)` | 0 low-pass, 1 high-pass, 2 peaking, 3 low shelf, 4 high shelf (RBJ cookbook). |
+| `audio_compress(s, rate, threshold_db, ratio, attack_ms, release_ms, makeup_db, sidechain)` | Feed-forward, stereo-linked. Pass `array(0)` to detect on the signal itself. |
+| `audio_limit(s, rate, ceiling_db, lookahead_ms)` | See the note below. |
+| `audio_lufs(s, rate)` | Integrated loudness, ITU-R BS.1770-4 with both gates. |
+
+The limiter estimates inter-sample peaks with 64-tap windowed-sinc interpolation at 8x, applies a lookahead gain, then measures its own output the same way and limits again (at most three extra passes). On the test material the 16x FFT-oversampled peak stays within 0.5 percent of the ceiling (about 0.04 dB). It is **not** a certified true-peak limiter.
+
+## Library
+
+`lib/studio.nex`: `st_ease`, `st_track` (keyframes), `st_solid`, `st_field` + `st_crop` + `st_aurora` (a flowing three-colour background), `st_bloom`, `st_vignette`, `st_grain`, `st_grade`, `st_zoom`, `st_rotate`, `st_shake`, `st_glitch`, `st_ripple`, `st_film`, `st_orb`, `st_place`, and the transitions `st_tr_fade`, `st_tr_wipe`, `st_tr_push`, `st_tr_zoom`, `st_tr_flash`, `st_tr_glitch`, `st_tr_ripple`.
+
+`lib/studio_text.nex`: `st_text`, `st_text_center`, `st_text_reveal` (letter by letter), `st_text_mask`, `st_text_width`. Upper case only. Outline, shadow and glow are options.
+
+## A timeline
+
+```json
+{"w": 270, "h": 480, "fps": 12,
+ "look": {"film": 1, "fade_in": 0.3, "fade_out": 0.4},
+ "scenes": [
+  {"start": 0, "dur": 2.5, "transition": {"kind": "wipe", "dur": 0.5},
+   "clips": [
+    {"kind": "aurora", "c0": "#0a0e22", "c1": "#126096", "c2": "#ff5c8c", "seed": 31},
+    {"kind": "text", "text": "NEX", "cap": 80, "y": 0.62, "reveal": 1, "delay": 0.3}]},
+  {"start": 2, "dur": 2.5, "clips": [ ... ]}]}
+```
+
+```sh
+cd my-edit                    # holds edit.json
+nex run /path/to/nex/tools/studio_render.nex -1   # prints the frame count
+nex run /path/to/nex/tools/studio_render.nex 0    # all frames: frame_000.png ...
+nex movie . 12 54 out.avi     # with resonance.wav next to them
+```
+
+Clip kinds: `solid`, `aurora`, `orb`, `image` (cover fit with an animated `zoom`), `text`. A scene that has a `transition` overlaps the next scene by exactly that duration. Everything is validated before a frame is drawn; the refusals are listed in `tests/timeline_check.py`.
+
+`nex movie` needs `resonance.wav` in the directory, with a sample rate that divides evenly by the frame rate (48000 with 24 fps; 44100 does not work with 24 fps).
+
+## How it is tested
+
+- Every kernel has a reference implementation written in NEX (`tests/studio.nex`, `studio2.nex`, `studio3.nex`, `studio_audio.nex`): slower, independent code, compared on small images and short signals to 1e-6 (1e-9 for the filters).
+- Breaking any kernel by hand (a changed coefficient, an inverted sign, a shifted window) makes the suites fail; the mutations tried are the ones a reviewer would try first, and the ones that survived at first led to stronger tests.
+- Audio has a second, independent oracle in Python (`tests/studio_audio_check.py`): the loudness agrees with ffmpeg's `ebur128` within 0.1 LU (0.02 in the run recorded here), the filters match the analytic frequency response within 0.05 dB over 29 tone and filter pairs, and the limiter's FFT-oversampled peak is checked against its ceiling.
+- The library (`tests/studio_lib.nex`, `studio_text.nex`, `timeline.nex`) is tested by properties: transitions reach both ends, push moves the right way, fades are linear, identities are identities.
+- Tests found real defects while this was written: a transition that moved the wrong way, a limiter that skipped the first milliseconds, a text width that disagreed with how text is drawn.
+
+## Measured, not claimed
+
+On one Apple M4 Mac, at 1080 x 1920, one call of a kernel took between 0.004 s (scale) and about 0.4 s (Gaussian with sigma 6, erosion with radius 4, median of 20 frames). A whole frame of the demo (`art/studio/reel.nex`: background, glow, text, film look) took about 2.4 s at 540 x 960. These are single measurements on one machine, written down so they can be repeated, not a comparison with any other tool.
+
+## What this is not
+
+- Not a generative model, and not photoreal: backgrounds are procedural noise and gradients.
+- No video input. Use a numbered image sequence and `image_read`.
+- No font files; text is the plates' stroke font in upper case.
+- Kernels are Go-host primitives. The native `nexvm` does not have them; their reference implementations are plain NEX and run on both.
+- The limiter is not a certified true-peak limiter.
