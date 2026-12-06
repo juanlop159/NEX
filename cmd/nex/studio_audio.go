@@ -147,8 +147,10 @@ func studioAudio(s string, a []Val) Val {
 		return Val{A: out, K: 1}
 	case "audio_limit":
 		// (samples, rate, ceiling_db, lookahead_ms): inter-sample peaks are
-		// estimated with Catmull-Rom at 4x; a lookahead minimum filter plus a
-		// moving average keeps the gain below the limit at every sample.
+		// estimated at 8x with a windowed-sinc (Lanczos, 64 taps); a lookahead
+		// minimum filter plus a moving average keeps the gain below the limit at
+		// every sample. The output is measured the same way and, if it still
+		// exceeds the ceiling, limited again (at most three extra passes).
 		rate := a[1].int()
 		x := studioStereo(a[0], rate)
 		cdb, la := a[2].num(), a[3].num()
@@ -156,43 +158,14 @@ func studioAudio(s string, a []Val) Val {
 			fail("invalid limiter")
 		}
 		ceil := dbToLin(cdb)
-		n := len(x) / 2
 		L := int(math.Ceil(la * float64(rate) / 1000))
-		tgt := make([]float64, n)
-		for i := 0; i < n; i++ {
-			pk := 0.0
-			for c := 0; c < 2; c++ {
-				pk = math.Max(pk, math.Abs(x[i*2+c]))
-				for _, f := range [3]float64{0.25, 0.5, 0.75} {
-					pk = math.Max(pk, math.Abs(catmull(x, n, i, c, f)))
-				}
+		out := limitPass(x, ceil, L)
+		for pass := 0; pass < 3; pass++ {
+			pk := overPeak(out)
+			if pk <= ceil*1.0005 {
+				break
 			}
-			tgt[i] = 1
-			if pk > ceil {
-				tgt[i] = ceil / pk
-			}
-		}
-		m := make([]float64, n)
-		for i := 0; i < n; i++ {
-			v := 1.0
-			for k := max(0, i-L); k <= min(n-1, i+L); k++ {
-				v = math.Min(v, tgt[k])
-			}
-			m[i] = v
-		}
-		out := make([]float64, len(x))
-		for i := 0; i < n; i++ {
-			var sum float64
-			cnt := 0
-			for k := max(0, i-L); k <= i; k++ {
-				sum += m[k]
-				cnt++
-			}
-			// before the start the envelope holds its first value, so the first
-			// samples are limited exactly like the rest
-			sum += float64(L+1-cnt) * m[0]
-			g := sum / float64(L+1)
-			out[i*2], out[i*2+1] = x[i*2]*g, x[i*2+1]*g
+			out = limitPass(out, ceil*ceil/pk, L)
 		}
 		return Val{A: out, K: 1}
 	case "audio_lufs":
@@ -204,18 +177,28 @@ func studioAudio(s string, a []Val) Val {
 	return Val{}
 }
 
-func catmull(x []float64, n, i, c int, t float64) float64 {
-	at := func(k int) float64 {
-		if k < 0 {
-			k = 0
+// lanczosAt interpolates the signal at i + t (0 < t < 1) with a Lanczos-32 window.
+func lanczosAt(x []float64, n, i, c int, t float64) float64 {
+	const a = 32
+	sinc := func(v float64) float64 {
+		if v == 0 {
+			return 1
 		}
-		if k > n-1 {
-			k = n - 1
-		}
-		return x[k*2+c]
+		return math.Sin(math.Pi*v) / (math.Pi * v)
 	}
-	p0, p1, p2, p3 := at(i-1), at(i), at(i+1), at(i+2)
-	return 0.5 * (2*p1 + (-p0+p2)*t + (2*p0-5*p1+4*p2-p3)*t*t + (-p0+3*p1-3*p2+p3)*t*t*t)
+	var acc float64
+	for k := -a + 1; k <= a; k++ {
+		j := i + k
+		if j < 0 {
+			j = 0
+		}
+		if j > n-1 {
+			j = n - 1
+		}
+		d := t - float64(k)
+		acc += x[j*2+c] * sinc(d) * sinc(d/a)
+	}
+	return acc
 }
 
 // RBJ audio-EQ-cookbook coefficients, normalised so a0 = 1.
@@ -326,4 +309,65 @@ func integratedLUFS(x []float64, fs float64) float64 {
 		return -200
 	}
 	return lk(sum / float64(cnt))
+}
+
+// overPeak is the largest |sample| or 8x Lanczos inter-sample value.
+func overPeak(x []float64) float64 {
+	n := len(x) / 2
+	pk := 0.0
+	for i := 0; i < n; i++ {
+		for c := 0; c < 2; c++ {
+			pk = math.Max(pk, math.Abs(x[i*2+c]))
+			if i+1 < n {
+				for k := 1; k < 8; k++ {
+					pk = math.Max(pk, math.Abs(lanczosAt(x, n, i, c, float64(k)/8)))
+				}
+			}
+		}
+	}
+	return pk
+}
+
+// limitPass applies one lookahead-limiter pass.
+func limitPass(x []float64, ceil float64, L int) []float64 {
+	n := len(x) / 2
+	tgt := make([]float64, n)
+	for i := 0; i < n; i++ {
+		pk := 0.0
+		for c := 0; c < 2; c++ {
+			pk = math.Max(pk, math.Abs(x[i*2+c]))
+			if i+1 < n {
+				for k := 1; k < 8; k++ {
+					pk = math.Max(pk, math.Abs(lanczosAt(x, n, i, c, float64(k)/8)))
+				}
+			}
+		}
+		tgt[i] = 1
+		if pk > ceil {
+			tgt[i] = ceil / pk
+		}
+	}
+	m := make([]float64, n)
+	for i := 0; i < n; i++ {
+		v := 1.0
+		for k := max(0, i-L); k <= min(n-1, i+L); k++ {
+			v = math.Min(v, tgt[k])
+		}
+		m[i] = v
+	}
+	out := make([]float64, len(x))
+	for i := 0; i < n; i++ {
+		var sum float64
+		cnt := 0
+		for k := max(0, i-L); k <= i; k++ {
+			sum += m[k]
+			cnt++
+		}
+		// before the start the envelope holds its first value, so the first
+		// samples are limited exactly like the rest
+		sum += float64(L+1-cnt) * m[0]
+		g := sum / float64(L+1)
+		out[i*2], out[i*2+1] = x[i*2]*g, x[i*2+1]*g
+	}
+	return out
 }

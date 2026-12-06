@@ -65,21 +65,25 @@ fn ref_compress(x, rate, th, ratio, at, rl, mk, sc) {
   }
   return out;
 }
-# densest check of the limiter: Catmull-Rom at 16x between every pair of samples
+# densest check of the limiter: Lanczos-32 interpolation at 16x between every pair of samples
+fn sincv(v) { if v == 0 { return 1; } return sin(pi() * v) / (pi() * v); }
+fn lanczos_at(x, n, i, c, t) {
+  let acc = 0; let k = 0 - 31;
+  while k <= 32 {
+    let j = min(max(i + k, 0), n - 1); let d = t - k;
+    acc = acc + x[j * 2 + c] * sincv(d) * sincv(d / 32);
+    k = k + 1;
+  }
+  return acc;
+}
 fn dense_peak(x) {
   let n = len(x) / 2; let pk = 0; let c = 0;
   while c < 2 {
     let i = 0;
     while i < n {
-      let p0 = x[(max(i - 1, 0)) * 2 + c]; let p1 = x[i * 2 + c];
-      let p2 = x[(min(i + 1, n - 1)) * 2 + c]; let p3 = x[(min(i + 2, n - 1)) * 2 + c];
-      let k = 0;
-      while k < 16 {
-        let t = k / 16;
-        let v = 0.5 * (2 * p1 + (0 - p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (0 - p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
-        if abs(v) > pk { pk = abs(v); }
-        k = k + 1;
-      }
+      if abs(x[i * 2 + c]) > pk { pk = abs(x[i * 2 + c]); }
+      let k = 1;
+      if i + 1 < n { while k < 16 { let v = abs(lanczos_at(x, n, i, c, k / 16)); if v > pk { pk = v; } k = k + 1; } }
       i = i + 1;
     }
     c = c + 1;
@@ -112,12 +116,12 @@ fn main() {
   # limiter: nothing above the ceiling, quiet signals untouched, ceiling respected on hot signals
   let hot = tone(2000, rate, 997, 1.8, 0.3); let ceil = lin(0 - 1);
   let lim = audio_limit(hot, rate, 0 - 1, 1.5);
-  assert(dense_peak(lim) <= ceil * 1.02);
+  assert(dense_peak(lim) <= ceil * 1.005);
   assert(dense_peak(lim) > ceil * 0.8);   # it limits, it does not flatten everything
   let soft = tone(2000, rate, 997, 0.3, 0);
   assert(max_diff(audio_limit(soft, rate, 0 - 1, 1.5), soft) < tol);
   let clip = noise(3000, 3); let li = 0; while li < len(clip) { clip[li] = clip[li] * 3; li = li + 1; }
-  assert(dense_peak(audio_limit(clip, rate, 0 - 3, 1)) <= lin(0 - 3) * 1.02);
+  assert(dense_peak(audio_limit(clip, rate, 0 - 3, 1)) <= lin(0 - 3) * 1.005);
   n = n + 4;
   # LUFS: EBU Tech 3341 calibration, stereo 997 Hz at -23 dBFS reads -23.0 LUFS
   let cal = array(rate * 2 * 5); let i = 0; let a = lin(0 - 23);

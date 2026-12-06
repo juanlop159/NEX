@@ -99,7 +99,7 @@ def main():
         except ImportError:
             sys.exit("numpy is required for the oversampled peak check")
         print(f"limiter: ceiling {ceil:.4f}  sample peak {sp:.4f}  16x peak {os_peak:.4f}")
-        assert sp <= ceil + 1e-4 and os_peak <= ceil * 1.03, "limiter exceeded its ceiling"
+        assert sp <= ceil + 1e-4 and os_peak <= ceil * 1.005, "limiter exceeded its ceiling"
         print("studio audio check: ok")
     finally:
         shutil.rmtree(d, ignore_errors=True)
