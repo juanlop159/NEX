@@ -1,0 +1,2 @@
+# Driver for tests/studio_voice_check.py: nex run studio_voice_io.nex KIND FREQ DUR -> voice.wav (48 kHz)
+fn main() { wav("voice.wav", 48000, audio_voice(arg(0), arg(1), arg(2), 0.8, 48000)); return 0; }

@@ -274,7 +274,7 @@ func chromaOf(r, g, b float64) (float64, float64, float64) {
 
 func keyBuiltin(s string, a []Val) Val {
 	if s != "img_chroma_key" {
-		fail("unknown studio builtin %s", s)
+		return voiceBuiltin(s, a)
 	}
 	// (img, w, h, key, tolerance, softness, spill) -> [rgb, matte]
 	// matte is a 3-channel image: 0 where the key colour is, 255 where the subject is, with a

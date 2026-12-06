@@ -54,6 +54,8 @@ var studioArities = map[string]int{
 	"img_lut":          3,
 	"img_unsharp":      6,
 	"img_chroma_key":   7,
+	"audio_voice":      5,
+	"audio_mix":        5,
 }
 
 func studioImage(a Val, w, h int) []float64 {
