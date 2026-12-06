@@ -49,6 +49,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y qemu-user
       - name: Native self-hosting fixed point and seed-compiler conformance
         run: python3 tests/bootstrap_native.py
+      - name: OS-backed memory and heap lifetimes against an independent Python model
+        run: python3 tests/heap_check.py
       - name: Native NEX VM (no Go host) against the Go host and platform-independent goldens
         run: python3 tests/nexvm_native.py
       - name: Static types conformance on the Go host and on nexvm
@@ -63,6 +65,8 @@ jobs:
         run: python3 tests/plate5_art.py
       - name: PLATE 006 is what the compiler checks and erases today
         run: python3 tests/plate6_art.py
+      - name: PLATE 007 is what the heap measures today, natively and on the hosted VM
+        run: python3 tests/plate7_art.py
       - name: NEX TODAY film frames are deterministic, 800x450 and reveal their ink
         run: python3 tests/film_check.py
       - name: Direct executable structure and execution without a static linker

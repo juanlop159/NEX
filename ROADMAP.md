@@ -111,8 +111,23 @@ This is a seed, not the language. The full NEX compiler still runs on the Go
 host. Next gates, in order: (1) structured data in NEX-0 (records over the
 arena, byte strings as values) so the compiler stops encoding layouts by hand;
 (2) modules instead of a file list; (3) port `core/compiler.nex` and the VM
-runtime so complete NEX programs compile natively; (4) a recoverable,
-OS-backed heap with lifetime rules; (5) libSystem binding on macOS.
+runtime so complete NEX programs compile natively; (4) ~~a recoverable,
+OS-backed heap with lifetime rules~~ done for NEX-0, see below; (5) libSystem
+binding on macOS.
+
+### OS-backed memory and heap lifetimes (verified for NEX-0, 6 December 2026)
+
+NEX-0 programs can request memory from the operating system (`sys_map`, an
+`mmap`), return it (`sys_unmap`), cap their own appetite (`sys_cap`) and open
+heaps in it (`heap_open`/`heap_close`). The arena limit that every access is
+checked against moves only when the kernel call succeeds, memory that is
+released is outside the arena again, refusal is a value the program can handle
+and misuse is a trap. The hosted VM simulates the same contract and the two
+are compared program by program; a Python model predicts the output of random
+programs. See [docs/HEAP.md](docs/HEAP.md) for the design, the evidence and
+what it is not: capacity is fixed at open, release is stack-ordered, there is
+no general-purpose allocator, no performance claim, and the full NEX runtime
+does not use it yet.
 
 ### Native VM without Go (verified, 5 December 2026)
 

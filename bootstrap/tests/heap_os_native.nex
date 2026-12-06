@@ -1,0 +1,3 @@
+use "../rt_native.nex";
+use "heap_os_test.nex";
+fn main() { let m = mem_new(); return heap_os_tests(m); }

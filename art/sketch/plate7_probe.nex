@@ -1,0 +1,187 @@
+# PLATE 007 probe: what a NEX-0 program sees when it asks the operating system for memory.
+#
+# One NEX-0 source, two executions. Natively (plate7_native.nex, compiled by nexc0) it runs against
+# the real mmap and prints every measurement; on the hosted VM (art/sketch/plate7.nex, which draws
+# the sheet) it runs against the simulation in bootstrap/rt_vm.nex. Everything is recorded relative
+# to the limit the program starts with, so the two must agree, and the sheet refuses to be drawn when
+# they do not. Only the first two records (the reservation) differ by design: they are the size of
+# the loader's reservation, which the simulated window does not have.
+#
+# Records live in the arena itself: word n of the table at 15700008 holds the value, 48 bytes per
+# name at 15710000 hold its NUL-terminated text, and the count sits at 15700000.
+use "../../bootstrap/heap.nex";
+
+fn rec2(m, name, sfx, v) {
+  let n = ld64(m, 15700000);
+  st64(m, 15700008 + n * 8, v);
+  let at = 15710000 + n * 48;
+  let k = 0;
+  while k < slen(name) { st8(m, at + k, sbyte(name, k)); k = k + 1; }
+  let j = 0;
+  while j < slen(sfx) { st8(m, at + k + j, sbyte(sfx, j)); j = j + 1; }
+  st8(m, at + k + j, 0);
+  st64(m, 15700000, n + 1);
+  return 0;
+}
+fn rec(m, name, v) { return rec2(m, name, "", v); }
+
+# A result relative to the starting limit (errors, which are negative, stay as they are).
+fn rel(r, base) {
+  if r < 0 { return r; }
+  return r - base;
+}
+fn at_limit(m, base) { return sys_limit(m) - base; }
+
+# One call of sys_map: its result and the limit it leaves.
+fn map_step(m, base, name, bytes) {
+  let r = sys_map(m, bytes);
+  rec2(m, name, " result", rel(r, base));
+  rec2(m, name, " limit", at_limit(m, base));
+  return r;
+}
+fn unmap_step(m, base, name, off, bytes) {
+  let r = sys_unmap(m, off, bytes);
+  rec2(m, name, " result", r);
+  rec2(m, name, " limit", at_limit(m, base));
+  return r;
+}
+# Rounding: how far the limit moves for a request of `bytes`, then give it back.
+fn round_step(m, base, name, bytes) {
+  let before = sys_limit(m);
+  let a = sys_map(m, bytes);
+  rec(m, name, sys_limit(m) - before);
+  sys_unmap(m, a, bytes);
+  return 0;
+}
+
+# A heap: how much the OS gave, what the collector made of the workload.
+fn open_step(m, base, name, bytes) {
+  let h = heap_open(m, bytes, 4, 1);
+  rec2(m, name, " granted", h != 0);
+  rec2(m, name, " limit", at_limit(m, base));
+  return h;
+}
+# `n` live nodes with two dead records between each, then walk the list: the node count and the sum.
+fn work_step(m, name, h, n) {
+  let slot = heap_push_root(m, h, 0);
+  let i = 1;
+  while i <= n {
+    heap_alloc(m, h, 2, 3);
+    heap_alloc(m, h, 2, 3);
+    let node = heap_alloc(m, h, 1, 1);
+    heap_set_raw(m, h, node, 0, i);
+    heap_set_ref(m, h, node, 0, heap_root(m, h, slot));
+    heap_set_root(m, h, slot, node);
+    i = i + 1;
+  }
+  let count = 0;
+  let total = 0;
+  let p = heap_root(m, h, slot);
+  while p != 0 {
+    count = count + 1;
+    total = total + heap_raw(m, h, p, 0);
+    p = heap_ref(m, h, p, 0);
+  }
+  rec2(m, name, " nodes found", count);
+  rec2(m, name, " sum", total);
+  rec2(m, name, " collections", heap_stat(m, h, 10));
+  rec2(m, name, " space bytes", heap_stat(m, h, 2));
+  rec2(m, name, " live bytes", heap_stat(m, h, 13));
+  return 0;
+}
+fn close_step(m, base, name, h) {
+  let r = heap_close(m, h);
+  rec2(m, name, " result", r);
+  rec2(m, name, " limit", at_limit(m, base));
+  return r;
+}
+
+fn probe(m) {
+  st64(m, 15700000, 0);
+  let base = sys_limit(m);
+
+  # 1. the reservation
+  rec(m, "arena at start", base);
+  rec(m, "reservation above the arena", sys_cap(m, 0 - 1) - base);
+
+  # 2. rounding to 64 KiB
+  round_step(m, base, "round 1", 1);
+  round_step(m, base, "round 65535", 65535);
+  round_step(m, base, "round 65536", 65536);
+  round_step(m, base, "round 65537", 65537);
+  round_step(m, base, "round 131073", 131073);
+  round_step(m, base, "round 200000", 200000);
+
+  # 3. a ceiling of 512 KiB, the limit step by step, refusals, release in stack order
+  rec(m, "ceiling set", sys_cap(m, base + 524288) - base);
+  let a = map_step(m, base, "map 1", 1);
+  let b = map_step(m, base, "map 65536", 65536);
+  let c = map_step(m, base, "map 65537", 65537);
+  map_step(m, base, "map 0", 0);
+  map_step(m, base, "map -5", 0 - 5);
+  map_step(m, base, "map max i64", 9223372036854775807);
+  map_step(m, base, "map room+1", 262145);
+  unmap_step(m, base, "free a", a, 65536);
+  unmap_step(m, base, "free c short", c, 65536);
+  unmap_step(m, base, "free c", c, 65537);
+  unmap_step(m, base, "free b", b, 65536);
+  unmap_step(m, base, "free a again", a, 1);
+
+  # fresh pages are zero, whatever the previous owner wrote
+  let d = sys_map(m, 65536);
+  st64(m, d + 8, 123456789);
+  st8(m, d + 100, 99);
+  rec(m, "written word", ld64(m, d + 8));
+  sys_unmap(m, d, 65536);
+  let e = sys_map(m, 65536);
+  rec(m, "remapped at the same offset", e - d);
+  rec(m, "word after remap", ld64(m, e + 8));
+  rec(m, "byte after remap", ld8(m, e + 100));
+  sys_unmap(m, e, 65536);
+
+  # map to the ceiling one granule at a time, then give it all back
+  let n = 0;
+  let going = 1;
+  while going {
+    if sys_map(m, 65536) < 0 { going = 0; } else { n = n + 1; }
+  }
+  rec(m, "granules until refusal", n);
+  rec(m, "limit at the ceiling", at_limit(m, base));
+  rec(m, "map at the ceiling", sys_map(m, 1));
+  let top = sys_limit(m);
+  while n > 0 { top = top - 65536; sys_unmap(m, top, 65536); n = n - 1; }
+  rec(m, "limit after release", at_limit(m, base));
+
+  # 4. three heaps, nested like a stack
+  let h1 = open_step(m, base, "heap 1", 150000);
+  work_step(m, "heap 1", h1, 1000);
+  let h2 = open_step(m, base, "heap 2", 100000);
+  work_step(m, "heap 2", h2, 600);
+  let h3 = open_step(m, base, "heap 3", 40000);
+  work_step(m, "heap 3", h3, 200);
+  open_step(m, base, "heap 4", 200000);
+  close_step(m, base, "close 1 first", h1);
+  close_step(m, base, "close 2 first", h2);
+  close_step(m, base, "close 3", h3);
+  close_step(m, base, "close 2", h2);
+  close_step(m, base, "close 1", h1);
+  open_step(m, base, "heap 600000", 600000);
+  open_step(m, base, "heap 1 TiB", 1099511627776);
+  open_step(m, base, "heap 2^62", 4611686018427387904);
+
+  # when refused, ask for half as much
+  let want = 4194304;
+  let tries = 0;
+  let got = 0;
+  while got == 0 && want >= 8192 {
+    got = heap_open(m, want, 4, 1);
+    tries = tries + 1;
+    if got == 0 { want = div(want, 2); }
+  }
+  rec(m, "backoff tries", tries);
+  rec(m, "backoff size", want);
+  rec(m, "backoff limit", at_limit(m, base));
+  heap_close(m, got);
+  rec(m, "limit at the end", at_limit(m, base));
+  return 0;
+}

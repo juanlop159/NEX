@@ -9,20 +9,79 @@
 # the first line standing for the program name): the VM's arg() is numeric.
 use "../lib/sha256.nex";
 
-fn mem_new() { return array(16000000); }
-fn ld8(m, a) { return m[a]; }
+# The VM arena is a list of three arrays (the host caps one array at 16 000 000
+# cells): m[0] is the program arena, 16 000 000 cells, one per byte or word;
+# m[1] is the window sys_map can raise the limit into, 8 388 608 cells at
+# addresses 16 000 000 and up; m[2] holds the current limit and the ceiling.
+# Addresses below 16 000 000 are always inside the limit, so the common case
+# is a single range test; above it every access is checked against the limit,
+# so memory that is not mapped cannot be touched, as natively. Literals, not
+# functions: these run once per memory access.
+fn mem_new() {
+  let m = list();
+  push(m, array(16000000));
+  push(m, array(8388608));
+  let c = array(2);
+  put(c, 0, 16000000);
+  put(c, 1, 24388608);
+  push(m, c);
+  return m;
+}
+fn ld8(m, a) {
+  if a >= 0 && a < 16000000 { return m[0][a]; }
+  if a < 0 || a >= m[2][0] { error("ld8: arena bounds"); }
+  return m[1][a - 16000000];
+}
 fn st8(m, a, v) {
-  if a < 0 || a >= 15999992 || v < 0 || v > 255 || v != floor(v) { error("st8: arena bounds or byte value"); }
-  put(m, a, v);
+  if v < 0 || v > 255 || v != floor(v) { error("st8: byte value"); }
+  if a >= 0 && a < 15999992 { put(m[0], a, v); return 0; }
+  if a < 0 || a >= m[2][0] - 8 { error("st8: arena bounds"); }
+  if a < 16000000 { put(m[0], a, v); } else { put(m[1], a - 16000000, v); }
   return 0;
 }
 fn ld64(m, a) {
-  if a < 0 || a > 15999992 { error("ld64: arena bounds"); }
-  return m[a];
+  if a >= 0 && a <= 15999992 { return m[0][a]; }
+  if a < 0 || a > m[2][0] - 8 { error("ld64: arena bounds"); }
+  if a < 16000000 { return m[0][a]; }
+  return m[1][a - 16000000];
 }
 fn st64(m, a, v) {
-  if a < 0 || a > 15999984 { error("st64: arena bounds"); }
-  put(m, a, v);
+  if a >= 0 && a <= 15999984 { put(m[0], a, v); return 0; }
+  if a < 0 || a > m[2][0] - 16 { error("st64: arena bounds"); }
+  if a < 16000000 { put(m[0], a, v); } else { put(m[1], a - 16000000, v); }
+  return 0;
+}
+
+# OS-backed memory, simulated. Same contract as the native intrinsics:
+# sizes round up to 64 KiB, the region is zero-filled, only the top region
+# can be released, and the ceiling can be lowered but never raised.
+fn sys_limit(m) { return m[2][0]; }
+fn sys_cap(m, top) {
+  if top < 0 { return m[2][1]; }
+  if top > m[2][1] { return 0 - 1; }
+  if top < m[2][0] { return 0 - 16; }
+  put(m[2], 1, top);
+  return top;
+}
+fn sys_map(m, bytes) {
+  if bytes <= 0 { return 0 - 22; }
+  let lim = m[2][0];
+  let room = m[2][1] - lim;
+  if bytes > room { return 0 - 12; }
+  let r = floor((bytes + 65535) / 65536) * 65536;
+  if r > room { return 0 - 12; }
+  put(m[2], 0, lim + r);
+  return lim;
+}
+fn sys_unmap(m, off, bytes) {
+  let lim = m[2][0];
+  if bytes <= 0 || bytes > lim || off < 0 || off >= lim { return 0 - 22; }
+  let r = floor((bytes + 65535) / 65536) * 65536;
+  if off + r != lim || off < 16000000 { return 0 - 22; }
+  let w = m[1];
+  let i = off - 16000000;
+  while i < lim - 16000000 { put(w, i, 0); i = i + 1; }
+  put(m[2], 0, off);
   return 0;
 }
 # Truncating division, like ARM64 SDIV.
@@ -60,23 +119,28 @@ fn sys_arg(m, k, dst, max) {
 
 # Arena bytes as a VM string, via \xHH escapes (balanced concatenation).
 fn hex_digit(v) { return slice("0123456789abcdef", v, v + 1); }
-fn hex_run(m, a, b) {
+fn hex_run(arena, a, b) {
   if b - a > 256 {
     let mid = a + floor((b - a) / 2);
-    return concat(hex_run(m, a, mid), hex_run(m, mid, b));
+    return concat(hex_run(arena, a, mid), hex_run(arena, mid, b));
   }
   let s = "";
   while a < b {
-    let v = m[a];
+    let v = arena[a];
     s = concat(s, concat("\\x", concat(hex_digit(floor(v / 16)), hex_digit(v % 16))));
     a = a + 1;
   }
   return s;
 }
-fn mem_string(m, a, n) { return unquote(concat("\"", concat(hex_run(m, a, a + n), "\""))); }
+# Text I/O (file names, sha256 pages, output) works on the program arena;
+# the window is for programs that never hand it to the host.
+fn mem_string(m, a, n) {
+  if a < 0 || a + n > 16000000 { error("host text I/O outside the program arena"); }
+  return unquote(concat("\"", concat(hex_run(m[0], a, a + n), "\"")));
+}
 fn mem_cstring(m, a) {
   let n = 0;
-  while m[a + n] != 0 { n = n + 1; }
+  while ld8(m, a + n) != 0 { n = n + 1; }
   return mem_string(m, a, n);
 }
 
@@ -84,7 +148,9 @@ fn fs_read(m, path, dst, max) {
   let s = read(mem_cstring(m, path));
   if len(s) > max { return 0 - 2; }
   let i = 0;
-  while i < len(s) { put(m, dst + i, s[i]); i = i + 1; }
+  if dst < 0 || dst + len(s) > 16000000 { error("fs_read outside the program arena"); }
+  let arena = m[0];
+  while i < len(s) { put(arena, dst + i, s[i]); i = i + 1; }
   return len(s);
 }
 fn fs_write(m, path, src, n) {
@@ -92,7 +158,7 @@ fn fs_write(m, path, src, n) {
   return 0;
 }
 fn out(m, fd, addr, n) {
-  if n > 0 && m[addr + n - 1] == 10 { n = n - 1; }
+  if n > 0 && ld8(m, addr + n - 1) == 10 { n = n - 1; }
   print(mem_string(m, addr, n));
   return 0;
 }
