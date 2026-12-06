@@ -1,0 +1,66 @@
+use "../lib/studio_text.nex";
+fn max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn mean(a) { let s = 0; let i = 0; while i < len(a) { s = s + a[i]; i = i + 1; } return s / len(a); }
+fn main() {
+  let w = 160; let h = 60; let font = font_new(); let bg = st_solid(w, h, 1118498); let n = 0;
+  # the mask covers some pixels of the text box and none far outside it
+  let m = st_text_mask(font, w, h, "NEX", 10, 40, 30, 0.1, 1.5);
+  let inside = 0; let outside = 0; let i = 0; let tw = st_text_width(font, "NEX", 30, 0.1);
+  while i < w * h {
+    let px = i % w; let py = floor(i / w);
+    if m[i * 3] > 100 { if px >= 8 && px <= 10 + tw + 2 && py >= 8 && py <= 42 { inside = inside + 1; } else { outside = outside + 1; } }
+    i = i + 1;
+  }
+  assert(inside > 80); assert(outside == 0); n = n + 2;
+  # mask channels agree
+  i = 0; let ok = 1; while i < w * h { if m[i * 3] != m[i * 3 + 1] || m[i * 3] != m[i * 3 + 2] { ok = 0; } i = i + 1; }
+  assert(ok == 1); n = n + 1;
+  # plain text brightens only where the mask is set
+  let t1 = st_text(bg, w, h, font, "NEX", 10, 40, 30, 0.1, 1.5, 16777215, 0, 0, 0);
+  assert(mean(t1) > mean(bg)); assert(t1[0] == bg[0]); n = n + 2;
+  # outline and shadow add ink; glow spreads it
+  let o1 = st_text(bg, w, h, font, "NEX", 10, 40, 30, 0.1, 1.5, 16777215, 2, 0, 0);
+  let s1 = st_text(bg, w, h, font, "NEX", 10, 40, 30, 0.1, 1.5, 16777215, 0, 3, 0);
+  assert(max_diff(o1, t1) > 1); assert(max_diff(s1, t1) > 1); n = n + 2;
+  # centred text: the left and right margins match within a pixel or two
+  let c = st_text_mask(font, w, h, "NEX", (w - tw) / 2, 40, 30, 0.1, 1.5);
+  let lo = w; let hi = 0; i = 0;
+  while i < w * h { if c[i * 3] > 100 { let px = i % w; if px < lo { lo = px; } if px > hi { hi = px; } } i = i + 1; }
+  assert(abs(lo - (w - 1 - hi)) < 4); n = n + 1;
+  # reveal: nothing at t=0, the full text at t=1, more ink as time passes
+  let r0 = st_text_reveal(bg, w, h, font, "NEX", 10, 40, 30, 0.1, 1.5, 16777215, 0, 12);
+  let r5 = st_text_reveal(bg, w, h, font, "NEX", 10, 40, 30, 0.1, 1.5, 16777215, 0.5, 12);
+  let r1 = st_text_reveal(bg, w, h, font, "NEX", 10, 40, 30, 0.1, 1.5, 16777215, 1, 12);
+  assert(max_diff(r0, bg) < 0.0001); assert(mean(r5) > mean(r0)); assert(mean(r1) > mean(r5));
+  assert(max_diff(r1, t1) < 0.5); n = n + 4;
+  # stagger: letter i reaches full strength at t*(n+4) = i + 4; check t = 0.5 against a hand-built expectation
+  let cov = array(w * h); let li = 0;
+  while li < 3 {
+    let part = array(w * h); let loc = st_ease(2, (0.5 * 7 - li) / 4);
+    let px = 10 + st_text_width(font, slice("NEX", 0, li), 30, 0.1); if li > 0 { px = px + 0.1 * 30; }
+    draw_text(part, w, h, font, slice("NEX", li, li + 1), px, 40 + (1 - loc) * 12, 30, 0.1, 1.5, 0);
+    let q = 0; while q < w * h { if part[q] * loc > cov[q] { cov[q] = part[q] * loc; } q = q + 1; }
+    li = li + 1;
+  }
+  assert(max_diff(r5, img_mix(bg, st_solid(w, h, 16777215), st_cov_mask(cov, w, h))) < 0.001);
+  # st_text_center is st_text at the centred x
+  let cc = st_text_center(bg, w, h, font, "NEX", 40, 30, 0.1, 1.5, 16777215, 0, 0, 0);
+  let cx = (w - st_text_width(font, "NEX", 30, 0.1)) / 2;
+  assert(max_diff(cc, st_text(bg, w, h, font, "NEX", cx, 40, 30, 0.1, 1.5, 16777215, 0, 0, 0)) < 0.001);
+  # outline: a black ring appears around white text on a mid-grey ground
+  let grey = st_solid(w, h, 8421504);
+  let og = st_text(grey, w, h, font, "NEX", 10, 40, 30, 0.1, 1.5, 16777215, 3, 0, 0);
+  let dark = 0; i = 0; while i < w * h { if og[i * 3] < 100 { dark = dark + 1; } i = i + 1; }
+  assert(dark > 150);
+  let ng = st_text(grey, w, h, font, "NEX", 10, 40, 30, 0.1, 1.5, 16777215, 0, 0, 0);
+  i = 0; let dark0 = 0; while i < w * h { if ng[i * 3] < 100 { dark0 = dark0 + 1; } i = i + 1; }
+  assert(dark0 == 0);
+  n = n + 4;
+  print(concat("studio text: ", concat(text(n), " checks pass")));
+  return 0;
+}

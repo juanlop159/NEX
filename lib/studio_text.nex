@@ -1,0 +1,73 @@
+# STUDIO text: titles and subtitles drawn from the monoline stroke font of the
+# plates (art/sketch/font.nex), composited with outline, shadow, glow and a
+# per-letter reveal. Text is upper case; no font files are read. Colours are
+# packed 0xRRGGBB, `cap` is the cap height in pixels, `hw` the stroke half-width.
+use "studio.nex";
+use "../art/sketch/font.nex";
+
+fn st_cov_mask(cov, w, h) {
+  let m = array(w * h * 3); let i = 0;
+  while i < w * h { let v = cov[i] * 255; m[i * 3] = v; m[i * 3 + 1] = v; m[i * 3 + 2] = v; i = i + 1; }
+  return m;
+}
+# Pen advance exactly as draw_text moves it (the trailing track is not counted).
+fn st_text_width(font, s, cap, track) {
+  let n = len(s); let i = 0; let x = 0;
+  while i < n {
+    let c = s[i];
+    if c == 32 { x = x + 0.34 * cap + track * cap; }
+    else { let g = font_glyph(font, c); x = x + (g[2] - g[1] + track) * cap; }
+    i = i + 1;
+  }
+  if n > 0 { x = x - track * cap; }
+  return x;
+}
+
+# Mask (3 channels, 0..255) of `s` with its baseline at y and its left edge at x.
+fn st_text_mask(font, w, h, s, x, y, cap, track, hw) {
+  let cov = array(w * h);
+  draw_text(cov, w, h, font, s, x, y, cap, track, hw, 0);
+  return st_cov_mask(cov, w, h);
+}
+
+# Text with optional outline (px), drop shadow (offset px) and glow (blur px).
+fn st_text(img, w, h, font, s, x, y, cap, track, hw, color, outline, shadow, glow) {
+  let m = st_text_mask(font, w, h, s, x, y, cap, track, hw);
+  let out = img;
+  if glow > 0 {
+    let g = img_blur(m, w, h, glow);
+    out = img_mix(out, st_solid(w, h, color), img_blend(g, st_solid(w, h, 0), 0, 0.0001));
+  }
+  if shadow > 0 {
+    let sm = img_blur(img_affine(m, w, h, w, h, 1, 0, 0, 1, 0 - shadow, 0 - shadow), w, h, 2);
+    out = img_mix(out, st_solid(w, h, 0), img_blend(sm, st_solid(w, h, 0), 0, 0.55));
+  }
+  if outline > 0 {
+    let om = img_morph(m, w, h, outline, 1);
+    out = img_mix(out, st_solid(w, h, 0), om);
+  }
+  return img_mix(out, st_solid(w, h, color), m);
+}
+fn st_text_center(img, w, h, font, s, cy, cap, track, hw, color, outline, shadow, glow) {
+  let x = (w - st_text_width(font, s, cap, track)) / 2;
+  return st_text(img, w, h, font, s, x, cy, cap, track, hw, color, outline, shadow, glow);
+}
+
+# Letter-by-letter reveal: t runs 0 -> 1. Each letter fades in while rising
+# `lift` pixels into place, staggered left to right.
+fn st_text_reveal(img, w, h, font, s, x, y, cap, track, hw, color, t, lift) {
+  let n = len(s); let cov = array(w * h); let i = 0;
+  while i < n {
+    let local = st_ease(2, (t * (n + 4) - i) / 4);
+    if local > 0 {
+      let part = array(w * h);
+      let px = x + st_text_width(font, slice(s, 0, i), cap, track);
+      if i > 0 { px = px + track * cap; }
+      draw_text(part, w, h, font, slice(s, i, i + 1), px, y + (1 - local) * lift, cap, track, hw, 0);
+      let k = 0;
+      while k < w * h { let v = part[k] * local; if v > cov[k] { cov[k] = v; } k = k + 1; }
+    }
+    i = i + 1;
+  }
+  return img_mix(img, st_solid(w, h, color), st_cov_mask(cov, w, h));
+}

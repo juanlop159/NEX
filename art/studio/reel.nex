@@ -1,0 +1,100 @@
+use "../../lib/studio_text.nex";
+# NEX STUDIO teaser: 10 s, 540 x 960, 24 fps, drawn and scored by NEX only.
+#   nex run art/studio/reel.nex 0   -> frames frame_000.png ... and studio.wav
+#   nex run art/studio/reel.nex N   -> only frame N-1 as a still
+#   nex movie . 24 240 studio.avi   -> joins frames and sound
+fn W() { return 540; }
+fn H() { return 960; }
+fn FPS() { return 24; }
+fn TOTAL() { return 240; }
+fn frame_file(i) {
+  let n = text(i);
+  if i < 10 { n = concat("00", n); } else { if i < 100 { n = concat("0", n); } }
+  return concat(concat("frame_", n), ".png");
+}
+fn pal(k, j) {
+  if k == 0 { if j == 0 { return st_rgb(8, 10, 34); } if j == 1 { return st_rgb(18, 96, 150); } return st_rgb(255, 92, 140); }
+  if k == 1 { if j == 0 { return st_rgb(30, 6, 38); } if j == 1 { return st_rgb(110, 36, 170); } return st_rgb(60, 220, 200); }
+  if j == 0 { return st_rgb(6, 20, 24); } if j == 1 { return st_rgb(20, 130, 110); } return st_rgb(255, 190, 70);
+}
+fn cx(font, str, cap, track) { return (W() - st_text_width(font, str, cap, track)) / 2; }
+fn scene(k, t, field, font) {
+  let w = W(); let h = H();
+  let bg = st_aurora(field, 900, 1500, w, h, t + k * 9, pal(k, 0), pal(k, 1), pal(k, 2));
+  let pulse = 0.5 + 0.5 * sin(t * 2.4 + k);
+  let orb = st_orb(w, h, w * 0.5, h * 0.42, 150 + 28 * pulse, pal(k, 2));
+  let img = st_bloom(img_blend(bg, orb, 3, 0.8), w, h, 0.6, 0.2, 22, 0.5);
+  let ts = t - k * 4;     # local clock of the scene
+  if k == 0 { img = st_text_reveal(img, w, h, font, "NEX", cx(font, "NEX", 165, 0.16), 560, 165, 0.16, 5.5, 16777215, (t - 0.6) / 1.8, 60); }
+  if k == 1 { img = st_text_reveal(img, w, h, font, "STUDIO", cx(font, "STUDIO", 110, 0.12), 560, 110, 0.12, 4, 16777215, (t - 4.6) / 1.8, 60); }
+  if k == 2 {
+    img = st_text_reveal(img, w, h, font, "ALL BY", cx(font, "ALL BY", 80, 0.14), 500, 80, 0.14, 3.4, 16777215, (t - 7.6) / 1.2, 50);
+    img = st_text_reveal(img, w, h, font, "CODE", cx(font, "CODE", 125, 0.14), 650, 125, 0.14, 4.4, st_rgb(255, 215, 120), (t - 8.1) / 1.2, 50);
+  }
+  return img;
+}
+fn frame(i, field, font) {
+  let w = W(); let h = H(); let t = i / FPS();
+  let img = 0;
+  if i < 90 { img = scene(0, t, field, font); }
+  if i >= 90 && i < 102 { img = st_tr_zoom(scene(0, t, field, font), scene(1, t, field, font), w, h, (i - 90) / 11); }
+  if i >= 102 && i < 162 { img = scene(1, t, field, font); }
+  if i >= 162 && i < 174 { img = st_tr_glitch(scene(1, t, field, font), scene(2, t, field, font), w, h, (i - 162) / 11, i); }
+  if i >= 174 { img = scene(2, t, field, font); }
+  img = st_film(img, w, h, i);
+  if i >= 90 && i < 102 { img = st_shake(img, w, h, t, 5 * sin((i - 90) / 11 * 3.14159), 3); }
+  let fade = 1;
+  if i < 8 { fade = i / 8; }
+  if i > 228 { fade = (239 - i) / 11; }
+  if fade < 1 { img = img_blend(st_black(w, h), img, 0, st_clamp(fade, 0, 1)); }
+  return img;
+}
+# --- sound -----------------------------------------------------------------
+fn tau() { return 6.283185307179586; }
+fn noise_at(i, seed) { return ((i * 1103 + seed * 7919) % 65521) / 32760.5 - 1; }
+fn soundtrack(rate) {
+  let n = rate * 10; let s = array(n * 2); let i = 0;
+  while i < n {
+    let t = i / rate;
+    let env = st_clamp(t / 1.5, 0, 1) * st_clamp((10 - t) / 1.5, 0, 1);
+    let sw = 0.5 + 0.5 * sin(t * 0.6);
+    let pad = sin(tau() * 110 * t) * 0.32 + sin(tau() * 164.8 * t) * 0.2 + sin(tau() * 220.5 * t) * 0.16 + sin(tau() * 277.2 * t * (1 + 0.002 * sw)) * 0.1;
+    let v = pad * env * 0.55;
+    s[i * 2] = v * (0.8 + 0.2 * sw); s[i * 2 + 1] = v * (1 - 0.2 * sw);
+    i = i + 1;
+  }
+  # hits at the two transitions: a falling sine thump plus a filtered noise sweep
+  let hits = array(2); hits[0] = 3.75; hits[1] = 6.75; let k = 0;
+  while k < 2 {
+    let t0 = hits[k]; let a = floor(t0 * rate); let len_ = floor(0.9 * rate); let j = 0;
+    let bed = array(len_ * 2);
+    while j < len_ {
+      let tt = j / rate; let ev = exp(0 - tt * 5);
+      let th = sin(tau() * (46 + 120 * exp(0 - tt * 14)) * tt) * ev * 0.9;
+      let ns = noise_at(j, k + 3) * exp(0 - tt * 3.2) * 0.5 * st_clamp(tt * 40, 0, 1);
+      bed[j * 2] = th + ns; bed[j * 2 + 1] = th - ns;
+      j = j + 1;
+    }
+    let sweep = audio_biquad(bed, rate, 1, 1800, 0.8, 0);
+    j = 0;
+    while j < len_ { s[(a + j) * 2] = s[(a + j) * 2] + sweep[j * 2]; s[(a + j) * 2 + 1] = s[(a + j) * 2 + 1] + sweep[j * 2 + 1]; j = j + 1; }
+    k = k + 1;
+  }
+  let eq = audio_biquad(audio_biquad(s, rate, 2, 90, 0.9, 3), rate, 4, 7000, 0.7, 2);
+  let c = audio_compress(eq, rate, 0 - 20, 3, 15, 180, 4, array(0));
+  return audio_limit(c, rate, 0 - 1.5, 3);
+}
+fn main() {
+  let which = arg(0); let w = W(); let h = H();
+  let font = font_new(); let field = st_field(900, 1500, 31, 140, 4);
+  if which == 0 {
+    let i = 0;
+    while i < TOTAL() { png(frame_file(i), w, h, frame(i, field, font)); i = i + 1; }
+    let au = soundtrack(44100);
+    wav("studio.wav", 44100, au);
+    print(concat("loudness LUFS: ", text(audio_lufs(au, 44100))));
+    return 0;
+  }
+  png(frame_file(which - 1), w, h, frame(which - 1, field, font));
+  return 0;
+}
