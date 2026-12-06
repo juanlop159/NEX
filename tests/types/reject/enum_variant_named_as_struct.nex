@@ -1,0 +1,4 @@
+# error: enum_variant_named_as_struct.nex:3: reserved or duplicate variant: Pt
+struct Pt { x: num }
+enum A { Pt, Q }
+fn main() { }

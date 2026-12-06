@@ -1,0 +1,10 @@
+# error: enum_unknown_variant.nex:6: Triangle is not a variant of Shape
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn f(s: Shape) -> num {
+ match s {
+  Triangle(a) { return a; }
+  _ { return 0; }
+ }
+}
+fn main() { }

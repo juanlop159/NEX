@@ -1,0 +1,6 @@
+# error: enum_generic_mismatch.nex:5: cannot initialize o: Option[num] with a value of type Option[str]
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn main() {
+ let o: Option[num] = Some("x");
+}

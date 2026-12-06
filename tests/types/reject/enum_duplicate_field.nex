@@ -1,0 +1,3 @@
+# error: enum_duplicate_field.nex:2: duplicate field x
+enum A { P(x: num, x: num) }
+fn main() { }

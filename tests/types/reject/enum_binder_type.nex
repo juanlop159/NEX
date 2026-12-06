@@ -1,0 +1,10 @@
+# error: enum_binder_type.nex:6: this function returns str, found num
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn f(s: Shape) -> str {
+ match s {
+  Circle(r) { return r; }
+  _ { return "x"; }
+ }
+}
+fn main() { }

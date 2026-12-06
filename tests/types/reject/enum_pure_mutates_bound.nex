@@ -1,0 +1,16 @@
+# error: enum_pure_mutates_bound.nex:12: a pure function may only change values it built: argument 1 of push is not a local built here
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+pure fn f(s: Shape) -> num {
+ match s {
+  Circle(r) { return r; }
+  _ { return 0; }
+ }
+}
+pure fn g(xs: list[Option[num]]) -> num {
+ match xs[0] {
+  Some(v) { push(xs, None); return v; }
+  None { return 0; }
+ }
+}
+fn main() { }

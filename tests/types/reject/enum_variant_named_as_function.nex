@@ -1,0 +1,4 @@
+# error: enum_variant_named_as_function.nex:3: reserved or duplicate variant: Go
+fn Go() { return 1; }
+enum A { Go, Q }
+fn main() { }

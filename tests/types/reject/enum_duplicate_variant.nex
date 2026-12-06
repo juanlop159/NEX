@@ -1,0 +1,4 @@
+# error: enum_duplicate_variant.nex:3: reserved or duplicate variant: X
+enum A { X, Y }
+enum B { X, Z }
+fn main() { }

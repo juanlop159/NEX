@@ -1,0 +1,11 @@
+#> 6
+#> g
+# A local variable hides a bare variant of the same name; `match` stays usable
+# as an ordinary variable name where it cannot start a statement.
+enum Light { Red, Green }
+fn main() {
+ let Red = 5;
+ print(Red + 1);
+ let l = Green;
+ match l { Red { print("r"); } Green { print("g"); } }
+}

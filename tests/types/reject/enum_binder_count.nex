@@ -1,0 +1,10 @@
+# error: enum_binder_count.nex:6: Rect has 2 field(s), found 1
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn f(s: Shape) -> num {
+ match s {
+  Rect(w) { return w; }
+  _ { return 0; }
+ }
+}
+fn main() { }

@@ -1,0 +1,44 @@
+#> 3
+#> 30
+#> 4
+#> none
+#> 2
+# Nested matches in one scope, the same variable names in different arms, a
+# match that does not return, a variable named like a keyword elsewhere, and
+# values of one enum flowing through a list.
+enum Op { Add(a: num, b: num), Neg(x: num), Nop }
+enum Result[T, E] { Ok(value: T), Err(error: E) }
+
+fn run(op: Op) -> num {
+ let out = 0;
+ match op {
+  Add(a, b) { out = a + b; }
+  Neg(a) { out = 0 - a; }
+  Nop { out = 0; }
+ }
+ return out;
+}
+fn first_ok(rs: list[Result[num, str]]) -> str {
+ let i = 0;
+ while i < len(rs) {
+  match rs[i] { Ok(v) { return text(v); } Err(_) { } }
+  i = i + 1;
+ }
+ return "none";
+}
+fn main() {
+ let match = 1;
+ print(run(Add(1, 2)) + match - 1);
+ let ops: list[Op] = list(); push(ops, Add(10, 20)); push(ops, Nop);
+ let sum = 0; let i = 0;
+ while i < len(ops) {
+  match ops[i] { Add(a, b) { sum = sum + a + b; } Neg(a) { sum = sum - a; } Nop { sum = sum + 0; } }
+  i = i + 1;
+ }
+ print(sum);
+ let rs: list[Result[num, str]] = list(); push(rs, Err("bad")); push(rs, Ok(4));
+ print(first_ok(rs));
+ let none: list[Result[num, str]] = list(); push(none, Err("x"));
+ print(first_ok(none));
+ match Neg(2) { Neg(x) { match Add(x, 0) { Add(p, q) { print(p + q); } _ { print(0); } } } _ { print(0); } }
+}

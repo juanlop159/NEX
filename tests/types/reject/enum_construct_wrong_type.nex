@@ -1,0 +1,6 @@
+# error: enum_construct_wrong_type.nex:5: field r: expected num, found str
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn main() {
+ let s = Circle("big");
+}

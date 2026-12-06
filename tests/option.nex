@@ -1,0 +1,29 @@
+# lib/option.nex: Option and Result behave as documented.
+use "../lib/option.nex";
+
+fn check(name: str, ok: num) -> num {
+ if !ok { error(concat("failed: ", name)); }
+ print(concat("PASS ", name));
+ return 1;
+}
+pure fn parse_digit(s: str) -> Result[num, str] {
+ if len(s) != 1 { return Err("not one character"); }
+ let c = s[0];
+ if c < 48 || c > 57 { return Err(concat("not a digit: ", s)); }
+ return Ok(c - 48);
+}
+fn main() {
+ check("Some is some", is_some(Some(3)));
+ check("None is not some", !is_some((None: Option[num])));
+ check("unwrap_or keeps the value", unwrap_or(Some(7), 0) == 7);
+ check("unwrap_or falls back", unwrap_or((None: Option[num]), 9) == 9);
+ check("expect returns the value", expect(Some("x"), "missing") == "x");
+ check("Ok parses a digit", result_or(parse_digit("7"), -1) == 7);
+ check("Err on a letter falls back", result_or(parse_digit("q"), -1) == -1);
+ check("Err on length falls back", result_or(parse_digit("42"), -1) == -1);
+ check("is_ok and ok_or agree", is_ok(ok_or(Some(1), "none")) && !is_ok(ok_or((None: Option[num]), "none")));
+ let message = "";
+ match parse_digit("z") { Err(e) { message = e; } _ { message = "unexpected"; } }
+ check("the error carries its message", message == "not a digit: z");
+ print("10 behaviours of Option and Result checked; every match exhaustive at compile time");
+}

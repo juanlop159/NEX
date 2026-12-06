@@ -1,0 +1,6 @@
+# error: enum_match_a_struct.nex:5: match needs a value of an enum type, found Vec
+struct Vec { x: num }
+fn main() {
+ let v = Vec(1);
+ match v { _ { print(1); } }
+}

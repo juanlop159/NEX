@@ -1,0 +1,3 @@
+# error: enum_unknown_field_type.nex:2: unknown type: Missing
+enum A { P(x: Missing) }
+fn main() { }

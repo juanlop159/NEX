@@ -1,0 +1,10 @@
+# error: enum_binder_missing.nex:6: Circle has 1 field(s); name them, or write _ for each: Circle(_)
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn f(s: Shape) -> num {
+ match s {
+  Circle { return 1; }
+  _ { return 0; }
+ }
+}
+fn main() { }

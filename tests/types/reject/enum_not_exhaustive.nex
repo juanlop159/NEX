@@ -1,0 +1,10 @@
+# error: enum_not_exhaustive.nex:5: match is not exhaustive: missing Empty
+enum Shape { Circle(r: num), Rect(w: num, h: num), Empty }
+enum Option[T] { Some(value: T), None }
+fn f(s: Shape) -> num {
+ match s {
+  Circle(r) { return r; }
+  Rect(w, h) { return w; }
+ }
+}
+fn main() { }
