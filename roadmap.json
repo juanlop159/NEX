@@ -241,9 +241,9 @@
           "id": "heap",
           "en": "General memory ownership",
           "es": "Memoria dinámica general",
-          "status": "planned",
-          "criterion": "OS-backed allocation, lifetimes, exhaustion and safety",
-          "evidence": "ROADMAP.md",
+          "status": "verified",
+          "criterion": "OS-backed allocation, lifetimes, exhaustion and safety for NEX-0: mmap-backed arena growth behind a bounds-checked limit, stack-ordered release, recoverable refusal, VM = native, 120 random programs against a Python model. Fixed-capacity heaps: no growth, no individual free, no general-purpose allocator, no speed claim",
+          "evidence": "docs/HEAP.md",
           "requires": [
             "regions",
             "gc"

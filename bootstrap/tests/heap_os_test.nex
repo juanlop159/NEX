@@ -1,0 +1,176 @@
+# OS-backed memory: the same program runs on the hosted VM (rt_vm.nex, which
+# simulates the mapping) and natively (real mmap), and both must print the
+# same lines. Offsets differ between the two, so everything printed is
+# relative to the limit the program starts with.
+use "heap_test.nex";
+
+fn rel(m, a) { return a - ld64(m, 15990008); }
+
+# Mapping, rounding, the ceiling, boundary accesses and stack-ordered release.
+fn os_raw(m) {
+  let base = sys_limit(m);
+  st64(m, 15990008, base);
+  check(m, "ceiling can be read", sys_cap(m, 0 - 1) > base, 1);
+  check(m, "ceiling lowered to 4 MiB", sys_cap(m, base + 4194304) - base, 4194304);
+  check(m, "ceiling cannot be raised", sys_cap(m, base + 4259840), 0 - 1);
+  check(m, "ceiling below the limit refused", sys_cap(m, base - 1), 0 - 16);
+  check(m, "map 0", sys_map(m, 0), 0 - 22);
+  check(m, "map -5", sys_map(m, 0 - 5), 0 - 22);
+  check(m, "map min i64", sys_map(m, 0 - 9223372036854775807 - 1), 0 - 22);
+  check(m, "map max i64", sys_map(m, 9223372036854775807), 0 - 12);
+  check(m, "map 2^62", sys_map(m, 4611686018427387904), 0 - 12);
+  check(m, "map one byte over the ceiling", sys_map(m, 4194305), 0 - 12);
+  check(m, "limit unchanged by refusals", sys_limit(m) - base, 0);
+  let a = sys_map(m, 1);
+  check(m, "first region starts at the old limit", a - base, 0);
+  check(m, "1 byte rounds to 64 KiB", sys_limit(m) - base, 65536);
+  let b = sys_map(m, 65536);
+  check(m, "65536 stays one granule", sys_limit(m) - base, 131072);
+  let c = sys_map(m, 65537);
+  check(m, "65537 is two granules", sys_limit(m) - base, 262144);
+  check(m, "regions are contiguous", (b - a) * 1000 + (c - b), 65601536);
+
+  # Last accessible bytes: reads up to limit-1 and limit-8, writes below limit-8.
+  let lim = sys_limit(m);
+  check(m, "read the last byte", ld8(m, lim - 1), 0);
+  check(m, "read the last word", ld64(m, lim - 8), 0);
+  st8(m, lim - 9, 7);
+  check(m, "write the last allowed byte", ld8(m, lim - 9), 7);
+  st64(m, lim - 16, 5);
+  check(m, "write the last allowed word", ld64(m, lim - 16), 5);
+
+  # Release is stack ordered and exact.
+  check(m, "release a region that is not the top", sys_unmap(m, a, 65536), 0 - 22);
+  check(m, "release with a smaller size", sys_unmap(m, c, 65536), 0 - 22);
+  check(m, "release with a larger size", sys_unmap(m, c, 196608), 0 - 22);
+  check(m, "release with size 0", sys_unmap(m, c, 0), 0 - 22);
+  check(m, "release with size -1", sys_unmap(m, c, 0 - 1), 0 - 22);
+  check(m, "release at a negative offset", sys_unmap(m, 0 - 65536, 65536), 0 - 22);
+  check(m, "release the top of the program arena", sys_unmap(m, base - 65536, 65536), 0 - 22);
+  check(m, "release from address 0", sys_unmap(m, 0, lim), 0 - 22);
+  check(m, "limit unchanged by refused releases", sys_limit(m) - lim, 0);
+  check(m, "release the top", sys_unmap(m, c, 65537), 0);
+  check(m, "limit back down", sys_limit(m) - base, 131072);
+  check(m, "release it again", sys_unmap(m, c, 65537), 0 - 22);
+  check(m, "release the next", sys_unmap(m, b, 65536), 0);
+  check(m, "release the first", sys_unmap(m, a, 1), 0);
+  check(m, "limit at the start", sys_limit(m) - base, 0);
+
+  # Fresh pages are zero, whatever the previous owner wrote.
+  let d = sys_map(m, 65536);
+  st64(m, d + 8, 123456789);
+  st8(m, d + 100, 99);
+  st8(m, d + 65500, 98);
+  sys_unmap(m, d, 65536);
+  let e = sys_map(m, 65536);
+  check(m, "region reused at the same offset", e - d, 0);
+  check(m, "reused region is zero (word)", ld64(m, e + 8), 0);
+  check(m, "reused region is zero (bytes)", ld8(m, e + 100) + ld8(m, e + 65500), 0);
+  sys_unmap(m, e, 65536);
+
+  # Exhaustion: map to the ceiling, one granule at a time, then give it all back.
+  let n = 0;
+  let going = 1;
+  while going {
+    if sys_map(m, 65536) < 0 { going = 0; } else { n = n + 1; }
+  }
+  check(m, "granules until the ceiling", n, 64);
+  check(m, "limit equals the ceiling", sys_limit(m) - base, 4194304);
+  check(m, "refused at the ceiling", sys_map(m, 1), 0 - 12);
+  let top = sys_limit(m);
+  while n > 0 { top = top - 65536; sys_unmap(m, top, 65536); n = n - 1; }
+  check(m, "everything released", sys_limit(m) - base, 0);
+  check(m, "map again after exhaustion", sys_map(m, 4194304) - base, 0);
+  sys_unmap(m, base, 4194304);
+  return 0;
+}
+
+# A heap in OS memory behaves like one in the arena.
+fn os_heap(m) {
+  let base = sys_limit(m);
+  let h = heap_open(m, 400000, 64, 1);
+  check(m, "heap opened", h != 0, 1);
+  check(m, "region is the heap's alone", sys_limit(m) - base, 458752);
+  check(m, "list 3000 nodes with garbage", build_list(m, h, 3000, 3), 3000004501500);
+  let keep = heap_push_root(m, h, tree(m, h, 10, 0));
+  let r = 0;
+  while r < 20 { tree(m, h, 7, 0); r = r + 1; }
+  check(m, "long-lived tree survives", tree_nodes(m, h, heap_root(m, h, keep)), 2047);
+  heap_pop_roots(m, h, keep);
+  note(m, "os heap collections", heap_stat(m, h, 10));
+  check(m, "close", heap_close(m, h), 0);
+  check(m, "memory returned", sys_limit(m) - base, 0);
+
+  # Exhaustion: both layers return null instead of aborting.
+  let small = heap_open(m, 65536, 8, 1);
+  let chain = heap_push_root(m, small, 0);
+  let n = 0;
+  let going = 1;
+  while going {
+    let node = heap_alloc(m, small, 1, 6);
+    if node == 0 { going = 0; }
+    else {
+      heap_set_ref(m, small, node, 0, heap_root(m, small, chain));
+      heap_set_root(m, small, chain, node);
+      n = n + 1;
+    }
+  }
+  note(m, "os heap nodes before exhaustion", n);
+  check(m, "critical mode on exhaustion", heap_mode(m, small), 2);
+  check(m, "optional work withheld", heap_optional(m, small), 0);
+  heap_set_root(m, small, chain, 0);
+  check(m, "allocation after release", heap_alloc(m, small, 1, 6) != 0, 1);
+  let spin = 0;
+  while spin < 2000 { heap_alloc(m, small, 1, 6); spin = spin + 1; }
+  check(m, "recovered to normal", heap_mode(m, small), 0);
+  note(m, "os heap failed allocations", heap_stat(m, small, 24));
+  check(m, "request larger than the space", heap_alloc(m, small, 0 - 1, 4294967295), 0);
+  check(m, "empty record", heap_alloc(m, small, 0, 0) != 0, 1);
+  check(m, "empty byte string", heap_alloc(m, small, 0 - 1, 0) != 0, 1);
+  check(m, "close the small heap", heap_close(m, small), 0);
+
+  # The OS (here: the ceiling) refuses; the program degrades instead of dying.
+  check(m, "open larger than the ceiling", heap_open(m, 4194304, 8, 1), 0);
+  check(m, "open 1 TiB", heap_open(m, 1099511627776, 8, 1), 0);
+  check(m, "open 2^62", heap_open(m, 4611686018427387904, 8, 1), 0);
+  check(m, "open max i64", heap_open(m, 9223372036854775807, 8, 1), 0);
+  check(m, "limit unchanged by refusals", sys_limit(m) - base, 0);
+  let want = 4194304;
+  let tries = 0;
+  let got = 0;
+  while got == 0 && want >= 8192 {
+    got = heap_open(m, want, 8, 1);
+    tries = tries + 1;
+    if got == 0 { want = div(want, 2); }
+  }
+  note(m, "backoff tries", tries);
+  note(m, "backoff size", want);
+  check(m, "the smaller heap works", build_list(m, got, 200, 1), 200000020100);
+  heap_close(m, got);
+
+  # Lifetimes nest: only the newest heap can be closed.
+  let ha = heap_open(m, 200000, 8, 1);
+  let hb = heap_open(m, 100000, 8, 1);
+  check(m, "second heap above the first", hb > ha, 1);
+  check(m, "closing the older heap first is refused", heap_close(m, ha), 0 - 22);
+  check(m, "the older heap still works", build_list(m, ha, 50, 1), 50000001275);
+  check(m, "the newer heap still works", build_list(m, hb, 50, 1), 50000001275);
+  check(m, "close the newer", heap_close(m, hb), 0);
+  check(m, "close the older", heap_close(m, ha), 0);
+  check(m, "all memory returned", sys_limit(m) - base, 0);
+  let again = heap_open(m, 200000, 8, 1);
+  check(m, "the address range is reused", again - ha, 0);
+  heap_close(m, again);
+  return 0;
+}
+
+fn heap_os_tests(m) {
+  st64(m, 15990000, 0);
+  os_raw(m);
+  os_heap(m);
+  let failures = ld64(m, 15990000);
+  let line = put_text(m, 15900000, "failures = ");
+  line = put_int(m, line, failures);
+  emit_line(m, line);
+  return failures;
+}

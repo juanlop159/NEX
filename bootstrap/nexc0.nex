@@ -30,6 +30,9 @@ fn IMG_MAX() { return 6300000; }
 fn A_ARG() { return 15800000; }
 fn A_MSG() { return 15806000; }
 fn MEM() { return 1073741824; }
+# Address space reserved above the program arena. Nothing there is accessible
+# until sys_map raises the arena limit; see the `map_op` family below.
+fn WIN() { return 536870912; }
 
 # Global cells (8 bytes each, at k*8):
 #  1 source length   2 lexer position   3 token kind   4 token start
@@ -235,6 +238,10 @@ fn intrinsic(m, a, n) {
   if span_is(m, a, n, "sys_ticks") { return 40; }
   if span_is(m, a, n, "sys_tick_hz") { return 41; }
   if span_is(m, a, n, "sys_cwd") { return 42; }
+  if span_is(m, a, n, "sys_map") { return 43; }
+  if span_is(m, a, n, "sys_unmap") { return 44; }
+  if span_is(m, a, n, "sys_limit") { return 45; }
+  if span_is(m, a, n, "sys_cap") { return 46; }
   if sbyte("f", 0) == ld8(m, A_SRC() + a) { return float_intrinsic(m, a, n); }
   return 0;
 }
@@ -257,8 +264,8 @@ fn float_intrinsic(m, a, n) {
 }
 fn iarity(k) {
   if k == 1 { return 0; }
-  if k == 13 || k == 14 || k == 20 || k == 21 || (k >= 26 && k <= 29) || k == 40 || k == 41 { return 1; }
-  if k == 3 || k == 5 || k == 16 || k == 33 || k == 42 { return 3; }
+  if k == 13 || k == 14 || k == 20 || k == 21 || (k >= 26 && k <= 29) || k == 40 || k == 41 || k == 45 { return 1; }
+  if k == 3 || k == 5 || k == 16 || k == 33 || k == 42 || k == 44 { return 3; }
   if k == 39 { return 1; }
   if k == 15 || k == 17 || k == 18 { return 4; }
   return 2;
@@ -290,6 +297,7 @@ fn rel(from, to, span) {
 fn patch_b(m, at, to) { put32(m, A_CODE() + at, 335544320 + rel(at, to, 67108864)); return 0; }
 fn patch_cbz(m, at, to) { put32(m, A_CODE() + at, 3019898880 + rel(at, to, 524288) * 32); return 0; }
 fn patch_cbnz(m, at, to) { put32(m, A_CODE() + at, 3036676096 + rel(at, to, 524288) * 32); return 0; }
+fn patch_bc(m, at, to, cond) { put32(m, A_CODE() + at, 1409286144 + rel(at, to, 524288) * 32 + cond); return 0; }
 fn emit_b(m, to) { let at = here(m); emit(m, 335544320 + rel(at, to, 67108864)); return 0; }
 # Continue when `cond` holds, otherwise trap with `brk #code`.
 #   b.<cond> +8 ; brk #code
@@ -585,8 +593,8 @@ fn call(m, a, n, depth) {
 }
 
 # Intrinsic bodies. Arguments arrive in x0..x3; the arena base is x28,
-# its size x27, the last readable 8-byte word x26 and the last writable
-# 8-byte word x23. Traps: 1 overflow, 2 division by zero, 3 arena bounds,
+# its current size x27 (it only grows through sys_map), the last readable
+# 8-byte word x26 and the last writable 8-byte word x23; x22 is the ceiling. Traps: 1 overflow, 2 division by zero, 3 arena bounds,
 # 4 byte value, 5 string bounds, 6 shift amount, 7 argument index,
 # 8 float to integer conversion.
 fn builtin(m, k) {
@@ -661,6 +669,10 @@ fn builtin(m, k) {
   if k == 40 { emit(m, 3573759967); emit(m, 3577471040); return 0; }
   if k == 41 { emit(m, 3577470976); return 0; }
   if k == 42 { cwd_op(m); return 0; }
+  if k == 43 { map_op(m); return 0; }
+  if k == 44 { unmap_op(m); return 0; }
+  if k == 45 { emit(m, 2853897184); return 0; }      # sys_limit: mov x0, x27
+  if k == 46 { cap_op(m); return 0; }
   if k >= 20 { float_op(m, k); }
   return 0;
 }
@@ -790,6 +802,181 @@ fn cwd_op(m) {
   syscall(m, 0, 6);                    # close
   emit(m, 2852914144);                 # mov x0, x12
   put32(m, A_CODE() + skip, 1409286144 + rel(skip, here(m), 524288) * 32 + 11);
+  return 0;
+}
+
+# OS-backed memory. The arena is a reservation: MEM bytes of program memory
+# followed by WIN bytes of address space the loader gave us but the generated
+# code treats as non-existent. The accessible size lives in x27 (x26 = x27-8
+# and x23 = x27-16 are derived from it) and only these operations move it;
+# x22 holds the ceiling the program may not exceed. Every bounds check in
+# every intrinsic reads those registers, so memory that is not mapped is
+# never touched.
+#
+#   sys_map(m, bytes)         raise the limit by bytes rounded up to 64 KiB;
+#                             returns the offset of the new zero-filled
+#                             region (the old limit) or -errno (-22 bytes <= 0,
+#                             -12 over the ceiling or refused by the kernel)
+#   sys_unmap(m, off, bytes)  release the TOP region only (off + rounded bytes
+#                             must equal the limit and off must be at least
+#                             MEM); returns 0 or -22; the limit goes back down
+#   sys_limit(m)              the current limit (arena size)
+#   sys_cap(m, top)           lower the ceiling to `top` (-1 reads it);
+#                             -1 if it would be raised, -16 if below the limit
+#
+# The kernel call is mmap(addr, len, prot, MAP_FIXED|MAP_PRIVATE|MAP_ANON) over
+# our own reservation: Linux 222, macOS 197. Release maps the range PROT_NONE
+# in one atomic call instead of munmap, so the address range never returns to
+# the kernel (a later MAP_FIXED could otherwise land on somebody else's
+# mapping); the pages go back to the OS and the range faults if it is touched.
+# A refused mapping may already have dropped the old pages (Linux unmaps
+# before it charges), so a failure re-reserves the range before returning.
+fn map_floor(m, rd) {
+  movz(m, rd, MEM() % 65536, 0);
+  movk(m, rd, div(MEM(), 65536), 1);
+  return 0;
+}
+fn map_op(m) {
+  emit(m, 4043309119);            # cmp x1, #0
+  let b1 = here(m);
+  emit(m, 1409286157);            # b.le Linval
+  emit(m, 3407545026);            # sub x2, x22, x27
+  emit(m, 3942776895);            # cmp x1, x2
+  let b2 = here(m);
+  emit(m, 1409286152);            # b.hi Lnomem
+  emit(m, 3533701091);            # movz x3, #0xFFFF
+  emit(m, 2332229665);            # add x1, x1, x3
+  emit(m, 3545300001);            # lsr x1, x1, #16
+  emit(m, 3547380769);            # lsl x1, x1, #16
+  emit(m, 3942776895);            # cmp x1, x2
+  let b3 = here(m);
+  emit(m, 1409286152);            # b.hi Lnomem
+  emit(m, 2853897193);            # mov x9, x27
+  emit(m, 2852193258);            # mov x10, x1
+  emit(m, 2333803392);            # add x0, x28, x27
+  emit(m, 3531604066);            # movz x2, #3
+  if g(m, 18) == 2 { movz(m, 3, 50, 0); } else { movz(m, 3, 4114, 0); }
+  emit(m, 2457862148);            # movn x4, #0
+  emit(m, 3531603973);            # movz x5, #0
+  syscall(m, 222, 197);
+  emit(m, 4043309087);            # cmp x0, #0
+  let b4 = here(m);
+  emit(m, 1409286154);            # b.ge Lok
+  emit(m, 2852127723);            # mov x11, x0
+  emit(m, 2332623744);            # add x0, x28, x9
+  emit(m, 2852783073);            # mov x1, x10
+  emit(m, 3531603970);            # movz x2, #0
+  if g(m, 18) == 2 { movz(m, 3, 50, 0); } else { movz(m, 3, 4114, 0); }
+  emit(m, 2457862148);            # movn x4, #0
+  emit(m, 3531603973);            # movz x5, #0
+  syscall(m, 222, 197);
+  emit(m, 2852848608);            # mov x0, x11
+  let b5 = here(m);
+  emit(m, 335544320);             # b Lend
+  patch_bc(m, b4, here(m), 10);
+                                      # Lok:
+  emit(m, 2332688699);            # add x27, x9, x10
+  emit(m, 3506447226);            # sub x26, x27, #8
+  emit(m, 3506455415);            # sub x23, x27, #16
+  emit(m, 2852717536);            # mov x0, x9
+  let b6 = here(m);
+  emit(m, 335544320);             # b Lend
+  patch_bc(m, b2, here(m), 8);
+  patch_bc(m, b3, here(m), 8);
+                                      # Lnomem:
+  emit(m, 2457862496);            # movn x0, #11
+  let b7 = here(m);
+  emit(m, 335544320);             # b Lend
+  patch_bc(m, b1, here(m), 13);
+                                      # Linval:
+  emit(m, 2457862816);            # movn x0, #21
+  patch_b(m, b5, here(m));
+  patch_b(m, b6, here(m));
+  patch_b(m, b7, here(m));
+                                      # Lend:
+  return 0;
+}
+
+fn unmap_op(m) {
+  emit(m, 4043309151);            # cmp x2, #0
+  let b1 = here(m);
+  emit(m, 1409286157);            # b.le Linval
+  emit(m, 3944415327);            # cmp x2, x27
+  let b2 = here(m);
+  emit(m, 1409286152);            # b.hi Linval
+  emit(m, 3533701091);            # movz x3, #0xFFFF
+  emit(m, 2332229698);            # add x2, x2, x3
+  emit(m, 3545300034);            # lsr x2, x2, #16
+  emit(m, 3547380802);            # lsl x2, x2, #16
+  emit(m, 3944415295);            # cmp x1, x27
+  let b3 = here(m);
+  emit(m, 1409286146);            # b.hs Linval
+  emit(m, 2332164132);            # add x4, x1, x2
+  emit(m, 3944415391);            # cmp x4, x27
+  let b4 = here(m);
+  emit(m, 1409286145);            # b.ne Linval
+  map_floor(m, 5);
+  emit(m, 3942973503);            # cmp x1, x5
+  let b5 = here(m);
+  emit(m, 1409286147);            # b.lo Linval
+  emit(m, 2852193257);            # mov x9, x1
+  emit(m, 2852258794);            # mov x10, x2
+  emit(m, 2332099456);            # add x0, x28, x1
+  emit(m, 2852258785);            # mov x1, x2
+  emit(m, 3531603970);            # movz x2, #0
+  if g(m, 18) == 2 { movz(m, 3, 50, 0); } else { movz(m, 3, 4114, 0); }
+  emit(m, 2457862148);            # movn x4, #0
+  emit(m, 3531603973);            # movz x5, #0
+  syscall(m, 222, 197);
+  emit(m, 4043309087);            # cmp x0, #0
+  let b6 = here(m);
+  emit(m, 1409286155);            # b.lt Lend
+  emit(m, 2852717563);            # mov x27, x9
+  emit(m, 3506447226);            # sub x26, x27, #8
+  emit(m, 3506455415);            # sub x23, x27, #16
+  emit(m, 3531603968);            # movz x0, #0
+  let b7 = here(m);
+  emit(m, 335544320);             # b Lend
+  patch_bc(m, b1, here(m), 13);
+  patch_bc(m, b2, here(m), 8);
+  patch_bc(m, b3, here(m), 2);
+  patch_bc(m, b4, here(m), 1);
+  patch_bc(m, b5, here(m), 3);
+                                      # Linval:
+  emit(m, 2457862816);            # movn x0, #21
+  patch_bc(m, b6, here(m), 11);
+  patch_b(m, b7, here(m));
+                                      # Lend:
+  return 0;
+}
+
+fn cap_op(m) {
+  emit(m, 4043309119);            # cmp x1, #0
+  let b1 = here(m);
+  emit(m, 1409286155);            # b.lt Lq
+  emit(m, 3944087615);            # cmp x1, x22
+  let b2 = here(m);
+  emit(m, 1409286152);            # b.hi Leperm
+  emit(m, 3944415295);            # cmp x1, x27
+  let b3 = here(m);
+  emit(m, 1409286147);            # b.lo Lebusy
+  emit(m, 2852193270);            # mov x22, x1
+  patch_bc(m, b1, here(m), 11);
+                                      # Lq:
+  emit(m, 2853569504);            # mov x0, x22
+  let b4 = here(m);
+  emit(m, 335544320);             # b Lend
+  patch_bc(m, b2, here(m), 8);
+                                      # Leperm:
+  emit(m, 2457862144);            # movn x0, #0
+  let b5 = here(m);
+  emit(m, 335544320);             # b Lend
+  patch_bc(m, b3, here(m), 3);
+                                      # Lebusy:
+  emit(m, 2457862624);            # movn x0, #15
+  patch_b(m, b4, here(m));
+  patch_b(m, b5, here(m));
+                                      # Lend:
   return 0;
 }
 
@@ -1017,12 +1204,15 @@ fn adrp(m, k, rd, pc, target) {
 fn ow(m, k, w) { return o32(m, k, w); }
 fn omovz(m, k, rd, imm, hw) { return o32(m, k, 3531603968 + hw * 2097152 + imm * 32 + rd); }
 fn omovk(m, k, rd, imm, hw) { return o32(m, k, 4068474880 + hw * 2097152 + imm * 32 + rd); }
-# x27 = MEM, x26 = MEM - 8, x23 = MEM - 16 (bounds registers).
+# x27 = MEM, x26 = MEM - 8, x23 = MEM - 16 (bounds registers), x22 = MEM + WIN
+# (the ceiling for sys_map).
 fn obounds(m, k) {
   k = omovz(m, k, 27, MEM() % 65536, 0);
   k = omovk(m, k, 27, div(MEM(), 65536), 1);
   k = ow(m, k, 3506447226);           # sub x26, x27, #8
-  return ow(m, k, 3506455415);        # sub x23, x27, #16
+  k = ow(m, k, 3506455415);           # sub x23, x27, #16
+  k = omovz(m, k, 22, (MEM() + WIN()) % 65536, 0);
+  return omovk(m, k, 22, div(MEM() + WIN(), 65536), 1);   # x22 = ceiling
 }
 
 # Static ELF64 for Linux ARM64: text segment, zero-filled arena segment,
@@ -1030,7 +1220,7 @@ fn obounds(m, k) {
 fn elf_image(m, entry) {
   let base = 4194304;
   let off = 232;
-  let stub = 40;
+  let stub = 48;
   let size = off + stub + g(m, 11);
   let arena = base + align(size, 65536);
   let k = 0;
@@ -1041,7 +1231,7 @@ fn elf_image(m, entry) {
   k = o32(m, k, 1); k = o32(m, k, 5); k = o64(m, k, 0); k = o64(m, k, base); k = o64(m, k, base);
   k = o64(m, k, size); k = o64(m, k, size); k = o64(m, k, 65536);
   k = o32(m, k, 1); k = o32(m, k, 6); k = o64(m, k, 0); k = o64(m, k, arena); k = o64(m, k, arena);
-  k = o64(m, k, 0); k = o64(m, k, align(MEM(), 65536)); k = o64(m, k, 65536);
+  k = o64(m, k, 0); k = o64(m, k, align(MEM() + WIN(), 65536)); k = o64(m, k, 65536);
   k = o32(m, k, 1685382481); k = o32(m, k, 6); k = ozero(m, k, 40); k = o64(m, k, 16);
   k = ow(m, k, 4181722105);           # ldr x25, [sp]
   k = ow(m, k, 2432705528);           # add x24, sp, #8
@@ -1061,10 +1251,10 @@ fn macho_image(m, entry) {
   let page = 16384;
   let base = 4294967296;
   let off = 1024;
-  let stub = 72;
+  let stub = 88;
   let size = stub + g(m, 11);
   let textsize = align(off + size, page);
-  let datasize = align(MEM(), page);
+  let datasize = align(MEM() + WIN(), page);
   let symoff = textsize;
   let stroff = symoff + 16;
   let limit = align(stroff + 8, 16);
@@ -1098,11 +1288,13 @@ fn macho_image(m, entry) {
   k = ow(m, k, 2847896571);           # stp x27, x28, [sp, #-16]!
   k = ow(m, k, 2847894521);           # stp x25, x26, [sp, #-16]!
   k = ow(m, k, 2847892471);           # stp x23, x24, [sp, #-16]!
+  k = ow(m, k, 2847890421);           # stp x21, x22, [sp, #-16]!
   k = ow(m, k, 2852127737);           # mov x25, x0 (argc)
   k = ow(m, k, 2852193272);           # mov x24, x1 (argv)
   k = adrp(m, k, 28, base + k, base + textsize);
   k = obounds(m, k);
   k = ow(m, k, 2483027968 + rel(k, off + stub + entry, 67108864));
+  k = ow(m, k, 2831244277);           # ldp x21, x22, [sp], #16
   k = ow(m, k, 2831246327);           # ldp x23, x24, [sp], #16
   k = ow(m, k, 2831248377);           # ldp x25, x26, [sp], #16
   k = ow(m, k, 2831250427);           # ldp x27, x28, [sp], #16

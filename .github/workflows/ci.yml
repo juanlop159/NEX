@@ -49,6 +49,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y qemu-user
       - name: Native self-hosting fixed point and seed-compiler conformance
         run: python3 tests/bootstrap_native.py
+      - name: OS-backed memory and heap lifetimes against an independent Python model
+        run: python3 tests/heap_check.py
       - name: Native NEX VM (no Go host) against the Go host and platform-independent goldens
         run: python3 tests/nexvm_native.py
       - name: Static types conformance on the Go host and on nexvm

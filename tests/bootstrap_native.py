@@ -32,6 +32,7 @@ NEX = os.environ.get("NEX") or str(ROOT / "bin" / ("nex-darwin-arm64" if MAC els
 EXEC = os.environ.get("NEX_EXEC", "" if ARM else "qemu-aarch64").split()
 SOURCES = [BOOT / "main.nex"]
 MEM = 1073741824
+WIN = 536870912  # address space reserved above the arena for sys_map
 TRAP = (-signal.SIGTRAP, 128 + signal.SIGTRAP)
 
 
@@ -90,7 +91,7 @@ def parse_image(data, target):
                 loads.append((flags, off, vaddr, filesz, memsz))
         text, arena = loads
         assert text[0] == 5 and text[3] == text[4] == len(data) and text[2] <= entry < text[2] + len(data)
-        assert arena[0] == 6 and arena[3] == 0 and arena[4] >= MEM and arena[2] >= text[2] + len(data)
+        assert arena[0] == 6 and arena[3] == 0 and arena[4] >= MEM + WIN and arena[2] >= text[2] + len(data)
         return
     magic, cpu, _, ftype, ncmds, sizeofcmds = struct.unpack_from("<IIIIII", data, 0)
     assert (magic, cpu, ftype) == (0xFEEDFACF, 0x0100000C, 2)
@@ -108,7 +109,7 @@ def parse_image(data, target):
         off += size
     assert off == 32 + sizeofcmds
     assert segs["__TEXT"][4] == 5 and segs["__DATA"][4] == 3 and segs["__DATA"][3] == 0
-    assert segs["__DATA"][1] >= MEM and segs["__DATA"][0] == segs["__TEXT"][0] + segs["__TEXT"][1]
+    assert segs["__DATA"][1] >= MEM + WIN and segs["__DATA"][0] == segs["__TEXT"][0] + segs["__TEXT"][1]
     # Recompute every CodeDirectory page hash independently.
     dataoff, datasize = sig
     assert dataoff + datasize == len(data)
@@ -402,6 +403,144 @@ def check_heap(nexc, work):
           f" adaptive {stats['adaptive collections']} collections, peak limit {stats['adaptive peak limit']} B")
 
 
+# ------------------------------------------------------------------ OS-backed memory
+# Every body runs after: m = mem_new(); base = sys_limit(m); sys_cap(m, base + 4 MiB).
+OS_TRAPS = [
+    # memory that was never mapped
+    "return ld8(m, base);",
+    "return ld64(m, base);",
+    "return st8(m, base, 1);",
+    "return st64(m, base, 1);",
+    "sys_map(m, 1); return ld8(m, base + 65536);",
+    "sys_map(m, 1); return ld64(m, base + 65529);",
+    "sys_map(m, 1); return st8(m, base + 65528, 1);",
+    "sys_map(m, 1); return st64(m, base + 65521, 1);",
+    "sys_map(m, 4194304); return ld8(m, base + 4194304);",
+    # use after release
+    "let a = sys_map(m, 65536); st8(m, a, 1); sys_unmap(m, a, 65536); return ld8(m, a);",
+    "let a = sys_map(m, 65536); sys_unmap(m, a, 65536); return st64(m, a, 1);",
+    "let a = sys_map(m, 65536); sys_unmap(m, a, 65536); return ld8(m, a + 65535);",
+    "let a = sys_map(m, 131072); sys_unmap(m, a + 65536, 65536); return ld8(m, a + 65536);",
+    "let a = sys_map(m, 131072); sys_unmap(m, a + 65536, 65536); return ld64(m, a + 65529);",
+    # the kernel interface goes through the same limit
+    "return sys_write(m, 1, sys_limit(m) - 4, 8);",
+    "sys_map(m, 65536); return sys_read(m, 0, sys_limit(m) - 12, 8);",
+    "let a = sys_map(m, 65536); sys_unmap(m, a, 65536); return sys_write(m, 1, a, 1);",
+    "return sys_open(m, sys_limit(m), 0);",
+    "return sys_arg(m, 0, sys_limit(m) - 8, 10);",
+    "return sys_cwd(m, sys_limit(m) - 8, 1024);",
+    # heap lifetimes
+    "let h = heap_open(m, 100000, 4, 1); let o = heap_alloc(m, h, 0, 1); heap_close(m, h); return heap_raw(m, h, o, 0);",
+    "let h = heap_open(m, 100000, 4, 1); let o = heap_alloc(m, h, 1, 1); heap_close(m, h); return heap_ref(m, h, o, 0);",
+    "let h = heap_open(m, 100000, 4, 1); let o = heap_alloc(m, h, 0 - 1, 5); heap_close(m, h); return heap_byte(m, h, o, 0);",
+    "let h = heap_open(m, 100000, 4, 1); heap_close(m, h); return heap_alloc(m, h, 1, 1);",
+    "let h = heap_open(m, 100000, 4, 1); heap_close(m, h); return heap_close(m, h);",
+    "let h = heap_open(m, 100000, 4, 1); heap_close(m, h); return heap_stat(m, h, 10);",
+    "let h = heap_open(m, 100000, 4, 1); heap_close(m, h); return heap_root(m, h, 0);",
+    "let h = heap_init(m, 1000000, 100000, 4, 1); return heap_close(m, h);",
+    "return heap_close(m, 123456);",
+    "return heap_close(m, 0);",
+    "return heap_close(m, 0 - 8);",
+    # invalid arguments are misuse, not a refusal
+    "return heap_open(m, 100000, 0, 1);",
+    "return heap_open(m, 100000, 0 - 1, 1);",
+    "return heap_open(m, 100000, 1048576, 1);",
+    "return heap_open(m, 0 - 1, 4, 1);",
+    "return heap_open(m, 0 - 9223372036854775807 - 1, 4, 1);",
+    "return heap_open(m, 4096, 4, 1);",
+    "return heap_open(m, 0, 4, 1);",
+]
+OS_EDGES = [
+    ("sys_map(m, 1); return ld8(m, base + 65535);", 0),
+    ("sys_map(m, 1); st8(m, base + 65527, 9); return ld8(m, base + 65527);", 9),
+    ("sys_map(m, 1); return ld64(m, base + 65528);", 0),
+    ("sys_map(m, 1); st64(m, base + 65520, 6); return ld64(m, base + 65520);", 6),
+    ("sys_map(m, 4194304); st8(m, base + 4194295, 5); return ld8(m, base + 4194303) + ld8(m, base + 4194295);", 5),
+    ("let a = sys_map(m, 65536); st8(m, a + 100, 3); sys_unmap(m, a, 65536); sys_map(m, 65536); return ld8(m, a + 100);", 0),
+    ("let a = sys_map(m, 131072); st8(m, a + 10, 4); sys_unmap(m, a + 65536, 65536); return ld8(m, a + 10);", 4),
+    ("return sys_map(m, 0) + 22;", 0),
+    ("return sys_map(m, 4194305) + 12;", 0),
+    ("sys_map(m, 4194304); return sys_map(m, 1) + 12;", 0),
+    ("return sys_unmap(m, base, 65536) + 22;", 0),
+    ("return sys_unmap(m, 0, 65536) + 22;", 0),
+    ("return sys_cap(m, base + 4194305) + 1;", 0),
+    ("return sys_cap(m, base - 1) + 16;", 0),
+    ("return sys_cap(m, 0 - 1) - base - 4194304;", 0),
+    ("sys_map(m, 65536); return sys_cap(m, base + 65536) - base - 65536;", 0),
+    ("sys_map(m, 65536); sys_cap(m, base + 65536); return sys_map(m, 1) + 12;", 0),
+    ("let h = heap_open(m, 100000, 4, 1); let o = heap_alloc(m, h, 0, 1); heap_set_raw(m, h, o, 0, 42); let r = heap_raw(m, h, o, 0); heap_close(m, h); return r;", 42),
+    ("return heap_open(m, 4194304, 4, 1);", 0),
+    ("return heap_open(m, 9223372036854775807, 4, 1);", 0),
+    ("let h = heap_open(m, 100000, 4, 1); let g = heap_open(m, 100000, 4, 1); return heap_close(m, h) + 22;", 0),
+    ("let h = heap_open(m, 100000, 4, 1); let g = heap_open(m, 100000, 4, 1); heap_close(m, g); return heap_close(m, h) + sys_limit(m) - base;", 0),
+]
+
+
+def os_program(body, native):
+    pre = "let m = mem_new(); let base = sys_limit(m); sys_cap(m, base + 4194304);"
+    return f"fn body(m, base) {{\n  {body}\n}}\nfn main() {{\n  {pre}\n  " + ("return body(m, base);" if native else "print(body(m, base)); return 0;") + "\n}\n"
+
+
+def run_vm(work, name, src):
+    real = os.path.realpath(work)  # /var is a symlink to /private/var on macOS
+    rt = os.path.relpath(BOOT / "rt_vm.nex", real)
+    heap = os.path.relpath(BOOT / "heap.nex", real)
+    path = work / f"{name}.vm.nex"
+    path.write_text(f'use "{rt}";\nuse "{heap}";\n' + src)
+    return subprocess.run([NEX, "run", path.name], cwd=work, capture_output=True, text=True,
+                          env=dict(os.environ, NEX_NO_UPDATE="1"), timeout=300)
+
+
+def check_heap_os(nexc, work):
+    tests = BOOT / "tests"
+    vm = subprocess.run([NEX, "run", str(tests / "heap_os_vm.nex")], capture_output=True, text=True,
+                        env=dict(os.environ, NEX_NO_UPDATE="1"), timeout=1200)
+    assert vm.returncode == 0, vm.stderr
+    assert "FAIL" not in vm.stdout and vm.stdout.endswith("failures = 0\n"), vm.stdout
+    exe = work / "heap_os"
+    r = compile_program(nexc, HOST_TARGET, exe, [tests / "heap_os_native.nex"])
+    assert r.returncode == 0, r.stderr
+    native = run_native(exe)
+    assert native.returncode == 0 and native.stdout.decode() == vm.stdout, (native.stdout, vm.stdout)
+    checks = vm.stdout.count(" = ") - 1
+    # The 14 heap faults again, now on a heap the OS gave us.
+    for i, body in enumerate(HEAP_FAULTS):
+        src = work / f"hosfault{i}.nex"
+        src.write_text('fn main() {\n  let m = mem_new();\n  let h = heap_open(m, 100000, 4, 1);\n  ' + body + "\n}\n")
+        exe = work / f"hosfault{i}"
+        r = compile_program(nexc, HOST_TARGET, exe, [BOOT / "heap.nex", src])
+        assert r.returncode == 0, (body, r.stderr)
+        assert run_native(exe).returncode in TRAP, body
+    # Every access to memory that is not mapped traps natively, and the VM
+    # simulation stops on the same programs (except the calls the VM does not have: read, write, open
+    # and arg, which stage 0 serves from a file).
+    vm_traps = 0
+    for i, body in enumerate(OS_TRAPS):
+        src = work / f"ostrap{i}.nex"
+        src.write_text(os_program(body, True))
+        exe = work / f"ostrap{i}"
+        r = compile_program(nexc, HOST_TARGET, exe, [BOOT / "heap.nex", src])
+        assert r.returncode == 0, (body, r.stderr)
+        result = run_native(exe)
+        assert result.returncode in TRAP, (body, result.returncode, result.stdout[-200:])
+        if not any(f in body for f in ("sys_read(", "sys_write(", "sys_open(", "sys_arg(")):  # no VM equivalent
+            v = run_vm(work, f"ostrap{i}", os_program(body, False))
+            assert v.returncode != 0 and v.stdout.strip() == "" and "arena bounds" in v.stderr, (body, v.returncode, v.stderr[-200:])
+            vm_traps += 1
+    for i, (body, want) in enumerate(OS_EDGES):
+        src = work / f"osedge{i}.nex"
+        src.write_text(os_program(body, True))
+        exe = work / f"osedge{i}"
+        r = compile_program(nexc, HOST_TARGET, exe, [BOOT / "heap.nex", src])
+        assert r.returncode == 0, (body, r.stderr)
+        result = run_native(exe)
+        assert result.returncode == want, (body, result.returncode, want)
+        v = run_vm(work, f"osedge{i}", os_program(body, False))
+        assert v.returncode == 0 and int(v.stdout.split()[-1]) % 256 == want, (body, v.stdout, v.stderr[-200:], want)
+    print(f"PASS OS-backed memory: VM = native over {checks} checks (rounding, ceiling, exhaustion, stack-ordered release, heap lifetimes);"
+          f" {len(OS_TRAPS)} accesses to unmapped or released memory trap natively, {vm_traps} of them also on the VM; {len(OS_EDGES)} boundary cases agree; the {len(HEAP_FAULTS)} heap faults trap on an OS heap")
+
+
 def check_heap_fuzz(nexc, work, ops=3000, seed=11):
     rng = random.Random(seed)
     roots = [None] * 16
@@ -602,6 +741,7 @@ def main():
         check_float_fuzz(nexc, work)
         check_wide(nexc, work)
         check_heap(nexc, work)
+        check_heap_os(nexc, work)
         check_heap_fuzz(nexc, work)
         check_traps(nexc, work)
         check_diagnostics(nexc, work)
