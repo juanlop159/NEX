@@ -47,6 +47,18 @@ All limits are checked: sizes up to 4000 per side, finite numbers, matching leng
 | `img_motion(img, w, h, dx, dy, samples)` | Directional motion blur. |
 | `img_motion_field(img, w, h, fx, fy, k, samples)` | Motion blur whose vector comes from two images. |
 
+**Colour and keying**
+
+| Call | Meaning |
+|---|---|
+| `img_levels(img, in_black, in_white, gamma, out_black, out_white)` | Levels, 0 to 255. |
+| `img_curve(img, table)` | A 256-entry table for all channels, or 768 for R, G, B. |
+| `img_cdl(img, sr, sg, sb, or, og, ob, pr, pg, pb, saturation)` | ASC CDL: slope, offset, power, then saturation about Rec.709 luma. |
+| `img_hsl(img, hue_shift, sat_mult, light_add, centre, width, feather)` | Hue, saturation, lightness for a range of hues (degrees). |
+| `lut_read_cube(path)` / `img_lut(img, size, data)` | 3D LUT in .cube format, trilinear. 1D LUTs and domains other than 0..1 are refused. |
+| `img_unsharp(img, w, h, sigma, amount, threshold)` | Unsharp mask. |
+| `img_chroma_key(img, w, h, key, tolerance, softness, spill)` | Green or blue screen: returns `[rgb, matte]`, with spill suppression that keeps luma. |
+
 **Audio**
 
 | Call | Meaning |
@@ -56,12 +68,23 @@ All limits are checked: sizes up to 4000 per side, finite numbers, matching leng
 | `audio_compress(s, rate, threshold_db, ratio, attack_ms, release_ms, makeup_db, sidechain)` | Feed-forward, stereo-linked. Pass `array(0)` to detect on the signal itself. |
 | `audio_limit(s, rate, ceiling_db, lookahead_ms)` | See the note below. |
 | `audio_lufs(s, rate)` | Integrated loudness, ITU-R BS.1770-4 with both gates. |
+| `audio_bands(s, rate, hop, bands)` | Spectrum in log-spaced bands (dB), one frame per hop. |
+| `audio_envelope(s, rate, hop)` | RMS level in dB, one value per hop. |
+| `audio_onsets(s, rate, hop, strictness)` | Times of the hits (spectral flux, adaptive threshold). |
+| `audio_voice(kind, freq, dur, amp, rate)` | An instrument note: 0 sine, 1 plucked string, 2 pad, 3 bell, 4 bass, 5 piano. |
+| `audio_mix(dst, src, offset_frames, gain_left, gain_right)` | Adds a clip into a track. |
 
 The limiter estimates inter-sample peaks with 64-tap windowed-sinc interpolation at 8x, applies a lookahead gain, then measures its own output the same way and limits again (at most three extra passes). On the test material the 16x FFT-oversampled peak stays within 0.5 percent of the ceiling (about 0.04 dB). It is **not** a certified true-peak limiter.
 
 ## Library
 
 `lib/studio.nex`: `st_ease`, `st_track` (keyframes), `st_solid`, `st_field` + `st_crop` + `st_aurora` (a flowing three-colour background), `st_bloom`, `st_vignette`, `st_grain`, `st_grade`, `st_zoom`, `st_rotate`, `st_shake`, `st_glitch`, `st_ripple`, `st_film`, `st_orb`, `st_place`, and the transitions `st_tr_fade`, `st_tr_wipe`, `st_tr_push`, `st_tr_zoom`, `st_tr_flash`, `st_tr_glitch`, `st_tr_ripple`.
+
+`lib/studio_react.nex`: pictures driven by measured sound: `st_hit` (a pulse that decays after each onset), `st_band_level`, `st_cut_points` (cuts chosen from the onsets). `art/studio/react.nex` is a reel whose cuts, pulses and colour come from its own soundtrack.
+
+`lib/studio_legible.nex`: WCAG contrast measured on the pixels behind a text box, and `st_legible`, which adds the lightest scrim that reaches a ratio.
+
+`lib/studio_key.nex`: `st_key` (key, shrink and feather the matte), `st_over`, `st_shadow`.
 
 `lib/studio_text.nex`: `st_text`, `st_text_center`, `st_text_reveal` (letter by letter), `st_text_mask`, `st_text_width`. Upper case only. Outline, shadow and glow are options.
 
@@ -93,9 +116,12 @@ Clip kinds: `solid`, `aurora`, `orb`, `image` (cover fit with an animated `zoom`
 
 - Every kernel has a reference implementation written in NEX (`tests/studio.nex`, `studio2.nex`, `studio3.nex`, `studio_audio.nex`): slower, independent code, compared on small images and short signals to 1e-6 (1e-9 for the filters).
 - Breaking any kernel by hand (a changed coefficient, an inverted sign, a shifted window) makes the suites fail; the mutations tried are the ones a reviewer would try first, and the ones that survived at first led to stronger tests.
+- The 3D LUT equals ffmpeg's `lut3d` on the test image (`tests/studio_color_check.py`); the spectrum equals numpy's to 1e-13 dB and the onset detector finds the two hits of the demo soundtrack and nothing else (`tests/studio_analysis_check.py`).
 - Audio has a second, independent oracle in Python (`tests/studio_audio_check.py`): the loudness agrees with ffmpeg's `ebur128` within 0.1 LU (0.02 in the run recorded here), the filters match the analytic frequency response within 0.05 dB over 29 tone and filter pairs, and the limiter's FFT-oversampled peak is checked against its ceiling.
 - The library (`tests/studio_lib.nex`, `studio_text.nex`, `timeline.nex`) is tested by properties: transitions reach both ends, push moves the right way, fades are linear, identities are identities.
 - Tests found real defects while this was written: a transition that moved the wrong way, a limiter that skipped the first milliseconds, a text width that disagreed with how text is drawn.
+
+Music has its own page: [`docs/MUSIC.md`](MUSIC.md). What is and is not covered, compared with the tools editors use, is in [`docs/STUDIO_COVERAGE.md`](STUDIO_COVERAGE.md).
 
 ## Measured, not claimed
 

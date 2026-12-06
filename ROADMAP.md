@@ -63,6 +63,8 @@ The preceding milestones are historical records or plans, not current capability
 - FORGE 0.0.11 is a downloadable preview. The tested source additionally supports direct ARM64 ELF/Mach-O images, embedded ad-hoc signatures, local bounded i64 lists, and self-tail recursion. Physical M4 execution has been confirmed for the direct signed list demo (exit status 245).
 - ANVIL 0.0.12 is released as the first signed release (v0.0.12, Ed25519 manifest). Artwork is generated from an actual signed executable and checked independently. The next release is 0.0.13 LEDGER: the package manager (docs/PACKAGES.md) with PLATE 005.
 
+- STUDIO 0.0.14 (candidate): compositing, colour, keying, audio and analysis kernels checked against NEX references and independent oracles ([docs/STUDIO.md](docs/STUDIO.md)); music theory and sheet music checked like a program ([docs/MUSIC.md](docs/MUSIC.md)); PLATE 008. It composes by code; it is not a generative model and it does not read video. The media timeline still has no sound in its graph, so that gate stays planned.
+
 ### Next gates toward a native bootstrap
 
 | Gate | Work | Evidence required |

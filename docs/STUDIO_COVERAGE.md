@@ -81,6 +81,9 @@ Status: **verified** (code and tests exist and pass) · **partial** (works, with
 | Loudness, BS.1770 integrated | Audition, Premiere | `audio_lufs` | verified (agrees with ffmpeg to 0.02 LU) | `tests/studio_audio_check.py` |
 | Spectrum, envelope, onsets | Audition | `audio_bands`, `audio_envelope`, `audio_onsets` | verified (spectrum equals numpy to 1e-13 dB) | `tests/studio_analysis_check.py` |
 | Synthesis: pads, kicks, snares, hats, noise | DAWs | built from the language (see `art/studio/react.nex`) | partial | `art/studio/*.nex` |
+| Instrument voices in tune (string, piano, bell, pad, bass) | DAWs, samplers | `audio_voice` | verified (pitch by independent FFT; simple models, not samples) | `tests/studio_voice_check.py` |
+| Sheet music: meters, keys, note values, ties, dynamics, tempo ramps | Sibelius, MuseScore, DAW piano roll | `lib/music.nex`, `lib/score.nex`, `lib/score_render.nex` | verified (no repeats, ornaments, MusicXML or MIDI files yet) | `tests/music.nex`, `score.nex`, `score_check.py` |
+| Tempo, meter and key estimated from a recording | DAWs, Melodyne | none | planned | |
 | Reverb, delay, chorus | Audition | none | planned | |
 | Noise reduction, de-esser, gate | Audition | none | planned | |
 | Pitch and time stretch | Audition | none | planned | |
