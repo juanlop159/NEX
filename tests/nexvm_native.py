@@ -219,11 +219,20 @@ def digest(status, out, err, files):
     return h.hexdigest()
 
 
+# STUDIO's whole-image and audio kernels are Go-host primitives; nexvm does not have them (docs/STUDIO.md).
+# Programs that call them, directly or through a library, are not part of this differential corpus; their
+# correctness is checked against NEX references and independent oracles by the studio suites instead.
+HOST_KERNELS = ("img_", "image_read", "png_rgba(", "wav_read(", "audio_biquad(", "audio_compress(", "audio_limit(",
+                "audio_lufs(", "audio_bands(", "audio_envelope(", "audio_onsets(", "audio_voice(", "audio_mix(", "lut_read_cube(")
+
+
 def check_corpus(vm, work, update):
     tree = work / "corpus"
     for d in ("lib", "tests", "examples", "core"):
         shutil.copytree(ROOT / d, tree / d)
     programs = sorted(str(p.relative_to(tree)) for d in ("tests", "examples") for p in (tree / d).glob("*.nex"))
+    host_only = [p for p in programs if uses(tree / p, HOST_KERNELS)]
+    programs = [p for p in programs if p not in host_only]
     golden = json.loads(GOLDEN.read_text()) if GOLDEN.exists() else {}
     fresh, compared, skipped = {}, 0, 0
     for rel in programs:
@@ -253,7 +262,8 @@ def check_corpus(vm, work, update):
     else:
         assert golden.get("corpus") == fresh, sorted(k for k in fresh if golden.get("corpus", {}).get(k) != fresh[k])
     note = "" if not skipped else f"; {skipped} math-dependent programs checked against ARM64 goldens only (the Go host's math differs on this CPU)"
-    print(f"PASS corpus: {compared} of {len(programs)} programs identical to the Go host (status, stderr, stdout, files); all match goldens{note}")
+    host_note = f"; {len(host_only)} programs that call host-only STUDIO kernels are left to their own suites" if host_only else ""
+    print(f"PASS corpus: {compared} of {len(programs)} programs identical to the Go host (status, stderr, stdout, files); all match goldens{note}{host_note}")
 
 
 def check_math(vm, work, update):
