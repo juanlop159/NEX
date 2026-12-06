@@ -19,7 +19,7 @@ Status: **verified** (code and tests exist and pass) · **partial** (works, with
 | Clean plate from many frames | Photoshop stack median | `img_median` | verified | `tests/studio3.nex` |
 | Displacement, ripple, glitch | After Effects | `img_displace`, `st_ripple`, `st_glitch` | verified | `tests/studio2.nex`, `studio_lib.nex` |
 | Vector shapes, paths, rounded rectangles | Illustrator, AE shape layers | none beyond the stroke font polygon fill | planned | |
-| Chroma key and spill suppression | Premiere Ultra Key | none | planned | |
+| Chroma key, spill suppression, matte shrink and feather, composite, shadow | Premiere Ultra Key, Keylight | `img_chroma_key`, `st_key`, `st_over`, `st_shadow` | verified on synthetic green-screen frames (not yet on real camera footage) | `tests/studio_key.nex`, `studio_key_lib.nex` |
 | Image tracking, stabilisation | AE, Premiere | none | planned | |
 | Perspective and 3D camera, parallax | After Effects | none | planned | |
 | Liquify, mesh warp | Photoshop | `img_displace` covers map-driven warps only | partial | |
@@ -100,7 +100,7 @@ Status: **verified** (code and tests exist and pass) · **partial** (works, with
 ## Order of work
 
 1. Colour: done for levels, curves, CDL, selective hue, LUT and sharpen; next a spline curve editor, colour wheels over CDL, denoise.
-2. Cut-outs: chroma key with spill suppression, matte refinement, vector shapes.
+2. Cut-outs: chroma key done on synthetic frames; next real footage trials with the reels session, vector shapes.
 3. Timeline: per-clip keyframed properties, speed ramps, adjustment layers.
 4. Type: TrueType outlines read and rasterised in NEX.
 5. Sound: reverb and delay, noise gate and de-esser.

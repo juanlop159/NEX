@@ -263,6 +263,68 @@ func colorBuiltin(s string, a []Val) Val {
 		}
 		return Val{A: out, K: 1}
 	}
-	fail("unknown studio builtin %s", s)
-	return Val{}
+	return keyBuiltin(s, a)
+}
+
+// BT.709 chroma of an RGB triple in 0..1: (Cb, Cr) in about -0.5..0.5.
+func chromaOf(r, g, b float64) (float64, float64, float64) {
+	y := 0.2126*r + 0.7152*g + 0.0722*b
+	return y, (b - y) / 1.8556, (r - y) / 1.5748
+}
+
+func keyBuiltin(s string, a []Val) Val {
+	if s != "img_chroma_key" {
+		fail("unknown studio builtin %s", s)
+	}
+	// (img, w, h, key, tolerance, softness, spill) -> [rgb, matte]
+	// matte is a 3-channel image: 0 where the key colour is, 255 where the subject is, with a
+	// smooth ramp between tolerance and tolerance+softness (distances in the Cb/Cr plane).
+	// Spill suppression removes the key colour's component from the chroma of pixels
+	// weighted by (spill * how keyed-ish they are), keeping luma.
+	w, h := a[1].int(), a[2].int()
+	src := studioImage(a[0], w, h)
+	key := a[3].int()
+	tol, soft, spill := a[4].num(), a[5].num(), a[6].num()
+	if key < 0 || key > 0xFFFFFF || math.IsNaN(tol+soft+spill) || tol < 0 || tol > 1 || soft < 0 || soft > 1 || spill < 0 || spill > 1 {
+		fail("invalid key")
+	}
+	kr, kg, kb := unpackRGB(key)
+	_, kcb, kcr := chromaOf(kr/255, kg/255, kb/255)
+	kn := math.Hypot(kcb, kcr)
+	if kn < 0.02 {
+		fail("the key colour has no chroma (it is grey)")
+	}
+	ucb, ucr := kcb/kn, kcr/kn
+	rgb := make([]float64, len(src))
+	mat := make([]float64, len(src))
+	for i := 0; i < len(src); i += 3 {
+		r, g, b := src[i]/255, src[i+1]/255, src[i+2]/255
+		y, cb, cr := chromaOf(r, g, b)
+		d := math.Hypot(cb-kcb, cr-kcr)
+		var al float64
+		switch {
+		case d <= tol:
+			al = 0
+		case soft > 0 && d < tol+soft:
+			t := (d - tol) / soft
+			al = t * t * (3 - 2*t)
+		default:
+			al = 1
+		}
+		// spill: the part of the chroma that points toward the key, scaled
+		proj := cb*ucb + cr*ucr
+		if proj > 0 && spill > 0 {
+			k := spill * proj
+			cb -= k * ucb
+			cr -= k * ucr
+		}
+		nr := y + 1.5748*cr
+		nb := y + 1.8556*cb
+		ng := (y - 0.2126*nr - 0.0722*nb) / 0.7152
+		rgb[i], rgb[i+1], rgb[i+2] = clamp01(nr)*255, clamp01(ng)*255, clamp01(nb)*255
+		mat[i], mat[i+1], mat[i+2] = al*255, al*255, al*255
+	}
+	l := listval()
+	*l.list() = append(*l.list(), Val{A: rgb, K: 1}, Val{A: mat, K: 1})
+	return l
 }

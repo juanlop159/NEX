@@ -30,7 +30,7 @@ mv aurora.png aurora-fast.png
 cmp aurora.png aurora-fast.png
 echo 'PASS aurora native/reference pixel bytes identical' 
 "$BIN" run "$ROOT/tests/graphics_equivalence.nex"
-for t in studio studio2 studio3 studio_lib studio_text studio_audio studio_analysis studio_react studio_legible studio_color timeline; do
+for t in studio studio2 studio3 studio_lib studio_text studio_audio studio_analysis studio_react studio_legible studio_color studio_key studio_key_lib timeline; do
   "$BIN" run "$ROOT/tests/$t.nex"
 done
 echo 'PASS studio kernels and library agree with their NEX references'

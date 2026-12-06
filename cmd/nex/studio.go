@@ -53,6 +53,7 @@ var studioArities = map[string]int{
 	"lut_read_cube":    1,
 	"img_lut":          3,
 	"img_unsharp":      6,
+	"img_chroma_key":   7,
 }
 
 func studioImage(a Val, w, h int) []float64 {
