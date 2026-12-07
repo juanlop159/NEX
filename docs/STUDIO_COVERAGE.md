@@ -84,8 +84,11 @@ Status: **verified** (code and tests exist and pass) · **partial** (works, with
 | Instrument voices in tune (string, piano, bell, pad, bass) | DAWs, samplers | `audio_voice` | verified (pitch by independent FFT; simple models, not samples) | `tests/studio_voice_check.py` |
 | Sheet music: meters, keys, note values, ties, dynamics, tempo ramps | Sibelius, MuseScore, DAW piano roll | `lib/music.nex`, `lib/score.nex`, `lib/score_render.nex` | verified (no repeats, ornaments, MusicXML or MIDI files yet) | `tests/music.nex`, `score.nex`, `score_check.py` |
 | Tempo, meter and key estimated from a recording | DAWs, Melodyne | none | planned | |
-| Reverb, delay, chorus | Audition | none | planned | |
-| Noise reduction, de-esser, gate | Audition | none | planned | |
+| Delay (feedback, damping, stereo times) | Audition | `audio_delay` | verified (equals its closed-form transfer function) | `tests/studio_fx_check.py` |
+| Reverb | Audition | `audio_reverb` | partial (algorithmic, Freeverb family; equals its transfer function, no convolution or room modelling) | `tests/studio_fx_check.py` |
+| Gate | Audition | `audio_gate` | verified against a numpy reference (no look-ahead, no frequency-selective sidechain yet) | `tests/studio_fx_check.py` |
+| Chorus, flanger | Audition | none | planned | |
+| Noise reduction, de-esser | Audition | none | planned | |
 | Tempo, metre, key and swing of a piece | DJ and DAW analysers | `lib/listen.nex` | partial (synthetic pieces only: 240 of 240 keys, 221 of 240 tempos, the rest fast pieces read at half tempo; no real recordings measured) | `tests/listen.nex`, `listen_check.py` |
 | Pitch and time stretch | Audition | none | planned | |
 | Speech to subtitles | CapCut | none (no speech recognition) | planned | |
@@ -107,7 +110,7 @@ Status: **verified** (code and tests exist and pass) · **partial** (works, with
 2. Cut-outs: chroma key done on synthetic frames; next real footage trials with the reels session, vector shapes.
 3. Timeline: per-clip keyframed properties, speed ramps, adjustment layers.
 4. Type: TrueType outlines read and rasterised in NEX.
-5. Sound: reverb and delay, noise gate and de-esser.
+5. Sound: reverb, delay and gate done; next chorus, de-esser, noise reduction.
 6. Video input.
 
 Each step ships with a reference implementation, an independent check where one exists, mutation testing of the checks, and a line in this table.

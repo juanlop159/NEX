@@ -8,6 +8,10 @@ It is **not** a generative model. NEX does not turn a prompt into photoreal foot
 
 *PLATE 008 is drawn by [`art/sketch/plate8.nex`](../art/sketch/plate8.nex) using the same toolkit it describes.*
 
+![PLATE 010](../assets/plate-010.png)
+
+*PLATE 010 is drawn by [`art/sketch/plate10.nex`](../art/sketch/plate10.nex): the effects below, measured while the sheet is drawn. Five of its 47 readings miss their tolerance and are shown as misses.*
+
 ## Layers
 
 | Layer | Where | What |
@@ -74,6 +78,9 @@ All limits are checked: sizes up to 4000 per side, finite numbers, matching leng
 | `audio_flux(s, rate, hop)` / `audio_chroma(s, rate, hop, a4)` | Onset strength and the 12 pitch classes, for tempo, metre and key (`lib/listen.nex`, see `docs/MUSIC.md`). |
 | `audio_voice(kind, freq, dur, amp, rate)` | An instrument note: 0 sine, 1 plucked string, 2 pad, 3 bell, 4 bass, 5 piano. |
 | `audio_mix(dst, src, offset_frames, gain_left, gain_right)` | Adds a clip into a track. |
+| `audio_delay(s, rate, left_ms, right_ms, feedback, damp_hz, mix, tail_ms)` | Stereo feedback delay with a separate time per channel, feedback up to 0.98, one-pole damping in the loop (0 = off). The output is `tail_ms` longer so the echoes ring out. |
+| `audio_reverb(s, rate, room, damp, width, mix, tail_ms)` | Freeverb-style algorithmic reverb: eight damped feedback combs in parallel and four allpass stages in series per channel, the right channel offset by 23 samples; delay lengths scale with the rate. `room`, `damp`, `width` and `mix` are 0 to 1. Not a convolution reverb and not a model of any real room. |
+| `audio_gate(s, rate, threshold_db, attack_ms, hold_ms, release_ms, range_db, sidechain)` | Downward gate: open while the louder channel was at or above the threshold within the last `hold_ms`; the gain moves toward 1 or toward `range_db` with one-pole attack and release. Pass `array(0)` to detect on the signal itself. |
 
 The limiter estimates inter-sample peaks with 64-tap windowed-sinc interpolation at 8x, applies a lookahead gain, then measures its own output the same way and limits again (at most three extra passes). On the test material the 16x FFT-oversampled peak stays within 0.5 percent of the ceiling (about 0.04 dB). It is **not** a certified true-peak limiter.
 
@@ -119,6 +126,7 @@ Clip kinds: `solid`, `aurora`, `orb`, `image` (cover fit with an animated `zoom`
 - Breaking any kernel by hand (a changed coefficient, an inverted sign, a shifted window) makes the suites fail; the mutations tried are the ones a reviewer would try first, and the ones that survived at first led to stronger tests.
 - The 3D LUT equals ffmpeg's `lut3d` on the test image (`tests/studio_color_check.py`); the spectrum equals numpy's to 1e-13 dB and the onset detector finds the two hits of the demo soundtrack and nothing else (`tests/studio_analysis_check.py`).
 - Audio has a second, independent oracle in Python (`tests/studio_audio_check.py`): the loudness agrees with ffmpeg's `ebur128` within 0.1 LU (0.02 in the run recorded here), the filters match the analytic frequency response within 0.05 dB over 29 tone and filter pairs, and the limiter's FFT-oversampled peak is checked against its ceiling.
+- Delay and reverb are also checked against their closed-form transfer functions: the kernel's impulse response is Fourier-transformed in Python and compared with the formula (delay line with feedback and damping; Freeverb's combs, allpass stages and stereo mix). The worst difference on the runs recorded here is under 1e-9 (`tests/studio_fx_check.py`). The gate is compared with a numpy reference written in a different formulation. 27 deliberate breakages of these kernels (a changed delay, a shifted tuning, a wrong sign, a dropped channel) all make the checks fail.
 - The library (`tests/studio_lib.nex`, `studio_text.nex`, `timeline.nex`) is tested by properties: transitions reach both ends, push moves the right way, fades are linear, identities are identities.
 - Tests found real defects while this was written: a transition that moved the wrong way, a limiter that skipped the first milliseconds, a text width that disagreed with how text is drawn.
 

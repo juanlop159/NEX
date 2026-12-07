@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "asOf": "2026-12-06",
-  "sourceCommit": "26b40fac33443b00c6b0d4a9f52af725e1c1ac8d",
-  "release": "0.0.14 STUDIO",
-  "next": "0.0.15 LISTEN",
+  "sourceCommit": "1cfef892dce485b5f9b5bb81e1c21bc644f49bd9",
+  "release": "0.0.15 LISTEN",
+  "next": "0.0.16 SPACE",
   "groups": [
     {
       "id": "01",
@@ -425,6 +425,17 @@
           "evidence": "docs/MUSIC.md",
           "requires": [
             "score",
+            "studio"
+          ]
+        },
+        {
+          "id": "space",
+          "en": "Space and dynamics: delay, reverb and gate",
+          "es": "Espacio y dinámica: eco, reverberación y compuerta",
+          "status": "verified",
+          "criterion": "Delay and reverb equal their analytic transfer functions (Fourier transform of the impulse response against the closed form) and NEX references; the gate equals a numpy reference with an exact hold window; 27 mutations of the kernels all fail the checks",
+          "evidence": "docs/STUDIO.md",
+          "requires": [
             "studio"
           ]
         },

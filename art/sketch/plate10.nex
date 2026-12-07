@@ -1,0 +1,996 @@
+# PLATE 010 · TWELVE DELAY LINES: A ROOM MADE OF ARITHMETIC.
+# The space kit of NEX (the host kernels audio_delay, audio_reverb and audio_gate, with audio_bands to look at them), drawn in
+# graphite by a NEX program.
+#   Fig. 1  the echo: a click through audio_delay, every echo read from the WAV against the law mix * feedback^(k-1)
+#   Fig. 2  the comb: noise through the same line, and the teeth of its spectrum (audio_bands) at multiples of 1 / delay
+#   Fig. 3  the room: eight combs and four allpass a side, and the decay of three rooms read as energy against time (RT60)
+#   Fig. 4  width: the same tail in L and R at width 0 and 1, and the correlation of the two sides at five widths
+#   Fig. 5  the gate: attack, hold and release read off the gain it applied, and a pad keyed by another signal
+# Every number on the sheet is measured while it is drawn, on a WAV that this program writes and reads back. Nothing
+# measured is typed in; the only typed values are the parameters of the calls and the laws they are compared with, and
+# they are printed as "written". tests/plate10_art.py measures the same WAVs again with numpy and checks the numbers this
+# program leaves in plate10_numbers.txt. Times are never printed.
+# The kernels are primitives of the Go host. nexvm does not have them, so this sheet is drawn by the host only.
+# Run it from the repository root: nex run art/sketch/plate10.nex
+# Leaves plate10.png, plate10_numbers.txt and the WAV files plate10_click_8k.wav, plate10_click_16k.wav, plate10_echo.wav, plate10_noise.wav,
+# plate10_comb.wav, plate10_room1.wav to plate10_room3.wav, plate10_width1.wav to plate10_width5.wav, plate10_gate_in.wav,
+# plate10_gate_out.wav, plate10_pad.wav, plate10_key.wav and plate10_keyed.wav.
+use "pencil.nex";
+
+# ---------------------------------------------------------------- text and numbers
+# ---------------------------------------------------------------- text and numbers
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn cat4(a,b,c,d) {return concat(cat3(a,b,c),d);}
+fn cat5(a,b,c,d,e) {return concat(cat4(a,b,c,d),e);}
+fn cat6(a,b,c,d,e,f) {return concat(cat5(a,b,c,d,e),f);}
+fn cat7(a,b,c,d,e,f,g) {return concat(cat6(a,b,c,d,e,f),g);}
+fn cat8(a,b,c,d,e,f,g,h) {return concat(cat7(a,b,c,d,e,f,g),h);}
+fn p10_itoa(n) {
+ if n<0 {return concat("-",p10_itoa(0-n));}
+ if n<10 {return slice("0123456789",n,n+1);}
+ let q=floor(n/10);let r=n-q*10;
+ return concat(p10_itoa(q),slice("0123456789",r,r+1));
+}
+fn p10_pow10(d) {let r=1;let i=0;while i<d {r=r*10;i=i+1;}return r;}
+# x with d decimals, rounded half up.
+fn p10_fix(x,d) {
+ let neg=0;let ax=x;if x<0 {neg=1;ax=0-x;}
+ let sc=p10_pow10(d);let v=floor(ax*sc+0.5);let ip=floor(v/sc);let fp=v-ip*sc;
+ let s=p10_itoa(ip);
+ if d>0 {let f=p10_itoa(fp);while len(f)<d {f=concat("0",f);}s=cat3(s,".",f);}
+ if neg==1 && v>0 {s=concat("-",s);}
+ return s;
+}
+fn p10_chr(c) {
+ return slice(" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",c-32,c-31);
+}
+# Text for the pencil font: letters upper-case; a thin space before a decimal point keeps 0.5 from reading 05.
+fn p10_ink(s) {
+ let out="";let i=0;
+ while i<len(s) {
+  let c=s[i];
+  if c>=97 && c<=122 {c=c-32;}
+  if c==46 && i>0 && s[i-1]>=48 && s[i-1]<=57 && i+1<len(s) && s[i+1]>=48 && s[i+1]<=57 {out=concat(out," ");}
+  out=concat(out,p10_chr(c));
+  i=i+1;
+ }
+ return out;
+}
+# The same value as a token without spaces, for plate9_numbers.txt.
+fn p10_tok(s) {
+ let out="";let i=0;
+ while i<len(s) {let c=s[i];if c==32 {c=95;}out=concat(out,p10_chr(c));i=i+1;}
+ return out;
+}
+
+# ---------------------------------------------------------------- drawing context
+# c = [sheet, font, counter]
+fn p10_seed(c) {c[2][0]=c[2][0]+13;return c[2][0];}
+fn p10_hw(cap) {return max(0.5,cap*0.066);}
+fn p10_pr(cap) {return 0.78+min(0.17,cap*0.008);}
+fn p10_tx(c,t,x,y,cap) {return pc_label(c[0],c[1],p10_ink(t),x,y,cap,p10_hw(cap),p10_pr(cap),p10_seed(c));}
+fn p10_txc(c,t,x,y,cap) {return pc_centered(c[0],c[1],p10_ink(t),x,y,cap,p10_hw(cap),p10_pr(cap),p10_seed(c));}
+fn p10_txr(c,t,x,y,cap) {return pc_right(c[0],c[1],p10_ink(t),x,y,cap,p10_hw(cap),p10_pr(cap),p10_seed(c));}
+fn ln(c,x0,y0,x1,y1,hw,pr) {return pc_line(c[0],x0,y0,x1,y1,hw,pr,p10_seed(c));}
+fn bx(c,x0,y0,x1,y1,hw,pr) {return pc_box(c[0],x0,y0,x1,y1,hw,pr,p10_seed(c));}
+fn hatch(c,x0,y0,x1,y1,gap,hw,pr) {return pc_hatch(c[0],x0,y0,x1,y1,gap,hw,pr,p10_seed(c));}
+fn dash(c,x0,y0,x1,y1,on,off,hw,pr) {return pc_dash(c[0],x0,y0,x1,y1,on,off,hw,pr,p10_seed(c));}
+fn ell(c,cx,cy,rx,ry,hw,pr) {return pc_ellipse(c[0],cx,cy,rx,ry,hw,pr,p10_seed(c));}
+fn arrow(c,x0,y0,cx,cy,x1,y1,hw,pr) {return pc_arrow(c[0],x0,y0,cx,cy,x1,y1,hw,pr,p10_seed(c));}
+fn cross(c,x,y,r,hw,pr) {ln(c,x-r,y-r,x+r,y+r,hw,pr);ln(c,x-r,y+r,x+r,y-r,hw,pr);return 0;}
+fn tick(c,x,y,hw,pr) {ln(c,x-4,y+1,x-1.2,y+4.5,hw,pr);ln(c,x-1.2,y+4.5,x+5,y-5,hw,pr);return 0;}
+# A registration mark, as on a drafting sheet.
+fn reg(c,x,y) {ell(c,x,y,6,6,0.6,0.8);ln(c,x-10,y,x+10,y,0.5,0.7);ln(c,x,y-10,x,y+10,0.5,0.7);return 0;}
+
+# ---------------------------------------------------------------- listening
+# Write the samples as a WAV, read the file back: what is measured is what is in the file.
+fn p10_hear(path, x, rate) {
+ wav(path, rate, x);
+ let rd = wav_read(path);
+ assert(rd[0] == rate && len(rd[1]) == len(x));
+ return rd[1];
+}
+fn p10_pi() {return 3.141592653589793;}
+fn p10_db(v) {return 20 * log(v) / log(10);}
+fn p10_lin(db) {return exp(db * log(10) / 20);}
+fn p10_pw(b, e) {let r = 1; let i = 0; while i < e {r = r * b; i = i + 1;} return r;}
+fn p10_frames(ms, rate) {return floor(ms * rate / 1000 + 0.5);}
+fn p10_peak(a) {let m = 0; let i = 0; while i < len(a) {let v = abs(a[i]); if v > m {m = v;} i = i + 1;} return m;}
+fn p10_max(a) {let m = a[0]; let i = 1; while i < len(a) {if a[i] > m {m = a[i];} i = i + 1;} return m;}
+fn p10_min(a) {let m = a[0]; let i = 1; while i < len(a) {if a[i] < m {m = a[i];} i = i + 1;} return m;}
+fn p10_click(path, rate) {let x = array(2); x[0] = 1; x[1] = 1; return p10_hear(path, x, rate);}
+# Least squares slope of ys against xs.
+fn p10_slope(xs, ys) {
+ let n = len(xs); let sx = 0; let sy = 0; let sxy = 0; let sxx = 0; let i = 0;
+ while i < n {sx = sx + xs[i]; sy = sy + ys[i]; sxy = sxy + xs[i] * ys[i]; sxx = sxx + xs[i] * xs[i]; i = i + 1;}
+ return (n * sxy - sx * sy) / (n * sxx - sx * sx);
+}
+
+# ---- Fig. 1: the echo.
+# [0 rate, 1 delay left (frames), 2 delay right (frames), 3 fb, 4 mix, 5 amp of the click, 6 samples read back,
+#  7 measured left, 8 expected left, 9 measured right, 10 expected right, 11 worst difference, 12 peak of every other frame,
+#  13 dry read, 14 dry expected, 15 slope read (dB per echo), 16 slope expected, 17 levels read (dB, left then right), 18 their k]
+fn p10_echo_read(rate) {
+ let fb = 0.7; let mix = 0.75; let lms = 120; let rms = 180; let tail = 1200;
+ let inp = p10_click("plate10_click_8k.wav", rate); let amp0 = inp[0];
+ let e = p10_hear("plate10_echo.wav", audio_delay(inp, rate, lms, rms, fb, 0, mix, tail), rate);
+ let n = len(e) / 2; let dl = p10_frames(lms, rate); let dr = p10_frames(rms, rate);
+ let kl = floor((n - 1) / dl); let kr = floor((n - 1) / dr);
+ let ml = list(); let el = list(); let mr = list(); let er = list();
+ let worst = 0; let ys = list(); let ks = list(); let k = 1;
+ while k <= kl {
+  let m = e[k * dl * 2]; let x = mix * amp0 * p10_pw(fb, k - 1);
+  push(ml, m); push(el, x); if abs(m - x) > worst {worst = abs(m - x);}
+  push(ys, p10_db(m / (mix * amp0))); push(ks, k); k = k + 1;
+ }
+ k = 1;
+ while k <= kr {
+  let m = e[k * dr * 2 + 1]; let x = mix * amp0 * p10_pw(fb, k - 1);
+  push(mr, m); push(er, x); if abs(m - x) > worst {worst = abs(m - x);}
+  push(ys, p10_db(m / (mix * amp0))); push(ks, k); k = k + 1;
+ }
+ let dry = (1 - mix) * amp0;
+ if abs(e[0] - dry) > worst {worst = abs(e[0] - dry);}
+ if abs(e[1] - dry) > worst {worst = abs(e[1] - dry);}
+ let quiet = 0; let t = 1;
+ while t < n {
+  let a = abs(e[t * 2]); let b = abs(e[t * 2 + 1]);
+  if t % dl == 0 && t <= kl * dl {a = 0;}
+  if t % dr == 0 && t <= kr * dr {b = 0;}
+  if a > quiet {quiet = a;} if b > quiet {quiet = b;}
+  t = t + 1;
+ }
+ let out = list();
+ push(out, rate); push(out, dl); push(out, dr); push(out, fb); push(out, mix); push(out, amp0); push(out, e);
+ push(out, ml); push(out, el); push(out, mr); push(out, er); push(out, worst); push(out, quiet);
+ push(out, e[0]); push(out, dry); push(out, p10_slope(ks, ys)); push(out, p10_db(fb)); push(out, ys); push(out, ks);
+ return out;
+}
+
+# ---- Fig. 2: the comb.
+fn p10_hi(rate) {return min(16000, 0.45 * rate);}
+fn p10_edge(b, nb, rate) {return 40 * exp(log(p10_hi(rate) / 40) * b / nb);}
+fn p10_centre(b, nb, rate) {return sqrt(p10_edge(b, nb, rate) * p10_edge(b + 1, nb, rate));}
+# The band that holds f.
+fn p10_band_of(f, nb, rate) {
+ if f < 40 || f >= p10_hi(rate) {return -1;}
+ return floor(log(f / 40) / log(p10_hi(rate) / 40) * nb);
+}
+# The power of every band, averaged over the frames, in dB.
+fn p10_band_mean(b, nb) {
+ let fr = len(b) / nb; let out = array(nb); let k = 0;
+ while k < nb {
+  let s = 0; let f = 0;
+  while f < fr {s = s + exp(b[f * nb + k] * log(10) / 10); f = f + 1;}
+  out[k] = 10 * log(s / fr) / log(10); k = k + 1;
+ }
+ return out;
+}
+# [0 rate, 1 delay (frames), 2 fb, 3 bands in, 4 bands out, 5 hop, 6 nb, 7 frames, 8 f0, 9 teeth: list of [k, fk, band, read centre, contrast dB, ok]]
+fn p10_comb_read(rate) {
+ let fb = 0.85; let ms = 4; let n = 24000; let hop = 512; let nb = 64;
+ let x = array(n * 2); let i = 0;
+ while i < n {let v = 0.1 * (2 * pc_hash(i * 13 + 7) - 1); x[i * 2] = v; x[i * 2 + 1] = v; i = i + 1;}
+ let inp = p10_hear("plate10_noise.wav", x, rate);
+ let out = p10_hear("plate10_comb.wav", audio_delay(inp, rate, ms, ms, fb, 0, 1, 100), rate);
+ assert(p10_peak(out) < 0.99);
+ let bi = p10_band_mean(audio_bands(inp, rate, hop, nb), nb);
+ let raw = audio_bands(out, rate, hop, nb); let bo = p10_band_mean(raw, nb);
+ let d = p10_frames(ms, rate); let f0 = rate / d; let teeth = list(); let k = 1;
+ while k * f0 < p10_hi(rate) {
+  let fk = k * f0; let bk = p10_band_of(fk, nb, rate);
+  let p = -1; let b = 0;
+  while b < nb {
+   let c = p10_centre(b, nb, rate);
+   if abs(c - fk) <= f0 / 2 {if p < 0 {p = b;} else {if bo[b] > bo[p] {p = b;}}}
+   b = b + 1;
+  }
+  # the valley: the bands that lie around the middle between this tooth and the next
+  let vs = 0; let vn = 0; b = 0;
+  while b < nb {
+   let c = p10_centre(b, nb, rate);
+   if abs(c - (fk + f0 / 2)) <= f0 / 4 {vs = vs + exp(bo[b] * log(10) / 10); vn = vn + 1;}
+   b = b + 1;
+  }
+  let contrast = -99; if vn > 0 && p >= 0 {contrast = bo[p] - 10 * log(vs / vn) / log(10);}
+  let ok = 0; if p == bk && contrast >= 3 {ok = 1;}
+  let t = list(); push(t, k); push(t, fk); push(t, bk); push(t, p10_centre(p, nb, rate)); push(t, contrast); push(t, ok); push(t, p); push(t, vn);
+  push(teeth, t); k = k + 1;
+ }
+ let r = list(); push(r, rate); push(r, d); push(r, fb); push(r, bi); push(r, bo); push(r, hop); push(r, nb); push(r, len(raw) / nb); push(r, f0); push(r, teeth);
+ return r;
+}
+
+# ---- Fig. 3: the room.
+# Energy still to come after each frame, in dB below the whole: Schroeder's backward integral of the two channels.
+fn p10_edc(x) {
+ let n = len(x) / 2; let e = array(n); let acc = 0; let i = n - 1;
+ while i >= 0 {acc = acc + x[i * 2] * x[i * 2] + x[i * 2 + 1] * x[i * 2 + 1]; e[i] = acc; i = i - 1;}
+ let tot = e[0]; i = 0;
+ while i < n {e[i] = 10 * log(e[i] / tot) / log(10); i = i + 1;}
+ return e;
+}
+# RT60: the slope of the decay curve between -5 and -35 dB, extended to -60 dB. Returns [rt60, slope dB/s, first time at -5, first time at -35, first time at -60].
+fn p10_rt60(edc, rate) {
+ let n = len(edc); let ts = list(); let ys = list(); let t5 = -1; let t35 = -1; let t60 = -1; let i = 0;
+ while i < n {
+  let v = edc[i];
+  if v <= -5 && v >= -35 {push(ts, i / rate); push(ys, v);}
+  if t5 < 0 && v <= -5 {t5 = i / rate;}
+  if t35 < 0 && v <= -35 {t35 = i / rate;}
+  if t60 < 0 && v <= -60 {t60 = i / rate;}
+  i = i + 1;
+ }
+ let s = p10_slope(ts, ys); let mt = 0; let my = 0; let q = 0;
+ while q < len(ts) {mt = mt + ts[q]; my = my + ys[q]; q = q + 1;}
+ mt = mt / len(ts); my = my / len(ts);
+ let r = list(); push(r, 0 - 60 / s); push(r, s); push(r, t5); push(r, t35); push(r, t60); push(r, my - s * mt);
+ return r;
+}
+# [0 rate, 1 rooms, 2 damp, 3 decay curves (dB, per frame), 4 rt60 lists, 5 tail frames]
+fn p10_room_read(rate) {
+ let rooms = list(); push(rooms, 0.2); push(rooms, 0.5); push(rooms, 0.95);
+ let damp = 0.3; let inp = p10_click("plate10_click_16k.wav", rate);
+ let curves = list(); let rts = list(); let i = 0;
+ while i < 3 {
+  let y = p10_hear(concat("plate10_room", concat(p10_itoa(i + 1), ".wav")), audio_reverb(inp, rate, rooms[i], damp, 1, 1, 9000), rate);
+  let e = p10_edc(y); push(curves, e); push(rts, p10_rt60(e, rate)); i = i + 1;
+ }
+ let r = list(); push(r, rate); push(r, rooms); push(r, damp); push(r, curves); push(r, rts);
+ return r;
+}
+
+# ---- Fig. 4: width.
+# Correlation of L and R at width w when A and B are the two sides read at width 1: L = w1 A + w2 B, R = w2 A + w1 B.
+fn p10_pred(ea, eb, sab, w) {
+ let w1 = w / 2 + 0.5; let w2 = (1 - w) / 2;
+ let cov = w1 * w2 * (ea + eb) + (w1 * w1 + w2 * w2) * sab;
+ let vl = w1 * w1 * ea + w2 * w2 * eb + 2 * w1 * w2 * sab;
+ let vr = w2 * w2 * ea + w1 * w1 * eb + 2 * w1 * w2 * sab;
+ return cov / sqrt(vl * vr);
+}
+# [0 rate, 1 widths, 2 r read, 3 r predicted, 4 largest |L-R|, 5 samples at width 0, 6 samples at width 1, 7 room, 8 damp, 9 to 11 energy of A, of B and A.B at width 1]
+fn p10_width_read(rate) {
+ let room = 0.8; let damp = 0.3; let inp = p10_click("plate10_click_16k.wav", rate);
+ let ws = list(); let rs = list(); let ms = list(); let zs = list(); let i = 0;
+ while i < 5 {
+  push(ws, i / 4);
+  let z = p10_hear(concat("plate10_width", concat(p10_itoa(i + 1), ".wav")), audio_reverb(inp, rate, room, damp, i / 4, 1, 1500), rate);
+  let n = len(z) / 2; let sl = 0; let sr = 0; let slr = 0; let md = 0; let t = 0;
+  while t < n {
+   let a = z[t * 2]; let b = z[t * 2 + 1]; sl = sl + a * a; sr = sr + b * b; slr = slr + a * b;
+   if abs(a - b) > md {md = abs(a - b);}
+   t = t + 1;
+  }
+  push(rs, slr / sqrt(sl * sr)); push(ms, md); push(zs, z); i = i + 1;
+ }
+ # the two sides as read at width 1, mixed the way the kernel says: L = w1 A + w2 B, R = w2 A + w1 B
+ let z1 = zs[4]; let n1 = len(z1) / 2; let ea = 0; let eb = 0; let sab = 0; let t1 = 0;
+ while t1 < n1 {let a = z1[t1 * 2]; let b = z1[t1 * 2 + 1]; ea = ea + a * a; eb = eb + b * b; sab = sab + a * b; t1 = t1 + 1;}
+ let ps = list(); i = 0;
+ while i < 5 {push(ps, p10_pred(ea, eb, sab, i / 4)); i = i + 1;}
+ let r = list(); push(r, rate); push(r, ws); push(r, rs); push(r, ps); push(r, ms); push(r, zs[0]); push(r, zs[4]); push(r, room); push(r, damp); push(r, ea); push(r, eb); push(r, sab);
+ return r;
+}
+
+# ---- Fig. 5: the gate.
+# A carrier that is +,+,-,- at a quarter of the rate (phase 45 degrees): every sample has the same magnitude, so the gain a gate
+# applied is just the output divided by the input, sample by sample.
+fn p10_carrier(i) {return sin(p10_pi() * i / 2 + p10_pi() / 4);}
+# The gain a gate applied at frame t: the output over the input (the input never passes through zero here).
+fn p10_gain(x, y, t) {return y[t * 2] / x[t * 2];}
+# One episode of the gate, read from the input and from the gain: [first loud frame, last loud frame, frames to 63 percent of the opening,
+#  hold in frames, frames to fall to 37 percent, gain before opening, gain at the end of hold]
+fn p10_episodes(xi, yo, rate, thr_db, at, hold, rl, range_db) {
+ let n = len(xi) / 2; let thl = p10_lin(thr_db); let H = p10_frames(hold, rate); let out = list();
+ let t = 0; let first = -1; let last = -1;
+ while t <= n {
+  let loud = 0;
+  if t < n {if max(abs(xi[t * 2]), abs(xi[t * 2 + 1])) >= thl {loud = 1;}}
+  if loud == 1 {if first < 0 {first = t;} last = t;}
+  if first >= 0 && (t == n || t - last > H) {
+   let g0 = 1; if first > 0 {g0 = p10_gain(xi, yo, first - 1);}
+   # opening: frames until the gain has covered 63.2 percent of the way to 1
+   let up = -1; let m = first;
+   while up < 0 && m < n {
+    if (p10_gain(xi, yo, m) - g0) / (1 - g0) > 0.632 {up = m - first + 1;}
+    m = m + 1;
+   }
+   # hold: the first frame after the last loud one at which the gain has dropped below 0.999
+   let dn = -1; m = last + 1;
+   while dn < 0 && m < n {
+    if p10_gain(xi, yo, m) < 0.999 {dn = m;}
+    m = m + 1;
+   }
+   # release: frames from the end of the hold until the gain has covered 63.2 percent of the way down to its floor
+   let cl = p10_lin(range_db); let rel = -1; m = last + H + 1;
+   while rel < 0 && m < n {
+    if (p10_gain(xi, yo, m) - cl) / (1 - cl) < 0.368 {rel = m - (last + H + 1) + 1;}
+    m = m + 1;
+   }
+   let ep = list(); push(ep, first); push(ep, last); push(ep, up); push(ep, dn - last - 1); push(ep, rel); push(ep, g0); push(ep, p10_gain(xi, yo, last + H));
+   push(out, ep); first = -1;
+  }
+  t = t + 1;
+ }
+ return out;
+}
+# [0 rate, 1 input read back, 2 output read back, 3 episodes, 4 thr dB, 5 attack ms, 6 hold ms, 7 release ms, 8 range dB, 9 pings, 10 floor of the hum, 11 gain read while closed]
+fn p10_gate_read(rate) {
+ let n = 11200; let thr = -26; let at = 4; let hold = 80; let rl = 60; let range_db = -30; let hum = 0.06;
+ let pings = list(); push(pings, 60); push(pings, 0.8); push(pings, 30); push(pings, 480); push(pings, 0.5); push(pings, 25); push(pings, 600); push(pings, 0.5); push(pings, 25);
+ let x = array(n * 2); let i = 0;
+ while i < n {
+  let t = i * 1000 / rate; let a = hum; let p = 0;
+  while p < 3 {
+   let st = pings[p * 3];
+   if t >= st {a = a + pings[p * 3 + 1] * exp(0 - (t - st) / pings[p * 3 + 2]);}
+   p = p + 1;
+  }
+  let c = p10_carrier(i); x[i * 2] = a * c; x[i * 2 + 1] = 0.8 * a * c; i = i + 1;
+ }
+ let xi = p10_hear("plate10_gate_in.wav", x, rate);
+ let yo = p10_hear("plate10_gate_out.wav", audio_gate(xi, rate, thr, at, hold, rl, range_db, array(0)), rate);
+ let eps = p10_episodes(xi, yo, rate, thr, at, hold, rl, range_db);
+ let r = list(); push(r, rate); push(r, xi); push(r, yo); push(r, eps); push(r, thr); push(r, at); push(r, hold); push(r, rl); push(r, range_db); push(r, pings); push(r, hum);
+ push(r, p10_gain(xi, yo, 10));
+ return r;
+}
+
+# A pad that never stops, gated by a key track of three short clicks.
+# [0 rate, 1 pad, 2 key, 3 out, 4 thr dB, 5 attack, 6 hold, 7 release, 8 range, 9 click starts (frames), 10 click length (frames), 11 windows [first, last] frame with gain at or above 0.5, 12 gain read before the first key (dB)]
+fn p10_keyed_read(rate) {
+ let n = 8800; let thr = -20; let at = 2; let hold = 40; let rl = 30; let range_db = -40; let cl = p10_frames(10, rate);
+ let starts = list(); push(starts, p10_frames(100, rate)); push(starts, p10_frames(350, rate)); push(starts, p10_frames(600, rate));
+ let x = array(n * 2); let k = array(n * 2); let i = 0;
+ while i < n {
+  let c = p10_carrier(i); x[i * 2] = 0.5 * c; x[i * 2 + 1] = 0.5 * c;
+  let on = 0; let j = 0; while j < 3 {if i >= starts[j] && i < starts[j] + cl {on = 1;} j = j + 1;}
+  k[i * 2] = on * 0.5 * c; k[i * 2 + 1] = on * 0.5 * c; i = i + 1;
+ }
+ let pad = p10_hear("plate10_pad.wav", x, rate); let key = p10_hear("plate10_key.wav", k, rate);
+ let out = p10_hear("plate10_keyed.wav", audio_gate(pad, rate, thr, at, hold, rl, range_db, key), rate);
+ let wins = list(); let j2 = 0;
+ while j2 < 3 {
+  let lo = starts[j2]; let hi = n; if j2 < 2 {hi = starts[j2 + 1];}
+  let a = -1; let b = -1; let t = lo;
+  while t < hi {if p10_gain(pad, out, t) >= 0.5 {if a < 0 {a = t;} b = t;} t = t + 1;}
+  let w = list(); push(w, a); push(w, b); push(wins, w); j2 = j2 + 1;
+ }
+ let r = list(); push(r, rate); push(r, pad); push(r, key); push(r, out); push(r, thr); push(r, at); push(r, hold); push(r, rl); push(r, range_db); push(r, starts); push(r, cl); push(r, wins);
+ push(r, p10_db(p10_gain(pad, out, 10)));
+ return r;
+}
+
+# ---------------------------------------------------------------- graphite laid flat
+# Tone rubbed with the flat of the pencil over the rectangle xa..xb, ya..yb: it is darkest at ya and has faded to `fade` of that at yb,
+# and it only catches where the paper tooth is high.
+fn p10_rubc(c, xa, xb, ya, yb, g, fade) {
+ let s: Sheet = c[0]; let w = s.w; let d = s.dark; let t = s.tooth;
+ let lo = floor(min(ya, yb)); let hi = floor(max(ya, yb)); let x = floor(xa);
+ while x <= floor(xb) {
+  let y = lo;
+  while y <= hi {
+   let u = 0; if yb != ya {u = (y - ya) / (yb - ya);}
+   if u < 0 {u = 0;} if u > 1 {u = 1;}
+   let p = y * w + x; let a = g * (1 - u * (1 - fade)) * (0.3 + 0.9 * t[p]);
+   if a > 0.9 {a = 0.9;}
+   d[p] = d[p] + (1 - d[p]) * a;
+   y = y + 1;
+  }
+  x = x + 1;
+ }
+ return 0;
+}
+# Tone under a curve: one column at a time, from tops[k] down to base, darkest at the curve.
+fn p10_rubf(c, x0, tops, base, g, fade) {
+ let k = 0;
+ while k < len(tops) {
+  if tops[k] < base {p10_rubc(c, x0 + k, x0 + k, tops[k], base, g, fade);}
+  k = k + 1;
+ }
+ return 0;
+}
+# A spike with its head shaded, rising from y0 to y1 at x.
+fn p10_stem(c, x, y0, y1, hw) {
+ ln(c, x, y0, x, y1, hw, 0.9);
+ p10_rubc(c, x - 2, x + 2, y1, y0, 0.5, 0.1);
+ return 0;
+}
+fn p10_poly(c, pts, hw, pr) {return pc_path(c[0], pts, hw, pr, p10_seed(c));}
+# A horizontal time axis with a tick every `step` seconds, `pxs` pixels to the second.
+fn p10_time_axis(c, x0, y, secs, pxs, step, cap) {
+ ln(c, x0, y, x0 + secs * pxs, y, 0.5, 0.7);
+ let s = 0;
+ while s <= secs + 0.0001 {
+  let x = x0 + s * pxs; ln(c, x, y, x, y + 4, 0.5, 0.7);
+  p10_txc(c, p10_fix(s, 1), x, y + 14, cap);
+  s = s + step;
+ }
+ p10_txc(c, "SECONDS", x0 + (floor(secs / step / 2) + 0.5) * step * pxs, y + 14, cap);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 1
+fn p10_ms(frames, rate) {return frames * 1000 / rate;}
+fn fig1(c, E) {
+ let X = 84; let rate = E[0]; let e = E[6]; let n = len(e) / 2; let fb = E[3]; let mix = E[4];
+ let kl = len(E[7]); let kr = len(E[9]); let dl = E[1]; let dr = E[2];
+ p10_tx(c, "FIG. 1", X, 244, 15); p10_tx(c, "THE ECHO", X + 76, 244, 12);
+ p10_tx(c, cat6("ONE CLICK THROUGH AUDIO_DELAY. WRITTEN: LEFT ", p10_itoa(floor(p10_ms(dl, rate) + 0.5)), " MS, RIGHT ", p10_itoa(floor(p10_ms(dr, rate) + 0.5)), cat3(" MS, FEEDBACK ", p10_fix(fb, 2), cat3(", MIX ", p10_fix(mix, 2), ".")), ""), X, 262, 7.5);
+ p10_tx(c, "STEMS ARE READ FROM THE WAV IT WROTE. CIRCLES ARE THE LAW. NUMBERS ARE WHAT THE FILE HOLDS.", X, 273, 7.5);
+ let ax0 = 118; let pxs = 400 / (n / rate); let ay = 352; let amp = 80;
+ ln(c, ax0 - 8, ay, ax0 + 414, ay, 0.5, 0.7);
+ ln(c, ax0, ay - 66, ax0, ay + 66, 0.8, 0.9);
+ p10_tx(c, "L", ax0 - 24, ay - 28, 11); p10_tx(c, "R", ax0 - 24, ay + 40, 11);
+ let ml = E[7]; let el = E[8]; let mr = E[9]; let er = E[10];
+ # the dry click, then every echo
+ let k = 0;
+ while k <= kl {
+  let m = 0; let x = 0;
+  if k == 0 {m = E[13]; x = E[14];} else {m = ml[k - 1]; x = el[k - 1];}
+  let px = ax0 + k * dl / rate * pxs;
+  p10_stem(c, px, ay, ay - amp * m, 0.55);
+  ell(c, px, ay - amp * x, 2.3, 2.3, 0.45, 0.9);
+  if k == 0 {p10_tx(c, p10_fix(m, 3), px + 5, ay - amp * m - 3, 6);} else {p10_txc(c, p10_fix(m, 3), px, ay - amp * m - 6, 6);}
+  k = k + 1;
+ }
+ k = 0;
+ while k <= kr {
+  let m = 0; let x = 0;
+  if k == 0 {m = e[1]; x = E[14];} else {m = mr[k - 1]; x = er[k - 1];}
+  let px = ax0 + k * dr / rate * pxs;
+  p10_stem(c, px, ay, ay + amp * m, 0.55);
+  ell(c, px, ay + amp * x, 2.3, 2.3, 0.45, 0.9);
+  if k == 0 {p10_tx(c, p10_fix(m, 3), px + 5, ay + amp * m + 9, 6);} else {p10_txc(c, p10_fix(m, 3), px, ay + amp * m + 11, 6);}
+  k = k + 1;
+ }
+ p10_time_axis(c, ax0, 436, n / rate, pxs, 0.2, 6.5);
+ # the level of each echo
+ let px0 = 574; let xs = 12.4; let py = 314; let ppy = 4;
+ p10_tx(c, "LEVEL OF EACH ECHO, DB", px0 - 8, 292, 7.5); p10_tx(c, "AGAINST ECHO 1", px0 - 8, 301, 6.5);
+ ln(c, px0 - 6, py - 6, px0 - 6, py + 4 * 31, 0.8, 0.9);
+ ln(c, px0 - 6, py + 4 * 31, px0 + 10.6 * xs, py + 4 * 31, 0.5, 0.7);
+ let g = 0;
+ while g <= 3 {
+  let yy = py + g * 10 * ppy;
+  dash(c, px0 - 6, yy, px0 + 10.6 * xs, yy, 2, 5, 0.25, 0.42);
+  p10_txr(c, p10_itoa(0 - g * 10), px0 - 11, yy + 3, 6);
+  g = g + 1;
+ }
+ ln(c, px0, py, px0 + 9 * xs, py + ppy * (0 - E[16] * 9), 0.45, 0.8);
+ let ys = E[17]; let ks = E[18]; let q = 0;
+ while q < len(ys) {
+  let qx = px0 + (ks[q] - 1) * xs; let qy = py - ppy * ys[q];
+  if q < kl {ell(c, qx, qy, 2.2, 2.2, 0.55, 0.92);} else {cross(c, qx, qy, 2.3, 0.55, 0.92);}
+  q = q + 1;
+ }
+ p10_txc(c, "1", px0, py + 4 * 31 + 11, 6); p10_txc(c, "5", px0 + 4 * xs, py + 4 * 31 + 11, 6); p10_txc(c, "10", px0 + 9 * xs, py + 4 * 31 + 11, 6);
+ p10_txc(c, "ECHO", px0 + 4.5 * xs, py + 4 * 31 + 21, 6.5);
+ ell(c, px0 + 6 * xs, py + 14, 2.2, 2.2, 0.55, 0.92); p10_tx(c, "LEFT", px0 + 6 * xs + 6, py + 17, 6.5);
+ cross(c, px0 + 6 * xs, py + 27, 2.3, 0.55, 0.92); p10_tx(c, "RIGHT", px0 + 6 * xs + 6, py + 30, 6.5);
+ # what was written and what was read
+ p10_tx(c, "WRITTEN: ECHO K = MIX X FEEDBACK TO THE POWER K-1. THE DRY CLICK = 1 - MIX.", X, 468, 7.5);
+ p10_tx(c, cat7("READ: ", p10_itoa(kl + kr), " ECHOES AND THE DRY CLICK, WORST DIFFERENCE ", p10_fix(E[11], 5), ". ONE STEP OF THE 16 BIT FILE IS ", p10_fix(1 / 32768, 5), "."), X, 479, 7.5);
+ p10_tx(c, cat6("EVERY OTHER SAMPLE OF THE FILE: PEAK ", p10_fix(E[12], 5), ". SLOPE WRITTEN ", p10_fix(E[16], 2), cat3(" DB AN ECHO, READ ", p10_fix(E[15], 2), "."), ""), X, 490, 7.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 2
+fn p10_fpos(f, rate) {return log(f / 40) / log(p10_hi(rate) / 40) * 64;}
+fn fig2(c, C) {
+ let X = 740; let rate = C[0]; let nb = C[6]; let bi = C[3]; let bo = C[4]; let teeth = C[9]; let fb = C[2];
+ p10_tx(c, "FIG. 2", X, 244, 15); p10_tx(c, "THE COMB", X + 76, 244, 12);
+ p10_tx(c, cat6("THE SAME LINE, ", p10_fix(p10_ms(C[1], rate), 0), " MS AND FEEDBACK ", p10_fix(fb, 2), " (WRITTEN), FED WITH NOISE. THE SPECTRUM OF WHAT COMES OUT IN ", cat3(p10_itoa(nb), " LOG BANDS (AUDIO_BANDS),", "")), X, 262, 7.5);
+ p10_tx(c, cat3("AVERAGED OVER ", p10_itoa(C[7]), " FRAMES. THE TEETH SHOULD STAND AT K TIMES 1 / DELAY: THE DASHED LINES ARE THAT LAW."), X, 273, 7.5);
+ let x0 = 790; let pitch = 10.5; let yb = 400; let ppd = 3;
+ ln(c, x0 - 8, yb, x0 + nb * pitch + 6, yb, 0.5, 0.7);
+ ln(c, x0 - 8, yb - 122, x0 - 8, yb, 0.8, 0.9);
+ let g = 1;
+ while g <= 4 {
+  let yy = yb - ppd * 10 * g; let lab = 0 - 60 + g * 10;
+  dash(c, x0 - 8, yy, x0 + nb * pitch + 6, yy, 2, 6, 0.25, 0.4);
+  p10_txr(c, p10_itoa(lab), x0 - 13, yy + 3, 6);
+  g = g + 1;
+ }
+ p10_tx(c, "DB", x0 - 24, yb + 14, 6);
+ p10_txr(c, "-60", x0 - 13, yb + 3, 6);
+ # the output as tone under an outline, and the noise that went in as a thin line
+ let tops = list(); let pts = list(); let pin = list(); let b = 1;
+ while b < nb {
+  let yo = yb - ppd * (bo[b] + 60); if yo > yb {yo = yb;}
+  let yi = yb - ppd * (bi[b] + 60); if yi > yb {yi = yb;}
+  let cx = x0 + (b + 0.5) * pitch;
+  push(pts, cx); push(pts, yo); push(pin, cx); push(pin, yi);
+  ln(c, cx, yo, cx, yb, 0.3, 0.55);
+  b = b + 1;
+ }
+ let tc = 0; let ncol = floor((nb - 1) * pitch);
+ while tc < ncol {
+  let u = (tc + pitch) / pitch - 0.5; let b0 = floor(u); let fr = u - b0; if b0 < 1 {b0 = 1; fr = 0;} if b0 > nb - 2 {b0 = nb - 2; fr = 1;}
+  let y0 = yb - ppd * (bo[b0] + 60); if y0 > yb {y0 = yb;}
+  let y1 = yb - ppd * (bo[b0 + 1] + 60); if y1 > yb {y1 = yb;}
+  push(tops, y0 * (1 - fr) + y1 * fr); tc = tc + 1;
+ }
+ p10_rubf(c, x0 + pitch, tops, yb, 0.2, 0.05);
+ p10_poly(c, pts, 0.65, 0.95);
+ p10_poly(c, pin, 0.4, 0.6);
+ p10_tx(c, "OUT", x0 + nb * pitch + 4, yb - ppd * (bo[63] + 60) + 3, 6.5);
+ p10_tx(c, "IN", x0 + nb * pitch + 4, yb - ppd * (bi[63] + 60) + 3, 6.5);
+ # the law: a dashed line at every k / delay, with the reading of the tooth above it
+ let k = 0; let missed = 0; let misses = "";
+ while k < len(teeth) {
+  let t = teeth[k]; let xk = x0 + p10_fpos(t[1], rate) * pitch;
+  dash(c, xk, yb, xk, yb - 100, 2, 4, 0.3, 0.55);
+  if t[5] == 1 {p10_txc(c, p10_itoa(t[0]), xk, yb - 104, 6.5);}
+  else {
+   cross(c, xk, yb - 106, 2.3, 0.5, 0.92);
+   if missed > 0 {misses = concat(misses, ", ");} misses = concat(misses, p10_itoa(t[0])); missed = missed + 1;
+  }
+  k = k + 1;
+ }
+ let t1 = teeth[0]; let tx1 = x0 + p10_fpos(t1[1], rate) * pitch; let ty1 = yb - ppd * (bo[t1[2]] + 60);
+ p10_tx(c, cat3("TOOTH 1 STANDS AT 1 / ", p10_fix(p10_ms(C[1], rate), 0), " MS"), x0 + 4 * pitch, yb - 86, 7.5);
+ p10_tx(c, cat3("= ", p10_fix(t1[1], 0), " HZ, READ IN THE BAND CENTRED AT"), x0 + 4 * pitch, yb - 76, 7.5);
+ p10_tx(c, concat(p10_fix(t1[3], 0), " HZ"), x0 + 4 * pitch, yb - 66, 7.5);
+ arrow(c, x0 + 22 * pitch, yb - 70, x0 + 24 * pitch, yb - 91, tx1 - 6, ty1 + 1, 0.5, 0.88);
+ # frequency under the bands
+ let fl = list(); push(fl, 100); push(fl, 200); push(fl, 500); push(fl, 1000); push(fl, 2000); push(fl, 3000);
+ let i = 0;
+ while i < len(fl) {
+  let xf = x0 + p10_fpos(fl[i], rate) * pitch; ln(c, xf, yb, xf, yb + 4, 0.5, 0.7);
+  let tl = p10_itoa(fl[i]); if fl[i] >= 1000 {tl = concat(p10_itoa(fl[i] / 1000), " K");}
+  p10_txc(c, tl, xf, yb + 14, 6.5);
+  i = i + 1;
+ }
+ p10_tx(c, "HZ", x0 + nb * pitch - 6, yb + 14, 6.5);
+ # the teeth as numbers
+ let ty = 438; let cx0 = 912; let cs = 64;
+ p10_tx(c, "TOOTH K", x0 - 8, ty, 7); p10_tx(c, "K / DELAY, HZ", x0 - 8, ty + 11, 7);
+ p10_tx(c, "BAND CENTRE, HZ", x0 - 8, ty + 22, 7); p10_tx(c, "OVER THE VALLEY, DB", x0 - 8, ty + 33, 7);
+ ln(c, x0 - 8, ty + 38, cx0 + 8 * cs - 20, ty + 38, 0.4, 0.55);
+ let col = 0; k = 0;
+ while k < len(teeth) {
+  let t = teeth[k];
+  if t[5] == 1 {
+   let cx = cx0 + col * cs;
+   p10_txc(c, p10_itoa(t[0]), cx, ty, 7); p10_txc(c, p10_fix(t[1], 0), cx, ty + 11, 7);
+   p10_txc(c, p10_fix(t[3], 0), cx, ty + 22, 7); p10_txc(c, p10_fix(t[4], 1), cx, ty + 33, 7);
+   col = col + 1;
+  }
+  k = k + 1;
+ }
+ p10_tx(c, cat3("TEETH ", misses, " ARE MISSES (X): THERE IS NO BAND CENTRED IN THE VALLEY, OR ITS TOOTH DOES NOT STAND 3 DB ABOVE IT."), x0 - 8, ty + 52, 7);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 3
+# A box without the overshooting corners of bx, for boxes that sit close together.
+fn p10_rect(c, x0, y0, x1, y1, hw, pr) {
+ ln(c, x0, y0, x1, y0, hw, pr); ln(c, x1, y0, x1, y1, hw, pr); ln(c, x1, y1, x0, y1, hw, pr); ln(c, x0, y1, x0, y0, hw, pr);
+ return 0;
+}
+fn p10_cross_plus(c, x, y, r) {
+ ell(c, x, y, r, r, 0.6, 0.9); ln(c, x - r * 0.6, y, x + r * 0.6, y, 0.5, 0.85); ln(c, x, y - r * 0.6, x, y + r * 0.6, 0.5, 0.85);
+ return 0;
+}
+# One side of the room as built: eight combs in parallel, their sum, four allpass in series.
+fn p10_schematic(c, X, Y) {
+ p10_tx(c, "IN", X, Y + 50, 7);
+ ln(c, X + 14, Y + 46, X + 34, Y + 46, 0.55, 0.85);
+ ln(c, X + 34, Y + 6, X + 34, Y + 87, 0.55, 0.85);
+ let k = 0;
+ while k < 8 {
+  let yy = Y + 2 + k * 11.4;
+  ln(c, X + 34, yy + 4.5, X + 58, yy + 4.5, 0.5, 0.8);
+  p10_rect(c, X + 58, yy + 1, X + 138, yy + 7.4, 0.5, 0.88);
+  hatch(c, X + 60, yy + 2.2, X + 136, yy + 6.2, 3.0, 0.2, 0.4);
+  ln(c, X + 138, yy + 4.5, X + 160, yy + 4.5, 0.5, 0.8);
+  k = k + 1;
+ }
+ ln(c, X + 160, Y + 6.5, X + 160, Y + 87, 0.55, 0.85);
+ ln(c, X + 160, Y + 46, X + 176, Y + 46, 0.55, 0.85);
+ p10_cross_plus(c, X + 184, Y + 46, 8);
+ let a = 0; let ax = X + 214;
+ ln(c, X + 192, Y + 46, ax, Y + 46, 0.55, 0.85);
+ while a < 4 {
+  let bx0 = ax + a * 52;
+  bx(c, bx0, Y + 35, bx0 + 40, Y + 57, 0.6, 0.9);
+  hatch(c, bx0 + 2, Y + 37, bx0 + 38, Y + 55, 3.0, 0.22, 0.42);
+  p10_txc(c, cat3("AP", p10_itoa(a + 1), ""), bx0 + 20, Y + 50, 7);
+  if a < 3 {arrow(c, bx0 + 41, Y + 46, bx0 + 46, Y + 45.6, bx0 + 51, Y + 46, 0.5, 0.85);}
+  a = a + 1;
+ }
+ ln(c, ax + 4 * 52 - 11, Y + 46, ax + 4 * 52 + 6, Y + 46, 0.55, 0.85);
+ p10_tx(c, "OUT", ax + 4 * 52 + 9, Y + 49, 7);
+ p10_txc(c, "EIGHT COMBS", X + 98, Y + 100, 6.5); p10_txc(c, "SUM", X + 184, Y + 66, 6.5);
+ p10_txc(c, "FOUR ALLPASS IN SERIES", ax + 100, Y + 72, 6.5);
+ return 0;
+}
+fn fig3(c, R) {
+ let X = 84; let rate = R[0]; let rooms = R[1]; let curves = R[3]; let rts = R[4];
+ p10_tx(c, "FIG. 3", X, 546, 15); p10_tx(c, "THE ROOM", X + 76, 546, 12);
+ p10_tx(c, "AUDIO_REVERB IS THIS, TWICE: EIGHT COMBS LIKE FIG. 2 AND FOUR ALLPASS A SIDE (STUDIO.MD).", X, 562, 7.5);
+ p10_schematic(c, 92, 570);
+ # the decay of three rooms
+ let x0 = 128; let pxs = 70; let y0 = 700; let ppd = 2.3; let yb = y0 + ppd * 60; let cols = 420;
+ p10_tx(c, "ENERGY STILL TO COME, DB BELOW THE WHOLE", x0 - 34, y0 - 14, 7.5);
+ ln(c, x0, y0 - 4, x0, yb, 0.8, 0.9);
+ let g = 0;
+ while g <= 3 {
+  let yy = y0 + ppd * 20 * g;
+  if g > 0 && g < 3 {dash(c, x0, yy, x0 + cols, yy, 2, 6, 0.25, 0.4);}
+  p10_txr(c, p10_itoa(0 - g * 20), x0 - 6, yy + 3, 6.5);
+  g = g + 1;
+ }
+ p10_time_axis(c, x0, yb, 6, pxs, 1, 6.5);
+ let i = 0;
+ while i < 3 {
+  let e = curves[i]; let tops = list(); let pts = list(); let col = 0;
+  while col < cols {
+   let idx = floor(col / pxs * rate); if idx >= len(e) {idx = len(e) - 1;}
+   let v = e[idx]; if v < -60 {v = -60;}
+   let yy = y0 - ppd * v; push(tops, yy); push(pts, x0 + col); push(pts, yy);
+   col = col + 1;
+  }
+  p10_rubf(c, x0, tops, yb, 0.09, 0.3);
+  p10_poly(c, pts, 0.5 + 0.17 * i, 0.82 + 0.06 * i);
+  let rt = rts[i]; let sl = rt[1]; let b = rt[5];
+  let ta = (0 - b) / sl; let tb = (-60 - b) / sl;
+  dash(c, x0 + ta * pxs, y0, x0 + tb * pxs, yb, 3, 4, 0.3, 0.55);
+  ell(c, x0 + tb * pxs, yb, 3.4, 3.4, 0.6, 0.92);
+  i = i + 1;
+ }
+ # the key to the curves
+ let lx = 396; let ly = 712;
+ p10_tx(c, "ROOM", lx, ly - 12, 7); p10_tx(c, "RT60", lx + 80, ly - 12, 7);
+ ln(c, lx, ly - 7, lx + 150, ly - 7, 0.4, 0.6);
+ i = 2;
+ while i >= 0 {
+  let yy = ly + 8 + (2 - i) * 17;
+  ln(c, lx, yy - 3, lx + 24, yy - 3, 0.5 + 0.17 * i, 0.82 + 0.06 * i);
+  p10_tx(c, p10_fix(rooms[i], 2), lx + 32, yy, 8.5);
+  p10_tx(c, cat3(p10_fix(rts[i][0], 2), " S", ""), lx + 80, yy, 8.5);
+  i = i - 1;
+ }
+ p10_tx(c, "DASHED: THE SLOPE BETWEEN", lx, ly + 52, 6.5); p10_tx(c, "-5 AND -35 DB, EXTENDED TO", lx, ly + 62, 6.5);
+ p10_tx(c, "-60 DB (THE RING)", lx, ly + 72, 6.5);
+ p10_tx(c, "RT60: THE TIME THE DASHED SLOPE TAKES TO FALL 60 DB.", X, 872, 6.5);
+ p10_tx(c, cat7("THE CURVES THEMSELVES REACH -60 DB AT ", p10_fix(rts[0][4], 2), ", ", p10_fix(rts[1][4], 2), " AND ", p10_fix(rts[2][4], 2), " S."), X, 882, 6.5);
+ p10_tx(c, cat3("WRITTEN: DAMP ", p10_fix(R[2], 2), ", WIDTH 1, MIX 1, A CLICK IN. THE ENERGY OF L AND R IS ADDED BACKWARDS."), X, 892, 6.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 4
+fn p10_trace(c, z, ch, t0, n, x0, yc, sc, hw, pr) {
+ let pts = list(); let k = 0;
+ while k < n {push(pts, x0 + k); push(pts, yc - sc * z[(t0 + k) * 2 + ch]); k = k + 1;}
+ return p10_poly(c, pts, hw, pr);
+}
+fn p10_width_panel(c, X, Y, z, t0, n, sc, title, note) {
+ let x0 = X + 30;
+ p10_tx(c, title, X + 4, Y, 8.5); p10_tx(c, note, X + 110, Y, 7);
+ p10_tx(c, "L", X + 6, Y + 14, 7); p10_tx(c, "R", X + 6, Y + 38, 7); p10_tx(c, "L-R", X + 1, Y + 62, 7);
+ ln(c, x0, Y + 10, x0 + n, Y + 10, 0.25, 0.4); ln(c, x0, Y + 34, x0 + n, Y + 34, 0.25, 0.4); ln(c, x0, Y + 58, x0 + n, Y + 58, 0.25, 0.4);
+ p10_trace(c, z, 0, t0, n, x0, Y + 10, sc, 0.45, 0.85);
+ p10_trace(c, z, 1, t0, n, x0, Y + 34, sc, 0.45, 0.85);
+ let pts = list(); let k = 0;
+ while k < n {push(pts, x0 + k); push(pts, Y + 58 - sc * (z[(t0 + k) * 2] - z[(t0 + k) * 2 + 1])); k = k + 1;}
+ p10_poly(c, pts, 0.65, 0.95);
+ return 0;
+}
+fn fig4(c, W) {
+ let X = 590; let rate = W[0]; let ws = W[1]; let rs = W[2]; let ps = W[3]; let z0 = W[5]; let z1 = W[6];
+ p10_tx(c, "FIG. 4", X, 546, 15); p10_tx(c, "WIDTH", X + 76, 546, 12);
+ p10_tx(c, "THE SAME CLICK IN THE SAME ROOM; 18 MS OF THE TAIL, 60 MS AFTER IT.", X, 562, 7.5);
+ let t0 = floor(rate * 0.06); let n = 288; let pk = 0; let k = 0;
+ while k < n * 2 {let v = abs(z1[t0 * 2 + k]); if v > pk {pk = v;} k = k + 1;}
+ let sc = 10 / pk;
+ p10_width_panel(c, X, 586, z0, t0, n, sc, "WIDTH 0.00", cat3("L - R IS ", p10_fix(W[4][0], 6), " AT EVERY FRAME"));
+ p10_width_panel(c, X, 676, z1, t0, n, sc, "WIDTH 1.00", cat3("LARGEST L - R ", p10_fix(W[4][4], 3), " OF A PEAK OF 0.27"));
+ # correlation against width
+ let px0 = 628; let pw = 260; let py = 834; let ph = 50;
+ p10_tx(c, "CORRELATION OF L AND R AGAINST THE WIDTH", X + 4, 768, 7.5);
+ ln(c, px0 - 6, py - ph - 4, px0 - 6, py, 0.8, 0.9); ln(c, px0 - 6, py, px0 + pw + 8, py, 0.5, 0.7);
+ dash(c, px0 - 6, py - ph / 2, px0 + pw + 8, py - ph / 2, 2, 6, 0.25, 0.4);
+ p10_txr(c, "1", px0 - 11, py - ph + 3, 6.5); p10_txr(c, "0.5", px0 - 11, py - ph / 2 + 3, 6.5); p10_txr(c, "0", px0 - 11, py + 3, 6.5);
+ let pts = list(); let q = 0;
+ while q <= 40 {let w = q / 40; push(pts, px0 + w * pw); push(pts, py - ph * p10_pred(W[9], W[10], W[11], w)); q = q + 1;}
+ p10_poly(c, pts, 0.4, 0.7);
+ q = 0;
+ while q < 5 {
+  let qx = px0 + ws[q] * pw;
+  cross(c, qx, py - ph * ps[q], 3.4, 0.55, 0.92); ell(c, qx, py - ph * rs[q], 2.4, 2.4, 0.6, 0.95);
+  p10_txc(c, p10_fix(ws[q], 2), qx, py + 11, 6.5);
+  let ly = py - ph * rs[q] - 8; let lxx = qx + 6; if q == 0 {ly = ly + 18; lxx = qx + 4;}
+  p10_tx(c, p10_fix(rs[q], 2), lxx, ly, 6.5);
+  q = q + 1;
+ }
+ p10_tx(c, "WIDTH", px0 + pw / 2 - 12, py + 21, 6.5);
+ let gap = 0; q = 0; while q < 5 {if abs(rs[q] - ps[q]) > gap {gap = abs(rs[q] - ps[q]);} q = q + 1;}
+ p10_tx(c, "O READ FROM THE FILES.  X PREDICTED FROM THE SIDES AT WIDTH 1:", X, 866, 6.5);
+ p10_tx(c, "L = W1 A + W2 B, R = W2 A + W1 B: THE MIX THE KERNEL DOES.", X, 876, 6.5);
+ p10_tx(c, cat3("WORST GAP ", p10_fix(gap, 5), cat3(". WRITTEN: ROOM ", p10_fix(W[7], 2), cat3(", DAMP ", p10_fix(W[8], 2), ", MIX 1."))), X, 886, 6.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 5
+# The loudest sample of the stereo pair in each column, in dB.
+fn p10_cols(x, cols, x0) {
+ let n = len(x) / 2; let out = array(cols); let k = 0;
+ while k < cols {
+  let a = floor(k * n / cols); let b = floor((k + 1) * n / cols); let m = 0; let t = a;
+  while t < b {let v = max(abs(x[t * 2]), abs(x[t * 2 + 1])); if v > m {m = v;} t = t + 1;}
+  out[k] = m; k = k + 1;
+ }
+ return out;
+}
+fn p10_dbc(v) {if v < 0.0007 {return -63;} return p10_db(v);}
+fn p10_ok(a, b, tol) {if abs(a - b) <= tol {return 1;} return 0;}
+fn fig5(c, G) {
+ let X = 960; let rate = G[0]; let xi = G[1]; let yo = G[2]; let eps = G[3]; let n = len(xi) / 2; let cols = 512;
+ let x0 = 992; let pxs = cols / (n / rate);
+ p10_tx(c, "FIG. 5", X, 546, 15); p10_tx(c, "THE GATE", X + 76, 546, 12);
+ p10_tx(c, cat7("A. THREE PINGS OVER A HUM, GATED BY THEMSELVES. WRITTEN: THRESHOLD ", p10_itoa(G[4]), " DB, ATTACK ", p10_itoa(G[5]), " MS, HOLD ", p10_itoa(G[6]), " MS,"), X, 562, 7);
+ p10_tx(c, cat3("RELEASE ", p10_itoa(G[7]), cat3(" MS, RANGE ", p10_itoa(G[8]), " DB. THE SIGNAL IS A CARRIER OF CONSTANT MAGNITUDE, SO OUT / IN IS THE GAIN.")), X, 572, 7);
+ # level, in and out
+ let ya = 590; let ppd = 1.3; let yl = ya + ppd * 62;
+ ln(c, x0 - 4, ya - 4, x0 - 4, yl, 0.8, 0.9);
+ let g = 0;
+ while g <= 3 {
+  let yy = ya + ppd * 20 * g;
+  if g > 0 {dash(c, x0 - 4, yy, x0 + cols + 4, yy, 2, 6, 0.25, 0.4);}
+  p10_txr(c, p10_itoa(0 - g * 20), x0 - 9, yy + 3, 6.5);
+  g = g + 1;
+ }
+ p10_tx(c, "LEVEL, DB: LOUDEST SAMPLE OF THE PAIR", x0 + 300, ya + 4, 6.5);
+ let ci = p10_cols(xi, cols, x0); let co = p10_cols(yo, cols, x0);
+ let pi = list(); let po = list(); let tops = list(); let bots = list(); let k = 0;
+ while k < cols {
+  let yi = ya - ppd * p10_dbc(ci[k]); let yy = ya - ppd * p10_dbc(co[k]);
+  push(pi, x0 + k); push(pi, yi); push(po, x0 + k); push(po, yy);
+  if yy > yi + 0.5 {p10_rubc(c, x0 + k, x0 + k, yi, yy, 0.22, 0.12);}
+  k = k + 1;
+ }
+ p10_poly(c, pi, 0.4, 0.65); p10_poly(c, po, 0.7, 0.95);
+ let thy = ya - ppd * G[4];
+ dash(c, x0 - 4, thy, x0 + cols + 4, thy, 5, 4, 0.4, 0.7);
+ p10_txr(c, cat3("THRESHOLD ", p10_itoa(G[4]), " DB"), x0 + cols, thy - 3, 6.5);
+ p10_tx(c, "IN", x0 + 64, ya - ppd * p10_dbc(ci[64]) - 7, 6.5);
+ p10_tx(c, "OUT", x0 + 470, ya - ppd * p10_dbc(co[470]) - 4, 6.5);
+ # the pings
+ let pings = G[9]; let pg = 0;
+ while pg < 3 {
+  let px = x0 + pings[pg * 3] * rate / 1000 / n * cols;
+  p10_txc(c, p10_itoa(pg + 1), px - 6, ya - 8, 7);
+  pg = pg + 1;
+ }
+ # the gain that was applied
+ let yg = 696; let pg2 = 1.7; let ygb = yg + pg2 * 30;
+ p10_tx(c, "GAIN, DB", X, yg - 8, 7);
+ ln(c, x0 - 4, yg - 4, x0 - 4, ygb, 0.8, 0.9);
+ g = 0;
+ while g <= 3 {
+  let yy = yg + pg2 * 10 * g;
+  if g > 0 {dash(c, x0 - 4, yy, x0 + cols + 4, yy, 2, 6, 0.25, 0.4);}
+  p10_txr(c, p10_itoa(0 - g * 10), x0 - 9, yy + 3, 6.5);
+  g = g + 1;
+ }
+ let gp = list(); let gt = list(); k = 0;
+ while k < cols {
+  let t = floor((k + 0.5) * n / cols); let gv = p10_db(yo[t * 2] / xi[t * 2]); if gv < -30 {gv = -30;}
+  let yy = yg - pg2 * gv; push(gp, x0 + k); push(gp, yy); push(gt, yy); k = k + 1;
+ }
+ p10_rubf(c, x0, gt, ygb, 0.2, 0.05);
+ p10_poly(c, gp, 0.7, 0.95);
+ # hold, attack and release, marked on the gain
+ let e = 0;
+ while e < len(eps) {
+  let ep = eps[e]; let H = p10_frames(G[6], rate);
+  let fx = x0 + ep[0] / n * cols; let lx = x0 + ep[1] / n * cols; let hx = x0 + (ep[1] + H) / n * cols;
+  ln(c, lx, yg - 7, hx, yg - 7, 0.5, 0.85); ln(c, lx, yg - 10, lx, yg - 4, 0.5, 0.85); ln(c, hx, yg - 10, hx, yg - 4, 0.5, 0.85);
+  p10_txc(c, cat3("HOLD ", p10_fix(ep[3] * 1000 / rate, 1), " MS"), (lx + hx) / 2, yg - 12, 6.5);
+  e = e + 1;
+ }
+ p10_time_axis(c, x0, ygb + 6, n / rate, pxs, 0.2, 6.5);
+ p10_tx(c, "ATTACK", x0 + 30, yg + 36, 6.5);
+ arrow(c, x0 + 28, yg + 33, x0 + 22, yg + 28, x0 + 14, yg + 27, 0.5, 0.88);
+ let kr = floor((eps[0][1] + p10_frames(G[6], rate)) / n * cols) + 30;
+ let kyr = gp[2 * kr + 1];
+ p10_tx(c, "RELEASE", x0 + kr + 18, kyr - 14, 6.5);
+ arrow(c, x0 + kr + 16, kyr - 14, x0 + kr + 8, kyr - 8, x0 + kr + 1, kyr - 1.5, 0.5, 0.88);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 5, the table and the key
+fn p10_mark(c, x, y, ok) {
+ if ok == 1 {tick(c, x, y, 0.55, 0.9);} else {cross(c, x, y, 3.4, 0.8, 0.95);}
+ return 0;
+}
+# The marks of the gate: per episode [attack, hold, release] inside one frame of what was written, then the closed gain inside 0.2 dB.
+fn p10_gate_marks(G) {
+ let rate = G[0]; let eps = G[3]; let out = list(); let e = 0;
+ while e < len(eps) {
+  let ep = eps[e];
+  push(out, p10_ok(ep[2], G[5] * rate / 1000, 1)); push(out, p10_ok(ep[3], p10_frames(G[6], rate), 1)); push(out, p10_ok(ep[4], G[7] * rate / 1000, 1));
+  e = e + 1;
+ }
+ push(out, p10_ok(p10_db(G[11]), G[8], 0.2));
+ return out;
+}
+fn fig5b(c, G, K) {
+ let X = 960; let rate = G[0]; let eps = G[3]; let mk = p10_gate_marks(G); let ty = 782;
+ p10_tx(c, "WRITTEN", 1112, ty, 6.5); p10_tx(c, "READ, PING 1", 1196, ty, 6.5); p10_tx(c, "READ, PINGS 2 AND 3", 1306, ty, 6.5);
+ ln(c, X, ty + 4, 1514, ty + 4, 0.4, 0.55);
+ let names = list(); push(names, "ATTACK, TO 63 PERCENT"); push(names, "HOLD"); push(names, "RELEASE, TO 63 PERCENT");
+ let wr = list(); push(wr, G[5]); push(wr, G[6]); push(wr, G[7]);
+ let r = 0;
+ while r < 3 {
+  let y = ty + 14 + r * 10;
+  p10_tx(c, names[r], X, y, 6.5); p10_tx(c, cat3(p10_fix(wr[r], 1), " MS", ""), 1112, y, 6.5);
+  let e = 0;
+  while e < len(eps) {
+   let fr = eps[e][2 + r]; let x = 1196 + e * 110;
+   p10_tx(c, cat3(p10_fix(fr * 1000 / rate, 1), " MS", ""), x, y, 6.5);
+   p10_mark(c, x + 50, y - 3, mk[e * 3 + r]);
+   e = e + 1;
+  }
+  r = r + 1;
+ }
+ let yc = ty + 14 + 30;
+ p10_tx(c, "GAIN WHILE CLOSED", X, yc, 6.5); p10_tx(c, cat3(p10_itoa(G[8]), ".0 DB", ""), 1112, yc, 6.5);
+ p10_tx(c, cat3(p10_fix(p10_db(G[11]), 1), " DB", ""), 1196, yc, 6.5); p10_mark(c, 1196 + 50, yc - 3, mk[len(mk) - 1]);
+ # the sidechain
+ let pxs = 512 / (len(G[1]) / 2 / rate); let x0 = 992; let n2 = len(K[1]) / 2; let cols2 = floor(n2 / rate * pxs);
+ p10_tx(c, "B. THE SIDECHAIN: A STEADY PAD, GATED BY A KEY OF THREE CLICKS INSTEAD OF BY ITSELF.", X, 838, 7);
+ let kc = 855; let oc = 873; let pk = p10_peak(K[1]);
+ let ck = p10_cols(K[2], cols2, x0); let co = p10_cols(K[3], cols2, x0);
+ ln(c, x0 - 4, kc, x0 + cols2 + 4, kc, 0.3, 0.5); ln(c, x0 - 4, oc, x0 + cols2 + 4, oc, 0.3, 0.5);
+ p10_tx(c, "KEY", X, kc + 3, 7); p10_tx(c, "OUT", X, oc + 3, 7);
+ let pu = list(); let pl = list(); let k = 0;
+ while k < cols2 {
+  let hk = 7 * ck[k] / pk; if hk > 0.4 {p10_rubc(c, x0 + k, x0 + k, kc - hk, kc + hk, 0.55, 0.4); ln(c, x0 + k + 0.5, kc - hk, x0 + k + 0.5, kc + hk, 0.4, 0.9);}
+  let ho = 9 * co[k] / pk; if ho < 0.3 {ho = 0.3;}
+  push(pu, x0 + k); push(pu, oc - ho); push(pl, x0 + k); push(pl, oc + ho);
+  p10_rubc(c, x0 + k, x0 + k, oc - ho, oc + ho, 0.3, 0.3);
+  k = k + 1;
+ }
+ p10_poly(c, pu, 0.55, 0.92); p10_poly(c, pl, 0.55, 0.92);
+ p10_tx(c, "THE PAD ITSELF NEVER", x0 + cols2 + 14, 850, 6.5); p10_tx(c, cat3("CHANGES: ", p10_fix(pk * 0.7071, 2), " STEADY,"), x0 + cols2 + 14, 860, 6.5);
+ p10_tx(c, "ABOVE THE THRESHOLD, YET", x0 + cols2 + 14, 870, 6.5); p10_tx(c, "SHUT UNLESS THE KEY OPENS IT.", x0 + cols2 + 14, 880, 6.5);
+ let wins = K[11]; let ws = "";
+ k = 0; while k < len(wins) {if k > 0 {ws = concat(ws, ", ");} ws = concat(ws, p10_fix((wins[k][1] - wins[k][0] + 1) * 1000 / rate, 1)); k = k + 1;}
+ p10_tx(c, cat8("WRITTEN: THRESHOLD ", p10_itoa(K[4]), " DB, ATTACK ", p10_itoa(K[5]), " MS, HOLD ", p10_itoa(K[6]), cat3(" MS, RELEASE ", p10_itoa(K[7]), " MS, RANGE "), cat3(p10_itoa(K[8]), " DB, KEY CLICKS OF ", cat3(p10_fix(K[10] * 1000 / rate, 0), " MS.", ""))), X, 893, 6.5);
+ p10_tx(c, cat6("THE PAD PASSED (GAIN AT OR ABOVE 0.5) FOR ", ws, " MS. WHILE NO KEY: GAIN READ ", p10_fix(K[12], 1), " DB.", ""), X, 903, 6.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- the readings that are ticked
+# [readings inside their stated tolerance, readings]
+fn p10_tally(E, K, C, W, G) {
+ let good = 0; let all = 0; let lsb = 1 / 32768; let i = 0; let e = E[6];
+ while i < len(E[7]) {good = good + p10_ok(E[7][i], E[8][i], lsb); all = all + 1; i = i + 1;}
+ i = 0; while i < len(E[9]) {good = good + p10_ok(E[9][i], E[10][i], lsb); all = all + 1; i = i + 1;}
+ good = good + p10_ok(e[0], E[14], lsb) + p10_ok(e[1], E[14], lsb) + p10_ok(E[12], 0, 0) + p10_ok(E[15], E[16], 0.01); all = all + 4;
+ i = 0; while i < len(C[9]) {good = good + C[9][i][5]; all = all + 1; i = i + 1;}
+ i = 0; while i < 5 {good = good + p10_ok(W[2][i], W[3][i], 0.001); all = all + 1; i = i + 1;}
+ let mk = p10_gate_marks(G); i = 0; while i < len(mk) {good = good + mk[i]; all = all + 1; i = i + 1;}
+ good = good + p10_ok(K[12], K[8], 0.2); all = all + 1;
+ let out = list(); push(out, good); push(out, all);
+ return out;
+}
+
+# ---------------------------------------------------------------- notes for the check
+fn p10_note(rec, line) {push(rec, line); return 0;}
+fn p10_join(rec) {let s = ""; let i = 0; while i < len(rec) {s = concat(s, concat(rec[i], "\n")); i = i + 1;} return s;}
+fn p10_catl(l) {let s = ""; let i = 0; while i < len(l) {s = concat(s, l[i]); i = i + 1;} return s;}
+fn p10_nums(name, a) {let s = name; let i = 0; while i < len(a) {s = cat3(s, " ", text(a[i])); i = i + 1;} return s;}
+fn p10_notes(rec, E, C, R, W, G, K, tl) {
+ let rate = E[0]; let l = list();
+ push(l, "echo wav=plate10_echo.wav click=plate10_click_8k.wav rate="); push(l, p10_itoa(rate)); push(l, " delay_l="); push(l, p10_itoa(E[1])); push(l, " delay_r="); push(l, p10_itoa(E[2]));
+ push(l, " fb="); push(l, text(E[3])); push(l, " mix="); push(l, text(E[4])); push(l, " amp="); push(l, text(E[5])); push(l, " kl="); push(l, p10_itoa(len(E[7])));
+ push(l, " kr="); push(l, p10_itoa(len(E[9]))); push(l, " worst="); push(l, text(E[11])); push(l, " quiet="); push(l, text(E[12])); push(l, " slope="); push(l, text(E[15]));
+ push(l, " slope_w="); push(l, text(E[16])); p10_note(rec, p10_catl(l));
+ p10_note(rec, p10_nums("echo_left", E[7])); p10_note(rec, p10_nums("echo_right", E[9]));
+ p10_note(rec, cat3("echo_dry ", text(E[6][0]), cat3(" ", text(E[6][1]), "")));
+ l = list(); push(l, "comb wav=plate10_comb.wav in=plate10_noise.wav rate="); push(l, p10_itoa(C[0])); push(l, " delay="); push(l, p10_itoa(C[1])); push(l, " fb="); push(l, text(C[2]));
+ push(l, " hop="); push(l, p10_itoa(C[5])); push(l, " nb="); push(l, p10_itoa(C[6])); push(l, " frames="); push(l, p10_itoa(C[7])); push(l, " f0="); push(l, text(C[8]));
+ p10_note(rec, p10_catl(l));
+ p10_note(rec, p10_nums("bands_in", C[3])); p10_note(rec, p10_nums("bands_out", C[4]));
+ let i = 0;
+ while i < len(C[9]) {
+  let t = C[9][i]; l = list();
+  push(l, "tooth k="); push(l, p10_itoa(t[0])); push(l, " fk="); push(l, text(t[1])); push(l, " band="); push(l, p10_itoa(t[2])); push(l, " read="); push(l, text(t[3]));
+  push(l, " contrast="); push(l, text(t[4])); push(l, " ok="); push(l, p10_itoa(t[5])); p10_note(rec, p10_catl(l)); i = i + 1;
+ }
+ i = 0;
+ while i < 3 {
+  let rt = R[4][i]; l = list();
+  push(l, "room "); push(l, p10_itoa(i + 1)); push(l, " wav=plate10_room"); push(l, p10_itoa(i + 1)); push(l, ".wav rate="); push(l, p10_itoa(R[0])); push(l, " room="); push(l, text(R[1][i]));
+  push(l, " damp="); push(l, text(R[2])); push(l, " rt60="); push(l, text(rt[0])); push(l, " slope="); push(l, text(rt[1])); push(l, " t5="); push(l, text(rt[2]));
+  push(l, " t35="); push(l, text(rt[3])); push(l, " t60="); push(l, text(rt[4])); p10_note(rec, p10_catl(l)); i = i + 1;
+ }
+ i = 0;
+ while i < 5 {
+  l = list();
+  push(l, "width "); push(l, p10_itoa(i + 1)); push(l, " wav=plate10_width"); push(l, p10_itoa(i + 1)); push(l, ".wav rate="); push(l, p10_itoa(W[0])); push(l, " w="); push(l, text(W[1][i]));
+  push(l, " room="); push(l, text(W[7])); push(l, " damp="); push(l, text(W[8])); push(l, " r="); push(l, text(W[2][i])); push(l, " pred="); push(l, text(W[3][i]));
+  push(l, " maxdiff="); push(l, text(W[4][i])); p10_note(rec, p10_catl(l)); i = i + 1;
+ }
+ p10_note(rec, cat3("width_sides ea=", text(W[9]), cat3(" eb=", text(W[10]), cat3(" sab=", text(W[11]), ""))));
+ l = list();
+ push(l, "gate wav_in=plate10_gate_in.wav wav_out=plate10_gate_out.wav rate="); push(l, p10_itoa(G[0])); push(l, " thr="); push(l, text(G[4])); push(l, " attack="); push(l, text(G[5]));
+ push(l, " hold="); push(l, text(G[6])); push(l, " release="); push(l, text(G[7])); push(l, " range="); push(l, text(G[8])); push(l, " hum="); push(l, text(G[10]));
+ push(l, " closed="); push(l, text(G[11])); p10_note(rec, p10_catl(l));
+ p10_note(rec, p10_nums("pings", G[9]));
+ i = 0;
+ while i < len(G[3]) {
+  let ep = G[3][i]; l = list();
+  push(l, "episode "); push(l, p10_itoa(i + 1)); push(l, " first="); push(l, p10_itoa(ep[0])); push(l, " last="); push(l, p10_itoa(ep[1])); push(l, " up="); push(l, p10_itoa(ep[2]));
+  push(l, " hold="); push(l, p10_itoa(ep[3])); push(l, " rel="); push(l, p10_itoa(ep[4])); push(l, " g0="); push(l, text(ep[5])); push(l, " gend="); push(l, text(ep[6]));
+  p10_note(rec, p10_catl(l)); i = i + 1;
+ }
+ l = list();
+ push(l, "keyed pad=plate10_pad.wav key=plate10_key.wav out=plate10_keyed.wav rate="); push(l, p10_itoa(K[0])); push(l, " thr="); push(l, text(K[4])); push(l, " attack="); push(l, text(K[5]));
+ push(l, " hold="); push(l, text(K[6])); push(l, " release="); push(l, text(K[7])); push(l, " range="); push(l, text(K[8])); push(l, " click="); push(l, p10_itoa(K[10]));
+ push(l, " closed_db="); push(l, text(K[12])); p10_note(rec, p10_catl(l));
+ p10_note(rec, p10_nums("key_starts", K[9]));
+ i = 0;
+ while i < 3 {p10_note(rec, cat6("key_window ", p10_itoa(i + 1), " ", p10_itoa(K[11][i][0]), " ", p10_itoa(K[11][i][1]))); i = i + 1;}
+ p10_note(rec, cat3("cells good=", p10_itoa(tl[0]), cat3(" all=", p10_itoa(tl[1]), "")));
+ return 0;
+}
+
+# ---------------------------------------------------------------- the sheet
+fn main() {
+ let w = 1600; let h = 1000;
+ let rec = list();
+ p10_note(rec, cat3("sheet ", p10_itoa(w), cat3(" ", p10_itoa(h), "")));
+ let regs = list();
+ push(regs, "fig1 84 230 700 500"); push(regs, "fig2 740 230 1516 500"); push(regs, "fig3 84 530 560 905");
+ push(regs, "fig4 586 530 940 905"); push(regs, "fig5 956 530 1516 910");
+ let gi = 0; while gi < len(regs) {p10_note(rec, concat("region ", regs[gi])); gi = gi + 1;}
+ # --- Hear
+ let E = p10_echo_read(8000); let C = p10_comb_read(8000); let R = p10_room_read(16000);
+ let W = p10_width_read(16000); let G = p10_gate_read(8000); let K = p10_keyed_read(8000);
+ # the sheet is only honest if the rooms behave like rooms
+ p10_expect(R[4][0][0] < R[4][1][0] && R[4][1][0] < R[4][2][0], "plate 10: a bigger room does not ring longer");
+ p10_expect(len(G[3]) == 2, "plate 10: the gate does not make the two episodes the sheet describes");
+ let tl = p10_tally(E, K, C, W, G);
+ p10_notes(rec, E, C, R, W, G, K, tl);
+ # --- Draw
+ let s = pc_new(w, h); let c = list(); push(c, s); push(c, font_new()); push(c, array(1));
+ pc_box(s, 34, 30, 1566, 968, 1.1, 0.95, 10); pc_box(s, 42, 38, 1558, 960, 0.6, 0.7, 20);
+ let tcap = 48;
+ pc_label(s, c[1], "A ROOM MADE OF ARITHMETIC.", 84, 128, tcap, 1.6, 0.97, 100);
+ pc_label(s, c[1], "DELAY, REVERB AND GATE: THREE KERNELS OF THE HOST. EVERYTHING HERE WAS RENDERED TO A WAV WHILE THE SHEET WAS DRAWN, AND READ BACK.", 88, 190, 14, 0.85, 0.9, 110);
+ # the title block
+ bx(c, 1176, 52, 1514, 158, 0.9, 0.92);
+ let e1 = pc_label(s, c[1], "PLATE 010", 1192, 88, 19, 1.2, 0.95, 120);
+ ln(c, e1 + 11, 82, e1 + 11.5, 82, 1.5, 0.95);
+ pc_label(s, c[1], "TWELVE DELAY LINES", 1192, 111, 15, 1.0, 0.95, 121);
+ p10_txc(c, cat5("FIG. 1 TO 5: ", p10_itoa(tl[0]), " OF ", p10_itoa(tl[1]), " READINGS AS WRITTEN"), 1345, 130, 8);
+ p10_txc(c, cat3("THE ", p10_itoa(tl[1] - tl[0]), " MISSES ARE TEETH OF FIG. 2, SHOWN"), 1345, 141, 8);
+ p10_txc(c, "GO HOST ONLY: NEXVM HAS NO KERNELS", 1345, 152, 8);
+ # an echo train as an ornament: the first echoes of Fig. 1, as read
+ let ox = 1060; let oy = 144; let q = 0;
+ while q < 9 {
+  let m = 0; if q == 0 {m = E[13];} else {m = E[7][q - 1];}
+  p10_stem(c, ox + q * 12, oy, oy - 80 * m, 0.55);
+  q = q + 1;
+ }
+ ln(c, ox - 8, oy, ox + 8 * 12 + 8, oy, 0.5, 0.7);
+ fig1(c, E); fig2(c, C); fig3(c, R); fig4(c, W); fig5(c, G); fig5b(c, G, K);
+ p10_tx(c, "LIMITS: THIS IS THE ARITHMETIC OF THE KERNELS. IT IS NOT A REAL ROOM, A REAL ECHO UNIT OR A REAL GATE, AND NOBODY HAS LISTENED TO ANY OF IT.", 84, 914, 8.5);
+ p10_tx(c, "ONE RATE FOR EACH FIGURE (8000 OR 16000 HZ) AND 16 BIT FILES. THE ECHO AND THE GATE ARE READ SAMPLE BY SAMPLE, THE COMB THROUGH 64 BANDS, THE ROOM AS A SLOPE.", 84, 924, 8.5);
+ p10_tx(c, "A READING COUNTS AS WRITTEN WITHIN: ONE 16 BIT STEP FOR AN ECHO, 0.01 DB FOR ITS SLOPE, 0.001 FOR A CORRELATION, ONE FRAME FOR THE GATE, 0.2 DB FOR ITS FLOOR,", 84, 934, 8.5);
+ p10_tx(c, "AND, FOR A TOOTH, STANDING 3 DB OVER THE VALLEY IN THE BAND THAT HOLDS K / DELAY. THE GATE IS FED A CARRIER OF CONSTANT MAGNITUDE; A REAL SIGNAL NEEDS A WINDOWED ESTIMATE.", 84, 944, 8.5);
+ reg(c, 62, 58); reg(c, 1538, 58); reg(c, 62, 942); reg(c, 1538, 942);
+ pc_label(s, c[1], "DRAWN BY A NEX PROGRAM. IT LOADS NO IMAGE OR FONT FILE AND LEAVES THE SOUNDS IT RENDERED AS WAV FILES.", 84, 955, 8.5, 0.62, 0.8, 1900);
+ pc_label(s, c[1], "PLATE 010: AUDIO_DELAY, AUDIO_REVERB, AUDIO_GATE, AUDIO_BANDS", 1010, 955, 8.5, 0.62, 0.8, 1901);
+ let img = pc_develop(s, w, h);
+ png("plate10.png", w, h, img);
+ write_text("plate10_numbers.txt", p10_join(rec));
+ print("done");
+}
+fn p10_expect(ok, msg) {if ok == 0 {error(msg);} return 0;}

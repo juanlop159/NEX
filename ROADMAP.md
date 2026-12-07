@@ -64,7 +64,8 @@ The preceding milestones are historical records or plans, not current capability
 - ANVIL 0.0.12 is released as the first signed release (v0.0.12, Ed25519 manifest). Artwork is generated from an actual signed executable and checked independently. The next release is 0.0.13 LEDGER: the package manager (docs/PACKAGES.md) with PLATE 005.
 
 - STUDIO 0.0.14 (published): compositing, colour, keying, audio and analysis kernels checked against NEX references and independent oracles ([docs/STUDIO.md](docs/STUDIO.md)); music theory and sheet music checked like a program ([docs/MUSIC.md](docs/MUSIC.md)); PLATE 008. It composes by code; it is not a generative model and it does not read video. The media timeline still has no sound in its graph, so that gate stays planned.
-- LISTEN 0.0.15 (candidate): tempo, metre, key and swing measured from sound, each with its strength; accuracy surveyed on 240 independent synthetic pieces and published with its misses ([docs/MUSIC.md](docs/MUSIC.md#listening-liblistennex)); PLATE 009. Synthetic pieces only: no real recording has been measured, and fast pieces can read at half tempo.
+- LISTEN 0.0.15 (published): tempo, metre, key and swing measured from sound, each with its strength; accuracy surveyed on 240 independent synthetic pieces and published with its misses ([docs/MUSIC.md](docs/MUSIC.md#listening-liblistennex)); PLATE 009. Synthetic pieces only: no real recording has been measured, and fast pieces can read at half tempo.
+- SPACE 0.0.16 (candidate): delay, reverb and gate kernels; delay and reverb checked against their analytic transfer functions, the gate against a numpy reference, 27 mutations of the kernels all caught ([docs/STUDIO.md](docs/STUDIO.md)); PLATE 010
 
 ### Next gates toward a native bootstrap
 
