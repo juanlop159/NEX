@@ -53,6 +53,10 @@ The voices are models, not recordings: a Karplus-Strong string with fractional d
 
 ## Listening (`lib/listen.nex`)
 
+![PLATE 009](../assets/plate-009.png)
+
+*PLATE 009 is drawn by [`art/sketch/plate9.nex`](../art/sketch/plate9.nex): every piece on it is rendered from a score while the sheet is drawn, written as WAV, and read back by the listening functions; `tests/plate9_art.py` measures them again with numpy. Row 6 of the table is a miss, shown as one.*
+
 The other direction: from sound to what a musician would write down. `li_analyse(samples, rate)` measures a stereo recording and returns tempo, beats per bar, key and swing, each with a strength beside it.
 
 | Call | Meaning |
@@ -83,7 +87,7 @@ How much these numbers can be trusted: seeds 2026, 7 and 99 were used to find de
 
 For key the method was chosen on 96 cadences (four instruments) and then run once on 96 pieces of a different texture (broken chords, other progressions): 92 of 96, the four misses all on the plucked string, read as the key a third above.
 
-**Limits.** Synthetic pieces only: no recording of a real instrument, a voice, drums or a mix has been measured. Tempo can be read at half or double. Metre is 2, 3 or 4 only (no 6/8 against 3/4, no 5 or 7, no flamenco compás of 12). Major and minor keys only (a piece in a mode is read as its nearest key). One tempo and one key per piece: no ritardando, no modulation. Style names (ballad, waltz, swing, flamenco) are not given: the measurements they would be built from are tempo, metre and swing ratio.
+**Limits.** Synthetic pieces only: no recording of a real instrument, a voice, drums or a mix has been measured. Tempo can be read at half or double. Metre is 2, 3 or 4 only (no 6/8 against 3/4, no 5 or 7, no flamenco compás of 12). Major and minor keys only (a piece in a mode is read as its nearest key). One tempo and one key per piece: no ritardando, no modulation. Swing is read against whichever note the beat grid locks onto: a swung piece of notes all at the same loudness read 0.35 (the off-beat note taken for the beat, short note first) until a bass note accented beat one, then 0.67; accents in the sound are what make the grid land on the beat. The first onset of a recording is never counted (the flux of the first frame is 0), so the grid starts at the second beat. Style names (ballad, waltz, swing, flamenco) are not given: the measurements they would be built from are tempo, metre and swing ratio.
 
 ## How it is tested
 
@@ -94,7 +98,7 @@ For key the method was chosen on 96 cadences (four instruments) and then run onc
 - `tests/score_render.nex`: notes start where the score says, dynamics and gain are the stated decibels, pan is constant power.
 - Mutating the libraries by hand makes these fail; the survivors found while writing them led to stronger tests, and the tests found a real defect (a key that does not exist was read as C major).
 
-- Listening: the two kernels equal numpy to 1e-9 on random audio and an analytic spectrum to 1e-6 (`tests/listen_check.py`, `tests/listen.nex`); tempo, metre, key, swing and dynamics are checked on pieces rendered from scores (154 checks) and on five pieces synthesised by numpy. Mutations of the kernels and of every rule in the library were tried and the survivors led to new checks (a slow swell is not a metre, accents thrown at random are not a metre, a four-beat clip, a waltz with a heavy first beat); what still survives changes nothing measurable (a half-bin shift of both peaks of the swing profile). The independent pieces found defects the score-rendered ones had not: a tempo that drifted, a metre read from a slow swell, a "swing" that was the rise of the next beat, a beat counted in the dying tail, a triplet grid taken for the beat.
+- Listening: the two kernels equal numpy to 1e-9 on random audio and an analytic spectrum to 1e-6 (`tests/listen_check.py`, `tests/listen.nex`); tempo, metre, key, swing and dynamics are checked on pieces rendered from scores (157 checks) and on five pieces synthesised by numpy. 47 mutations of the kernels and of every rule in the library were tried and the survivors led to new checks (a slow swell is not a metre, accents thrown at random are not a metre, a three- and a four-beat clip, a waltz with a heavy first beat). Two still survive: a half-bin shift of both peaks of the swing profile, which changes nothing, and removing the guard that keeps the tempo refinement off weak repeats, which left a survey of 60 independent pieces exactly as it was; the guard stays because it is reasoned, and is recorded here as unmeasured. The independent pieces found defects the score-rendered ones had not: a tempo that drifted, a metre read from a slow swell, a "swing" that was the rise of the next beat, a beat counted in the dying tail, a triplet grid taken for the beat.
 
 ## What this is not (yet)
 

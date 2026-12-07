@@ -1,0 +1,775 @@
+# PLATE 009 · LISTEN: MEASURED, NOT GUESSED.
+# The listening kit of NEX (lib/listen.nex over the host kernels audio_flux and audio_chroma), drawn in graphite
+# by a NEX program.
+#   Fig. 1  a waltz written as a score, rendered, written to a WAV and read back; its onset strength with the beat grid NEX found
+#   Fig. 2  the metre: the strength of every beat, and how well that pattern repeats 1 to 5 beats later
+#   Fig. 3  the key: the twelve note shares as a wheel, and the correlation with the 24 keys
+#   Fig. 4  swing: one beat folded on itself, for the same eighths written straight and written swung
+#   Fig. 5  six more pieces rendered while the sheet is drawn: what the score says and what NEX read, one of them a miss
+# Every number on the sheet is measured while it is drawn, on a WAV that this program writes and reads back. Nothing
+# measured is typed in; the only typed values are the parameters of the scores, and they are printed as "written".
+# tests/plate9_art.py measures the same WAVs again with numpy and checks the numbers this program leaves in
+# plate9_numbers.txt. Times are never printed.
+# The kernels are primitives of the Go host. nexvm does not have them, so this sheet is drawn by the host only.
+# Run it from the repository root: nex run art/sketch/plate9.nex
+# Leaves plate9.png, plate9_numbers.txt and the WAV files plate9_piece.wav, plate9_swing_a.wav, plate9_swing_b.wav and plate9_row1.wav to plate9_row6.wav.
+use "pencil.nex";
+use "../../lib/listen.nex";
+use "../../lib/score_render.nex";
+
+# ---------------------------------------------------------------- text and numbers
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn cat4(a,b,c,d) {return concat(cat3(a,b,c),d);}
+fn cat5(a,b,c,d,e) {return concat(cat4(a,b,c,d),e);}
+fn cat6(a,b,c,d,e,f) {return concat(cat5(a,b,c,d,e),f);}
+fn p9_itoa(n) {
+ if n<0 {return concat("-",p9_itoa(0-n));}
+ if n<10 {return slice("0123456789",n,n+1);}
+ let q=floor(n/10);let r=n-q*10;
+ return concat(p9_itoa(q),slice("0123456789",r,r+1));
+}
+fn p9_pow10(d) {let r=1;let i=0;while i<d {r=r*10;i=i+1;}return r;}
+# x with d decimals, rounded half up.
+fn p9_fix(x,d) {
+ let neg=0;let ax=x;if x<0 {neg=1;ax=0-x;}
+ let sc=p9_pow10(d);let v=floor(ax*sc+0.5);let ip=floor(v/sc);let fp=v-ip*sc;
+ let s=p9_itoa(ip);
+ if d>0 {let f=p9_itoa(fp);while len(f)<d {f=concat("0",f);}s=cat3(s,".",f);}
+ if neg==1 && v>0 {s=concat("-",s);}
+ return s;
+}
+fn p9_chr(c) {
+ return slice(" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",c-32,c-31);
+}
+# Text for the pencil font: letters upper-case; a thin space before a decimal point keeps 0.5 from reading 05.
+fn p9_ink(s) {
+ let out="";let i=0;
+ while i<len(s) {
+  let c=s[i];
+  if c>=97 && c<=122 {c=c-32;}
+  if c==46 && i>0 && s[i-1]>=48 && s[i-1]<=57 && i+1<len(s) && s[i+1]>=48 && s[i+1]<=57 {out=concat(out," ");}
+  out=concat(out,p9_chr(c));
+  i=i+1;
+ }
+ return out;
+}
+# The same value as a token without spaces, for plate9_numbers.txt.
+fn p9_tok(s) {
+ let out="";let i=0;
+ while i<len(s) {let c=s[i];if c==32 {c=95;}out=concat(out,p9_chr(c));i=i+1;}
+ return out;
+}
+
+# ---------------------------------------------------------------- drawing context
+# c = [sheet, font, counter]
+fn p9_seed(c) {c[2][0]=c[2][0]+13;return c[2][0];}
+fn p9_hw(cap) {return max(0.5,cap*0.066);}
+fn p9_pr(cap) {return 0.78+min(0.17,cap*0.008);}
+fn p9_tx(c,t,x,y,cap) {return pc_label(c[0],c[1],p9_ink(t),x,y,cap,p9_hw(cap),p9_pr(cap),p9_seed(c));}
+fn p9_txc(c,t,x,y,cap) {return pc_centered(c[0],c[1],p9_ink(t),x,y,cap,p9_hw(cap),p9_pr(cap),p9_seed(c));}
+fn p9_txr(c,t,x,y,cap) {return pc_right(c[0],c[1],p9_ink(t),x,y,cap,p9_hw(cap),p9_pr(cap),p9_seed(c));}
+fn ln(c,x0,y0,x1,y1,hw,pr) {return pc_line(c[0],x0,y0,x1,y1,hw,pr,p9_seed(c));}
+fn bx(c,x0,y0,x1,y1,hw,pr) {return pc_box(c[0],x0,y0,x1,y1,hw,pr,p9_seed(c));}
+fn hatch(c,x0,y0,x1,y1,gap,hw,pr) {return pc_hatch(c[0],x0,y0,x1,y1,gap,hw,pr,p9_seed(c));}
+fn dash(c,x0,y0,x1,y1,on,off,hw,pr) {return pc_dash(c[0],x0,y0,x1,y1,on,off,hw,pr,p9_seed(c));}
+fn ell(c,cx,cy,rx,ry,hw,pr) {return pc_ellipse(c[0],cx,cy,rx,ry,hw,pr,p9_seed(c));}
+fn arrow(c,x0,y0,cx,cy,x1,y1,hw,pr) {return pc_arrow(c[0],x0,y0,cx,cy,x1,y1,hw,pr,p9_seed(c));}
+fn cross(c,x,y,r,hw,pr) {ln(c,x-r,y-r,x+r,y+r,hw,pr);ln(c,x-r,y+r,x+r,y-r,hw,pr);return 0;}
+fn tick(c,x,y,hw,pr) {ln(c,x-4,y+1,x-1.2,y+4.5,hw,pr);ln(c,x-1.2,y+4.5,x+5,y-5,hw,pr);return 0;}
+# A registration mark, as on a drafting sheet.
+fn reg(c,x,y) {ell(c,x,y,6,6,0.6,0.8);ln(c,x-10,y,x+10,y,0.5,0.7);ln(c,x,y-10,x,y+10,0.5,0.7);return 0;}
+
+# The pencil font has no sharp sign: a note name is drawn in pieces and a sharp is drawn by hand after its letter.
+fn p9_sharp(c,x,y,cap) {
+ ln(c,x+0.14*cap,y-0.98*cap,x+0.09*cap,y-0.34*cap,0.45,0.85);
+ ln(c,x+0.34*cap,y-1.0*cap,x+0.29*cap,y-0.36*cap,0.45,0.85);
+ ln(c,x+0.02*cap,y-0.70*cap,x+0.44*cap,y-0.77*cap,0.45,0.85);
+ ln(c,x+0.0*cap,y-0.50*cap,x+0.42*cap,y-0.57*cap,0.45,0.85);
+ return x+0.62*cap;
+}
+fn p9_sw(c,t,cap) {
+ let w=0;let i=0;let st=0;
+ while i<=len(t) {
+  let end=0;if i==len(t) {end=1;} else {if t[i]==35 {end=1;}}
+  if end==1 {
+   if i>st {w=w+pc_text_width(c[1],p9_ink(slice(t,st,i)),cap,0.14)+0.14*cap;}
+   if i<len(t) {w=w+0.62*cap;}
+   st=i+1;
+  }
+  i=i+1;
+ }
+ return w;
+}
+# Left-aligned text that may hold sharps written #.
+fn txs(c,t,x,y,cap) {
+ let i=0;let st=0;
+ while i<=len(t) {
+  let end=0;if i==len(t) {end=1;} else {if t[i]==35 {end=1;}}
+  if end==1 {
+   if i>st {x=p9_tx(c,slice(t,st,i),x,y,cap);}
+   if i<len(t) {x=p9_sharp(c,x,y,cap);}
+   st=i+1;
+  }
+  i=i+1;
+ }
+ return x;
+}
+fn txsc(c,t,cx,y,cap) {return txs(c,t,cx-p9_sw(c,t,cap)/2,y,cap);}
+
+# ---------------------------------------------------------------- scores written as strings
+fn p9_wrap(bpm, num, voice, bars) {
+ let s = concat("{\"tempo\":{\"bpm\":", text(bpm));
+ s = concat(s, concat("},\"meter\":[", text(num)));
+ s = concat(s, concat(",4],\"parts\":[{\"name\":\"p\",\"voice\":\"", voice));
+ s = concat(s, concat("\",\"measures\":[", bars));
+ return sc_load(concat(s, "]}]}"));
+}
+fn p9_rep(bar, n) { let s = concat("\"", concat(bar, "\"")); let i = 1; while i < n { s = concat(s, concat(",\"", concat(bar, "\""))); i = i + 1; } return s; }
+fn p9_triad(root, minor) {
+ let third = 4; if minor == 1 { third = 3; }
+ let s = concat(mu_name(48 + root, 0), "+"); s = concat(s, mu_name(48 + root + third, 0)); s = concat(s, "+"); return concat(s, mu_name(48 + root + 7, 0));
+}
+# One bar of n quarter notes: the root in the bass, forte, then the triad, mezzo piano, on the other beats.
+fn p9_barq(root, minor, n) {
+ let t = p9_triad(root, minor); let s = concat("\"f ", mu_name(36 + root, 0)); s = concat(s, ":q mp ");
+ let k = 1; while k < n { s = concat(s, t); s = concat(s, ":q"); if k < n - 1 { s = concat(s, " "); } k = k + 1; }
+ return concat(s, "\"");
+}
+# The note of a broken chord: root, third, fifth, third, octave, third, fifth, third.
+fn p9_nn(root, minor, i) {
+ let third = 4; if minor == 1 { third = 3; }
+ if i == 0 { return mu_name(48 + root, 0); } if i == 2 { return mu_name(60 + root + 7, 0); }
+ if i == 4 { return mu_name(60 + root, 0); } if i == 6 { return mu_name(60 + root + 7, 0); }
+ return mu_name(60 + root + third, 0);
+}
+# One bar of 4/4 in eighths. swung 0: eight even eighths. swung 1: each beat is three triplet eighths and the
+# second note takes the last: the same eight notes, only the second of each pair moves. accent 1 puts a bass
+# note under the first beat and plays the rest softer, so that the bar has a strong beat.
+fn p9_bare(root, minor, swung, accent) {
+ let s = "\"mf "; let d = ":e"; if swung == 1 { d = ":e3"; }
+ if accent == 1 { s = concat("\"f ", concat(mu_name(36 + root, 0), "+")); }
+ s = concat(s, concat(p9_nn(root, minor, 0), d));
+ if accent == 1 { s = concat(s, " mp"); }
+ let k = 1;
+ while k < 8 {
+  if swung == 1 && k % 2 == 1 { s = concat(s, " r:e3"); }
+  s = concat(s, " "); s = concat(s, concat(p9_nn(root, minor, k), d));
+  k = k + 1;
+ }
+ return concat(s, "\"");
+}
+# I IV V I over `bars` bars; kind 0 quarter notes in n/4, 1 straight eighths, 2 swung eighths.
+fn p9_prog(kind, tonic, minor, n, bars, accent) {
+ let s = ""; let b = 0;
+ while b < bars {
+  let q = b % 4; let root = tonic; let m = minor;
+  if q == 1 { root = (tonic + 5) % 12; } if q == 2 { root = (tonic + 7) % 12; m = 0; }
+  let bar = p9_barq(root, m, n);
+  if kind == 1 { bar = p9_bare(root, m, 0, accent); } if kind == 2 { bar = p9_bare(root, m, 1, accent); }
+  if b > 0 { s = concat(s, ","); }
+  s = concat(s, bar); b = b + 1;
+ }
+ return s;
+}
+# The pencil font has no readable colon between a pitch and its length: a dot stands for it.
+fn p9_dotted(t) {
+ let out = ""; let i = 0;
+ while i < len(t) {let ch = t[i]; if ch == 58 {ch = 46;} out = concat(out, p9_chr(ch)); i = i + 1;}
+ return out;
+}
+fn p9_waltz_a() { return "f A2:q mp A3+C4+E4:q A3+C4+E4:q"; }
+fn p9_waltz_e() { return "f E2:q mp G#3+B3+E4:q G#3+B3+E4:q"; }
+# The waltz of tests/listen.nex: four bars of A minor, two on the dominant, six of A minor.
+fn p9_waltz() { return concat(p9_rep(p9_waltz_a(), 4), concat(",", concat(p9_rep(p9_waltz_e(), 2), concat(",", p9_rep(p9_waltz_a(), 6))))); }
+
+# ---------------------------------------------------------------- listening
+# Render a score, write it as a WAV, read the file back: what is measured is what is in the file.
+fn p9_hear(path, sc, rate) {
+ let mix = sc_render(sc, rate);
+ wav(path, rate, mix);
+ let rd = wav_read(path);
+ assert(rd[0] == rate && len(rd[1]) == len(mix));
+ return rd[1];
+}
+fn p9_max(a) {let m = 0;let i = 0;while i < len(a) {if a[i] > m {m = a[i];}i = i+1;}return m;}
+fn p9_peak(au) {let m = 0;let i = 0;while i < len(au) {let v = abs(au[i]);if v > m {m = v;}i = i+1;}return m;}
+# Per column, the lowest and the highest sample of a stereo array: [lows, highs].
+fn p9_envelope(au, cols) {
+ let lo = array(cols);let hi = array(cols);let n = len(au) / 2;let i = 0;let lastc = -1;
+ while i < n {
+  let c = floor(i * cols / n);let a = au[i*2];let b = au[i*2+1];let mn = min(a, b);let mx = max(a, b);
+  if c != lastc {lo[c] = mn;hi[c] = mx;lastc = c;}
+  else {if mn < lo[c] {lo[c] = mn;} if mx > hi[c] {hi[c] = mx;}}
+  i = i+1;
+ }
+ let r = list();push(r, lo);push(r, hi);return r;
+}
+# The correlation of the whole chroma with each of the 24 keys, as li_key computes it: majors C to B, then minors.
+fn p9_corr24(chroma) {
+ let s = li_chroma_sum(chroma); let i = 0; while i < 12 { s[i] = sqrt(s[i]); i = i + 1; }
+ let out = array(24); let mode = 0;
+ while mode < 2 {
+  let p = li_profile(mode); let t = 0;
+  while t < 12 { out[mode * 12 + t] = li_pearson(s, p, t); t = t + 1; }
+  mode = mode + 1;
+ }
+ return out;
+}
+# The index (0 to 23) of the largest and of the second largest of those.
+fn p9_top2(c24) {
+ let b = 0; let i = 1; while i < 24 { if c24[i] > c24[b] { b = i; } i = i + 1; }
+ let s = -1; i = 0; while i < 24 { if i != b && (s < 0 || c24[i] > c24[s]) { s = i; } i = i + 1; }
+ let r = list(); push(r, b); push(r, s); return r;
+}
+fn p9_keyname(idx) {
+ let mode = floor(idx / 12); let t = idx - mode * 12;
+ let k = list(); push(k, t); push(k, mode); push(k, 0); push(k, 0);
+ return li_key_name(k, 0);
+}
+# What every figure needs of the main piece.
+# [0 flux, 1 bpm, 2 tempo strength, 3 phase, 4 beat strengths, 5 beats per bar, 6 metre strength, 7 autocorrelation of the beats at 0..5,
+#  8 key (li_key), 9 shares, 10 correlations with the 24 keys, 11 swing, 12 li_analyse, 13 downbeat residue, 14 the threshold of metre]
+fn p9_main_read(x, rate) {
+ let hop = floor(rate / 125);
+ let flux = audio_flux(x, rate, hop); let t = li_tempo(flux, rate, hop);
+ let phase = li_beat_phase(flux, rate, hop, t[0]); let st = li_beat_strengths(flux, rate, hop, t[0], phase);
+ let m = li_meter(flux, rate, hop, t[0]); let mean = li_mean(st);
+ let ac = array(6); let l = 0; while l < 6 { ac[l] = li_autocorr(st, mean, l); l = l + 1; }
+ let chroma = audio_chroma(x, rate, hop * 8, 440); let k = li_key(chroma);
+ let sw = li_swing(flux, rate, hop, t[0]);
+ let all = li_analyse(x, rate);
+ # the figures show what li_analyse returns
+ assert(all[0] == t[0] && all[1] == t[1] && all[2] == m[0] && all[3] == m[1] && all[4] == k[0] && all[5] == k[1] && all[6] == k[2] && all[7] == k[3] && all[8] == sw[0] && all[9] == sw[1]);
+ let dsum = array(max(1, m[0])); let b = 0;
+ while b < len(st) && m[0] > 0 { dsum[b % m[0]] = dsum[b % m[0]] + st[b]; b = b + 1; }
+ let dres = 0; let r = 1; while r < len(dsum) { if dsum[r] > dsum[dres] { dres = r; } r = r + 1; }
+ let need = 2 / sqrt(len(st)); if need < 0.4 { need = 0.4; }
+ let out = list(); push(out, flux); push(out, t[0]); push(out, t[1]); push(out, phase); push(out, st); push(out, m[0]); push(out, m[1]);
+ push(out, ac); push(out, k); push(out, li_chroma_sum(chroma)); push(out, p9_corr24(chroma)); push(out, sw); push(out, all); push(out, dres); push(out, need);
+ return out;
+}
+# The ten values of li_analyse for a piece rendered and read back, with its swing profile.
+fn p9_swing_read(x, rate) {
+ let hop = floor(rate / 125);
+ let flux = audio_flux(x, rate, hop); let t = li_tempo(flux, rate, hop);
+ let prof = li_beat_profile(flux, rate, hop, t[0], 48); let sw = li_swing(flux, rate, hop, t[0]);
+ let out = list(); push(out, t[0]); push(out, prof); push(out, sw[0]); push(out, sw[1]); return out;
+}
+
+# ---------------------------------------------------------------- notes for the check
+fn p9_note(rec, line) {push(rec, line);return 0;}
+fn p9_join(rec) {
+ let s = ""; let i = 0;
+ while i < len(rec) {s = concat(s, concat(rec[i], "\n")); i = i + 1;}
+ return s;
+}
+fn p9_kv(name, v) {return cat3(name, "=", v);}
+fn p9_sp(a, b) {return cat3(a, " ", b);}
+# Several strings joined.
+fn p9_catl(l) {let s = ""; let i = 0; while i < len(l) {s = concat(s, l[i]); i = i + 1;} return s;}
+
+# ---------------------------------------------------------------- Fig. 1
+fn p9_beat_x(wx0, wx1, dur, rate, hop, frame) { return wx0 + (wx1 - wx0) * ((frame * hop + 1024) / rate) / dur; }
+fn fig1(c, rate, hop, x, dur, M, written, bar_text, P) {
+ let X = 84; let wx0 = 112; let wx1 = 936;
+ p9_tx(c, "FIG. 1", X, 244, 15);
+ p9_tx(c, "FROM SCORE TO SOUND TO SCORE", 160, 244, 12);
+ # the score, as data
+ bx(c, X, 253, wx1 + 4, 273, 0.6, 0.85);
+ let e = p9_tx(c, cat3("SCORE, AS DATA: 12 BARS OF 3/4 AT ", p9_itoa(written), " BPM, PIANO.  BARS 1 TO 4:"), X + 8, 267, 8);
+ e = txs(c, bar_text, e + 7, 267, 8);
+ p9_tx(c, "SO ON, SIX TIMES MORE", e + 7, 267, 8);
+ # the waveform
+ let cy = 318; let amp = 22; let pk = p9_peak(x);
+ p9_tx(c, "SOUND: THE WAV FILE THE SCORE WAS RENDERED TO, READ BACK", wx0, 289, 7.5);
+ ln(c, wx0, cy, wx1, cy, 0.4, 0.55);
+ ln(c, wx0, cy - amp - 4, wx0, cy + amp + 4, 0.8, 0.9);
+ let env = p9_envelope(x, 824); let lo = env[0]; let hi = env[1]; let k = 0;
+ while k < 824 {
+  let y0 = cy - amp * hi[k] / pk; let y1 = cy - amp * lo[k] / pk;
+  if y1 - y0 > 0.8 {ln(c, wx0 + k + 0.5, y0, wx0 + k + 0.5, y1, 0.38, 0.62);}
+  k = k + 2;
+ }
+ # the onset strength
+ let flux = M[0]; let nf = len(flux); let fy = 421; let hmax = 52; let fm = p9_max(flux);
+ p9_tx(c, "ONSET STRENGTH (AUDIO_FLUX). TICKS: THE BEATS LI_TEMPO AND LI_BEAT_PHASE FOUND, TALL = STRONG", wx0, 359, 7.5);
+ ln(c, wx0, fy, wx1, fy, 0.5, 0.7);
+ ln(c, wx0, fy - hmax - 2, wx0, fy, 0.8, 0.9);
+ let cols = 412; let cmax = array(cols); let f = 0;
+ while f < nf {
+  let col = floor((p9_beat_x(wx0, wx1, dur, rate, hop, f) - wx0) / 2);
+  if col >= 0 && col < cols && flux[f] > cmax[col] {cmax[col] = flux[f];}
+  f = f + 1;
+ }
+ k = 0;
+ while k < cols {
+  let h = hmax * cmax[k] / fm;
+  if h > 0.8 {ln(c, wx0 + 2 * k + 1, fy - h, wx0 + 2 * k + 1, fy, 0.4, 0.7);}
+  k = k + 1;
+ }
+ # the beats
+ let st = M[4]; let period = 60 * rate / hop / M[1]; let smax = p9_max(st); let beats = M[5]; let dres = M[13];
+ k = 0;
+ while k < len(st) {
+  let bxp = p9_beat_x(wx0, wx1, dur, rate, hop, M[3] + k * period);
+  let h = 5 + 19 * st[k] / smax;
+  ln(c, bxp, fy + 3, bxp, fy + 3 + h, 0.55, 0.88);
+  if st[k] >= 0.6 * smax {ell(c, bxp, fy + 3 + h + 2.4, 1.9, 1.9, 0.5, 0.9);}
+  if beats > 0 && k % beats == dres {
+   dash(c, bxp, cy - amp - 6, bxp, 349, 3, 4, 0.3, 0.55);
+   dash(c, bxp, 364, bxp, fy + 1, 3, 4, 0.3, 0.55);
+  }
+  k = k + 1;
+ }
+ p9_txr(c, "DASHED: THE STRONGEST BEAT OF EVERY 3", wx1, 359, 7.5);
+ # seconds
+ let ay = fy + 34; let s = 0;
+ ln(c, wx0, ay, wx1, ay, 0.5, 0.7);
+ while s <= floor(dur) {
+  let sx = wx0 + (wx1 - wx0) * s / dur; let tl = 3; if s % 5 == 0 {tl = 5;}
+  ln(c, sx, ay, sx, ay + tl, 0.5, 0.7);
+  if s % 2 == 0 {p9_txc(c, cat3(p9_itoa(s), " S", ""), sx, ay + 16, 7);}
+  s = s + 1;
+ }
+ # what was written and what was read
+ let t1 = cat6("WRITTEN ", p9_itoa(written), " BPM.  READ ", P[0], " BPM, ", cat3(li_tempo_term(M[1]), ".  STRENGTH ", P[1]));
+ p9_tx(c, t1, X, 493, 9.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 2
+fn fig2(c, M, written_beats, P) {
+ let X = 1000; let st = M[4]; let n = len(st); let smax = p9_max(st); let beats = M[5]; let dres = M[13];
+ p9_tx(c, "FIG. 2", X, 244, 15);
+ p9_tx(c, "METRE", X + 76, 244, 12);
+ p9_tx(c, "STRENGTH OF EVERY BEAT AND THE ACCENT PATTERN IT FORMS", X, 268, 8);
+ let bx0 = X + 6; let pitch = 14.0; let by = 336; let bh = 52;
+ ln(c, bx0, by, bx0 + n * pitch, by, 0.5, 0.7);
+ ln(c, bx0, by - bh - 3, bx0, by, 0.8, 0.9);
+ let k = 0;
+ while k < n {
+  let h = bh * st[k] / smax; let xc = bx0 + (k + 0.5) * pitch;
+  bx(c, xc - 3.4, by - h, xc + 3.4, by, 0.5, 0.85);
+  let pos = (k + beats * 1000 - dres) % beats;
+  if pos == 0 {hatch(c, xc - 2.6, by - h + 1.2, xc + 2.6, by - 1, 2.2, 0.26, 0.45);}
+  p9_txc(c, p9_itoa(pos + 1), xc, by + 11, 6);
+  k = k + 1;
+ }
+ p9_tx(c, cat3("POSITION IN THE BAR: 1 IS THE STRONGEST BEAT OF EVERY ", p9_itoa(beats), ""), bx0, by + 25, 7);
+ # the repeat of that pattern
+ p9_tx(c, "HOW WELL THAT PATTERN REPEATS 1 TO 5 BEATS LATER", X, 395, 8);
+ let ay = 437; let amp = 22; let ac = M[7];
+ let ax0 = X + 36; let ap = 54.0;
+ ln(c, ax0 - 6, ay, ax0 + 5 * ap, ay, 0.5, 0.7);
+ ln(c, ax0 - 6, ay - amp - 3, ax0 - 6, ay + amp + 3, 0.8, 0.9);
+ p9_txr(c, "1", ax0 - 11, ay - amp + 3, 6.5); p9_txr(c, "0", ax0 - 11, ay + 3, 6.5); p9_txr(c, "-1", ax0 - 11, ay + amp + 3, 6.5);
+ let need = M[14];
+ dash(c, ax0 - 6, ay - amp * need, ax0 + 5 * ap + 8, ay - amp * need, 5, 4, 0.4, 0.65);
+ p9_tx(c, cat3("A METRE MUST", "", ""), ax0 + 5 * ap + 14, ay - amp * need - 2, 7);
+ p9_tx(c, cat3("REACH ", p9_fix(need, 2), ""), ax0 + 5 * ap + 14, ay - amp * need + 8, 7);
+ let lag = 1;
+ while lag <= 5 {
+  let v = ac[lag]; let xc = ax0 + (lag - 0.5) * ap; let y1 = ay - amp * v;
+  let yt = y1; let yb = ay; if v < 0 {yt = ay; yb = y1;}
+  bx(c, xc - 10, yt, xc + 10, yb, 0.55, 0.88);
+  if yb - yt > 3 {hatch(c, xc - 8.8, yt + 1.4, xc + 8.8, yb - 1, 2.6, 0.24, 0.42);}
+  p9_txc(c, p9_itoa(lag), xc, ay + amp + 14, 8);
+  let vy = y1 - 5; if v < 0 {vy = y1 + 12;}
+  if lag != beats {p9_txc(c, p9_fix(v, 2), xc, vy, 7);}
+  lag = lag + 1;
+ }
+ p9_tx(c, "BEATS APART", ax0 + 5 * ap + 14, ay + amp + 14, 7);
+ if beats > 0 {
+  let xw = ax0 + (beats - 0.5) * ap; let h2 = amp * ac[beats];
+  ell(c, xw, ay + amp + 11, 8, 8, 0.7, 0.92);
+  p9_txc(c, cat3(p9_fix(ac[beats], 2), " WINS", ""), xw, ay - h2 - 6, 7.5);
+ }
+ p9_tx(c, cat3("BEATS PER BAR ", P[2], cat3(".  STRENGTH ", P[3], cat3(".  WRITTEN ", p9_itoa(written_beats), "/4."))), X, 493, 9.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 3
+fn p9_note_name(i) {
+ let n = list(); push(n, "C"); push(n, "C#"); push(n, "D"); push(n, "D#"); push(n, "E"); push(n, "F"); push(n, "F#"); push(n, "G"); push(n, "G#"); push(n, "A"); push(n, "A#"); push(n, "B");
+ return n[i];
+}
+# x of the centre of a pitch class on a one-octave keyboard whose white keys are wk wide.
+fn p9_keyx(pc, wk) {
+ let u = list(); push(u, 0.5); push(u, 1.0); push(u, 1.5); push(u, 2.0); push(u, 2.5); push(u, 3.5); push(u, 4.0); push(u, 4.5); push(u, 5.0); push(u, 5.5); push(u, 6.0); push(u, 6.5);
+ return u[pc] * wk;
+}
+fn p9_isblack(pc) {if pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10 {return 1;} return 0;}
+fn fig3(c, M, written_name, P) {
+ let X = 84; let s = M[9]; let c24 = M[10]; let key = M[8]; let top = p9_top2(c24);
+ p9_tx(c, "FIG. 3", X, 546, 15);
+ p9_tx(c, "KEY", X + 76, 546, 12);
+ p9_tx(c, "THE NOTE SHARES OF THE WHOLE PIECE, AND THEIR CORRELATION WITH THE 24 KEYS", X + 124, 546, 9);
+ let total = 0; let i = 0; while i < 12 {total = total + s[i]; i = i + 1;}
+ let mx = 0; i = 0; while i < 12 {if s[i] / total > mx {mx = s[i] / total;} i = i + 1;}
+ # the twelve shares, drawn over a keyboard
+ let kx = 92; let wk = 34; let by = 690; let bh = 88; let ky = 696;
+ p9_tx(c, "SHARE OF EACH OF THE 12 NOTES", X, 570, 7.5);
+ ln(c, kx - 6, by, kx + 7 * wk + 6, by, 0.5, 0.7);
+ ln(c, kx - 6, by - bh - 4, kx - 6, by, 0.8, 0.9);
+ i = 0;
+ while i < 12 {
+  let sh = s[i] / total; let h = bh * sh / mx; let xc = kx + p9_keyx(i, wk);
+  if h > 1.5 {
+   bx(c, xc - 6.4, by - h, xc + 6.4, by, 0.5, 0.85);
+   let gap = 2.6; if i == key[0] {gap = 1.6;}
+   if h > 4 {hatch(c, xc - 5.2, by - h + 1.2, xc + 5.2, by - 1, gap, 0.24, 0.45);}
+  }
+  if sh >= 0.04 {p9_txc(c, p9_fix(sh, 2), xc, by - h - 4, 6.5);}
+  i = i + 1;
+ }
+ # the keyboard under them
+ let w = 0;
+ while w < 7 {
+  bx(c, kx + w * wk, ky, kx + (w + 1) * wk, ky + 32, 0.6, 0.85);
+  w = w + 1;
+ }
+ w = 0;
+ let names = "CDEFGAB";
+ while w < 7 {
+  p9_txc(c, slice(names, w, w + 1), kx + (w + 0.5) * wk, ky + 27, 8);
+  w = w + 1;
+ }
+ i = 0;
+ while i < 12 {
+  if p9_isblack(i) == 1 {
+   let xc = kx + p9_keyx(i, wk);
+   bx(c, xc - 8, ky, xc + 8, ky + 19, 0.55, 0.88);
+   hatch(c, xc - 6.5, ky + 1.5, xc + 6.5, ky + 17.5, 2.2, 0.3, 0.55);
+  }
+  i = i + 1;
+ }
+ # the 24 keys
+ let kx0 = 376; let kp = 14.2; let amp = 40; let zy = 642;
+ p9_tx(c, "CORRELATION WITH EACH KEY, SHARES SQUARE-ROOTED", kx0 - 6, 570, 7.5);
+ ln(c, kx0 - 6, zy, kx0 + 24 * kp + 2, zy, 0.45, 0.65);
+ ln(c, kx0 - 6, zy - amp - 3, kx0 - 6, zy + amp + 3, 0.8, 0.9);
+ p9_txr(c, "1", kx0 - 11, zy - amp + 3, 6.5); p9_txr(c, "0", kx0 - 11, zy + 3, 6.5); p9_txr(c, "-1", kx0 - 11, zy + amp + 3, 6.5);
+ dash(c, kx0 + 12 * kp, zy - amp - 12, kx0 + 12 * kp, zy + amp + 20, 3, 4, 0.35, 0.6);
+ p9_txc(c, "MAJOR KEYS", kx0 + 6 * kp, zy - amp - 12, 7.5);
+ p9_txc(c, "MINOR KEYS", kx0 + 18 * kp, zy - amp - 12, 7.5);
+ let idx = 0;
+ while idx < 24 {
+  let v = c24[idx]; let xc = kx0 + (idx + 0.5) * kp; let y1 = zy - amp * v; let t = idx % 12;
+  let yt = y1; let yb = zy; if v < 0 {yt = zy; yb = y1;}
+  bx(c, xc - 4.8, yt, xc + 4.8, yb, 0.5, 0.85);
+  if yb - yt > 3 {hatch(c, xc - 3.8, yt + 1.2, xc + 3.8, yb - 1, 2.4, 0.22, 0.42);}
+  txsc(c, p9_note_name(t), xc, zy + amp + 16, 6.2);
+  if idx == top[0] {ell(c, xc, y1 - 10, 8, 8, 0.7, 0.92); p9_txc(c, "1", xc, y1 - 7, 7);}
+  if idx == top[1] {ell(c, xc, y1 - 10, 8, 8, 0.45, 0.75); p9_txc(c, "2", xc, y1 - 7, 7);}
+  idx = idx + 1;
+ }
+ txs(c, cat3("1 BEST KEY: ", P[4], cat3(", R ", P[5], ".")), kx0 - 6, 722, 8.5);
+ txs(c, cat3("2 RUNNER-UP: ", P[6], cat3(", R ", P[7], ".")), kx0 - 6, 733, 8.5);
+ txs(c, cat3("WRITTEN ", written_name, "."), kx0 - 6, 744, 8.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 4
+fn fig4_panel(c, x0, title, written, pr, ratio, strength, gmax, pr_text, st_text) {
+ let wid = 340; let by = 678; let bh = 78; let bins = 48; let bwid = wid / bins;
+ p9_tx(c, title, x0, 566, 9.5);
+ ln(c, x0, by, x0 + wid + bwid, by, 0.5, 0.7);
+ ln(c, x0, by - bh - 4, x0, by, 0.8, 0.9);
+ let b = 0;
+ while b < bins {
+  let h = bh * pr[b] / gmax; let xc = x0 + (b + 0.5) * bwid;
+  if h > 0.8 {ln(c, xc, by - h, xc, by, 0.5, 0.8);}
+  b = b + 1;
+ }
+ # the profile as an outline
+ b = 1;
+ while b < bins {
+  let xa = x0 + (b - 0.5) * bwid; let xb = x0 + (b + 0.5) * bwid;
+  ln(c, xa, by - bh * pr[b - 1] / gmax, xb, by - bh * pr[b] / gmax, 0.4, 0.75);
+  b = b + 1;
+ }
+ # guides at one half and two thirds of the beat
+ dash(c, x0 + wid * 0.5, by - bh - 8, x0 + wid * 0.5, by, 2, 4, 0.3, 0.5);
+ dash(c, x0 + wid * 0.6667, by - bh - 8, x0 + wid * 0.6667, by, 2, 4, 0.3, 0.5);
+ p9_txc(c, "1/2", x0 + wid * 0.5, by + 12, 7);
+ p9_txc(c, "2/3", x0 + wid * 0.6667, by + 12, 7);
+ p9_txc(c, "0", x0, by + 12, 7); p9_txc(c, "1", x0 + wid, by + 12, 7);
+ # the off-beat peak
+ let px = x0 + ratio * wid; let b2 = floor(ratio * bins + 0.5);
+ let ptop = by - bh * pr[b2] / gmax;
+ arrow(c, px, ptop - 36, px + 12, ptop - 22, px, ptop - 5, 0.7, 0.9);
+ p9_tx(c, cat3("PEAK AT ", pr_text, ""), px + 7, ptop - 38, 8.5);
+ p9_tx(c, "ON THE BEAT", x0 + 6, by - bh + 2, 7);
+ # the written timing of the pair of eighths
+ let ty = by + 31;
+ ln(c, x0, ty, x0 + wid, ty, 0.45, 0.7);
+ ell(c, x0, ty, 2.6, 2.6, 0.5, 0.9);
+ ell(c, x0 + wid * written, ty, 2.6, 2.6, 0.5, 0.9);
+ ln(c, x0 + wid, ty - 4, x0 + wid, ty + 4, 0.5, 0.8);
+ p9_tx(c, cat3("WRITTEN: THE SECOND EIGHTH AT ", p9_fix(written, 2), " OF THE BEAT"), x0 + 4, ty + 17, 7.5);
+ p9_tx(c, cat3("READ ", pr_text, cat3(".  STRENGTH ", st_text, "")), x0 + 4, ty + 30, 8.5);
+ return 0;
+}
+fn fig4(c, A, B, PA, PB) {
+ p9_tx(c, "FIG. 4", 760, 546, 15);
+ p9_tx(c, "SWING", 836, 546, 12);
+ p9_tx(c, "THE SAME NOTES AT THE SAME TEMPO, ONLY THE SECOND EIGHTH MOVES: ONE BEAT FOLDED ON ITSELF", 902, 546, 9);
+ let gmax = max(p9_max(A[1]), p9_max(B[1]));
+ fig4_panel(c, 784, "STRAIGHT EIGHTHS", 0.5, A[1], A[2], A[3], gmax, PA[0], PA[1]);
+ fig4_panel(c, 1156, "TRIPLET SWING", 0.6667, B[1], B[2], B[3], gmax, PB[0], PB[1]);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 5
+# rows: [bpm, beats, tonic, minor, kind (0 none, 1 straight, 2 swung), bars, voice, accent, text]
+fn p9_row(bpm, beats, tonic, minor, kind, bars, voice, accent, txt) {
+ let r = list(); push(r, bpm); push(r, beats); push(r, tonic); push(r, minor); push(r, kind); push(r, bars); push(r, voice); push(r, accent); push(r, txt);
+ return r;
+}
+fn p9_rows() {
+ let rows = list();
+ push(rows, p9_row(72, 4, 4, 0, 0, 5, "piano", 1, "SLOW CADENCE"));
+ push(rows, p9_row(100, 3, 2, 1, 0, 8, "piano", 1, "WALTZ"));
+ push(rows, p9_row(108, 2, 7, 0, 0, 12, "piano", 1, "MARCH"));
+ push(rows, p9_row(126, 4, 11, 1, 1, 8, "piano", 1, "STRAIGHT EIGHTHS"));
+ push(rows, p9_row(120, 4, 5, 0, 2, 8, "pluck", 1, "SWUNG EIGHTHS"));
+ push(rows, p9_row(176, 4, 1, 1, 0, 12, "piano", 1, "FAST CADENCE"));
+ return rows;
+}
+fn p9_row_score(r) {
+ let bars = p9_prog(r[4], r[2], r[3], r[1], r[5], r[7]);
+ return p9_wrap(r[0], r[1], r[6], bars);
+}
+fn p9_swing_word(kind) {
+ if kind == 0 {return "NONE";}
+ if kind == 1 {return "STRAIGHT 0.50";}
+ return "SWUNG 0.67";
+}
+# what NEX read as swing, in words: none, or the ratio
+fn p9_read_swing(ratio, strength) {
+ if strength < 0.1 {return "NONE";}
+ return p9_fix(ratio, 2);
+}
+fn p9_swing_ok(kind, ratio, strength) {
+ if kind == 0 {if strength < 0.1 {return 1;} return 0;}
+ if strength <= 0.2 {return 0;}
+ if kind == 1 {if abs(ratio - 0.5) < 0.04 {return 1;} return 0;}
+ if abs(ratio - 0.6667) < 0.04 {return 1;}
+ return 0;
+}
+fn p9_mark(c, x, y, ok, hw) {
+ if ok == 1 {tick(c, x, y, hw, 0.9);} else {cross(c, x, y, 4.2, hw + 0.25, 0.95);}
+ return 0;
+}
+# Draws the table. Returns [cells read as written, cells in all, index of the first row whose tempo is not the written one or -1].
+fn fig5(c, rows, res, X, Y) {
+ let rowh = 15.5;
+ p9_tx(c, "FIG. 5", X, Y, 15);
+ p9_tx(c, "WRITTEN / READ", X + 76, Y, 12);
+ p9_tx(c, "SIX MORE PIECES RENDERED WHILE THE SHEET WAS DRAWN, EACH READ FROM ITS SOUND ALONE", X + 232, Y, 9);
+ let hy = Y + 22; let cT = X + 220; let cM = X + 396; let cK = X + 526; let cS = X + 766;
+ p9_tx(c, "THE SCORE", X, hy, 7.5);
+ p9_tx(c, "TEMPO, BPM", cT, hy, 7.5); p9_tx(c, "BEATS A BAR", cM, hy, 7.5); p9_tx(c, "KEY", cK, hy, 7.5); p9_tx(c, "SWING: WHERE THE SECOND EIGHTH FALLS", cS, hy, 7.5);
+ let sub = hy + 11;
+ p9_tx(c, "WRITTEN", cT, sub, 6.5); p9_tx(c, "READ", cT + 68, sub, 6.5);
+ p9_tx(c, "WRITTEN", cM, sub, 6.5); p9_tx(c, "READ", cM + 56, sub, 6.5);
+ p9_tx(c, "WRITTEN", cK, sub, 6.5); p9_tx(c, "READ", cK + 104, sub, 6.5);
+ p9_tx(c, "WRITTEN", cS, sub, 6.5); p9_tx(c, "READ", cS + 118, sub, 6.5);
+ ln(c, X, sub + 5, X + 1030, sub + 5, 0.5, 0.65);
+ let i = 0; let good = 0; let all = 0; let miss = -1;
+ while i < len(rows) {
+  let r = rows[i]; let a = res[i]; let y = sub + 19 + i * rowh;
+  p9_tx(c, p9_itoa(i + 1), X, y, 9);
+  p9_tx(c, cat4(p9_itoa(r[1]), "/4  ", r[8], ""), X + 16, y, 8.5);
+  # tempo
+  p9_tx(c, p9_itoa(r[0]), cT, y, 9);
+  p9_tx(c, p9_fix(a[0], 1), cT + 68, y, 9);
+  let ok1 = p9_ok_tempo(r, a);
+  p9_mark(c, cT + 130, y - 3, ok1, 0.6);
+  # metre
+  p9_tx(c, p9_itoa(r[1]), cM, y, 9);
+  p9_tx(c, p9_itoa(a[2]), cM + 56, y, 9);
+  let ok2 = p9_ok_metre(r, a);
+  p9_mark(c, cM + 80, y - 3, ok2, 0.6);
+  # key
+  let wn = li_key_name(p9_keyof(r[2], r[3]), 0); let rn = li_key_name(p9_keyof(a[4], a[5]), 0);
+  txs(c, wn, cK, y, 9); txs(c, rn, cK + 104, y, 9);
+  let ok3 = p9_ok_key(r, a);
+  p9_mark(c, cK + 192, y - 3, ok3, 0.6);
+  # swing
+  p9_tx(c, p9_swing_word(r[4]), cS, y, 9);
+  p9_tx(c, p9_read_swing(a[8], a[9]), cS + 118, y, 9);
+  let ok4 = p9_ok_swing(r, a);
+  p9_mark(c, cS + 176, y - 3, ok4, 0.6);
+  good = good + ok1 + ok2 + ok3 + ok4; all = all + 4;
+  if ok1 + ok2 + ok3 + ok4 < 4 {
+   bx(c, X - 7, y - 12.5, X + 1040, y + 6.5, 0.8, 0.9);
+   if miss < 0 {miss = i;}
+  } else {
+   if i < len(rows) - 1 {dash(c, X, y + 5.5, X + 1030, y + 5.5, 3, 5, 0.25, 0.4);}
+  }
+  i = i + 1;
+ }
+ let out = list(); push(out, good); push(out, all); push(out, miss);
+ return out;
+}
+fn p9_ok_tempo(r, a) {if abs(a[0] - r[0]) <= 0.01 * r[0] {return 1;} return 0;}
+fn p9_ok_metre(r, a) {if a[2] == r[1] {return 1;} return 0;}
+fn p9_ok_key(r, a) {if a[4] == r[2] && a[5] == r[3] {return 1;} return 0;}
+fn p9_ok_swing(r, a) {return p9_swing_ok(r[4], a[8], a[9]);}
+fn p9_keyof(t, m) {let k = list(); push(k, t); push(k, m); push(k, 0); push(k, 0); return k;}
+fn p9_expect(ok, msg) {if ok == 0 {error(msg);} return 0;}
+
+# ---------------------------------------------------------------- the rest of the sheet
+# A metronome, drawn as an engineer would: a body, a rod, a weight and the place the rod swings to.
+fn p9_metronome(c, cx, by, bpm_text, term) {
+ ln(c, cx - 31, by, cx - 11, by - 84, 0.8, 0.9); ln(c, cx + 31, by, cx + 11, by - 84, 0.8, 0.9);
+ ln(c, cx - 11, by - 84, cx + 11, by - 84, 0.8, 0.9);
+ ln(c, cx - 36, by + 1, cx + 36, by + 1, 0.9, 0.92); ln(c, cx - 31, by, cx + 31, by, 0.5, 0.8);
+ let k = 0;
+ while k < 7 {
+  let yy = by - 14 - k * 10; let xo = 0.0 + (31 - 11) * (14 + k * 10) / 84;
+  ln(c, cx - 31 + xo + 2, yy, cx - 31 + xo + 8, yy, 0.4, 0.75);
+  k = k + 1;
+ }
+ let th = 0.2443; let sn = sin(th); let cs = cos(th);
+ let ex = cx + 98 * sn; let ey = by - 6 - 98 * cs;
+ ln(c, cx, by - 6, ex, ey, 0.75, 0.92);
+ let wx = cx + 66 * sn; let wy = by - 6 - 66 * cs;
+ ln(c, wx - 6 * cs - 5 * sn, wy + 6 * sn - 5 * cs, wx + 6 * cs - 5 * sn, wy - 6 * sn - 5 * cs, 0.7, 0.9);
+ ln(c, wx + 6 * cs - 5 * sn, wy - 6 * sn - 5 * cs, wx + 6 * cs + 5 * sn, wy - 6 * sn + 5 * cs, 0.7, 0.9);
+ ln(c, wx + 6 * cs + 5 * sn, wy - 6 * sn + 5 * cs, wx - 6 * cs + 5 * sn, wy + 6 * sn + 5 * cs, 0.7, 0.9);
+ ln(c, wx - 6 * cs + 5 * sn, wy + 6 * sn + 5 * cs, wx - 6 * cs - 5 * sn, wy + 6 * sn - 5 * cs, 0.7, 0.9);
+ hatch(c, wx - 4, wy - 3, wx + 4, wy + 3, 2.2, 0.22, 0.4);
+ dash(c, cx, by - 6, cx - 98 * sn, ey, 3, 4, 0.35, 0.55);
+ ell(c, cx, by - 6, 2.2, 2.2, 0.5, 0.9);
+ p9_txr(c, bpm_text, cx - 44, by - 52, 11);
+ p9_txr(c, term, cx - 44, by - 36, 9);
+ return 0;
+}
+fn p9_box_text(c, x0, y0, x1, y1, t, cap) {
+ bx(c, x0, y0, x1, y1, 0.65, 0.88);
+ p9_txc(c, t, (x0 + x1) / 2, (y0 + y1) / 2 + cap * 0.36, cap);
+ return 0;
+}
+fn p9_path(c, X, Y) {
+ p9_tx(c, "THE PATH OF EVERY PIECE", X, Y, 12);
+ p9_box_text(c, X, Y + 12, X + 150, Y + 28, "SCORE AS DATA: SC_LOAD", 7.5);
+ arrow(c, X + 75, Y + 29, X + 77, Y + 39, X + 75, Y + 49, 0.6, 0.88);
+ p9_box_text(c, X, Y + 50, X + 150, Y + 66, "SC_RENDER AT 16000 HZ", 7.5);
+ arrow(c, X + 75, Y + 67, X + 77, Y + 77, X + 75, Y + 87, 0.6, 0.88);
+ p9_box_text(c, X, Y + 88, X + 150, Y + 104, "A WAV FILE, THEN WAV_READ", 7.5);
+ let rx = X + 226;
+ p9_box_text(c, rx, Y + 12, rx + 160, Y + 28, "AUDIO_FLUX", 8);
+ p9_box_text(c, rx, Y + 82, rx + 160, Y + 98, "AUDIO_CHROMA", 8);
+ arrow(c, X + 151, Y + 96, X + 195, Y + 96, rx - 1, Y + 90, 0.6, 0.88);
+ arrow(c, X + 151, Y + 94, X + 190, Y + 40, rx - 1, Y + 22, 0.6, 0.88);
+ arrow(c, rx + 80, Y + 29, rx + 82, Y + 39, rx + 80, Y + 49, 0.6, 0.88);
+ p9_txc(c, "LI_TEMPO", rx + 80, Y + 62, 8.5);
+ p9_txc(c, "LI_METER, LI_SWING", rx + 80, Y + 73, 7.5);
+ arrow(c, rx + 80, Y + 99, rx + 82, Y + 109, rx + 80, Y + 119, 0.6, 0.88);
+ p9_txc(c, "LI_KEY", rx + 80, Y + 131, 8.5);
+ p9_tx(c, "THE WAV IS WHAT TESTS/PLATE9_ART.PY MEASURES AGAIN WITH NUMPY.", X, Y + 150, 7.5);
+ p9_tx(c, "NO SCORE IS HANDED TO THE LISTENING FUNCTIONS: ONLY SAMPLES.", X, Y + 161, 7.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- the sheet
+fn main() {
+ let w = 1600; let h = 1000; let rate = 16000; let hop = floor(rate / 125);
+ let rec = list();
+ p9_note(rec, cat6("sheet ", p9_itoa(w), " ", p9_itoa(h), cat3(" rate=", p9_itoa(rate), ""), cat3(" hop=", p9_itoa(hop), "")));
+ let regs = list();
+ push(regs, "fig1 84 230 940 500"); push(regs, "fig2 1000 230 1516 500"); push(regs, "fig3 84 530 700 750");
+ push(regs, "fig4 760 530 1516 750"); push(regs, "fig5 84 750 1100 925"); push(regs, "path 1130 750 1516 925");
+ let gi = 0; while gi < len(regs) {p9_note(rec, concat("region ", regs[gi])); gi = gi + 1;}
+ # --- Hear: the main piece
+ let written = 150;
+ let x = p9_hear("plate9_piece.wav", p9_wrap(written, 3, "piano", p9_waltz()), rate);
+ let dur = len(x) / 2 / rate;
+ let M = p9_main_read(x, rate);
+ let P = list();
+ push(P, p9_fix(M[1], 1)); push(P, p9_fix(M[2], 2)); push(P, p9_itoa(M[5])); push(P, p9_fix(M[6], 2));
+ let top = p9_top2(M[10]);
+ p9_expect(top[0] == M[8][1] * 12 + M[8][0] && abs(M[10][top[0]] - M[8][2]) < 0.000000001 && abs(M[10][top[1]] - M[8][3]) < 0.000000001, "plate 9: the 24 correlations disagree with li_key");
+ push(P, p9_keyname(top[0])); push(P, p9_fix(M[10][top[0]], 2)); push(P, p9_keyname(top[1])); push(P, p9_fix(M[10][top[1]], 2));
+ let written_key = "A minor";
+ p9_expect(p9_keyname(top[0]) == written_key, "plate 9: the waltz is not read as A minor");
+ let ml = list();
+ push(ml, "main wav=plate9_piece.wav written_bpm="); push(ml, p9_itoa(written)); push(ml, " written_beats=3 written_key=A_minor bpm="); push(ml, text(M[1]));
+ push(ml, " bpm_p="); push(ml, P[0]); push(ml, " tempo_strength="); push(ml, text(M[2])); push(ml, " beats="); push(ml, p9_itoa(M[5]));
+ push(ml, " metre_strength="); push(ml, text(M[6])); push(ml, " metre_p="); push(ml, P[3]); push(ml, " downbeat_residue="); push(ml, p9_itoa(M[13]));
+ push(ml, " key_tonic="); push(ml, p9_itoa(M[8][0])); push(ml, " key_mode="); push(ml, p9_itoa(M[8][1])); push(ml, " key_corr="); push(ml, text(M[8][2]));
+ push(ml, " key_p="); push(ml, P[5]); push(ml, " key_name="); push(ml, p9_tok(P[4])); push(ml, " runner_name="); push(ml, p9_tok(P[6]));
+ push(ml, " runner_corr="); push(ml, text(M[8][3])); push(ml, " runner_p="); push(ml, P[7]);
+ p9_note(rec, p9_catl(ml));
+ let cl = "corr24"; let shl = "shares"; let ii = 0;
+ while ii < 24 {cl = cat3(cl, " ", text(M[10][ii])); ii = ii + 1;}
+ ii = 0; while ii < 12 {shl = cat3(shl, " ", text(M[9][ii])); ii = ii + 1;}
+ p9_note(rec, cl); p9_note(rec, shl);
+ # --- Hear: swing, the same eighths straight and swung (pluck, A minor, a bass under the first beat: only the timing differs)
+ let xa = p9_hear("plate9_swing_a.wav", p9_wrap(120, 4, "pluck", p9_prog(1, 9, 1, 4, 8, 1)), rate);
+ let xb = p9_hear("plate9_swing_b.wav", p9_wrap(120, 4, "pluck", p9_prog(2, 9, 1, 4, 8, 1)), rate);
+ let A = p9_swing_read(xa, rate); let B = p9_swing_read(xb, rate);
+ let PA = list(); push(PA, p9_fix(A[2], 2)); push(PA, p9_fix(A[3], 2));
+ let PB = list(); push(PB, p9_fix(B[2], 2)); push(PB, p9_fix(B[3], 2));
+ let sl = list(); push(sl, "swing_a wav=plate9_swing_a.wav written_bpm=120 written_ratio=0.5 bpm="); push(sl, text(A[0])); push(sl, " ratio="); push(sl, text(A[2]));
+ push(sl, " strength="); push(sl, text(A[3])); push(sl, " ratio_p="); push(sl, PA[0]); p9_note(rec, p9_catl(sl));
+ sl = list(); push(sl, "swing_b wav=plate9_swing_b.wav written_bpm=120 written_ratio=0.6667 bpm="); push(sl, text(B[0])); push(sl, " ratio="); push(sl, text(B[2]));
+ push(sl, " strength="); push(sl, text(B[3])); push(sl, " ratio_p="); push(sl, PB[0]); p9_note(rec, p9_catl(sl));
+ # --- Hear: six more pieces
+ let rows = p9_rows(); let res = list(); let ri = 0;
+ while ri < len(rows) {
+  let r = rows[ri];
+  let rx = p9_hear(cat3("plate9_row", p9_itoa(ri + 1), ".wav"), p9_row_score(r), rate);
+  push(res, li_analyse(rx, rate));
+  let a = res[ri];
+  let rl = list();
+  push(rl, "row "); push(rl, p9_itoa(ri + 1)); push(rl, " wav=plate9_row"); push(rl, p9_itoa(ri + 1)); push(rl, ".wav w_bpm="); push(rl, p9_itoa(r[0]));
+  push(rl, " w_beats="); push(rl, p9_itoa(r[1])); push(rl, " w_tonic="); push(rl, p9_itoa(r[2])); push(rl, " w_minor="); push(rl, p9_itoa(r[3]));
+  push(rl, " w_swing="); push(rl, p9_itoa(r[4])); push(rl, " bpm="); push(rl, text(a[0])); push(rl, " bpm_p="); push(rl, p9_fix(a[0], 1));
+  push(rl, " beats="); push(rl, p9_itoa(a[2])); push(rl, " tonic="); push(rl, p9_itoa(a[4])); push(rl, " mode="); push(rl, p9_itoa(a[5]));
+  push(rl, " key_corr="); push(rl, text(a[6])); push(rl, " ratio="); push(rl, text(a[8])); push(rl, " strength="); push(rl, text(a[9]));
+  push(rl, " ratio_p="); push(rl, p9_tok(p9_read_swing(a[8], a[9]))); push(rl, " ok="); push(rl, p9_itoa(p9_ok_tempo(r, a))); push(rl, ",");
+  push(rl, p9_itoa(p9_ok_metre(r, a))); push(rl, ","); push(rl, p9_itoa(p9_ok_key(r, a))); push(rl, ","); push(rl, p9_itoa(p9_ok_swing(r, a)));
+  p9_note(rec, p9_catl(rl));
+  ri = ri + 1;
+ }
+ # the note under the table is only true if the sixth piece reads as the note says
+ let r6 = rows[5]; let a6 = res[5];
+ p9_expect(abs(a6[0] * 2 - r6[0]) <= 0.02 * r6[0] && a6[2] * 2 == r6[1] && a6[9] > 0.2 && abs(a6[8] - 0.5) < 0.04, "plate 9: the fast piece is no longer read at half tempo");
+
+ # --- Draw ---
+ let s = pc_new(w, h); let c = list(); push(c, s); push(c, font_new()); push(c, array(1));
+ pc_box(s, 34, 30, 1566, 968, 1.1, 0.95, 10); pc_box(s, 42, 38, 1558, 960, 0.6, 0.7, 20);
+ pc_label(s, c[1], "MEASURED, NOT GUESSED.", 84, 128, 52, 1.7, 0.97, 100);
+ pc_label(s, c[1], "LISTEN READS TEMPO, METRE, KEY AND SWING FROM SOUND ALONE. EVERY PIECE HERE WAS RENDERED FROM A SCORE WHILE THE SHEET WAS DRAWN.", 88, 176, 15, 0.9, 0.9, 110);
+ # title block
+ bx(c, 1262, 64, 1514, 148, 0.9, 0.92);
+ let e = pc_label(s, c[1], "PLATE 009", 1278, 96, 19, 1.2, 0.95, 120);
+ ln(c, e + 11, 90, e + 11.5, 90, 1.5, 0.95);
+ pc_label(s, c[1], "LISTEN", e + 22, 96, 19, 1.2, 0.95, 121);
+ p9_metronome(c, 1130, 148, cat3(P[0], " BPM", ""), li_tempo_term(M[1]));
+ fig1(c, rate, hop, x, dur, M, written, p9_dotted(p9_waltz_a()), P);
+ fig2(c, M, 3, P);
+ fig3(c, M, written_key, P);
+ fig4(c, A, B, PA, PB);
+ let tb = fig5(c, rows, res, 84, 762);
+ p9_note(rec, cat6("cells good=", p9_itoa(tb[0]), " all=", p9_itoa(tb[1]), " first_miss_row=", p9_itoa(tb[2] + 1)));
+ p9_txc(c, cat5("FIG. 5: ", p9_itoa(tb[0]), " OF ", p9_itoa(tb[1]), " READ AS WRITTEN"), 1388, 116, 8.5);
+ p9_txc(c, cat3("THE ", p9_itoa(tb[1] - tb[0]), " MISSES ARE SHOWN BELOW"), 1388, 130, 8.5);
+ p9_txc(c, "GO HOST ONLY: NEXVM HAS NO KERNELS", 1388, 143, 8.5);
+ # the miss, in plain words
+ let mr = tb[2];
+ p9_tx(c, cat6("ROW ", p9_itoa(mr + 1), " IS A MISS AND STAYS ONE: THE SCORE SAYS ", p9_itoa(rows[mr][0]), " BPM AND NEX READS ", cat3(p9_fix(res[mr][0], 0), ", HALF TIME. THE SOUND HOLDS BOTH TEMPOS; THE SCORE HOLDS ONE.", "")), 84, 912, 8.5);
+ p9_tx(c, "AT HALF TIME A BAR OF 4 IS 2 BEATS AND THE QUARTER NOTES FALL BETWEEN BEATS, SO THE METRE AND SWING CELLS MISS WITH IT.", 84, 924, 8.5);
+ p9_path(c, 1130, 762);
+ p9_tx(c, "LIMITS: SYNTHETIC PIECES ONLY, NO REAL RECORDING. TEMPO CAN READ AT HALF OR DOUBLE. METRE IS 2, 3 OR 4 BEATS. KEYS ARE MAJOR OR MINOR.", 84, 936, 8.5);
+ reg(c, 62, 58); reg(c, 1538, 58); reg(c, 62, 942); reg(c, 1538, 942);
+ pc_label(s, c[1], "DRAWN BY A NEX PROGRAM. IT LOADS NO IMAGE OR FONT FILE AND LEAVES THE PIECES IT HEARD AS WAV FILES.", 84, 950, 9.5, 0.66, 0.82, 1900);
+ pc_label(s, c[1], "PLATE 009: LIB/LISTEN.NEX, LIB/SCORE_RENDER.NEX, AUDIO_FLUX, AUDIO_CHROMA", 950, 950, 9.5, 0.66, 0.82, 1901);
+ let img = pc_develop(s, w, h);
+ png("plate9.png", w, h, img);
+ write_text("plate9_numbers.txt", p9_join(rec));
+ print("done");
+}

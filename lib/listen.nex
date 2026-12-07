@@ -92,8 +92,8 @@ fn li_occupancy(flux, rate, hop, bpm) {
 # Returns [bpm, strength]. The beat period is a lag (40 to 240 bpm) where the onset strength
 # repeats, judged by three things: how well it or its bars repeat, whether every beat of its
 # grid is actually played, and a preference centred on 120 bpm, one octave wide, which chooses
-# between a period and its double when both hold. Strength is the autocorrelation at one beat
-# (-1 to 1; low in a waltz, whose next beat is a weak one). A fast piece may be read at half its
+# between a period and its double when both hold. Strength is the best autocorrelation found at
+# the beat or at its bars (0 to 1). A fast piece may be read at half its
 # written tempo ("in one", "half time"): both are true of the sound.
 fn li_tempo(flux, rate, hop) {
   let out = list(); let fps = rate / hop; let n = len(flux);

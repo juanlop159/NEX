@@ -137,13 +137,19 @@ fn main() {
   # four beats only: no bar to lean on, the period comes from the one peak, finer than a frame
   let f1 = audio_flux(sc_render(wrap(104, 4, "piano", "\"mf A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\""), sr), sr, hop);
   let t1 = li_tempo(f1, sr, hop); assert(near(t1[0], 104, 0.1)); n = n + 1;
-  # accents thrown at random have no metre: 40 beats of unrelated strengths, three different throws
-  let seeds = list(); push(seeds, 6); push(seeds, 17); push(seeds, 26); let si = 0;
-  while si < 3 {
+  # accents thrown at random have no metre: 40 beats of unrelated strengths, four different throws.
+  # The last one repeats every few beats by 0.38, above chance for 40 beats (0.32) but below the
+  # floor of 0.4 that a metre needs whatever the length
+  let seeds = list(); push(seeds, 6); push(seeds, 17); push(seeds, 26); push(seeds, 9); let si = 0;
+  while si < 4 {
     let fr = array(48 * 40); let k = 0; while k < 40 { fr[k * 48] = 10 + 6 * (((k * k * 7919 + k * 104729 + seeds[si] * 1299709) % 1009) / 1009); k = k + 1; }
     let mr = li_meter(fr, sr, hop, 156.25); assert(mr[0] == 0); assert(mr[1] > 0.2 && mr[1] < 0.4); si = si + 1;
   }
-  n = n + 6;
+  n = n + 8;
+  # three beats only: too short to look again two beats away, so the period comes from the
+  # parabola through the one peak (the nearest whole frame would read 104.17)
+  let f3b = audio_flux(sc_render(wrap(104, 3, "piano", "\"mf A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\""), sr), sr, hop);
+  let t3b = li_tempo(f3b, sr, hop); assert(near(t3b[0], 104, 0.08)); n = n + 1;
   # a very fast piece is read at half its written tempo (both are true of the sound); silence has none
   let fq = audio_flux(sc_render(wrap(220, 4, "piano", rep("ff C2+C3:q mp E4+G4:q mf G2:q mp E4+G4:q", 22)), sr), sr, hop);
   let tq = li_tempo(fq, sr, hop); assert(near(tq[0], 110, 0.6)); n = n + 1;
