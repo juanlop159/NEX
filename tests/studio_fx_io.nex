@@ -1,0 +1,25 @@
+# Driver for tests/studio_fx_check.py. Reads in.wav, prints the result one value per line.
+#   mode 0 delay (lms rms fb damp mix tail)   mode 1 reverb (room damp width mix tail)
+#   mode 2 gate (threshold attack hold release range)
+#   modes 10 and up call a kernel with one bad argument and must be refused
+fn main() {
+  let mode = arg(0); let w = wav_read("in.wav"); let v = array(0); let i = 0;
+  if mode == 0 { v = audio_delay(w[1], w[0], arg(1), arg(2), arg(3), arg(4), arg(5), arg(6)); }
+  if mode == 1 { v = audio_reverb(w[1], w[0], arg(1), arg(2), arg(3), arg(4), arg(5)); }
+  if mode == 2 { v = audio_gate(w[1], w[0], arg(1), arg(2), arg(3), arg(4), arg(5), array(0)); }
+  if mode == 10 { v = audio_delay(w[1], w[0], 0.5, 10, 0.5, 0, 0.5, 100); }
+  if mode == 11 { v = audio_delay(w[1], w[0], 10, 10, 0.99, 0, 0.5, 100); }
+  if mode == 12 { v = audio_delay(w[1], w[0], 10, 10, 0.5, 0, 1.5, 100); }
+  if mode == 13 { v = audio_delay(w[1], w[0], 10, 10, 0.5, 0, 0.5, 100000); }
+  if mode == 14 { v = audio_reverb(w[1], w[0], 1.2, 0.5, 1, 0.5, 100); }
+  if mode == 15 { v = audio_reverb(w[1], w[0], 0.5, 1, 1, 0.5, 100); }
+  if mode == 16 { v = audio_reverb(w[1], 4000, 0.5, 0.5, 1, 0.5, 100); }
+  if mode == 17 { v = audio_reverb(array(5), w[0], 0.5, 0.5, 1, 0.5, 100); }
+  if mode == 18 { v = audio_gate(w[1], w[0], 5, 1, 10, 50, 0 - 60, array(0)); }
+  if mode == 19 { v = audio_gate(w[1], w[0], 0 - 20, 0, 10, 50, 0 - 60, array(0)); }
+  if mode == 20 { v = audio_gate(w[1], w[0], 0 - 20, 1, 10, 50, 3, array(0)); }
+  if mode == 21 { v = audio_gate(w[1], w[0], 0 - 20, 1, 10, 50, 0 - 60, array(4)); }
+  if mode == 22 { let bad = array(4); bad[1] = 1 / 0; v = audio_delay(bad, w[0], 10, 10, 0.5, 0, 0.5, 100); }
+  while i < len(v) { print(v[i]); i = i + 1; }
+  return 0;
+}

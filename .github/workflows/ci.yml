@@ -94,6 +94,8 @@ jobs:
         run: python3 tests/studio_voice_check.py
       - name: LISTEN reads tempo, metre, key and swing from pieces it did not make (numpy oracle)
         run: python3 tests/listen_check.py
+      - name: Delay and reverb equal their analytic transfer functions; the gate equals a numpy reference
+        run: python3 tests/studio_fx_check.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
       - name: PLATE 004 is drawn from the real toolchain, identically by nexvm and the Go host

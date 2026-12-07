@@ -1,0 +1,232 @@
+# Delay, reverb and gate against NEX references written stage by stage
+# (whole arrays at a time), not sample by sample like the kernels.
+fn max_diff(a, b) {
+  assert(len(a) == len(b));
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn pi() { return 3.141592653589793; }
+fn noise(n, seed) {
+  let x = array(n * 2); let i = 0; let s = seed;
+  while i < n * 2 { s = (s * 1103 + 12345) % 65521; x[i] = (s % 2000) / 1000 - 1; i = i + 1; }
+  return x;
+}
+fn tone(n, rate, f, amp) {
+  let x = array(n * 2); let i = 0;
+  while i < n { let v = amp * sin(2 * pi() * f * i / rate); x[i * 2] = v; x[i * 2 + 1] = v * 0.8; i = i + 1; }
+  return x;
+}
+fn pw(b, e) { let r = 1; let i = 0; while i < e { r = r * b; i = i + 1; } return r; }
+fn lin(d) { return exp(d * log(10) / 20); }
+fn frames(ms, rate) { return floor(ms * rate / 1000 + 0.5); }
+fn channel(x, c) { let n = len(x) / 2; let o = array(n); let i = 0; while i < n { o[i] = x[i * 2 + c]; i = i + 1; } return o; }
+fn weave(l, r) { let n = len(l); let o = array(n * 2); let i = 0; while i < n { o[i * 2] = l[i]; o[i * 2 + 1] = r[i]; i = i + 1; } return o; }
+fn pad(m, total) { let o = array(total); let i = 0; while i < len(m) { o[i] = m[i]; i = i + 1; } return o; }
+
+# --- delay reference: the feedback line as a whole array, damping applied to the delayed copy
+fn ref_delay_ch(m, total, D, fb, damp, rate, mix) {
+  let x = pad(m, total);
+  let d = array(total); let lp = 0;
+  let coef = 0; if damp > 0 { coef = exp(0 - 2 * pi() * damp / rate); }
+  let t = 0;
+  while t < total {
+    let fbv = 0;
+    if t >= D {
+      if damp > 0 { lp = (1 - coef) * d[t - D] + coef * lp; fbv = lp; }
+      if damp <= 0 { fbv = d[t - D]; }
+    }
+    d[t] = x[t] + fb * fbv;
+    t = t + 1;
+  }
+  let o = array(total); t = 0;
+  while t < total {
+    let wet = 0; if t >= D { wet = d[t - D]; }
+    o[t] = (1 - mix) * x[t] + mix * wet;
+    t = t + 1;
+  }
+  return o;
+}
+fn ref_delay(x, rate, lms, rms, fb, damp, mix, tail) {
+  let total = len(x) / 2 + frames(tail, rate);
+  return weave(ref_delay_ch(channel(x, 0), total, frames(lms, rate), fb, damp, rate, mix),
+               ref_delay_ch(channel(x, 1), total, frames(rms, rate), fb, damp, rate, mix));
+}
+
+# --- reverb reference: comb and allpass as whole-array filters
+fn comb_all(inp, L, fb, damp) {
+  let n = len(inp); let o = array(n); let st = array(n + L); let fs = array(n);
+  let t = 0;
+  while t < n {
+    let out = 0; if t >= L { out = st[t - L]; }
+    let prevfs = 0; if t >= 1 { prevfs = fs[t - 1]; }
+    # the filter store only advances on frames where the line is read
+    fs[t] = out * (1 - damp) + prevfs * damp;
+    st[t] = inp[t] + fs[t] * fb;
+    o[t] = out;
+    t = t + 1;
+  }
+  return o;
+}
+fn allpass_all(inp, L) {
+  let n = len(inp); let o = array(n); let st = array(n);
+  let t = 0;
+  while t < n {
+    let bo = 0; if t >= L { bo = st[t - L]; }
+    st[t] = inp[t] + bo * 0.5;
+    o[t] = bo - inp[t];
+    t = t + 1;
+  }
+  return o;
+}
+fn ref_reverb_side(mono, rate, room, damp, extra) {
+  let scale = rate / 44100; let fb = room * 0.28 + 0.7;
+  let combs = array(8); combs[0] = 1116; combs[1] = 1188; combs[2] = 1277; combs[3] = 1356;
+  combs[4] = 1422; combs[5] = 1491; combs[6] = 1557; combs[7] = 1617;
+  let aps = array(4); aps[0] = 556; aps[1] = 441; aps[2] = 341; aps[3] = 225;
+  let n = len(mono); let sum = array(n); let k = 0;
+  while k < 8 {
+    let o = comb_all(mono, floor((combs[k] + extra) * scale + 0.5), fb, damp);
+    let t = 0; while t < n { sum[t] = sum[t] + o[t]; t = t + 1; }
+    k = k + 1;
+  }
+  k = 0;
+  while k < 4 { sum = allpass_all(sum, floor((aps[k] + extra) * scale + 0.5)); k = k + 1; }
+  return sum;
+}
+fn ref_reverb(x, rate, room, damp, width, mix, tail) {
+  let total = len(x) / 2 + frames(tail, rate);
+  let l = channel(x, 0); let r = channel(x, 1);
+  let mono = array(total); let t = 0;
+  while t < len(l) { mono[t] = (l[t] + r[t]) * 0.015; t = t + 1; }
+  let wl = ref_reverb_side(mono, rate, room, damp, 0);
+  let wr = ref_reverb_side(mono, rate, room, damp, 23);
+  let w1 = width / 2 + 0.5; let w2 = (1 - width) / 2;
+  let o = array(total * 2); t = 0;
+  while t < total {
+    let dl = 0; let dr = 0; if t < len(l) { dl = l[t]; dr = r[t]; }
+    o[t * 2] = (1 - mix) * dl + mix * 3 * (wl[t] * w1 + wr[t] * w2);
+    o[t * 2 + 1] = (1 - mix) * dr + mix * 3 * (wr[t] * w1 + wl[t] * w2);
+    t = t + 1;
+  }
+  return o;
+}
+
+# --- gate reference: the gate is open at t when some frame in [t-H, t] had level >= threshold
+fn ref_gate(x, sc, rate, th, at, hold, rl, rg) {
+  let n = len(x) / 2; let H = frames(hold, rate);
+  let ca = exp(0 - 1 / (rate * at / 1000)); let cr = exp(0 - 1 / (rate * rl / 1000));
+  let thl = lin(th); let closed = lin(rg);
+  let last = 0 - 1000000000; let gain = closed; let o = array(len(x)); let t = 0;
+  while t < n {
+    let lvl = max(abs(sc[t * 2]), abs(sc[t * 2 + 1]));
+    if lvl >= thl { last = t; }
+    let target = closed; if t - last <= H { target = 1; }
+    if target > gain { gain = ca * gain + (1 - ca) * target; } else { gain = cr * gain + (1 - cr) * target; }
+    o[t * 2] = x[t * 2] * gain; o[t * 2 + 1] = x[t * 2 + 1] * gain;
+    t = t + 1;
+  }
+  return o;
+}
+fn peak_from(x, from, to) { let m = 0; let i = from * 2; while i < to * 2 { if abs(x[i]) > m { m = abs(x[i]); } i = i + 1; } return m; }
+fn energy(x, from, to) { let e = 0; let i = from * 2; while i < to * 2 { e = e + x[i] * x[i]; i = i + 1; } return e; }
+
+fn main() {
+  let rate = 8000; let n = 0; let tol = 0.000000001;
+  let x = noise(700, 5);
+
+  # ---- delay
+  assert(max_diff(audio_delay(x, rate, 12, 20, 0.5, 0, 0.6, 150), ref_delay(x, rate, 12, 20, 0.5, 0, 0.6, 150)) < tol);
+  assert(max_diff(audio_delay(x, rate, 7, 7, 0.8, 1500, 0.4, 100), ref_delay(x, rate, 7, 7, 0.8, 1500, 0.4, 100)) < tol);
+  n = n + 2;
+  # an impulse repeats at multiples of the delay with amplitude fb^k (analytic)
+  let imp = array(2000); imp[0] = 1; imp[1] = 1;
+  let e = audio_delay(imp, rate, 10, 25, 0.5, 0, 1, 500);
+  let D = 80; let k = 1;
+  while k < 6 { assert(abs(e[(k * D) * 2] - pw(0.5, k - 1)) < tol); k = k + 1; }
+  assert(abs(e[(2 * 200) * 2 + 1] - 0.5) < tol);   # right channel: 25 ms = 200 frames
+  assert(abs(e[(80 * 1 + 1) * 2]) < tol);          # silence between echoes
+  n = n + 3;
+  # mix 0 is the input (plus a silent tail); output is longer by the tail
+  let d0 = audio_delay(x, rate, 30, 30, 0.7, 0, 0, 200);
+  assert(len(d0) == len(x) + frames(200, rate) * 2);
+  assert(max_diff(array_prefix(d0, len(x)), x) < tol);
+  assert(energy(d0, 700, 700 + 1600) < tol);
+  n = n + 2;
+  # damping makes later echoes duller: high-frequency noise decays faster than with damping off
+  let hf = noise(400, 9);
+  let dd = audio_delay(hf, rate, 20, 20, 0.9, 0, 1, 1000); let dm = audio_delay(hf, rate, 20, 20, 0.9, 400, 1, 1000);
+  assert(energy(dm, 1200, 2400) < energy(dd, 1200, 2400) * 0.8);
+  n = n + 1;
+
+  # ---- reverb
+  assert(max_diff(audio_reverb(x, rate, 0.6, 0.4, 0.8, 0.5, 300), ref_reverb(x, rate, 0.6, 0.4, 0.8, 0.5, 300)) < tol);
+  assert(max_diff(audio_reverb(x, rate, 0.9, 0.1, 0, 1, 100), ref_reverb(x, rate, 0.9, 0.1, 0, 1, 100)) < tol);
+  assert(max_diff(audio_reverb(x, 22050, 0.5, 0.5, 1, 0.3, 50), ref_reverb(x, 22050, 0.5, 0.5, 1, 0.3, 50)) < tol);
+  n = n + 3;
+  # mix 0 is dry; linear and time invariant (wet only)
+  let r0 = audio_reverb(x, rate, 0.8, 0.3, 1, 0, 200);
+  assert(max_diff(array_prefix(r0, len(x)), x) < tol);
+  let a = noise(300, 2); let b = noise(300, 3); let ab = array(len(a));
+  let i = 0; while i < len(a) { ab[i] = a[i] + b[i]; i = i + 1; }
+  let ra = audio_reverb(a, rate, 0.7, 0.3, 1, 1, 400); let rb = audio_reverb(b, rate, 0.7, 0.3, 1, 1, 400);
+  let rab = audio_reverb(ab, rate, 0.7, 0.3, 1, 1, 400); let rsum = array(len(ra));
+  i = 0; while i < len(ra) { rsum[i] = ra[i] + rb[i]; i = i + 1; }
+  assert(max_diff(rab, rsum) < tol);
+  let sh = array(len(a) + 200); i = 0; while i < len(a) { sh[i + 200] = a[i]; i = i + 1; }
+  let rs = audio_reverb(sh, rate, 0.7, 0.3, 1, 1, 400);
+  let ru = audio_reverb(a, rate, 0.7, 0.3, 1, 1, 400);
+  i = 0; let sd = 0;
+  while i < len(ru) { let d = abs(rs[i + 200] - ru[i]); if d > sd { sd = d; } i = i + 1; }
+  assert(sd < tol);
+  n = n + 3;
+  # it rings and then dies: energy of a click decays; a bigger room decays slower; width 0 makes both channels equal
+  let click = array(2000); click[0] = 1; click[1] = 1;
+  let small = audio_reverb(click, rate, 0.2, 0.5, 1, 1, 3000); let big = audio_reverb(click, rate, 0.95, 0.2, 1, 1, 3000);
+  assert(energy(small, 0, 1000) > energy(small, 8000, 9000) * 1000);
+  assert(energy(big, 12000, 13000) > energy(small, 12000, 13000) * 10);
+  assert(peak_from(big, 20000, 25000) < peak_from(big, 0, 5000));
+  let mono = audio_reverb(click, rate, 0.5, 0.5, 0, 1, 500); let q = 0; let md = 0;
+  while q < len(mono) { let dd2 = abs(mono[q] - mono[q + 1]); if dd2 > md { md = dd2; } q = q + 2; }
+  assert(md < tol);
+  n = n + 4;
+  # stable even at the largest room: a one second burst of loud noise stays bounded
+  let loud = noise(8000, 11); let li = 0; while li < len(loud) { loud[li] = loud[li] * 2; li = li + 1; }
+  let st = audio_reverb(loud, rate, 1, 0, 1, 1, 2000);
+  assert(peak_from(st, 0, len(st) / 2) < 40);
+  n = n + 1;
+
+  # ---- gate
+  let burst = array(4000 * 2); i = 0;
+  while i < 4000 {
+    let amp = 0.01; if i >= 1000 { if i < 2000 { amp = 0.8; } }
+    let v = amp * sin(2 * pi() * 330 * i / rate); burst[i * 2] = v; burst[i * 2 + 1] = v; i = i + 1;
+  }
+  assert(max_diff(audio_gate(burst, rate, 0 - 20, 2, 25, 60, 0 - 60, array(0)), ref_gate(burst, burst, rate, 0 - 20, 2, 25, 60, 0 - 60)) < tol);
+  let kc = tone(4000, rate, 60, 0.9);
+  assert(max_diff(audio_gate(burst, rate, 0 - 20, 2, 25, 60, 0 - 40, kc), ref_gate(burst, kc, rate, 0 - 20, 2, 25, 60, 0 - 40)) < tol);
+  n = n + 2;
+  # loud part passes at full level after the attack; quiet part drops to the range
+  let g = audio_gate(burst, rate, 0 - 20, 2, 25, 60, 0 - 60, array(0));
+  assert(peak_from(g, 1100, 1900) > 0.79);
+  assert(peak_from(g, 3900, 4000) < 0.01 * 0.05);   # release 60 ms: gain is below 5% by then
+  assert(peak_from(g, 0, 100) < 0.01);
+  n = n + 3;
+  # hold: after the loud part ends at 2000, the gain stays near 1 for hold + a little, then falls
+  let g2 = audio_gate(burst, rate, 0 - 20, 1, 100, 20, 0 - 60, array(0));
+  assert(peak_from(g2, 2000, 2790) > 0.0095);   # ~100 ms hold = 800 frames
+  assert(peak_from(g2, 3400, 4000) < 0.0004);
+  # stereo link: the left channel is quiet, the right carries the burst; the gate opens for both
+  let lr = array(len(burst)); i = 0;
+  while i < 4000 { lr[i * 2] = 0.01 * sin(2 * pi() * 330 * i / rate); lr[i * 2 + 1] = burst[i * 2 + 1]; i = i + 1; }
+  let gs = audio_gate(lr, rate, 0 - 20, 2, 25, 60, 0 - 60, array(0));
+  assert(max_diff(gs, ref_gate(lr, lr, rate, 0 - 20, 2, 25, 60, 0 - 60)) < tol);
+  assert(peak_from(gs, 1100, 1900) > 0.0099);
+  n = n + 2;
+  # range 0 dB is a no-op
+  assert(max_diff(audio_gate(burst, rate, 0 - 20, 2, 25, 60, 0, array(0)), burst) < tol);
+  n = n + 3;
+  print(concat("studio fx: ", concat(text(n), " checks pass")));
+  return 0;
+}
+fn array_prefix(x, m) { let o = array(m); let i = 0; while i < m { o[i] = x[i]; i = i + 1; } return o; }
