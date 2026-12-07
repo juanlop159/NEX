@@ -223,7 +223,7 @@ def digest(status, out, err, files):
 # Programs that call them, directly or through a library, are not part of this differential corpus; their
 # correctness is checked against NEX references and independent oracles by the studio suites instead.
 HOST_KERNELS = ("img_", "image_read", "png_rgba(", "wav_read(", "audio_biquad(", "audio_compress(", "audio_limit(",
-                "audio_lufs(", "audio_bands(", "audio_envelope(", "audio_onsets(", "audio_voice(", "audio_mix(", "lut_read_cube(")
+                "audio_lufs(", "audio_bands(", "audio_envelope(", "audio_onsets(", "audio_voice(", "audio_mix(", "lut_read_cube(", "audio_flux(", "audio_chroma(")
 
 
 def check_corpus(vm, work, update):

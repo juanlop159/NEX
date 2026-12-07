@@ -417,6 +417,18 @@
           ]
         },
         {
+          "id": "listen",
+          "en": "Listening: tempo, metre and key from sound",
+          "es": "Escucha: tempo, compás y tonalidad desde el sonido",
+          "status": "verified",
+          "criterion": "Kernels equal numpy; tempo, metre, key and swing read back from scores and from pieces synthesised independently; accuracy surveyed and published with its misses",
+          "evidence": "docs/MUSIC.md",
+          "requires": [
+            "score",
+            "studio"
+          ]
+        },
+        {
           "id": "timeline",
           "en": "Unified media timeline",
           "es": "Línea temporal multimedia",

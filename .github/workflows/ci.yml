@@ -88,6 +88,8 @@ jobs:
         run: python3 tests/score_check.py
       - name: Instrument voices are in tune (FFT pitch within their stated cents)
         run: python3 tests/studio_voice_check.py
+      - name: LISTEN reads tempo, metre, key and swing from pieces it did not make (numpy oracle)
+        run: python3 tests/listen_check.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
       - name: PLATE 004 is drawn from the real toolchain, identically by nexvm and the Go host

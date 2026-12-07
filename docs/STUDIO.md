@@ -71,6 +71,7 @@ All limits are checked: sizes up to 4000 per side, finite numbers, matching leng
 | `audio_bands(s, rate, hop, bands)` | Spectrum in log-spaced bands (dB), one frame per hop. |
 | `audio_envelope(s, rate, hop)` | RMS level in dB, one value per hop. |
 | `audio_onsets(s, rate, hop, strictness)` | Times of the hits (spectral flux, adaptive threshold). |
+| `audio_flux(s, rate, hop)` / `audio_chroma(s, rate, hop, a4)` | Onset strength and the 12 pitch classes, for tempo, metre and key (`lib/listen.nex`, see `docs/MUSIC.md`). |
 | `audio_voice(kind, freq, dur, amp, rate)` | An instrument note: 0 sine, 1 plucked string, 2 pad, 3 bell, 4 bass, 5 piano. |
 | `audio_mix(dst, src, offset_frames, gain_left, gain_right)` | Adds a clip into a track. |
 

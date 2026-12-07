@@ -132,6 +132,7 @@ The current source includes an interactive environment: `nex repl`. Try expressi
 | Packages | Resolve versions, lock content hashes and pack reproducible archives from a local registry ([packages](docs/PACKAGES.md)). |
 | Studio | Compose images, colour, keying, text, transitions and sound by code, and render an edit described as data ([studio](docs/STUDIO.md), [coverage](docs/STUDIO_COVERAGE.md)). Not a generative model; no video input. |
 | Music | Notes, keys, meters, dynamics and tempo as data; a bar that does not add up is refused ([music](docs/MUSIC.md)). |
+| Listening | Tempo, metre, key and swing measured from sound, each with its strength; accuracy surveyed on pieces NEX did not make, misses published ([music](docs/MUSIC.md#listening-liblistennex)). |
 | Safer code | Types, units of measure and exhaustive `match` are checked before the program runs ([types](docs/TYPES.md)). |
 
 Explore the [examples](examples/) for working research prototypes. NEX does not yet replace mature numerical, graphics or machine-learning frameworks.

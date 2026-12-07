@@ -131,21 +131,7 @@ func analysisBuiltin(s string, a []Val) Val {
 			return Val{A: []float64{}, K: 1}
 		}
 		frames := (len(m)-fftSize)/hop + 1
-		prev := make([]float64, fftSize/2)
-		flux := make([]float64, frames)
-		kmax := int(math.Min(float64(fftSize/2-1), 8000*fftSize/float64(rate)))
-		for f := 0; f < frames; f++ {
-			mag := magnitudes(m, f*hop)
-			var fl float64
-			for k := 1; k <= kmax; k++ {
-				l := math.Log1p(100 * mag[k])
-				if f > 0 && l > prev[k] {
-					fl += l - prev[k]
-				}
-				prev[k] = l
-			}
-			flux[f] = fl
-		}
+		flux := fluxOf(m, rate, hop)
 		// adaptive threshold: local mean plus (2 + strictness) standard deviations over
 		// about one second, plus a floor so silence never fires; peaks must be local maxima and at
 		// least 80 ms apart.
@@ -172,6 +158,87 @@ func analysisBuiltin(s string, a []Val) Val {
 		}
 		if out == nil {
 			out = []float64{}
+		}
+		return Val{A: out, K: 1}
+	}
+	return listenBuiltin(s, a)
+}
+
+// fluxOf is the onset strength: the summed positive change of the log-compressed
+// spectrum below 8 kHz from one frame to the next. Frame 0 is 0.
+func fluxOf(m []float64, rate, hop int) []float64 {
+	if len(m) < fftSize {
+		return []float64{}
+	}
+	frames := (len(m)-fftSize)/hop + 1
+	prev := make([]float64, fftSize/2)
+	flux := make([]float64, frames)
+	kmax := int(math.Min(float64(fftSize/2-1), 8000*fftSize/float64(rate)))
+	for f := 0; f < frames; f++ {
+		mag := magnitudes(m, f*hop)
+		var fl float64
+		for k := 1; k <= kmax; k++ {
+			l := math.Log1p(100 * mag[k])
+			if f > 0 && l > prev[k] {
+				fl += l - prev[k]
+			}
+			prev[k] = l
+		}
+		flux[f] = fl
+	}
+	return flux
+}
+
+const chromaSize = 8192
+
+func listenBuiltin(s string, a []Val) Val {
+	switch s {
+	case "audio_flux":
+		// (samples, rate, hop) -> onset strength, one value per frame of 2048 samples.
+		rate, hop := a[1].int(), a[2].int()
+		x := studioStereo(a[0], rate)
+		if hop < 64 || hop > 100000 {
+			fail("invalid analysis parameters")
+		}
+		return Val{A: fluxOf(monoOf(x), rate, hop), K: 1}
+	case "audio_chroma":
+		// (samples, rate, hop, a4) -> frames * 12 energies, pitch class 0 = C, from an
+		// 8192-sample Hann frame; each bin from C2 to C7 goes to its nearest semitone.
+		rate, hop := a[1].int(), a[2].int()
+		x := studioStereo(a[0], rate)
+		a4 := a[3].num()
+		if hop < 64 || hop > 100000 || !(a4 >= 300 && a4 <= 600) {
+			fail("invalid analysis parameters")
+		}
+		m := monoOf(x)
+		frames := 0
+		if len(m) >= chromaSize {
+			frames = (len(m)-chromaSize)/hop + 1
+		}
+		lo, hi := a4*math.Pow(2, (36-69)/12.0), a4*math.Pow(2, (96-69)/12.0)
+		pcs := make([]int, chromaSize/2)
+		for k := range pcs {
+			fr := float64(k) * float64(rate) / chromaSize
+			pcs[k] = -1
+			if fr >= lo && fr < hi {
+				n := int(math.Round(69 + 12*math.Log2(fr/a4)))
+				pcs[k] = ((n % 12) + 12) % 12
+			}
+		}
+		out := make([]float64, frames*12)
+		buf := make([]complex128, chromaSize)
+		for f := 0; f < frames; f++ {
+			for i := 0; i < chromaSize; i++ {
+				w := 0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(chromaSize))
+				buf[i] = complex(m[f*hop+i]*w, 0)
+			}
+			fftInPlace(buf)
+			for k, pc := range pcs {
+				if pc >= 0 {
+					mg := cmplx.Abs(buf[k]) / (chromaSize / 4)
+					out[f*12+pc] += mg * mg
+				}
+			}
 		}
 		return Val{A: out, K: 1}
 	}

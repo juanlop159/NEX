@@ -51,6 +51,40 @@ What is refused, with a message that says where: a bar too long or too short, a 
 
 The voices are models, not recordings: a Karplus-Strong string with fractional delay, a stiff-string piano (its partials are sharp by design, as on a real piano), an inharmonic bell, a chorused pad. Every voice is normalised so its loudest sample is exactly the amplitude asked for.
 
+## Listening (`lib/listen.nex`)
+
+The other direction: from sound to what a musician would write down. `li_analyse(samples, rate)` measures a stereo recording and returns tempo, beats per bar, key and swing, each with a strength beside it.
+
+| Call | Meaning |
+|---|---|
+| `audio_flux(s, rate, hop)` | Host kernel. Onset strength, one value per 2048-sample frame: how much the spectrum grew since the frame before. |
+| `audio_chroma(s, rate, hop, a4)` | Host kernel. Energy of each of the 12 pitch classes (0 = C) in an 8192-sample frame, from C2 to C7. |
+| `li_tempo(flux, rate, hop)` | `[bpm, strength]`. The beat is a period at which the onsets repeat (it or its bars), whose grid is actually played on every beat, preferred near 120 bpm. |
+| `li_tempo_term(bpm)` | The Italian word: largo, adagio, andante, moderato, allegro, vivace, presto. |
+| `li_meter(flux, rate, hop, bpm)` | `[beats, strength]`: 2, 3 or 4 by how the strong and weak beats repeat; 0 when the beats are all alike. |
+| `li_key(chroma)` / `li_key_name(key, flats)` | `[tonic, mode, correlation, runner_up]`: the 24 major and minor keys compared with Krumhansl and Kessler's ratings, with each note's overtones counted in. |
+| `li_swing(flux, rate, hop, bpm)` | `[ratio, strength]`: where the note between two beats falls. 0.5 is straight, 0.667 is triplet swing. |
+| `li_levels(env, parts, floor_db)` / `li_mark(db, ref_db, ref_mark)` | Loudness of each stretch, and its dynamic mark **relative to one passage you name** (a recording does not say how loud forte was). |
+| `li_first_beat`, `li_beat_strengths`, `li_beat_profile`, `li_occupancy` | The beat grid itself, for pictures that move with it. |
+
+**How well it does, measured.** `python3 tests/listen_check.py --survey 60 SEED` writes 60 random pieces with numpy (an instrument NEX does not have: six harmonics, exponential decay; 60 to 180 bpm; 2, 3 or 4 beats; all 24 keys; three in ten swung) and counts right answers. Four seeds, 240 pieces, on the run recorded here:
+
+| Right answers of 60 | seed 2026 | seed 7 | seed 99 | seed 314 |
+|---|---|---|---|---|
+| Key | 60 | 60 | 60 | 60 |
+| Tempo within 1 percent | 57 | 56 | 53 | 55 |
+| Tempo, counting half or double as right | 60 | 60 | 60 | 60 |
+| Beats per bar | 57 | 58 | 55 | 56 |
+| Swing (present and at 2/3, or absent) | 57 | 56 | 53 | 55 |
+
+Every tempo miss, on all four seeds, is a piece at 165 bpm or faster read at exactly half its written tempo: the preference for tempos near 120 decides between a period and its double, and above about 170 the half is the nearer one. The metre and swing misses are those same pieces (at half tempo the weak beat sits where a swung note would be).
+
+How much these numbers can be trusted: seeds 2026, 7 and 99 were used to find defects while the method was written (each exposed one: a triplet grid taken for the beat, a grid that drifted off its notes, a bar missed by one frame), so they are not held out. Seed 314 was run once, after the method was frozen. All of it is synthetic; real recordings will do worse.
+
+For key the method was chosen on 96 cadences (four instruments) and then run once on 96 pieces of a different texture (broken chords, other progressions): 92 of 96, the four misses all on the plucked string, read as the key a third above.
+
+**Limits.** Synthetic pieces only: no recording of a real instrument, a voice, drums or a mix has been measured. Tempo can be read at half or double. Metre is 2, 3 or 4 only (no 6/8 against 3/4, no 5 or 7, no flamenco compás of 12). Major and minor keys only (a piece in a mode is read as its nearest key). One tempo and one key per piece: no ritardando, no modulation. Style names (ballad, waltz, swing, flamenco) are not given: the measurements they would be built from are tempo, metre and swing ratio.
+
 ## How it is tested
 
 - `tests/music.nex`: 164 checks (every MIDI note round trips in both spellings, the circle of fifths, exact durations, chord identification).
@@ -60,9 +94,10 @@ The voices are models, not recordings: a Karplus-Strong string with fractional d
 - `tests/score_render.nex`: notes start where the score says, dynamics and gain are the stated decibels, pan is constant power.
 - Mutating the libraries by hand makes these fail; the survivors found while writing them led to stronger tests, and the tests found a real defect (a key that does not exist was read as C major).
 
+- Listening: the two kernels equal numpy to 1e-9 on random audio and an analytic spectrum to 1e-6 (`tests/listen_check.py`, `tests/listen.nex`); tempo, metre, key, swing and dynamics are checked on pieces rendered from scores (154 checks) and on five pieces synthesised by numpy. Mutations of the kernels and of every rule in the library were tried and the survivors led to new checks (a slow swell is not a metre, accents thrown at random are not a metre, a four-beat clip, a waltz with a heavy first beat); what still survives changes nothing measurable (a half-bin shift of both peaks of the swing profile). The independent pieces found defects the score-rendered ones had not: a tempo that drifted, a metre read from a slow swell, a "swing" that was the rise of the next beat, a beat counted in the dying tail, a triplet grid taken for the beat.
+
 ## What this is not (yet)
 
-- **No analysis of recordings.** NEX does not yet estimate the tempo, meter or key of an audio file. `audio_onsets` and `audio_bands` (see `docs/STUDIO.md`) are the measurements such an analysis will stand on.
 - **No style recognition.** Ballad, waltz, swing or the 12-beat flamenco compás can be *written* (meter, tempo, accents, the phrygian dominant scale) but nothing here recognises a genre.
 - No repeats, voltas, grace notes, ornaments, lyrics, clefs or engraving; no MusicXML or MIDI file import or export.
 - Equal temperament only. The voices are simple models; they are in tune and deterministic, not a sample library.
