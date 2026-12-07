@@ -8,6 +8,10 @@ It is **not** a generative model. NEX does not turn a prompt into photoreal foot
 
 *PLATE 008 is drawn by [`art/sketch/plate8.nex`](../art/sketch/plate8.nex) using the same toolkit it describes.*
 
+![PLATE 010](../assets/plate-010.png)
+
+*PLATE 010 is drawn by [`art/sketch/plate10.nex`](../art/sketch/plate10.nex): the effects below, measured while the sheet is drawn. Five of its 47 readings miss their tolerance and are shown as misses.*
+
 ## Layers
 
 | Layer | Where | What |

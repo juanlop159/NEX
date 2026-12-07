@@ -73,6 +73,8 @@ jobs:
         run: |
           python3 -m pip install --user --break-system-packages numpy || python3 -m pip install --user numpy
           python3 tests/plate9_art.py
+      - name: PLATE 010 is what SPACE measures today (echo law, comb teeth, room decay, stereo width and the gate, all measured again with numpy)
+        run: python3 tests/plate10_art.py
       - name: NEX TODAY film frames are deterministic, 800x450 and reveal their ink
         run: python3 tests/film_check.py
       - name: Install the independent audio oracle (ffmpeg, numpy)
