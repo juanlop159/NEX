@@ -1,0 +1,218 @@
+# LISTEN: the flux and chroma kernels against their definitions, and tempo, metre, key, swing
+# and dynamics measured on pieces rendered from scores whose answers are written in the score.
+use "../lib/listen.nex";
+use "../lib/score_render.nex";
+fn pi() { return 3.141592653589793; }
+fn sine(n, rate, f, amp) {
+  let x = array(n * 2); let i = 0;
+  while i < n { let v = amp * sin(2 * pi() * f * i / rate); x[i * 2] = v; x[i * 2 + 1] = v; i = i + 1; }
+  return x;
+}
+fn noise_at(i, seed) { return ((i * 1103 + seed * 7919) % 65521) / 32760.5 - 1; }
+# the onset strength by its definition: Hann window, naive DFT, positive change of log(1 + 100 |X|) below 8 kHz
+fn ref_flux(x, rate, hop) {
+  let n = 2048; let m = array(len(x) / 2); let i = 0;
+  while i < len(m) { m[i] = (x[i * 2] + x[i * 2 + 1]) / 2; i = i + 1; }
+  let frames = floor((len(m) - n) / hop) + 1; let out = array(frames);
+  let kmax = floor(8000 * n / rate); if kmax > n / 2 - 1 { kmax = n / 2 - 1; }
+  let prev = array(n / 2); let f = 0;
+  while f < frames {
+    let k = 1; let fl = 0;
+    while k <= kmax {
+      let re = 0; let im = 0; let j = 0;
+      while j < n {
+        let w = 0.5 - 0.5 * cos(2 * pi() * j / n); let v = m[f * hop + j] * w; let a = 2 * pi() * k * j / n;
+        re = re + v * cos(a); im = im - v * sin(a); j = j + 1;
+      }
+      let l = log(1 + 100 * sqrt(re * re + im * im) / (n / 4));
+      if f > 0 && l > prev[k] { fl = fl + l - prev[k]; }
+      prev[k] = l; k = k + 1;
+    }
+    out[f] = fl; f = f + 1;
+  }
+  return out;
+}
+fn max_of(a) { let m = 0; let i = 0; while i < len(a) { if a[i] > m { m = a[i]; } i = i + 1; } return m; }
+fn wrap(bpm, num, voice, bars) {
+  let s = concat("{\"tempo\":{\"bpm\":", text(bpm));
+  s = concat(s, concat("},\"meter\":[", text(num)));
+  s = concat(s, concat(",4],\"parts\":[{\"name\":\"p\",\"voice\":\"", voice));
+  s = concat(s, concat("\",\"measures\":[", bars));
+  return sc_load(concat(s, "]}]}"));
+}
+fn rep(bar, n) { let s = concat("\"", concat(bar, "\"")); let i = 1; while i < n { s = concat(s, concat(",\"", concat(bar, "\""))); i = i + 1; } return s; }
+fn triad(root, minor) {
+  let third = 4; if minor == 1 { third = 3; }
+  let s = concat(mu_name(48 + root, 0), "+"); s = concat(s, mu_name(48 + root + third, 0)); s = concat(s, "+"); return concat(s, mu_name(48 + root + 7, 0));
+}
+# one bar: the root in the bass, forte, then the triad three times, mezzo piano
+fn bar4(root, minor) {
+  let t = triad(root, minor); let s = concat("\"f ", mu_name(36 + root, 0)); s = concat(s, ":q mp "); s = concat(s, t); s = concat(s, ":q "); s = concat(s, t); s = concat(s, ":q "); s = concat(s, t); return concat(s, ":q\"");
+}
+# I IV V I in major, i iv V i in minor (the dominant is major, as it is played)
+fn cadence(tonic, minor) {
+  let s = bar4(tonic, minor); s = concat(s, ","); s = concat(s, bar4((tonic + 5) % 12, minor)); s = concat(s, ","); s = concat(s, bar4((tonic + 7) % 12, 0)); s = concat(s, ","); return concat(s, bar4(tonic, minor));
+}
+# one bar of broken chord in eighths: root, third, fifth, third, octave, third, fifth, third
+fn arp(root, minor) {
+  let third = 4; if minor == 1 { third = 3; }
+  let r = mu_name(48 + root, 0); let t = mu_name(60 + root + third, 0); let f = mu_name(60 + root + 7, 0); let r2 = mu_name(60 + root, 0);
+  let s = concat("\"mf ", r); s = concat(s, ":e "); s = concat(s, t); s = concat(s, ":e "); s = concat(s, f); s = concat(s, ":e "); s = concat(s, t); s = concat(s, ":e "); s = concat(s, r2); s = concat(s, ":e "); s = concat(s, t); s = concat(s, ":e "); s = concat(s, f); s = concat(s, ":e "); s = concat(s, t);
+  return concat(s, ":e\"");
+}
+fn near(a, b, tol) { return abs(a - b) <= tol; }
+fn main() {
+  let n = 0; let rate = 16384;
+  # --- chroma against the analytic spectrum: at 16384 Hz a bin is 2 Hz, so 440 Hz sits on bin 220;
+  # a Hann-windowed sine of amplitude A reads A on its bin and A/2 on each neighbour: 1.5 A^2 in all
+  let c = audio_chroma(sine(8192 + 1024, rate, 440, 0.5), rate, 1024, 440);
+  assert(len(c) == 24); assert(near(c[9], 0.375, 0.000001)); assert(near(c[12 + 9], 0.375, 0.000001)); n = n + 3;
+  let other = 0; let i = 0; while i < 12 { if i != 9 { other = other + c[i]; } i = i + 1; }
+  assert(other < 0.000000001); n = n + 1;
+  # octaves fold onto the same class; C4 (bin-centred at 262 Hz) is class 0; tuning moves the classes
+  let a3 = audio_chroma(sine(8192, rate, 220, 0.5), rate, 1024, 440); assert(near(a3[9], 0.375, 0.000001));
+  let c4 = audio_chroma(sine(8192, rate, 262, 0.4), rate, 1024, 440); assert(near(c4[0], 0.24, 0.000001));
+  let flat = audio_chroma(sine(8192, rate, 440, 0.5), rate, 1024, 466.16); assert(near(flat[8], 0.375, 0.000001)); assert(flat[9] < 0.000000001); n = n + 4;
+  # outside C2 to C7 nothing is counted; silence is zero; a signal shorter than a frame has no frames
+  assert(max_of(audio_chroma(sine(8192, rate, 4000, 0.5), rate, 1024, 440)) < 0.000000001);
+  assert(max_of(audio_chroma(sine(8192, rate, 40, 0.5), rate, 1024, 440)) < 0.0000001);
+  assert(max_of(audio_chroma(array(8192 * 2), rate, 1024, 440)) == 0);
+  assert(len(audio_chroma(sine(8000, rate, 440, 0.5), rate, 1024, 440)) == 0); n = n + 4;
+  # the range is C2 to C7: G2 at 100 Hz counts (its upper neighbour bin, 102 Hz, is already G#2), and so does G6 at 1600 Hz
+  let g2 = audio_chroma(sine(8192, rate, 100, 0.4), rate, 1024, 440); assert(near(g2[7], 0.2, 0.000001)); assert(near(g2[8], 0.04, 0.000001));
+  let g6 = audio_chroma(sine(8192, rate, 1600, 0.4), rate, 1024, 440); assert(near(g6[7], 0.24, 0.000001)); n = n + 3;
+  # two notes at once keep their own energies (linear in energy)
+  let two = sine(8192, rate, 440, 0.5); let e4 = sine(8192, rate, 330, 0.2); i = 0; while i < len(two) { two[i] = two[i] + e4[i]; i = i + 1; }
+  let c2 = audio_chroma(two, rate, 1024, 440); assert(near(c2[9], 0.375, 0.00001)); assert(near(c2[4], 0.06, 0.00001)); n = n + 2;
+  # --- flux against the definition, on a tone with a burst of noise in the middle
+  let r8 = 8000; let sig = array((2048 + 2 * 512) * 2); i = 0;
+  while i < 2048 + 2 * 512 { let v = 0.3 * sin(2 * pi() * 500 * i / r8); if i > 2300 { v = v + 0.4 * noise_at(i, 4); } sig[i * 2] = v; sig[i * 2 + 1] = v * 0.8; i = i + 1; }
+  let fx = audio_flux(sig, r8, 512); let rf = ref_flux(sig, r8, 512);
+  assert(len(fx) == 3); assert(fx[0] == 0); assert(fx[2] > 20); n = n + 3;
+  i = 0; while i < 3 { assert(near(fx[i], rf[i], 0.000001)); i = i + 1; } n = n + 3;
+  # a steady tone has no flux; too short a signal has no frames
+  assert(max_of(audio_flux(sine(rate, rate, 440, 0.5), rate, 512)) < 0.01);
+  assert(len(audio_flux(sine(1000, rate, 440, 0.5), rate, 512)) == 0); n = n + 2;
+  # every onset the detector reports is a local peak of this flux
+  let clicks = sine(rate * 2, rate, 110, 0.05); i = 0;
+  while i < rate * 2 { let t = i / rate; let k = 0; while k < 3 { let dt = t - (0.4 + 0.5 * k); if dt >= 0 && dt < 0.1 { clicks[i * 2] = clicks[i * 2] + 0.8 * noise_at(i, k) * exp(0 - dt / 0.01); clicks[i * 2 + 1] = clicks[i * 2]; } k = k + 1; } i = i + 1; }
+  let on = audio_onsets(clicks, rate, 256, 1); let cf = audio_flux(clicks, rate, 256); assert(len(on) == 3);
+  i = 0; while i < 3 { let f = floor((on[i] * rate - 1024) / 256 + 0.5); assert(cf[f] >= cf[f - 1] && cf[f] > cf[f + 1]); assert(near(on[i], 0.4 + 0.5 * i, 0.03)); i = i + 1; } n = n + 7;
+  # --- small pieces of arithmetic
+  let per = array(30); i = 0; while i < 30 { if i % 3 == 0 { per[i] = 1; } i = i + 1; }
+  let pm = li_mean(per); assert(near(pm, 1 / 3, 0.000001)); assert(li_autocorr(per, pm, 3) > 0.99); assert(li_autocorr(per, pm, 1) < 0 - 0.4); assert(near(li_autocorr(per, pm, 0), 1, 0.000001)); assert(li_autocorr(per, pm, 40) == 0); n = n + 5;
+  assert(near(li_pearson(li_profile(0), li_profile(0), 0), 1, 0.000000001)); assert(li_pearson(li_profile(0), li_profile(0), 6) < 0); n = n + 2;
+  let dil = array(5); dil[2] = 7; let dd = li_dilate(dil, 1); assert(dd[0] == 0 && dd[1] == 7 && dd[2] == 7 && dd[3] == 7 && dd[4] == 0); n = n + 1;
+  assert(li_tempo_term(39) == "grave"); assert(li_tempo_term(50) == "largo"); assert(li_tempo_term(70) == "adagio"); assert(li_tempo_term(100) == "andante"); assert(li_tempo_term(110) == "moderato"); assert(li_tempo_term(120) == "allegro"); assert(li_tempo_term(160) == "vivace"); assert(li_tempo_term(180) == "presto"); assert(li_tempo_term(210) == "prestissimo"); n = n + 9;
+  # --- tempo and metre on rendered pieces: the answer is the score's
+  let sr = 16000; let hop = 128;
+  let bpms = list(); push(bpms, 60); push(bpms, 90); push(bpms, 132); push(bpms, 168);
+  i = 0;
+  while i < len(bpms) {
+    let bars = floor(bpms[i] / 10);
+    let f4 = audio_flux(sc_render(wrap(bpms[i], 4, "piano", rep("ff C2+C3:q mp E4+G4:q mf G2:q mp E4+G4:q", bars)), sr), sr, hop);
+    let t4 = li_tempo(f4, sr, hop); assert(near(t4[0], bpms[i], bpms[i] * 0.005)); assert(t4[1] > 0.2);
+    let m4 = li_meter(f4, sr, hop, t4[0]); assert(m4[0] == 4); assert(m4[1] > 0.8);
+    let f3 = audio_flux(sc_render(wrap(bpms[i], 3, "piano", rep("f A2:q mp A3+C4+E4:q A3+C4+E4:q", bars)), sr), sr, hop);
+    let t3 = li_tempo(f3, sr, hop); assert(near(t3[0], bpms[i], bpms[i] * 0.005));
+    let m3 = li_meter(f3, sr, hop, t3[0]); assert(m3[0] == 3); assert(m3[1] > 0.8);
+    n = n + 7; i = i + 1;
+  }
+  # two in a bar; beats that are all alike have no metre in the sound; too few beats give none
+  let f2 = audio_flux(sc_render(wrap(120, 2, "piano", rep("f A2:q mp A3+C4+E4:q", 12)), sr), sr, hop);
+  let t2 = li_tempo(f2, sr, hop); let m2 = li_meter(f2, sr, hop, t2[0]); assert(near(t2[0], 120, 0.6)); assert(m2[0] == 2); n = n + 2;
+  let ff = audio_flux(sc_render(wrap(120, 4, "piano", rep("mf A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q", 8)), sr), sr, hop);
+  let tf = li_tempo(ff, sr, hop); let mf = li_meter(ff, sr, hop, tf[0]); assert(near(tf[0], 120, 0.6)); assert(tf[1] > 0.9); assert(mf[0] == 0); assert(mf[1] < 0.2); n = n + 4;
+  let fs = audio_flux(sc_render(wrap(120, 3, "piano", rep("f A2:q mp A3+C4+E4:q A3+C4+E4:q", 3)), sr), sr, hop);
+  let ms = li_meter(fs, sr, hop, 120); assert(ms[0] == 0); n = n + 1;
+  # a slow swell is not a metre: beats all alike in rhythm, each bar louder than the last, repeat at
+  # every small distance and at none better than its neighbours
+  let swell = "\"pp A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\",\"p A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\",\"mp A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\",\"mf A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\",\"f A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\",\"ff A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\"";
+  let fw = audio_flux(sc_render(wrap(120, 4, "piano", swell), sr), sr, hop);
+  let tw = li_tempo(fw, sr, hop); let mw = li_meter(fw, sr, hop, tw[0]); assert(near(tw[0], 120, 0.6)); assert(mw[0] == 0); n = n + 2;
+  # a slow waltz with a heavy first beat: one beat later is a weak beat (the beat itself does not
+  # repeat), and the bar is slower than the slowest tempo looked for; the beat is still found
+  let fh = audio_flux(sc_render(wrap(66, 3, "piano", rep("fff A1+A2:q pp A3+C4+E4:q pp A3+C4+E4:q", 8)), sr), sr, hop);
+  let th = li_tempo(fh, sr, hop); assert(near(th[0], 66, 0.33)); let mh = li_meter(fh, sr, hop, th[0]); assert(mh[0] == 3); n = n + 2;
+  # four beats only: no bar to lean on, the period comes from the one peak, finer than a frame
+  let f1 = audio_flux(sc_render(wrap(104, 4, "piano", "\"mf A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\""), sr), sr, hop);
+  let t1 = li_tempo(f1, sr, hop); assert(near(t1[0], 104, 0.1)); n = n + 1;
+  # accents thrown at random have no metre: 40 beats of unrelated strengths, four different throws.
+  # The last one repeats every few beats by 0.38, above chance for 40 beats (0.32) but below the
+  # floor of 0.4 that a metre needs whatever the length
+  let seeds = list(); push(seeds, 6); push(seeds, 17); push(seeds, 26); push(seeds, 9); let si = 0;
+  while si < 4 {
+    let fr = array(48 * 40); let k = 0; while k < 40 { fr[k * 48] = 10 + 6 * (((k * k * 7919 + k * 104729 + seeds[si] * 1299709) % 1009) / 1009); k = k + 1; }
+    let mr = li_meter(fr, sr, hop, 156.25); assert(mr[0] == 0); assert(mr[1] > 0.2 && mr[1] < 0.4); si = si + 1;
+  }
+  n = n + 8;
+  # three beats only: too short to look again two beats away, so the period comes from the
+  # parabola through the one peak (the nearest whole frame would read 104.17)
+  let f3b = audio_flux(sc_render(wrap(104, 3, "piano", "\"mf A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\""), sr), sr, hop);
+  let t3b = li_tempo(f3b, sr, hop); assert(near(t3b[0], 104, 0.08)); n = n + 1;
+  # a very fast piece is read at half its written tempo (both are true of the sound); silence has none
+  let fq = audio_flux(sc_render(wrap(220, 4, "piano", rep("ff C2+C3:q mp E4+G4:q mf G2:q mp E4+G4:q", 22)), sr), sr, hop);
+  let tq = li_tempo(fq, sr, hop); assert(near(tq[0], 110, 0.6)); n = n + 1;
+  let t0 = li_tempo(audio_flux(array(sr * 4 * 2), sr, hop), sr, hop); assert(t0[0] == 0 && t0[1] == 0); n = n + 1;
+  # the beat grid: the first beat found is a beat of the score (a multiple of half a second at 120)
+  let fb = li_first_beat(f2, sr, hop, 120); let fr = fb / 0.5 - floor(fb / 0.5 + 0.5); assert(abs(fr) < 0.08); n = n + 1;
+  # --- key: all 24 keys, piano; the name; the runner-up is reported and is lower
+  let good = 0; let mode = 0;
+  while mode < 2 {
+    let t = 0;
+    while t < 12 {
+      let k = li_key(audio_chroma(sc_render(wrap(160, 4, "piano", cadence(t, mode)), sr), sr, 1024, 440));
+      if k[0] == t && k[1] == mode && k[2] > k[3] && k[2] > 0.7 { good = good + 1; }
+      t = t + 1;
+    }
+    mode = mode + 1;
+  }
+  assert(good == 24); n = n + 24;
+  let ka = li_key(audio_chroma(sc_render(wrap(160, 4, "pad", cadence(9, 1)), sr), sr, 1024, 440));
+  assert(li_key_name(ka, 0) == "A minor"); n = n + 1;
+  let kb = li_key(audio_chroma(sc_render(wrap(160, 4, "sine", cadence(10, 0)), sr), sr, 1024, 440));
+  assert(li_key_name(kb, 1) == "Bb major"); assert(li_key_name(kb, 0) == "A# major"); n = n + 2;
+  # a plucked string is rich in overtones: these two keys are only read right because the profiles
+  # expect each note's fifth and major third to ring, and because the shares are square-rooted
+  let kp = li_key(audio_chroma(sc_render(wrap(160, 4, "pluck", cadence(6, 1)), sr), sr, 1024, 440)); assert(li_key_name(kp, 0) == "F# minor");
+  let kg = li_key(audio_chroma(sc_render(wrap(160, 4, "pluck", cadence(7, 0)), sr), sr, 1024, 440)); assert(li_key_name(kg, 0) == "G major"); n = n + 2;
+  # a different texture, not used to choose the method: broken chords, I vi ii V I in F major
+  let pr = arp(5, 0); pr = concat(pr, ","); pr = concat(pr, arp(2, 1)); pr = concat(pr, ","); pr = concat(pr, arp(7, 1)); pr = concat(pr, ","); pr = concat(pr, arp(0, 0)); pr = concat(pr, ","); pr = concat(pr, arp(5, 0));
+  let kf = li_key(audio_chroma(sc_render(wrap(132, 4, "piano", pr), sr), sr, 1024, 440));
+  assert(li_key_name(kf, 0) == "F major"); n = n + 1;
+  # bare triads, as chroma written by hand: A C E is A minor, C E G is C major, A C# E is A major
+  let tri = array(12); tri[9] = 1; tri[0] = 1; tri[4] = 1; let k1 = li_key(tri); assert(k1[0] == 9 && k1[1] == 1);
+  tri = array(12); tri[0] = 1; tri[4] = 1; tri[7] = 1; let k2 = li_key(tri); assert(k2[0] == 0 && k2[1] == 0);
+  tri = array(12); tri[9] = 1; tri[1] = 1; tri[4] = 1; let k3 = li_key(tri); assert(k3[0] == 9 && k3[1] == 0); n = n + 3;
+  # a loud passage does not outvote the rest: the same cadence with its last bar fortissimo keeps its key
+  let loud = concat(bar4(9, 1), concat(",", concat(bar4(2, 1), concat(",", concat(bar4(4, 0), ",\"fff A1+A2:q A3+C4+E4:q A3+C4+E4:q A3+C4+E4:q\"")))));
+  let kl = li_key(audio_chroma(sc_render(wrap(160, 4, "piano", loud), sr), sr, 1024, 440)); assert(kl[0] == 9 && kl[1] == 1); n = n + 1;
+  # the per-frame shares add to the number of sounding frames
+  let cs = li_chroma_sum(c); let tot = 0; i = 0; while i < 12 { tot = tot + cs[i]; i = i + 1; } assert(near(tot, 2, 0.000001)); assert(near(cs[9], 2, 0.000001)); n = n + 2;
+  # --- swing: triplet swing reads 2/3, straight eighths 1/2, quarter notes alone have nothing between beats
+  let fsw = audio_flux(sc_render(wrap(120, 4, "pluck", rep("mf F3:e3 r:e3 A3:e3 C4:e3 r:e3 A3:e3 F3:e3 r:e3 A3:e3 C4:e3 r:e3 D4:e3", 8)), sr), sr, hop);
+  let sw = li_swing(fsw, sr, hop, li_tempo(fsw, sr, hop)[0]); assert(near(sw[0], 0.667, 0.03)); assert(sw[1] > 0.4); n = n + 2;
+  let fst = audio_flux(sc_render(wrap(120, 4, "pluck", rep("mf F3:e A3:e C4:e A3:e F3:e A3:e C4:e D4:e", 8)), sr), sr, hop);
+  let st = li_swing(fst, sr, hop, 120); assert(near(st[0], 0.5, 0.03)); assert(st[1] > 0.4); n = n + 2;
+  # the short note first (a third of the beat) reads 1/3
+  let flo = audio_flux(sc_render(wrap(120, 4, "pluck", rep("mf F3:e3 A3:e3 r:e3 C4:e3 A3:e3 r:e3 F3:e3 A3:e3 r:e3 C4:e3 D4:e3 r:e3", 8)), sr), sr, hop);
+  let lo = li_swing(flo, sr, hop, 120); assert(near(lo[0], 0.333, 0.03)); n = n + 1;
+  # the rise towards the next beat is not a note between beats: a hand-made flux, one beat every 48
+  # frames (156.25 bpm), climbing over the last 15 frames before each beat
+  let ramp = array(48 * 16); i = 0; while i < len(ramp) { let ph = i % 48; if ph == 0 { ramp[i] = 20; } if ph >= 33 { ramp[i] = (ph - 32) * 0.8; } i = i + 1; }
+  let sr2 = li_swing(ramp, sr, hop, 156.25); assert(sr2[0] == 0 && sr2[1] == 0); n = n + 1;
+  let sq = li_swing(ff, sr, hop, 120); assert(sq[1] < 0.1); n = n + 1;
+  # --- dynamics: pp then ff differ by the score's own decibels; marks are read from one named passage
+  let dyn = sc_render(wrap(120, 4, "sine", "\"pp A4:w\",\"pp A4:w\",\"ff A4:w\",\"ff A4:w\""), sr);
+  let lall = li_levels(audio_envelope(dyn, sr, 160), 17, 0 - 90); let lv = array(2); lv[0] = lall[2]; lv[1] = lall[13];   # half-second stretches inside the pp and the ff bars
+  assert(near(lv[1] - lv[0], sc_vel_db(112) - sc_vel_db(33), 0.5)); n = n + 1;
+  assert(li_mark(lv[0], lv[1], "ff") == "pp"); assert(li_mark(lv[1], lv[1], "ff") == "ff"); assert(li_mark(lv[1], lv[0], "pp") == "ff"); assert(li_mark(lv[1] - 11.2, lv[1], "ff") == "mf"); n = n + 4;
+  let quiet = li_levels(array(40), 2, 0 - 90); let silent = array(10); i = 0; while i < 10 { silent[i] = 0 - 120; i = i + 1; }
+  assert(li_levels(silent, 2, 0 - 90)[0] == 0 - 90); assert(len(quiet) == 2); n = n + 2;
+  # --- all together: a waltz in A minor at 150
+  let waltz = concat(rep("f A2:q mp A3+C4+E4:q A3+C4+E4:q", 4), concat(",", concat(rep("f E2:q mp G#3+B3+E4:q G#3+B3+E4:q", 2), concat(",", rep("f A2:q mp A3+C4+E4:q A3+C4+E4:q", 6)))));
+  let r = li_analyse(sc_render(wrap(150, 3, "piano", waltz), sr), sr);
+  assert(len(r) == 10); assert(near(r[0], 150, 0.75)); assert(r[2] == 3); assert(r[4] == 9); assert(r[5] == 1); assert(r[9] < 0.1); n = n + 6;
+  print(concat("listen: ", concat(text(n), " checks pass")));
+  return 0;
+}

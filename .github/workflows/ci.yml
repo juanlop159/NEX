@@ -69,6 +69,10 @@ jobs:
         run: python3 tests/plate7_art.py
       - name: PLATE 008 is what STUDIO measures and composes today (kernels against NEX references, sound against an independent meter, photographs on their pixels)
         run: python3 tests/plate8_art.py
+      - name: PLATE 009 is what LISTEN measures today (a waltz, its key, swing and a table of six pieces with one miss, all measured again with numpy)
+        run: |
+          python3 -m pip install --user --break-system-packages numpy || python3 -m pip install --user numpy
+          python3 tests/plate9_art.py
       - name: NEX TODAY film frames are deterministic, 800x450 and reveal their ink
         run: python3 tests/film_check.py
       - name: Install the independent audio oracle (ffmpeg, numpy)
@@ -88,6 +92,8 @@ jobs:
         run: python3 tests/score_check.py
       - name: Instrument voices are in tune (FFT pitch within their stated cents)
         run: python3 tests/studio_voice_check.py
+      - name: LISTEN reads tempo, metre, key and swing from pieces it did not make (numpy oracle)
+        run: python3 tests/listen_check.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
       - name: PLATE 004 is drawn from the real toolchain, identically by nexvm and the Go host

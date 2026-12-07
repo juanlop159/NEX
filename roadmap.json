@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "asOf": "2026-12-06",
-  "sourceCommit": "0d6f4f13f62ac4c2edbaa12b3d816479e587a8e8",
-  "release": "0.0.13 LEDGER",
-  "next": "0.0.14 STUDIO",
+  "sourceCommit": "26b40fac33443b00c6b0d4a9f52af725e1c1ac8d",
+  "release": "0.0.14 STUDIO",
+  "next": "0.0.15 LISTEN",
   "groups": [
     {
       "id": "01",
@@ -413,6 +413,18 @@
           "evidence": "docs/MUSIC.md",
           "requires": [
             "audio",
+            "studio"
+          ]
+        },
+        {
+          "id": "listen",
+          "en": "Listening: tempo, metre and key from sound",
+          "es": "Escucha: tempo, compás y tonalidad desde el sonido",
+          "status": "verified",
+          "criterion": "Kernels equal numpy; tempo, metre, key and swing read back from scores and from pieces synthesised independently; accuracy surveyed and published with its misses",
+          "evidence": "docs/MUSIC.md",
+          "requires": [
+            "score",
             "studio"
           ]
         },

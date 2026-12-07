@@ -1,0 +1,21 @@
+# Driver for tests/listen_check.py. Reads in.wav; prints values one per line.
+#   mode 0 chroma (hop 2048, A4 = 440)   mode 1 flux (hop 512)   mode 2 li_analyse
+#   modes 10 and up call a kernel with one bad argument and must be refused
+use "../lib/listen.nex";
+fn main() {
+  let mode = arg(0); let w = wav_read("in.wav"); let v = array(0); let i = 0;
+  if mode == 0 { v = audio_chroma(w[1], w[0], 2048, 440); }
+  if mode == 1 { v = audio_flux(w[1], w[0], 512); }
+  if mode == 2 { let r = li_analyse(w[1], w[0]); while i < len(r) { print(r[i]); i = i + 1; } return 0; }
+  if mode == 10 { v = audio_chroma(w[1], w[0], 8, 440); }
+  if mode == 11 { v = audio_chroma(w[1], w[0], 2048, 100); }
+  if mode == 12 { v = audio_chroma(w[1], w[0], 2048, 700); }
+  if mode == 13 { v = audio_chroma(w[1], 4000, 2048, 440); }
+  if mode == 14 { v = audio_chroma(array(7), w[0], 2048, 440); }
+  if mode == 15 { v = audio_flux(w[1], w[0], 8); }
+  if mode == 16 { v = audio_flux(w[1], w[0], 200000); }
+  if mode == 17 { v = audio_flux(array(3), w[0], 512); }
+  if mode == 18 { let bad = array(4); bad[1] = 1 / 0; v = audio_flux(bad, w[0], 512); }
+  while i < len(v) { print(v[i]); i = i + 1; }
+  return 0;
+}

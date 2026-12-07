@@ -86,6 +86,7 @@ Status: **verified** (code and tests exist and pass) · **partial** (works, with
 | Tempo, meter and key estimated from a recording | DAWs, Melodyne | none | planned | |
 | Reverb, delay, chorus | Audition | none | planned | |
 | Noise reduction, de-esser, gate | Audition | none | planned | |
+| Tempo, metre, key and swing of a piece | DJ and DAW analysers | `lib/listen.nex` | partial (synthetic pieces only: 240 of 240 keys, 221 of 240 tempos, the rest fast pieces read at half tempo; no real recordings measured) | `tests/listen.nex`, `listen_check.py` |
 | Pitch and time stretch | Audition | none | planned | |
 | Speech to subtitles | CapCut | none (no speech recognition) | planned | |
 

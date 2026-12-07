@@ -22,7 +22,7 @@ import (
 	"unicode"
 )
 
-const version = "0.0.14"
+const version = "0.0.15"
 
 //go:embed core.json
 var coreJSON []byte

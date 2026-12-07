@@ -1,0 +1,346 @@
+# LISTEN: measure the music in a recording: tempo, metre, key, swing and dynamics.
+# Everything here is a measurement with a strength next to it, not a verdict. The inputs are
+# the host kernels audio_flux, audio_chroma and audio_envelope.
+use "music.nex";
+
+fn li_mean(a) { let s = 0; let i = 0; while i < len(a) { s = s + a[i]; i = i + 1; } if len(a) == 0 { return 0; } return s / len(a); }
+
+# Autocorrelation of `a` about its mean at a whole lag, divided by the variance: 1 at lag 0.
+fn li_autocorr(a, mean, lag) {
+  let n = len(a); let s = 0; let v = 0; let i = 0;
+  while i < n { v = v + (a[i] - mean) * (a[i] - mean); i = i + 1; }
+  if v <= 0 || lag >= n { return 0; }
+  i = 0; while i + lag < n { s = s + (a[i] - mean) * (a[i + lag] - mean); i = i + 1; }
+  return (s / (n - lag)) / (v / n);
+}
+
+# The Italian word a metronome prints for a tempo. The ranges are the customary ones; they
+# overlap in practice and say nothing about character.
+fn li_tempo_term(bpm) {
+  if bpm < 40 { return "grave"; } if bpm < 60 { return "largo"; } if bpm < 66 { return "larghetto"; }
+  if bpm < 76 { return "adagio"; } if bpm < 108 { return "andante"; } if bpm < 120 { return "moderato"; }
+  if bpm < 156 { return "allegro"; } if bpm < 176 { return "vivace"; } if bpm < 200 { return "presto"; }
+  return "prestissimo";
+}
+
+# --- beats and metre ----------------------------------------------------------------
+# Every value replaced by the largest within `w` frames of it.
+fn li_dilate(a, w) {
+  let out = array(len(a)); let i = 0;
+  while i < len(a) {
+    let m = 0; let j = i - w; if j < 0 { j = 0; }
+    while j <= i + w && j < len(a) { if a[j] > m { m = a[j]; } j = j + 1; }
+    out[i] = m; i = i + 1;
+  }
+  return out;
+}
+fn li_beat_window(rate, hop, bpm) { let w = floor(60 * rate / hop / bpm / 10); if w < 1 { w = 1; } return w; }
+# The frame offset (0 up to one beat) of the beat grid that collects the most onset strength.
+# Each beat takes the strongest onset within a tenth of a beat, so a tempo that is slightly off
+# still finds its onsets at the end of the piece.
+fn li_beat_phase(flux, rate, hop, bpm) {
+  let period = 60 * rate / hop / bpm; let d = li_dilate(flux, li_beat_window(rate, hop, bpm));
+  let best = 0; let best_s = 0 - 1; let off = 0;
+  while off < period {
+    let s = 0; let k = 0;
+    while off + k * period < len(d) - 1 { s = s + d[floor(off + k * period + 0.5)]; k = k + 1; }
+    if k > 0 { s = s / k; }
+    if s > best_s { best_s = s; best = off; }
+    off = off + 1;
+  }
+  # the widened onsets make every offset within the window score nearly alike, so the one kept
+  # is only somewhere near: the exact one is the offset within two windows of it where the
+  # onsets themselves are strongest
+  let w = li_beat_window(rate, hop, bpm); let fine = best; let fine_s = 0 - 1; off = best - 2 * w;
+  while off <= best + 2 * w {
+    let s = 0; let k = 0;
+    while off + k * period < len(flux) - 1 { let c = floor(off + k * period + 0.5); if c >= 0 { s = s + flux[c]; } k = k + 1; }
+    if s > fine_s { fine_s = s; fine = off; }
+    off = off + 1;
+  }
+  while fine < 0 { fine = fine + period; }
+  while fine >= period { fine = fine - period; }
+  return fine;
+}
+# The onset strength at every beat: the largest value within a tenth of a beat of the grid.
+fn li_beat_strengths(flux, rate, hop, bpm, phase) {
+  let period = 60 * rate / hop / bpm; let d = li_dilate(flux, li_beat_window(rate, hop, bpm));
+  # the grid stops with the music: no beats are counted in the silence or the dying tail after
+  # the last onset that reaches a tenth of the strongest
+  let mx = 0; let i = 0; while i < len(flux) { if flux[i] > mx { mx = flux[i]; } i = i + 1; }
+  let last = 0; i = 0; while i < len(flux) { if flux[i] > 0.1 * mx { last = i; } i = i + 1; }
+  let out = list(); let k = 0;
+  while phase + k * period <= last + li_beat_window(rate, hop, bpm) && phase + k * period < len(d) - 1 { push(out, d[floor(phase + k * period + 0.5)]); k = k + 1; }
+  return out;
+}
+# Seconds of the first beat of that grid (a flux frame is centred 1024 samples after its start).
+fn li_first_beat(flux, rate, hop, bpm) { return (li_beat_phase(flux, rate, hop, bpm) * hop + 1024) / rate; }
+# The share of the beats of a grid at `bpm` that have an onset: at least 4 percent of the
+# strongest beat (a pianissimo chord after a fortissimo bass still counts; the ripple of a held
+# note does not). 1 for a pulse that is played, about 2/3 for the triplet grid under a swung
+# rhythm, 1/2 for a grid twice as fast as the notes.
+fn li_occupancy(flux, rate, hop, bpm) {
+  let st = li_beat_strengths(flux, rate, hop, bpm, li_beat_phase(flux, rate, hop, bpm));
+  if len(st) < 2 { return 0; }
+  let mx = 0; let i = 0; while i < len(st) { if st[i] > mx { mx = st[i]; } i = i + 1; }
+  if mx <= 0 { return 0; }
+  let c = 0; i = 0;
+  while i < len(st) { if st[i] >= 0.04 * mx { c = c + 1; } i = i + 1; }
+  return c / len(st);
+}
+# --- tempo ------------------------------------------------------------------------
+# Returns [bpm, strength]. The beat period is a lag (40 to 240 bpm) where the onset strength
+# repeats, judged by three things: how well it or its bars repeat, whether every beat of its
+# grid is actually played, and a preference centred on 120 bpm, one octave wide, which chooses
+# between a period and its double when both hold. Strength is the best autocorrelation found at
+# the beat or at its bars (0 to 1). A fast piece may be read at half its
+# written tempo ("in one", "half time"): both are true of the sound.
+fn li_tempo(flux, rate, hop) {
+  let out = list(); let fps = rate / hop; let n = len(flux);
+  let lo = floor(fps * 60 / 240); if lo < 2 { lo = 2; }
+  let hi = floor(fps * 60 / 40) + 1; if hi > floor(n / 2) { hi = floor(n / 2); }
+  if hi <= lo + 2 { push(out, 0); push(out, 0); return out; }
+  # the table reaches four beats past the slowest tempo, so that the bars of every candidate are in it
+  let far = 4 * hi + 1; if far > floor(n / 2) { far = floor(n / 2); } if far < hi + 1 { far = hi + 1; }
+  let mean = li_mean(flux); let r = array(far + 1); let lag = lo - 1;
+  while lag <= far { r[lag] = li_autocorr(flux, mean, lag); lag = lag + 1; }
+  let cands = list(); let pres = list(); let top_pre = 0; lag = lo;
+  while lag <= hi {
+    if r[lag] >= r[lag - 1] && r[lag] >= r[lag + 1] {
+      # a beat is as good as the best of its bars: the accents of a bar repeat every 2, 3 or 4
+      # beats more exactly than the beats themselves do (in a waltz one beat later is a weak
+      # beat, not a repeat at all)
+      let top = r[lag]; let m = 2;
+      while m <= 4 {
+        # a whole lag can be a frame off the true period, so m beats away the bar can be m frames off
+        let j = lag * m - m;
+        while j <= lag * m + m { if j <= far && r[j] > top { top = r[j]; } j = j + 1; }
+        m = m + 1;
+      }
+      if top > 0.1 {
+        let oct = log(60 * fps / lag / 120) / log(2); let pre = top * exp(0 - 0.5 * oct * oct);
+        push(cands, lag); push(pres, pre); if pre > top_pre { top_pre = pre; }
+      }
+    }
+    lag = lag + 1;
+  }
+  # a beat is also played: a grid that lands on silence part of the time is a subdivision (the
+  # triplet under a swung note) or a guess between the notes, and it loses steeply. Measuring
+  # that needs the exact period, so it is done only for candidates within reach of the best.
+  let best = 0 - 1; let best_fine = 0; let best_score = 0 - 1; let ci = 0;
+  while ci < len(cands) {
+    if pres[ci] >= 0.5 * top_pre {
+      let fine = li_refine(flux, mean, cands[ci], r[cands[ci] - 1], r[cands[ci]], r[cands[ci] + 1]);
+      let occ = li_occupancy(flux, rate, hop, 60 * fps / fine);
+      let score = pres[ci] * occ * occ * occ * occ;
+      if score > best_score { best_score = score; best = cands[ci]; best_fine = fine; }
+    }
+    ci = ci + 1;
+  }
+  if best < 0 { push(out, 0); push(out, 0); return out; }
+  push(out, 60 * fps / best_fine); push(out, r[best]);
+  return out;
+}
+# The period, finer than one frame, of the peak at whole lag `lag` whose autocorrelation and
+# neighbours are a, b, c.
+fn li_refine(flux, mean, lag, a, b, c) {
+  let n = len(flux); let d = a - 2 * b + c; let fine = lag;
+  if d < 0 { fine = lag + 0.5 * (a - c) / d; }
+  # the same peak, looked for again 2, 3, 4 ... 16 beats away: an error of a fraction of a frame
+  # in one beat is that many times larger there, so each step makes the period that much finer.
+  # A distance is used only where the repeat is at least half as strong as at one beat (in three
+  # time, two beats away is not a repeat) and its peak is inside the frames searched.
+  let ms = list(); push(ms, 2); push(ms, 3); push(ms, 4); push(ms, 6); push(ms, 8); push(ms, 12); push(ms, 16);
+  let mi = 0;
+  while mi < len(ms) {
+    let m = ms[mi];
+    if fine * m + 3 < n / 2 {
+      # look as far as m + 2 frames either way, but never a quarter of a beat: the next peak is a beat away
+      let h = m + 2; if h > floor(fine / 4) { h = floor(fine / 4); } if h < 2 { h = 2; }
+      let centre = floor(fine * m + 0.5); let top = centre; let top_r = 0 - 2; let j = centre - h;
+      let rr = array(2 * h + 3);
+      while j <= centre + h { rr[j - centre + h + 1] = li_autocorr(flux, mean, j); if rr[j - centre + h + 1] > top_r { top_r = rr[j - centre + h + 1]; top = j; } j = j + 1; }
+      if top_r >= 0.5 * b && top_r > 0.1 && top > centre - h && top < centre + h {
+        let a2 = rr[top - centre + h]; let c2 = rr[top - centre + h + 2]; let d2 = a2 - 2 * top_r + c2; let pos = top;
+        if d2 < 0 { pos = top + 0.5 * (a2 - c2) / d2; }
+        fine = pos / m;
+      }
+    }
+    mi = mi + 1;
+  }
+  return fine;
+}
+
+# Returns [beats_per_bar, strength]: 2, 3 or 4, by how well the pattern of strong and weak beats
+# repeats every 2, 3 or 4 beats. A count wins only if the pattern repeats better at that distance
+# than at the distances next to it (a slow rise or fall over many bars repeats at every small
+# distance and is not a metre); four must also repeat clearly better than two, or the bar is
+# heard in two. Beats that are all alike, accents that repeat no better than chance would, or
+# fewer than 12 beats, give 0: the metre is then not in the sound.
+fn li_meter(flux, rate, hop, bpm) {
+  let out = list();
+  let st = li_beat_strengths(flux, rate, hop, bpm, li_beat_phase(flux, rate, hop, bpm));
+  if len(st) < 12 { push(out, 0); push(out, 0); return out; }
+  let mean = li_mean(st);
+  # beats within 5 percent of each other are alike: what repeats then is rounding, not accent
+  let sd = 0; let i = 0; while i < len(st) { sd = sd + (st[i] - mean) * (st[i] - mean); i = i + 1; }
+  sd = sqrt(sd / len(st));
+  if mean <= 0 || sd < 0.05 * mean { push(out, 0); push(out, 0); return out; }
+  let r1 = li_autocorr(st, mean, 1); let r2 = li_autocorr(st, mean, 2); let r3 = li_autocorr(st, mean, 3);
+  let r4 = li_autocorr(st, mean, 4); let r5 = li_autocorr(st, mean, 5);
+  let beats = 0; let strength = 0;
+  if r3 > r2 && r3 > r4 { beats = 3; strength = r3; }
+  else {
+    if r4 > r3 && r4 > r5 && r4 > r2 + 0.1 { beats = 4; strength = r4; }
+    else { if r2 > r1 && r2 > r3 { beats = 2; strength = r2; } }
+  }
+  # chance alone makes a pattern of n unrelated beats repeat by about 1 / sqrt(n): a metre has to
+  # repeat at least twice that well, and never less than 0.4
+  let need = 2 / sqrt(len(st)); if need < 0.4 { need = 0.4; }
+  if strength < need { beats = 0; }
+  push(out, beats); push(out, strength);
+  return out;
+}
+
+# --- key --------------------------------------------------------------------------
+# Krumhansl and Kessler's probe-tone ratings: how well each of the 12 notes fits a major and a
+# minor key, tonic first.
+fn li_ratings(mode) {
+  let p = array(12);
+  if mode == 0 { p[0] = 6.35; p[1] = 2.23; p[2] = 3.48; p[3] = 2.33; p[4] = 4.38; p[5] = 4.09; p[6] = 2.52; p[7] = 5.19; p[8] = 2.39; p[9] = 3.66; p[10] = 2.29; p[11] = 2.88; }
+  else { p[0] = 6.33; p[1] = 2.68; p[2] = 3.52; p[3] = 5.38; p[4] = 2.60; p[5] = 3.53; p[6] = 2.54; p[7] = 4.75; p[8] = 3.98; p[9] = 2.69; p[10] = 3.34; p[11] = 3.17; }
+  return p;
+}
+# What those ratings look like in a spectrum: a real note also sounds its overtones, which land
+# on the octave (2nd, 4th), the fifth (3rd, 6th) and the major third (5th). Each overtone is
+# taken 0.6 times as strong as the one before (Gomez 2006). Without this, the major third that
+# every tonic rings would make minor keys read as major.
+fn li_profile(mode) {
+  let r = li_ratings(mode); let p = array(12); let i = 0;
+  while i < 12 {
+    p[i] = p[i] + r[i] * (1 + 0.6 + 0.216);
+    p[(i + 7) % 12] = p[(i + 7) % 12] + r[i] * (0.36 + 0.07776);
+    p[(i + 4) % 12] = p[(i + 4) % 12] + r[i] * 0.1296;
+    i = i + 1;
+  }
+  return p;
+}
+# The 12 pitch-class shares of a whole chroma (frames * 12), added over time. Every frame is
+# first divided by its own total, so a loud bass attack counts as much as a quiet chord and no
+# more; frames with almost no energy (silence) are left out.
+fn li_chroma_sum(chroma) {
+  let s = array(12); let f = 0; let frames = floor(len(chroma) / 12);
+  while f < frames {
+    let t = 0; let i = 0; while i < 12 { t = t + chroma[f * 12 + i]; i = i + 1; }
+    if t > 0.00000001 { i = 0; while i < 12 { s[i] = s[i] + chroma[f * 12 + i] / t; i = i + 1; } }
+    f = f + 1;
+  }
+  return s;
+}
+fn li_pearson(a, b, shift) {
+  let ma = 0; let mb = 0; let i = 0;
+  while i < 12 { ma = ma + a[(i + shift) % 12]; mb = mb + b[i]; i = i + 1; }
+  ma = ma / 12; mb = mb / 12; let sab = 0; let saa = 0; let sbb = 0; i = 0;
+  while i < 12 { let x = a[(i + shift) % 12] - ma; let y = b[i] - mb; sab = sab + x * y; saa = saa + x * x; sbb = sbb + y * y; i = i + 1; }
+  if saa <= 0 || sbb <= 0 { return 0; }
+  return sab / sqrt(saa * sbb);
+}
+# Returns [tonic_pitch_class, mode, correlation, runner_up]: mode 0 major, 1 minor. The 12 summed
+# energies (square-rooted, so one loud note does not decide alone) are correlated with the
+# profile of each of the 24 keys; the best wins and the second best is reported so that a
+# close call can be seen (a key and its relative share six or seven notes).
+fn li_key(chroma) {
+  let s = li_chroma_sum(chroma); let i = 0; while i < 12 { s[i] = sqrt(s[i]); i = i + 1; }
+  let best = 0 - 2; let second = 0 - 2; let bt = 0; let bm = 0; let mode = 0;
+  while mode < 2 {
+    let p = li_profile(mode); let t = 0;
+    while t < 12 {
+      let c = li_pearson(s, p, t);
+      if c > best { second = best; best = c; bt = t; bm = mode; } else { if c > second { second = c; } }
+      t = t + 1;
+    }
+    mode = mode + 1;
+  }
+  let out = list(); push(out, bt); push(out, bm); push(out, best); push(out, second);
+  return out;
+}
+fn li_key_name(key, flats) {
+  if key[1] == 0 { return concat(mu_pc_name(key[0], flats), " major"); }
+  return concat(mu_pc_name(key[0], flats), " minor");
+}
+
+# --- swing ------------------------------------------------------------------------
+# The onset strength of one average beat, in `bins` steps: every frame is folded onto its place
+# inside the beat (0 = on the beat).
+fn li_beat_profile(flux, rate, hop, bpm, bins) {
+  let period = 60 * rate / hop / bpm; let phase = li_beat_phase(flux, rate, hop, bpm);
+  let sum = array(bins); let cnt = array(bins); let f = 0;
+  while f < len(flux) {
+    let x = (f - phase) / period; let fr = x - floor(x); let b = floor(fr * bins + 0.5) % bins;
+    sum[b] = sum[b] + flux[f]; cnt[b] = cnt[b] + 1; f = f + 1;
+  }
+  let i = 0; while i < bins { if cnt[i] > 0 { sum[i] = sum[i] / cnt[i]; } i = i + 1; }
+  return sum;
+}
+# Returns [ratio, strength]: where the note between two beats falls, as a fraction of the beat
+# (0.5 straight eighths, 0.667 triplet swing), and how strong it is next to the beat itself
+# (0 = nothing is played between beats, and the ratio means nothing).
+fn li_swing(flux, rate, hop, bpm) {
+  let bins = 48; let p = li_beat_profile(flux, rate, hop, bpm, bins);
+  let on = p[0]; if p[1] > on { on = p[1]; } if p[bins - 1] > on { on = p[bins - 1]; }
+  # the note between beats is a peak of its own: the rise towards the next beat is not one
+  let best = 0 - 1; let i = floor(0.3 * bins);
+  while i <= floor(0.8 * bins) { if p[i] > p[i - 1] && p[i] >= p[i + 1] && (best < 0 || p[i] > p[best]) { best = i; } i = i + 1; }
+  if best < 0 { let none = list(); push(none, 0); push(none, 0); return none; }
+  let base = p[0]; i = 0; while i < bins { if p[i] < base { base = p[i]; } i = i + 1; }
+  let s = 0; let w = 0; i = best - 2;
+  while i <= best + 2 { let v = p[i] - base; s = s + v * i; w = w + v; i = i + 1; }
+  let out = list();
+  if w <= 0 || on <= base { push(out, 0); push(out, 0); return out; }
+  push(out, s / w / bins); push(out, (p[best] - base) / (on - base));
+  return out;
+}
+# --- dynamics -----------------------------------------------------------------------
+# The mean level in dB of each of `parts` equal stretches of an envelope (audio_envelope), leaving
+# out everything below `floor_db` (silence). A stretch that is all silence reports floor_db.
+fn li_levels(env, parts, floor_db) {
+  let out = array(parts); let p = 0;
+  while p < parts {
+    let a = floor(p * len(env) / parts); let b = floor((p + 1) * len(env) / parts); let e = 0; let n = 0; let i = a;
+    while i < b { if env[i] > floor_db { e = e + exp(env[i] * log(10) / 10); n = n + 1; } i = i + 1; }
+    if n == 0 { out[p] = floor_db; } else { out[p] = 10 * log(e / n) / log(10); }
+    p = p + 1;
+  }
+  return out;
+}
+# The dynamic mark of a level, given the level and the mark of one reference passage. Dynamics
+# are relative: a recording does not say how loud "forte" was, so one passage has to be named.
+# The scale is the one scores use here (lib/score.nex): 0.35 dB per velocity step.
+fn li_mark(db, ref_db, ref_mark) {
+  let ref = 80;
+  if ref_mark == "ppp" { ref = 20; } if ref_mark == "pp" { ref = 33; } if ref_mark == "p" { ref = 49; } if ref_mark == "mp" { ref = 64; }
+  if ref_mark == "f" { ref = 96; } if ref_mark == "ff" { ref = 112; } if ref_mark == "fff" { ref = 126; }
+  let v = ref + (db - ref_db) / 0.35;
+  let names = list(); push(names, "ppp"); push(names, "pp"); push(names, "p"); push(names, "mp"); push(names, "mf"); push(names, "f"); push(names, "ff"); push(names, "fff");
+  let vels = list(); push(vels, 20); push(vels, 33); push(vels, 49); push(vels, 64); push(vels, 80); push(vels, 96); push(vels, 112); push(vels, 126);
+  let best = 0; let i = 1;
+  while i < 8 { if abs(vels[i] - v) < abs(vels[best] - v) { best = i; } i = i + 1; }
+  return names[best];
+}
+
+# --- all together -------------------------------------------------------------------
+# Measures a stereo recording and returns
+# [bpm, tempo_strength, beats_per_bar, metre_strength, tonic_pc, mode, key_correlation, key_runner_up, swing_ratio, swing_strength].
+fn li_analyse(samples, rate) {
+  let hop = floor(rate / 125); if hop < 64 { hop = 64; }
+  let flux = audio_flux(samples, rate, hop);
+  let t = li_tempo(flux, rate, hop); let out = list(); push(out, t[0]); push(out, t[1]);
+  if t[0] > 0 {
+    let m = li_meter(flux, rate, hop, t[0]); push(out, m[0]); push(out, m[1]);
+  } else { push(out, 0); push(out, 0); }
+  let k = li_key(audio_chroma(samples, rate, hop * 8, 440)); push(out, k[0]); push(out, k[1]); push(out, k[2]); push(out, k[3]);
+  if t[0] > 0 {
+    let sw = li_swing(flux, rate, hop, t[0]); push(out, sw[0]); push(out, sw[1]);
+  } else { push(out, 0); push(out, 0); }
+  return out;
+}
