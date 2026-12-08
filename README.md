@@ -134,6 +134,7 @@ The current source includes an interactive environment: `nex repl`. Try expressi
 | Music | Notes, keys, meters, dynamics and tempo as data; a bar that does not add up is refused ([music](docs/MUSIC.md)). |
 | Listening | Tempo, metre, key and swing measured from sound, each with its strength; accuracy surveyed on pieces NEX did not make, misses published ([music](docs/MUSIC.md#listening-liblistennex)). |
 | Space | Delay, reverb and gate for audio; delay and reverb are checked against their closed-form transfer functions ([studio](docs/STUDIO.md)). An algorithmic reverb, not a model of a real room. |
+| Vector | Paths, exact-coverage anti-aliased fills, strokes with joins, caps and dashes, gradients, boolean operations and a stated subset of SVG, in the host and in `lib/vector.nex`; each claim has a test that can fail, and what SVG does not support is refused with a message ([vector](docs/VECTOR.md)). Not a replacement for a drawing application; no benchmark against other renderers. |
 | Safer code | Types, units of measure and exhaustive `match` are checked before the program runs ([types](docs/TYPES.md)). |
 
 Explore the [examples](examples/) for working research prototypes. NEX does not yet replace mature numerical, graphics or machine-learning frameworks.

@@ -1,0 +1,218 @@
+# VECTOR: paths, paint, strokes, SVG and boolean operations written in NEX over the host kernels vec_*.
+#
+# A path is an array of numbers, one command after another (vec_path_parse reads SVG path text into it):
+#   0 M x y   1 L x y   2 Q cx cy x y   3 C c1x c1y c2x c2y x y   4 A rx ry rot large sweep x y   5 Z
+# A matrix is six numbers [a b c d e f]: x' = a x + c y + e, y' = b x + d y + f (the SVG convention).
+# A paint is an array: vx_rgb, vx_rgba, vx_linear, vx_radial. Images are packed RGB arrays (w*h*3, 0..255).
+# Colours given as one number are packed 0xRRGGBB (16711680 is red), like lib/studio.nex.
+# Every function returns a new value and never changes its arguments.
+
+fn vx_tol() { return 0.01; }
+
+# ---- matrices -------------------------------------------------------------------------------------------------------
+fn vx_m(a, b, c, d, e, f) {
+  let m = array(6); m[0] = a; m[1] = b; m[2] = c; m[3] = d; m[4] = e; m[5] = f; return m;
+}
+fn vx_identity() { return vx_m(1, 0, 0, 1, 0, 0); }
+fn vx_translate(x, y) { return vx_m(1, 0, 0, 1, x, y); }
+fn vx_scale(sx, sy) { return vx_m(sx, 0, 0, sy, 0, 0); }
+fn vx_rotate(deg) {
+  let a = deg * 3.141592653589793 / 180;
+  return vx_m(cos(a), sin(a), 0 - sin(a), cos(a), 0, 0);
+}
+fn vx_skew_x(deg) { return vx_m(1, 0, sin(deg * 3.141592653589793 / 180) / cos(deg * 3.141592653589793 / 180), 1, 0, 0); }
+# a then b: the matrix that applies b first and then a
+fn vx_mul(a, b) {
+  return vx_m(a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1],
+              a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
+              a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]);
+}
+fn vx_rotate_about(deg, cx, cy) {
+  return vx_mul(vx_translate(cx, cy), vx_mul(vx_rotate(deg), vx_translate(0 - cx, 0 - cy)));
+}
+fn vx_det(m) { return m[0] * m[3] - m[1] * m[2]; }
+fn vx_inv(m) {
+  let d = vx_det(m);
+  if abs(d) < 0.000000000000000001 { error("vector: the matrix is not invertible"); }
+  let a = m[3] / d; let b = 0 - m[1] / d; let c = 0 - m[2] / d; let dd = m[0] / d;
+  return vx_m(a, b, c, dd, 0 - (a * m[4] + c * m[5]), 0 - (b * m[4] + dd * m[5]));
+}
+fn vx_copy(a) { let o = array(len(a)); let i = 0; while i < len(a) { o[i] = a[i]; i = i + 1; } return o; }
+
+# ---- colour and paint -----------------------------------------------------------------------------------------------
+fn vx_rgb(r, g, b) { let p = array(5); p[1] = r; p[2] = g; p[3] = b; p[4] = 1; return p; }
+fn vx_rgba(r, g, b, a) { let p = vx_rgb(r, g, b); p[4] = a; return p; }
+fn vx_hex(h) { return vx_rgb(floor(h / 65536), floor(h / 256) % 256, h % 256); }
+fn vx_hexa(h, a) { let p = vx_hex(h); p[4] = a; return p; }
+fn vx_stop_list(n) { return array(n * 5); }
+fn vx_stop_put(s, i, off, hex, alpha) {
+  s[i * 5] = off; s[i * 5 + 1] = floor(hex / 65536); s[i * 5 + 2] = floor(hex / 256) % 256; s[i * 5 + 3] = hex % 256; s[i * 5 + 4] = alpha;
+  return s;
+}
+fn vx_stops2(c0, c1) { let s = vx_stop_list(2); vx_stop_put(s, 0, 0, c0, 1); vx_stop_put(s, 1, 1, c1, 1); return s; }
+fn vx_stops3(c0, c1, c2) {
+  let s = vx_stop_list(3); vx_stop_put(s, 0, 0, c0, 1); vx_stop_put(s, 1, 0.5, c1, 1); vx_stop_put(s, 2, 1, c2, 1); return s;
+}
+# spread: 0 pad, 1 reflect, 2 repeat. Gradient coordinates are in the space the paint is used in (see vx_paint_xf).
+fn vx_linear(x1, y1, x2, y2, stops, spread) {
+  let n = len(stops) / 5; let p = array(13 + len(stops));
+  p[0] = 1; p[1] = 1; p[4] = 1; p[7] = spread; p[8] = x1; p[9] = y1; p[10] = x2; p[11] = y2; p[12] = n;
+  let i = 0; while i < len(stops) { p[13 + i] = stops[i]; i = i + 1; }
+  return p;
+}
+fn vx_radial(cx, cy, r, fx, fy, stops, spread) {
+  let n = len(stops) / 5; let p = array(14 + len(stops));
+  p[0] = 2; p[1] = 1; p[4] = 1; p[7] = spread; p[8] = cx; p[9] = cy; p[10] = r; p[11] = fx; p[12] = fy; p[13] = n;
+  let i = 0; while i < len(stops) { p[14 + i] = stops[i]; i = i + 1; }
+  return p;
+}
+# the paint as seen through matrix m (gradient space -> m -> device). Solid paints are unchanged.
+fn vx_paint_xf(p, m) {
+  if p[0] == 0 { return p; }
+  let q = vx_copy(p);
+  let g = vx_mul(m, vx_m(p[1], p[2], p[3], p[4], p[5], p[6]));
+  q[1] = g[0]; q[2] = g[1]; q[3] = g[2]; q[4] = g[3]; q[5] = g[4]; q[6] = g[5];
+  return q;
+}
+
+# ---- paths ----------------------------------------------------------------------------------------------------------
+fn vx_cat(a, b) {
+  let o = array(len(a) + len(b)); let i = 0;
+  while i < len(a) { o[i] = a[i]; i = i + 1; }
+  let j = 0; while j < len(b) { o[i + j] = b[j]; j = j + 1; }
+  return o;
+}
+fn vx_pm(x, y) { let p = array(3); p[0] = 0; p[1] = x; p[2] = y; return p; }
+fn vx_pl(x, y) { let p = array(3); p[0] = 1; p[1] = x; p[2] = y; return p; }
+fn vx_pq(cx, cy, x, y) { let p = array(5); p[0] = 2; p[1] = cx; p[2] = cy; p[3] = x; p[4] = y; return p; }
+fn vx_pc(c1x, c1y, c2x, c2y, x, y) {
+  let p = array(7); p[0] = 3; p[1] = c1x; p[2] = c1y; p[3] = c2x; p[4] = c2y; p[5] = x; p[6] = y; return p;
+}
+fn vx_pa(rx, ry, rot, large, sweep, x, y) {
+  let p = array(8); p[0] = 4; p[1] = rx; p[2] = ry; p[3] = rot; p[4] = large; p[5] = sweep; p[6] = x; p[7] = y; return p;
+}
+fn vx_pz() { let p = array(1); p[0] = 5; return p; }
+fn vx_line(x1, y1, x2, y2) { return vx_cat(vx_pm(x1, y1), vx_pl(x2, y2)); }
+fn vx_rect(x, y, w, h) {
+  return vx_cat(vx_cat(vx_cat(vx_pm(x, y), vx_pl(x + w, y)), vx_cat(vx_pl(x + w, y + h), vx_pl(x, y + h))), vx_pz());
+}
+fn vx_ellipse(cx, cy, rx, ry) {
+  let p = vx_cat(vx_pm(cx + rx, cy), vx_pa(rx, ry, 0, 0, 1, cx, cy + ry));
+  p = vx_cat(p, vx_pa(rx, ry, 0, 0, 1, cx - rx, cy));
+  p = vx_cat(p, vx_pa(rx, ry, 0, 0, 1, cx, cy - ry));
+  p = vx_cat(p, vx_pa(rx, ry, 0, 0, 1, cx + rx, cy));
+  return vx_cat(p, vx_pz());
+}
+fn vx_circle(cx, cy, r) { return vx_ellipse(cx, cy, r, r); }
+fn vx_rrect(x, y, w, h, rx, ry) {
+  let a = min(rx, w / 2); let b = min(ry, h / 2);
+  if a <= 0 { return vx_rect(x, y, w, h); }
+  if b <= 0 { return vx_rect(x, y, w, h); }
+  let p = vx_cat(vx_pm(x + a, y), vx_pl(x + w - a, y));
+  p = vx_cat(p, vx_pa(a, b, 0, 0, 1, x + w, y + b)); p = vx_cat(p, vx_pl(x + w, y + h - b));
+  p = vx_cat(p, vx_pa(a, b, 0, 0, 1, x + w - a, y + h)); p = vx_cat(p, vx_pl(x + a, y + h));
+  p = vx_cat(p, vx_pa(a, b, 0, 0, 1, x, y + h - b)); p = vx_cat(p, vx_pl(x, y + b));
+  p = vx_cat(p, vx_pa(a, b, 0, 0, 1, x + a, y));
+  return vx_cat(p, vx_pz());
+}
+# pts is [x0, y0, x1, y1, ...]; closed is 0 or 1
+fn vx_poly(pts, closed) {
+  let n = len(pts) / 2;
+  if n < 2 { error("vector: a polyline needs two points"); }
+  let extra = 0; if closed != 0 { extra = 1; }
+  let p = array(3 * n + extra); let i = 0;
+  while i < n { if i > 0 { p[3 * i] = 1; } p[3 * i + 1] = pts[2 * i]; p[3 * i + 2] = pts[2 * i + 1]; i = i + 1; }
+  if closed != 0 { p[3 * n] = 5; }
+  return p;
+}
+fn vx_ngon(cx, cy, r, n, rot) {
+  let pts = array(n * 2); let i = 0;
+  while i < n {
+    let a = (rot + 360 * i / n) * 3.141592653589793 / 180;
+    pts[2 * i] = cx + r * cos(a); pts[2 * i + 1] = cy + r * sin(a); i = i + 1;
+  }
+  return vx_poly(pts, 1);
+}
+fn vx_star(cx, cy, ro, ri, n, rot) {
+  let pts = array(n * 4); let i = 0;
+  while i < 2 * n {
+    let r = ro; if i % 2 == 1 { r = ri; }
+    let a = (rot + 180 * i / n) * 3.141592653589793 / 180;
+    pts[2 * i] = cx + r * cos(a); pts[2 * i + 1] = cy + r * sin(a); i = i + 1;
+  }
+  return vx_poly(pts, 1);
+}
+fn vx_xf(path, m) { return vec_transform(path, m); }
+
+# ---- drawing --------------------------------------------------------------------------------------------------------
+fn vx_canvas(w, h, hex) { return img_gradient(w, h, 0, 0, 0, 1, 1, hex, hex); }
+# fill: rule 0 non-zero, 1 even-odd; mode as img_blend (0 normal, 1 add, 2 multiply, 3 screen, 4 overlay, 5 soft light, 6 difference)
+fn vx_fill_ex(img, w, h, path, m, rule, paint, opacity, mode) {
+  return vec_fill(img, w, h, vec_transform(path, m), rule, vx_paint_xf(paint, m), opacity, mode);
+}
+fn vx_fill(img, w, h, path, m, paint) { return vx_fill_ex(img, w, h, path, m, 0, paint, 1, 0); }
+fn vx_stroke_ex(img, w, h, path, m, paint, opacity, mode, width, join, cap, miter, dashes, dashoff) {
+  let outline = vec_stroke(path, m, width, join, cap, miter, dashes, dashoff, vx_tol());
+  return vec_fill(img, w, h, outline, 0, vx_paint_xf(paint, m), opacity, mode);
+}
+# stroke with miter joins, butt caps, no dashes
+fn vx_stroke(img, w, h, path, m, paint, width) {
+  return vx_stroke_ex(img, w, h, path, m, paint, 1, 0, width, 0, 0, 4, array(0), 0);
+}
+# shape coverage as a 3-channel mask for img_mix; clip: keep `after` only inside the shape, `before` outside
+fn vx_mask(w, h, path, m, rule) { return vec_mask(w, h, vec_transform(path, m), rule); }
+fn vx_clip(before, after, w, h, path, m, rule) { return img_mix(before, after, vx_mask(w, h, path, m, rule)); }
+
+# ---- scenes and SVG ---------------------------------------------------------------------------------------------------
+# A scene is [width, height, items] (see vec_svg_read). Rendering scales it to w x h.
+fn vx_scene_draw_shape(img, w, h, f, k) {
+  let ctm = vx_mul(k, f[2]);
+  if len(f[4]) > 0 {
+    img = vec_fill(img, w, h, vec_transform(f[1], ctm), f[3], vx_paint_xf(f[4], ctm), f[5], 0);
+  }
+  if len(f[6]) > 0 {
+    if f[8] > 0 {
+      let outline = vec_stroke(f[1], ctm, f[8], f[9], f[10], f[11], f[12], f[13], vx_tol());
+      img = vec_fill(img, w, h, outline, 0, vx_paint_xf(f[6], ctm), f[7], 0);
+    }
+  }
+  return img;
+}
+fn vx_scene_render(scene, w, h, bg) {
+  let img = vx_canvas(w, h, bg);
+  let k = vx_scale(w / scene[0], h / scene[1]);
+  let items = scene[2]; let stack = list(); let ops = list(); let i = 0;
+  while i < len(items) {
+    let f = items[i];
+    if f[0] == 0 { push(stack, img); push(ops, f[1]); }
+    if f[0] == 1 {
+      let saved = pop(stack); let op = pop(ops);
+      img = img_blend(saved, img, 0, op);
+    }
+    if f[0] == 2 { img = vx_scene_draw_shape(img, w, h, f, k); }
+    i = i + 1;
+  }
+  return img;
+}
+fn vx_svg_scene(text) { return vec_svg_read(text); }
+fn vx_svg_render(text, w, h, bg) { return vx_scene_render(vec_svg_read(text), w, h, bg); }
+fn vx_scene_svg(scene) { return vec_svg_write(scene); }
+
+# ---- boolean operations and offsets ----------------------------------------------------------------------------------
+# op: 0 union, 1 intersection, 2 difference (a minus b), 3 exclusive or. Result is a path of polygons (curves are flattened).
+fn vx_bool(a, rule_a, b, rule_b, op, tol) { return vec_bool(a, rule_a, b, rule_b, op, tol); }
+fn vx_union(a, b) { return vec_bool(a, 0, b, 0, 0, vx_tol()); }
+fn vx_intersect(a, b) { return vec_bool(a, 0, b, 0, 1, vx_tol()); }
+fn vx_subtract(a, b) { return vec_bool(a, 0, b, 0, 2, vx_tol()); }
+fn vx_xor(a, b) { return vec_bool(a, 0, b, 0, 3, vx_tol()); }
+# outline of the stroke of a path as a fillable region (non-zero)
+fn vx_outline(path, m, width, join, cap, miter, dashes, dashoff) {
+  return vec_stroke(path, m, width, join, cap, miter, dashes, dashoff, vx_tol());
+}
+# grow (d > 0) or shrink (d < 0) a closed region by |d| with round corners
+fn vx_offset(path, d) {
+  if d == 0 { return path; }
+  let ring = vec_stroke(path, vx_identity(), 2 * abs(d), 1, 0, 4, array(0), 0, vx_tol());
+  if d > 0 { return vec_bool(path, 0, ring, 0, 0, vx_tol()); }
+  return vec_bool(path, 0, ring, 0, 2, vx_tol());
+}

@@ -22,7 +22,7 @@ import (
 	"unicode"
 )
 
-const version = "0.0.16"
+const version = "0.0.17"
 
 //go:embed core.json
 var coreJSON []byte
@@ -808,6 +808,9 @@ func (v *VM) builtin(s string, a []Val) Val {
 		return number(math.Max(a[0].num(), a[1].num()))
 	default:
 		if _, ok := studioArities[s]; ok {
+			return studioBuiltin(s, a)
+		}
+		if _, ok := vectorArities[s]; ok {
 			return studioBuiltin(s, a)
 		}
 		x := a[0].num()

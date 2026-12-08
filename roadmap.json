@@ -2,8 +2,8 @@
   "schema": 1,
   "asOf": "2026-12-06",
   "sourceCommit": "1cfef892dce485b5f9b5bb81e1c21bc644f49bd9",
-  "release": "0.0.15 LISTEN",
-  "next": "0.0.16 SPACE",
+  "release": "0.0.16 SPACE",
+  "next": "0.0.17 VECTOR",
   "groups": [
     {
       "id": "01",
@@ -435,6 +435,17 @@
           "status": "verified",
           "criterion": "Delay and reverb equal their analytic transfer functions (Fourier transform of the impulse response against the closed form) and NEX references; the gate equals a numpy reference with an exact hold window; 27 mutations of the kernels all fail the checks",
           "evidence": "docs/STUDIO.md",
+          "requires": [
+            "studio"
+          ]
+        },
+        {
+          "id": "vector",
+          "en": "Vector graphics: paths, exact coverage, strokes, SVG and boolean operations",
+          "es": "Gráficos vectoriales: trayectorias, cobertura exacta, trazos, SVG y operaciones booleanas",
+          "status": "verified",
+          "criterion": "Coverage equals exact polygon clipping and matplotlib Agg; flattening stays within its stated tolerance on dense samples; strokes, dashes, gradients and booleans equal closed forms, independent walkers and resvg at 16x; unsupported SVG is refused with a message; 68 hand-written mutants of the kernels all fail the checks",
+          "evidence": "docs/VECTOR.md",
           "requires": [
             "studio"
           ]

@@ -1,0 +1,629 @@
+# PLATE 011 · VECTOR: A DRAWING THAT CAN BE MEASURED.
+# The vector kit of NEX (paths, exact coverage, strokes, dashes, gradients, boolean operations, SVG), drawing itself.
+#   Fig. 1  coverage: a circle on a 16 x 16 grid and a pentagram under both fill rules; the sum of the coverage is the area
+#   Fig. 2  flattening: two cubics cut at three tolerances; the worst distance to the curve against the tolerance
+#   Fig. 3  strokes: three joins by three caps on one corner, and the area of each against its closed form
+#   Fig. 4  dashes: patterns on a straight line, the on-length read from the coverage against the pattern
+#   Fig. 5  paint: linear and radial gradients with each spread, read pixel by pixel against the formula
+#   Fig. 6  boolean operations: two circles and two polygons, the areas read against the lens and exact clipping; an offset
+#   Fig. 7  SVG: a scene is written as SVG text, read back and drawn again; the two drawings are compared
+# The sheet is a SCENE (a list of paths, paints and groups). It is drawn by vx_scene_render and written as plate11.svg by
+# vec_svg_write. Every number is measured while the sheet is drawn, with the kernels, and printed as READ next to what a closed
+# form or an exact reference WRITES. A reading counts as written within the tolerance printed with it; the ones that do not
+# are marked with a cross and are shown. tests/plate11_art.py measures them again with numpy and draws plate11.svg with resvg.
+# The kernels are primitives of the Go host; nexvm does not have them, so this sheet is drawn by the host only.
+# Run it from the repository root: nex run art/sketch/plate11.nex
+# Leaves plate11.png, plate11.svg and plate11_numbers.txt in the current directory.
+use "font.nex";
+use "../../lib/vector.nex";
+
+# ---------------------------------------------------------------- text and numbers
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn cat4(a,b,c,d) {return concat(cat3(a,b,c),d);}
+fn cat5(a,b,c,d,e) {return concat(cat4(a,b,c,d),e);}
+fn cat6(a,b,c,d,e,f) {return concat(cat5(a,b,c,d,e),f);}
+fn p11_itoa(n) {
+ if n<0 {return concat("-",p11_itoa(0-n));}
+ if n<10 {return slice("0123456789",n,n+1);}
+ let q=floor(n/10);let r=n-q*10;
+ return concat(p11_itoa(q),slice("0123456789",r,r+1));
+}
+fn p11_pow10(d) {let r=1;let i=0;while i<d {r=r*10;i=i+1;}return r;}
+fn p11_fix(x,d) {
+ let neg=0;let ax=x;if x<0 {neg=1;ax=0-x;}
+ let sc=p11_pow10(d);let v=floor(ax*sc+0.5);let ip=floor(v/sc);let fp=v-ip*sc;
+ let s=p11_itoa(ip);
+ if d>0 {let f=p11_itoa(fp);while len(f)<d {f=concat("0",f);}s=cat3(s,".",f);}
+ if neg==1 && v>0 {s=concat("-",s);}
+ return s;
+}
+fn p11_chr(c) {
+ return slice(" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",c-32,c-31);
+}
+fn p11_ink(s) {
+ let out="";let i=0;
+ while i<len(s) {
+  let c=s[i];
+  if c>=97 && c<=122 {c=c-32;}
+  if c==46 && i>0 && s[i-1]>=48 && s[i-1]<=57 && i+1<len(s) && s[i+1]>=48 && s[i+1]<=57 {out=concat(out," ");}
+  out=concat(out,p11_chr(c));
+  i=i+1;
+ }
+ return out;
+}
+fn p11_tok(s) {let out="";let i=0;while i<len(s) {let c=s[i];if c==32 {c=95;}out=concat(out,p11_chr(c));i=i+1;}return out;}
+fn pi() {return 3.141592653589793;}
+fn p11_join(l) {let s="";let i=0;while i<len(l) {s=concat(concat(s,l[i]),"\n");i=i+1;}return s;}
+fn l2a(l) {let a=array(len(l));let i=0;while i<len(l) {a[i]=l[i];i=i+1;}return a;}
+fn sumv(a,step) {let s=0;let i=0;while i<len(a) {s=s+a[i];i=i+step;}return s;}
+fn maxabs(a,b) {let m=0;let i=0;while i<len(a) {let d=abs(a[i]-b[i]);if d>m {m=d;}i=i+1;}return m;}
+fn rgbn(r,g,b) {return r*65536+g*256+b;}
+
+# ---------------------------------------------------------------- palette (packed colours)
+fn PAPER() {return rgbn(243,238,226);}
+fn INK() {return rgbn(27,34,48);}
+fn GREY() {return rgbn(122,127,140);}
+fn RULE() {return rgbn(207,200,184);}
+fn VERM() {return rgbn(206,64,36);}
+fn TEAL() {return rgbn(24,118,118);}
+fn GOLD() {return rgbn(196,142,30);}
+fn BLUE() {return rgbn(44,76,152);}
+
+# ---------------------------------------------------------------- the scene
+# c = [items, font, tally, numbers]
+fn sc_new() {let c=list();push(c,list());push(c,font_new());let t=array(2);push(c,t);push(c,list());return c;}
+fn sc_shape(c,path,ctm,rule,fill,fop,stroke,sop,width,join,cap,dashes,doff) {
+ let it=list();push(it,2);push(it,path);push(it,ctm);push(it,rule);push(it,fill);push(it,fop);push(it,stroke);push(it,sop);
+ push(it,width);push(it,join);push(it,cap);push(it,4);push(it,dashes);push(it,doff);push(c[0],it);return 0;
+}
+fn sc_group(c,op) {let it=list();push(it,0);push(it,op);push(c[0],it);return 0;}
+fn sc_end(c) {let it=list();push(it,1);push(c[0],it);return 0;}
+fn no() {return array(0);}
+fn fillp(c,path,col,op) {return sc_shape(c,path,vx_identity(),0,vx_hex(col),op,no(),1,0,0,0,no(),0);}
+fn fillx(c,path,m,col,op) {return sc_shape(c,path,m,0,vx_hex(col),op,no(),1,0,0,0,no(),0);}
+fn fillpaint(c,path,paint) {return sc_shape(c,path,vx_identity(),0,paint,1,no(),1,0,0,0,no(),0);}
+fn strokep(c,path,col,w,join,cap) {return sc_shape(c,path,vx_identity(),0,no(),1,vx_hex(col),1,w,join,cap,no(),0);}
+fn strokex(c,path,m,col,op,w,join,cap) {return sc_shape(c,path,m,0,no(),1,vx_hex(col),op,w,join,cap,no(),0);}
+fn line(c,x0,y0,x1,y1,col,w) {return strokep(c,vx_line(x0,y0,x1,y1),col,w,1,1);}
+fn boxp(c,x0,y0,x1,y1,col,w) {return strokep(c,vx_rect(x0,y0,x1-x0,y1-y0),col,w,0,0);}
+
+# text: the monoline font of the plates, as vector strokes with round caps and joins
+fn tw(c,s,cap,track) {
+ let n=len(s);let i=0;let x=0;
+ while i<n {let ch=s[i];if ch==32 {x=x+0.34*cap+track*cap;}else {let g=font_glyph(c[1],ch);x=x+(g[2]-g[1]+track)*cap;}i=i+1;}
+ return x-track*cap;
+}
+fn tpath(c,s,x,y,cap,track) {
+ let pl=list();let n=len(s);let i=0;
+ while i<n {
+  let ch=s[i];
+  if ch==32 {x=x+0.34*cap+track*cap;}
+  else {
+   let g=font_glyph(c[1],ch);let seg=g[0];let m=len(seg);let ox=x-g[1]*cap;let k=0;let lx=0-1000;let ly=0-1000;
+   while k<m {
+    let ax=ox+seg[k]*cap+0.12*(1-seg[k+1])*cap;let ay=y-cap+seg[k+1]*cap;
+    let bx=ox+seg[k+2]*cap+0.12*(1-seg[k+3])*cap;let by=y-cap+seg[k+3]*cap;
+    if abs(ax-lx)>0.0001 || abs(ay-ly)>0.0001 {push(pl,0);push(pl,ax);push(pl,ay);}
+    push(pl,1);push(pl,bx);push(pl,by);lx=bx;ly=by;k=k+4;
+   }
+   x=x+(g[2]-g[1]+track)*cap;
+  }
+  i=i+1;
+ }
+ return l2a(pl);
+}
+fn txt(c,s0,x,y,cap,col) {
+ let s=p11_ink(s0);let wd=max(0.7,cap*0.085);
+ if len(s)==0 {return x;}
+ let p=tpath(c,s,x,y,cap,0.14);
+ if len(p)>0 {strokep(c,p,col,wd,1,1);}
+ return x+tw(c,s,cap,0.14);
+}
+fn txr(c,s0,x,y,cap,col) {let s=p11_ink(s0);return txt(c,s0,x-tw(c,s,cap,0.14),y,cap,col);}
+fn txc(c,s0,x,y,cap,col) {let s=p11_ink(s0);return txt(c,s0,x-tw(c,s,cap,0.14)/2,y,cap,col);}
+fn tick(c,x,y,col) {
+ let p=vx_cat(vx_pm(x-4,y+0),vx_cat(vx_pl(x-1.5,y+3.5),vx_pl(x+4.5,y-5)));
+ return strokep(c,p,col,1.7,1,1);
+}
+fn cross(c,x,y,col) {
+ strokep(c,vx_line(x-3.5,y-3.5,x+3.5,y+3.5),col,1.7,1,1);
+ return strokep(c,vx_line(x-3.5,y+3.5,x+3.5,y-3.5),col,1.7,1,1);
+}
+
+# ---------------------------------------------------------------- readings
+fn catl(l) {let s="";let i=0;while i<len(l) {s=concat(s,l[i]);i=i+1;}return s;}
+fn note(c,s) {push(c[3],s);return 0;}
+# One reading. rel == 1: tol is a fraction of the written value; otherwise an absolute amount. Returns 1 when it counts as written.
+fn rcore(c,fig,name,rd,wr,tol,rel) {
+ let err=abs(rd-wr);let lim=tol;if rel==1 {lim=tol*abs(wr);}
+ let ok=0;if err<=lim {ok=1;}
+ c[2][1]=c[2][1]+1;if ok==1 {c[2][0]=c[2][0]+1;}
+ let l=list();push(l,"reading ");push(l,fig);push(l," ");push(l,p11_tok(name));push(l," read=");push(l,text(rd));
+ push(l," written=");push(l,text(wr));push(l," tol=");push(l,text(tol));push(l," rel=");push(l,p11_itoa(rel));push(l," ok=");push(l,p11_itoa(ok));
+ note(c,catl(l));
+ return ok;
+}
+# label on the left, READ / WRITTEN on the right, a tick or a cross
+fn reading(c,fig,name,x,y,label,rd,wr,dig,tol,rel) {
+ let ok=rcore(c,fig,name,rd,wr,tol,rel);
+ let col=INK();if ok==0 {col=VERM();}
+ txt(c,label,x,y,8,col);
+ txr(c,cat3(p11_fix(rd,dig),"  /  ",p11_fix(wr,dig)),x+300,y,8,col);
+ if ok==1 {tick(c,x+316,y-3,TEAL());}
+ if ok==0 {cross(c,x+316,y-3,VERM());}
+ return ok;
+}
+# narrow: the label above, the two values below
+fn reading_n(c,fig,name,x,y,tx,label,rd,wr,dig,tol,rel) {
+ let ok=rcore(c,fig,name,rd,wr,tol,rel);
+ let col=INK();if ok==0 {col=VERM();}
+ txt(c,label,x,y,6.6,GREY());
+ txt(c,cat3(p11_fix(rd,dig)," / ",p11_fix(wr,dig)),x,y+11,7.4,col);
+ if ok==1 {tick(c,x+tx,y+8,TEAL());}
+ if ok==0 {cross(c,x+tx,y+8,VERM());}
+ return ok;
+}
+
+# ---------------------------------------------------------------- Fig. 1: coverage
+fn fig1(c) {
+ let ox=70;let oy=262;let cell=13;let N=16;
+ txt(c,"FIG. 1",70,236,13,INK());txt(c,"COVERAGE",136,236,13,GREY());
+ txt(c,"EVERY PIXEL IS THE EXACT AREA THE SHAPE LEAVES IN IT: NOT SAMPLED, NOT A GUESS.",70,250,7.4,GREY());
+ # the cells: ink with the coverage the kernel read
+ let cx=8.2;let cy=7.6;let r=5.3;let circ=vx_circle(cx,cy,r);
+ let m=vec_mask(N,N,circ,0);let k=vx_mul(vx_translate(ox,oy),vx_scale(cell,cell));
+ let y=0;let full=0;let touched=0;let sum=0;let gfull=0;let gtouch=0;
+ while y<N {
+  let x=0;
+  while x<N {
+   let cv=m[(y*N+x)*3]/255;sum=sum+cv;
+   if cv>0.000000001 {fillx(c,vx_rect(x,y,1,1),k,INK(),cv);}
+   if cv>0.999999999 {full=full+1;}
+   if cv>0.000000001 && cv<0.999999999 {touched=touched+1;}
+   # the geometry decides what the kernel must find: farthest and nearest corner of the cell from the centre
+   let fx=max(abs(x-cx),abs(x+1-cx));let fy=max(abs(y-cy),abs(y+1-cy));
+   let nx=0;if x+1<cx {nx=cx-x-1;}if x>cx {nx=x-cx;}let ny=0;if y+1<cy {ny=cy-y-1;}if y>cy {ny=y-cy;}
+   if sqrt(fx*fx+fy*fy)<r {gfull=gfull+1;}
+   if sqrt(nx*nx+ny*ny)<r && sqrt(fx*fx+fy*fy)>r {gtouch=gtouch+1;}
+   x=x+1;
+  }
+  y=y+1;
+ }
+ # the grid
+ let gp=list();let i=0;
+ while i<=N {push(gp,0);push(gp,i);push(gp,0);push(gp,1);push(gp,i);push(gp,N);push(gp,0);push(gp,0);push(gp,i);push(gp,1);push(gp,N);push(gp,i);i=i+1;}
+ strokex(c,l2a(gp),k,RULE(),1,0.04,0,0);
+ strokex(c,circ,k,VERM(),1,0.07,1,1);
+ boxp(c,ox,oy,ox+N*cell,oy+N*cell,INK(),1.1);
+ # readings
+ let rx=300;
+ reading(c,"fig1","sum of coverage / pi r squared",rx,278,"SUM OF THE COVERAGE",sum,pi()*r*r,4,0.0012*2*pi()*r,0);
+ reading(c,"fig1","pixels fully covered",rx,291,"PIXELS FULLY COVERED",full,gfull,0,0,0);
+ reading(c,"fig1","pixels touched by the edge",rx,304,"PIXELS THE EDGE CROSSES",touched,gtouch,0,0,0);
+ txt(c,"CIRCLE R = 5.3 AT (8.2, 7.6). THE SUM IS A LITTLE UNDER",rx,319,6.6,GREY());
+ txt(c,"PI R SQUARED: IT IS THE AREA OF THE POLYGON THE CIRCLE",rx,329,6.6,GREY());
+ txt(c,"IS CUT INTO, WITHIN 0.0002 PIXEL OF IT.",rx,339,6.6,GREY());
+ # the pentagram under both rules
+ let R=11;let r2=R*0.3819660112501051;
+ let pts=array(10);let q=0;
+ while q<5 {let a=(0-90+144*q)*pi()/180;pts[2*q]=12+R*cos(a);pts[2*q+1]=12.6+R*sin(a);q=q+1;}
+ let star=vx_poly(pts,1);
+ let nz=sumv(vec_mask(24,24,star,0),3)/255;let eo=sumv(vec_mask(24,24,star,1),3)/255;
+ let outline=5*R*r2*sin(36*pi()/180);let centre=2.5*r2*r2*sin(72*pi()/180);
+ let ks=vx_mul(vx_translate(300,350),vx_scale(4,4));let ke=vx_mul(vx_translate(404,350),vx_scale(4,4));
+ sc_shape(c,star,ks,0,vx_hex(BLUE()),1,vx_hex(INK()),1,0.12,1,1,no(),0);
+ sc_shape(c,star,ke,1,vx_hex(BLUE()),1,vx_hex(INK()),1,0.12,1,1,no(),0);
+ txc(c,"NON-ZERO",300+48,350+100,8,INK());txc(c,"EVEN-ODD",404+48,350+100,8,INK());
+ reading(c,"fig1","pentagram non-zero",rx,464,"PENTAGRAM, NON-ZERO",nz,outline,4,0.000000001,0);
+ reading(c,"fig1","pentagram even-odd",rx,477,"PENTAGRAM, EVEN-ODD",eo,outline-centre,4,0.000000001,0);
+ let nl=list();push(nl,"fig1 full=");push(nl,p11_itoa(full));push(nl," touched=");push(nl,p11_itoa(touched));push(nl," gfull=");push(nl,p11_itoa(gfull));push(nl," gtouch=");push(nl,p11_itoa(gtouch));note(c,catl(nl));
+ return 0;
+}
+
+fn winding(p,x,y) {
+ let n=len(p)/2;let w=0;let i=0;
+ while i<n {
+  let j=(i+1)%n;let ax=p[2*i];let ay=p[2*i+1];let bx=p[2*j];let by=p[2*j+1];
+  if ay<=y {if by>y {let t=(y-ay)/(by-ay);if ax+t*(bx-ax)<x {w=w+1;}}}
+  if ay>y {if by<=y {let t=(y-ay)/(by-ay);if ax+t*(bx-ax)<x {w=w-1;}}}
+  i=i+1;
+ }
+ return w;
+}
+fn tri_area(ax,ay,bx,by,cx,cy) {return abs((bx-ax)*(cy-ay)-(cx-ax)*(by-ay))/2;}
+fn fig1b(c) {
+ let ox=70;let oy=540;let cell=12;let N=8;let K=32;
+ txt(c,"EDGES THAT CROSS INSIDE ONE PIXEL: A BOW TIE.",ox,524,8,INK());
+ let p=array(8);p[0]=0.7;p[1]=1.3;p[2]=7.2;p[3]=6.6;p[4]=7.4;p[5]=1.1;p[6]=0.9;p[7]=7.2;
+ let path=vx_poly(p,1);let m=vec_mask(N,N,path,0);let k=vx_mul(vx_translate(ox,oy),vx_scale(cell,cell));
+ let ref=array(N*N);let y=0;let worst=0;let sum=0;
+ while y<N {
+  let x=0;
+  while x<N {
+   let cnt=0;let j=0;
+   while j<K {let i=0;while i<K {if winding(p,x+(i+0.5)/K,y+(j+0.5)/K)!=0 {cnt=cnt+1;}i=i+1;}j=j+1;}
+   let rv=cnt/(K*K);let cv=m[(y*N+x)*3]/255;sum=sum+cv;
+   if abs(cv-rv)>worst {worst=abs(cv-rv);}
+   if cv>0.000000001 {fillx(c,vx_rect(x,y,1,1),k,BLUE(),cv);}
+   x=x+1;
+  }
+  y=y+1;
+ }
+ let gp=list();let i=0;
+ while i<=N {push(gp,0);push(gp,i);push(gp,0);push(gp,1);push(gp,i);push(gp,N);push(gp,0);push(gp,0);push(gp,i);push(gp,1);push(gp,N);push(gp,i);i=i+1;}
+ strokex(c,l2a(gp),k,RULE(),1,0.05,0,0);
+ strokex(c,path,k,VERM(),1,0.08,1,1);
+ boxp(c,ox,oy,ox+N*cell,oy+N*cell,INK(),1);
+ # the crossing of edges P0P1 and P2P3 and the two triangles it makes
+ let d1x=p[2]-p[0];let d1y=p[3]-p[1];let d2x=p[6]-p[4];let d2y=p[7]-p[5];
+ let t=((p[4]-p[0])*d2y-(p[5]-p[1])*d2x)/(d1x*d2y-d1y*d2x);let xx=p[0]+t*d1x;let xy=p[1]+t*d1y;
+ let wr=tri_area(xx,xy,p[2],p[3],p[4],p[5])+tri_area(xx,xy,p[6],p[7],p[0],p[1]);
+ reading(c,"fig1","bow tie area",ox+130,560,"AREA, NON-ZERO",sum,wr,4,0.000000001,0);
+ reading(c,"fig1","bow tie even-odd area",ox+130,573,"AREA, EVEN-ODD",sumv(vec_mask(N,N,path,1),3)/255,wr,4,0.000000001,0);
+ reading(c,"fig1","bow tie against the 32 x 32 winding grid",ox+130,586,"WORST PIXEL AGAINST THE 32 X 32 GRID",worst,0,4,0.045,0);
+ txt(c,"THE GRID IS SAMPLED, SO IT IS ONLY GOOD TO 1/32; THE AREA IS THE TWO TRIANGLES.",ox+130,599,6.6,GREY());
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 2: flattening
+fn seg_dist(px,py,ax,ay,bx,by) {
+ let dx=bx-ax;let dy=by-ay;let l2=dx*dx+dy*dy;let t=0;
+ if l2>0 {t=((px-ax)*dx+(py-ay)*dy)/l2;}
+ if t<0 {t=0;}if t>1 {t=1;}
+ let ex=px-(ax+t*dx);let ey=py-(ay+t*dy);return sqrt(ex*ex+ey*ey);
+}
+fn cub_pt(p,t) {
+ let u=1-t;let o=array(2);
+ o[0]=u*u*u*p[0]+3*u*u*t*p[2]+3*u*t*t*p[4]+t*t*t*p[6];o[1]=u*u*u*p[1]+3*u*u*t*p[3]+3*u*t*t*p[5]+t*t*t*p[7];return o;
+}
+fn cubp(a,b,cc,d,e,f,g,h) {let p=array(8);p[0]=a;p[1]=b;p[2]=cc;p[3]=d;p[4]=e;p[5]=f;p[6]=g;p[7]=h;return p;}
+fn worst_dev(cp,poly) {
+ let w=0;let i=0;let n=poly[0];
+ while i<=900 {
+  let q=cub_pt(cp,i/900);let best=1000000;let j=0;
+  while j+1<n {let d=seg_dist(q[0],q[1],poly[2+2*j],poly[3+2*j],poly[4+2*j],poly[5+2*j]);if d<best {best=d;}j=j+1;}
+  if best>w {w=best;}i=i+1;
+ }
+ return w;
+}
+fn fig2(c) {
+ let ox=560;
+ txt(c,"FIG. 2",ox,236,13,INK());txt(c,"FLATTENING",ox+66,236,13,GREY());
+ txt(c,"A CURVE IS CUT INTO SEGMENTS THAT STAY WITHIN THE TOLERANCE OF IT: A GUARANTEE, MEASURED.",ox,250,7.4,GREY());
+ let curves=list();
+ push(curves,cubp(ox+10,380,ox+120,200,ox+260,500,ox+470,330));
+ push(curves,cubp(ox+210,440,ox+470,250,ox+20,250,ox+300,470));
+ let tols=array(3);tols[0]=14;tols[1]=3.5;tols[2]=0.5;
+ let cols=array(3);cols[0]=GOLD();cols[1]=TEAL();cols[2]=VERM();
+ let ci=0;let id=vx_identity();let row=0;
+ while ci<2 {
+  let cp=curves[ci];let path=vx_cat(vx_pm(cp[0],cp[1]),vx_pc(cp[2],cp[3],cp[4],cp[5],cp[6],cp[7]));
+  let ti=0;
+  while ti<3 {
+   let poly=vec_flatten(path,id,tols[ti]);let n=poly[0];
+   if ti==0 {let nl=list();push(nl,"flat_cp curve=");push(nl,p11_itoa(ci+1));let nj=0;while nj<8 {push(nl," ");push(nl,text(cp[nj]));nj=nj+1;}note(c,catl(nl));}
+   let vl=list();let vj=0;while vj<2*n {push(vl," ");push(vl,text(poly[2+vj]));vj=vj+1;}
+   let nl2=list();push(nl2,"flat_pts curve=");push(nl2,p11_itoa(ci+1));push(nl2," tol=");push(nl2,text(tols[ti]));push(nl2," n=");push(nl2,p11_itoa(n));push(nl2," :");push(nl2,catl(vl));note(c,catl(nl2));
+   if ci==0 {
+    let pl=list();let j=0;
+    while j<n {if j>0 {push(pl,1);}else {push(pl,0);}push(pl,poly[2+2*j]);push(pl,poly[3+2*j]);j=j+1;}
+    strokep(c,l2a(pl),cols[ti],1.1,1,1);
+    if ti<2 {j=0;while j<n {fillp(c,vx_circle(poly[2+2*j],poly[3+2*j],2.2),cols[ti],1);j=j+1;}}
+   }
+   let dev=worst_dev(cp,poly);
+   let ok=0;if dev<=tols[ti]*1.0000001 {ok=1;}
+   c[2][1]=c[2][1]+1;if ok==1 {c[2][0]=c[2][0]+1;}
+   let ry=526+row*13.5;let col=INK();if ok==0 {col=VERM();}
+   txt(c,cat3("CURVE ",p11_itoa(ci+1),cat3("  TOL ",p11_fix(tols[ti],2),"")),ox,ry,8,col);
+   txt(c,concat(p11_itoa(n)," POINTS"),ox+130,ry,8,col);
+   txr(c,cat3("WORST ",p11_fix(dev,4),cat3("  =  ",p11_fix(dev/tols[ti],3)," TOL")),ox+410,ry,8,col);
+   if ok==1 {tick(c,ox+430,ry-3,TEAL());}else {cross(c,ox+430,ry-3,VERM());}
+   let nl3=list();push(nl3,"flatten curve=");push(nl3,p11_itoa(ci+1));push(nl3," tol=");push(nl3,text(tols[ti]));push(nl3," points=");push(nl3,p11_itoa(n));push(nl3," dev=");push(nl3,text(dev));note(c,catl(nl3));
+   ti=ti+1;row=row+1;
+  }
+  strokep(c,path,INK(),2.2,1,1);
+  ci=ci+1;
+ }
+ txt(c,"THE POLYLINE IS DRAWN FOR CURVE 1 ONLY. DEVIATION: 900 POINTS OF THE CURVE TO THE NEAREST SEGMENT.",ox,610,7,GREY());
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 3: strokes
+fn corner_path() {return vx_cat(vx_pm(14,70),vx_cat(vx_pl(58,70),vx_pl(58,26)));}
+fn stroke_area(width,join,cap,miter) {
+ let o=vec_stroke(corner_path(),vx_identity(),width,join,cap,miter,no(),0,vx_tol());
+ return sumv(vec_mask(96,96,o,0),3)/255;
+}
+fn fig3(c) {
+ let ox=1060;let w=14;let L=44;
+ txt(c,"FIG. 3",ox,236,13,INK());txt(c,"STROKES",ox+66,236,13,GREY());
+ txt(c,"A STROKE IS THE UNION OF A RECTANGLE PER SEGMENT, A WEDGE PER JOIN AND A CAP PER END.",ox,250,7.4,GREY());
+ let names_j=list();push(names_j,"MITER");push(names_j,"ROUND");push(names_j,"BEVEL");
+ let names_c=list();push(names_c,"BUTT");push(names_c,"ROUND");push(names_c,"SQUARE");
+ let join_adj=array(3);join_adj[0]=0;join_adj[1]=0-w*w/4+pi()*w*w/16;join_adj[2]=0-w*w/8;
+ let cap_adj=array(3);cap_adj[0]=0;cap_adj[1]=pi()*w*w/4;cap_adj[2]=w*w;
+ let j=0;
+ while j<3 {
+  let cp=0;
+  while cp<3 {
+   let cx=ox+4+cp*160;let cy=262+j*62;
+   let m=vx_translate(cx-6,cy-20);
+   let joinc=j;  # 0 miter, 1 round, 2 bevel as vec_stroke takes them
+   sc_shape(c,corner_path(),m,0,no(),1,vx_hex(BLUE()),0.55,w,joinc,cp,no(),0);
+   strokex(c,corner_path(),m,INK(),1,0.8,0,0);
+   let read=stroke_area(w,joinc,cp,4);
+   let wr=w*(2*L)+join_adj[j]+cap_adj[cp];
+   let ok=0;if abs(read-wr)<=0.0002*wr {ok=1;}
+   c[2][1]=c[2][1]+1;if ok==1 {c[2][0]=c[2][0]+1;}
+   let col=INK();if ok==0 {col=VERM();}
+   txt(c,cat3(names_j[j]," + ",names_c[cp]),cx+68,cy+2,6.6,GREY());
+   txt(c,cat3(p11_fix(read,2)," / ",p11_fix(wr,2)),cx+68,cy+15,6.4,col);
+   if ok==1 {tick(c,cx+148,cy+0,TEAL());}else {cross(c,cx+148,cy+0,VERM());}
+   let l=list();push(l,"reading fig3 stroke_");push(l,p11_itoa(j));push(l,"_");push(l,p11_itoa(cp));push(l," read=");push(l,text(read));push(l," written=");push(l,text(wr));
+   push(l," tol=0.0002 rel=1 ok=");push(l,p11_itoa(ok));note(c,catl(l));
+   cp=cp+1;
+  }
+  j=j+1;
+ }
+ # the miter limit: the tip appears exactly when the limit reaches 1 / sin(theta / 2)
+ txt(c,"MITER LIMIT: THE TIP APPEARS AT 1 / SIN(THETA / 2). AREA ABOVE THE LIMIT MINUS BELOW IT:",ox,462,7.4,GREY());
+ let angs=array(3);angs[0]=25;angs[1]=50;angs[2]=100;let q=0;
+ while q<3 {
+  let th=angs[q]*pi()/180;let lim=1/sin(th/2);
+  let pth=vx_cat(vx_pm(8,30),vx_cat(vx_pl(50,30),vx_pl(50-40*cos(th),30+40*sin(th))));
+  let hi=sumv(vec_mask(260,110,vec_stroke(pth,vx_identity(),3,0,0,lim+0.001,no(),0,0.001),0),3)/255;
+  let lo=sumv(vec_mask(260,110,vec_stroke(pth,vx_identity(),3,0,0,lim-0.001,no(),0,0.001),0),3)/255;
+  let hh=1.5;let tip=hh*hh*(cos(th/2)/sin(th/2)-sin(th)/2);
+  let x0=ox+q*156;
+  sc_shape(c,pth,vx_translate(x0,466),0,no(),1,vx_hex(BLUE()),0.6,3,0,0,no(),0);
+  reading_n(c,"fig3","miter tip at limit angle",x0,552,136,concat(p11_itoa(angs[q])," DEG, TIP AREA"),hi-lo,tip,3,0.000001,0);
+  q=q+1;
+ }
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 4: dashes
+# On-length of a dash pattern over a length L: written from the pattern, with its own walker (a prefix integral of the on/off wave).
+fn pat_on(pp,x) {   # integral of the wave over [0, x]; pp is the pattern (even length)
+ let per=0;let i=0;while i<len(pp) {per=per+pp[i];i=i+1;}
+ let k=floor(x/per);let on=0;i=0;while i<len(pp) {if i%2==0 {on=on+pp[i];}i=i+1;}
+ let tot=k*on;let r=x-k*per;i=0;
+ while i<len(pp) {let seg=min(pp[i],r);if i%2==0 {tot=tot+seg;}r=r-seg;i=i+1;}
+ return tot;
+}
+fn pat_double(p) {if len(p)%2==0 {return p;}let o=array(2*len(p));let i=0;while i<len(p) {o[i]=p[i];o[i+len(p)]=p[i];i=i+1;}return o;}
+fn pat_wr(L,p,off) {   # off in [0, period)
+ let pp=pat_double(p);let per=0;let i=0;while i<len(pp) {per=per+pp[i];i=i+1;}
+ let o=off-per*floor(off/per);
+ return pat_on(pp,L+o)-pat_on(pp,o);
+}
+fn pat3(a,b,cc) {let p=array(3);p[0]=a;p[1]=b;p[2]=cc;return p;}
+fn pat2(a,b) {let p=array(2);p[0]=a;p[1]=b;return p;}
+fn pat4(a,b,cc,d) {let p=array(4);p[0]=a;p[1]=b;p[2]=cc;p[3]=d;return p;}
+fn fig4(c) {
+ let ox=70;let L=400;let w=10;
+ txt(c,"FIG. 4",ox,676,13,INK());txt(c,"DASHES",ox+66,676,13,GREY());
+ txt(c,"BUTT CAPS COVER ON-LENGTH TIMES WIDTH; A RING JOINS ITS LAST DASH TO ITS FIRST.",ox,690,7,GREY());
+ let pats=list();push(pats,pat2(24,12));push(pats,pat4(40,8,4,8));push(pats,pat3(30,10,5));push(pats,pat2(6,6));
+ let offs=array(4);offs[0]=0;offs[1]=13;offs[2]=0-7;offs[3]=3;
+ let names=list();push(names,"24 ON 12 OFF");push(names,"40 8 4 8, OFFSET 13");push(names,"30 10 5 (ODD), OFFSET -7");push(names,"6 ON 6 OFF, OFFSET 3");
+ let i=0;
+ while i<4 {
+  let y=712+i*38;let p=pats[i];
+  let line_p=vx_line(10,10,10+L,10);
+  let o=vec_stroke(line_p,vx_identity(),w,0,0,4,p,offs[i],vx_tol());
+  let read=sumv(vec_mask(420,20,o,0),3)/255/w;
+  let wr=pat_wr(L,p,offs[i]);
+  sc_shape(c,line_p,vx_translate(ox,y),0,no(),1,vx_hex(INK()),1,w,0,0,p,offs[i]);
+  let ok=rcore(c,"fig4","dash on-length pattern",read,wr,0.000000001,0);
+  let col=INK();if ok==0 {col=VERM();}
+  txt(c,names[i],ox,y+22,6.8,GREY());
+  txr(c,cat3("ON-LENGTH ",p11_fix(read,3),cat3(" / ",p11_fix(wr,3),"")),ox+L,y+22,7.4,col);
+  if ok==1 {tick(c,ox+L+12,y+19,TEAL());}else {cross(c,ox+L+12,y+19,VERM());}
+  i=i+1;
+ }
+ # dots: pattern 0 16 with round caps; the count is read as total coverage over the area of one dot
+ let d1=vec_stroke(vx_line(10,10,10,10),vx_identity(),w,1,1,4,no(),0,vx_tol());
+ let one=sumv(vec_mask(20,20,d1,0),3)/255;
+ let dots=vec_stroke(vx_line(10,10,10+L,10),vx_identity(),w,1,1,4,pat2(0,16),0,vx_tol());
+ let cnt=sumv(vec_mask(420,20,dots,0),3)/255/one;
+ sc_shape(c,vx_line(10,10,10+L,10),vx_translate(ox,874),0,no(),1,vx_hex(VERM()),1,w,1,1,pat2(0,16),0);
+ let ok2=rcore(c,"fig4","dots counted",cnt,25,0.000001,0);
+ let col2=INK();if ok2==0 {col2=VERM();}
+ txt(c,"0 ON 16 OFF, ROUND CAPS: ZERO-LENGTH DASHES ARE DOTS",ox,896,6.8,GREY());
+ txr(c,cat3("COUNT ",p11_fix(cnt,3)," / 25"),ox+L,896,7.4,col2);
+ if ok2==1 {tick(c,ox+L+12,893,TEAL());}else {cross(c,ox+L+12,893,VERM());}
+ # a closed ring, dashed: the first and last dash meet at the start and are joined
+ sc_shape(c,vx_rect(0,0,40,30),vx_translate(ox+436,744),0,no(),1,vx_hex(TEAL()),1,6,0,0,pat2(30,10),0);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 5: paint
+fn sp_t(t,sp) {
+ if sp==0 {return min(1,max(0,t));}
+ if sp==1 {let u=t-2*floor(t/2);if u>1 {u=2-u;}return u;}
+ return t-floor(t);
+}
+fn st_col(gs,t,ch) {
+ let n=len(gs)/5;
+ if t<=gs[0] {return gs[ch];}
+ if t>=gs[(n-1)*5] {return gs[(n-1)*5+ch];}
+ let i=0;while gs[(i+1)*5]<=t {i=i+1;}
+ let u=(t-gs[i*5])/(gs[(i+1)*5]-gs[i*5]);
+ return gs[i*5+ch]+(gs[(i+1)*5+ch]-gs[i*5+ch])*u;
+}
+fn ref_lin(w,h,x1,y1,x2,y2,sp,gs,ox,oy) {
+ let o=array(w*h*3);let y=0;let dx=x2-x1;let dy=y2-y1;
+ while y<h {let x=0;while x<w {
+  let t=sp_t(((x+0.5+ox-x1)*dx+(y+0.5+oy-y1)*dy)/(dx*dx+dy*dy),sp);let k=1;
+  while k<4 {o[(y*w+x)*3+k-1]=st_col(gs,t,k);k=k+1;}
+  x=x+1;}y=y+1;}
+ return o;
+}
+fn ref_rad(w,h,cx,cy,r,fx,fy,sp,gs,ox,oy) {
+ let o=array(w*h*3);let y=0;let ex=cx-fx;let ey=cy-fy;let a=ex*ex+ey*ey-r*r;
+ while y<h {let x=0;while x<w {
+  let dx=x+0.5+ox-fx;let dy=y+0.5+oy-fy;let b=dx*ex+dy*ey;let cc=dx*dx+dy*dy;
+  let t=sp_t((b-sqrt(max(0,b*b-a*cc)))/a,sp);let k=1;
+  while k<4 {o[(y*w+x)*3+k-1]=st_col(gs,t,k);k=k+1;}
+  x=x+1;}y=y+1;}
+ return o;
+}
+fn fig5(c) {
+ let ox=560;let sw=224;let sh=58;
+ txt(c,"FIG. 5",ox,676,13,INK());txt(c,"PAINT",ox+66,676,13,GREY());
+ txt(c,"EACH PIXEL IS READ AGAINST THE GRADIENT FORMULA, WRITTEN AGAIN AS A SEPARATE PROGRAM.",ox,690,7.4,GREY());
+ let gs=vx_stop_list(3);vx_stop_put(gs,0,0,INK(),1);vx_stop_put(gs,1,0.5,GOLD(),1);vx_stop_put(gs,2,1,PAPER(),1);
+ let bg=vx_canvas(sw,sh,0);let k=0;let names=list();push(names,"LINEAR, PAD");push(names,"LINEAR, REFLECT");push(names,"LINEAR, REPEAT");push(names,"RADIAL, FOCUS, REFLECT");
+ while k<4 {
+  let col=k%2;let row=floor(k/2);
+  let x0=ox+col*(sw+16);let y0=706+row*(sh+62);
+  let paint=0;let ref=0;
+  if k<3 {
+   paint=vx_linear(24,0,120,0,gs,k);
+   ref=ref_lin(sw,sh,24,0,120,0,k,gs,0,0);
+  }
+  if k==3 {
+   paint=vx_radial(112,29,54,86,22,gs,1);
+   ref=ref_rad(sw,sh,112,29,54,86,22,1,gs,0,0);
+  }
+  let got=vx_fill_ex(bg,sw,sh,vx_rect(0,0,sw,sh),vx_identity(),0,paint,1,0);
+  let dif=maxabs(got,ref);
+  # the swatch as drawn: the same gradient moved into place
+  sc_shape(c,vx_rect(0,0,sw,sh),vx_translate(x0,y0),0,paint,1,no(),1,0,0,0,no(),0);
+  boxp(c,x0,y0,x0+sw,y0+sh,INK(),0.9);
+  txt(c,names[k],x0,y0+sh+12,7.4,GREY());
+  let ok=rcore(c,"fig5","gradient worst difference",dif,0,0.000000001,0);
+  let cc=INK();if ok==0 {cc=VERM();}
+  txt(c,cat3("WORST ",p11_fix(dif,10)," LEVELS"),x0,y0+sh+24,7.4,cc);
+  if ok==1 {tick(c,x0+sw-8,y0+sh+21,TEAL());}else {cross(c,x0+sw-8,y0+sh+21,VERM());}
+  k=k+1;
+ }
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 6: boolean operations
+fn acos(x) {let lo=0;let hi=pi();let i=0;while i<80 {let m=(lo+hi)/2;if cos(m)>x {lo=m;}else {hi=m;}i=i+1;}return (lo+hi)/2;}
+fn lens(r,d) {return 2*r*r*acos(d/(2*r))-d/2*sqrt(4*r*r-d*d);}
+fn poly_area(p) {let n=len(p)/2;let s=0;let i=0;while i<n {let j=(i+1)%n;s=s+p[2*i]*p[2*j+1]-p[2*j]*p[2*i+1];i=i+1;}return abs(s)/2;}
+fn clip_half(p,ax,ay,bx,by) {
+ let n=len(p)/2;let o=list();let i=0;
+ while i<n {
+  let j=(i+1)%n;let px=p[2*i];let py=p[2*i+1];let qx=p[2*j];let qy=p[2*j+1];
+  let da=(bx-ax)*(py-ay)-(by-ay)*(px-ax);let db=(bx-ax)*(qy-ay)-(by-ay)*(qx-ax);
+  if da>=0 {
+   if db>=0 {push(o,qx);push(o,qy);}
+   if db<0 {let t=da/(da-db);push(o,px+t*(qx-px));push(o,py+t*(qy-py));}
+  }
+  if da<0 {if db>=0 {let t=da/(da-db);push(o,px+t*(qx-px));push(o,py+t*(qy-py));push(o,qx);push(o,qy);}}
+  i=i+1;
+ }
+ return o;
+}
+fn conv_inter(a,b) {
+ let cur=a;let n=len(b)/2;let i=0;
+ while i<n {let j=(i+1)%n;cur=clip_half(cur,b[2*i],b[2*i+1],b[2*j],b[2*j+1]);if len(cur)==0 {return 0;}i=i+1;}
+ return poly_area(cur);
+}
+fn ngon_pts(cx,cy,r,n,rot) {let p=array(2*n);let i=0;while i<n {let a=(rot+360*i/n)*pi()/180;p[2*i]=cx+r*cos(a);p[2*i+1]=cy+r*sin(a);i=i+1;}return p;}
+fn fig6(c) {
+ let ox=1060;let r=34;let d=42;
+ txt(c,"FIG. 6",ox,676,13,INK());txt(c,"BOOLEAN OPERATIONS",ox+66,676,13,GREY());
+ txt(c,"EDGES ARE CUT AT EVERY CROSSING ON AN INTEGER GRID, THEN WALKED BY SLABS.",ox,690,7.4,GREY());
+ let A=vx_circle(36,48,r);let B=vx_circle(36+d,48,r);let ln=lens(r,d);
+ let names=list();push(names,"UNION");push(names,"INTERSECTION");push(names,"A MINUS B");push(names,"EXCLUSIVE OR");
+ let cols=array(4);cols[0]=BLUE();cols[1]=TEAL();cols[2]=GOLD();cols[3]=VERM();
+ let wr=array(4);wr[0]=2*pi()*r*r-ln;wr[1]=ln;wr[2]=pi()*r*r-ln;wr[3]=2*pi()*r*r-2*ln;
+ let k=0;let id=vx_identity();
+ while k<4 {
+  let res=vec_bool(A,0,B,0,k,vx_tol());let area=abs(vec_area(res,id));
+  let x0=ox+k*112;let m=vx_translate(x0,704);
+  sc_shape(c,res,m,0,vx_hex(cols[k]),0.78,vx_hex(INK()),1,1,1,1,no(),0);
+  strokex(c,A,m,GREY(),0.8,0.5,1,1);strokex(c,B,m,GREY(),0.8,0.5,1,1);
+  reading_n(c,"fig6",cat3("circles ",p11_tok(names[k]),""),x0,812,100,names[k],area,wr[k],2,0.0001,1);
+  k=k+1;
+ }
+ # two convex polygons: exact clipping is the reference
+ let hx=ngon_pts(0,0,34,6,10);let tr=ngon_pts(18,8,30,3,-30);
+ let pa=vx_poly(hx,1);let pb=vx_poly(tr,1);
+ let inter=conv_inter(hx,tr);let ah=poly_area(hx);let at=poly_area(tr);
+ let ui=abs(vec_area(vx_union(pa,pb),id));let ii=abs(vec_area(vx_intersect(pa,pb),id));
+ let mm=vx_translate(ox+56,874);
+ sc_shape(c,vx_union(pa,pb),mm,0,vx_hex(BLUE()),0.3,vx_hex(INK()),1,1,1,1,no(),0);
+ sc_shape(c,vx_intersect(pa,pb),mm,0,vx_hex(TEAL()),0.8,vx_hex(INK()),1,1,1,1,no(),0);
+ reading_n(c,"fig6","polygons intersection",ox+120,852,132,"HEXAGON AND TRIANGLE, A AND B",ii,inter,3,0.000001,1);
+ reading_n(c,"fig6","polygons union",ox+120,884,132,"A OR B",ui,ah+at-inter,3,0.000001,1);
+ # an offset: grow a hexagon by 6; Steiner's formula is the reference (area + perimeter * d + pi d^2)
+ let hp=vx_poly(ngon_pts(0,0,18,6,0),1);let g=vx_offset(hp,5);
+ let per=6*18;let ar=poly_area(ngon_pts(0,0,18,6,0));
+ reading_n(c,"fig6","offset grown by 5",ox+300,852,132,"HEXAGON GROWN BY 5",abs(vec_area(g,id)),ar+per*5+pi()*25,2,0.0002,1);
+ sc_shape(c,g,vx_translate(ox+370,905),0,vx_hex(GOLD()),0.5,vx_hex(INK()),1,1,1,1,no(),0);
+ sc_shape(c,hp,vx_translate(ox+370,905),0,no(),1,vx_hex(INK()),1,0.8,0,0,no(),0);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 7: SVG
+fn mini_svg() {
+ return "<svg xmlns='http://www.w3.org/2000/svg' width='160' height='100' viewBox='0 0 80 50'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#cc6644'/><stop offset='1' stop-color='#224466' stop-opacity='0.8'/></linearGradient></defs><g opacity='0.85' transform='rotate(8 40 25)'><rect x='6' y='6' width='40' height='26' rx='5' fill='url(#g)' stroke='#111111' stroke-width='1.5' stroke-dasharray='4 2'/><circle cx='52' cy='30' r='12' fill='#22aa88' fill-rule='evenodd'/></g><path d='M5 44 Q 20 30 40 44 T 75 40' fill='none' stroke='#555555' stroke-linecap='round'/></svg>";
+}
+fn fig7(c) {
+ let ox=1060;
+ txt(c,"FIG. 7",ox,596,13,INK());txt(c,"SVG",ox+66,596,13,GREY());
+ txt(c,"A SCENE WRITTEN AS SVG, READ BACK AND DRAWN AGAIN. WHAT IT DOES NOT KNOW IT REFUSES.",ox,608,7,GREY());
+ let s1=vec_svg_read(mini_svg());let out=vec_svg_write(s1);let s2=vec_svg_read(out);
+ let a=vx_scene_render(s1,160,100,16777215);let b=vx_scene_render(s2,160,100,16777215);
+ reading_n(c,"fig7","round trip items",ox,622,150,"ITEMS WRITTEN AND READ BACK",len(s2[2]),len(s1[2]),0,0,0);
+ reading_n(c,"fig7","round trip drawing",ox+180,622,150,"DRAWINGS, WORST DIFFERENCE IN LEVELS",maxabs(a,b),0,4,0.05,0);
+ txt(c,cat3("THE SVG OF THAT SCENE IS ",p11_itoa(len(out))," BYTES.  THIS SHEET IS ITS OWN SVG TOO: PLATE11.SVG."),ox,654,6.8,GREY());
+ write_text("plate11_mini.svg",out);
+ return 0;
+}
+
+# ---------------------------------------------------------------- the sheet
+fn rosette(c,cx,cy) {
+ let k=0;
+ while k<12 {
+  let m=vx_rotate_about(k*15,cx,cy);
+  sc_shape(c,vx_ellipse(cx,cy,54,17),m,0,vx_hexa(GOLD(),0.13),1,vx_hex(INK()),0.9,0.7,1,1,no(),0);
+  k=k+1;
+ }
+ let gs=vx_stop_list(3);vx_stop_put(gs,0,0,PAPER(),1);vx_stop_put(gs,1,0.55,TEAL(),1);vx_stop_put(gs,2,1,BLUE(),1);
+ fillpaint(c,vx_circle(cx,cy,21),vx_radial(cx,cy,21,cx-6,cy-7,gs,0));
+ strokep(c,vx_star(cx,cy,31,15,12,0),INK(),0.9,0,0);
+ strokep(c,vx_circle(cx,cy,60),INK(),0.6,1,1);
+ return 0;
+}
+fn region(c,name,x0,y0,x1,y1) {let nl=list();push(nl,"region ");push(nl,name);push(nl," ");push(nl,p11_itoa(x0));push(nl," ");push(nl,p11_itoa(y0));push(nl," ");push(nl,p11_itoa(x1));push(nl," ");push(nl,p11_itoa(y1));note(c,catl(nl));return 0;}
+fn main() {
+ let w=1600;let h=1000;let c=sc_new();
+ note(c,"sheet 1600 1000");
+ region(c,"fig1",60,222,545,500);region(c,"fig1b",60,515,545,610);region(c,"fig2",555,222,1045,625);region(c,"fig3",1055,222,1545,580);
+ region(c,"fig4",60,662,545,880);region(c,"fig5",555,662,1045,880);region(c,"fig6",1055,662,1545,935);region(c,"fig7",1055,582,1545,665);
+ # paper with a vignette, and a double frame
+ let bs=vx_stop_list(3);vx_stop_put(bs,0,0,rgbn(251,248,240),1);vx_stop_put(bs,1,0.62,PAPER(),1);vx_stop_put(bs,2,1,rgbn(224,214,192),1);
+ fillpaint(c,vx_rect(0,0,w,h),vx_radial(800,470,980,800,470,bs,0));
+ boxp(c,30,18,1570,984,INK(),2);boxp(c,38,26,1562,976,INK(),0.8);
+ fig1(c);fig1b(c);fig2(c);fig3(c);fig4(c);fig5(c);fig6(c);fig7(c);
+ let good=c[2][0];let all=c[2][1];
+ # header, drawn last because it reports the tally
+ txt(c,"A DRAWING THAT",70,110,40,INK());txt(c,"CAN BE MEASURED.",70,160,40,INK());
+ rosette(c,1060,112);
+ strokep(c,vx_rect(1190,52,350,128),INK(),1.1,0,0);
+ txt(c,"PLATE 011",1204,86,19,INK());txt(c,"VECTOR",1204,110,15,VERM());
+ txt(c,cat4(p11_itoa(good)," OF ",p11_itoa(all)," READINGS AS WRITTEN"),1204,132,8,INK());
+ txt(c,cat3("THE ",p11_itoa(all-good)," CROSSES ARE SHOWN, NOT HIDDEN"),1204,145,8,INK());
+ txt(c,"PATHS, COVERAGE, STROKES, DASHES, PAINT, BOOLEANS, SVG",1204,162,6.6,GREY());
+ txt(c,"EVERYTHING ON THIS SHEET IS A PATH DRAWN BY ITS OWN KIT. EVERY NUMBER WAS MEASURED WHILE IT WAS DRAWN.",70,188,9.6,GREY());
+ # limits
+ txt(c,"LIMITS: THE KERNELS ARE HOST PRIMITIVES (NEXVM HAS NONE). COVERAGE IS EXACT FOR THE POLYGON A CURVE IS CUT INTO (FILLS: WITHIN 0.0002 PIXEL OF THE CURVE). ROUND JOINS, ROUND CAPS AND CIRCLES ARE POLYGONS INSCRIBED",70,947,7,GREY());
+ txt(c,"IN THEM (TOLERANCE 0.01), WHICH IS WHY THOSE AREAS READ A LITTLE SHORT: THE CROSSES. TWO SHAPES WHOSE EDGES MEET IN ONE PIXEL COMPOSE BY COVERAGE, NOT BY AREA, AND DIFFER THERE (UP TO ABOUT 10 PERCENT OF THAT PIXEL).",70,958,7,GREY());
+ txt(c,"NOT MEASURED HERE: SPEED AGAINST OTHER RENDERERS, TEXT BEYOND THE MONOLINE FONT OF THE PLATES, SVG BEYOND THE SUBSET OF DOCS/STUDIO.MD (WHAT IT DOES NOT KNOW IT REFUSES; THE REFUSALS ARE TESTED IN TESTS/VECTOR_CHECK.PY).",70,969,7,GREY());
+ let scene=list();push(scene,w);push(scene,h);push(scene,c[0]);
+ let img=vx_scene_render(scene,w,h,PAPER());
+ png("plate11.png",w,h,img);
+ write_text("plate11.svg",vec_svg_write(scene));
+ note(c,cat3("cells good=",p11_itoa(good),cat3(" all=",p11_itoa(all),"")));
+ note(c,cat3("items ",p11_itoa(len(c[0]))," "));
+ write_text("plate11_numbers.txt",p11_join(c[3]));
+ print("done");
+}
