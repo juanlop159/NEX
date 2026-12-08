@@ -2,8 +2,8 @@
   "schema": 1,
   "asOf": "2026-12-06",
   "sourceCommit": "1cfef892dce485b5f9b5bb81e1c21bc644f49bd9",
-  "release": "0.0.16 SPACE",
-  "next": "0.0.17 VECTOR",
+  "release": "0.0.17 VECTOR",
+  "next": "0.0.18 SPACE 2",
   "groups": [
     {
       "id": "01",
@@ -436,6 +436,18 @@
           "criterion": "Delay and reverb equal their analytic transfer functions (Fourier transform of the impulse response against the closed form) and NEX references; the gate equals a numpy reference with an exact hold window; 27 mutations of the kernels all fail the checks",
           "evidence": "docs/STUDIO.md",
           "requires": [
+            "studio"
+          ]
+        },
+        {
+          "id": "space2",
+          "en": "Space 2: lookahead gate, convolution, rooms by images, chorus and flanger",
+          "es": "Espacio 2: compuerta con anticipación, convolución, cuartos por imágenes, coro y flanger",
+          "status": "verified",
+          "criterion": "The gate with lookahead and a filtered key equals a numpy and scipy reference and, with the new arguments off, audio_gate bit for bit; the partitioned FFT convolution equals the exact integer convolution to 1e-14 on 16 bit data and an exact big-integer sum on 53 bit data; the modulated delay equals its transfer function, a numpy line and the bound of cubic interpolation; the impulse responses of boxes by images equal an independent mirror construction and their late decay follows the lattice law, with the differences from Sabine and Eyring reported; 108 hand-written mutants of the kernels and the library are all caught (five more, argued to be equivalent, survive and are listed)",
+          "evidence": "docs/STUDIO.md",
+          "requires": [
+            "space",
             "studio"
           ]
         },

@@ -227,5 +227,5 @@ func fxBuiltin(s string, a []Val) Val {
 		}
 		return Val{A: fxGate(x, sc, rate, th, at, hold, rl, rg), K: 1}
 	}
-	return analysisBuiltin(s, a)
+	return space2Builtin(s, a)
 }

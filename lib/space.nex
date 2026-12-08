@@ -1,0 +1,216 @@
+# SPACE 2: rooms by the method of images, reverberation time measured from an impulse response, and presets for the
+# SPACE 2 kernels (audio_gate2, audio_convolve, audio_modfx). Written in NEX over the host kernels.
+#
+# A room is a box of nine numbers [Lx, Ly, Lz, ax0, ax1, ay0, ay1, az0, az1]: its sides in metres and the ENERGY absorption
+# coefficient (0 = perfect mirror, 1 = nothing comes back) of the walls at x = 0, x = Lx, y = 0, y = Ly, z = 0 and z = Lz.
+# A point is [x, y, z] in metres, strictly inside the box. Sound travels at sp_c() = 343 m/s; nothing in here depends on the
+# air (no absorption by the air, no dependence on frequency). Every function returns a new value and changes nothing.
+#
+# The pressure reflection coefficient of a wall is sqrt(1 - a). The impulse response of a point source is the sum over all
+# images of the source in the walls of  (product of the reflection coefficients along the path) / (4 pi d)  placed at d / c
+# seconds (Allen and Berkley 1979); a fractional delay is a Hann-windowed sinc of half width 4 samples (Peterson 1986).
+# An image is indexed per axis by q in {0, 1} and an integer n: its coordinate is (1 - 2q) s + 2 n L, and the ray to it has
+# touched the wall at 0 |n - q| times and the wall at L |n| times.
+
+fn sp_c() { return 343; }
+fn sp_pi() { return 3.141592653589793; }
+fn sp_pw(b, e) {
+  if e == 0 { return 1; }
+  let r = 1; let i = 0;
+  while i < e { r = r * b; i = i + 1; }
+  return r;
+}
+
+# ---- the room
+fn sp_room6(lx, ly, lz, ax0, ax1, ay0, ay1, az0, az1) {
+  if lx <= 0 { error("room: a side must be positive"); }
+  if ly <= 0 { error("room: a side must be positive"); }
+  if lz <= 0 { error("room: a side must be positive"); }
+  let r = array(9); r[0] = lx; r[1] = ly; r[2] = lz;
+  r[3] = ax0; r[4] = ax1; r[5] = ay0; r[6] = ay1; r[7] = az0; r[8] = az1;
+  let i = 3;
+  while i < 9 {
+    if r[i] < 0 { error("room: absorption must be between 0 and 1"); }
+    if r[i] > 1 { error("room: absorption must be between 0 and 1"); }
+    i = i + 1;
+  }
+  return r;
+}
+fn sp_room(lx, ly, lz, a) { return sp_room6(lx, ly, lz, a, a, a, a, a, a); }
+# A point.
+fn sp_pt(x, y, z) { let p = array(3); p[0] = x; p[1] = y; p[2] = z; return p; }
+fn sp_volume(r) { return r[0] * r[1] * r[2]; }
+fn sp_surface(r) { return 2 * (r[0] * r[1] + r[1] * r[2] + r[0] * r[2]); }
+# Total absorption area: the sum of wall area times absorption, in square metres.
+fn sp_absorption(r) {
+  let sx = r[1] * r[2]; let sy = r[0] * r[2]; let sz = r[0] * r[1];
+  return sx * (r[3] + r[4]) + sy * (r[5] + r[6]) + sz * (r[7] + r[8]);
+}
+fn sp_inside(r, p) {
+  if p[0] <= 0 { return 0; } if p[0] >= r[0] { return 0; }
+  if p[1] <= 0 { return 0; } if p[1] >= r[1] { return 0; }
+  if p[2] <= 0 { return 0; } if p[2] >= r[2] { return 0; }
+  return 1;
+}
+# Sabine: T = 24 ln(10) V / (c A).
+fn sp_sabine(r) {
+  let a = sp_absorption(r);
+  if a <= 0 { error("sabine: the room absorbs nothing"); }
+  return 24 * log(10) * sp_volume(r) / (sp_c() * a);
+}
+# Eyring: T = 24 ln(10) V / (-c S ln(1 - A / S)).
+fn sp_eyring(r) {
+  let s = sp_surface(r); let m = sp_absorption(r) / s;
+  if m <= 0 { error("eyring: the room absorbs nothing"); }
+  if m >= 1 { error("eyring: the walls absorb everything"); }
+  return 24 * log(10) * sp_volume(r) / (0 - sp_c() * s * log(1 - m));
+}
+
+# ---- images
+# One axis: a flat list [|distance along the axis|, product of the reflection coefficients, ...] over the images at most rmax away.
+fn sp_axis(l, s, m, a0, a1, rmax) {
+  let out = list(); let b0 = sqrt(1 - a0); let b1 = sqrt(1 - a1);
+  let nmax = floor(rmax / (2 * l)) + 2; let q = 0;
+  while q < 2 {
+    let n = 0 - nmax;
+    while n <= nmax {
+      let d = abs((1 - 2 * q) * s + 2 * n * l - m);
+      if d <= rmax { push(out, d); push(out, sp_pw(b0, abs(n - q)) * sp_pw(b1, abs(n))); }
+      n = n + 1;
+    }
+    q = q + 1;
+  }
+  return out;
+}
+# Every image within rmax metres: a flat list [distance, amplitude, ...]; the amplitude is the reflection product over 4 pi d.
+fn sp_images(r, src, mic, rmax) {
+  if sp_inside(r, src) == 0 { error("images: the source is not inside the room"); }
+  if sp_inside(r, mic) == 0 { error("images: the microphone is not inside the room"); }
+  if rmax <= 0 { error("images: the range must be positive"); }
+  let dx = src[0] - mic[0]; let dy = src[1] - mic[1]; let dz = src[2] - mic[2];
+  if dx * dx + dy * dy + dz * dz < 0.000001 { error("images: the source and the microphone are the same point"); }
+  let ax = sp_axis(r[0], src[0], mic[0], r[3], r[4], rmax);
+  let ay = sp_axis(r[1], src[1], mic[1], r[5], r[6], rmax);
+  let az = sp_axis(r[2], src[2], mic[2], r[7], r[8], rmax);
+  let out = list(); let r2 = rmax * rmax; let k4 = 4 * sp_pi();
+  let i = 0;
+  while i < len(ax) {
+    let x2 = ax[i] * ax[i]; let cx = ax[i + 1]; let j = 0;
+    while j < len(ay) {
+      let y2 = x2 + ay[j] * ay[j]; let cxy = cx * ay[j + 1];
+      if y2 <= r2 {
+        let k = 0;
+        while k < len(az) {
+          let d2 = y2 + az[k] * az[k];
+          if d2 <= r2 { let d = sqrt(d2); push(out, d); push(out, cxy * az[k + 1] / (k4 * d)); }
+          k = k + 2;
+        }
+      }
+      j = j + 2;
+    }
+    i = i + 2;
+  }
+  return out;
+}
+# Place the images in an impulse response of n samples: a Hann-windowed sinc of half width 4 samples at d / c seconds.
+fn sp_render(img, rate, n) {
+  let out = array(n); let i = 0; let c = sp_c(); let pi = sp_pi();
+  while i < len(img) {
+    let tau = img[i] * rate / c; let a = img[i + 1]; let f = floor(tau); let s = f - 3;
+    while s <= f + 4 {
+      if s >= 0 {
+        if s < n {
+          let t = s - tau; let h = 1;
+          if abs(t) > 0.000000000001 { h = sin(pi * t) / (pi * t); }
+          out[s] = out[s] + a * h * 0.5 * (1 + cos(pi * t / 4));
+        }
+      }
+      s = s + 1;
+    }
+    i = i + 2;
+  }
+  return out;
+}
+# The mono impulse response of the room for `dur` seconds.
+fn sp_image_ir(r, src, mic, rate, dur) {
+  if dur <= 0 { error("impulse response: the duration must be positive"); }
+  let n = floor(dur * rate);
+  if n < 1 { error("impulse response: the duration is shorter than a sample"); }
+  return sp_render(sp_images(r, src, mic, sp_c() * (n + 8) / rate), rate, n);
+}
+# Stereo (left microphone, right microphone), interleaved, ready for audio_convolve.
+fn sp_image_ir_stereo(r, src, ml, mr, rate, dur) {
+  let a = sp_image_ir(r, src, ml, rate, dur); let b = sp_image_ir(r, src, mr, rate, dur);
+  let o = array(len(a) * 2); let i = 0;
+  while i < len(a) { o[i * 2] = a[i]; o[i * 2 + 1] = b[i]; i = i + 1; }
+  return o;
+}
+# A mono array as stereo (the same samples on both sides).
+fn sp_dual(m) {
+  let o = array(len(m) * 2); let i = 0;
+  while i < len(m) { o[i * 2] = m[i]; o[i * 2 + 1] = m[i]; i = i + 1; }
+  return o;
+}
+fn sp_channel(x, c) {
+  let n = len(x) / 2; let o = array(n); let i = 0;
+  while i < n { o[i] = x[i * 2 + c]; i = i + 1; }
+  return o;
+}
+# Scale so that the largest absolute sample is `peak` (an all-zero array is returned as it is).
+fn sp_normalize(x, peak) {
+  let m = 0; let i = 0;
+  while i < len(x) { if abs(x[i]) > m { m = abs(x[i]); } i = i + 1; }
+  let o = array(len(x));
+  if m == 0 { return o; }
+  i = 0; while i < len(x) { o[i] = x[i] * peak / m; i = i + 1; }
+  return o;
+}
+
+# ---- reverberation time
+# Schroeder's backward integral of a mono impulse response, in dB against its start: edc[t] = 10 log10(sum_{s >= t} h[s]^2 / sum h^2).
+fn sp_edc_db(h) {
+  let n = len(h); let e = array(n); let acc = 0; let i = n - 1;
+  while i >= 0 { acc = acc + h[i] * h[i]; e[i] = acc; i = i - 1; }
+  if acc <= 0 { error("edc: the impulse response is silent"); }
+  let o = array(n); i = 0;
+  while i < n { o[i] = 10 * log(max(e[i], 1e-300) / acc) / log(10); i = i + 1; }
+  return o;
+}
+# RT60 read from the part of the decay curve between hi_db and lo_db (both negative, hi above lo, e.g. -5 and -25 for T20):
+# a least squares line through the points of the curve there, extended to -60 dB. Returns seconds.
+fn sp_rt60(h, rate, hi_db, lo_db) {
+  let edc = sp_edc_db(h); let n = len(h);
+  let sx = 0; let sy = 0; let sxy = 0; let sxx = 0; let k = 0; let t = 0;
+  while t < n {
+    if edc[t] <= hi_db { if edc[t] >= lo_db {
+      let x = t / rate; sx = sx + x; sy = sy + edc[t]; sxy = sxy + x * edc[t]; sxx = sxx + x * x; k = k + 1;
+    } }
+    t = t + 1;
+  }
+  if k < 3 { error("rt60: too few samples between the two levels"); }
+  let den = k * sxx - sx * sx;
+  if den <= 0 { error("rt60: degenerate fit"); }
+  let slope = (k * sxy - sx * sy) / den;
+  if slope >= 0 { error("rt60: the curve does not decay"); }
+  return 0 - 60 / slope;
+}
+
+# ---- presets for the kernels
+# A chorus: a 20 ms line swinging by 4 ms at 0.8 Hz, the right side a quarter turn ahead, no feedback, half wet.
+fn sp_chorus(x, rate) { return audio_modfx(x, rate, 20, 4, 0.8, 90, 0, 0.5, 100); }
+# A flanger: a 3 ms line swinging by 2.5 ms at 0.3 Hz, feedback 0.7, half wet.
+fn sp_flanger(x, rate) { return audio_modfx(x, rate, 3, 2.5, 0.3, 0, 0.7, 0.5, 200); }
+# Remove the first `frames` frames of a stereo array (to take back the delay of the lookahead gate).
+fn sp_drop(y, frames) {
+  let n = len(y) / 2 - frames;
+  if n < 0 { error("drop: more frames than the signal has"); }
+  let o = array(n * 2); let i = 0;
+  while i < n * 2 { o[i] = y[frames * 2 + i]; i = i + 1; }
+  return o;
+}
+# A gate with lookahead and the sidechain filtered, with its own delay taken back out: the result is as long as the input and
+# lines up with it, and the gate has opened `look_ms` before a transient reaches the output.
+fn sp_gate_aligned(x, rate, th, at, hold, rl, rg, sc, look_ms, hp, lp) {
+  let y = audio_gate2(x, rate, th, at, hold, rl, rg, sc, look_ms, hp, lp);
+  return sp_drop(y, floor(look_ms * rate / 1000 + 0.5));
+}

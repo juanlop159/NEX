@@ -106,8 +106,11 @@ What a vector tool does, and where NEX stands. The reference tools are named for
 | Tempo, meter and key estimated from a recording | DAWs, Melodyne | none | planned | |
 | Delay (feedback, damping, stereo times) | Audition | `audio_delay` | verified (equals its closed-form transfer function) | `tests/studio_fx_check.py` |
 | Reverb | Audition | `audio_reverb` | partial (algorithmic, Freeverb family; equals its transfer function, no convolution or room modelling) | `tests/studio_fx_check.py` |
-| Gate | Audition | `audio_gate` | verified against a numpy reference (no look-ahead, no frequency-selective sidechain yet) | `tests/studio_fx_check.py` |
-| Chorus, flanger | Audition | none | planned | |
+| Gate | Audition | `audio_gate` | verified against a numpy reference | `tests/studio_fx_check.py` |
+| Gate with look-ahead and a high-pass and low-pass in the sidechain | Audition, ProQ | `audio_gate2` | verified against numpy and scipy (12 dB per octave filters only; look-ahead is a delay that lengthens the output) | `tests/space2.nex`, `space2_check.py` |
+| Convolution reverb with an impulse response | Audition, Space Designer | `audio_convolve` | verified against the exact integer sum (partitioned FFT; no low-latency scheme; no recorded response is supplied or measured) | `tests/space2.nex`, `space2_check.py` |
+| Impulse response of a rectangular room | room-acoustics software | `lib/space.nex` (images) | partial (perfect, frequency-independent walls, no air; equals an independent mirror construction; its decay follows the lattice law and differs from Sabine and Eyring by up to 111 percent, shown) | `tests/space2.nex`, `space2_check.py`, `plate12_art.py` |
+| Chorus, flanger | Audition | `audio_modfx`, `sp_chorus`, `sp_flanger` | verified against its transfer function, a numpy line and the interpolation bound (cubic: good below about a tenth of the rate) | `tests/space2.nex`, `space2_check.py` |
 | Noise reduction, de-esser | Audition | none | planned | |
 | Tempo, metre, key and swing of a piece | DJ and DAW analysers | `lib/listen.nex` | partial (synthetic pieces only: 240 of 240 keys, 221 of 240 tempos, the rest fast pieces read at half tempo; no real recordings measured) | `tests/listen.nex`, `listen_check.py` |
 | Pitch and time stretch | Audition | none | planned | |
@@ -130,7 +133,7 @@ What a vector tool does, and where NEX stands. The reference tools are named for
 2. Cut-outs: chroma key done on synthetic frames; vector shapes, strokes, gradients, SVG and booleans done ([VECTOR.md](VECTOR.md)); next real footage trials with the reels session.
 3. Timeline: per-clip keyframed properties, speed ramps, adjustment layers.
 4. Type: TrueType outlines read and rasterised in NEX.
-5. Sound: reverb, delay and gate done; next chorus, de-esser, noise reduction.
+5. Sound: reverb, delay, gate, convolution, chorus and flanger done; next de-esser, noise reduction, a low-latency convolver, a measured room.
 6. Video input.
 
 Each step ships with a reference implementation, an independent check where one exists, mutation testing of the checks, and a line in this table.

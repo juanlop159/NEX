@@ -98,6 +98,12 @@ jobs:
         run: python3 tests/listen_check.py
       - name: Delay and reverb equal their analytic transfer functions; the gate equals a numpy reference
         run: python3 tests/studio_fx_check.py
+      - name: Install the independent SPACE 2 oracles (numpy, scipy)
+        run: python3 -m pip install --user --break-system-packages numpy scipy || python3 -m pip install --user numpy scipy
+      - name: SPACE 2 is exact where it says so (gate with lookahead and a filtered key against numpy and scipy; the convolution against exact integer sums; the modulated delay against its transfer function and a numpy line; rooms by images against mirrors and the lattice law; refusals)
+        run: python3 tests/space2_check.py
+      - name: PLATE 012 is what SPACE 2 measures today (every reading measured again with numpy and scipy, the misses shown)
+        run: python3 tests/plate12_art.py
       - name: Install the independent vector oracles (numpy, Pillow, matplotlib Agg, resvg)
         run: python3 -m pip install --user --break-system-packages numpy pillow matplotlib resvg-py || python3 -m pip install --user numpy pillow matplotlib resvg-py
       - name: VECTOR is exact where it says so (coverage against exact clipping, Agg and resvg 16x; flatten tolerance; strokes and dashes against closed forms; booleans; SVG refusals; adversarial inputs)
