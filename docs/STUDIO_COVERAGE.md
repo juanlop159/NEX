@@ -18,11 +18,31 @@ Status: **verified** (code and tests exist and pass) · **partial** (works, with
 | Erode, dilate, matte clean-up | After Effects | `img_morph` | verified | `tests/studio3.nex` |
 | Clean plate from many frames | Photoshop stack median | `img_median` | verified | `tests/studio3.nex` |
 | Displacement, ripple, glitch | After Effects | `img_displace`, `st_ripple`, `st_glitch` | verified | `tests/studio2.nex`, `studio_lib.nex` |
-| Vector shapes, paths, rounded rectangles | Illustrator, AE shape layers | none beyond the stroke font polygon fill | planned | |
+| Vector shapes, paths, rounded rectangles | Illustrator, AE shape layers | `lib/vector.nex` over `vec_*` (see the Vector table below) | verified | `tests/vector.nex`, `vector_check.py` |
 | Chroma key, spill suppression, matte shrink and feather, composite, shadow | Premiere Ultra Key, Keylight | `img_chroma_key`, `st_key`, `st_over`, `st_shadow` | verified on synthetic green-screen frames (not yet on real camera footage) | `tests/studio_key.nex`, `studio_key_lib.nex` |
 | Image tracking, stabilisation | AE, Premiere | none | planned | |
 | Perspective and 3D camera, parallax | After Effects | none | planned | |
 | Liquify, mesh warp | Photoshop | `img_displace` covers map-driven warps only | partial | |
+
+## Vector
+
+What a vector tool does, and where NEX stands. The reference tools are named for orientation only: **no claim of parity or superiority is made**, and no benchmark against any of them has been run. Full semantics and limits are in [VECTOR.md](VECTOR.md).
+
+| Capability | Reference tool | NEX | Status | Evidence |
+|---|---|---|---|---|
+| Paths: lines, quadratic and cubic Beziers, SVG arcs, close; SVG path data in and out | Illustrator, Inkscape | `vec_path_parse`, `vec_path_format`, `vx_p*`, `vx_rect`, `vx_circle`, `vx_poly`, `vx_star` | verified | `tests/vector.nex`, `vector_check.py` |
+| Affine transforms (arcs stay exact ellipses), exact bounds and area | Illustrator, Inkscape | `vec_transform`, `vec_bounds`, `vec_area`, `vx_mul`, `vx_inv` | verified | `tests/vector.nex`, `vector_check.py` |
+| Flattening with a tolerance that is a guarantee | Cairo, Skia | `vec_flatten` | verified (worst deviation measured at 0.75 (cubics), 0.996 (arcs) of the tolerance) | `tests/vector.nex`, `vector_check.py` |
+| Anti-aliased fill by exact area coverage, non-zero and even-odd | Cairo, Skia, AGG | `vec_fill`, `vec_mask` | verified (exact for the polygon a curve is cut into; coverage compositing is not area compositing where two edges meet in one pixel) | `tests/vector.nex`, `vector_check.py` |
+| Strokes: width, miter (with limit), round, bevel, butt, round, square | Cairo, Skia, Illustrator | `vec_stroke` | verified against closed forms; resvg at 16x within 0.2 percent of area; near-cusp joins and dash phase along curves differ from resvg (see VECTOR.md) | `tests/vector.nex`, `vector_check.py`, `plate11_art.py` |
+| Dashes with offset, odd arrays, zero-length dots, closed paths | Illustrator, Inkscape | `vec_stroke` | verified against an independent walker | `tests/vector_check.py` |
+| Linear and radial gradients with focus, pad, reflect and repeat; stop alpha | Illustrator, Inkscape | `vx_linear`, `vx_radial`, `vec_fill` | verified (equals the formula to 1e-13; resvg at 1x within 1.6 levels, 8 bit rounding) | `tests/vector.nex`, `vector_check.py` |
+| Opacity, blend modes, group opacity, clipping by shape mask | Illustrator, Inkscape | `vec_fill` mode, `vx_scene_render`, `vx_clip` | verified | `tests/vector.nex`, `vector_check.py` |
+| SVG export and a stated subset of SVG import (what is not supported is refused with a message) | Inkscape | `vec_svg_write`, `vec_svg_read` | verified on the subset (55 refusals tested); no `use`, `text`, `clipPath`, `mask`, `filter`, `pattern`, `marker`, CSS | `tests/vector_check.py` |
+| Boolean operations (union, intersection, difference, exclusive or) | Illustrator Pathfinder, Inkscape | `vec_bool`, `vx_union`, `vx_intersect`, `vx_subtract`, `vx_xor` | verified (exact grid arithmetic; curves are flattened, not kept) | `tests/vector.nex`, `vector_check.py` |
+| Offset of a closed region | Illustrator, Inkscape | `vx_offset` | partial (round corners only; checked against Steiner's formula) | `tests/vector.nex`, `vector_check.py` |
+| Real fonts, text on a path, text outlines | Illustrator, Inkscape | none (the plates letter with a monoline stroke font drawn as paths) | planned | |
+| Pattern fills, mesh and conic gradients, markers, filters, colour management, PDF export | Illustrator, Inkscape | none | planned | |
 
 ## Picture: colour and light
 
@@ -107,7 +127,7 @@ Status: **verified** (code and tests exist and pass) · **partial** (works, with
 ## Order of work
 
 1. Colour: done for levels, curves, CDL, selective hue, LUT and sharpen; next a spline curve editor, colour wheels over CDL, denoise.
-2. Cut-outs: chroma key done on synthetic frames; next real footage trials with the reels session, vector shapes.
+2. Cut-outs: chroma key done on synthetic frames; vector shapes, strokes, gradients, SVG and booleans done ([VECTOR.md](VECTOR.md)); next real footage trials with the reels session.
 3. Timeline: per-clip keyframed properties, speed ramps, adjustment layers.
 4. Type: TrueType outlines read and rasterised in NEX.
 5. Sound: reverb, delay and gate done; next chorus, de-esser, noise reduction.

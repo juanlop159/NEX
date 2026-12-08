@@ -1,0 +1,716 @@
+# VECTOR kernels against references written in NEX from the definitions, not from the kernels:
+#   * coverage: exact polygon clipping to the pixel box (Sutherland-Hodgman, area by the shoelace formula) for simple
+#     polygons; a 32 x 32 sample winding-number reference for self-intersecting ones; exact rectangle overlaps for rules
+#   * flattening: the curve is sampled densely and its distance to the polyline measured
+#   * strokes: closed-form areas (rectangles, caps, joins, rings, dashes) and a brute-force distance reference
+#   * paint: the gradient formulas written again per pixel; blends equal img_blend
+#   * boolean operations: exact convex clipping, set identities, Steiner's formula for offsets
+use "../lib/vector.nex";
+
+fn pi() { return 3.141592653589793; }
+fn tan(x) { return sin(x) / cos(x); }
+fn chk(c, name) { if c == 0 { error(concat("vector check failed: ", name)); } return 1; }
+fn near(a, b, t) { return abs(a - b) <= t; }
+fn sumv(a, step) { let s = 0; let i = 0; while i < len(a) { s = s + a[i]; i = i + step; } return s; }
+fn maxdiff(a, b) {
+  if len(a) != len(b) { error("vector check: length mismatch"); }
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn cover(path, rule, w, h) { return vec_mask(w, h, path, rule); }
+fn covsum(path, rule, w, h) { return sumv(vec_mask(w, h, path, rule), 3) / 255; }
+fn pt_list(a) { let l = list(); let i = 0; while i < len(a) { push(l, a[i]); i = i + 1; } return l; }
+fn poly_path(p) { return vx_poly(p, 1); }
+
+# ---------------------------------------------------------------- exact reference: polygon clipped to a pixel box
+fn sh_pick(x, y, axis) { if axis == 0 { return x; } return y; }
+fn sh_clip(p, axis, val, sgn) {
+  let n = len(p) / 2; let o = list(); let i = 0;
+  while i < n {
+    let j = (i + 1) % n;
+    let ax = p[2 * i]; let ay = p[2 * i + 1]; let bx = p[2 * j]; let by = p[2 * j + 1];
+    let da = sgn * (sh_pick(ax, ay, axis) - val); let db = sgn * (sh_pick(bx, by, axis) - val);
+    if da >= 0 {
+      if db >= 0 { push(o, bx); push(o, by); }
+      if db < 0 { let t = da / (da - db); push(o, ax + t * (bx - ax)); push(o, ay + t * (by - ay)); }
+    }
+    if da < 0 {
+      if db >= 0 {
+        let t = da / (da - db); push(o, ax + t * (bx - ax)); push(o, ay + t * (by - ay));
+        push(o, bx); push(o, by);
+      }
+    }
+    i = i + 1;
+  }
+  return o;
+}
+fn poly_area(p) {
+  let n = len(p) / 2; let s = 0; let i = 0;
+  while i < n { let j = (i + 1) % n; s = s + p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]; i = i + 1; }
+  return abs(s) / 2;
+}
+fn ref_pixel(p, x, y) {
+  let c = sh_clip(p, 0, x, 1); if len(c) == 0 { return 0; }
+  c = sh_clip(c, 0, x + 1, 0 - 1); if len(c) == 0 { return 0; }
+  c = sh_clip(c, 1, y, 1); if len(c) == 0 { return 0; }
+  c = sh_clip(c, 1, y + 1, 0 - 1); if len(c) == 0 { return 0; }
+  return poly_area(c);
+}
+fn ref_cov(p, w, h) {
+  let o = array(w * h); let y = 0;
+  while y < h { let x = 0; while x < w { o[y * w + x] = ref_pixel(p, x, y); x = x + 1; } y = y + 1; }
+  return o;
+}
+fn mask1(path, rule, w, h) {   # the kernel's coverage as w*h numbers 0..1
+  let m = vec_mask(w, h, path, rule); let o = array(w * h); let i = 0;
+  while i < w * h { o[i] = m[i * 3] / 255; i = i + 1; }
+  return o;
+}
+# winding number at a point, leftward ray with half-open rule on y
+fn winding(p, x, y) {
+  let n = len(p) / 2; let w = 0; let i = 0;
+  while i < n {
+    let j = (i + 1) % n;
+    let ax = p[2 * i]; let ay = p[2 * i + 1]; let bx = p[2 * j]; let by = p[2 * j + 1];
+    if ay <= y {
+      if by > y { let t = (y - ay) / (by - ay); if ax + t * (bx - ax) < x { w = w + 1; } }
+    }
+    if ay > y {
+      if by <= y { let t = (y - ay) / (by - ay); if ax + t * (bx - ax) < x { w = w - 1; } }
+    }
+    i = i + 1;
+  }
+  return w;
+}
+fn ss_cov(p, rule, w, h, K) {
+  let o = array(w * h); let y = 0;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0; let j = 0;
+      while j < K {
+        let i = 0;
+        while i < K {
+          let wn = winding(p, x + (i + 0.5) / K, y + (j + 0.5) / K);
+          let inside = 0;
+          if rule == 0 { if wn != 0 { inside = 1; } }
+          if rule == 1 { if wn % 2 != 0 { inside = 1; } }
+          c = c + inside; i = i + 1;
+        }
+        j = j + 1;
+      }
+      o[y * w + x] = c / (K * K); x = x + 1;
+    }
+    y = y + 1;
+  }
+  return o;
+}
+
+# ---------------------------------------------------------------- flatten reference: distance from curve samples to polyline
+fn seg_dist(px, py, ax, ay, bx, by) {
+  let dx = bx - ax; let dy = by - ay; let l2 = dx * dx + dy * dy; let t = 0;
+  if l2 > 0 { t = ((px - ax) * dx + (py - ay) * dy) / l2; }
+  if t < 0 { t = 0; }
+  if t > 1 { t = 1; }
+  let ex = px - (ax + t * dx); let ey = py - (ay + t * dy);
+  return sqrt(ex * ex + ey * ey);
+}
+fn poly_dist(poly, px, py) {   # poly is the output of vec_flatten: [n, closed, x, y, ...] (one subpath here)
+  let n = poly[0]; let best = 1000000000; let i = 0;
+  if n == 1 { let ex = px - poly[2]; let ey = py - poly[3]; return sqrt(ex * ex + ey * ey); }
+  while i + 1 < n {
+    let d = seg_dist(px, py, poly[2 + 2 * i], poly[3 + 2 * i], poly[2 + 2 * i + 2], poly[3 + 2 * i + 2]);
+    if d < best { best = d; }
+    i = i + 1;
+  }
+  return best;
+}
+fn cubic_at(p, t) {   # p: x0 y0 x1 y1 x2 y2 x3 y3 -> point as [x, y]
+  let u = 1 - t; let o = array(2);
+  o[0] = u * u * u * p[0] + 3 * u * u * t * p[2] + 3 * u * t * t * p[4] + t * t * t * p[6];
+  o[1] = u * u * u * p[1] + 3 * u * u * t * p[3] + 3 * u * t * t * p[5] + t * t * t * p[7];
+  return o;
+}
+fn cubic_path(p) { return vx_cat(vx_pm(p[0], p[1]), vx_pc(p[2], p[3], p[4], p[5], p[6], p[7])); }
+fn cub(a, b, c, d, e, f, g, h) {
+  let p = array(8); p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; p[5] = f; p[6] = g; p[7] = h; return p;
+}
+fn flat_dev(p, tol) {   # worst distance of 2000 curve samples to the flattened polyline
+  let poly = vec_flatten(cubic_path(p), vx_identity(), tol);
+  let worst = 0; let i = 0;
+  while i <= 2000 {
+    let q = cubic_at(p, i / 2000); let d = poly_dist(poly, q[0], q[1]);
+    if d > worst { worst = d; }
+    i = i + 1;
+  }
+  return worst;
+}
+
+fn t_cover(n) {
+  let id = vx_identity();
+  # ================================================================ 1. coverage equals exact polygon clipping
+  let w = 9; let h = 8; let k = 0;
+  let polys = list();
+  push(polys, pt_list(vx_poly_pts(1.3, 1.1, 7.6, 1.9, 6.2, 6.8)));
+  push(polys, pt_list(vx_poly_pts4(1.5, 1.5, 7.5, 1.5, 7.5, 2.0, 1.5, 6.5)));
+  push(polys, pt_list(vx_poly_pts8(0.5, 0.5, 4.5, 3.9, 8.5, 0.5, 6.1, 4.2, 8.5, 7.5, 4.5, 5.1, 0.5, 7.5, 2.9, 4.2)));
+  push(polys, pt_list(vx_poly_pts3(0.25, 0.25, 8.75, 0.25, 4.5, 7.75)));
+  push(polys, pt_list(vx_poly_pts3(0 - 3.5, 2.2, 14, 3.1, 4, 12.5)));          # partly outside the canvas on three sides
+  push(polys, pt_list(vx_poly_pts4(0 - 2, 0 - 2, 12, 0 - 2, 12, 11, 0 - 2, 11)));  # covers everything
+  push(polys, pt_list(vx_poly_pts4(3.0, 2.0, 3.0001, 2.0, 3.0001, 6.0, 3.0, 6.0)));  # a hair-thin sliver
+  push(polys, pt_list(vx_poly_pts4(2, 2, 6, 2, 6, 6, 2, 6)));                   # pixel aligned: exactly 0 or 1
+  push(polys, pt_list(vx_poly_pts3(0.2, 0.2, 8.8, 0.2, 0.2, 7.8)));
+  while k < len(polys) {
+    let p = polys[k];
+    let path = vx_poly(p, 1);
+    let e = maxdiff(mask1(path, 0, w, h), ref_cov(p, w, h));
+    chk(e < 0.000000001, concat("coverage polygon ", text(k)));
+    chk(maxdiff(mask1(path, 1, w, h), ref_cov(p, w, h)) < 0.000000001, concat("coverage evenodd polygon ", text(k)));
+    n[0] = n[0] + 2; k = k + 1;
+  }
+  # the two orientations give the same coverage
+  let tri = vx_poly_pts3(1.3, 1.7, 7.4, 2.2, 3.3, 6.6); let rev = vx_poly_pts3(3.3, 6.6, 7.4, 2.2, 1.3, 1.7);
+  chk(maxdiff(cover(vx_poly(tri, 1), 0, w, h), cover(vx_poly(rev, 1), 0, w, h)) < 0.000000001, "orientation"); n[0] = n[0] + 1;
+  # an open path is filled as if closed
+  chk(maxdiff(cover(vx_poly(tri, 0), 0, w, h), cover(vx_poly(tri, 1), 0, w, h)) < 0.000000001, "open path closed implicitly"); n[0] = n[0] + 1;
+  # the sum of the coverage is the area
+  chk(near(covsum(vx_poly(tri, 1), 0, w, h), poly_area(pt_list(tri)), 0.000000001), "area = sum of coverage"); n[0] = n[0] + 1;
+
+  # ---- self-intersection and the rules: pentagram against the 32 x 32 sample winding reference
+  let star = vx_poly_pts5(4.5, 0.4, 7.4, 8.2, 0.7, 3.2, 8.3, 3.2, 1.6, 8.2);   # a pentagram drawn in one stroke of the pen
+  let sp = pt_list(star);
+  let sn = ss_cov(sp, 0, w, h, 32); let se = ss_cov(sp, 1, w, h, 32);
+  let kn = mask1(vx_poly(star, 1), 0, w, h); let ke = mask1(vx_poly(star, 1), 1, w, h);
+  chk(maxdiff(kn, sn) < 0.045, "pentagram non-zero against the winding reference");
+  chk(maxdiff(ke, se) < 0.045, "pentagram even-odd against the winding reference");
+  chk(sumv(kn, 1) > sumv(ke, 1) + 0.5, "non-zero fills the centre of the pentagram, even-odd leaves it");
+  n[0] = n[0] + 3;
+  # the same winding structure through the kernel: a contour inside another is a hole in even-odd and in non-zero when opposite
+  let outer = vx_poly_pts4(1, 1, 8, 1, 8, 7, 1, 7); let inner = vx_poly_pts4(3.25, 2.5, 6.5, 2.5, 6.5, 5.75, 3.25, 5.75);
+  let inner_rev = vx_poly_pts4(3.25, 2.5, 3.25, 5.75, 6.5, 5.75, 6.5, 2.5);
+  let two = vx_cat(vx_poly(outer, 1), vx_poly(inner, 1)); let two_opp = vx_cat(vx_poly(outer, 1), vx_poly(inner_rev, 1));
+  let area_o = 7 * 6; let area_i = 3.25 * 3.25;
+  chk(near(covsum(two, 0, w, h), area_o, 0.000000001), "non-zero, same direction: the inner contour adds nothing");
+  chk(near(covsum(two, 1, w, h), area_o - area_i, 0.000000001), "even-odd: the inner contour is a hole");
+  chk(near(covsum(two_opp, 0, w, h), area_o - area_i, 0.000000001), "non-zero, opposite direction: a hole");
+  chk(near(covsum(two_opp, 1, w, h), area_o - area_i, 0.000000001), "even-odd, opposite direction: a hole");
+  n[0] = n[0] + 4;
+  # two overlapping squares: rectangle overlaps are exact
+  let sqa = vx_poly_pts4(0.5, 0.5, 5.5, 0.5, 5.5, 5.5, 0.5, 5.5); let sqb = vx_poly_pts4(3.25, 2.75, 8.25, 2.75, 8.25, 7.25, 3.25, 7.25);
+  let both = vx_cat(vx_poly(sqa, 1), vx_poly(sqb, 1));
+  let ov = (5.5 - 3.25) * (5.5 - 2.75); let a1 = 25; let a2 = 5 * 4.5;
+  chk(near(covsum(both, 0, w, h), a1 + a2 - ov, 0.000000001), "overlap non-zero = union");
+  chk(near(covsum(both, 1, w, h), a1 + a2 - 2 * ov, 0.000000001), "overlap even-odd = xor");
+  n[0] = n[0] + 2;
+  # a canvas edge: shapes beyond the edges do not leak winding into the canvas
+  let far = vx_poly_pts4(0 - 5000, 0 - 5000, 5000, 0 - 5000, 5000, 5000, 0 - 5000, 5000);
+  chk(near(covsum(vx_poly(far, 1), 0, w, h), w * h, 0.000000001), "huge square covers the canvas");
+  let off = vx_poly_pts4(0 - 50, 0.5, 0 - 10, 0.5, 0 - 10, 3.5, 0 - 50, 3.5);
+  chk(near(covsum(vx_poly(off, 1), 0, w, h), 0, 0.000000001), "a shape left of the canvas leaves no coverage");
+  let right = vx_poly_pts4(w + 2, 0.5, w + 20, 0.5, w + 20, 3.5, w + 2, 3.5);
+  chk(near(covsum(vx_poly(right, 1), 0, w, h), 0, 0.000000001), "a shape right of the canvas leaves no coverage");
+  let wrap = vx_poly_pts4(0 - 4, 1.5, 3.5, 1.5, 3.5, 3.5, 0 - 4, 3.5);
+  chk(near(covsum(vx_poly(wrap, 1), 0, w, h), 3.5 * 2, 0.000000001), "a shape starting left of the canvas");
+  n[0] = n[0] + 4;
+  # the result does not depend on the order of the contours
+  chk(maxdiff(cover(both, 0, w, h), cover(vx_cat(vx_poly(sqb, 1), vx_poly(sqa, 1)), 0, w, h)) < 0.000000001, "contour order"); n[0] = n[0] + 1;
+  # a rotated rectangle, area exact
+  let rot = vx_xf(vx_rect(2, 2, 5, 3), vx_rotate_about(33, 4.5, 3.5));
+  chk(near(covsum(rot, 0, w, h), 15, 0.000000001), "rotated rectangle area"); n[0] = n[0] + 1;
+
+  return 0;
+}
+
+fn t_paths(n) {
+  let id = vx_identity();
+  # ================================================================ 2. paths: parse, format, flatten, bounds, area, transform
+  let d = vec_path_parse("M10,20 l5 5 h5 v-5 z m1 1 L1e1 2.5e1 C 1 2 3 4 5 6 s 1 1 2 2 q1 1 2 2 t 3 3 a 5 5 0 1 0 10 0");
+  chk(len(d) > 0, "parse"); chk(d[0] == 0, "parse starts with a move"); n[0] = n[0] + 2;
+  let rt = vec_path_parse(vec_path_format(d));
+  chk(maxdiff(rt, d) < 0.0000006, "format and parse round trip"); n[0] = n[0] + 1;
+  # relative commands: after z the current point is the start of the subpath
+  let z = vec_path_parse("M 10 10 L 20 10 L 20 20 Z l 5 0");
+  chk(z[len(z) - 2] == 15, "relative line after close starts from the subpath start");
+  n[0] = n[0] + 1;
+  # arc flags may touch the numbers that follow
+  let af = vec_path_parse("M0 0a1 1 0 00.5.5");
+  chk(len(af) == 3 + 8, "arc flags glued to the next number"); chk(near(af[len(af) - 2], 0.5, 0.0000001), "arc end x"); n[0] = n[0] + 2;
+  # quad/cubic reflections of S and T
+  let sm = vec_path_parse("M0 0 C 1 1 2 1 3 0 S 5 -1 6 0");
+  chk(near(sm[11], 4, 0.000000001), "S reflects the previous control point (x)"); chk(near(sm[12], 0 - 1, 0.000000001), "S reflects (y)"); n[0] = n[0] + 2;
+
+  # ---- flatten: the stated tolerance is a guarantee, measured on dense samples
+  let curves = list();
+  push(curves, cub(0, 0, 10, 30, 40, 30, 50, 0));          # arch
+  push(curves, cub(0, 0, 30, 40, 0 - 10, 40, 20, 0));      # loop
+  push(curves, cub(0, 0, 40, 10, 0 - 20, 10, 20, 0));      # near a cusp
+  push(curves, cub(0, 0, 10, 0.000001, 20, 0 - 0.000001, 30, 0));   # almost straight
+  push(curves, cub(0, 0, 100, 0, 0, 100, 100, 100));       # S
+  push(curves, cub(0, 0, 0, 0, 0, 0, 0, 0));               # a point
+  push(curves, cub(5, 5, 5, 5, 20, 20, 20, 20));          # a straight line with control points on it
+  push(curves, cub(0, 0, 30, 0.5, 0 - 20, 0.5, 10, 0));    # both control points far beyond the ends of the chord, a hair off the line
+  let tols = array(4); tols[0] = 1; tols[1] = 0.1; tols[2] = 0.01; tols[3] = 0.001;
+  let ci = 0;
+  while ci < len(curves) {
+    let ti = 0;
+    while ti < 4 {
+      let dev = flat_dev(curves[ci], tols[ti]);
+      chk(dev <= tols[ti] * 1.000001, concat("flatten tolerance, curve ", concat(text(ci), concat(" tol ", text(tols[ti])))));
+      if dev / tols[ti] > n[1] { n[1] = dev / tols[ti]; }
+      n[0] = n[0] + 1; ti = ti + 1;
+    }
+    ci = ci + 1;
+  }
+  # fewer points for a coarser tolerance, and a straight cubic needs exactly two points
+  let c0 = curves[0];
+  let f1 = vec_flatten(cubic_path(c0), id, 1); let f2 = vec_flatten(cubic_path(c0), id, 0.001); let f3 = vec_flatten(cubic_path(curves[6]), id, 0.001);
+  chk(f1[0] < f2[0], "coarser tolerance, fewer points");
+  chk(f3[0] == 2, "a straight cubic flattens to a segment");
+  n[0] = n[0] + 2;
+  # arcs: points of the arc sampled from the definition lie within the tolerance of the polyline
+  let ap = vx_cat(vx_pm(10, 0), vx_cat(vx_pa(10, 10, 0, 1, 1, 0 - 10, 0), vx_pa(10, 10, 0, 1, 1, 10, 0)));
+  let afl = vec_flatten(ap, id, 0.001); let aw = 0; let ai = 0;
+  while ai < 3600 {
+    let t = ai * pi() / 1800; let dd = poly_dist(vec_subpoly(afl), 10 * cos(t), 10 * sin(t));
+    if dd > aw { aw = dd; } ai = ai + 1;
+  }
+  chk(aw <= 0.001 * 1.000001, "arc flatten tolerance"); n[0] = n[0] + 1;
+  # an arc whose radii are too small is scaled up so that it reaches its end point: a half circle
+  let sc = vec_flatten(vx_cat(vx_pm(0, 0), vx_pa(1, 1, 0, 0, 1, 10, 0)), id, 0.0001);
+  let mid = 0; let si = 0;
+  while si < sc[0] { if abs(sc[3 + 2 * si]) > mid { mid = abs(sc[3 + 2 * si]); } si = si + 1; }
+  chk(near(mid, 5, 0.0002), "radii scaled to reach the end point"); n[0] = n[0] + 1;
+
+  # ---- bounds are exact (extrema of the curve, not of its control polygon) and cover every sample
+  let bb = vec_bounds(vx_circle(5, 7, 3), id);
+  chk(near(bb[0], 2, 0.000000000001), "circle bounds x0"); chk(near(bb[1], 4, 0.000000000001), "y0");
+  chk(near(bb[2], 8, 0.000000000001), "x1"); chk(near(bb[3], 10, 0.000000000001), "y1");
+  let er = vx_xf(vx_ellipse(0, 0, 6, 2), vx_rotate(30));   # rotated ellipse: half width sqrt(36 cos^2 + 4 sin^2)
+  let eb = vec_bounds(er, id);
+  chk(near(eb[2], sqrt(36 * 0.75 + 4 * 0.25), 0.000001), "rotated ellipse bounds");
+  chk(near(eb[3], sqrt(36 * 0.25 + 4 * 0.75), 0.000001), "rotated ellipse bounds y");
+  n[0] = n[0] + 6;
+  let ci2 = 0; let lowest = 0;
+  while ci2 < 5 {
+    let c = curves[ci2]; let b = vec_bounds(cubic_path(c), id); let i2 = 0;
+    while i2 <= 400 {
+      let q = cubic_at(c, i2 / 400);
+      if q[0] < b[0] - 0.000000001 { lowest = 1; }
+      if q[0] > b[2] + 0.000000001 { lowest = 1; }
+      if q[1] < b[1] - 0.000000001 { lowest = 1; }
+      if q[1] > b[3] + 0.000000001 { lowest = 1; }
+      i2 = i2 + 1;
+    }
+    # and the box touches the curve: some sample is within 0.2 of each side
+    let tight = 0; i2 = 0;
+    while i2 <= 4000 { let q = cubic_at(c, i2 / 4000); if abs(q[0] - b[0]) < 0.05 { tight = tight + 1; } i2 = i2 + 1; }
+    chk(tight > 0, "bounds touch the curve");
+    ci2 = ci2 + 1; n[0] = n[0] + 1;
+  }
+  chk(lowest == 0, "every sample lies in the bounds"); n[0] = n[0] + 1;
+
+  # ---- area (exact Green integral) against a dense polygon
+  chk(near(vec_area(vx_circle(0, 0, 5), id), pi() * 25, 0.000000000001), "circle area"); n[0] = n[0] + 1;
+  chk(near(vec_area(vx_ellipse(1, 2, 7, 3), id), pi() * 21, 0.000000000001), "ellipse area"); n[0] = n[0] + 1;
+  chk(near(vec_area(vx_xf(vx_ellipse(1, 2, 7, 3), vx_rotate_about(40, 1, 2)), id), pi() * 21, 0.000000001), "rotated ellipse area"); n[0] = n[0] + 1;
+  chk(near(vec_area(vx_rect(0, 0, 6, 4), id), 24, 0.000000000001), "rectangle area"); n[0] = n[0] + 1;
+  chk(near(vec_area(vx_rect(0, 0, 6, 4), vx_scale(2, 0 - 3)), 0 - 24 * 6, 0.000000000001), "reflection flips the sign of the area"); n[0] = n[0] + 1;
+  let cb = cubic_path(curves[0]);
+  let cbc = vx_cat(cb, vx_pz());
+  let dense = vec_flatten(cbc, id, 0.000001); let da = 0; let di = 0;
+  while di < dense[0] { let dj = (di + 1) % dense[0]; da = da + dense[2 + 2 * di] * dense[3 + 2 * dj] - dense[2 + 2 * dj] * dense[3 + 2 * di]; di = di + 1; }
+  chk(near(vec_area(cbc, id), da / 2, 0.0001), "cubic area against a dense polygon"); n[0] = n[0] + 1;
+  # a quadratic equals its cubic elevation
+  let qa = vx_cat(vx_pm(0, 0), vx_cat(vx_pq(5, 8, 10, 0), vx_pz()));
+  let qc = vx_cat(vx_pm(0, 0), vx_cat(vx_pc(10 / 3, 16 / 3, 20 / 3, 16 / 3, 10, 0), vx_pz()));
+  chk(near(vec_area(qa, id), vec_area(qc, id), 0.000000000001), "quadratic area equals its cubic elevation");
+  chk(near(abs(vec_area(qa, id)), 2 / 3 * 10 * 4, 0.000000000001), "parabolic segment: two thirds of the base times the height"); n[0] = n[0] + 2;
+  chk(near(vec_length(vx_line(0, 0, 3, 4), 0.01), 5, 0.000000000001), "length of a line");
+  chk(near(vec_length(vx_circle(0, 0, 10), 0.00001), 2 * pi() * 10, 0.0005), "length of a circle"); n[0] = n[0] + 2;
+
+  # ---- transform: arcs stay exact ellipses under any affine map
+  let mats = list();
+  push(mats, vx_m(2, 0, 0, 3, 5, 6)); push(mats, vx_m(0.8, 0.6, 0 - 0.6, 0.8, 0, 0)); push(mats, vx_m(1, 0, 1.3, 1, 0, 0));
+  push(mats, vx_m(1, 0, 0, 0 - 1, 0, 20)); push(mats, vx_m(3, 1, 1, 2, 0 - 4, 9)); push(mats, vx_m(0 - 2, 0, 0, 1.5, 3, 3));
+  let src = vx_cat(vx_pm(10, 0), vx_cat(vx_pa(10, 4, 25, 1, 0, 0 - 8, 3), vx_cat(vx_pa(6, 6, 0, 0, 1, 2, 12), vx_pz())));
+  let mi = 0; let mworst = 0;
+  while mi < len(mats) {
+    let m = mats[mi];
+    let a1 = vec_flatten(src, m, 0.0005); let a2 = vec_flatten(vx_xf(src, m), id, 0.0005);
+    # every point of one polyline is close to the other
+    let e = 0; let pi2 = 0;
+    while pi2 < a1[0] { let dd = poly_dist(a2, a1[2 + 2 * pi2], a1[3 + 2 * pi2]); if dd > e { e = dd; } pi2 = pi2 + 1; }
+    pi2 = 0;
+    while pi2 < a2[0] { let dd = poly_dist(a1, a2[2 + 2 * pi2], a2[3 + 2 * pi2]); if dd > e { e = dd; } pi2 = pi2 + 1; }
+    if e > mworst { mworst = e; }
+    chk(e < 0.0011, concat("transform of an arc path, matrix ", text(mi))); n[0] = n[0] + 1; mi = mi + 1;
+  }
+  chk(near(vec_area(src, vx_m(3, 1, 1, 2, 0 - 4, 9)), 5 * vec_area(src, id), 0.0000001), "area scales with the determinant"); n[0] = n[0] + 1;
+
+  return 0;
+}
+
+fn t_stroke(n) {
+  let id = vx_identity();
+  # the product of matrices is the composition of the maps, for matrices with every entry non-zero
+  let ma = vx_m(1.3, 0.4, 0 - 0.7, 0.9, 2, 0 - 3); let mb = vx_m(0.5, 0 - 1.2, 0.8, 1.6, 0 - 1, 4);
+  let mab = vx_mul(ma, mb); let pi3 = 0;
+  while pi3 < 3 {
+    let qx = 1.5 + 2 * pi3; let qy = 0 - 0.5 + pi3;
+    let bx = mb[0] * qx + mb[2] * qy + mb[4]; let by = mb[1] * qx + mb[3] * qy + mb[5];
+    let ax = ma[0] * bx + ma[2] * by + ma[4]; let ay = ma[1] * bx + ma[3] * by + ma[5];
+    chk(near(mab[0] * qx + mab[2] * qy + mab[4], ax, 0.000000000001), "vx_mul composes the maps (x)");
+    chk(near(mab[1] * qx + mab[3] * qy + mab[5], ay, 0.000000000001), "vx_mul composes the maps (y)");
+    n[0] = n[0] + 2; pi3 = pi3 + 1;
+  }
+  let inv_ab = vx_mul(vx_inv(mab), mab);
+  chk(maxdiff(inv_ab, vx_identity()) < 0.000000000001, "a matrix times its inverse is the identity"); n[0] = n[0] + 1;
+
+  # ================================================================ 3. strokes: closed-form areas
+  let W = 64; let H = 64; let sw = 6; let none = array(0); let tl = 0.001;
+  let seg = vx_line(10, 32, 40, 32);   # L = 30
+  chk(near(sarea(seg, sw, 0, 0, 4, none, 0, tl, id, W, H), 30 * 6, 0.000000001), "butt cap stroke area = w L");
+  chk(near(sarea(seg, sw, 0, 2, 4, none, 0, tl, id, W, H), 36 * 6, 0.000000001), "square cap stroke area = w (L + w)");
+  chk(near(sarea(seg, sw, 0, 1, 4, none, 0, 0.0001, id, W, H), 30 * 6 + pi() * 9, 0.01), "round cap stroke area = w L + pi w^2 / 4");
+  chk(near(sarea(vx_line(10, 10, 40, 50), sw, 0, 0, 4, none, 0, tl, id, W, H), 50 * 6, 0.000000001), "an oblique segment");
+  chk(near(sarea(vx_line(10, 10, 40, 50), sw, 1, 2, 4, none, 0, tl, id, W, H), 56 * 6, 0.000000001), "an oblique segment, square caps");
+  n[0] = n[0] + 6;
+  # joins at a right angle: miter w(L1+L2), bevel less w^2/8, round less w^2/4 plus pi w^2/16
+  let corner = vx_cat(vx_pm(10, 20), vx_cat(vx_pl(40, 20), vx_pl(40, 50)));   # L1 = 30, L2 = 30
+  chk(near(sarea(corner, sw, 0, 0, 4, none, 0, tl, id, W, H), 360, 0.000000001), "miter join at a right angle");
+  chk(near(sarea(corner, sw, 2, 0, 4, none, 0, tl, id, W, H), 360 - 36 / 8, 0.000000001), "bevel join at a right angle");
+  chk(near(sarea(corner, sw, 1, 0, 4, none, 0, 0.0001, id, W, H), 360 - 36 / 4 + pi() * 36 / 16, 0.01), "round join at a right angle");
+  n[0] = n[0] + 3;
+  # the miter limit switches exactly at 1 / sin(theta / 2)
+  let ang = 30; let th = ang * pi() / 180;   # angle between the segments
+  let sharp = vx_cat(vx_pm(10, 32), vx_cat(vx_pl(50, 32), vx_pl(50 - 40 * cos(th), 32 + 40 * sin(th))));
+  let ratio = 1 / sin(th / 2);
+  let a_miter = sarea(sharp, 4, 0, 0, ratio + 0.001, none, 0, tl, id, W, H);
+  let a_bevel = sarea(sharp, 4, 0, 0, ratio - 0.001, none, 0, tl, id, W, H);
+  let a_bev2 = sarea(sharp, 4, 2, 0, 4, none, 0, tl, id, W, H);
+  chk(near(a_bevel, a_bev2, 0.000000001), "below the limit the join is a bevel");
+  chk(a_miter - a_bevel > 1, "above the limit the join is a miter (the tip adds area)");
+  # the tip beyond the bevel: kite v-a-m-b minus the bevel triangle v-a-b, with h = w / 2 and theta the angle between the segments
+  let hh = 2;
+  chk(near(a_miter - a_bevel, hh * hh * (1 / tan(th / 2) - sin(th) / 2), 0.000000001), "the miter tip has the area of the kite beyond the bevel");
+  n[0] = n[0] + 3;
+  # a ring: a closed circle stroke is 2 pi R w, converging as the tolerance falls
+  let ring = vx_circle(32, 32, 20); let exact = 2 * pi() * 20 * 6;
+  let e1 = abs(sarea(ring, 6, 1, 0, 4, none, 0, 0.05, id, W, H) - exact);
+  let e2 = abs(sarea(ring, 6, 1, 0, 4, none, 0, 0.005, id, W, H) - exact);
+  let e3 = abs(sarea(ring, 6, 1, 0, 4, none, 0, 0.0005, id, W, H) - exact);
+  chk(e3 < e2, "ring error falls with the tolerance"); chk(e2 < e1, "ring error falls with the tolerance (2)"); chk(e3 < 0.05, "ring area to 0.01 percent");
+  n[0] = n[0] + 3;
+  # transforms: the outline is the image of the outline in user space, so its area scales by |det|
+  let mm = vx_m(2, 0.5, 0 - 0.5, 1.5, 3, 4);
+  let user = sarea(corner, sw, 2, 2, 4, none, 0, tl, id, 200, 200);
+  let dev = sarea(corner, sw, 2, 2, 4, none, 0, tl, mm, 200, 200);
+  chk(near(dev, user * abs(vx_det(mm)), 0.000001), "stroke under a matrix"); n[0] = n[0] + 1;
+  # dashes: butt caps cover exactly the on-length
+  let dseg = vx_line(5, 32, 55, 32);   # length 50
+  let dash1 = array(2); dash1[0] = 6; dash1[1] = 4;
+  chk(near(sarea(dseg, 4, 0, 0, 4, dash1, 0, tl, id, W, H), 4 * 30, 0.000000001), "dash 6 on 4 off, five periods");
+  chk(near(sarea(dseg, 4, 0, 0, 4, dash1, 3, tl, id, W, H), 4 * 30, 0.000000001), "dash offset");
+  chk(near(sarea(dseg, 4, 0, 0, 4, dash1, 0 - 7, tl, id, W, H), 4 * 30, 0.000000001), "negative dash offset");
+  let dash3 = array(3); dash3[0] = 5; dash3[1] = 2; dash3[2] = 3;     # odd count: 5 2 3 5 2 3 -> on 5, off 2, on 3, off 5, on 2, off 3
+  chk(near(sarea(dseg, 4, 0, 0, 4, dash3, 0, tl, id, W, H), 4 * 28, 0.000000001), "odd dash array repeats itself");
+  n[0] = n[0] + 4;
+  let dots = array(2); dots[0] = 0; dots[1] = 10;      # zero-length dashes: dots with round caps, squares with square caps, nothing with butt
+  chk(near(sarea(dseg, 4, 0, 1, 4, dots, 0, 0.0001, id, W, H), 5 * pi() * 4, 0.02), "round dots: five dots on 50 at pitch 10 (a dash that would start at the very end of the path is not drawn)");
+  chk(near(sarea(dseg, 4, 0, 2, 4, dots, 0, tl, id, W, H), 5 * 16, 0.000000001), "square dots");
+  chk(near(sarea(dseg, 4, 0, 0, 4, dots, 0, tl, id, W, H), 0, 0.000000001), "butt dots draw nothing");
+  n[0] = n[0] + 3;
+  # dashes follow a corner: the on-length is the same whatever the path does
+  let dcorner = vx_cat(vx_pm(5, 10), vx_cat(vx_pl(35, 10), vx_pl(35, 40)));   # length 60
+  let d2 = array(2); d2[0] = 5; d2[1] = 5;
+  chk(near(sarea(dcorner, 2, 0, 0, 4, d2, 0, tl, id, W, H), 2 * 30 + 0 * 1, 0.5), "dashes around a corner: on-length 30, up to the join overlap"); n[0] = n[0] + 1;
+  # a closed rectangle path is dashed along its perimeter
+  let rect = vx_rect(10, 10, 40, 20);   # perimeter 120
+  let d3 = array(2); d3[0] = 10; d3[1] = 10;
+  chk(near(sarea(rect, 2, 2, 0, 4, d3, 0, tl, id, W, H), 2 * 60, 0.000001), "dashed rectangle: half the perimeter"); n[0] = n[0] + 1;
+  # brute force: the round-join round-cap stroke is the set of points within w/2 of the polyline
+  let zig = vx_poly_pts6(6, 8, 20, 26, 34, 10, 48, 30, 56, 12, 40, 40);
+  let zpath = vx_poly(zig, 0);
+  let bf = brute_stroke(pt_list(zig), 2.25, 64, 64, 8);
+  let kz = mask1(vec_stroke(zpath, id, 4.5, 1, 1, 4, none, 0, 0.001), 0, 64, 64);
+  chk(maxdiff(kz, bf) < 0.12, "stroke against the brute-force distance reference (8 x 8 samples)");
+  chk(near(sumv(kz, 1), sumv(bf, 1), 14), "stroke area against the brute-force reference");
+  n[0] = n[0] + 2;
+  # zero width draws nothing; an empty path draws nothing; a lone move draws nothing; round caps on a closed point draw a dot
+  chk(len(vec_stroke(seg, id, 0, 1, 1, 4, none, 0, tl)) == 0, "width zero");
+  chk(len(vec_stroke(array(0), id, 3, 1, 1, 4, none, 0, tl)) == 0, "empty path");
+  chk(len(vec_stroke(vx_pm(5, 5), id, 3, 1, 1, 4, none, 0, tl)) == 0, "a lone move");
+  chk(near(sarea(vx_cat(vx_pm(20, 20), vx_pz()), 6, 1, 1, 4, none, 0, 0.0001, id, W, H), pi() * 9, 0.01), "a closed point with round caps is a dot");
+  chk(near(sarea(vx_cat(vx_pm(20, 20), vx_pl(20, 20)), 6, 1, 2, 4, none, 0, 0.0001, id, W, H), 36, 0.000000001), "a zero-length segment with square caps is a square");
+  chk(near(sarea(vx_cat(vx_pm(20, 20), vx_pl(20, 20)), 6, 1, 0, 4, none, 0, 0.0001, id, W, H), 0, 0.000000001), "a zero-length segment with butt caps is nothing");
+  n[0] = n[0] + 6;
+  # a very thin stroke still adds up
+  chk(near(sarea(seg, 0.001, 0, 0, 4, none, 0, tl, id, W, H), 0.03, 0.000000001), "hairline"); n[0] = n[0] + 1;
+
+  return 0;
+}
+
+fn t_paint(n) {
+  let id = vx_identity();
+  # ================================================================ 4. paint and blending
+  let pw = 12; let ph = 8;
+  let bgimg = vx_canvas(pw, ph, 3355443);   # 0x333333
+  let full = vx_rect(0 - 1, 0 - 1, pw + 2, ph + 2);
+  let mode = 0;
+  while mode < 7 {
+    let px = vx_canvas(pw, ph, 13421772);   # 0xCCCCCC source
+    let want = img_blend(bgimg, px, mode, 0.6);
+    let got = vec_fill(bgimg, pw, ph, full, 0, vx_hex(13421772), 0.6, mode);
+    chk(maxdiff(want, got) < 0.000000001, concat("blend mode equals img_blend: ", text(mode)));
+    n[0] = n[0] + 1; mode = mode + 1;
+  }
+  let half = vx_rect(0, 0, 6.5, 8);    # one pixel column half covered: out = dst + (src - dst) * 0.5
+  let hf = vec_fill(bgimg, pw, ph, half, 0, vx_rgb(255, 0, 0), 1, 0);
+  chk(near(hf[6 * 3], 51 + (255 - 51) * 0.5, 0.000000001), "half covered pixel blends half"); chk(near(hf[5 * 3], 255, 0.000000001), "covered pixel");
+  chk(near(hf[7 * 3], 51, 0.000000001), "uncovered pixel is unchanged"); n[0] = n[0] + 3;
+  let al = vec_fill(bgimg, pw, ph, full, 0, vx_rgba(255, 0, 0, 0.25), 0.5, 0);
+  chk(near(al[0], 51 + (255 - 51) * 0.125, 0.000000001), "paint alpha times opacity"); n[0] = n[0] + 1;
+  # mask and img_mix agree with fill
+  let msk = vec_mask(pw, ph, half, 0); let mixed = img_mix(bgimg, vx_canvas(pw, ph, 16711680), msk);
+  chk(maxdiff(mixed, hf) < 0.000000001, "img_mix with the shape mask equals the fill"); n[0] = n[0] + 1;
+  # gradients: the formulas written again per pixel
+  let gs = vx_stop_list(3); vx_stop_put(gs, 0, 0, 16711680, 1); vx_stop_put(gs, 1, 0.4, 65280, 1); vx_stop_put(gs, 2, 1, 255, 1);
+  let spreads = array(3); let sp2 = 0;
+  while sp2 < 3 {
+    let lg = vx_linear(2, 1, 9, 6, gs, sp2);
+    let got2 = vec_fill(bgimg, pw, ph, full, 0, lg, 1, 0);
+    chk(maxdiff(ref_linear(pw, ph, 2, 1, 9, 6, sp2, gs), got2) < 0.000000001, concat("linear gradient, spread ", text(sp2)));
+    let rg = vx_radial(6, 4, 5, 4.2, 3.1, gs, sp2);
+    chk(maxdiff(ref_radial(pw, ph, 6, 4, 5, 4.2, 3.1, sp2, gs), vec_fill(bgimg, pw, ph, full, 0, rg, 1, 0)) < 0.000000001, concat("radial gradient with a focus, spread ", text(sp2)));
+    n[0] = n[0] + 2; sp2 = sp2 + 1;
+  }
+  # the paint matrix moves the gradient with the shape
+  let lgm = vx_paint_xf(vx_linear(0, 0, 1, 0, gs, 0), vx_mul(vx_translate(2, 0), vx_scale(8, 1)));
+  chk(maxdiff(vec_fill(bgimg, pw, ph, full, 0, lgm, 1, 0), ref_linear(pw, ph, 2, 0, 10, 0, 0, gs)) < 0.000000001, "paint matrix"); n[0] = n[0] + 1;
+  # a hard stop and a gradient with no extent
+  let hs = vx_stop_list(3); vx_stop_put(hs, 0, 0, 16711680, 1); vx_stop_put(hs, 1, 0.5, 16711680, 1); vx_stop_put(hs, 2, 0.5, 255, 1);
+  let hg = vec_fill(bgimg, pw, ph, full, 0, vx_linear(0, 0, 12, 0, hs, 0), 1, 0);
+  chk(near(hg[5 * 3], 255, 0.000000001), "before the hard stop: first colour"); chk(near(hg[6 * 3 + 2], 255, 0.000000001), "at the hard stop the later colour wins");
+  # a pixel centre that falls exactly on a hard stop in the middle of the list (t = 0.5 at x = 6.5): the later colour
+  let hs4 = vx_stop_list(4); vx_stop_put(hs4, 0, 0, 16711680, 1); vx_stop_put(hs4, 1, 0.5, 16711680, 1);
+  vx_stop_put(hs4, 2, 0.5, 255, 1); vx_stop_put(hs4, 3, 1, 65280, 1);
+  let hx = vec_fill(bgimg, pw, ph, full, 0, vx_linear(0, 0, 13, 0, hs4, 0), 1, 0);
+  chk(near(hx[6 * 3 + 2], 255, 0.000000001), "a pixel centre exactly on a hard stop takes the later colour");
+  chk(near(hx[5 * 3], 255, 0.000000001), "just before the hard stop: the earlier colour");
+  let dg = vec_fill(bgimg, pw, ph, full, 0, vx_linear(3, 3, 3, 3, gs, 0), 1, 0);
+  chk(near(dg[2], 255, 0.000000001), "a gradient with no extent paints its last stop"); n[0] = n[0] + 5;
+
+  return 0;
+}
+
+fn t_svg(n) {
+  let id = vx_identity();
+  # ================================================================ 5. SVG scene round trip and group opacity
+  let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='30' viewBox='0 0 80 60'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#f00'/><stop offset='1' stop-color='#00f' stop-opacity='0.5'/></linearGradient></defs><g transform='translate(5 5)' opacity='0.7'><rect x='0' y='0' width='30' height='20' rx='4' fill='url(#g)' stroke='black' stroke-width='2' stroke-dasharray='4 2'/><circle cx='50' cy='20' r='8' fill='#0a0' fill-rule='evenodd'/></g><path d='M5 50 L20 40 Q30 55 40 45 A5 5 0 0 1 50 45 Z' fill='none' stroke='#555' stroke-linejoin='round'/></svg>";
+  let sc1 = vec_svg_read(svg);
+  chk(sc1[0] == 40, "svg width"); chk(sc1[1] == 30, "svg height"); chk(len(sc1[2]) == 5, "svg items: group, rect, circle, end, path"); n[0] = n[0] + 3;
+  let out_svg = vec_svg_write(sc1); let sc2 = vec_svg_read(out_svg);
+  chk(len(sc2[2]) == len(sc1[2]), "round trip keeps the items");
+  let img1 = vx_scene_render(sc1, 40, 30, 16777215); let img2 = vx_scene_render(sc2, 40, 30, 16777215);
+  chk(maxdiff(img1, img2) < 0.01, "an exported SVG renders as the original"); n[0] = n[0] + 2;
+  let out2 = vec_svg_write(sc2);
+  chk(len(out2) == len(out_svg), "writing twice is stable"); chk(out2 == out_svg, "write(read(write(x))) = write(x)"); n[0] = n[0] + 2;
+  # group opacity composites the group as a unit: two overlapping shapes at 0.5 differ from each at 0.5
+  let g1 = vec_svg_read("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><g opacity='0.5'><rect width='6' height='10' fill='#000'/><rect x='4' width='6' height='10' fill='#000'/></g></svg>");
+  let gi = vx_scene_render(g1, 10, 10, 16777215);
+  chk(near(gi[5 * 3], 127.5, 0.000000001), "overlap inside a group at opacity 0.5 is 0.5 grey, not 0.25"); n[0] = n[0] + 1;
+
+  return 0;
+}
+
+fn t_bool(n) {
+  let id = vx_identity();
+  # ================================================================ 6. boolean operations
+  let ra = vx_poly(vx_poly_pts4(0, 0, 10, 0, 10, 10, 0, 10), 1); let rb = vx_poly(vx_poly_pts4(6, 4, 16, 4, 16, 14, 6, 14), 1);
+  let ia = 100; let inter = 4 * 6;
+  chk(near(vec_area(vx_union(ra, rb), id), (200 - inter), 0.0000001), "union of two squares");
+  chk(near(vec_area(vx_intersect(ra, rb), id), inter, 0.0000001), "intersection of two squares");
+  chk(near(vec_area(vx_subtract(ra, rb), id), (100 - inter), 0.0000001), "difference");
+  chk(near(vec_area(vx_xor(ra, rb), id), (200 - 2 * inter), 0.0000001), "exclusive or");
+  n[0] = n[0] + 4;
+  chk(near(vec_area(vx_union(ra, ra), id), 100, 0.0000001), "A union A"); chk(near(vec_area(vx_intersect(ra, ra), id), 100, 0.0000001), "A intersect A");
+  chk(len(vx_subtract(ra, ra)) == 0, "A minus A is empty"); chk(len(vx_xor(ra, ra)) == 0, "A xor A is empty");
+  chk(near(vec_area(vx_union(ra, array(0)), id), 100, 0.0000001), "A union empty"); chk(len(vx_intersect(ra, array(0))) == 0, "A intersect empty");
+  chk(near(vec_area(vx_subtract(ra, array(0)), id), 100, 0.0000001), "A minus empty");
+  n[0] = n[0] + 7;
+  # squares that share an edge fuse into one rectangle without a seam; a shared corner and a disjoint pair stay as they are
+  let rc = vx_poly(vx_poly_pts4(10, 0, 20, 0, 20, 10, 10, 10), 1);
+  let fused = vx_union(ra, rc);
+  chk(near(vec_area(fused, id), 200, 0.0000001), "squares sharing an edge"); chk(len(fused) == 4 * 3 + 1, "the seam disappears: one rectangle of four corners");
+  # the order of the operands changes which of two coincident edges comes first in a slab: the seam goes either way
+  let fused2 = vx_union(rc, ra);
+  chk(near(vec_area(fused2, id), 200, 0.0000001), "squares sharing an edge, operands the other way round");
+  chk(len(fused2) == 4 * 3 + 1, "the seam disappears in either order of the operands");
+  chk(len(vx_xor(ra, rc)) == 4 * 3 + 1, "exclusive or of squares sharing an edge is one rectangle");
+  chk(len(vx_xor(rc, ra)) == 4 * 3 + 1, "exclusive or, operands the other way round");
+  # a slanted edge cut by the heights of another shape's vertices keeps no rounding kinks: 3 + 4 corners only
+  let tri2 = vx_poly(vx_poly_pts3(0, 0, 97, 3, 33, 89), 1); let box2 = vx_poly(vx_poly_pts4(100, 20, 120, 20, 120, 60, 100, 60), 1);
+  let sep = vx_union(tri2, box2);
+  chk(len(sep) == (3 * 3 + 1) + (4 * 3 + 1), "a triangle and a distant box: no extra vertices on the slanted edges");
+  chk(near(vec_area(sep, id), poly_area(pt_list(vx_poly_pts3(0, 0, 97, 3, 33, 89))) + 800, 0.001), "their union is the sum of their areas");
+  n[0] = n[0] + 6;
+  let corner_sq = vx_poly(vx_poly_pts4(10, 10, 20, 10, 20, 20, 10, 20), 1);
+  chk(near(vec_area(vx_union(ra, corner_sq), id), 200, 0.0000001), "squares sharing a corner");
+  chk(near(vec_area(vx_intersect(ra, corner_sq), id), 0, 0.0000001), "squares sharing a corner do not intersect");
+  n[0] = n[0] + 4;
+  # a hole: a small square inside a large one
+  let big = vx_poly(vx_poly_pts4(0, 0, 20, 0, 20, 20, 0, 20), 1); let small = vx_poly(vx_poly_pts4(5, 5, 9, 5, 9, 11, 5, 11), 1);
+  let holed = vx_subtract(big, small);
+  chk(near(vec_area(holed, id), (400 - 24), 0.0000001), "a hole has the opposite orientation");
+  chk(near(covsum(holed, 0, 24, 24), 400 - 24, 0.000001), "filling the result (non-zero) leaves the hole open"); n[0] = n[0] + 2;
+  # random convex polygons: intersection against exact convex clipping
+  let seed = 7; let bi = 0; let bworst = 0;
+  while bi < 12 {
+    seed = (seed * 1103 + 12345) % 65521; let ca = rand_convex(seed, 5 + bi % 4, 30, 30, 22);
+    seed = (seed * 1103 + 12345) % 65521; let cb2 = rand_convex(seed, 4 + bi % 5, 40, 34, 20);
+    let pa = vx_poly(ca, 1); let pb = vx_poly(cb2, 1);
+    let ex = convex_inter_area(pt_list(ca), pt_list(cb2)); let aa = poly_area(pt_list(ca)); let bb2 = poly_area(pt_list(cb2));
+    let ki = abs(vec_area(vx_intersect(pa, pb), id)); let ku = abs(vec_area(vx_union(pa, pb), id));
+    let kd = abs(vec_area(vx_subtract(pa, pb), id)); let kx = abs(vec_area(vx_xor(pa, pb), id));
+    let e = abs(ki - ex) + abs(ku - (aa + bb2 - ex)) + abs(kd - (aa - ex)) + abs(kx - (aa + bb2 - 2 * ex));
+    if e > bworst { bworst = e; }
+    chk(e < 0.001, concat("boolean areas against exact convex clipping, pair ", text(bi)));
+    n[0] = n[0] + 1; bi = bi + 1;
+  }
+  # offsets: Steiner's formula for a convex polygon, exact for a rectangle
+  let rr = vx_rect(10, 10, 40, 20);
+  let grown = vx_offset(rr, 3); let shrunk = vx_offset(rr, 0 - 3);
+  chk(near(abs(vec_area(grown, id)), 40 * 20 + 120 * 3 + pi() * 9, 0.3), "grown rectangle: A + P d + pi d^2");
+  chk(near(abs(vec_area(shrunk, id)), 34 * 14, 0.0000001), "shrunk rectangle: (w - 2d)(h - 2d)");
+  chk(len(vx_offset(rr, 0 - 11)) == 0, "a region shrunk by more than its half width is empty");
+  n[0] = n[0] + 3;
+
+  return 0;
+}
+
+fn main() {
+  let n = array(2);
+  t_cover(n);
+  t_paths(n);
+  t_stroke(n);
+  t_paint(n);
+  t_svg(n);
+  t_bool(n);
+  print(concat("vector: ", concat(text(n[0]), " checks pass")));
+  print(concat("vector: worst flatten deviation / tolerance ", text(n[1])));
+  return 0;
+}
+
+# helpers used above ------------------------------------------------------------------------------------------------
+fn vx_poly_pts3(a, b, c, d, e, f) { let p = array(6); p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; p[5] = f; return p; }
+fn vx_poly_pts(a, b, c, d, e, f) { return vx_poly_pts3(a, b, c, d, e, f); }
+fn vx_poly_pts4(a, b, c, d, e, f, g, h) { let p = array(8); p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; p[5] = f; p[6] = g; p[7] = h; return p; }
+fn vx_poly_pts5(a, b, c, d, e, f, g, h, i, j) {
+  let p = array(10); p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; p[5] = f; p[6] = g; p[7] = h; p[8] = i; p[9] = j; return p;
+}
+fn vx_poly_pts6(a, b, c, d, e, f, g, h, i, j, k, l) {
+  let p = array(12); p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; p[5] = f; p[6] = g; p[7] = h; p[8] = i; p[9] = j; p[10] = k; p[11] = l; return p;
+}
+fn vx_poly_pts8(a, b, c, d, e, f, g, h, i, j, k, l, m, nn, o, q) {
+  let p = array(16); p[0] = a; p[1] = b; p[2] = c; p[3] = d; p[4] = e; p[5] = f; p[6] = g; p[7] = h; p[8] = i; p[9] = j; p[10] = k;
+  p[11] = l; p[12] = m; p[13] = nn; p[14] = o; p[15] = q; return p;
+}
+fn vec_subpoly(f) { return f; }
+fn sarea(path, width, join, cap, miter, dashes, off, tol, m, W, H) {
+  return covsum(vec_stroke(path, m, width, join, cap, miter, dashes, off, tol), 0, W, H);
+}
+fn brute_stroke(p, hw, w, h, K) {
+  let o = array(w * h); let y = 0; let m = len(p) / 2;
+  while y < h {
+    let x = 0;
+    while x < w {
+      let c = 0; let j = 0;
+      while j < K {
+        let i = 0;
+        while i < K {
+          let sx = x + (i + 0.5) / K; let sy = y + (j + 0.5) / K; let s = 0; let q = 0;
+          while q + 1 < m { if seg_dist(sx, sy, p[2 * q], p[2 * q + 1], p[2 * q + 2], p[2 * q + 3]) <= hw { s = 1; } q = q + 1; }
+          c = c + s; i = i + 1;
+        }
+        j = j + 1;
+      }
+      o[y * w + x] = c / (K * K); x = x + 1;
+    }
+    y = y + 1;
+  }
+  return o;
+}
+fn spread_t(t, sp) {
+  if sp == 0 { return min(1, max(0, t)); }
+  if sp == 1 { let u = t - 2 * floor(t / 2); if u > 1 { u = 2 - u; } return u; }
+  return t - floor(t);
+}
+fn stop_col(gs, t, c) {   # colour channel c (1 r, 2 g, 3 b) of the stop list gs at t
+  let n = len(gs) / 5;
+  if t <= gs[0] { return gs[c]; }
+  if t >= gs[(n - 1) * 5] { return gs[(n - 1) * 5 + c]; }
+  let i = 0;
+  while gs[(i + 1) * 5] <= t { i = i + 1; }
+  let u = (t - gs[i * 5]) / (gs[(i + 1) * 5] - gs[i * 5]);
+  return gs[i * 5 + c] + (gs[(i + 1) * 5 + c] - gs[i * 5 + c]) * u;
+}
+fn ref_linear(w, h, x1, y1, x2, y2, sp, gs) {
+  let o = array(w * h * 3); let y = 0; let dx = x2 - x1; let dy = y2 - y1;
+  while y < h { let x = 0; while x < w {
+    let t = spread_t(((x + 0.5 - x1) * dx + (y + 0.5 - y1) * dy) / (dx * dx + dy * dy), sp); let c = 1;
+    while c < 4 { o[(y * w + x) * 3 + c - 1] = stop_col(gs, t, c); c = c + 1; }
+    x = x + 1; } y = y + 1; }
+  return o;
+}
+# radial with a focus: find t >= 0 with |p - (f + t (c - f))| = t r by testing the circle family directly (bisection)
+fn ref_radial(w, h, cx, cy, r, fx, fy, sp, gs) {
+  let o = array(w * h * 3); let y = 0;
+  while y < h { let x = 0; while x < w {
+    let px = x + 0.5; let py = y + 0.5;
+    # f(t) = |p - f - t e| - t r  is positive at t = 0 (unless p = f) and decreasing in t for a focus inside the circle
+    let lo = 0; let hi = 1000; let it = 0;
+    while it < 200 {
+      let mid = (lo + hi) / 2; let ex = px - fx - mid * (cx - fx); let ey = py - fy - mid * (cy - fy);
+      if sqrt(ex * ex + ey * ey) - mid * r > 0 { lo = mid; } else { hi = mid; }
+      it = it + 1;
+    }
+    let t = spread_t((lo + hi) / 2, sp); let c = 1;
+    while c < 4 { o[(y * w + x) * 3 + c - 1] = stop_col(gs, t, c); c = c + 1; }
+    x = x + 1; } y = y + 1; }
+  return o;
+}
+fn rand_convex(seed, k, cx, cy, r) {   # k points on a jittered circle: convex because they are in angular order on a circle
+  let p = array(2 * k); let i = 0; let s = seed;
+  while i < k {
+    s = (s * 1103 + 12345) % 65521;
+    let a = (i + 0.2 + 0.6 * (s % 100) / 100) * 2 * pi() / k;
+    p[2 * i] = cx + r * cos(a); p[2 * i + 1] = cy + r * sin(a); i = i + 1;
+  }
+  return p;
+}
+fn convex_inter_area(a, b) {   # clip convex a by every edge of convex b (b must be counter-clockwise in math order, as built)
+  let cur = a; let n = len(b) / 2; let i = 0;
+  while i < n {
+    let j = (i + 1) % n;
+    let ax = b[2 * i]; let ay = b[2 * i + 1]; let bx = b[2 * j]; let by = b[2 * j + 1];
+    cur = clip_half(cur, ax, ay, bx, by);
+    if len(cur) == 0 { return 0; }
+    i = i + 1;
+  }
+  return poly_area(cur);
+}
+fn clip_half(p, ax, ay, bx, by) {   # keep the side of a->b where cross >= 0
+  let n = len(p) / 2; let o = list(); let i = 0;
+  while i < n {
+    let j = (i + 1) % n; let px = p[2 * i]; let py = p[2 * i + 1]; let qx = p[2 * j]; let qy = p[2 * j + 1];
+    let da = (bx - ax) * (py - ay) - (by - ay) * (px - ax); let db = (bx - ax) * (qy - ay) - (by - ay) * (qx - ax);
+    if da >= 0 {
+      if db >= 0 { push(o, qx); push(o, qy); }
+      if db < 0 { let t = da / (da - db); push(o, px + t * (qx - px)); push(o, py + t * (qy - py)); }
+    }
+    if da < 0 { if db >= 0 { let t = da / (da - db); push(o, px + t * (qx - px)); push(o, py + t * (qy - py)); push(o, qx); push(o, qy); } }
+    i = i + 1;
+  }
+  return o;
+}

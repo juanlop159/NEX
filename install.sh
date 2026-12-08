@@ -8,7 +8,7 @@ case "$(uname -s):$(uname -m)" in
 esac
 DEST="$HOME/.local/bin"
 BASE="$HOME/.local/share/nex"
-DATA="$BASE/0.0.16"
+DATA="$BASE/0.0.17"
 mkdir -p "$DEST" "$BASE"
 TMP=$(mktemp "$DEST/.nex.XXXXXX")
 STAGE=$(mktemp -d "$BASE/.stage.XXXXXX")

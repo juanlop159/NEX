@@ -98,6 +98,12 @@ jobs:
         run: python3 tests/listen_check.py
       - name: Delay and reverb equal their analytic transfer functions; the gate equals a numpy reference
         run: python3 tests/studio_fx_check.py
+      - name: Install the independent vector oracles (numpy, Pillow, matplotlib Agg, resvg)
+        run: python3 -m pip install --user --break-system-packages numpy pillow matplotlib resvg-py || python3 -m pip install --user numpy pillow matplotlib resvg-py
+      - name: VECTOR is exact where it says so (coverage against exact clipping, Agg and resvg 16x; flatten tolerance; strokes and dashes against closed forms; booleans; SVG refusals; adversarial inputs)
+        run: python3 tests/vector_check.py
+      - name: PLATE 011 is what VECTOR measures today (the sheet against its own SVG drawn by resvg, every reading measured again)
+        run: python3 tests/plate11_art.py
       - name: Direct executable structure and execution without a static linker
         run: python3 tests/native_image.py
       - name: PLATE 004 is drawn from the real toolchain, identically by nexvm and the Go host

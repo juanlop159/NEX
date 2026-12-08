@@ -1,0 +1,112 @@
+# Driver for tests/vector_check.py: reads files from the working directory, prints numbers one per line.
+#   0                         render in.svg at its own size on white and print every channel value (w*h*3 numbers)
+#   100                       the same, written to out.png (8 bit) instead
+#   101 w h                   render in.svg scaled to w x h (not at its own size) and print every channel value
+#   1  w h rule m*6           coverage of in.d (under the matrix) as w*h numbers 0..1
+#   2  w h join cap miter width dashoff tol m*6 nd d*nd     coverage of the stroke of in.d
+#   3  w h rule_a rule_b op tol                             coverage of in.d (A) op in2.d (B)
+#   4  rule_a rule_b op tol   writes the boolean result as path text to out.d
+#   5  tol m*6                prints area, length, bounds (4 numbers) and the flattened point count of in.d
+#   6  tol m*6                prints vec_flatten of in.d
+#   7                         in.svg -> vec_svg_read -> vec_svg_write -> out.svg
+#   8  width join cap miter dashoff tol m*6 nd d*nd         writes the stroke outline of in.d as path text to out.d
+#   9  w h rule m*6 paint*    coverage-weighted fill: prints the red channel of vec_fill of a white canvas with a solid paint
+#   10 and up                 one deliberately bad call each: every one must stop with a message
+use "../lib/vector.nex";
+fn mat(a) { return vx_m(arg(a), arg(a + 1), arg(a + 2), arg(a + 3), arg(a + 4), arg(a + 5)); }
+fn dashes(a) { let nd = arg(a); let d = array(nd); let i = 0; while i < nd { d[i] = arg(a + 1 + i); i = i + 1; } return d; }
+fn pcov(m, w, h) { let i = 0; while i < w * h { print(m[i * 3] / 255); i = i + 1; } return 0; }
+fn path_in() { return vec_path_parse(read("in.d")); }
+fn main() {
+  let mode = arg(0);
+  if mode == 0 {
+    let sc = vec_svg_read(read("in.svg"));
+    let w = floor(sc[0]); let h = floor(sc[1]);
+    let img = vx_scene_render(sc, w, h, 16777215); let i = 0;
+    while i < len(img) { print(img[i]); i = i + 1; }
+  }
+  if mode == 101 {
+    let sc = vec_svg_read(read("in.svg"));
+    let img = vx_scene_render(sc, arg(1), arg(2), 16777215); let i = 0;
+    while i < len(img) { print(img[i]); i = i + 1; }
+  }
+  if mode == 100 {
+    let sc = vec_svg_read(read("in.svg"));
+    let w = floor(sc[0]); let h = floor(sc[1]);
+    png("out.png", w, h, vx_scene_render(sc, w, h, 16777215));
+  }
+  if mode == 1 { pcov(vec_mask(arg(1), arg(2), vec_transform(path_in(), mat(4)), arg(3)), arg(1), arg(2)); }
+  if mode == 2 {
+    let o = vec_stroke(path_in(), mat(9), arg(6), arg(3), arg(4), arg(5), dashes(15), arg(7), arg(8));
+    pcov(vec_mask(arg(1), arg(2), o, 0), arg(1), arg(2));
+  }
+  if mode == 3 {
+    let r = vec_bool(path_in(), arg(3), vec_path_parse(read("in2.d")), arg(4), arg(5), arg(6));
+    pcov(vec_mask(arg(1), arg(2), r, 0), arg(1), arg(2));
+  }
+  if mode == 4 { write_text("out.d", vec_path_format(vec_bool(path_in(), arg(1), vec_path_parse(read("in2.d")), arg(2), arg(3), arg(4)))); }
+  if mode == 5 {
+    let p = vec_transform(path_in(), mat(2)); let b = vec_bounds(p, vx_identity());
+    print(vec_area(p, vx_identity())); print(vec_length(p, arg(1)));
+    print(b[0]); print(b[1]); print(b[2]); print(b[3]);
+    let f = vec_flatten(p, vx_identity(), arg(1)); print(len(f));
+  }
+  if mode == 6 {
+    let f = vec_flatten(path_in(), mat(2), arg(1)); let i = 0;
+    while i < len(f) { print(f[i]); i = i + 1; }
+  }
+  if mode == 7 { write_text("out.svg", vec_svg_write(vec_svg_read(read("in.svg")))); }
+  if mode == 8 {
+    write_text("out.d", vec_path_format(vec_stroke(path_in(), mat(7), arg(1), arg(2), arg(3), arg(4), dashes(13), arg(5), arg(6))));
+  }
+  if mode == 9 {
+    let w = arg(1); let h = arg(2); let img = vx_canvas(w, h, 16777215);
+    let p = vec_transform(path_in(), mat(4));
+    let o = vec_fill(img, w, h, p, arg(3), vx_rgba(arg(10), arg(11), arg(12), arg(13)), arg(14), arg(15));
+    let i = 0; while i < w * h { print(o[i * 3]); i = i + 1; }
+  }
+  # bad calls
+  let p0 = vx_rect(0, 0, 4, 4); let id = vx_identity(); let img0 = vx_canvas(4, 4, 0); let nn = array(0); let red = vx_rgb(255, 0, 0);
+  if mode == 10 { let b = array(3); b[0] = 0; b[1] = 1 / 0; b[2] = 0; vec_fill(img0, 4, 4, b, 0, red, 1, 0); }
+  if mode == 11 { let b = array(3); b[0] = 9; vec_flatten(b, id, 1); }
+  if mode == 12 { let b = array(5); b[0] = 1; b[1] = 1; b[2] = 1; b[3] = 1; b[4] = 1; vec_flatten(b, id, 1); }
+  if mode == 13 { let b = array(3); b[0] = 0; b[1] = 1000000000000; b[2] = 0; vec_area(b, id); }
+  if mode == 14 { vec_fill(img0, 5, 4, p0, 0, red, 1, 0); }
+  if mode == 15 { vec_fill(img0, 4, 4, p0, 2, red, 1, 0); }
+  if mode == 16 { vec_fill(img0, 4, 4, p0, 0, red, 1.5, 0); }
+  if mode == 17 { vec_fill(img0, 4, 4, p0, 0, red, 1, 7); }
+  if mode == 18 { vec_fill(img0, 4, 4, p0, 0, vx_rgb(300, 0, 0), 1, 0); }
+  if mode == 19 { vec_fill(vx_canvas(4001, 1, 0), 4001, 1, p0, 0, red, 1, 0); }
+  if mode == 20 { vec_flatten(p0, id, 0); }
+  if mode == 21 { vec_flatten(p0, id, 100000); }
+  if mode == 22 { vec_stroke(p0, id, 0 - 1, 0, 0, 4, nn, 0, 0.1); }
+  if mode == 23 { vec_stroke(p0, id, 1, 3, 0, 4, nn, 0, 0.1); }
+  if mode == 24 { vec_stroke(p0, id, 1, 0, 3, 4, nn, 0, 0.1); }
+  if mode == 25 { vec_stroke(p0, id, 1, 0, 0, 0.5, nn, 0, 0.1); }
+  if mode == 26 { let d = array(2); vec_stroke(p0, id, 1, 0, 0, 4, d, 0, 0.1); }
+  if mode == 27 { let d = array(2); d[0] = 1; d[1] = 0 - 1; vec_stroke(p0, id, 1, 0, 0, 4, d, 0, 0.1); }
+  if mode == 28 { let d = array(1); d[0] = 0.0000001; vec_stroke(vx_line(0, 0, 100000000, 0), id, 1, 0, 0, 4, d, 0, 0.1); }
+  if mode == 29 { vec_stroke(p0, vx_m(1, 0, 0, 1, 0, 0), 1, 0, 0, 4, nn, 0 - 1000000000000, 0.1); }
+  if mode == 30 { vec_transform(p0, vx_m(1, 0, 0, 1, 0, 1 / 0)); }
+  if mode == 31 { vec_transform(p0, array(5)); }
+  if mode == 32 { let m = vx_m(1000000000, 0, 0, 1000000000, 0, 0); vec_transform(vx_rect(1000000000, 0, 1, 1), m); }
+  if mode == 33 { vec_bounds(array(0), id); }
+  if mode == 34 { vec_path_parse("L 5 5"); }
+  if mode == 35 { vec_path_parse("M 0 0 L 5"); }
+  if mode == 36 { vec_path_parse("M 0 0 A 1 1 0 2 0 5 5"); }
+  if mode == 37 { vec_path_parse("M 0 0 X 5 5"); }
+  if mode == 38 { vec_path_parse("M 0 0 L 1e999 5"); }
+  if mode == 39 { vec_bool(p0, 0, p0, 0, 4, 0.1); }
+  if mode == 40 { vec_bool(vx_rect(0, 0, 100000000000, 1), 0, p0, 0, 0, 0.1); }
+  if mode == 41 { vec_fill(img0, 4, 4, p0, 0, vx_radial(1, 1, 0 - 1, 1, 1, vx_stops2(0, 255), 0), 1, 0); }
+  if mode == 42 { vec_fill(img0, 4, 4, p0, 0, vx_radial(1, 1, 2, 5, 5, vx_stops2(0, 255), 0), 1, 0); }
+  if mode == 43 { let g = vx_linear(0, 0, 1, 0, vx_stops2(0, 255), 5); vec_fill(img0, 4, 4, p0, 0, g, 1, 0); }
+  if mode == 44 { let g = vx_paint_xf(vx_linear(0, 0, 1, 0, vx_stops2(0, 255), 0), vx_m(0, 0, 0, 0, 0, 0)); vec_fill(img0, 4, 4, p0, 0, g, 1, 0); }
+  if mode == 45 { let s = vx_stop_list(2); vx_stop_put(s, 0, 0.8, 0, 1); vx_stop_put(s, 1, 0.2, 255, 1); vec_fill(img0, 4, 4, p0, 0, vx_linear(0, 0, 1, 0, s, 0), 1, 0); }
+  if mode == 46 { vec_svg_read("<svg"); }
+  if mode == 47 { vec_svg_read("<html/>"); }
+  if mode == 48 { vec_svg_read("<svg xmlns='http://www.w3.org/2000/svg'><rect width='1' height='1'/></svg>"); }
+  if mode == 49 { vec_svg_write(list()); }
+  if mode == 50 { vec_flatten(vx_cat(vx_pm(0, 0), vx_pc(0, 0, 900000000, 900000000, 0 - 900000000, 900000000)), id, 0.000001); }
+  return 0;
+}

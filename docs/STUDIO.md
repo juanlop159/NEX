@@ -12,6 +12,10 @@ It is **not** a generative model. NEX does not turn a prompt into photoreal foot
 
 *PLATE 010 is drawn by [`art/sketch/plate10.nex`](../art/sketch/plate10.nex): the effects below, measured while the sheet is drawn. Five of its 47 readings miss their tolerance and are shown as misses.*
 
+![PLATE 011](../assets/plate-011.png)
+
+*PLATE 011 is drawn by [`art/sketch/plate11.nex`](../art/sketch/plate11.nex): the vector kit below, measured while the sheet is drawn. 37 of its 44 readings are as written; the 7 crosses are shown.*
+
 ## Layers
 
 | Layer | Where | What |
@@ -20,6 +24,7 @@ It is **not** a generative model. NEX does not turn a prompt into photoreal foot
 | Library | `lib/studio.nex`, `lib/studio_text.nex` | Easing, keyframes, backgrounds, effects, transitions, text. Written in NEX, composed from the kernels. |
 | Timeline | `lib/timeline.nex`, `tools/studio_render.nex` | An edit described as JSON, validated, rendered frame by frame. |
 | Film | `nex movie` | Joins `frame_%03d.png` and `resonance.wav` into an AVI. |
+| Vector | `cmd/nex/studio_vector*.go`, `lib/vector.nex` | Paths, exact-coverage fills, strokes, dashes, gradients, boolean operations, SVG. Its own page: [VECTOR.md](VECTOR.md). |
 
 Images are packed RGB arrays: `w*h*3` numbers, 0 to 255. Colours are packed `0xRRGGBB` numbers. Audio is stereo-interleaved floats in -1..1, the layout `wav` writes. Every function returns a new value and never changes its arguments.
 
@@ -84,6 +89,18 @@ All limits are checked: sizes up to 4000 per side, finite numbers, matching leng
 
 The limiter estimates inter-sample peaks with 64-tap windowed-sinc interpolation at 8x, applies a lookahead gain, then measures its own output the same way and limits again (at most three extra passes). On the test material the 16x FFT-oversampled peak stays within 0.5 percent of the ceiling (about 0.04 dB). It is **not** a certified true-peak limiter.
 
+**Vector** (full semantics, limits and verification in [VECTOR.md](VECTOR.md); a path is an array of commands, a matrix is six numbers)
+
+| Call | Meaning |
+|---|---|
+| `vec_path_parse(text)` / `vec_path_format(path)` | SVG path data to a path and back. |
+| `vec_transform(path, m)` / `vec_bounds(path, m)` / `vec_area(path, m)` | Affine map (arcs stay exact), exact bounding box, exact signed area. |
+| `vec_flatten(path, m, tol)` / `vec_length(path, tol)` | Polylines within `tol` of the curve (a guarantee), and their length. |
+| `vec_fill(img, w, h, path, rule, paint, opacity, mode)` / `vec_mask(w, h, path, rule)` | Exact area coverage under the non-zero (0) or even-odd (1) rule, composited with a solid or gradient paint and a blend mode of `img_blend`, or returned as a mask for `img_mix`. |
+| `vec_stroke(path, m, width, join, cap, miter, dashes, dash_offset, tol)` | The outline of a stroke (joins, caps, dashes) as a path to fill non-zero. |
+| `vec_bool(a, rule_a, b, rule_b, op, tol)` | Union, intersection, difference, exclusive or of two regions. |
+| `vec_svg_read(text)` / `vec_svg_write(scene)` | A stated subset of SVG to a scene and back; what is not supported is refused with a message. |
+
 ## Library
 
 `lib/studio.nex`: `st_ease`, `st_track` (keyframes), `st_solid`, `st_field` + `st_crop` + `st_aurora` (a flowing three-colour background), `st_bloom`, `st_vignette`, `st_grain`, `st_grade`, `st_zoom`, `st_rotate`, `st_shake`, `st_glitch`, `st_ripple`, `st_film`, `st_orb`, `st_place`, and the transitions `st_tr_fade`, `st_tr_wipe`, `st_tr_push`, `st_tr_zoom`, `st_tr_flash`, `st_tr_glitch`, `st_tr_ripple`.
@@ -129,6 +146,8 @@ Clip kinds: `solid`, `aurora`, `orb`, `image` (cover fit with an animated `zoom`
 - Delay and reverb are also checked against their closed-form transfer functions: the kernel's impulse response is Fourier-transformed in Python and compared with the formula (delay line with feedback and damping; Freeverb's combs, allpass stages and stereo mix). The worst difference on the runs recorded here is under 1e-9 (`tests/studio_fx_check.py`). The gate is compared with a numpy reference written in a different formulation. 27 deliberate breakages of these kernels (a changed delay, a shifted tuning, a wrong sign, a dropped channel) all make the checks fail.
 - The library (`tests/studio_lib.nex`, `studio_text.nex`, `timeline.nex`) is tested by properties: transitions reach both ends, push moves the right way, fades are linear, identities are identities.
 - Tests found real defects while this was written: a transition that moved the wrong way, a limiter that skipped the first milliseconds, a text width that disagreed with how text is drawn.
+
+- Vector graphics have their own page with their own checks ([`docs/VECTOR.md`](VECTOR.md)): references in NEX (`tests/vector.nex`, 220 checks), independent oracles in Python (`tests/vector_check.py`: exact clipping in numpy, matplotlib Agg, resvg at 16x), 68 hand-written mutants of the kernels (`tests/vector_mutate.py`) and PLATE 011 (`tests/plate11_art.py`). 67 of the 68 mutants are caught; the one survivor is argued to be equivalent and is listed as such.
 
 Music has its own page: [`docs/MUSIC.md`](MUSIC.md). What is and is not covered, compared with the tools editors use, is in [`docs/STUDIO_COVERAGE.md`](STUDIO_COVERAGE.md).
 

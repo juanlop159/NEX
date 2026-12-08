@@ -291,5 +291,8 @@ func studioMerge(m map[string]int) map[string]int {
 	for k, v := range studioArities {
 		m[k] = v
 	}
+	for k, v := range vectorArities {
+		m[k] = v
+	}
 	return m
 }
