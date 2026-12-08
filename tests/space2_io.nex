@@ -1,0 +1,118 @@
+# Driver for tests/space2_check.py. Reads in.wav (and key.wav, ir.wav) from the working directory and prints the result one value per line.
+#   0 gate2     threshold attack hold release range look hp lp usekey      (key.wav is the sidechain when usekey is 1)
+#   1 convolve  mix tail_ms                                                 (ir.wav is the impulse response)
+#   2 modfx     base depth lfo spread feedback mix tail
+#   3 image ir  lx ly lz ax0 ax1 ay0 ay1 az0 az1  sx sy sz  mx my mz  rate dur     (the mono response of the room)
+#   4 images    lx ly lz ax0 ax1 ay0 ay1 az0 az1  sx sy sz  mx my mz  rmax         (the flat list [distance, amplitude, ...])
+#   5 voice     kind hz seconds amp rate                                    (writes out.wav: one note of audio_voice, 16 bit)
+#   6 sine      hz frames rate base depth lfo spread feedback mix tail          (audio_modfx of a sine made here in double precision: L = sin, R = sin + 0.5)
+#   7 sparse    mix tail step                                                   (audio_convolve of in.wav by ir.wav; prints the frame count, then the left and right
+#                                                                                values at every step-th frame and at the last 4, then the seconds the kernel took)
+#   8 noise     n m seedx seedh                                                 (audio_convolve of two integer-generator noises, full precision, mix 1, tail m frames; prints all)
+#   10 and up   one deliberately bad call each: every one must stop with a message
+use "../lib/space.nex";
+fn room(a) { return sp_room6(arg(a), arg(a + 1), arg(a + 2), arg(a + 3), arg(a + 4), arg(a + 5), arg(a + 6), arg(a + 7), arg(a + 8)); }
+fn pt(a) { return sp_pt(arg(a), arg(a + 1), arg(a + 2)); }
+fn main() {
+  let mode = arg(0); let i = 0; let v = array(0);
+  if mode == 0 {
+    let w = wav_read("in.wav"); let key = array(0);
+    if arg(9) == 1 { let kw = wav_read("key.wav"); key = kw[1]; }
+    v = audio_gate2(w[1], w[0], arg(1), arg(2), arg(3), arg(4), arg(5), key, arg(6), arg(7), arg(8));
+  }
+  if mode == 1 { let w = wav_read("in.wav"); let h = wav_read("ir.wav"); v = audio_convolve(w[1], h[1], w[0], arg(1), arg(2)); }
+  if mode == 2 { let w = wav_read("in.wav"); v = audio_modfx(w[1], w[0], arg(1), arg(2), arg(3), arg(4), arg(5), arg(6), arg(7)); }
+  if mode == 3 { v = sp_image_ir(room(1), pt(10), pt(13), arg(16), arg(17)); }
+  if mode == 6 {
+    let n = arg(2); let x = array(n * 2); let k = 0;
+    while k < n { x[k * 2] = sin(2 * 3.141592653589793 * arg(1) * k / arg(3)); x[k * 2 + 1] = sin(2 * 3.141592653589793 * arg(1) * k / arg(3) + 0.5); k = k + 1; }
+    v = audio_modfx(x, arg(3), arg(4), arg(5), arg(6), arg(7), arg(8), arg(9), arg(10));
+  }
+  if mode == 7 {
+    let w = wav_read("in.wav"); let h = wav_read("ir.wav"); let t0 = seconds();
+    let y = audio_convolve(w[1], h[1], w[0], arg(1), arg(2)); let el = seconds() - t0;
+    let nf = len(y) / 2; let step = arg(3); let q = 0; let o = list();
+    push(o, nf);
+    while q < nf { push(o, y[q * 2]); push(o, y[q * 2 + 1]); q = q + step; }
+    q = nf - 4; if q < 0 { q = 0; }
+    while q < nf { push(o, y[q * 2]); push(o, y[q * 2 + 1]); q = q + 1; }
+    push(o, el);
+    v = array(len(o)); let z = 0; while z < len(o) { v[z] = o[z]; z = z + 1; }
+  }
+  if mode == 8 {
+    let nx = arg(1); let nh = arg(2); let x = array(nx * 2); let h = array(nh * 2); let s = arg(3); let j = 0;
+    while j < nx * 2 { s = (s * 1103 + 12345) % 65521; x[j] = (s % 2000) / 1000 - 1; j = j + 1; }
+    s = arg(4); j = 0;
+    while j < nh * 2 { s = (s * 1103 + 12345) % 65521; h[j] = (s % 2000) / 1000 - 1; j = j + 1; }
+    v = audio_convolve(x, h, 8000, 1, nh * 1000 / 8000);
+  }
+  if mode == 5 { wav("out.wav", arg(5), audio_voice(arg(1), arg(2), arg(3), arg(4), arg(5))); }
+  if mode == 4 {
+    let l = sp_images(room(1), pt(10), pt(13), arg(16)); v = array(len(l)); let k = 0;
+    while k < len(l) { v[k] = l[k]; k = k + 1; }
+  }
+  # bad calls: a wav in.wav of 100 frames is expected
+  if mode >= 10 {
+    let w = wav_read("in.wav"); let x = w[1]; let r = w[0]; let ok = array(4); ok[0] = 0.5; ok[1] = 0.25; ok[2] = 0.5; ok[3] = 0.25;
+    if mode == 10 { v = audio_gate2(x, r, 5, 1, 10, 50, 0 - 60, array(0), 0, 0, 0); }                    # threshold above 0 dB
+    if mode == 11 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0 - 1, 0, 0); }            # negative lookahead
+    if mode == 12 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 500, 0, 0); }             # lookahead over 200 ms
+    if mode == 13 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0, 0 - 5, 0); }           # negative high-pass
+    if mode == 14 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0, 0, 10); }              # low-pass under 20 Hz
+    if mode == 15 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0, 0, 20000); }           # low-pass above 0.45 of the rate
+    if mode == 16 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0, 3000, 2000); }         # high-pass above the low-pass
+    if mode == 17 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(4), 0, 0, 0); }              # sidechain of another length
+    if mode == 18 { v = audio_convolve(x, array(0), r, 1, 0); }                                        # empty response
+    if mode == 19 { v = audio_convolve(x, array(3), r, 1, 0); }                                        # odd length: not stereo
+    if mode == 20 { v = audio_convolve(x, ok, r, 1.5, 0); }                                            # mix over 1
+    if mode == 21 { v = audio_convolve(x, ok, r, 1, 0 - 1); }                                          # negative tail
+    if mode == 22 { v = audio_convolve(x, ok, r, 1, 100000); }                                         # tail over 60 s
+    if mode == 23 { v = audio_convolve(x, ok, 4000, 1, 0); }                                           # rate under 8000
+    if mode == 24 { let bad = array(4); bad[1] = 1 / 0; v = audio_convolve(x, bad, r, 1, 0); }          # a non finite response
+    if mode == 25 { let bad = array(4); bad[2] = 0 / 0; v = audio_convolve(x, bad, r, 1, 0); }          # NaN in the response
+    if mode == 26 { v = audio_convolve(x, array(8100000), r, 1, 0); }                                  # response over 4 000 000 frames
+    # mode 27 is unused: the largest array NEX makes (16 000 000 numbers) cannot reach the 20 000 000 frame output limit of audio_convolve
+    if mode == 28 { v = audio_modfx(x, r, 20, 5, 1, 0, 0, 0.5, 0 - 1); }                               # negative tail
+    if mode == 29 { v = audio_modfx(x, r, 2, 5, 1, 0, 0, 0.5, 10); }                                   # depth over the base
+    if mode == 30 { v = audio_modfx(x, r, 200, 5, 1, 0, 0, 0.5, 10); }                                 # base over 100 ms
+    if mode == 31 { v = audio_modfx(x, r, 0.3, 0, 1, 0, 0, 0.5, 10); }                                 # minimum delay of 2.4 frames, under 3
+    if mode == 32 { v = audio_modfx(x, r, 5, 1, 30, 0, 0, 0.5, 10); }                                  # lfo over 20 Hz
+    if mode == 33 { v = audio_modfx(x, r, 5, 1, 1, 0, 0.99, 0.5, 10); }                                # feedback over 0.98
+    if mode == 34 { v = audio_modfx(x, r, 5, 1, 1, 0, 0 - 0.99, 0.5, 10); }                            # feedback under -0.98
+    if mode == 35 { v = audio_modfx(x, r, 5, 1, 1, 0, 0, 1.5, 10); }                                   # mix over 1
+    if mode == 36 { v = audio_modfx(x, r, 5, 1, 1, 400, 0, 0.5, 10); }                                 # spread over 360 degrees
+    if mode == 37 { v = audio_modfx(x, r, 5, 1, 1, 0, 0, 0.5, 100000); }                               # tail over 30 s
+    if mode == 38 { v = audio_modfx(x, r, 5 / 0, 1, 1, 0, 0, 0.5, 10); }                               # infinite base
+    if mode == 39 { v = audio_modfx(x, r, 5, 1, 0 / 0, 0, 0, 0.5, 10); }                               # NaN lfo
+    if mode == 40 { v = audio_modfx(array(5), r, 5, 1, 1, 0, 0, 0.5, 10); }                            # odd length
+    if mode == 41 { v = sp_room(0, 3, 3, 0.2); }                                                       # a side of zero
+    if mode == 42 { v = sp_room(3, 3, 3, 1.5); }                                                       # absorption over 1
+    if mode == 43 { v = sp_image_ir(sp_room(6, 5, 3, 0.2), sp_pt(7, 1, 1), sp_pt(2, 2, 2), 8000, 0.1); }  # source outside the room
+    if mode == 44 { v = sp_image_ir(sp_room(6, 5, 3, 0.2), sp_pt(1, 1, 1), sp_pt(1, 1, 1), 8000, 0.1); }  # source and microphone together
+    if mode == 45 { v = sp_image_ir(sp_room(6, 5, 3, 0.2), sp_pt(1, 1, 1), sp_pt(2, 2, 2), 8000, 0); }    # no duration
+    if mode == 46 { v = sp_rt60(array(100), 8000, 0 - 5, 0 - 25); }                                    # a silent response
+    if mode == 47 { v = sp_eyring(sp_room(3, 3, 3, 1)); }                                              # walls that absorb everything
+    if mode == 48 { v = sp_sabine(sp_room(3, 3, 3, 0)); }                                              # walls that absorb nothing
+    if mode == 49 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0 / 0, 0, 0); }          # NaN lookahead
+    if mode == 58 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0, 1000, 1000); }       # a band of zero width
+    if mode == 59 { v = sp_image_ir(sp_room(6, 5, 3, 0.2), sp_pt(0, 1, 1), sp_pt(2, 2, 2), 8000, 0.1); }   # a source on a wall
+    if mode == 60 { v = sp_image_ir(sp_room(6, 5, 3, 0.2), sp_pt(1, 1, 1), sp_pt(2, 2, 3), 8000, 0.1); }   # a microphone on the ceiling
+    if mode == 61 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0, 0, 5000); }          # low-pass above 0.45 of the rate (3600), under the rate
+    if mode == 62 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0, 4000, 0); }          # high-pass above 0.45 of the rate (3600), under the rate
+    if mode == 63 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(204), 0, 0, 0); }          # a sidechain longer than the signal
+    if mode == 50 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0, 2, 0); }              # high-pass under 5 Hz
+  }
+  if mode >= 51 {
+    let w = wav_read("in.wav"); let x = w[1]; let r = w[0]; let bad = array(100); bad[7] = 0 / 0; let inf = array(100); inf[3] = 1 / 0;
+    let h = array(4); h[0] = 0.5; h[2] = 0.25;
+    if mode == 51 { v = audio_gate2(bad, r, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0, 0, 0); }          # NaN in the signal
+    if mode == 52 { v = audio_convolve(bad, h, r, 1, 0); }                                            # NaN in the signal
+    if mode == 53 { v = audio_modfx(inf, r, 5, 1, 1, 0, 0, 0.5, 10); }                               # infinity in the signal
+    if mode == 54 { v = audio_gate2(x, 7999, 0 - 20, 1, 10, 50, 0 - 60, array(0), 0, 0, 0); }        # a rate under 8000
+    if mode == 55 { v = audio_modfx(x, 192001, 5, 1, 1, 0, 0, 0.5, 10); }                            # a rate over 192000
+    if mode == 56 { v = audio_convolve(x, h, 7999, 1, 0); }                                          # a rate under 8000
+    if mode == 57 { v = audio_gate2(x, r, 0 - 20, 1, 10, 50, 0 - 60, bad, 0, 0, 0); }                # NaN in the sidechain
+  }
+  while i < len(v) { print(v[i]); i = i + 1; }
+  return 0;
+}

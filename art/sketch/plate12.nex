@@ -1,0 +1,889 @@
+# PLATE 012 · ONE THOUSAND MIRRORS: A ROOM BUILT FROM ITS REFLECTIONS.
+# The second half of the space kit of NEX (audio_gate2, audio_convolve and audio_modfx, and lib/space.nex, which builds the
+# impulse response of a box by the method of images), drawn in graphite by a NEX program.
+#   Fig. 1  the lookahead: a plucked string through audio_gate2 at four lookaheads, the gain on its first 5 ms read from the WAV
+#           against the one pole law
+#   Fig. 2  the filter in the key: the loudness at which the gate just opens, found by bisection, against the Butterworth response
+#           (the bilinear one the kernel runs, and the analog one it does not)
+#   Fig. 3  the first mirrors: the seven earliest arrivals of a room, level and time read from the WAV against the geometry
+#   Fig. 4  how many mirrors: the images within R against the volume of a ball over the volume of the room; reciprocity; 1 / r
+#   Fig. 5  four rooms and their ring: reverberation time read from the response against Sabine, Eyring and the lattice law
+#   Fig. 6  convolution against the sum written out; the pitch swing of a sweep; the error of its interpolation against its bound
+# Every number on the sheet is measured while it is drawn, on a WAV this program writes and reads back (Fig. 2, 4 and the interpolation
+# of Fig. 6 are read from the kernels' arrays, which no WAV could hold at the precision they are read). The only typed values are the
+# parameters of the calls and the laws they are compared with, and they are printed as "written". tests/plate12_art.py measures
+# the same WAVs again with numpy and scipy and checks the numbers this program leaves in plate12_numbers.txt. Times are never printed.
+# The kernels are primitives of the Go host. nexvm does not have them, so this sheet is drawn by the host only.
+# Run it from the repository root: nex run art/sketch/plate12.nex
+# Leaves plate12.png, plate12_numbers.txt and the WAV files plate12_hit_in.wav, plate12_hit_look0.wav to plate12_hit_look40.wav,
+# plate12_early.wav, plate12_room1.wav to plate12_room4.wav, plate12_dry.wav, plate12_wet.wav and plate12_sweep.wav.
+use "pencil.nex";
+use "../../lib/space.nex";
+
+# ---------------------------------------------------------------- text and numbers
+# ---------------------------------------------------------------- text and numbers
+fn cat3(a,b,c) {return concat(concat(a,b),c);}
+fn cat4(a,b,c,d) {return concat(cat3(a,b,c),d);}
+fn cat5(a,b,c,d,e) {return concat(cat4(a,b,c,d),e);}
+fn cat6(a,b,c,d,e,f) {return concat(cat5(a,b,c,d,e),f);}
+fn cat7(a,b,c,d,e,f,g) {return concat(cat6(a,b,c,d,e,f),g);}
+fn cat8(a,b,c,d,e,f,g,h) {return concat(cat7(a,b,c,d,e,f,g),h);}
+fn p12_itoa(n) {
+ if n<0 {return concat("-",p12_itoa(0-n));}
+ if n<10 {return slice("0123456789",n,n+1);}
+ let q=floor(n/10);let r=n-q*10;
+ return concat(p12_itoa(q),slice("0123456789",r,r+1));
+}
+fn p12_pow10(d) {let r=1;let i=0;while i<d {r=r*10;i=i+1;}return r;}
+# x with d decimals, rounded half up.
+fn p12_fix(x,d) {
+ let neg=0;let ax=x;if x<0 {neg=1;ax=0-x;}
+ let sc=p12_pow10(d);let v=floor(ax*sc+0.5);let ip=floor(v/sc);let fp=v-ip*sc;
+ let s=p12_itoa(ip);
+ if d>0 {let f=p12_itoa(fp);while len(f)<d {f=concat("0",f);}s=cat3(s,".",f);}
+ if neg==1 && v>0 {s=concat("-",s);}
+ return s;
+}
+fn p12_chr(c) {
+ return slice(" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",c-32,c-31);
+}
+# Text for the pencil font: letters upper-case; a thin space before a decimal point keeps 0.5 from reading 05.
+fn p12_ink(s) {
+ let out="";let i=0;
+ while i<len(s) {
+  let c=s[i];
+  if c>=97 && c<=122 {c=c-32;}
+  if c==46 && i>0 && s[i-1]>=48 && s[i-1]<=57 && i+1<len(s) && s[i+1]>=48 && s[i+1]<=57 {out=concat(out," ");}
+  out=concat(out,p12_chr(c));
+  i=i+1;
+ }
+ return out;
+}
+# The same value as a token without spaces, for plate9_numbers.txt.
+fn p12_tok(s) {
+ let out="";let i=0;
+ while i<len(s) {let c=s[i];if c==32 {c=95;}out=concat(out,p12_chr(c));i=i+1;}
+ return out;
+}
+
+# ---------------------------------------------------------------- drawing context
+# c = [sheet, font, counter]
+fn p12_seed(c) {c[2][0]=c[2][0]+13;return c[2][0];}
+fn p12_hw(cap) {return max(0.5,cap*0.066);}
+fn p12_pr(cap) {return 0.78+min(0.17,cap*0.008);}
+fn p12_tx(c,t,x,y,cap) {return pc_label(c[0],c[1],p12_ink(t),x,y,cap,p12_hw(cap),p12_pr(cap),p12_seed(c));}
+fn p12_txc(c,t,x,y,cap) {return pc_centered(c[0],c[1],p12_ink(t),x,y,cap,p12_hw(cap),p12_pr(cap),p12_seed(c));}
+fn p12_txr(c,t,x,y,cap) {return pc_right(c[0],c[1],p12_ink(t),x,y,cap,p12_hw(cap),p12_pr(cap),p12_seed(c));}
+fn ln(c,x0,y0,x1,y1,hw,pr) {return pc_line(c[0],x0,y0,x1,y1,hw,pr,p12_seed(c));}
+fn bx(c,x0,y0,x1,y1,hw,pr) {return pc_box(c[0],x0,y0,x1,y1,hw,pr,p12_seed(c));}
+fn hatch(c,x0,y0,x1,y1,gap,hw,pr) {return pc_hatch(c[0],x0,y0,x1,y1,gap,hw,pr,p12_seed(c));}
+fn dash(c,x0,y0,x1,y1,on,off,hw,pr) {return pc_dash(c[0],x0,y0,x1,y1,on,off,hw,pr,p12_seed(c));}
+fn ell(c,cx,cy,rx,ry,hw,pr) {return pc_ellipse(c[0],cx,cy,rx,ry,hw,pr,p12_seed(c));}
+fn arrow(c,x0,y0,cx,cy,x1,y1,hw,pr) {return pc_arrow(c[0],x0,y0,cx,cy,x1,y1,hw,pr,p12_seed(c));}
+fn cross(c,x,y,r,hw,pr) {ln(c,x-r,y-r,x+r,y+r,hw,pr);ln(c,x-r,y+r,x+r,y-r,hw,pr);return 0;}
+fn tick(c,x,y,hw,pr) {ln(c,x-4,y+1,x-1.2,y+4.5,hw,pr);ln(c,x-1.2,y+4.5,x+5,y-5,hw,pr);return 0;}
+# A registration mark, as on a drafting sheet.
+fn reg(c,x,y) {ell(c,x,y,6,6,0.6,0.8);ln(c,x-10,y,x+10,y,0.5,0.7);ln(c,x,y-10,x,y+10,0.5,0.7);return 0;}
+
+# ---------------------------------------------------------------- listening
+# Write the samples as a WAV, read the file back: what is measured is what is in the file.
+fn p12_hear(path, x, rate) {
+ wav(path, rate, x);
+ let rd = wav_read(path);
+ assert(rd[0] == rate && len(rd[1]) == len(x));
+ return rd[1];
+}
+fn p12_pi() {return 3.141592653589793;}
+fn p12_db(v) {return 20 * log(v) / log(10);}
+fn p12_lin(db) {return exp(db * log(10) / 20);}
+fn p12_pw(b, e) {let r = 1; let i = 0; while i < e {r = r * b; i = i + 1;} return r;}
+fn p12_frames(ms, rate) {return floor(ms * rate / 1000 + 0.5);}
+fn p12_peak(a) {let m = 0; let i = 0; while i < len(a) {let v = abs(a[i]); if v > m {m = v;} i = i + 1;} return m;}
+fn p12_max(a) {let m = a[0]; let i = 1; while i < len(a) {if a[i] > m {m = a[i];} i = i + 1;} return m;}
+fn p12_min(a) {let m = a[0]; let i = 1; while i < len(a) {if a[i] < m {m = a[i];} i = i + 1;} return m;}
+fn p12_click(path, rate) {let x = array(2); x[0] = 1; x[1] = 1; return p12_hear(path, x, rate);}
+# Least squares slope of ys against xs.
+fn p12_slope(xs, ys) {
+ let n = len(xs); let sx = 0; let sy = 0; let sxy = 0; let sxx = 0; let i = 0;
+ while i < n {sx = sx + xs[i]; sy = sy + ys[i]; sxy = sxy + xs[i] * ys[i]; sxx = sxx + xs[i] * xs[i]; i = i + 1;}
+ return (n * sxy - sx * sy) / (n * sxx - sx * sx);
+}
+
+# ---------------------------------------------------------------- graphite laid flat
+# Tone rubbed with the flat of the pencil over the rectangle xa..xb, ya..yb: it is darkest at ya and has faded to `fade` of that at yb,
+# and it only catches where the paper tooth is high.
+fn p12_rubc(c, xa, xb, ya, yb, g, fade) {
+ let s: Sheet = c[0]; let w = s.w; let d = s.dark; let t = s.tooth;
+ let lo = floor(min(ya, yb)); let hi = floor(max(ya, yb)); let x = floor(xa);
+ while x <= floor(xb) {
+  let y = lo;
+  while y <= hi {
+   let u = 0; if yb != ya {u = (y - ya) / (yb - ya);}
+   if u < 0 {u = 0;} if u > 1 {u = 1;}
+   let p = y * w + x; let a = g * (1 - u * (1 - fade)) * (0.3 + 0.9 * t[p]);
+   if a > 0.9 {a = 0.9;}
+   d[p] = d[p] + (1 - d[p]) * a;
+   y = y + 1;
+  }
+  x = x + 1;
+ }
+ return 0;
+}
+# Tone under a curve: one column at a time, from tops[k] down to base, darkest at the curve.
+fn p12_rubf(c, x0, tops, base, g, fade) {
+ let k = 0;
+ while k < len(tops) {
+  if tops[k] < base {p12_rubc(c, x0 + k, x0 + k, tops[k], base, g, fade);}
+  k = k + 1;
+ }
+ return 0;
+}
+# A spike with its head shaded, rising from y0 to y1 at x.
+fn p12_stem(c, x, y0, y1, hw) {
+ ln(c, x, y0, x, y1, hw, 0.9);
+ p12_rubc(c, x - 2, x + 2, y1, y0, 0.5, 0.1);
+ return 0;
+}
+fn p12_poly(c, pts, hw, pr) {return pc_path(c[0], pts, hw, pr, p12_seed(c));}
+# A horizontal time axis with a tick every `step` seconds, `pxs` pixels to the second.
+fn p12_time_axis(c, x0, y, secs, pxs, step, cap) {
+ ln(c, x0, y, x0 + secs * pxs, y, 0.5, 0.7);
+ let s = 0;
+ while s <= secs + 0.0001 {
+  let x = x0 + s * pxs; ln(c, x, y, x, y + 4, 0.5, 0.7);
+  p12_txc(c, p12_fix(s, 1), x, y + 14, cap);
+  s = s + step;
+ }
+ p12_txc(c, "SECONDS", x0 + (floor(secs / step / 2) + 0.5) * step * pxs, y + 14, cap);
+ return 0;
+}
+# ================================================================ measuring
+fn p12_noise(n, seed, amp) {
+ let x = array(n * 2); let i = 0; let s = seed;
+ while i < n * 2 {s = (s * 1103 + 12345) % 65521; x[i] = amp * ((s % 2000) / 1000 - 1); i = i + 1;}
+ return x;
+}
+fn p12_add(a, b, at) {
+ let o = array(len(a)); let i = 0;
+ while i < len(a) {o[i] = a[i]; i = i + 1;}
+ i = 0;
+ while i < len(b) {if at * 2 + i < len(o) {o[at * 2 + i] = o[at * 2 + i] + b[i];} i = i + 1;}
+ return o;
+}
+fn p12_lvl(x, t) {return max(abs(x[t * 2]), abs(x[t * 2 + 1]));}
+fn p12_rms(x, a, b) {let e = 0; let t = a; while t < b {e = e + x[t * 2] * x[t * 2] + x[t * 2 + 1] * x[t * 2 + 1]; t = t + 1;} return sqrt(e / (b - a));}
+# dB of a positive number, with a floor so that silence is a number
+fn p12_dbf(v) {if v < 0.000000001 {return -180;} return p12_db(v);}
+
+# ---- Fig. 1: the lookahead.
+# A hum, a floor of noise and a plucked string (audio_voice) that starts at 0.4 s. The gate is shut until the string arrives.
+# [0 rate, 1 th, 2 at, 3 hold, 4 rl, 5 rg, 6 input (read back), 7 outputs, 8 looks (ms), 9 frame where the detector first hears the note,
+#  10 window frames, 11 measured dB (first window), 12 dB the one pole law gives, 13 length ok, 14 law ok, 15 goal ok, 16 measured gain per frame (first look, last look)]
+fn p12_look_read(rate) {
+ let n = 9600; let hum = array(n * 2); let t = 0;
+ while t < n {let v = 0.01 * sin(2 * p12_pi() * 50 * t / rate); hum[t * 2] = v; hum[t * 2 + 1] = v; t = t + 1;}
+ let sig = p12_add(p12_add(hum, p12_noise(n, 17, 0.006), 0), audio_voice(1, 196, 0.35, 0.7, rate), p12_frames(400, rate));
+ let x = p12_hear("plate12_hit_in.wav", sig, rate);
+ let th = 0 - 30; let at = 8; let hold = 90; let rl = 60; let rg = 0 - 50;
+ let looks = list(); push(looks, 0); push(looks, 10); push(looks, 20); push(looks, 40);
+ let thl = p12_lin(th); let topen = 0; let found = 0; t = 0;
+ while t < n {if found == 0 {if p12_lvl(x, t) >= thl {topen = t; found = 1;}} t = t + 1;}
+ let ca = exp(0 - 1 / (rate * at / 1000)); let closed = p12_lin(rg); let w = p12_frames(5, rate);
+ let ys = list(); let meas = list(); let law = list(); let lenok = list(); let lawok = list(); let goalok = list(); let k = 0;
+ while k < len(looks) {
+  let y = p12_hear(concat("plate12_hit_look", concat(p12_itoa(looks[k]), ".wav")), audio_gate2(x, rate, th, at, hold, rl, rg, array(0), looks[k], 0, 0), rate);
+  let L = p12_frames(looks[k], rate); push(ys, y);
+  push(lenok, 0); if len(y) == len(x) + L * 2 {lenok[k] = 1;}
+  # the rms of the first window of the note, at the output and as the law says: the gain is 1 - (1 - closed) ca^(tau - topen + 1) on the detector's clock tau
+  let eo = 0; let ei = 0; let el = 0; let q = topen;
+  while q < topen + w {
+   let g = 1 - (1 - closed) * p12_pw(ca, q + L - topen + 1);
+   let xe = x[q * 2] * x[q * 2] + x[q * 2 + 1] * x[q * 2 + 1];
+   ei = ei + xe; el = el + g * g * xe; eo = eo + y[(q + L) * 2] * y[(q + L) * 2] + y[(q + L) * 2 + 1] * y[(q + L) * 2 + 1];
+   q = q + 1;
+  }
+  let m = p12_db(sqrt(eo / ei)); let l = p12_db(sqrt(el / ei));
+  push(meas, m); push(law, l);
+  push(lawok, 0); if abs(m - l) <= 0.05 {lawok[k] = 1;}
+  push(goalok, 0); if m >= -1 {goalok[k] = 1;}
+  k = k + 1;
+ }
+ let r = list(); push(r, rate); push(r, th); push(r, at); push(r, hold); push(r, rl); push(r, rg); push(r, x); push(r, ys); push(r, looks); push(r, topen); push(r, w);
+ push(r, meas); push(r, law); push(r, lenok); push(r, lawok); push(r, goalok);
+ return r;
+}
+
+# ---- Fig. 2: the filter in the key, read through the gate.
+# A tone is fed to the gate with its own key. The amplitude at which the gate first opens is found by halving a range of 72 dB nine
+# times; it is the amplitude at which the filtered tone just reaches the threshold: threshold - |H(f)| in dB.
+fn p12_tonepair(n, rate, f, amp) {
+ let x = array(n * 2); let i = 0;
+ while i < n {let v = amp * sin(2 * p12_pi() * f * i / rate); x[i * 2] = v; x[i * 2 + 1] = v; i = i + 1;}
+ return x;
+}
+fn p12_gate_opens(rate, th, f, amp, hp, lp) {
+ let n = 2400; let x = p12_tonepair(n, rate, f, amp);
+ let y = audio_gate2(x, rate, th, 1, 20, 20, 0 - 60, array(0), 0, hp, lp);
+ let m = 0; let t = n - 400;
+ while t < n {if abs(y[t * 2]) > m {m = abs(y[t * 2]);} t = t + 1;}
+ if m > 0.1 * amp {return 1;}
+ return 0;
+}
+# the amplitude, in dB, at which the gate just opens
+fn p12_open_db(rate, th, f, hp, lp) {
+ let lo = 0 - 60; let hi = 12; let i = 0;
+ while i < 9 {
+  let mid = (lo + hi) / 2;
+  if p12_gate_opens(rate, th, f, p12_lin(mid), hp, lp) == 1 {hi = mid;} else {lo = mid;}
+  i = i + 1;
+ }
+ return (lo + hi) / 2;
+}
+# |H| of a second order section written from the bilinear transform of the Butterworth prototype (not from the kernel): in dB
+fn p12_bilinear_db(kind, fc, f, rate) {
+ # K = tan(pi fc / rate), H(z) = K^2 (1 + z^-1)^2 / D for a low-pass, (1 - z^-1)^2 / D for a high-pass, D = 1 + sqrt(2) K + K^2 + 2 (K^2 - 1) z^-1 + (1 - sqrt(2) K + K^2) z^-2
+ let w0 = p12_pi() * fc / rate; let kk = sin(w0) / cos(w0); let w = 2 * p12_pi() * f / rate;
+ let c1 = cos(w); let s1 = sin(w); let c2 = cos(2 * w); let s2 = sin(2 * w); let r2 = sqrt(2);
+ let d0 = 1 + r2 * kk + kk * kk; let d1 = 2 * (kk * kk - 1); let d2 = 1 - r2 * kk + kk * kk;
+ let dr = d0 + d1 * c1 + d2 * c2; let di = 0 - d1 * s1 - d2 * s2; let dm = sqrt(dr * dr + di * di);
+ let nm = 0;
+ if kind == 0 {nm = kk * kk * (2 + 2 * c1);}          # |(1 + z^-1)^2| = 2 + 2 cos w
+ if kind == 1 {nm = 2 - 2 * c1;}                       # |(1 - z^-1)^2| = 2 - 2 cos w
+ return p12_db(nm / dm);
+}
+fn p12_analog_db(kind, fc, f) {
+ let x = f / fc; let x4 = x * x * x * x;
+ if kind == 0 {return p12_db(1 / sqrt(1 + x4));}
+ return p12_db(x * x / sqrt(1 + x4));
+}
+# [0 rate, 1 th, 2 freqs, 3 hp panel [fc, measured dB list, digital law, analog law], 4 lp panel]
+fn p12_key_read() {
+ let rate = 16000; let th = 0 - 16; let fs = list(); let i = 0;
+ while i < 14 {push(fs, 80 * exp(log(7000 / 80) * i / 13)); i = i + 1;}
+ let panels = list(); let p = 0;
+ while p < 2 {
+  let fc = 1000; if p == 1 {fc = 1500;}
+  let meas = list(); let dig = list(); let ana = list(); i = 0;
+  while i < len(fs) {
+   let hp = 0; let lp = 0; if p == 0 {hp = fc;} else {lp = fc;}
+   push(meas, p12_open_db(rate, th, fs[i], hp, lp));
+   push(dig, th - p12_bilinear_db(1 - p, fc, fs[i], rate)); push(ana, th - p12_analog_db(1 - p, fc, fs[i]));
+   i = i + 1;
+  }
+  let pr = list(); push(pr, fc); push(pr, meas); push(pr, dig); push(pr, ana); push(panels, pr);
+  p = p + 1;
+ }
+ let r = list(); push(r, rate); push(r, th); push(r, fs); push(r, panels[0]); push(r, panels[1]);
+ return r;
+}
+
+# ---- Fig. 3: the first mirrors, at 48000 Hz so that no two arrivals share a window.
+# The room, the source and the microphone of the sheet.
+fn p12_room_a() {return sp_room(6, 5, 3, 0.2);}
+fn p12_src() {return sp_pt(1.7, 2.1, 1.6);}
+fn p12_mic() {return sp_pt(3.5, 3.2, 1.3);}
+fn p12_dist(a, b) {let dx = a[0] - b[0]; let dy = a[1] - b[1]; let dz = a[2] - b[2]; return sqrt(dx * dx + dy * dy + dz * dz);}
+# the source mirrored in one wall: axis 0..2, side 0 (at 0) or 1 (at L)
+fn p12_mirror(r, s, axis, side) {
+ let p = sp_pt(s[0], s[1], s[2]); let w = 0; if side == 1 {w = r[axis];}
+ p[axis] = 2 * w - s[axis]; return p;
+}
+# matched filter: the amplitude of an isolated arrival at tau, from the samples within 4 of it
+fn p12_matched(h, tau) {
+ let f = floor(tau); let num = 0; let den = 0; let s = f - 3;
+ while s <= f + 4 {
+  if s >= 0 {if s < len(h) {
+   let t = s - tau; let w = 1; if abs(t) > 0.000000000001 {w = sin(p12_pi() * t) / (p12_pi() * t);}
+   w = w * 0.5 * (1 + cos(p12_pi() * t / 4)); num = num + h[s] * w; den = den + w * w;
+  }}
+  s = s + 1;
+ }
+ return num / den;
+}
+# [0 rate, 1 samples read back (mono), 2 arrivals: per arrival [distance, tau, ratio law, ratio read, tallest sample position, nearest other arrival (frames), position ok, amplitude ok, label]]
+fn p12_arrivals_read() {
+ let rate = 48000; let r = p12_room_a(); let s = p12_src(); let m = p12_mic(); let n = 2400;
+ let ir = sp_normalize(sp_image_ir(r, s, m, rate, n / rate), 0.9);
+ let h = p12_hear("plate12_early.wav", sp_dual(ir), rate); let hm = sp_channel(h, 0);
+ let imgs = sp_images(r, s, m, sp_c() * (n + 8) / rate);
+ let arr = list(); let k = 0; let beta = sqrt(1 - 0.2);
+ let labels = list(); push(labels, "DIRECT"); push(labels, "WALL X=0"); push(labels, "WALL X=L"); push(labels, "WALL Y=0"); push(labels, "WALL Y=W"); push(labels, "FLOOR"); push(labels, "CEILING");
+ let d0 = p12_dist(s, m);
+ while k < 7 {
+  let d = d0; if k > 0 {d = p12_dist(p12_mirror(r, s, floor((k - 1) / 2), (k - 1) % 2), m);}
+  let tau = d * rate / sp_c(); let law = d0 / d; if k > 0 {law = law * beta;}
+  let a0 = p12_matched(hm, d0 * rate / sp_c()); let ak = p12_matched(hm, tau); let ratio = ak / a0;
+  let pk = floor(tau + 0.5); let q = floor(tau) - 2; let best = q; let bv = 0;
+  while q <= floor(tau) + 3 {if abs(hm[q]) > bv {bv = abs(hm[q]); best = q;} q = q + 1;}
+  let near = 1000000; let j = 0;
+  while j < len(imgs) {let dt = abs(imgs[j] * rate / sp_c() - tau); if dt > 0.000001 {if dt < near {near = dt;}} j = j + 2;}
+  let rec = list(); push(rec, d); push(rec, tau); push(rec, law); push(rec, ratio); push(rec, best); push(rec, near);
+  push(rec, 0); if abs(best - pk) <= 1 {rec[6] = 1;}
+  push(rec, 0); if abs(ratio - law) <= 0.005 * law {rec[7] = 1;}
+  push(rec, labels[k]); push(arr, rec); k = k + 1;
+ }
+ let res = list(); push(res, rate); push(res, hm); push(res, arr);
+ return res;
+}
+
+# ---- Fig. 4: how many mirrors there are.
+# [0 times (ms), 1 counts, 2 law, 3 ratio ok, 4 reciprocity gap, 5 1/r readings: per distance [d, read, law, ok]]
+fn p12_count_read() {
+ let r = p12_room_a(); let s = p12_src(); let m = p12_mic(); let ts = list(); push(ts, 5); push(ts, 10); push(ts, 20); push(ts, 50); push(ts, 100); push(ts, 200); push(ts, 400);
+ let rmax = sp_c() * 0.4; let imgs = sp_images(r, s, m, rmax); let cs = list(); let laws = list(); let oks = list(); let i = 0; let v = sp_volume(r);
+ while i < len(ts) {
+  let R = sp_c() * ts[i] / 1000; let c = 0; let j = 0;
+  while j < len(imgs) {if imgs[j] <= R {c = c + 1;} j = j + 2;}
+  let law = 4 * p12_pi() * R * R * R / 3 / v; push(cs, c); push(laws, law);
+  push(oks, 0); if abs(c - law) <= 0.05 * law {oks[i] = 1;}
+  i = i + 1;
+ }
+ # reciprocity: the same impulse response with the source and the microphone swapped
+ let a = sp_image_ir(r, s, m, 8000, 0.1); let b = sp_image_ir(r, m, s, 8000, 0.1); let gap = 0; i = 0;
+ while i < len(a) {if abs(a[i] - b[i]) > gap {gap = abs(a[i] - b[i]);} i = i + 1;}
+ # 1/r: a room that swallows everything keeps the direct sound alone, at whole sample delays (64, 128, 192, 256 at 8000 Hz)
+ let dead = sp_room(30, 8, 4, 1); let ds = list(); i = 1;
+ while i <= 4 {
+  let d = 0.042875 * 64 * i; let ir = sp_image_ir(dead, sp_pt(1, 4, 2), sp_pt(1 + d, 4, 2), 8000, 0.1 * i);
+  let rec = list(); push(rec, d); push(rec, ir[64 * i]); push(rec, 1 / (4 * p12_pi() * d)); push(rec, 0);
+  if abs(rec[1] - rec[2]) <= 0.000000000001 {rec[3] = 1;}
+  push(ds, rec); i = i + 1;
+ }
+ let o = list(); push(o, ts); push(o, cs); push(o, laws); push(o, oks); push(o, gap); push(o, ds);
+ return o;
+}
+
+# ---- Fig. 5: reverberation times of four rooms.
+fn p12_edc_mono(h) {
+ let n = len(h); let e = array(n); let acc = 0; let i = n - 1;
+ while i >= 0 {acc = acc + h[i] * h[i]; e[i] = acc; i = i - 1;}
+ let o = array(n); i = 0;
+ while i < n {o[i] = 10 * log(max(e[i], 1e-300) / acc) / log(10); i = i + 1;}
+ return o;
+}
+fn p12_rt_between(edc, rate, hi, lo) {
+ let ts = list(); let ys = list(); let i = 0;
+ while i < len(edc) {if edc[i] <= hi {if edc[i] >= lo {push(ts, i / rate); push(ys, edc[i]);}} i = i + 1;}
+ return 0 - 60 / p12_slope(ts, ys);
+}
+# the energy that arrives per second in a lattice of mirrors, averaged over the directions of an octant (no image is enumerated):
+# a ray of length ct meets |u_i| ct / L_i walls of axis i, half of them at each side
+fn p12_lattice_rt(r, hi, lo) {
+ let nq = 60; let nd = nq * nq; let lam = array(nd); let wt = array(nd); let sw = 0; let a = 0;
+ while a < nq {
+  let th = (a + 0.5) * p12_pi() / 2 / nq; let b = 0;
+  while b < nq {
+   let ph = (b + 0.5) * p12_pi() / 2 / nq;
+   let ux = sin(th) * cos(ph); let uy = sin(th) * sin(ph); let uz = cos(th);
+   lam[a * nq + b] = ux / (2 * r[0]) * (log(1 - r[3]) + log(1 - r[4])) + uy / (2 * r[1]) * (log(1 - r[5]) + log(1 - r[6])) + uz / (2 * r[2]) * (log(1 - r[7]) + log(1 - r[8]));
+   wt[a * nq + b] = sin(th); sw = sw + sin(th); b = b + 1;
+  }
+  a = a + 1;
+ }
+ let tmax = 6 * sp_sabine(r); let nt = 600; let dt = tmax / nt; let p = array(nt + 1); let k = 0;
+ while k <= nt {
+  let s = 0; let q = 0; while q < nd {s = s + wt[q] * exp(sp_c() * k * dt * lam[q]); q = q + 1;}
+  p[k] = s / sw; k = k + 1;
+ }
+ let e = array(nt + 1); let acc = 0; k = nt - 1;
+ while k >= 0 {acc = acc + (p[k] + p[k + 1]) / 2 * dt; e[k] = acc; k = k - 1;}
+ let ts = list(); let ys = list(); k = 0;
+ while k < nt {let db = 10 * log(max(e[k], 1e-300) / e[0]) / log(10); if db <= hi {if db >= lo {push(ts, k * dt); push(ys, db);}} k = k + 1;}
+ return 0 - 60 / p12_slope(ts, ys);
+}
+# [per room: name, dims, absorption, source, mic, seconds, rate, curve, t20, t30, late, sabine, eyring, lattice, ok late/lattice, ok late/eyring, ok late/sabine]
+fn p12_room_rec(idx, name, r, s, m, dur) {
+ let rate = 8000; let ir = sp_normalize(sp_image_ir(r, s, m, rate, dur), 0.99);
+ let h = p12_hear(concat("plate12_room", concat(p12_itoa(idx), ".wav")), sp_dual(ir), rate); let hm = sp_channel(h, 0);
+ let edc = p12_edc_mono(hm);
+ let t20 = p12_rt_between(edc, rate, 0 - 5, 0 - 25); let t30 = p12_rt_between(edc, rate, 0 - 5, 0 - 35); let late = p12_rt_between(edc, rate, 0 - 25, 0 - 45);
+ let sab = sp_sabine(r); let eyr = sp_eyring(r); let lat = p12_lattice_rt(r, 0 - 25, 0 - 45);
+ let rec = list(); push(rec, name); push(rec, r); push(rec, s); push(rec, m); push(rec, dur); push(rec, rate); push(rec, edc); push(rec, t20); push(rec, t30); push(rec, late);
+ push(rec, sab); push(rec, eyr); push(rec, lat);
+ push(rec, 0); if abs(late - lat) <= 0.15 * lat {rec[13] = 1;}
+ push(rec, 0); if abs(late - eyr) <= 0.15 * eyr {rec[14] = 1;}
+ push(rec, 0); if abs(late - sab) <= 0.15 * sab {rec[15] = 1;}
+ return rec;
+}
+fn p12_rooms_read() {
+ let out = list();
+ push(out, p12_room_rec(1, "CUBE 4 M, A = 0.3", sp_room(4, 4, 4, 0.3), sp_pt(1.2, 1.5, 1.0), sp_pt(2.8, 2.5, 2.6), 0.6));
+ push(out, p12_room_rec(2, "4 X 3 X 2.5 M, A = 0.4", sp_room(4, 3, 2.5, 0.4), sp_pt(1.0, 0.8, 1.2), sp_pt(3.0, 2.2, 1.5), 0.4));
+ push(out, p12_room_rec(3, "6 X 5 X 3 M, A = 0.2", sp_room(6, 5, 3, 0.2), sp_pt(2.0, 1.5, 1.2), sp_pt(4.0, 3.5, 1.6), 0.9));
+ push(out, p12_room_rec(4, "5 X 4 X 3 M, FLOOR 0.7, CEILING 0.05", sp_room6(5, 4, 3, 0.2, 0.2, 0.2, 0.2, 0.7, 0.05), sp_pt(1.5, 1.2, 1.3), sp_pt(3.5, 2.8, 1.6), 0.9));
+ return out;
+}
+
+# ---- Fig. 6: convolution and the sweep.
+fn p12_direct(x, h, nx, m, total) {
+ let o = array(total * 2); let c = 0;
+ while c < 2 {
+  let k = 0;
+  while k < nx {
+   let xv = x[k * 2 + c]; let j = 0;
+   while j < m {if k + j < total {o[(k + j) * 2 + c] = o[(k + j) * 2 + c] + xv * h[j * 2 + c];} j = j + 1;}
+   k = k + 1;
+  }
+  c = c + 1;
+ }
+ return o;
+}
+fn p12_maxgap(a, b) {let m = 0; let i = 0; while i < len(a) {if abs(a[i] - b[i]) > m {m = abs(a[i] - b[i]);} i = i + 1;} return m;}
+# [0 rate, 1 dry, 2 wet, 3 n, 4 m, 5 fast vs direct, 6 click gap, 7 the largest wet sample / dry, 8 ir]
+fn p12_conv_read() {
+ let rate = 8000; let n = 2000; let m = 3000; let dry0 = p12_hear("plate12_dry.wav", audio_voice(1, 196, 0.2, 0.7, rate), rate);
+ let dry = array(n * 2); let i = 0; while i < n * 2 {dry[i] = dry0[i]; i = i + 1;}
+ let ir0 = sp_normalize(sp_image_ir_stereo(p12_room_a(), p12_src(), p12_mic(), sp_pt(3.3, 3.5, 1.3), rate, m / rate), 0.9);
+ # the response is scaled so that the wet signal peaks at 0.9: a 16 bit file cannot hold more
+ let pre = audio_convolve(dry, ir0, rate, 1, 375); let ir = array(len(ir0)); let g = 0.9 / p12_peak(pre); i = 0;
+ while i < len(ir0) {ir[i] = ir0[i] * g; i = i + 1;}
+ let wet = p12_hear("plate12_wet.wav", audio_convolve(dry, ir, rate, 1, 375), rate);
+ # the whole product, 2000 + 3000 frames: the output is 2000 + 3000 frames long (375 ms of tail)
+ let want = p12_direct(dry, ir, n, m, n + m); let direct = array(len(wet)); i = 0; while i < len(want) {direct[i] = want[i]; i = i + 1;}
+ let fast = audio_convolve(dry, ir, rate, 1, 375); let gap = p12_maxgap(fast, direct);
+ let click = array(2); click[0] = 1; click[1] = 1; let cw = audio_convolve(click, ir, rate, 1, (m - 1) * 1000 / rate);
+ let cg = 0; i = 0; while i < len(ir) {if abs(cw[i] - ir[i]) > cg {cg = abs(cw[i] - ir[i]);} i = i + 1;}
+ let r = list(); push(r, rate); push(r, dry); push(r, wet); push(r, n); push(r, m); push(r, gap); push(r, cg); push(r, ir);
+ return r;
+}
+# swing of a tone through the sweep, from the upward zero crossings of the file: the frequency between two of them is 1 / period
+fn p12_sweep_read() {
+ let rate = 16000; let hz = 1000; let n = 32000; let base = 6; let depth = 3; let lfo = 2; let x = array(n * 2); let i = 0;
+ while i < n {let v = 0.8 * sin(2 * p12_pi() * hz * i / rate); x[i * 2] = v; x[i * 2 + 1] = v; i = i + 1;}
+ let y = p12_hear("plate12_sweep.wav", audio_modfx(x, rate, base, depth, lfo, 0, 0, 1, 0), rate);
+ let ups = list(); i = 3000;
+ while i < n - 3000 {
+  if y[i * 2] < 0 {if y[(i + 1) * 2] >= 0 {push(ups, i + (0 - y[i * 2]) / (y[(i + 1) * 2] - y[i * 2]));}}
+  i = i + 1;
+ }
+ let fmax = 0; let fmin = 1000000; let ts = list(); let fr = list(); i = 1;
+ while i < len(ups) {
+  let f = rate / (ups[i] - ups[i - 1]) / hz; push(ts, (ups[i] + ups[i - 1]) / 2 / rate); push(fr, f);
+  if f > fmax {fmax = f;} if f < fmin {fmin = f;} i = i + 1;
+ }
+ let r = list(); push(r, rate); push(r, hz); push(r, base); push(r, depth); push(r, lfo); push(r, (fmax - fmin) / 2); push(r, depth * 2 * p12_pi() * lfo / 1000); push(r, ts); push(r, fr);
+ return r;
+}
+# the error of the interpolation: a sine through the sweep against sin(w (t - D(t))), and its bound w^4 0.5625 / 24
+fn p12_interp_read() {
+ let rate = 16000; let n = 6000; let fs = list(); push(fs, 0.01); push(fs, 0.03); push(fs, 0.06); push(fs, 0.1); push(fs, 0.2); push(fs, 0.3);
+ let errs = list(); let bounds = list(); let k = 0; let base = 5; let depth = 3; let lfo = 1.5;
+ while k < len(fs) {
+  let hz = fs[k] * rate; let x = array(n * 2); let i = 0;
+  while i < n {let v = sin(2 * p12_pi() * hz * i / rate); x[i * 2] = v; x[i * 2 + 1] = v; i = i + 1;}
+  let y = audio_modfx(x, rate, base, depth, lfo, 0, 0, 1, 0); let worst = 0; i = 140;
+  while i < n {
+   let d = (base + depth * sin(2 * p12_pi() * lfo * i / rate)) * rate / 1000;
+   let e = abs(y[i * 2] - sin(2 * p12_pi() * hz * (i - d) / rate)); if e > worst {worst = e;} i = i + 1;
+  }
+  let w = 2 * p12_pi() * fs[k]; push(errs, worst); push(bounds, w * w * w * w * 0.5625 / 24); k = k + 1;
+ }
+ let r = list(); push(r, fs); push(r, errs); push(r, bounds);
+ return r;
+}
+
+# ================================================================ drawing
+fn p12_ok(a, b, tol) {if abs(a - b) <= tol {return 1;} return 0;}
+fn p12_mark(c, x, y, ok) {
+ if ok == 1 {tick(c, x, y, 0.55, 0.9);} else {cross(c, x, y, 3.2, 0.8, 0.95);}
+ return 0;
+}
+# The envelope of channel `ch` of a stereo array over frames f0..f1, as vertical strokes, one per pixel column.
+fn p12_env(c, x, ch, f0, f1, X0, W, yc, sc, hw, pr) {
+ let col = 0;
+ while col < W {
+  let a = f0 + floor(col * (f1 - f0) / W); let b = f0 + floor((col + 1) * (f1 - f0) / W); if b <= a {b = a + 1;}
+  let lo = 0; let hi = 0; let t = a;
+  while t < b {
+   if t >= 0 {if t < len(x) / 2 {let v = x[t * 2 + ch]; if v > hi {hi = v;} if v < lo {lo = v;}}}
+   t = t + 1;
+  }
+  let y0 = yc - sc * hi; let y1 = yc - sc * lo; if y1 - y0 < 0.6 {y1 = y0 + 0.6;}
+  ln(c, X0 + col + 0.5, y0, X0 + col + 0.5, y1, hw, pr);
+  col = col + 1;
+ }
+ return 0;
+}
+fn p12_ms_axis(c, x0, y, pxms, from_ms, to_ms, step, cap) {
+ ln(c, x0, y, x0 + (to_ms - from_ms) * pxms, y, 0.5, 0.7);
+ let s = from_ms;
+ while s <= to_ms + 0.0001 {let x = x0 + (s - from_ms) * pxms; ln(c, x, y, x, y + 4, 0.5, 0.7); p12_txc(c, p12_itoa(s), x, y + 13, cap); s = s + step;}
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 1
+fn fig1(c, E) {
+ let X = 84; let rate = E[0]; let x = E[6]; let ys = E[7]; let looks = E[8]; let topen = E[9];
+ p12_tx(c, "FIG. 1", X, 244, 15); p12_tx(c, "THE LOOKAHEAD", X + 76, 244, 12);
+ p12_tx(c, "A PLUCKED STRING (AUDIO_VOICE) OVER HUM AND NOISE THROUGH AUDIO_GATE2.", X, 262, 7);
+ p12_tx(c, cat7("THRESHOLD ", p12_itoa(E[1]), " DB, ATTACK ", p12_itoa(E[2]), " MS, HOLD ", p12_itoa(E[3]), " MS. THIN: THE INPUT. HEAVY: THE OUTPUT,"), X, 272, 7);
+ p12_tx(c, "DELAYED BY THE LOOKAHEAD; THE DASHED LINE IS WHERE THE NOTE REACHES THE OUTPUT.", X, 282, 7);
+ let x0 = 120; let pxms = 3.4; let from = 0 - 10; let to = 90; let W = floor((to - from) * pxms); let f0 = topen + floor(from * rate / 1000); let f1 = topen + floor(to * rate / 1000);
+ let k = 0;
+ while k < len(looks) {
+  let yc = 316 + k * 50; let L = p12_frames(looks[k], rate);
+  ln(c, x0, yc, x0 + W, yc, 0.3, 0.5);
+  p12_env(c, x, 0, f0, f1, x0, W, yc, 22, 0.3, 0.55);
+  # the output, drawn where it appears: its frame t is the input frame t - L
+  p12_env(c, ys[k], 0, f0 + L, f1 + L, x0, W, yc, 22, 0.5, 0.92);
+  let ox = x0 + (from * -1 + looks[k]) * pxms;
+  dash(c, ox, yc - 26, ox, yc + 26, 2, 3, 0.3, 0.5);
+  p12_tx(c, cat3(p12_itoa(looks[k]), " MS", ""), 84, yc + 3, 8);
+  let m = E[11][k]; let l = E[12][k];
+  p12_tx(c, cat3("FIRST 5 MS: ", p12_fix(m, 1), " DB"), x0 + W + 8, yc - 8, 6.5);
+  p12_tx(c, cat3("LAW:        ", p12_fix(l, 1), " DB"), x0 + W + 8, yc + 1, 6.5);
+  p12_tx(c, "WITHIN 1 DB OF FULL?", x0 + W + 8, yc + 10, 6);
+  p12_mark(c, x0 + W + 100, yc + 8, E[15][k]);
+  p12_mark(c, x0 + W + 100, yc - 10, E[14][k]);
+  k = k + 1;
+ }
+ p12_ms_axis(c, x0, 494, pxms, from, to, 10, 6.5);
+ p12_txc(c, "MS FROM THE FRAME WHERE THE DETECTOR FIRST HEARS THE NOTE", x0 + W / 2, 514, 6.5);
+ p12_tx(c, "FIRST TICK: THE DB READ FROM THE WAV AGREE WITH THE ONE POLE LAW. SECOND MARK: WITHIN 1 DB OF THE INPUT.", 84, 526, 6);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 2
+fn p12_fpos(f, x0, W) {return x0 + log(f / 80) / log(7000 / 80) * W;}
+fn fig2(c, K) {
+ let X = 640; let rate = K[0]; let th = K[1]; let fs = K[2];
+ p12_tx(c, "FIG. 2", X, 244, 15); p12_tx(c, "THE FILTER IN THE KEY", X + 76, 244, 12);
+ p12_tx(c, cat3("A TONE FED TO AUDIO_GATE2 AT ", p12_itoa(rate), " HZ. THE LEVEL AT WHICH THE GATE JUST OPENS"), X, 262, 7);
+ p12_tx(c, cat3("IS FOUND BY HALVING A 72 DB RANGE NINE TIMES (THRESHOLD ", p12_itoa(th), " DB). IT SHOULD BE"), X, 272, 7);
+ p12_tx(c, "THE THRESHOLD MINUS THE RESPONSE OF THE FILTER IN THE KEY.", X, 282, 7);
+ let x0 = X + 36; let W = 330; let p = 0; let nmark = 0;
+ while p < 2 {
+  let P = K[3 + p]; let fc = P[0]; let top = 306 + p * 112; let hh = 66; let dbtop = 14; let ppd = hh / 44;
+  ln(c, x0, top, x0, top + hh, 0.8, 0.9); ln(c, x0, top + hh, x0 + W, top + hh, 0.5, 0.7);
+  let g = 0 - 30;
+  while g <= 10 {let yy = top + (dbtop - g) * ppd; dash(c, x0, yy, x0 + W, yy, 2, 6, 0.22, 0.38); p12_txr(c, p12_itoa(g), x0 - 5, yy + 3, 6); g = g + 20;}
+  let ftk = list(); push(ftk, 100); push(ftk, 1000); push(ftk, 5000);
+  let q = 0; while q < 3 {let xx = p12_fpos(ftk[q], x0, W); ln(c, xx, top + hh, xx, top + hh + 4, 0.5, 0.7); p12_txc(c, p12_itoa(ftk[q]), xx, top + hh + 12, 6); q = q + 1;}
+  let nm = "HIGH-PASS"; if p == 1 {nm = "LOW-PASS";}
+  p12_tx(c, cat3(nm, cat3(" AT ", p12_itoa(fc), " HZ"), ""), x0 + 6, top + 8, 7.5);
+  # the two laws as curves: digital (bilinear) solid, analog dashed
+  let pts = list(); let pa = list(); let col = 0;
+  while col <= W {
+   let f = 80 * exp(log(7000 / 80) * col / W); let kind = 1 - p;
+   let dg = th - p12_bilinear_db(kind, fc, f, rate); let an = th - p12_analog_db(kind, fc, f);
+   if dg > 14 {dg = 14;} if dg < 0 - 30 {dg = 0 - 30;} if an > 14 {an = 14;} if an < 0 - 30 {an = 0 - 30;}
+   push(pts, x0 + col); push(pts, top + (dbtop - dg) * ppd); push(pa, x0 + col); push(pa, top + (dbtop - an) * ppd);
+   col = col + 4;
+  }
+  p12_poly(c, pts, 0.5, 0.85);
+  let ia = 0; while ia + 3 < len(pa) {if ia % 8 == 0 {ln(c, pa[ia], pa[ia + 1], pa[ia + 2], pa[ia + 3], 0.3, 0.55);} ia = ia + 2;}
+  let i = 0;
+  while i < len(fs) {
+   let m = P[1][i]; let dg = P[2][i]; let an = P[3][i]; let xx = p12_fpos(fs[i], x0, W);
+   if dg <= 10 {
+    ell(c, xx, top + (dbtop - m) * ppd, 2.4, 2.4, 0.5, 0.92);
+    p12_mark(c, xx, top + hh + 24, p12_ok(m, dg, 0.5));
+    if an <= 10 {p12_mark(c, xx, top + hh + 34, p12_ok(m, an, 0.5));} else {p12_mark(c, xx, top + hh + 34, 0);}
+   } else {
+    ln(c, xx, top + 3, xx, top + 12, 0.4, 0.7); ln(c, xx - 3, top + 8, xx, top + 12, 0.4, 0.7); ln(c, xx + 3, top + 8, xx, top + 12, 0.4, 0.7);
+   }
+   i = i + 1;
+  }
+  p12_tx(c, "VS DIGITAL", x0 + W + 4, top + hh + 27, 5.5); p12_tx(c, "VS ANALOG", x0 + W + 4, top + hh + 37, 5.5);
+  p = p + 1;
+ }
+ p12_tx(c, "CIRCLES: READ. SOLID: THE BILINEAR BUTTERWORTH, FROM ITS FORMULA. DASHED: THE ANALOG LAW.", X, 530, 6);
+ p12_tx(c, "ARROW: THE LAW SAYS NEVER (OVER 10 DB), NO READING. THE ANALOG LAW MISSES WHERE THE BILINEAR", X, 539, 6); p12_tx(c, "TRANSFORM BENDS THE CURVE.", X, 547, 6);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 3
+fn p12_pl(x) {return 1124 + x * 20;}
+fn p12_ql(y) {return 340 + y * 20;}
+fn fig3(c, A, T) {
+ let X = 1080; let rate = A[0]; let hm = A[1]; let arr = A[2]; let r = p12_room_a(); let s = p12_src(); let m = p12_mic();
+ p12_tx(c, "FIG. 3", X, 244, 15); p12_tx(c, "THE FIRST MIRRORS", X + 76, 244, 12);
+ p12_tx(c, "A 6 X 5 X 3 M ROOM, ABSORPTION 0.2 ON EVERY WALL. THE SOURCE IS MIRRORED", X, 262, 7);
+ p12_tx(c, "IN EACH WALL; THE ECHO IS THE IMAGE'S SOUND, LATE BY ITS DISTANCE, SOFTER", X, 272, 7);
+ p12_tx(c, "BY THE WALL AND BY 1 / R. PLAN VIEW, TO SCALE.", X, 282, 7);
+ p12_rect(c, p12_pl(0), p12_ql(0), p12_pl(6), p12_ql(5), 0.9, 0.92);
+ hatch(c, p12_pl(0) - 3, p12_ql(0) - 3, p12_pl(6) + 3, p12_ql(0), 3.0, 0.2, 0.35);
+ ell(c, p12_pl(s[0]), p12_ql(s[1]), 3.4, 3.4, 0.6, 0.95); ell(c, p12_pl(s[0]), p12_ql(s[1]), 1.2, 1.2, 0.5, 0.95);
+ ell(c, p12_pl(m[0]), p12_ql(m[1]), 3.4, 3.4, 0.6, 0.95); ln(c, p12_pl(m[0]) - 6, p12_ql(m[1]), p12_pl(m[0]) + 6, p12_ql(m[1]), 0.4, 0.8);
+ p12_tx(c, "S", p12_pl(s[0]) + 5, p12_ql(s[1]) - 4, 7); p12_tx(c, "M", p12_pl(m[0]) + 5, p12_ql(m[1]) - 4, 7);
+ let k = 1;
+ while k <= 4 {
+  let im = p12_mirror(r, s, floor((k - 1) / 2), (k - 1) % 2);
+  dash(c, p12_pl(im[0]), p12_ql(im[1]), p12_pl(m[0]), p12_ql(m[1]), 3, 3, 0.3, 0.55);
+  ell(c, p12_pl(im[0]), p12_ql(im[1]), 2.4, 2.4, 0.45, 0.9); p12_tx(c, p12_itoa(k + 0), p12_pl(im[0]) + 4, p12_ql(im[1]) - 3, 6.5);
+  k = k + 1;
+ }
+ p12_tx(c, "1 TO 4: THE WALLS OF THE PLAN. FLOOR AND CEILING ARE IN HEIGHT.", X, 504, 6);
+ # the table of the seven first arrivals
+ let tx = 1346; let ty = 312;
+ p12_tx(c, "ARRIVAL", tx, ty, 6); p12_tx(c, "LAW", tx + 70, ty, 6); p12_tx(c, "READ", tx + 100, ty, 6); p12_tx(c, "AMP", tx + 134, ty, 6); p12_tx(c, "AT", tx + 160, ty, 6);
+ ln(c, tx, ty + 3, tx + 178, ty + 3, 0.35, 0.55);
+ let i = 0;
+ while i < 7 {
+  let a = arr[i]; let yy = ty + 14 + i * 12;
+  p12_tx(c, a[8], tx, yy, 6); p12_tx(c, p12_fix(a[2], 3), tx + 70, yy, 6); p12_tx(c, p12_fix(a[3], 3), tx + 100, yy, 6);
+  p12_mark(c, tx + 140, yy - 2, a[7]); p12_mark(c, tx + 165, yy - 2, a[6]); push(T, a[7]); push(T, a[6]);
+  i = i + 1;
+ }
+ p12_tx(c, "LAW: LEVEL AGAINST THE DIRECT SOUND,", tx, ty + 106, 5.5); p12_tx(c, "WALL REFLECTION X DIRECT / DISTANCE.", tx, ty + 114, 5.5);
+ p12_tx(c, "READ: A MATCHED FILTER ON THE WAV, AT", tx, ty + 124, 5.5); p12_tx(c, "THE ARRIVAL TIME. AT: THE TALLEST SAMPLE", tx, ty + 132, 5.5); p12_tx(c, "IS THE ONE THE DISTANCE SAYS, +-1.", tx, ty + 140, 5.5);
+ # the response itself
+ let x0 = 1090; let yb = 532; let W = 426; let f1 = 1440; let q = 0;
+ ln(c, x0, yb, x0 + W, yb, 0.4, 0.6);
+ p12_env(c, sp_dual(hm), 0, 0, f1, x0, W, yb, 15, 0.45, 0.9);
+ q = 0;
+ while q < 7 {let xx = x0 + arr[q][1] / f1 * W; ln(c, xx, yb + 2, xx, yb + 7, 0.4, 0.7); p12_txc(c, p12_itoa(q), xx, yb + 15, 5.5); q = q + 1;}
+ p12_tx(c, "THE FIRST 30 MS OF THE RESPONSE AT 48000 HZ; THE NUMBERS ARE THE ROWS OF THE TABLE.", x0, 516, 6);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 4
+fn fig4(c, N, T) {
+ let X = 84; let ts = N[0]; let cs = N[1]; let laws = N[2]; let oks = N[3];
+ p12_tx(c, "FIG. 4", X, 578, 15); p12_tx(c, "HOW MANY MIRRORS", X + 76, 578, 12);
+ p12_tx(c, "THE IMAGES THAT ARRIVE WITHIN R: THE VOLUME OF A BALL", X, 596, 7.5); p12_tx(c, "OVER THE VOLUME OF THE ROOM, BY THE LAW. LOG AXES.", X, 607, 7.5);
+ let x0 = 128; let top = 622; let hh = 150; let W = 200; let dec = 6.4;
+ ln(c, x0, top, x0, top + hh, 0.8, 0.9); ln(c, x0, top + hh, x0 + W, top + hh, 0.5, 0.7);
+ let g = 0;
+ while g <= 5 {let yy = top + hh - (g + 1) / dec * hh; dash(c, x0, yy, x0 + W, yy, 2, 6, 0.22, 0.38); p12_txr(c, p12_itoa(p12_pw(10, g)), x0 - 5, yy + 3, 6); g = g + 1;}
+ let i = 0; let pts = list();
+ while i < len(ts) {
+  let xx = x0 + log(ts[i] / 5) / log(80) * W; let yl = top + hh - (log(laws[i]) / log(10) + 1) / dec * hh;
+  push(pts, xx); push(pts, yl);
+  let cv = cs[i]; let yc = top + hh;
+  if cv > 0 {yc = top + hh - (log(cv) / log(10) + 1) / dec * hh;}
+  ell(c, xx, yc, 2.6, 2.6, 0.5, 0.92);
+  if cv == 0 {ln(c, xx, yc - 8, xx, yc - 2, 0.4, 0.7);}
+  p12_mark(c, xx, top + hh + 22, oks[i]); push(T, oks[i]);
+  p12_txc(c, p12_itoa(ts[i]), xx, top + hh + 12, 6);
+  i = i + 1;
+ }
+ p12_poly(c, pts, 0.5, 0.85);
+ p12_txc(c, "MS (R = C T)", x0 + W / 2, top + hh + 38, 6);
+ p12_tx(c, "CIRCLES: COUNTED. LINE: THE LAW. A TICK WHEN THEY AGREE WITHIN 5 PERCENT.", X, 826, 6);
+ p12_tx(c, "AT 5 TO 20 MS THE LAW IS A DENSITY OF A FEW", X, 835, 6); p12_tx(c, "IMAGES AT MOST: IT CANNOT BE READ.", X, 844, 6);
+ p12_tx(c, cat3("RECIPROCITY: SOURCE AND MICROPHONE SWAPPED, WORST GAP ", p12_fix(N[4] * 1000000000000000, 1), " E-15."), X, 858, 6);
+ p12_mark(c, X + 292, 856, p12_ok(N[4], 0, 0.000000000001)); push(T, p12_ok(N[4], 0, 0.000000000001));
+ p12_tx(c, "1 / R: A ROOM THAT ABSORBS EVERYTHING KEEPS THE DIRECT SOUND,", X, 872, 6); p12_tx(c, "WHOSE AMPLITUDE AT 2.7, 5.5, 8.2 AND 11 M IS 1 / (4 PI R):", X, 881, 6);
+ let d = 0; let ds = N[5];
+ while d < 4 {let rec = ds[d]; p12_tx(c, p12_fix(rec[1], 5), X + 6 + d * 66, 896, 6); p12_mark(c, X + 50 + d * 66, 894, rec[3]); push(T, rec[3]); d = d + 1;}
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 5
+fn fig5(c, R, T) {
+ let X = 400; let rate = 8000;
+ p12_tx(c, "FIG. 5", X, 578, 15); p12_tx(c, "A ROOM AND ITS RING", X + 76, 578, 12);
+ p12_tx(c, "FOUR ROOMS BUILT FROM THEIR MIRRORS. ENERGY STILL TO COME (SCHROEDER'S BACKWARD INTEGRAL OF THE WAV), AND", X, 596, 7.5);
+ p12_tx(c, "WHERE THE TEXTBOOK FORMULAS SAY THE LEVEL REACHES -60 DB: CIRCLE, SABINE; CROSS, EYRING; SQUARE, THE LATTICE.", X, 607, 7.5);
+ let x0 = 440; let top = 620; let ppd = 2.0; let pxs = 400; let yb = top + 60 * ppd;
+ ln(c, x0, top, x0, yb, 0.8, 0.9); ln(c, x0, yb, x0 + 1.0 * pxs, yb, 0.5, 0.7);
+ let g = 0; while g <= 3 {let yy = top + g * 20 * ppd; if g > 0 {if g < 3 {dash(c, x0, yy, x0 + pxs, yy, 2, 6, 0.22, 0.38);}} p12_txr(c, p12_itoa(0 - g * 20), x0 - 5, yy + 3, 6); g = g + 1;}
+ p12_time_axis(c, x0, yb, 1.0, pxs, 0.2, 6);
+ let i = 0;
+ while i < len(R) {
+  let rec = R[i]; let edc = rec[6]; let n = len(edc); let pts = list(); let col = 0;
+  while col < 0.9 * pxs {
+   let idx = floor(col / pxs * rate); if idx >= n {idx = n - 1;}
+   let v = edc[idx]; if v < 0 - 60 {v = 0 - 60;}
+   push(pts, x0 + col); push(pts, top - ppd * v); col = col + 1;
+  }
+  p12_poly(c, pts, 0.4 + 0.18 * i, 0.8 + 0.05 * i);
+  let sx = x0 + rec[10] * pxs; let ex = x0 + rec[11] * pxs; let lx = x0 + rec[12] * pxs;
+  ell(c, sx, yb, 3.4, 3.4, 0.6, 0.92); cross(c, ex, yb, 3, 0.6, 0.92);
+  p12_rect(c, lx - 3, yb - 3, lx + 3, yb + 3, 0.6, 0.92);
+  p12_txc(c, p12_itoa(i + 1), x0 + rec[9] * pxs + 0, yb - 6 - 0, 6);
+  i = i + 1;
+ }
+ p12_tx(c, "EACH NUMBER STANDS WHERE THE CURVE'S LATE SLOPE (-25 TO -45 DB) CARRIES IT TO -60 DB.", X, 768, 5.5);
+ # the table
+ let ty = 788; let cols = list(); push(cols, 0); push(cols, 150); push(cols, 188); push(cols, 226); push(cols, 264); push(cols, 308); push(cols, 352); push(cols, 396); push(cols, 440); push(cols, 480); push(cols, 520);
+ let hd = list(); push(hd, "ROOM"); push(hd, "T20"); push(hd, "T30"); push(hd, "LATE"); push(hd, "SABINE"); push(hd, "EYRING"); push(hd, "LATTICE"); push(hd, "LATE VS"); push(hd, "LATE VS"); push(hd, "LATE VS");
+ let k = 0; while k < len(hd) {p12_tx(c, hd[k], X + cols[k], ty, 6); k = k + 1;}
+ p12_tx(c, "LATTICE", X + 396, ty + 8, 5.5); p12_tx(c, "EYRING", X + 440, ty + 8, 5.5); p12_tx(c, "SABINE", X + 480, ty + 8, 5.5);
+ ln(c, X, ty + 11, X + 540, ty + 11, 0.35, 0.55);
+ i = 0;
+ while i < len(R) {
+  let rec = R[i]; let yy = ty + 23 + i * 12;
+  p12_tx(c, cat3(p12_itoa(i + 1), " ", rec[0]), X + cols[0], yy, 6);
+  p12_tx(c, p12_fix(rec[7], 3), X + cols[1], yy, 6); p12_tx(c, p12_fix(rec[8], 3), X + cols[2], yy, 6); p12_tx(c, p12_fix(rec[9], 3), X + cols[3], yy, 6);
+  p12_tx(c, p12_fix(rec[10], 3), X + cols[4], yy, 6); p12_tx(c, p12_fix(rec[11], 3), X + cols[5], yy, 6); p12_tx(c, p12_fix(rec[12], 3), X + cols[6], yy, 6);
+  p12_mark(c, X + cols[7] + 12, yy - 2, rec[13]); p12_mark(c, X + cols[8] + 12, yy - 2, rec[14]); p12_mark(c, X + cols[9] + 12, yy - 2, rec[15]);
+  push(T, rec[13]); push(T, rec[14]); push(T, rec[15]);
+  i = i + 1;
+ }
+ p12_tx(c, "SECONDS. A TICK: THE LATE TIME WITHIN 15 PERCENT OF THE FORMULA. THE LATTICE IS THE LAW OF THE MIRRORS ITSELF", X, ty + 76, 5.5);
+ p12_tx(c, "(DIRECTIONS AVERAGED, NO IMAGE COUNTED). SABINE AND EYRING ASSUME A DIFFUSE FIELD; A BOX IS NOT ONE, AND LONG ROOMS", X, ty + 85, 5.5);
+ p12_tx(c, "AND UNEQUAL WALLS DECAY SLOWER THAN THEY SAY. THE WAV IS 16 BIT: THE LATE FIT STOPS AT -45 DB, ABOVE ITS FLOOR.", X, ty + 94, 5.5);
+ p12_tx(c, "ROOM 4: WALLS 0.2, FLOOR 0.7, CEILING 0.05. T20 IS -5 TO -25 DB, T30 IS -5 TO -35 DB, LATE IS -25 TO -45 DB.", X, ty + 103, 5.5);
+ return 0;
+}
+
+# ---------------------------------------------------------------- Fig. 6
+fn fig6(c, V, S, I, T) {
+ let X = 1030; let rate = V[0]; let dry = V[1]; let wet = V[2];
+ p12_tx(c, "FIG. 6", X, 578, 15); p12_tx(c, "CONVOLUTION, AND A SWEEP", X + 76, 578, 12);
+ p12_tx(c, "A PLUCKED NOTE THROUGH THE STEREO RESPONSE OF FIG. 3'S ROOM (AUDIO_CONVOLVE).", X, 596, 7.5);
+ let x0 = X + 28; let W = 430; let f1 = V[3] + V[4];
+ ln(c, x0, 620, x0 + W, 620, 0.3, 0.5); ln(c, x0, 654, x0 + W, 654, 0.3, 0.5); ln(c, x0, 676, x0 + W, 676, 0.3, 0.5);
+ p12_env(c, dry, 0, 0, f1, x0, W, 620, 16, 0.45, 0.9); p12_env(c, wet, 0, 0, f1, x0, W, 654, 16, 0.45, 0.9); p12_env(c, wet, 1, 0, f1, x0, W, 676, 10, 0.4, 0.85);
+ p12_tx(c, "DRY", X, 623, 6.5); p12_tx(c, "WET L", X, 657, 6.5); p12_tx(c, "WET R", X, 679, 6.5);
+ p12_tx(c, cat5("FFT AGAINST THE SUM WRITTEN OUT TERM BY TERM IN NEX: ", p12_itoa(V[3]), " X ", p12_itoa(V[4]), " FRAMES"), X, 694, 6);
+ p12_tx(c, cat3("WORST DIFFERENCE ", p12_fix(V[5] * 1000000000000000, 1), " E-15"), X, 703, 6); p12_mark(c, X + 120, 701, p12_ok(V[5], 0, 0.000000000001)); push(T, p12_ok(V[5], 0, 0.000000000001));
+ p12_tx(c, cat3("A CLICK IN COMES OUT AS THE RESPONSE, GAP ", p12_fix(V[6] * 1000000000000000, 1), " E-15"), X, 712, 6); p12_mark(c, X + 190, 710, p12_ok(V[6], 0, 0.000000000001)); push(T, p12_ok(V[6], 0, 0.000000000001));
+ # the sweep
+ p12_tx(c, "A 1 KHZ TONE THROUGH A 6 MS LINE SWEPT BY 3 MS AT 2 HZ: ITS PITCH FROM THE WAV", X, 728, 6.5);
+ let sx0 = X + 28; let sy = 772; let sw = 300; let ts = S[7]; let fr = S[8]; let ppu = 700; let i = 0; let pts = list(); let lp = list();
+ ln(c, sx0, sy, sx0 + sw, sy, 0.3, 0.5); ln(c, sx0, sy - 36, sx0, sy + 36, 0.7, 0.9);
+ p12_txr(c, "+4", sx0 - 4, sy - 28 + 3, 5.5); p12_txr(c, "-4", sx0 - 4, sy + 28 + 3, 5.5); p12_txr(c, "0", sx0 - 4, sy + 3, 5.5);
+ while i < len(ts) {
+  let tt = ts[i] - 0.19; if tt >= 0 {if tt * 160 < sw {push(pts, sx0 + tt * 160); push(pts, sy - (fr[i] - 1) * ppu);}} i = i + 1;
+ }
+ let col = 0;
+ while col < sw {let tt = col / 160 + 0.19; push(lp, sx0 + col); push(lp, sy - (0 - S[3] * 2 * p12_pi() * S[4] / 1000 * cos(2 * p12_pi() * S[4] * tt + 0)) * ppu); col = col + 3;}
+ let q = 0; while q + 3 < len(lp) {if q % 4 == 0 {ln(c, lp[q], lp[q + 1], lp[q + 2], lp[q + 3], 0.3, 0.55);} q = q + 2;}
+ p12_poly(c, pts, 0.5, 0.9);
+ p12_tx(c, cat3("SWING READ ", p12_fix(S[5] * 100, 2), " PERCENT"), sx0 + sw + 8, sy - 12, 6); p12_tx(c, cat3("WRITTEN ", p12_fix(S[6] * 100, 2), " PERCENT"), sx0 + sw + 8, sy - 3, 6);
+ p12_tx(c, "SOLID: READ", sx0 + sw + 8, sy + 8, 6); p12_tx(c, "DASHED: THE LAW", sx0 + sw + 8, sy + 17, 6); p12_tx(c, "(AXIS: PERCENT)", sx0 + sw + 8, sy + 26, 6);
+ p12_mark(c, sx0 + sw + 78, sy - 6, p12_ok(S[5], S[6], 0.05 * S[6])); push(T, p12_ok(S[5], S[6], 0.05 * S[6]));
+ # the interpolation
+ p12_tx(c, "A SINE THROUGH THE SAME SWEEP AGAINST SIN(W (T - D(T))): ERROR AND CUBIC BOUND", X, 816, 6.5);
+ let fs = I[0]; let es = I[1]; let bs = I[2]; let j = 0;
+ p12_tx(c, "F / FS", X, 828, 6); p12_tx(c, "ERROR E-6", X + 52, 828, 6); p12_tx(c, "BOUND E-6", X + 118, 828, 6); p12_tx(c, "UNDER IT", X + 180, 828, 6); p12_tx(c, "UNDER 0.001", X + 240, 828, 6);
+ ln(c, X, 831, X + 330, 831, 0.35, 0.55);
+ while j < len(fs) {
+  let yy = 842 + j * 9;
+  p12_tx(c, p12_fix(fs[j], 2), X, yy, 6); p12_tx(c, p12_fix(es[j] * 1000000, 1), X + 52, yy, 6); p12_tx(c, p12_fix(bs[j] * 1000000, 1), X + 118, yy, 6);
+  let a = 0; if es[j] <= bs[j] * 1.0000001 {a = 1;} let b = 0; if es[j] <= 0.001 {b = 1;}
+  p12_mark(c, X + 200, yy - 2, a); p12_mark(c, X + 270, yy - 2, b); push(T, a); push(T, b);
+  j = j + 1;
+ }
+ p12_tx(c, "THE BOUND HOLDS AT EVERY FREQUENCY; THE LINE IS ONLY GOOD BELOW A TENTH OF THE RATE.", X, 900, 5.5);
+ return 0;
+}
+
+# ================================================================ notes for the check
+fn p12_note(rec, line) {push(rec, line); return 0;}
+fn p12_join(rec) {let s = ""; let i = 0; while i < len(rec) {s = concat(s, concat(rec[i], "\n")); i = i + 1;} return s;}
+fn p12_nums(name, a) {let s = name; let i = 0; while i < len(a) {s = cat3(s, " ", text(a[i])); i = i + 1;} return s;}
+fn p12_kv(l, k, v) {push(l, concat(" ", concat(k, concat("=", v)))); return 0;}
+fn p12_catl(l) {let s = ""; let i = 0; while i < len(l) {s = concat(s, l[i]); i = i + 1;} return s;}
+fn p12_notes(rec, E, K, A, N, R, V, S, I, tl) {
+ let l = list(); let k = 0;
+ push(l, "look"); p12_kv(l, "rate", p12_itoa(E[0])); p12_kv(l, "th", text(E[1])); p12_kv(l, "attack", text(E[2])); p12_kv(l, "hold", text(E[3]));
+ p12_kv(l, "release", text(E[4])); p12_kv(l, "range", text(E[5])); p12_kv(l, "topen", p12_itoa(E[9])); p12_kv(l, "window", p12_itoa(E[10]));
+ p12_note(rec, p12_catl(l));
+ while k < len(E[8]) {
+  l = list(); push(l, cat3("look_", p12_itoa(k + 1), ""));
+  p12_kv(l, "ms", text(E[8][k])); p12_kv(l, "wav", concat("plate12_hit_look", concat(p12_itoa(E[8][k]), ".wav")));
+  p12_kv(l, "meas", text(E[11][k])); p12_kv(l, "law", text(E[12][k])); p12_kv(l, "len_ok", p12_itoa(E[13][k])); p12_kv(l, "law_ok", p12_itoa(E[14][k])); p12_kv(l, "goal_ok", p12_itoa(E[15][k]));
+  p12_note(rec, p12_catl(l)); k = k + 1;
+ }
+ l = list(); push(l, "key"); p12_kv(l, "rate", p12_itoa(K[0])); p12_kv(l, "th", text(K[1])); p12_note(rec, p12_catl(l));
+ p12_note(rec, p12_nums("key_freqs", K[2]));
+ k = 0;
+ while k < 2 {
+  let P = K[3 + k]; l = list(); push(l, cat3("key_panel ", p12_itoa(k), "")); p12_kv(l, "fc", text(P[0])); p12_note(rec, p12_catl(l));
+  p12_note(rec, p12_nums(cat3("key_meas_", p12_itoa(k), ""), P[1])); p12_note(rec, p12_nums(cat3("key_digital_", p12_itoa(k), ""), P[2])); p12_note(rec, p12_nums(cat3("key_analog_", p12_itoa(k), ""), P[3]));
+  k = k + 1;
+ }
+ l = list(); push(l, "early"); p12_kv(l, "wav", "plate12_early.wav"); p12_kv(l, "rate", p12_itoa(A[0])); p12_kv(l, "frames", p12_itoa(len(A[1]))); p12_note(rec, p12_catl(l));
+ k = 0;
+ while k < 7 {
+  let a = A[2][k]; l = list(); push(l, cat3("arrival ", p12_itoa(k), ""));
+  p12_kv(l, "dist", text(a[0])); p12_kv(l, "tau", text(a[1])); p12_kv(l, "law", text(a[2])); p12_kv(l, "read", text(a[3])); p12_kv(l, "best", p12_itoa(a[4]));
+  p12_kv(l, "near", text(a[5])); p12_kv(l, "pos_ok", p12_itoa(a[6])); p12_kv(l, "amp_ok", p12_itoa(a[7])); p12_note(rec, p12_catl(l)); k = k + 1;
+ }
+ p12_note(rec, p12_nums("count_ms", N[0])); p12_note(rec, p12_nums("count_read", N[1])); p12_note(rec, p12_nums("count_law", N[2])); p12_note(rec, p12_nums("count_ok", N[3]));
+ l = list(); push(l, "reciprocity"); p12_kv(l, "gap", text(N[4])); p12_note(rec, p12_catl(l));
+ k = 0;
+ while k < 4 {
+  let d = N[5][k]; l = list(); push(l, cat3("onebyr ", p12_itoa(k + 1), ""));
+  p12_kv(l, "dist", text(d[0])); p12_kv(l, "read", text(d[1])); p12_kv(l, "law", text(d[2])); p12_kv(l, "ok", p12_itoa(d[3])); p12_note(rec, p12_catl(l)); k = k + 1;
+ }
+ k = 0;
+ while k < len(R) {
+  let r = R[k]; let rm = r[1]; let s = r[2]; let m = r[3];
+  l = list(); push(l, cat3("room ", p12_itoa(k + 1), ""));
+  p12_kv(l, "wav", cat3("plate12_room", p12_itoa(k + 1), ".wav")); p12_kv(l, "rate", p12_itoa(r[5])); p12_kv(l, "dur", text(r[4]));
+  p12_kv(l, "dims", cat5(text(rm[0]), ",", text(rm[1]), ",", text(rm[2]))); p12_note(rec, p12_catl(l));
+  p12_note(rec, p12_nums(cat3("room_abs_", p12_itoa(k + 1), ""), array_tail(rm, 3)));
+  l = list(); push(l, cat3("room_src_mic ", p12_itoa(k + 1), ""));
+  push(l, cat3(" ", text(s[0]), cat3(" ", text(s[1]), cat3(" ", text(s[2]), ""))));
+  push(l, cat3(" ", text(m[0]), cat3(" ", text(m[1]), cat3(" ", text(m[2]), ""))));
+  p12_note(rec, p12_catl(l));
+  l = list(); push(l, cat3("room_rt ", p12_itoa(k + 1), ""));
+  p12_kv(l, "t20", text(r[7])); p12_kv(l, "t30", text(r[8])); p12_kv(l, "late", text(r[9])); p12_kv(l, "sabine", text(r[10])); p12_kv(l, "eyring", text(r[11]));
+  p12_kv(l, "lattice", text(r[12])); p12_kv(l, "ok_lat", p12_itoa(r[13])); p12_kv(l, "ok_eyr", p12_itoa(r[14])); p12_kv(l, "ok_sab", p12_itoa(r[15])); p12_note(rec, p12_catl(l));
+  k = k + 1;
+ }
+ l = list(); push(l, "conv"); p12_kv(l, "rate", p12_itoa(V[0])); p12_kv(l, "n", p12_itoa(V[3])); p12_kv(l, "m", p12_itoa(V[4])); p12_kv(l, "fast_vs_direct", text(V[5]));
+ p12_kv(l, "click_gap", text(V[6])); p12_kv(l, "dry", "plate12_dry.wav"); p12_kv(l, "wet", "plate12_wet.wav"); p12_note(rec, p12_catl(l));
+ l = list(); push(l, "sweep"); p12_kv(l, "rate", p12_itoa(S[0])); p12_kv(l, "hz", text(S[1])); p12_kv(l, "base", text(S[2])); p12_kv(l, "depth", text(S[3])); p12_kv(l, "lfo", text(S[4]));
+ p12_kv(l, "swing", text(S[5])); p12_kv(l, "law", text(S[6])); p12_kv(l, "wav", "plate12_sweep.wav"); p12_note(rec, p12_catl(l));
+ p12_note(rec, p12_nums("interp_fs", I[0])); p12_note(rec, p12_nums("interp_err", I[1])); p12_note(rec, p12_nums("interp_bound", I[2]));
+ l = list(); push(l, "cells"); p12_kv(l, "good", p12_itoa(tl[0])); p12_kv(l, "all", p12_itoa(tl[1])); p12_note(rec, p12_catl(l));
+ return 0;
+}
+fn array_tail(a, from) {let o = array(len(a) - from); let i = from; while i < len(a) {o[i - from] = a[i]; i = i + 1;} return o;}
+
+# ================================================================ the sheet
+fn p12_rect(c, x0, y0, x1, y1, hw, pr) {
+ ln(c, x0, y0, x1, y0, hw, pr); ln(c, x1, y0, x1, y1, hw, pr); ln(c, x1, y1, x0, y1, hw, pr); ln(c, x0, y1, x0, y0, hw, pr);
+ return 0;
+}
+fn p12_expect(ok, msg) {if ok == 0 {error(msg);} return 0;}
+fn main() {
+ let w = 1600; let h = 1000;
+ let rec = list();
+ p12_note(rec, cat3("sheet ", p12_itoa(w), cat3(" ", p12_itoa(h), "")));
+ let regs = list();
+ push(regs, "fig1 84 222 628 545"); push(regs, "fig2 636 222 1066 545"); push(regs, "fig3 1076 222 1520 545");
+ push(regs, "fig4 84 560 392 906"); push(regs, "fig5 398 560 1020 906"); push(regs, "fig6 1026 560 1520 906");
+ let gi = 0; while gi < len(regs) {p12_note(rec, concat("region ", regs[gi])); gi = gi + 1;}
+ # --- Hear
+ let E = p12_look_read(8000); let K = p12_key_read(); let A = p12_arrivals_read(); let N = p12_count_read();
+ let R = p12_rooms_read(); let V = p12_conv_read(); let S = p12_sweep_read(); let I = p12_interp_read();
+ # the sheet is only honest if the rooms and the gate behave
+ p12_expect(R[0][9] > 0 && R[1][9] > 0, "plate 12: a room has no late decay");
+ p12_expect(E[11][0] < E[11][3], "plate 12: lookahead does not let the note through");
+ # --- Draw
+ let s = pc_new(w, h); let c = list(); push(c, s); push(c, font_new()); push(c, array(1)); let T = list();
+ pc_box(s, 34, 30, 1566, 968, 1.1, 0.95, 10); pc_box(s, 42, 38, 1558, 960, 0.6, 0.7, 20);
+ fig1(c, E); fig2(c, K); fig3(c, A, T); fig4(c, N, T); fig5(c, R, T); fig6(c, V, S, I, T);
+ # the tally of the ticks of Fig. 1 and 2 (the others were counted where they were drawn)
+ let q = 0;
+ while q < 4 {push(T, E[13][q]); push(T, E[14][q]); push(T, E[15][q]); q = q + 1;}
+ let pp = 0;
+ while pp < 2 {
+  let P = K[3 + pp]; let i = 0;
+  while i < len(K[2]) {if P[2][i] <= 10 {push(T, p12_ok(P[1][i], P[2][i], 0.5)); if P[3][i] <= 10 {push(T, p12_ok(P[1][i], P[3][i], 0.5));} else {push(T, 0);}} i = i + 1;}
+  pp = pp + 1;
+ }
+ let good = 0; q = 0; while q < len(T) {good = good + T[q]; q = q + 1;}
+ let tl = list(); push(tl, good); push(tl, len(T));
+ p12_notes(rec, E, K, A, N, R, V, S, I, tl);
+ pc_label(s, c[1], "ONE THOUSAND MIRRORS.", 84, 128, 48, 1.6, 0.97, 100);
+ pc_label(s, c[1], "LOOKAHEAD, A FILTERED KEY, THE METHOD OF IMAGES AND A PARTITIONED CONVOLUTION. EVERYTHING WAS RENDERED TO A WAV, AND READ BACK.", 88, 190, 14, 0.85, 0.9, 110);
+ bx(c, 1176, 52, 1514, 158, 0.9, 0.92);
+ let e1 = pc_label(s, c[1], "PLATE 012", 1192, 88, 19, 1.2, 0.95, 120);
+ ln(c, e1 + 11, 82, e1 + 11.5, 82, 1.5, 0.95);
+ pc_label(s, c[1], "SPACE 2", 1192, 111, 15, 1.0, 0.95, 121);
+ p12_txc(c, cat5("FIG. 1 TO 6: ", p12_itoa(tl[0]), " OF ", p12_itoa(tl[1]), " READINGS AS WRITTEN"), 1345, 130, 8);
+ p12_txc(c, cat3("THE ", p12_itoa(tl[1] - tl[0]), " MISSES ARE SHOWN AS CROSSES"), 1345, 141, 8);
+ p12_txc(c, "GO HOST ONLY: NEXVM HAS NO KERNELS", 1345, 152, 8);
+ let ox = 1030; let oy = 144; q = 0;
+ while q < 7 {let a = N[0]; p12_stem(c, ox + q * 12, oy, oy - 6 * log(N[1][q] + 1), 0.55); q = q + 1;}
+ ln(c, ox - 8, oy, ox + 6 * 12 + 8, oy, 0.5, 0.7);
+ p12_tx(c, "LIMITS: THE SOUNDS ARE MADE BY KERNELS FROM NUMBERS AND BY AUDIO_VOICE. NOBODY HAS LISTENED TO THEM AND NO REAL RECORDING WAS USED, OF A ROOM OR OF ANYTHING.", 84, 913, 8);
+ p12_tx(c, "THE ROOMS HAVE NO AIR, NO FREQUENCY DEPENDENCE AND PERFECT BOXES; THEY ARE CHECKED AGAINST THEIR OWN LAW AND AGAINST TEXTBOOK FORMULAS THAT THEY DO NOT FOLLOW.", 84, 923.5, 8);
+ p12_tx(c, "FILES ARE 16 BIT. A READING COUNTS AS WRITTEN WITHIN THE TOLERANCE PRINTED BESIDE IT: 0.05 DB FOR THE GATE LAW, 0.5 DB FOR THE FILTER, 0.5 PERCENT FOR AN ECHO, 5 AND 15 PERCENT FOR COUNTS AND TIMES.", 84, 934, 8);
+ p12_tx(c, "THE GATE IS FED ONE NOTE; A REAL MIX NEEDS MORE THAN A SINGLE THRESHOLD. THE SWEEP IS READ FROM A PURE TONE.", 84, 944.5, 8);
+ reg(c, 62, 58); reg(c, 1538, 58); reg(c, 62, 942); reg(c, 1538, 942);
+ pc_label(s, c[1], "DRAWN BY A NEX PROGRAM. IT LOADS NO IMAGE OR FONT FILE AND LEAVES THE SOUNDS IT RENDERED AS WAV FILES.", 84, 955, 8.5, 0.62, 0.8, 1900);
+ pc_label(s, c[1], "PLATE 012: AUDIO_GATE2, AUDIO_CONVOLVE, AUDIO_MODFX, LIB/SPACE.NEX", 1010, 955, 8.5, 0.62, 0.8, 1901);
+ let img = pc_develop(s, w, h);
+ png("plate12.png", w, h, img);
+ write_text("plate12_numbers.txt", p12_join(rec));
+ print("done");
+}

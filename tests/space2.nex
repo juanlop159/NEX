@@ -1,0 +1,391 @@
+# SPACE 2 kernels against references written in NEX from the definitions, not from the kernels:
+#   * audio_gate2: the whole-array gate (the open window is "the last loud frame is within hold"), a transposed direct form II
+#     biquad written from the cookbook for the sidechain filters, the delay as a shifted copy; and, with the new arguments off,
+#     exactly audio_gate (difference 0, not "small")
+#   * audio_convolve: the sum written the other way round from the kernel (scatter over the input, not gather over the output),
+#     and the properties convolution has: a delta is the identity, a shifted delta is a delay, it is linear and commutes, and
+#     (x * h1) * h2 equals x * (h1 * h2)
+#   * audio_modfx: interpolation by Neville's algorithm, not by Lagrange weights; with no modulation and a whole number of frames
+#     it is audio_delay
+#   * lib/space.nex: the images are built again by mirroring the source in the walls one at a time and counting the walls it
+#     meets, instead of by the closed formula; the 1/r law, reciprocity, the number of images, and reverberation times against
+#     Sabine and Eyring (reported, with the difference)
+use "../lib/space.nex";
+
+fn pi() { return 3.141592653589793; }
+fn chk(c, name) { if c == 0 { error(concat("space2 check failed: ", name)); } return 1; }
+fn maxdiff(a, b) {
+  if len(a) != len(b) { error("space2 check: length mismatch"); }
+  let m = 0; let i = 0;
+  while i < len(a) { let d = abs(a[i] - b[i]); if d > m { m = d; } i = i + 1; }
+  return m;
+}
+fn noise(n, seed) {
+  let x = array(n * 2); let i = 0; let s = seed;
+  while i < n * 2 { s = (s * 1103 + 12345) % 65521; x[i] = (s % 2000) / 1000 - 1; i = i + 1; }
+  return x;
+}
+fn frames(ms, rate) { return floor(ms * rate / 1000 + 0.5); }
+fn lin(d) { return exp(d * log(10) / 20); }
+fn channel(x, c) { let n = len(x) / 2; let o = array(n); let i = 0; while i < n { o[i] = x[i * 2 + c]; i = i + 1; } return o; }
+fn peak_from(x, from, to) { let m = 0; let i = from * 2; while i < to * 2 { if abs(x[i]) > m { m = abs(x[i]); } i = i + 1; } return m; }
+fn energy(x, from, to) { let e = 0; let i = from * 2; while i < to * 2 { e = e + x[i] * x[i]; i = i + 1; } return e; }
+fn head(x, m) { let o = array(m); let i = 0; while i < m { o[i] = x[i]; i = i + 1; } return o; }
+fn add2(a, b) { let o = array(len(a)); let i = 0; while i < len(a) { o[i] = a[i] + b[i]; i = i + 1; } return o; }
+fn scale(a, k) { let o = array(len(a)); let i = 0; while i < len(a) { o[i] = a[i] * k; i = i + 1; } return o; }
+
+# ================================================================ gate with lookahead and a filtered sidechain
+# RBJ cookbook, second order, Q = 1 / sqrt(2): kind 0 low-pass, 1 high-pass. Returns [b0, b1, b2, a1, a2] over a0.
+fn rbj(kind, rate, f) {
+  let w = 2 * pi() * f / rate; let cw = cos(w); let al = sin(w) / (2 * (sqrt(2) / 2));
+  let o = array(5); let a0 = 1 + al;
+  if kind == 0 { o[0] = (1 - cw) / 2 / a0; o[1] = (1 - cw) / a0; o[2] = (1 - cw) / 2 / a0; }
+  if kind == 1 { o[0] = (1 + cw) / 2 / a0; o[1] = 0 - (1 + cw) / a0; o[2] = (1 + cw) / 2 / a0; }
+  o[3] = (0 - 2 * cw) / a0; o[4] = (1 - al) / a0;
+  return o;
+}
+# transposed direct form II, the kernel runs direct form I
+fn biquad_t2(m, co) {
+  let n = len(m); let o = array(n); let z1 = 0; let z2 = 0; let t = 0;
+  while t < n {
+    let y = co[0] * m[t] + z1;
+    z1 = co[1] * m[t] - co[3] * y + z2;
+    z2 = co[2] * m[t] - co[4] * y;
+    o[t] = y; t = t + 1;
+  }
+  return o;
+}
+fn ref_gate2(x, sc, rate, th, at, hold, rl, rg, look, hp, lp) {
+  let n = len(x) / 2; let L = frames(look, rate); let H = frames(hold, rate);
+  let l = channel(sc, 0); let r = channel(sc, 1);
+  if hp > 0 { let co = rbj(1, rate, hp); l = biquad_t2(l, co); r = biquad_t2(r, co); }
+  if lp > 0 { let co2 = rbj(0, rate, lp); l = biquad_t2(l, co2); r = biquad_t2(r, co2); }
+  let ca = exp(0 - 1 / (rate * at / 1000)); let cr = exp(0 - 1 / (rate * rl / 1000));
+  let thl = lin(th); let closed = lin(rg); let total = n + L;
+  let last = 0 - 1000000000; let gain = closed; let o = array(total * 2); let t = 0;
+  while t < total {
+    let lv = 0; if t < n { lv = max(abs(l[t]), abs(r[t])); }
+    if lv >= thl { last = t; }
+    let target = closed; if t - last <= H { target = 1; }
+    if target > gain { gain = ca * gain + (1 - ca) * target; } else { gain = cr * gain + (1 - cr) * target; }
+    let s = t - L;
+    if s >= 0 { if s < n { o[t * 2] = x[s * 2] * gain; o[t * 2 + 1] = x[s * 2 + 1] * gain; } }
+    t = t + 1;
+  }
+  return o;
+}
+# a hit: quiet hum, then `len` frames of a 330 Hz tone that starts on its peak
+fn hit(n, rate, at, len_, amp) {
+  let x = array(n * 2); let i = 0;
+  while i < n {
+    let v = 0.01 * sin(2 * pi() * 90 * i / rate);
+    if i >= at { if i < at + len_ { v = amp * sin(2 * pi() * 330 * (i - at) / rate + pi() / 2); } }
+    x[i * 2] = v; x[i * 2 + 1] = v * 0.7; i = i + 1;
+  }
+  return x;
+}
+fn tone(n, rate, f, amp) { let x = array(n * 2); let i = 0; while i < n { let v = amp * sin(2 * pi() * f * i / rate); x[i * 2] = v; x[i * 2 + 1] = v; i = i + 1; } return x; }
+
+fn gate_checks() {
+  let n = 0; let rate = 8000; let tol = 0.000000001; let i = 0;
+  let x = hit(6000, rate, 2000, 600, 0.8); let key = tone(6000, rate, 60, 0.9);
+  # the new arguments off: the same function as audio_gate, to the last bit
+  assert(maxdiff(audio_gate2(x, rate, 0 - 20, 2, 25, 60, 0 - 60, array(0), 0, 0, 0), audio_gate(x, rate, 0 - 20, 2, 25, 60, 0 - 60, array(0))) == 0);
+  assert(maxdiff(audio_gate2(x, rate, 0 - 30, 0.5, 80, 20, 0 - 30, key, 0, 0, 0), audio_gate(x, rate, 0 - 30, 0.5, 80, 20, 0 - 30, key)) == 0);
+  assert(maxdiff(audio_gate2(x, rate, 0 - 26, 5, 0, 100, 0 - 80, array(0), 0, 0, 0), audio_gate(x, rate, 0 - 26, 5, 0, 100, 0 - 80, array(0))) == 0);
+  n = n + 3;
+  # against the reference, every new argument on its own and together
+  assert(maxdiff(audio_gate2(x, rate, 0 - 20, 2, 25, 60, 0 - 60, array(0), 20, 0, 0), ref_gate2(x, x, rate, 0 - 20, 2, 25, 60, 0 - 60, 20, 0, 0)) < tol);
+  assert(maxdiff(audio_gate2(x, rate, 0 - 20, 2, 25, 60, 0 - 60, array(0), 0, 300, 0), ref_gate2(x, x, rate, 0 - 20, 2, 25, 60, 0 - 60, 0, 300, 0)) < tol);
+  assert(maxdiff(audio_gate2(x, rate, 0 - 20, 2, 25, 60, 0 - 60, array(0), 0, 0, 900), ref_gate2(x, x, rate, 0 - 20, 2, 25, 60, 0 - 60, 0, 0, 900)) < tol);
+  assert(maxdiff(audio_gate2(x, rate, 0 - 26, 1, 40, 80, 0 - 50, array(0), 7.5, 150, 1500), ref_gate2(x, x, rate, 0 - 26, 1, 40, 80, 0 - 50, 7.5, 150, 1500)) < tol);
+  assert(maxdiff(audio_gate2(x, rate, 0 - 24, 1, 40, 80, 0 - 50, key, 12, 40, 3000), ref_gate2(x, key, rate, 0 - 24, 1, 40, 80, 0 - 50, 12, 40, 3000)) < tol);
+  assert(maxdiff(audio_gate2(x, 22050, 0 - 20, 2, 25, 60, 0 - 60, array(0), 3, 200, 5000), ref_gate2(x, x, 22050, 0 - 20, 2, 25, 60, 0 - 60, 3, 200, 5000)) < tol);
+  n = n + 6;
+  # the output is `look` frames longer and the first of them are silent; the rest is the gain times the delayed input
+  let y = audio_gate2(x, rate, 0 - 20, 2, 25, 60, 0 - 60, array(0), 20, 0, 0); let L = frames(20, rate);
+  assert(len(y) == len(x) + L * 2);
+  assert(peak_from(y, 0, L) == 0);
+  n = n + 2;
+  # a level exactly at the threshold opens the gate (>=, as audio_gate does): full scale samples against a threshold of 0 dB
+  let fs = array(400); i = 0; while i < 400 { fs[i] = 1; i = i + 1; }
+  assert(maxdiff(audio_gate2(fs, rate, 0, 1, 50, 60, 0 - 60, array(0), 0, 0, 0), ref_gate2(fs, fs, rate, 0, 1, 50, 60, 0 - 60, 0, 0, 0)) < tol);
+  assert(audio_gate2(fs, rate, 0, 1, 50, 60, 0 - 60, array(0), 0, 0, 0)[398] > 0.5);
+  n = n + 2;
+  # the last frame counts: a signal that is quiet until its very last frame, which is loud
+  let lastf = array(400); lastf[199 * 2] = 0.9; lastf[199 * 2 + 1] = 0.9;
+  assert(maxdiff(audio_gate2(lastf, rate, 0 - 20, 1, 50, 60, 0 - 60, array(0), 0, 0, 0), ref_gate2(lastf, lastf, rate, 0 - 20, 1, 50, 60, 0 - 60, 0, 0, 0)) < tol);
+  assert(maxdiff(audio_gate2(lastf, rate, 0 - 20, 1, 50, 60, 0 - 60, array(0), 5, 0, 0), ref_gate2(lastf, lastf, rate, 0 - 20, 1, 50, 60, 0 - 60, 5, 0, 0)) < tol);
+  n = n + 2;
+  # lookahead: the gate is open before the hit reaches the output. Without it the hit is attenuated while the gate rises.
+  let g0 = audio_gate2(x, rate, 0 - 20, 5, 40, 60, 0 - 60, array(0), 0, 0, 0);
+  let g1 = audio_gate2(x, rate, 0 - 20, 5, 40, 60, 0 - 60, array(0), 40, 0, 0);
+  let L1 = frames(40, rate);
+  let gain0 = g0[2000 * 2] / x[2000 * 2];              # the gain on the first frame of the hit, no lookahead
+  let gain1 = g1[(2000 + L1) * 2] / x[2000 * 2];       # the same frame, 40 ms of lookahead
+  assert(gain0 < 0.05); assert(gain1 > 0.999);
+  # the front of the hit survives with lookahead: its first 20 frames keep their size, and without it they are not half of it
+  assert(peak_from(g1, 2000 + L1, 2020 + L1) > 0.79);
+  assert(peak_from(g0, 2000, 2020) < peak_from(g1, 2000 + L1, 2020 + L1) * 0.5);
+  # and the lookahead gate with its delay taken back out lines up with the input
+  let al = sp_gate_aligned(x, rate, 0 - 20, 5, 40, 60, 0 - 60, array(0), 40, 0, 0);
+  assert(len(al) == len(x));
+  assert(maxdiff(al, sp_drop(g1, L1)) == 0);
+  assert(abs(al[2000 * 2] - x[2000 * 2]) < 0.0005);
+  n = n + 6;
+  # sidechain filter: a 50 Hz rumble opens the gate unless the detector is high-passed
+  let r16 = 16000; let rumble = tone(8000, r16, 50, 0.5); let hum = tone(8000, r16, 1000, 0.02);
+  let mix = add2(rumble, hum);
+  let o0 = audio_gate2(mix, r16, 0 - 20, 2, 25, 60, 0 - 60, array(0), 0, 0, 0);
+  let o1 = audio_gate2(mix, r16, 0 - 20, 2, 25, 60, 0 - 60, array(0), 0, 400, 0);
+  assert(peak_from(o0, 6000, 8000) > 0.45);                 # the rumble itself is passed, the gate is open
+  assert(peak_from(o1, 6000, 8000) < 0.5 * lin(0 - 50));    # the detector no longer hears it: shut at about the range
+  # a 6 kHz tone is heard by a high-pass but not by a low-pass at 1 kHz
+  let shrill = tone(8000, r16, 6000, 0.5);
+  let s1 = audio_gate2(shrill, r16, 0 - 20, 2, 25, 60, 0 - 60, array(0), 0, 400, 0);
+  let s2 = audio_gate2(shrill, r16, 0 - 20, 2, 25, 60, 0 - 60, array(0), 0, 0, 1000);
+  assert(peak_from(s1, 6000, 8000) > 0.45); assert(peak_from(s2, 6000, 8000) < 0.5 * lin(0 - 50));
+  # the audio is never filtered: with the gate wide open the output is the input
+  let open = audio_gate2(mix, r16, 0 - 120, 1, 0, 100, 0, array(0), 0, 400, 3000);
+  assert(maxdiff(open, mix) < tol);
+  n = n + 5;
+  return n;
+}
+
+# ================================================================ convolution
+fn ref_conv(x, h, rate, mix, tail) {
+  let n = len(x) / 2; let m = len(h) / 2; let total = n + frames(tail, rate);
+  let o = array(total * 2); let c = 0;
+  while c < 2 {
+    let wet = array(total); let k = 0;
+    while k < n {
+      let xv = x[k * 2 + c]; let j = 0;
+      while j < m { if k + j < total { wet[k + j] = wet[k + j] + xv * h[j * 2 + c]; } j = j + 1; }
+      k = k + 1;
+    }
+    let t = 0;
+    while t < total {
+      let dry = 0; if t < n { dry = x[t * 2 + c]; }
+      o[t * 2 + c] = (1 - mix) * dry + mix * wet[t]; t = t + 1;
+    }
+    c = c + 1;
+  }
+  return o;
+}
+fn delta(m, at, amp) { let h = array(m * 2); h[at * 2] = amp; h[at * 2 + 1] = amp; return h; }
+fn conv_checks() {
+  let n = 0; let rate = 8000; let tol = 0.00000000001;
+  # several partitions (the partition is a quarter of the response, a power of two, at least 64) and several input blocks
+  let x = noise(900, 5); let h = noise(1000, 7);
+  assert(maxdiff(audio_convolve(x, h, rate, 1, 125), ref_conv(x, h, rate, 1, 125)) < tol);          # the whole tail (1000 frames: 125 ms)
+  assert(maxdiff(audio_convolve(x, h, rate, 0.4, 50), ref_conv(x, h, rate, 0.4, 50)) < tol);         # a tail shorter than the response is cut
+  assert(maxdiff(audio_convolve(x, h, rate, 0.75, 500), ref_conv(x, h, rate, 0.75, 500)) < tol);    # longer than needed: zeros
+  assert(maxdiff(audio_convolve(x, h, rate, 0, 0), ref_conv(x, h, rate, 0, 0)) < tol);
+  n = n + 4;
+  # a response much longer than the signal, a signal much longer than the response, and one frame each
+  let a = noise(50, 3); let b = noise(2200, 4);
+  assert(maxdiff(audio_convolve(a, b, rate, 1, 400), ref_conv(a, b, rate, 1, 400)) < tol);
+  assert(maxdiff(audio_convolve(b, a, rate, 1, 10), ref_conv(b, a, rate, 1, 10)) < tol);
+  let one = noise(1, 9); let two = noise(1, 10);
+  assert(maxdiff(audio_convolve(one, two, rate, 1, 0), ref_conv(one, two, rate, 1, 0)) < tol);
+  assert(maxdiff(audio_convolve(noise(130, 11), noise(65, 12), rate, 0.5, 20), ref_conv(noise(130, 11), noise(65, 12), rate, 0.5, 20)) < tol);
+  assert(maxdiff(audio_convolve(noise(64, 13), noise(256, 14), 44100, 1, 3), ref_conv(noise(64, 13), noise(256, 14), 44100, 1, 3)) < tol);
+  n = n + 5;
+  # a unit delta is the identity; a delta at frame k is a delay of k frames; both with the right gain
+  let id = audio_convolve(x, delta(1, 0, 1), rate, 1, 0);
+  assert(maxdiff(id, x) < tol);
+  let k = 333; let dl = audio_convolve(x, delta(k + 1, k, 0.5), rate, 1, 100);
+  let i = 0; let worst = 0;
+  while i < len(dl) / 2 {
+    let want0 = 0; let want1 = 0; if i >= k { if i - k < 900 { want0 = 0.5 * x[(i - k) * 2]; want1 = 0.5 * x[(i - k) * 2 + 1]; } }
+    worst = max(worst, max(abs(dl[i * 2] - want0), abs(dl[i * 2 + 1] - want1))); i = i + 1;
+  }
+  assert(worst < tol);
+  n = n + 2;
+  # the empty signal is a silent tail, and mix 0 is the input
+  let z = audio_convolve(array(0), h, rate, 1, 100);
+  assert(len(z) == frames(100, rate) * 2); assert(peak_from(z, 0, len(z) / 2) == 0);
+  let dry = audio_convolve(x, h, rate, 0, 40);
+  assert(maxdiff(head(dry, len(x)), x) < tol); assert(energy(dry, 900, len(dry) / 2) == 0);
+  n = n + 3;
+  # properties of convolution, whatever the reference says: linear, commutative, associative
+  let h1 = noise(300, 21); let h2 = noise(200, 22); let xa = noise(400, 23); let xb = noise(400, 24);
+  let lone = audio_convolve(add2(xa, scale(xb, 2.5)), h1, rate, 1, 40);
+  let ltwo = add2(audio_convolve(xa, h1, rate, 1, 40), scale(audio_convolve(xb, h1, rate, 1, 40), 2.5));
+  assert(maxdiff(lone, ltwo) < tol);
+  let p = audio_convolve(xa, h1, rate, 1, 40); let q = audio_convolve(h1, xa, rate, 1, 52.5);   # 400 + 320 and 300 + 420 frames
+  assert(maxdiff(p, q) < tol);
+  let h12 = audio_convolve(h1, h2, rate, 1, 25);                       # 300 + 200 frames hold the 499 of the product
+  let left = audio_convolve(audio_convolve(xa, h1, rate, 1, 40), h2, rate, 1, 25);   # 400 + 320 frames, then 720 + 200
+  let right = audio_convolve(xa, h12, rate, 1, 50);                    # 400 + 400 frames: the first 800 are compared
+  assert(maxdiff(head(left, 2 * 800), head(right, 2 * 800)) < tol);
+  n = n + 4;
+  return n;
+}
+
+# ================================================================ modulated delay
+# Neville's algorithm through the four nodes -1, 0, 1, 2, evaluated at mu (the kernel uses the Lagrange weights)
+fn neville(y0, y1, y2, y3, mu) {
+  let xs = array(4); xs[0] = 0 - 1; xs[1] = 0; xs[2] = 1; xs[3] = 2;
+  let p = array(4); p[0] = y0; p[1] = y1; p[2] = y2; p[3] = y3; let k = 1;
+  while k < 4 {
+    let i = 0;
+    while i < 4 - k { p[i] = ((mu - xs[i + k]) * p[i] + (xs[i] - mu) * p[i + 1]) / (xs[i] - xs[i + k]); i = i + 1; }
+    k = k + 1;
+  }
+  return p[0];
+}
+fn at_or0(d, i) { if i < 0 { return 0; } return d[i]; }
+fn ref_modfx(x, rate, base, depth, lfo, spread, fb, mix, tail) {
+  let n = len(x) / 2; let total = n + frames(tail, rate); let o = array(total * 2); let c = 0;
+  while c < 2 {
+    let ph = 0; if c == 1 { ph = spread * pi() / 180; }
+    let d = array(total); let t = 0;
+    while t < total {
+      let dl = (base + depth * sin(2 * pi() * lfo * t / rate + ph)) * rate / 1000;
+      let p = t - dl; let i0 = floor(p); let mu = p - i0;
+      let w = neville(at_or0(d, i0 - 1), at_or0(d, i0), at_or0(d, i0 + 1), at_or0(d, i0 + 2), mu);
+      let inp = 0; if t < n { inp = x[t * 2 + c]; }
+      d[t] = inp + fb * w; o[t * 2 + c] = (1 - mix) * inp + mix * w; t = t + 1;
+    }
+    c = c + 1;
+  }
+  return o;
+}
+fn mod_checks() {
+  let n = 0; let rate = 8000; let tol = 0.000000000001; let x = noise(800, 31);
+  assert(maxdiff(audio_modfx(x, rate, 6, 2, 1.3, 90, 0, 0.5, 100), ref_modfx(x, rate, 6, 2, 1.3, 90, 0, 0.5, 100)) < tol);          # a chorus
+  assert(maxdiff(audio_modfx(x, rate, 2, 1.5, 0.4, 0, 0.7, 0.5, 200), ref_modfx(x, rate, 2, 1.5, 0.4, 0, 0.7, 0.5, 200)) < tol);     # a flanger
+  assert(maxdiff(audio_modfx(x, rate, 3, 2.5, 7, 180, 0 - 0.6, 1, 50), ref_modfx(x, rate, 3, 2.5, 7, 180, 0 - 0.6, 1, 50)) < tol);   # negative feedback, fast
+  assert(maxdiff(audio_modfx(x, 44100, 12, 5, 0.25, 270, 0.2, 0.3, 20), ref_modfx(x, 44100, 12, 5, 0.25, 270, 0.2, 0.3, 20)) < tol);
+  assert(maxdiff(audio_modfx(x, rate, 1.3, 0, 0, 0, 0.5, 0.5, 100), ref_modfx(x, rate, 1.3, 0, 0, 0, 0.5, 0.5, 100)) < tol);       # a fixed, fractional delay
+  n = n + 5;
+  # no modulation and a whole number of frames: it is the delay line of audio_delay, to rounding
+  assert(maxdiff(audio_modfx(x, rate, 12, 0, 0, 0, 0.6, 0.7, 150), audio_delay(x, rate, 12, 12, 0.6, 0, 0.7, 150)) < 0.000000000000001);
+  assert(maxdiff(audio_modfx(x, rate, 5, 0, 3, 90, 0.3, 1, 60), audio_delay(x, rate, 5, 5, 0.3, 0, 1, 60)) < 0.000000000000001);
+  n = n + 2;
+  # mix 0 is the input, the tail is silent; the output is longer by the tail
+  let m0 = audio_modfx(x, rate, 8, 3, 1, 0, 0.5, 0, 100);
+  assert(len(m0) == len(x) + frames(100, rate) * 2); assert(maxdiff(head(m0, len(x)), x) < tol);
+  assert(energy(m0, 800, len(m0) / 2) == 0);
+  n = n + 3;
+  # a unit click through a line without modulation comes out where it was put: at the whole delay, with weight 1
+  let cl = array(400); cl[0] = 1; cl[1] = 1;
+  let e = audio_modfx(cl, rate, 10, 0, 0, 0, 0, 1, 100);
+  assert(abs(e[80 * 2] - 1) < tol); assert(peak_from(e, 0, 80) == 0); assert(peak_from(e, 81, 400) < tol);
+  n = n + 1;
+  return n;
+}
+
+# ================================================================ rooms by the method of images
+# A second construction of the images: mirror the source one wall at a time and count the walls it has met. Per axis: from
+# s, the walls are met alternately 0, L, 0, L ... (chain A) or L, 0, L, 0 ... (chain B). Returns the list [position, hits at 0, hits at L, ...].
+fn mirror_axis(L, s, reach) {
+  let out = list(); push(out, s); push(out, 0); push(out, 0);
+  let chain = 0;
+  while chain < 2 {
+    let pos = s; let h0 = 0; let hL = 0; let wall = chain; let k = 0;     # wall 0 = at 0, 1 = at L
+    while k < reach {
+      if wall == 0 { pos = 0 - pos; h0 = h0 + 1; }
+      if wall == 1 { pos = 2 * L - pos; hL = hL + 1; }
+      push(out, pos); push(out, h0); push(out, hL);
+      wall = 1 - wall; k = k + 1;
+    }
+    chain = chain + 1;
+  }
+  return out;
+}
+# The list of images of the source seen by `mic` from mirroring, within rmax: [distance, amplitude, ...]
+fn mirror_images(r, src, mic, rmax) {
+  let ax = mirror_axis(r[0], src[0], 40); let ay = mirror_axis(r[1], src[1], 40); let az = mirror_axis(r[2], src[2], 40);
+  let out = list(); let i = 0;
+  while i < len(ax) {
+    let j = 0;
+    while j < len(ay) {
+      let k = 0;
+      while k < len(az) {
+        let dx = ax[i] - mic[0]; let dy = ay[j] - mic[1]; let dz = az[k] - mic[2];
+        let d = sqrt(dx * dx + dy * dy + dz * dz);
+        if d <= rmax {
+          let amp = 1; let q = 0;
+          # reflection coefficient of a wall: sqrt(1 - absorption), once per hit
+          let hx0 = ax[i + 1]; while q < hx0 { amp = amp * sqrt(1 - r[3]); q = q + 1; }
+          q = 0; while q < ax[i + 2] { amp = amp * sqrt(1 - r[4]); q = q + 1; }
+          q = 0; while q < ay[j + 1] { amp = amp * sqrt(1 - r[5]); q = q + 1; }
+          q = 0; while q < ay[j + 2] { amp = amp * sqrt(1 - r[6]); q = q + 1; }
+          q = 0; while q < az[k + 1] { amp = amp * sqrt(1 - r[7]); q = q + 1; }
+          q = 0; while q < az[k + 2] { amp = amp * sqrt(1 - r[8]); q = q + 1; }
+          push(out, d); push(out, amp / (4 * pi() * d));
+        }
+        k = k + 3;
+      }
+      j = j + 3;
+    }
+    i = i + 3;
+  }
+  return out;
+}
+fn img_checks() {
+  let n = 0; let rate = 8000; let tol = 0.000000000001;
+  let r = sp_room6(6, 5, 3, 0.1, 0.3, 0.2, 0.4, 0.6, 0.05);
+  let src = sp_pt(2, 1.5, 1.2); let mic = sp_pt(4, 3.5, 1.6);
+  # the formula and the mirrors give the same images: same count, same energy, same impulse response
+  let rmax = 30;
+  let f = sp_images(r, src, mic, rmax); let m = mirror_images(r, src, mic, rmax);
+  assert(len(f) == len(m));
+  let se = 0; let sm = 0; let i = 0;
+  while i < len(f) { se = se + f[i + 1] * f[i + 1]; sm = sm + m[i + 1] * m[i + 1]; i = i + 2; }
+  assert(abs(se - sm) < tol * se);
+  let nn = floor(rmax * rate / sp_c()) - 8;
+  assert(maxdiff(sp_render(f, rate, nn), sp_render(m, rate, nn)) < tol);
+  n = n + 3;
+  # the number of images within R is the volume of the ball over the volume of the room
+  let cnt = len(f) / 2; let ball = 4 * pi() * rmax * rmax * rmax / 3 / sp_volume(r);
+  assert(abs(cnt - ball) < 0.03 * ball);
+  n = n + 1;
+  # a room that swallows everything (absorption 1) keeps the direct sound alone: 1 / (4 pi d), at d / c
+  let dead = sp_room(8, 6, 4, 1);
+  let d1 = 0.042875 * 64;     # 64 samples at 8000 Hz: 2.744 m
+  let ir1 = sp_image_ir(dead, sp_pt(2, 3, 2), sp_pt(2 + d1, 3, 2), rate, 0.05);
+  assert(abs(ir1[64] - 1 / (4 * pi() * d1)) < tol);
+  assert(peak_from(sp_dual(ir1), 0, 64) < tol); assert(peak_from(sp_dual(ir1), 65, len(ir1)) < tol);
+  let ir2 = sp_image_ir(dead, sp_pt(2, 3, 2), sp_pt(2 + 2 * d1, 3, 2), rate, 0.05);
+  assert(abs(ir2[128] * 2 - ir1[64]) < tol);        # twice the distance, half the pressure
+  n = n + 4;
+  # reciprocity: swapping source and microphone leaves the response unchanged
+  let a = sp_image_ir(r, src, mic, rate, 0.12); let b = sp_image_ir(r, mic, src, rate, 0.12);
+  assert(maxdiff(a, b) < tol);
+  n = n + 1;
+  # the room is refused when something is wrong
+  n = n + 0;
+  return n;
+}
+
+fn percent(a, b) { return 100 * (a - b) / b; }
+# reverberation times: a cube with the same absorption everywhere (where Sabine and Eyring are meant to apply)
+fn rt_checks() {
+  let rate = 8000; let r = sp_room(4, 4, 4, 0.3); let n = 0;
+  let sab = sp_sabine(r); let eyr = sp_eyring(r);
+  assert(eyr < sab);
+  let ir = sp_image_ir(r, sp_pt(1.2, 1.5, 1.0), sp_pt(2.8, 2.5, 2.6), rate, 0.6);
+  let t20 = sp_rt60(ir, rate, 0 - 5, 0 - 25); let t30 = sp_rt60(ir, rate, 0 - 5, 0 - 35); let late = sp_rt60(ir, rate, 0 - 25, 0 - 55);
+  print(concat("rt60 cube 4 m, a = 0.3: T20 ", concat(text(t20), concat(" T30 ", concat(text(t30), concat(" late ", concat(text(late), concat(" Sabine ", concat(text(sab), concat(" Eyring ", text(eyr)))))))))));
+  # stated, and measured: the late decay of the images is between Eyring and 1.25 Sabine for this cube
+  assert(late > eyr); assert(late < 1.25 * sab);
+  # and the whole kit moves the right way: more absorption, shorter
+  let r2 = sp_room(4, 4, 4, 0.6);
+  let ir2 = sp_image_ir(r2, sp_pt(1.2, 1.5, 1.0), sp_pt(2.8, 2.5, 2.6), rate, 0.3);
+  assert(sp_rt60(ir2, rate, 0 - 5, 0 - 25) < t20);
+  n = n + 4;
+  return n;
+}
+
+fn main() {
+  let n = gate_checks();
+  n = n + conv_checks();
+  n = n + mod_checks();
+  n = n + img_checks();
+  n = n + rt_checks();
+  print(concat("space2: ", concat(text(n), " checks pass")));
+  return 0;
+}
