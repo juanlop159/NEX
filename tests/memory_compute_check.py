@@ -43,7 +43,7 @@ def main(command=None):
         assert len(got)==len(want) and all(math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8) for a,b in zip(got,want)),(mode,got,want)
         for n in range(1,7):
             bad=subprocess.run(prefix+[str(source),str(n)],capture_output=True,text=True,timeout=60)
-            assert bad.returncode!=0,(mode,n,bad.stdout,bad.stderr)
+            assert bad.returncode==1 and "assert" in bad.stderr.lower(),(mode,n,bad.returncode,bad.stdout,bad.stderr)
     print("PASS online attention and Q4 GEMM against independent oracle; 6 refusals on all selected paths")
 
 if __name__=="__main__":

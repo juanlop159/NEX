@@ -60,4 +60,4 @@ def check(command, png_pixels):
     # references used against the hosted fast and reference paths.
     for module in (weights_check,transformer_check,memory_compute_check,conditioning_check,latent_decoder_check):
         module.main(command=command)
-    print("PASS native IMAGE suite: real checkpoint fixtures, learned image pixels and numerical contracts")
+    print("PASS IMAGE suite: real checkpoint fixtures, learned image pixels and numerical contracts")
