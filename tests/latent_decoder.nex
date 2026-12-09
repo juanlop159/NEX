@@ -1,0 +1,30 @@
+use "../lib/latent_decoder.nex";
+use "../lib/weights.nex";
+fn main() {
+  # Asymmetric causal orientation: first tap is past, second tap is present.
+  let a=array(3); a[0]=1; a[1]=2; a[2]=4;
+  let k=array(2); k[0]=10; k[1]=1; let b=array(1);
+  let z=nl_conv3d(a,k,b,3,1,1,1,1,2,1,1);
+  assert(z[0]==1 && z[1]==12 && z[2]==24);
+  let sh=array(8); let i=0; while i<8 { sh[i]=i; i=i+1; }
+  let up=nl_shuffle(sh,1,1,2,1,2);
+  assert(up[0]==0 && up[1]==1 && up[2]==4 && up[3]==5 && up[4]==2 && up[5]==3 && up[6]==6 && up[7]==7);
+  let data=read("decoder-fixture.safetensors"); let p=list();
+  let names=list(); push(names,"gain"); push(names,"bias"); push(names,"conv"); push(names,"cb"); push(names,"proj"); push(names,"pb");
+  i=0; while i<len(names) { let v=nw_load(data,names[i]); push(p,v[1]); i=i+1; }
+  let x=array(16); i=0; while i<16 { x[i]=((i*7)%19-9)/8; i=i+1; }
+  let mode=arg(0);
+  if mode==1 { nl_groupnorm(x,p[0],p[1],2,2,2,2,3,0.00001); return 0; }
+  if mode==2 { nl_conv3d(x,p[2],p[3],2,2,2,2,3,2,2,3); return 0; }
+  if mode==3 { nl_shuffle(x,2,2,2,3,2); return 0; }
+  let out=nl_decode(x,p,2,2,2,2,3,1,2,3,3,2,0.00001);
+  # Changing any future frame must leave all earlier output exactly unchanged.
+  i=8; while i<16 { x[i]=x[i]+((i%3)-1)*5; i=i+1; }
+  let changed=nl_decode(x,p,2,2,2,2,3,1,2,3,3,2,0.00001);
+  let diff=0; i=0;
+  while i<48 { assert(out[i]==changed[i]); diff=diff+abs(out[i+48]-changed[i+48]); i=i+1; }
+  assert(diff>1e-6 && len(out)==96);
+  let rgb=nl_rgb8(out); i=0;
+  while i<len(out) { assert(rgb[i]>=0 && rgb[i]<=255); print(out[i]); i=i+1; }
+  print("PASS causal latent decoder");
+}
