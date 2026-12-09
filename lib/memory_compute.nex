@@ -1,0 +1,166 @@
+# Bounded f64 reference kernels for memory-sensitive inference.
+use "tensor.nex";
+
+# Online softmax with blockwise reductions, per-query half-open key intervals.
+# Q [nq,d], K [nk,d], V [nk,dv]. A row with no visible keys returns zeros.
+# Scratch: block scores + dv accumulator; no nq*nk scores or per-head copies.
+# This is the scalar reference for a future tiled device implementation.
+fn nm_attention(q,k,v,lo,hi,nq,nk,d,dv,block_size) {
+  nt_dim(nq); nt_dim(nk); nt_dim(d); nt_dim(dv); nt_dim(block_size);
+  assert(block_size<=4096);
+  nt_shape(q,nq*d); nt_shape(k,nk*d); nt_shape(v,nk*dv);
+  nt_shape(lo,nq); nt_shape(hi,nq); nt_dim(nq*dv);
+  nt_finite(q); nt_finite(k); nt_finite(v);
+  let work=0; let i=0;
+  while i<nq {
+    assert(lo[i]>=0 && hi[i]>=lo[i] && hi[i]<=nk && floor(lo[i])==lo[i] && floor(hi[i])==hi[i]);
+    work=work+(hi[i]-lo[i])*(d+dv); assert(work<=50000000); i=i+1;
+  }
+  let out=array(nq*dv); let acc=array(dv); let scores=array(block_size);
+  let scale=sqrt(d); i=0;
+  while i<nq {
+    let j=0; while j<dv { acc[j]=0; j=j+1; }
+    let sum=0; let peak=0-1e300; let start=lo[i];
+    while start<hi[i] {
+      let count=min(block_size,hi[i]-start); let top=0-1e300; j=0;
+      while j<count {
+        let dot=0; let t=0;
+        while t<d { dot=dot+q[i*d+t]*k[(start+j)*d+t]; t=t+1; }
+        let s=dot/scale; scores[j]=s; top=max(top,s); j=j+1;
+      }
+      let next_peak=max(peak,top); let shrink=0;
+      if sum>0 { shrink=exp(peak-next_peak); }
+      sum=sum*shrink; j=0;
+      while j<dv { acc[j]=acc[j]*shrink; j=j+1; }
+      j=0;
+      while j<count {
+        let p=exp(scores[j]-next_peak); sum=sum+p; let t=0;
+        while t<dv { acc[t]=acc[t]+p*v[(start+j)*dv+t]; t=t+1; }
+        j=j+1;
+      }
+      peak=next_peak; start=start+count;
+    }
+    if sum>0 {
+      j=0; while j<dv { out[i*dv+j]=acc[j]/sum; j=j+1; }
+    }
+    i=i+1;
+  }
+  return out;
+}
+# Signed symmetric groupwise Q4. Each exact binary64 integer stores twelve
+# nibbles (48 bits); this is packed numeric storage, not a byte buffer.
+# Groups run along the input axis separately for each output column.
+# Codes 0..14 represent -7..7, code 15 is invalid. Unused tail bits are zero.
+# Bundle layout: [input_dim,output_dim,group_size,scales,words].
+fn nm_q4_layout(di,dout,g) {
+  nt_dim(di); nt_dim(dout); nt_dim(g); nt_dim(di*dout);
+  assert(g<=256);
+  let groups=floor((di+g-1)/g); let words=floor((g+11)/12);
+  nt_dim(groups*dout*words);
+  let result=array(2); result[0]=groups; result[1]=words; return result;
+}
+fn nm_q4_pack(w,di,dout,g) {
+  let shape=nm_q4_layout(di,dout,g); nt_shape(w,di*dout); nt_finite(w);
+  let groups=shape[0]; let words=shape[1];
+  let scales=array(groups*dout); let packed=array(groups*dout*words); let col=0;
+  while col<dout {
+    let group=0;
+    while group<groups {
+      let count=min(g,di-group*g); let s=0; let j=0;
+      while j<count { s=max(s,abs(w[(group*g+j)*dout+col])); j=j+1; }
+      let scale=0; if s>0 { scale=s/7; }
+      # Extremely tiny scales can underflow; reject rather than corrupt the group.
+      assert(s==0 || scale>0);
+      let idx=col*groups+group; scales[idx]=scale; j=0;
+      let factor=1; let word=0;
+      while j<count {
+        let q=0;
+        if scale>0 {
+          let z=w[(group*g+j)*dout+col]/scale;
+          q=max(0-7,min(7,floor(z+0.5)));
+        }
+        word=word+(q+7)*factor; factor=factor*16; j=j+1;
+        if j%12==0 || j==count {
+          packed[idx*words+floor((j-1)/12)]=word; word=0; factor=1;
+        }
+      }
+      group=group+1;
+    }
+    col=col+1;
+  }
+  let result=list(); push(result,di); push(result,dout); push(result,g);
+  push(result,scales); push(result,packed); return result;
+}
+# Validate all stored words, including padding and zero-scale canonical groups.
+fn nm_q4_validate(b) {
+  assert(len(b)==5);
+  let di=b[0]; let dout=b[1]; let g=b[2]; let layout=nm_q4_layout(di,dout,g);
+  let groups=layout[0]; let words=layout[1]; let scales=b[3]; let packed=b[4];
+  nt_shape(scales,dout*groups); nt_shape(packed,dout*groups*words);
+  let idx=0;
+  while idx<len(scales) {
+    let scale=scales[idx]; assert(scale>=0 && scale<=1e100);
+    let count=min(g,di-(idx%groups)*g); let j=0;
+    while j<words {
+      let word=packed[idx*words+j];
+      assert(word>=0 && word<281474976710656 && floor(word)==word);
+      let digits=max(0,min(12,count-j*12)); let n=0;
+      while n<digits {
+        let code=word%16; assert(code!=15 && (scale!=0 || code==7));
+        word=floor(word/16); n=n+1;
+      }
+      assert(word==0); j=j+1;
+    }
+    idx=idx+1;
+  }
+  return layout;
+}
+# Reference unpacker, useful as an independent path for GEMM testing.
+fn nm_q4_unpack(b) {
+  let shape=nm_q4_validate(b); let di=b[0]; let dout=b[1]; let g=b[2];
+  let groups=shape[0]; let words=shape[1]; let out=array(di*dout); let col=0;
+  while col<dout {
+    let group=0;
+    while group<groups {
+      let idx=col*groups+group; let scale=b[3][idx]; let j=0; let count=min(g,di-group*g);
+      let word=0;
+      while j<count {
+        if j%12==0 { word=b[4][idx*words+floor(j/12)]; }
+        out[(group*g+j)*dout+col]=(word%16-7)*scale; word=floor(word/16); j=j+1;
+      }
+      group=group+1;
+    }
+    col=col+1;
+  }
+  return out;
+}
+# Fused dequantisation and multiplication; never allocates a dense weight matrix.
+fn nm_q4_gemm(x,b,rows) {
+  let shape=nm_q4_validate(b); let di=b[0]; let dout=b[1]; let g=b[2];
+  let groups=shape[0]; let words=shape[1]; nt_dim(rows); nt_shape(x,rows*di);
+  nt_dim(rows*dout); nt_finite(x); assert(rows*di*dout<=50000000);
+  let out=array(rows*dout); let r=0;
+  while r<rows {
+    let col=0;
+    while col<dout {
+      let sum=0; let group=0;
+      while group<groups {
+        let idx=col*groups+group; let scale=b[3][idx]; let j=0; let dot=0;
+        let count=min(g,di-group*g); let word=0;
+        while j<count {
+          if j%12==0 { word=b[4][idx*words+floor(j/12)]; }
+          dot=dot+x[r*di+group*g+j]*(word%16-7); word=floor(word/16); j=j+1;
+        }
+        sum=sum+dot*scale; group=group+1;
+      }
+      out[r*dout+col]=sum; col=col+1;
+    }
+    r=r+1;
+  }
+  return out;
+}
+# Logical numeric payload sizes, not measured resident memory or serialized file size.
+fn nm_q4_payload(b) {
+  nm_q4_validate(b);
+  let r=array(2); r[0]=8*b[0]*b[1]; r[1]=8*(len(b[3])+len(b[4])); return r;
+}
