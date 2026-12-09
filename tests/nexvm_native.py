@@ -226,11 +226,24 @@ HOST_KERNELS = ("img_", "image_read", "png_rgba(", "wav_read(", "audio_biquad(",
                 "audio_lufs(", "audio_bands(", "audio_envelope(", "audio_onsets(", "audio_voice(", "audio_mix(", "lut_read_cube(", "audio_flux(", "audio_chroma(", "audio_delay(", "audio_reverb(", "audio_gate(", "audio_gate2(", "audio_convolve(", "audio_modfx(", "vec_")
 
 
+# IMAGE cases have explicit inputs, binary fixtures, mathematical oracles and
+# success/refusal contracts. They run separately on the actual native VM below,
+# rather than admitting a missing-file/error hash as their baseline.
+# All historical corpus entries remain subject to their original exact goldens.
+IMAGE_ORACLE_PROGRAMS = {
+    "examples/image_lab.nex", "tests/image_foundation.nex", "tests/image_invalid.nex",
+    "tests/video_model.nex", "tests/weights.nex", "tests/transformer.nex",
+    "tests/memory_compute.nex", "tests/conditioning.nex",
+}
+
+
 def check_corpus(vm, work, update):
     tree = work / "corpus"
     for d in ("lib", "tests", "examples", "core"):
         shutil.copytree(ROOT / d, tree / d)
     programs = sorted(str(p.relative_to(tree)) for d in ("tests", "examples") for p in (tree / d).glob("*.nex"))
+    assert IMAGE_ORACLE_PROGRAMS <= set(programs), "missing IMAGE oracle source"
+    programs = [p for p in programs if p not in IMAGE_ORACLE_PROGRAMS]
     host_only = [p for p in programs if uses(tree / p, HOST_KERNELS)]
     programs = [p for p in programs if p not in host_only]
     golden = json.loads(GOLDEN.read_text()) if GOLDEN.exists() else {}
@@ -442,6 +455,9 @@ def main():
         check_hostile(vm, work)
         check_collector(vm, work)
         check_corpus(vm, work, update)
+        import image_native_check
+        assert image_native_check.PROGRAMS == IMAGE_ORACLE_PROGRAMS
+        image_native_check.check(nexvm_cmd(vm, "run", CORE), png_pixels)
         check_cycle(vm, work)
 
 

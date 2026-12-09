@@ -14,8 +14,8 @@ def checkpoint(header, payload):
 def ent(dtype,shape,start,end):
     return dict(dtype=dtype,shape=shape,data_offsets=[start,end])
 
-def main():
-    binary=pathlib.Path(sys.argv[1]).resolve()
+def main(command=None):
+    variants = [('native', command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ('run','interpret')]
     source=pathlib.Path(__file__).with_name("weights.nex").resolve()
     p=struct.pack("<4f",1.5,-2.25,0,.125)+struct.pack("<4H",0x3c00,0xc000,1,0x7bff)+struct.pack("<4H",0x3f80,0xc000,1,0x3f00)
     # Deliberately unordered tensor entries and metadata.
@@ -43,10 +43,10 @@ def main():
     inf=checkpoint({"bad":ent("F16",[1],0,2)},struct.pack("<H",0x7c00))
     with tempfile.TemporaryDirectory() as tmp:
         fixture=pathlib.Path(tmp)/"weights-fixture.safetensors"
-        for mode in ("run","interpret"):
+        for mode, prefix in variants:
             def invoke(data,selector):
                 fixture.write_bytes(data)
-                return subprocess.run([str(binary),mode,str(source),str(selector)],cwd=tmp,
+                return subprocess.run(prefix+[str(source),str(selector)],cwd=tmp,
                     capture_output=True,text=True,timeout=30)
             r=invoke(good,0)
             assert r.returncode==0 and "PASS safetensors fixture" in r.stdout,(mode,r.stdout,r.stderr)
@@ -56,7 +56,7 @@ def main():
             for data in (nan,inf):
                 r=invoke(data,2)
                 assert r.returncode!=0 and "weights: invalid or unsupported safetensors" in r.stdout+r.stderr,(mode,"nonfinite",r.stdout,r.stderr)
-    print("PASS checkpoint fixture and 16 malformed/nonfinite cases on both VM paths")
+    print("PASS checkpoint fixture and 16 malformed/nonfinite cases on all selected VM paths")
 
 if __name__=="__main__":
     main()

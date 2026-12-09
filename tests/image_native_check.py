@@ -1,0 +1,62 @@
+"""IMAGE-specific native NEX VM conformance; independent numerical oracles.
+
+No automatic golden updates. Historical corpus remains exact. Unlike the
+generic no-argument corpus, these tests must provide real binary fixtures and
+selectors and require successful inference, not merely equal error messages.
+"""
+import math
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+import image_foundation_check as lab
+import weights_check
+import transformer_check
+import memory_compute_check
+import conditioning_check
+
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+PROGRAMS={
+    "examples/image_lab.nex", "tests/image_foundation.nex", "tests/image_invalid.nex",
+    "tests/video_model.nex", "tests/weights.nex", "tests/transformer.nex",
+    "tests/memory_compute.nex", "tests/conditioning.nex",
+}
+
+def check(command, png_pixels):
+    command=list(map(str,command))
+    with tempfile.TemporaryDirectory() as tmp:
+        work=pathlib.Path(tmp)
+        def invoke(rel,*args):
+            return subprocess.run(command+[str(ROOT/rel),*map(str,args)],cwd=work,
+                                  capture_output=True,text=True,timeout=300)
+        for name,marker in (
+            ("image_foundation","PASS tensor and diffusion reference"),
+            ("video_model","PASS spatiotemporal patch layout and flow integration"),
+            ("image_invalid","PASS invalid-input fixture compiles"),
+        ):
+            r=invoke("tests/"+name+".nex",*([0] if name=="image_invalid" else []))
+            assert r.returncode==0 and r.stdout.strip()==marker,(name,r.returncode,r.stdout,r.stderr)
+        for i in range(1,10):
+            r=invoke("tests/image_invalid.nex",i)
+            assert r.returncode==1 and "assert" in r.stderr.lower(),(i,r.returncode,r.stdout,r.stderr)
+        r=invoke("examples/image_lab.nex")
+        assert r.returncode==0 and "PASS learned synthetic image experiment" in r.stdout,(r.returncode,r.stdout,r.stderr)
+        lines=r.stdout.splitlines()
+        got=[float(lines[lines.index(k)+1]) for k in ("held-out class 0 MSE","held-out class 1 MSE","wrong-class MSE")]
+        assert all(math.isclose(a,b,rel_tol=1e-6,abs_tol=1e-8) for a,b in zip(got,lab.expected())),got
+        w,h,rgb=png_pixels((work/"image-lab.png").read_bytes())
+        assert (w,h)==(256,128)
+        samples=[lab.sample(lab.model(k),2026) for k in range(2)]
+        expected=bytearray()
+        for y in range(h):
+            for x in range(w):
+                value=samples[x//128][(y//16)*8+(x//16)%8]
+                pixel=math.floor(127.5*(1+value)+.5)
+                expected.extend((pixel,pixel,pixel))
+        assert rgb==expected,"native learned-image pixels differ from independent oracle"
+    # The fixture generators and numerical oracles are the same independent
+    # references used against the hosted fast and reference paths.
+    for module in (weights_check,transformer_check,memory_compute_check,conditioning_check):
+        module.main(command=command)
+    print("PASS native IMAGE suite: real checkpoint fixtures, learned image pixels and numerical contracts")

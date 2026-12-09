@@ -35,3 +35,7 @@ At a_s=1 the result is x0_hat. The terminal Gaussian approximation in the exampl
 5. Connect learned image generation to STUDIO/VECTOR for exact lettering, editable geometry, compositing and masked edits; demonstrate with controlled typography and reference-image fidelity tests. A language/runtime alone cannot establish frontier visual quality: model weights, data, training and evaluation are required.
 
 Do not describe this experiment as GPT Image or as a replacement for a production image model.
+
+## Native conformance and baseline policy
+
+The pre-existing native VM corpus is guarded by exact historical golden hashes. IMAGE examples and fixtures have explicit selectors, file inputs and independent numerical oracles, so they are enumerated in a separate mandatory suite in `tests/image_native_check.py`. It is invoked from the same native conformance gate, executes through the actual Go-free nexvm, checks all eight registered sources, exercises negative inputs, constructs actual binary checkpoints, and compares the generated PNG pixels and scalar outputs against independent references. No historic golden is changed; the old corpus remains checked exactly. The hosted suite continues to exercise both `run` and `interpret`. New oracle programs must be explicitly registered in both lists; the check refuses missing registrations or files. This change does not certify the suite until CI has completed.

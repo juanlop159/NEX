@@ -30,21 +30,21 @@ def expected():
              for r in range(2) for j in range(dout))
     return a
 
-def main():
-    exe=pathlib.Path(sys.argv[1]).resolve()
+def main(command=None):
+    variants = [('native', command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ('run','interpret')]
     source=pathlib.Path(__file__).with_name("memory_compute.nex").resolve()
     want=expected()
-    for mode in ("run","interpret"):
-        r=subprocess.run([str(exe),mode,str(source),"0"],capture_output=True,text=True,timeout=60)
+    for mode, prefix in variants:
+        r=subprocess.run(prefix+[str(source),"0"],capture_output=True,text=True,timeout=60)
         assert r.returncode==0,(mode,r.stdout,r.stderr)
         lines=r.stdout.splitlines()
         assert lines[-1]=="PASS memory compute",(mode,lines)
         got=list(map(float,lines[:-1]))
         assert len(got)==len(want) and all(math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8) for a,b in zip(got,want)),(mode,got,want)
         for n in range(1,7):
-            bad=subprocess.run([str(exe),mode,str(source),str(n)],capture_output=True,text=True,timeout=60)
+            bad=subprocess.run(prefix+[str(source),str(n)],capture_output=True,text=True,timeout=60)
             assert bad.returncode!=0,(mode,n,bad.stdout,bad.stderr)
-    print("PASS online attention and Q4 GEMM against independent oracle; 6 refusals on both paths")
+    print("PASS online attention and Q4 GEMM against independent oracle; 6 refusals on all selected paths")
 
 if __name__=="__main__":
     main()

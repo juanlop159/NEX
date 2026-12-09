@@ -26,12 +26,12 @@ def reference():
     result=linear(att,p[6],p[7])
     return [a+gate[j]*b for row,r in zip(x,result) for j,(a,b) in enumerate(zip(row,r))]
 
-def main():
-    exe=pathlib.Path(sys.argv[1]).resolve()
+def main(command=None):
+    variants = [('native', command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ('run','interpret')]
     src=pathlib.Path(__file__).with_name("conditioning.nex").resolve()
     want=reference()
-    for mode in ("run","interpret"):
-        r=subprocess.run([str(exe),mode,str(src)],capture_output=True,text=True,timeout=60)
+    for mode, prefix in variants:
+        r=subprocess.run(prefix+[str(src)],capture_output=True,text=True,timeout=60)
         assert r.returncode==0,(mode,r.stdout,r.stderr)
         lines=r.stdout.splitlines()
         assert lines[-1]=="PASS conditioned transformer primitives",(mode,lines)

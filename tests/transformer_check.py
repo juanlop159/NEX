@@ -53,20 +53,20 @@ def reference(p):
     f=linear([[a/(1+math.exp(-a))*b for a,b in zip(ga,up)] for ga,up in zip(g,u)],p["wd"],p["bd"])
     return [a+b for row,ff in zip(r,f) for a,b in zip(row,ff)]
 
-def main():
-    exe=pathlib.Path(sys.argv[1]).resolve()
+def main(command=None):
+    variants = [('native', command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ('run','interpret')]
     source=pathlib.Path(__file__).with_name("transformer.nex").resolve()
     data,p=fixture()
     expected=reference(p)
     with tempfile.TemporaryDirectory() as tmp:
         (pathlib.Path(tmp)/"transformer-fixture.safetensors").write_bytes(data)
-        for mode in ("run","interpret"):
-            r=subprocess.run([str(exe),mode,str(source)],cwd=tmp,capture_output=True,text=True,timeout=60)
+        for mode, prefix in variants:
+            r=subprocess.run(prefix+[str(source)],cwd=tmp,capture_output=True,text=True,timeout=60)
             assert r.returncode==0,(mode,r.stdout,r.stderr)
             out=[float(x) for x in r.stdout.splitlines()]
             assert len(out)==len(expected),(mode,out)
             assert all(math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8) for a,b in zip(out,expected)),(mode,out,expected)
-    print("PASS loaded F16 checkpoint transformer against independent reference (8 activations, both paths)")
+    print("PASS loaded F16 checkpoint transformer against independent reference (8 activations, all selected paths)")
 
 if __name__=="__main__":
     main()
