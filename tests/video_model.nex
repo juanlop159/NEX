@@ -1,0 +1,20 @@
+use "../lib/video_model.nex";
+fn main() {
+  let x=array(96); let i=0; while i<len(x) { x[i]=i; i=i+1; }
+  let p=nv_patch(x,2,4,6,2,2,2,3);
+  # First cuboid, not a simple reshape: rows, frames and channels are reordered.
+  assert(p[0]==0 && p[5]==5 && p[6]==12 && p[11]==17 && p[12]==48 && p[23]==65);
+  assert(p[24]==6 && p[36]==54 && p[48]==24);
+  let u=nv_unpatch(p,2,4,6,2,2,2,3); i=0;
+  while i<len(x) { assert(x[i]==u[i]); i=i+1; }
+  let a=array(2); let b=array(2); let v=array(2); a[0]=2; a[1]=0-4; b[0]=6; b[1]=8;
+  v[0]=4; v[1]=12;
+  let middle=nv_flow_path(a,b,0.25);
+  assert(middle[0]==3 && middle[1]==0-1);
+  let e=nv_flow_euler(a,v,0,0.25); assert(e[0]==middle[0] && e[1]==middle[1]);
+  let he=nv_flow_heun(e,v,v,0.25,1); assert(he[0]==b[0] && he[1]==b[1]);
+  # Nonconstant velocity x'=x: one Heun step from x=1 at dt=.5 -> 1.625.
+  let s=array(1); s[0]=1; let proposal=nv_flow_euler(s,s,0,0.5);
+  let z=nv_flow_heun(s,s,proposal,0,0.5); assert(z[0]==1.625);
+  print("PASS spatiotemporal patch layout and flow integration");
+}

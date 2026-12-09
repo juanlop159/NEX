@@ -53,6 +53,13 @@ for mode in run interpret; do
   done
 done
 echo 'PASS image invalid-input refusals'
+"$BIN" run "$ROOT/tests/video_model.nex" > video-fast.txt
+"$BIN" interpret "$ROOT/tests/video_model.nex" > video-ref.txt
+cmp video-fast.txt video-ref.txt
+cat video-fast.txt
+if command -v python3 >/dev/null 2>&1; then
+  python3 "$ROOT/tests/weights_check.py" "$BIN"
+fi
 "$BIN" run "$ROOT/examples/graphics.nex"
 "$BIN" build "$ROOT/examples/graphics.nex" -o graphics.nxb
 mv graphics.png reference.png

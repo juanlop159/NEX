@@ -1,0 +1,69 @@
+# Spatio-temporal reference operations for image/video transformer input.
+use "tensor.nex";
+# Input [frames,height,width,channels], output [tokens,pt*ph*pw*channels].
+# Nonoverlapping cuboids; token order t,y,x; component order dt,dy,dx,c.
+fn nv_patch(x,f,h,w,c,pt,ph,pw) {
+  nt_dim(f); nt_dim(h); nt_dim(w); nt_dim(c); nt_dim(pt); nt_dim(ph); nt_dim(pw);
+  assert(f%pt==0 && h%ph==0 && w%pw==0); nt_shape(x,f*h*w*c); nt_finite(x);
+  let out=array(len(x)); let j=0; let t=0;
+  while t<f {
+    let y=0; while y<h {
+      let xx=0; while xx<w {
+        let dt=0; while dt<pt {
+          let dy=0; while dy<ph {
+            let dx=0; while dx<pw {
+              let k=0; while k<c {
+                out[j]=x[(((t+dt)*h+y+dy)*w+xx+dx)*c+k]; j=j+1; k=k+1;
+              } dx=dx+1;
+            } dy=dy+1;
+          } dt=dt+1;
+        } xx=xx+pw;
+      } y=y+ph;
+    } t=t+pt;
+  }
+  return out;
+}
+fn nv_unpatch(x,f,h,w,c,pt,ph,pw) {
+  nt_dim(f); nt_dim(h); nt_dim(w); nt_dim(c); nt_dim(pt); nt_dim(ph); nt_dim(pw);
+  assert(f%pt==0 && h%ph==0 && w%pw==0); nt_shape(x,f*h*w*c); nt_finite(x);
+  let out=array(len(x)); let j=0; let t=0;
+  while t<f {
+    let y=0; while y<h {
+      let xx=0; while xx<w {
+        let dt=0; while dt<pt {
+          let dy=0; while dy<ph {
+            let dx=0; while dx<pw {
+              let k=0; while k<c {
+                out[(((t+dt)*h+y+dy)*w+xx+dx)*c+k]=x[j]; j=j+1; k=k+1;
+              } dx=dx+1;
+            } dy=dy+1;
+          } dt=dt+1;
+        } xx=xx+pw;
+      } y=y+ph;
+    } t=t+pt;
+  }
+  return out;
+}
+# Flow matching convention: t=0 noise, t=1 data. Model predicts dx/dt.
+fn nv_flow_path(noise,data,t) {
+  nt_shape(noise,len(noise)); nt_shape(data,len(noise));
+  assert(t>=0 && t<=1); nt_finite(noise); nt_finite(data);
+  let out=array(len(noise)); let i=0;
+  while i<len(out) { out[i]=(1-t)*noise[i]+t*data[i]; i=i+1; }
+  return out;
+}
+fn nv_flow_euler(x,v,t,next_t) {
+  nt_shape(x,len(x)); nt_shape(v,len(x)); assert(t>=0 && next_t>t && next_t<=1);
+  nt_finite(x); nt_finite(v); let out=array(len(x)); let i=0;
+  while i<len(out) { out[i]=x[i]+(next_t-t)*v[i]; i=i+1; }
+  return out;
+}
+# Heun corrector: v1 must be evaluated at the Euler proposal, next_t.
+fn nv_flow_heun(x,v0,v1,t,next_t) {
+  nt_shape(x,len(x)); nt_shape(v0,len(x)); nt_shape(v1,len(x));
+  assert(t>=0 && next_t>t && next_t<=1);
+  nt_finite(x); nt_finite(v0); nt_finite(v1);
+  let out=array(len(x)); let i=0;
+  while i<len(out) { out[i]=x[i]+(next_t-t)*(v0[i]+v1[i])/2; i=i+1; }
+  return out;
+}

@@ -1,0 +1,152 @@
+# Bounded, strict subset of safetensors: F32/F16/BF16, printable ASCII strings
+# without escapes, nonempty tensors (rank zero scalar allowed), optional string metadata.
+# Deliberately not a general JSON parser. Reject unknown fields, duplicate names,
+# malformed syntax, overlapping/gapped buffers and nonfinite weights.
+fn nw_fail() { error("weights: invalid or unsupported safetensors"); return 0; }
+fn nw_need(ok) { if !ok { nw_fail(); } return 1; }
+fn nw_skip(s,p) {
+  while p[0]<len(s) && (s[p[0]]==32 || s[p[0]]==9 || s[p[0]]==10 || s[p[0]]==13) { p[0]=p[0]+1; }
+  return 0;
+}
+fn nw_take(s,p,c) { nw_skip(s,p); nw_need(p[0]<len(s) && s[p[0]]==c); p[0]=p[0]+1; return 0; }
+fn nw_peek(s,p) { nw_skip(s,p); nw_need(p[0]<len(s)); return s[p[0]]; }
+fn nw_string(s,p) {
+  nw_take(s,p,34); let start=p[0];
+  while p[0]<len(s) && s[p[0]]!=34 {
+    let c=s[p[0]]; nw_need(c>=32 && c<=126 && c!=92); p[0]=p[0]+1;
+  }
+  nw_need(p[0]<len(s)); let result=slice(s,start,p[0]); p[0]=p[0]+1; return result;
+}
+fn nw_uint(s,p) {
+  nw_skip(s,p); nw_need(p[0]<len(s)); let c=s[p[0]];
+  nw_need(c>=48 && c<=57);
+  if c==48 { p[0]=p[0]+1; return 0; }
+  let n=0;
+  while p[0]<len(s) && s[p[0]]>=48 && s[p[0]]<=57 {
+    n=n*10+s[p[0]]-48; nw_need(n<=16777216); p[0]=p[0]+1;
+  }
+  return n;
+}
+fn nw_numbers(s,p,maxlen) {
+  nw_take(s,p,91); let a=list();
+  if nw_peek(s,p)!=93 {
+    push(a,nw_uint(s,p));
+    while nw_peek(s,p)==44 { nw_take(s,p,44); nw_need(len(a)<maxlen); push(a,nw_uint(s,p)); }
+  }
+  nw_take(s,p,93); return a;
+}
+fn nw_seen(names,key) {
+  let i=0; while i<len(names) { if names[i]==key { return 1; } i=i+1; } return 0;
+}
+fn nw_metadata(s,p) {
+  nw_take(s,p,123); let names=list();
+  if nw_peek(s,p)!=125 {
+    let more=1;
+    while more {
+      let key=nw_string(s,p); nw_need(!nw_seen(names,key) && len(names)<1024); push(names,key);
+      nw_take(s,p,58); nw_string(s,p);
+      more=0; if nw_peek(s,p)==44 { nw_take(s,p,44); more=1; }
+    }
+  }
+  nw_take(s,p,125); return 0;
+}
+fn nw_width(dtype) {
+  if dtype=="F32" { return 4; }
+  if dtype=="F16" || dtype=="BF16" { return 2; }
+  return nw_fail();
+}
+# Entry: [name,dtype,shape,begin,end,count], offsets relative to data.
+fn nw_entry(s,p,name) {
+  nw_take(s,p,123); let keys=list(); let dtype=""; let shape=list(); let offsets=list();
+  let more=1;
+  while more {
+    let key=nw_string(s,p); nw_need(!nw_seen(keys,key)); push(keys,key); nw_take(s,p,58);
+    if key=="dtype" { dtype=nw_string(s,p); }
+    else { if key=="shape" { shape=nw_numbers(s,p,8); }
+      else { if key=="data_offsets" { offsets=nw_numbers(s,p,2); } else { nw_fail(); } }
+    }
+    more=0; if nw_peek(s,p)==44 { nw_take(s,p,44); more=1; }
+  }
+  nw_take(s,p,125); nw_need(len(keys)==3 && len(offsets)==2);
+  let width=nw_width(dtype); let count=1; let i=0;
+  while i<len(shape) {
+    let d=shape[i]; nw_need(d>=1 && d<=1048576 && count<=floor(1048576/d));
+    count=count*d; i=i+1;
+  }
+  nw_need(offsets[1]>=offsets[0] && offsets[1]-offsets[0]==count*width);
+  let e=list(); push(e,name); push(e,dtype); push(e,shape); push(e,offsets[0]); push(e,offsets[1]); push(e,count);
+  return e;
+}
+fn nw_le(s,at,width) {
+  nw_need(at>=0 && floor(at)==at && at+width<=len(s));
+  let n=0; let i=width;
+  while i>0 { i=i-1; n=n*256+s[at+i]; }
+  return n;
+}
+# Input byte string. Whole-file reference, not mmap: maximum 16 MiB.
+# The 64-bit header length must fit this bounded subset; high half must be zero.
+fn nw_index(data) {
+  nw_need(len(data)>=9 && len(data)<=16777216);
+  nw_need(nw_le(data,4,4)==0);
+  let n=nw_le(data,0,4); nw_need(n>=2 && n<=65536 && 8+n<=len(data));
+  let s=slice(data,8,8+n); nw_need(s[0]==123);
+  let p=array(1); nw_take(s,p,123); let names=list(); let entries=list();
+  if nw_peek(s,p)!=125 {
+    let more=1;
+    while more {
+      let name=nw_string(s,p); nw_need(len(name)>0 && !nw_seen(names,name) && len(names)<1024);
+      push(names,name); nw_take(s,p,58);
+      if name=="__metadata__" { nw_metadata(s,p); } else { push(entries,nw_entry(s,p,name)); }
+      more=0; if nw_peek(s,p)==44 { nw_take(s,p,44); more=1; }
+    }
+  }
+  nw_take(s,p,125);
+  while p[0]<len(s) { nw_need(s[p[0]]==32); p[0]=p[0]+1; }
+  # Validate complete contiguous coverage independent of JSON field order.
+  # Bounded O(tensors^2) reference; nonempty tensors guarantee progress.
+  let pos=0; let done=0; let payload=len(data)-8-n;
+  while done<len(entries) {
+    let i=0; let match_count=0; let next=0;
+    while i<len(entries) {
+      let e=entries[i]; nw_need(e[4]<=payload);
+      if e[3]==pos { match_count=match_count+1; next=e[4]; }
+      i=i+1;
+    }
+    nw_need(match_count==1 && next>pos); pos=next; done=done+1;
+  }
+  nw_need(pos==payload);
+  let result=list(); push(result,8+n); push(result,entries); return result;
+}
+# Exactly representable finite values are widened to f64, including subnormals.
+# Nonfinite bit patterns are refused; zero sign is not part of this numerical API.
+fn nw_pow2(e) {
+  let v=1; let i=abs(e); let base=2;
+  if e<0 { base=0.5; }
+  while i>0 { if i%2==1 { v=v*base; } i=floor(i/2); if i>0 { base=base*base; } }
+  return v;
+}
+fn nw_float(bits,dtype) {
+  let fracbase=8388608; let expbase=256; let bias=127;
+  if dtype=="F16" { fracbase=1024; expbase=32; bias=15; }
+  else { if dtype=="BF16" { fracbase=128; } else { nw_need(dtype=="F32"); } }
+  nw_need(bits>=0 && bits<2*fracbase*expbase && floor(bits)==bits);
+  let sign=1; if bits>=fracbase*expbase { sign=0-1; }
+  let ex=floor(bits/fracbase)%expbase; let fraction=bits%fracbase;
+  nw_need(ex!=expbase-1);
+  if ex==0 { return sign*(fraction/fracbase)*nw_pow2(1-bias); }
+  return sign*(1+fraction/fracbase)*nw_pow2(ex-bias);
+}
+fn nw_find(index,name) {
+  let entries=index[1]; let i=0;
+  while i<len(entries) { if entries[i][0]==name { return entries[i]; } i=i+1; }
+  nw_fail(); return list();
+}
+# Validate the original byte string before decoding; no caller-supplied offsets.
+fn nw_load(data,name) {
+  let index=nw_index(data); let e=nw_find(index,name);
+  let width=nw_width(e[1]); let values=array(e[5]); let i=0;
+  while i<len(values) {
+    values[i]=nw_float(nw_le(data,index[0]+e[3]+i*width,width),e[1]); i=i+1;
+  }
+  let result=list(); push(result,e[2]); push(result,values); return result;
+}
