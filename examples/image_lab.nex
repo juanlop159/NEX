@@ -5,6 +5,7 @@ use "../lib/image_model.nex";
 fn il_clean(kind, n, sample) {
   let a = array(n*n); let i = 0;
   let amp = 0.65+0.35*((sample*7)%19)/18;
+  if sample >= 100 { amp = 0.65+0.35*(((sample*7)%19)+0.37)/19; }
   while i < len(a) {
     let y = floor(i/n); let x = i%n; let value = 0-amp;
     if kind == 0 && abs(x-y) <= 1 { value = amp; }
@@ -60,7 +61,7 @@ fn il_rgb(a,b,n,zoom) {
     while x<w {
       let p=floor(y/zoom)*n+floor(x/zoom)%n;
       let v=a[p]; if x>=n*zoom { v=b[p]; }
-      let g=round(127.5*(1+v)); let j=(y*w+x)*3;
+      let g=floor(127.5*(1+v)+0.5); let j=(y*w+x)*3;
       img[j]=g; img[j+1]=g; img[j+2]=g; x=x+1;
     }
     y=y+1;

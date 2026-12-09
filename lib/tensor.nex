@@ -35,9 +35,9 @@ fn nt_layernorm(x, gain, bias, rows, d, eps) {
   while i < rows {
     let mean = 0; let j = 0;
     while j < d { mean = mean+x[i*d+j]; j = j+1; }
-    mean = mean/d; let var = 0; j = 0;
-    while j < d { let z = x[i*d+j]-mean; var = var+z*z; j = j+1; }
-    let den = sqrt(var/d+eps); j = 0;
+    mean = mean/d; let variance = 0; j = 0;
+    while j < d { let z = x[i*d+j]-mean; variance = variance+z*z; j = j+1; }
+    let den = sqrt(variance/d+eps); j = 0;
     while j < d {
       out[i*d+j] = (x[i*d+j]-mean)/den*gain[j]+bias[j]; j = j+1;
     }

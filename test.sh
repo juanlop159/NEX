@@ -38,8 +38,21 @@ echo 'PASS studio kernels and library agree with their NEX references'
 "$BIN" interpret "$ROOT/tests/image_foundation.nex" > image-ref.txt
 cmp image-fast.txt image-ref.txt
 cat image-fast.txt
-"$BIN" run "$ROOT/examples/image_lab.nex"
+"$BIN" run "$ROOT/examples/image_lab.nex" > image-lab.txt
+cat image-lab.txt
 [ -s image-lab.png ]
+if command -v python3 >/dev/null 2>&1; then
+  python3 "$ROOT/tests/image_foundation_check.py" image-lab.txt image-lab.png
+fi
+for mode in run interpret; do
+  "$BIN" "$mode" "$ROOT/tests/image_invalid.nex" 0
+  for case_id in 1 2 3 4 5 6 7 8 9; do
+    if "$BIN" "$mode" "$ROOT/tests/image_invalid.nex" "$case_id"; then
+      echo "FAIL image invalid case $case_id in $mode" >&2; exit 1
+    fi
+  done
+done
+echo 'PASS image invalid-input refusals'
 "$BIN" run "$ROOT/examples/graphics.nex"
 "$BIN" build "$ROOT/examples/graphics.nex" -o graphics.nxb
 mv graphics.png reference.png
