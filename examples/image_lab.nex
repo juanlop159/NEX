@@ -1,0 +1,89 @@
+# Learn two synthetic grayscale distributions, then sample them from noise.
+# The renderer merely enlarges learned pixels; it does not draw the target.
+use "../lib/image_model.nex";
+
+fn il_clean(kind, n, sample) {
+  let a = array(n*n); let i = 0;
+  let amp = 0.65+0.35*((sample*7)%19)/18;
+  while i < len(a) {
+    let y = floor(i/n); let x = i%n; let value = 0-amp;
+    if kind == 0 && abs(x-y) <= 1 { value = amp; }
+    if kind == 1 && abs(x+y-(n-1)) <= 1 { value = amp; }
+    a[i] = value; i = i+1;
+  }
+  return a;
+}
+fn il_train(kind, n, alpha, seed) {
+  let samples = 24; let count = n*n;
+  let noisy = array(samples*count); let clean = array(samples*count);
+  let eps = im_noise(samples*count, seed); let s = 0;
+  while s < samples {
+    let image = il_clean(kind,n,s); let i = 0;
+    while i < count {
+      let j = s*count+i;
+      clean[j] = image[i]; noisy[j] = sqrt(alpha)*image[i]+sqrt(1-alpha)*eps[j]; i = i+1;
+    }
+    s = s+1;
+  }
+  return im_fit_affine(noisy,clean,samples,count,0.25);
+}
+fn il_schedule() {
+  let a = array(5); a[0]=0.04; a[1]=0.2; a[2]=0.5; a[3]=0.85; a[4]=1;
+  return a;
+}
+fn il_model(kind,n) {
+  let a = il_schedule(); let model = list(); let i = 0;
+  while i+1 < len(a) {
+    push(model,il_train(kind,n,a[i],9001+kind*503+i*973)); i=i+1;
+  }
+  return model;
+}
+# No call to il_clean or il_train: all conditioning is encoded in fitted weights.
+fn il_sample(model,n,seed) {
+  let a = il_schedule(); assert(len(model)==len(a)-1);
+  let x = im_noise(n*n,seed); let i=0;
+  while i < len(model) {
+    let x0 = im_clip_unit(im_predict_affine(model[i],x));
+    x = im_ddim(x,x0,a[i],a[i+1]); i=i+1;
+  }
+  return x;
+}
+fn il_mse(a,b) {
+  assert(len(a)==len(b) && len(a)>0); let s=0; let i=0;
+  while i<len(a) { let z=a[i]-b[i]; s=s+z*z; i=i+1; }
+  return s/len(a);
+}
+fn il_rgb(a,b,n,zoom) {
+  let w=2*n*zoom; let h=n*zoom; let img=array(w*h*3); let y=0;
+  while y<h {
+    let x=0;
+    while x<w {
+      let p=floor(y/zoom)*n+floor(x/zoom)%n;
+      let v=a[p]; if x>=n*zoom { v=b[p]; }
+      let g=round(127.5*(1+v)); let j=(y*w+x)*3;
+      img[j]=g; img[j+1]=g; img[j+2]=g; x=x+1;
+    }
+    y=y+1;
+  }
+  return img;
+}
+fn main() {
+  let n=8; let a=il_model(0,n); let b=il_model(1,n);
+  let x=il_sample(a,n,2026); let y=il_sample(b,n,2026);
+  let again=il_sample(a,n,2026);
+  assert(il_mse(x,again)==0);
+  # Held-out noise and amplitudes; evaluation only, never consulted by sampler.
+  let e0=0; let e1=0; let wrong=0; let i=0;
+  while i<8 {
+    let u=il_sample(a,n,44001+i*97); let v=il_sample(b,n,44001+i*97);
+    let c0=il_clean(0,n,101+i); let c1=il_clean(1,n,101+i);
+    e0=e0+il_mse(u,c0); e1=e1+il_mse(v,c1);
+    wrong=wrong+il_mse(u,c1)+il_mse(v,c0); i=i+1;
+  }
+  assert(e0/8<0.15 && e1/8<0.15 && wrong/16>0.5);
+  print("held-out class 0 MSE"); print(e0/8);
+  print("held-out class 1 MSE"); print(e1/8);
+  print("wrong-class MSE"); print(wrong/16);
+  png("image-lab.png",256,128,il_rgb(x,y,n,16));
+  print("PASS learned synthetic image experiment");
+}

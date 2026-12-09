@@ -1,0 +1,37 @@
+# IMAGE — generative reference foundations (experimental)
+
+This is an additive research branch after SPACE 2 (0.0.18), not a release. It does not change the compiler, native ABI, existing graphics/audio interfaces, or release artifacts. Everything in the added inference/training library is NEX source; the existing VM, math and PNG built-ins remain the execution substrate. The scalar implementation is an oracle, not a fast native tensor engine.
+
+## What is implemented
+
+- `lib/tensor.nex`: row-major matrix multiplication, per-row affine layer normalisation (population variance), numerically shifted rectangular single-head cross-attention with O(keys) score scratch, HWC stride-one zero-padded convolution (cross-correlation). Explicit dimensions, work limits, numeric-domain checks. No broadcasting, gradients, mixed precision, GPU kernels or generic tensor objects.
+- `lib/image_model.nex`: reproducible Park–Miller/Box–Muller noise, forward noising, deterministic DDIM reverse step with cumulative alpha-bar and x0 prediction, classifier-free guidance combination, independent per-coordinate ridge regression and prediction. All operations allocate new outputs. Noise is not cryptographically secure. Guidance is a numerical primitive, not evidence of a trained unconditional model.
+- `examples/image_lab.nex`: fits separate, tiny affine denoisers for two classes at four noise levels from synthetic training pairs; samples from Gaussian noise with the learned coefficients; writes a 256 × 128 PNG showing two enlarged 8 × 8 outputs. The sampler does not use the clean pattern generator. It is a deliberately limited regression baseline, **not** a text-to-image system, and has no meaningful diversity or generalisation beyond the two synthetic distributions. The reported held-out MSE tests different noise seeds and amplitudes within those distributions, not new concepts.
+- `tests/image_foundation.nex`: hand-calculated matrix, layer norm, attention, convolution, PRNG and diffusion identities plus a regression fixture and held-out prediction. The existing test script invokes both execution paths; the experiment is also invoked and the PNG checked for existence.
+
+## Reproduce
+
+From a checkout with the current platform executable:
+
+```sh
+nex run tests/image_foundation.nex
+nex interpret tests/image_foundation.nex
+nex run examples/image_lab.nex
+```
+
+## Mathematical contract
+
+Forward: x_t = sqrt(a_t) x_0 + sqrt(1-a_t) epsilon, for cumulative a_t in (0,1].
+Reverse DDIM, eta=0: epsilon_hat = (x_t - sqrt(a_t) x0_hat)/sqrt(1-a_t);
+x_s = sqrt(a_s) x0_hat + sqrt(1-a_s) epsilon_hat, where a_t < a_s <= 1.
+At a_s=1 the result is x0_hat. The terminal Gaussian approximation in the example uses a_t=0.04, not exactly zero. No scheduler claims are made about another model's parameterisation.
+
+## Next implementation gates
+
+1. Differential oracle and mutation checks against an independent implementation; invalid-shape and numerical-domain cases; verify on Linux and Apple Silicon, record actual results. No speed claim without measurements.
+2. Model ABI: typed f32/f16/bf16 buffers, bounded shapes/strides and storage lifetimes, validated safetensors reader (lengths, offsets, overlap, dtype, truncation), deterministic small checkpoint fixtures.
+3. Implement one publicly documented open-weight image model end to end (tokenizer, text encoder, conditioning, denoiser, decoder, model-specific scheduler); verify intermediate activations and decoded output against a reference using exactly the same weights and inputs. Check model license before distribution. No proprietary weights or external inference API.
+4. Port verified hot kernels to native ARM64 and a Metal backend; tile/fuse attention and matrix multiplication, plan peak resident memory, measure 16 GB Apple Silicon throughput and quality. SSD streaming is a capacity option, not a guarantee of speed.
+5. Connect learned image generation to STUDIO/VECTOR for exact lettering, editable geometry, compositing and masked edits; demonstrate with controlled typography and reference-image fidelity tests. A language/runtime alone cannot establish frontier visual quality: model weights, data, training and evaluation are required.
+
+Do not describe this experiment as GPT Image or as a replacement for a production image model.

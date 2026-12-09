@@ -1,0 +1,86 @@
+# IMAGE: deterministic diffusion reference mathematics and a small learned baseline.
+use "tensor.nex";
+
+# Park-Miller state transition: product fits exactly in binary64.
+# For reproducible experiments only, not cryptographic randomness.
+fn im_next(seed) {
+  assert(seed >= 1 && seed < 2147483647 && floor(seed) == seed);
+  return (seed*16807)%2147483647;
+}
+fn im_noise(n, seed) {
+  nt_dim(n); let s = seed; let out = array(n); let i = 0;
+  while i < n {
+    s = im_next(s); let u = s/2147483647;
+    s = im_next(s); let v = s/2147483647;
+    let r = sqrt(0-2*log(u)); let t = 6.283185307179586*v;
+    out[i] = r*cos(t);
+    if i+1 < n { out[i+1] = r*sin(t); }
+    i = i+2;
+  }
+  return out;
+}
+# alpha is cumulative alpha_bar, not per-step alpha.
+fn im_forward(x0, noise, alpha) {
+  nt_shape(x0, len(x0)); nt_shape(noise, len(x0));
+  assert(alpha > 0 && alpha <= 1);
+  nt_finite(x0); nt_finite(noise);
+  let out = array(len(x0)); let a = sqrt(alpha); let b = sqrt(1-alpha); let i = 0;
+  while i < len(out) { out[i] = a*x0[i]+b*noise[i]; i = i+1; }
+  return out;
+}
+# Deterministic DDIM (eta=0), using an x0 prediction.
+# Strictly ascending alpha_bar in reverse time. At next_alpha=1 return x0.
+fn im_ddim(x, x0, alpha, next_alpha) {
+  nt_shape(x, len(x)); nt_shape(x0, len(x));
+  assert(alpha > 0 && alpha < 1 && next_alpha > alpha && next_alpha <= 1);
+  nt_finite(x); nt_finite(x0);
+  let a = sqrt(alpha); let b = sqrt(1-alpha);
+  let an = sqrt(next_alpha); let bn = sqrt(1-next_alpha);
+  let out = array(len(x)); let i = 0;
+  while i < len(x) {
+    let e = (x[i]-a*x0[i])/b;
+    out[i] = an*x0[i]+bn*e; i = i+1;
+  }
+  return out;
+}
+# Classifier-free guidance on predictions of the same parameterisation.
+# Scale 0 = unconditional; 1 = conditional. The model must supply both predictions.
+fn im_guidance(uncond, cond, scale) {
+  nt_shape(uncond, len(uncond)); nt_shape(cond, len(uncond));
+  assert(scale >= 0 && scale <= 100); nt_finite(uncond); nt_finite(cond);
+  let out = array(len(cond)); let i = 0;
+  while i < len(out) { out[i] = uncond[i]+scale*(cond[i]-uncond[i]); i = i+1; }
+  return out;
+}
+# Fit independent per-coordinate affine x0 predictors on paired noisy/clean samples.
+# Closed-form ridge regression; regularise slope only. No target template at inference.
+# x,y [samples,n]; return [slope[0:n], intercept[0:n]].
+fn im_fit_affine(x, y, samples, n, ridge) {
+  nt_dim(samples); nt_dim(n); nt_dim(2*n);
+  assert(samples >= 2 && ridge > 0 && ridge <= 1e100);
+  nt_shape(x, samples*n); nt_shape(y, samples*n); nt_finite(x); nt_finite(y);
+  let out = array(2*n); let j = 0;
+  while j < n {
+    let mx = 0; let my = 0; let s = 0;
+    while s < samples { mx = mx+x[s*n+j]; my = my+y[s*n+j]; s = s+1; }
+    mx = mx/samples; my = my/samples;
+    let xx = 0; let xy = 0; s = 0;
+    while s < samples {
+      let dx = x[s*n+j]-mx;
+      xx = xx+dx*dx; xy = xy+dx*(y[s*n+j]-my); s = s+1;
+    }
+    let w = xy/(xx+ridge); out[j] = w; out[n+j] = my-w*mx; j = j+1;
+  }
+  return out;
+}
+fn im_predict_affine(weights, x) {
+  nt_shape(x, len(x)); nt_shape(weights, 2*len(x)); nt_finite(weights); nt_finite(x);
+  let n = len(x); let out = array(n); let i = 0;
+  while i < n { out[i] = weights[i]*x[i]+weights[n+i]; i = i+1; }
+  return out;
+}
+fn im_clip_unit(x) {
+  nt_shape(x, len(x)); nt_finite(x); let out = array(len(x)); let i = 0;
+  while i < len(x) { out[i] = max(0-1, min(1,x[i])); i = i+1; }
+  return out;
+}

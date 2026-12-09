@@ -1,0 +1,113 @@
+# Dense f64 reference kernels. Row-major matrices; images use HWC.
+# Explicit limits keep the scalar VM a useful oracle, not a production GPU backend.
+fn nt_dim(n) { assert(n >= 1 && n <= 1048576 && floor(n) == n); return n; }
+fn nt_shape(a, n) { nt_dim(n); assert(len(a) == n); return 1; }
+fn nt_finite(a) {
+  let i = 0;
+  while i < len(a) { assert(abs(a[i]) <= 1e100); i = i + 1; }
+  return 1;
+}
+fn nt_matmul(a, b, m, k, n) {
+  nt_dim(m); nt_dim(k); nt_dim(n);
+  nt_shape(a, m*k); nt_shape(b, k*n); nt_dim(m*n);
+  assert(m*k*n <= 50000000);
+  nt_finite(a); nt_finite(b);
+  let out = array(m*n); let i = 0;
+  while i < m {
+    let t = 0;
+    while t < k {
+      let av = a[i*k+t]; let j = 0;
+      while j < n {
+        out[i*n+j] = out[i*n+j] + av*b[t*n+j]; j = j+1;
+      }
+      t = t+1;
+    }
+    i = i+1;
+  }
+  return out;
+}
+# Normalise each row independently, population variance, affine scale and bias.
+fn nt_layernorm(x, gain, bias, rows, d, eps) {
+  nt_dim(rows); nt_dim(d); nt_shape(x, rows*d);
+  nt_shape(gain, d); nt_shape(bias, d); assert(eps > 0 && eps <= 1);
+  nt_finite(x); nt_finite(gain); nt_finite(bias);
+  let out = array(rows*d); let i = 0;
+  while i < rows {
+    let mean = 0; let j = 0;
+    while j < d { mean = mean+x[i*d+j]; j = j+1; }
+    mean = mean/d; let var = 0; j = 0;
+    while j < d { let z = x[i*d+j]-mean; var = var+z*z; j = j+1; }
+    let den = sqrt(var/d+eps); j = 0;
+    while j < d {
+      out[i*d+j] = (x[i*d+j]-mean)/den*gain[j]+bias[j]; j = j+1;
+    }
+    i = i+1;
+  }
+  return out;
+}
+# Q [queries,d], K [keys,d], V [keys,dv]. O(keys) score scratch, no full attention matrix.
+fn nt_cross_attention(q, k, v, queries, keys, d, dv) {
+  nt_dim(queries); nt_dim(keys); nt_dim(d); nt_dim(dv);
+  nt_shape(q, queries*d); nt_shape(k, keys*d); nt_shape(v, keys*dv);
+  nt_dim(queries*dv); assert(queries*keys*(d+dv) <= 50000000);
+  nt_finite(q); nt_finite(k); nt_finite(v);
+  let out = array(queries*dv); let score = array(keys); let i = 0;
+  let scale = sqrt(d);
+  while i < queries {
+    let j = 0; let high = 0-1e300;
+    while j < keys {
+      let z = 0; let t = 0;
+      while t < d { z = z+q[i*d+t]*k[j*d+t]; t = t+1; }
+      score[j] = z/scale; high = max(high, score[j]); j = j+1;
+    }
+    let sum = 0; j = 0;
+    while j < keys { score[j] = exp(score[j]-high); sum = sum+score[j]; j = j+1; }
+    j = 0;
+    while j < keys {
+      let p = score[j]/sum; let t = 0;
+      while t < dv {
+        out[i*dv+t] = out[i*dv+t]+p*v[j*dv+t]; t = t+1;
+      }
+      j = j+1;
+    }
+    i = i+1;
+  }
+  return out;
+}
+# Same-size stride-one cross-correlation with zero padding, odd kernel.
+# x [h,w,ci], weights [co,kh,kw,ci], bias [co].
+fn nt_conv2d(x, weights, bias, h, w, ci, co, kh, kw) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co); nt_dim(kh); nt_dim(kw);
+  assert(kh%2 == 1 && kw%2 == 1);
+  nt_shape(x, h*w*ci); nt_shape(weights, co*kh*kw*ci); nt_shape(bias, co);
+  nt_dim(h*w*co); assert(h*w*co*kh*kw*ci <= 50000000);
+  nt_finite(x); nt_finite(weights); nt_finite(bias);
+  let out = array(h*w*co); let y = 0;
+  while y < h {
+    let xx = 0;
+    while xx < w {
+      let c = 0;
+      while c < co {
+        let sum = bias[c]; let ky = 0;
+        while ky < kh {
+          let iy = y+ky-floor(kh/2); let kx = 0;
+          while kx < kw {
+            let ix = xx+kx-floor(kw/2);
+            if iy >= 0 && iy < h && ix >= 0 && ix < w {
+              let t = 0;
+              while t < ci {
+                sum = sum+x[(iy*w+ix)*ci+t]*weights[((c*kh+ky)*kw+kx)*ci+t]; t = t+1;
+              }
+            }
+            kx = kx+1;
+          }
+          ky = ky+1;
+        }
+        out[(y*w+xx)*co+c] = sum; c = c+1;
+      }
+      xx = xx+1;
+    }
+    y = y+1;
+  }
+  return out;
+}

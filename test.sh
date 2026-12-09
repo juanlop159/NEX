@@ -34,6 +34,12 @@ for t in studio studio2 studio3 studio_lib studio_text studio_audio studio_analy
   "$BIN" run "$ROOT/tests/$t.nex"
 done
 echo 'PASS studio kernels and library agree with their NEX references'
+"$BIN" run "$ROOT/tests/image_foundation.nex" > image-fast.txt
+"$BIN" interpret "$ROOT/tests/image_foundation.nex" > image-ref.txt
+cmp image-fast.txt image-ref.txt
+cat image-fast.txt
+"$BIN" run "$ROOT/examples/image_lab.nex"
+[ -s image-lab.png ]
 "$BIN" run "$ROOT/examples/graphics.nex"
 "$BIN" build "$ROOT/examples/graphics.nex" -o graphics.nxb
 mv graphics.png reference.png
