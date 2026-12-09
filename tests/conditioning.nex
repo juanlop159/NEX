@@ -1,0 +1,38 @@
+use "../lib/conditioning.nex";
+fn cond_near(a,b) { assert(abs(a-b)<1e-10); return 1; }
+fn main() {
+  let grid=nc_grid(4,4,6,2,2,3);
+  assert(len(grid)==24 && grid[0]==0 && grid[1]==0 && grid[2]==0);
+  assert(grid[5]==1 && grid[7]==1 && grid[12]==1 && grid[23]==1);
+  let p=array(3); p[0]=1.5707963267948966; p[2]=1.5707963267948966;
+  let x=array(6); x[0]=1; x[1]=2; x[2]=3; x[3]=4; x[4]=5; x[5]=6;
+  let y=nc_rope3(x,p,1,1,2,2,2,10000);
+  cond_near(y[0],0-2); cond_near(y[1],1); cond_near(y[2],3);
+  cond_near(y[3],4); cond_near(y[4],0-6); cond_near(y[5],5);
+  let t=nc_time(0,6); let i=0;
+  while i<6 { assert(t[i]==0 && t[i+1]==1); i=i+2; }
+  t=nc_time(0.8,6); i=0;
+  while i<6 { cond_near(t[i]*t[i]+t[i+1]*t[i+1],1); i=i+2; }
+  # Two latent tokens, three context tokens, distinct context width (3 vs 2).
+  let a=array(4); a[0]=0.25; a[1]=0-0.5; a[2]=1; a[3]=0.75;
+  let c=array(9); i=0; while i<9 { c[i]=(i-4)/5; i=i+1; }
+  let params=list(); let sizes=array(8);
+  sizes[0]=4; sizes[1]=2; sizes[2]=6; sizes[3]=2; sizes[4]=6; sizes[5]=2; sizes[6]=4; sizes[7]=2;
+  i=0; while i<8 {
+    let w=array(sizes[i]); let j=0;
+    while j<len(w) { w[j]=((i*5+j*3)%13-6)/8; j=j+1; }
+    push(params,w); i=i+1;
+  }
+  let mod=array(6); mod[0]=0.125; mod[1]=0-0.25; mod[2]=0.5; mod[3]=0-0.125;
+  let id=nc_condition(a,c,mod,params,2,3,1,2,3,0.00001);
+  i=0; while i<len(a) { assert(id[i]==a[i]); i=i+1; }
+  mod[4]=0.75; mod[5]=0-0.5;
+  let out=nc_condition(a,c,mod,params,2,3,1,2,3,0.00001);
+  let swapped=array(9); i=0;
+  while i<9 { swapped[i]=c[8-i]; i=i+1; }
+  let other=nc_condition(a,swapped,mod,params,2,3,1,2,3,0.00001);
+  let diff=0; i=0;
+  while i<len(a) { diff=diff+abs(other[i]-out[i]); print(out[i]); i=i+1; }
+  assert(diff>1e-6);
+  print("PASS conditioned transformer primitives");
+}
