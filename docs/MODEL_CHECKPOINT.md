@@ -16,6 +16,10 @@ Tests use Python standard-library struct and JSON to produce actual binary fixtu
 
 `lib/video_model.nex`: nonoverlapping cuboid patchification/unpatchification over [T,H,W,C], including single-frame images; linear flow path with t=0 noise and t=1 data; Euler predictor and Heun corrector. The corrector requires a second model evaluation at the Euler proposal. No trained velocity model, no temporal decoder, no generated-video claim.
 
+## Transformer block
+
+`lib/transformer.nex` adds stable SiLU, affine projection, RMSNorm, adjacent-pair RoPE, packed multihead cross-attention, SwiGLU and a pre-normalised residual self-attention block. All operations are f64 reference math. The checkpoint integration test writes 16 F16 tensors as a binary safetensors fixture, loads them in NEX and compares eight final activations against an independently implemented Python block on both execution paths. No claim of trained image-generation quality: these are deterministic artificial weights. No compatibility claim with a named DiT architecture. Positional convention is explicit and unmasked attention is intentional.
+
 ## Next gates
 
 - Replace the bounded whole-file reference reader with OS-backed byte ranges and typed tensor storage; differential tests against the upstream safetensors implementation and fuzzing.
