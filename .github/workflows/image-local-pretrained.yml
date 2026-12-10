@@ -7,6 +7,9 @@ on:
       - 'lib/dirty_propagation.nex'
       - 'lib/packed_conv.nex'
       - 'lib/tensor_memory.nex'
+      - 'lib/incremental_graph.nex'
+      - 'tests/cifar_residual_graph.py'
+      - 'tests/image_external/cifar_residual_graph.nex'
       - 'tests/cifar_memory_phases.py'
       - 'tests/image_external/cifar_memory_phases.nex'
       - 'lib/conv_session.nex'
@@ -80,6 +83,9 @@ jobs:
       - name: Matched scalar/runtime memory phase controls
         run: |
           python tests/cifar_memory_phases.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-memory-phases.json"
+      - name: Original-weight sliced residual graph sequence
+        run: |
+          python tests/cifar_residual_graph.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-residual-graph.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -91,4 +97,5 @@ jobs:
             ${{ runner.temp }}/cifar-conv-session.json
             ${{ runner.temp }}/cifar-pixel-session.json
             ${{ runner.temp }}/cifar-memory-phases.json
+            ${{ runner.temp }}/cifar-residual-graph.json
           if-no-files-found: ignore

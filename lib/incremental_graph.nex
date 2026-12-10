@@ -115,3 +115,24 @@ fn nig_update(s,x,policy) {
   push(next,outputs); push(next,sessions); push(next,s[7]+1);
   push(result,next); push(result,work); push(result,changed); return result;
 }
+
+# Dense control using the already validated private graph descriptor.
+# No convolution sessions, caches, dirty scans or immutable snapshots.
+# Return all node outputs for comparison; the caller chooses final node.
+fn nig_dense(s,x) {
+  let cfg=s[0]; let ops=s[1]; let a=s[2]; let b=s[3]; let p=s[4];
+  let h=cfg[0]; let w=cfg[1]; let c=cfg[2];
+  nt_shape(x,h*w*c); ndm_valid(x,1);
+  let outputs=list(); push(outputs,x); let i=1;
+  while i<len(ops) {
+    let v=outputs[a[i]];
+    if ops[i]==1 {
+      let z=ta_conv3_rows(v,p[i][0],p[i][1],h,w,c,c); ndm_valid(z,1); push(outputs,z);
+    } else {
+      let rhs=v; if ops[i]==3 { rhs=outputs[b[i]]; }
+      push(outputs,nig_eval(ops[i],v,rhs,p[i],cfg));
+    }
+    i=i+1;
+  }
+  return outputs;
+}
