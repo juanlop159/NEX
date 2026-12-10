@@ -1,0 +1,101 @@
+# Sparse multiscale storage and direct region reconstruction.
+# Same packed Haar basis as multiscale.nex, no dense inverse allocation.
+use "multiscale.nex";
+
+# Validate logical dimensions without allocating a full image.
+fn nhr_dims(h,w,c,levels) {
+  nt_dim(h); nt_dim(w); nt_dim(c);
+  assert(w<=floor(1048576/c) && h<=floor(1048576/(w*c)));
+  assert(levels>=1 && levels<=10 && floor(levels)==levels);
+  let scale=1; let i=0;
+  while i<levels { scale=scale*2; i=i+1; }
+  assert(h%scale==0 && w%scale==0);
+  return scale;
+}
+# Payload [sorted packed indices, coefficients]. Coarse coefficients
+# always present, even if zero. Detail zeros may be omitted.
+fn nhr_pack(coeff,mask,h,w,c,levels) {
+  nh_validate(coeff,h,w,c,levels); nt_shape(mask,len(coeff));
+  let count=0; let i=0;
+  while i<len(coeff) {
+    assert(mask[i]==0 || mask[i]==1);
+    if nh_weight(i,h,w,c,levels)==0 { assert(mask[i]==1); }
+    if mask[i] { count=count+1; }
+    i=i+1;
+  }
+  nt_dim(count); let ids=array(count); let values=array(count);
+  let j=0; i=0;
+  while i<len(coeff) {
+    if mask[i] { ids[j]=i; values[j]=coeff[i]; j=j+1; }
+    i=i+1;
+  }
+  let out=list(); push(out,ids); push(out,values); return out;
+}
+fn nhr_validate(p,h,w,c,levels) {
+  let scale=nhr_dims(h,w,c,levels);
+  assert(len(p)==2); let ids=p[0]; let values=p[1];
+  nt_dim(len(ids)); nt_shape(values,len(ids)); assert(len(ids)<=h*w*c);
+  let prev=0-1; let coarse=0; let i=0;
+  while i<len(ids) {
+    let id=ids[i];
+    assert(id>prev && id<h*w*c && floor(id)==id);
+    assert(abs(values[i])<=1e40);
+    if nh_weight(id,h,w,c,levels)==0 { coarse=coarse+1; }
+    prev=id; i=i+1;
+  }
+  assert(coarse==h/scale*(w/scale)*c);
+  return scale;
+}
+fn nhr_get(p,id) {
+  let lo=0; let hi=len(p[0]);
+  while lo<hi {
+    let mid=floor((lo+hi)/2);
+    if p[0][mid]<id { lo=mid+1; } else { hi=mid; }
+  }
+  if lo<len(p[0]) && p[0][lo]==id { return p[1][lo]; }
+  return 0;
+}
+# Walk one coefficient path from LL through progressively finer bands.
+# Apply vertical then horizontal inverse, just as nh_transform.
+fn nhr_pixel(p,h,w,c,levels,scale,y,x,ch) {
+  let yy=floor(y/scale); let xx=floor(x/scale);
+  let value=nhr_get(p,(yy*w+xx)*c+ch);
+  let l=levels; let step=scale;
+  while l>0 {
+    let hh=h/step; let ww=w/step;
+    let by=floor(y/step); let bx=floor(x/step);
+    let base=(by*w+bx)*c+ch;
+    let v=nhr_get(p,base+hh*w*c);
+    let u=nhr_get(p,base+ww*c);
+    let d=nhr_get(p,base+hh*w*c+ww*c);
+    let half=step/2; let low=value; let high=u;
+    if floor(y/half)%2==0 { low=low+v; high=high+d; }
+    else { low=low-v; high=high-d; }
+    if floor(x/half)%2==0 { value=low+high; }
+    else { value=low-high; }
+    step=half; l=l-1;
+  }
+  return value;
+}
+# Logical source may be larger than the requested region. The only
+# region allocation is rh*rw*c elements. Input is validated before use.
+fn nhr_region(p,h,w,c,levels,y,x,rh,rw) {
+  let scale=nhr_validate(p,h,w,c,levels);
+  nt_dim(rh); nt_dim(rw);
+  assert(y>=0 && floor(y)==y && y<=h-rh && x>=0 && floor(x)==x && x<=w-rw);
+  nt_dim(rh*rw*c); let out=array(rh*rw*c);
+  let i=0;
+  while i<rh {
+    let j=0;
+    while j<rw {
+      let ch=0;
+      while ch<c {
+        out[(i*rw+j)*c+ch]=nhr_pixel(p,h,w,c,levels,scale,y+i,x+j,ch);
+        ch=ch+1;
+      }
+      j=j+1;
+    }
+    i=i+1;
+  }
+  nt_finite(out); return out;
+}
