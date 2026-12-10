@@ -34,6 +34,7 @@ def main(command=None):
     if not __debug__: raise SystemExit("assertions must be enabled")
     variants=[("native",command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ("run","interpret")]
     src=pathlib.Path(__file__).with_name("pixel_conv_session.nex").resolve()
+    saturated=src.with_name("pixel_saturated_support.nex")
     want=expected(); assert len(want)==1218
     assert want[:5]==[1,4,1,4,36]
     with tempfile.TemporaryDirectory() as tmp:
@@ -44,5 +45,8 @@ def main(command=None):
             assert list(map(float,lines[:-1]))==want,(mode,len(lines),len(want))
             for n in range(1,4):
                 r=run(n); assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+            r=subprocess.run(prefix+[str(saturated)],cwd=tmp,capture_output=True,text=True,timeout=300)
+            assert r.returncode==0 and r.stdout.strip()=="PASS saturated convolution support, sparse recovery, no-op and immutable prior state",(mode,r.stdout,r.stderr)
     print("PASS pixel selective session: 1218 exact values/metadata, six transitions, three refusals")
+    print("PASS saturated support: full, local recovery, no-op")
 if __name__=="__main__": main()

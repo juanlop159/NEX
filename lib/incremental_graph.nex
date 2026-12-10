@@ -136,3 +136,34 @@ fn nig_dense(s,x) {
   }
   return outputs;
 }
+
+# Logical retained numeric payload of a single persistent state.
+# [dense outputs, graph parameters, convolution sessions, descriptor
+# arrays, total numeric elements, nominal FP64 bytes].
+# Session input, tiles and duplicate private weights are counted.
+# Excludes list headers, scalar metadata, GC, temporary workspaces,
+# caller inputs and other retained versions; NOT an RSS or peak cap.
+fn nig_cache_plan(cfg,ops,a,b,p) {
+  let n=nig_validate(cfg,ops,a,b,p);
+  let c=cfg[2]; let volume=cfg[0]*cfg[1]*c;
+  let outputs=n*volume; let params=0; let sessions=0; let i=1;
+  while i<n {
+    if ops[i]==1 {
+      params=params+9*c*c+c;
+      sessions=sessions+2*volume+9*c*c+c;
+    }
+    if ops[i]==4 { params=params+2*c; }
+    i=i+1;
+  }
+  let descriptors=6+3*n; let total=outputs+params+sessions+descriptors;
+  let plan=array(6); plan[0]=outputs; plan[1]=params; plan[2]=sessions;
+  plan[3]=descriptors; plan[4]=total; plan[5]=8*total; return plan;
+}
+# Opt-in preflight budget: no change to existing nig_open or its limits.
+# Validate the plan before constructing any graph activation/session.
+fn nig_open_budget(x,cfg,ops,a,b,p,policy,budget) {
+  assert(budget>=0 && budget<=9007199254740991 && floor(budget)==budget);
+  let plan=nig_cache_plan(cfg,ops,a,b,p);
+  assert(plan[5]<=budget);
+  return nig_open(x,cfg,ops,a,b,p,policy);
+}

@@ -60,6 +60,7 @@ def main(command=None):
     if not __debug__: raise SystemExit("assertions must be enabled")
     variants=[("native",command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ("run","interpret")]
     src=pathlib.Path(__file__).with_name("incremental_graph.nex").resolve()
+    budget=src.with_name("incremental_graph_budget.nex")
     want=expected(); assert len(want)==680
     with tempfile.TemporaryDirectory() as tmp:
         for mode,prefix in variants:
@@ -72,5 +73,11 @@ def main(command=None):
                 else: assert math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8),(mode,i,a,b)
             for n in range(1,7):
                 r=run(n); assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+            r=subprocess.run(prefix+[str(budget),"0"],cwd=tmp,capture_output=True,text=True,timeout=300)
+            assert r.returncode==0 and r.stdout.strip()=="PASS graph cache budget and retained payload",(mode,r.stdout,r.stderr)
+            for n in (1,2):
+                r=subprocess.run(prefix+[str(budget),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
     print("PASS persistent neural DAG: 680 values/metadata, eight transitions, six refusals")
+    print("PASS graph cache budget: exact retained payload and two refusals")
 if __name__=="__main__": main()
