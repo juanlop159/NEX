@@ -1,0 +1,60 @@
+# Original SD1.5 timestep and residual-block math, bounded HWC reference.
+use "sd_spatial.nex";
+
+# Diffusers flip_sin_to_cos=true, freq_shift=0; no learned scale.
+fn nsr_time(t,d) {
+  nt_dim(d); assert(d>=2 && d%2==0 && t>=0 && t<=999 && floor(t)==t);
+  let out=array(d); let half=d/2; let i=0;
+  while i<half {
+    let a=t*exp(0-log(10000)*i/half);
+    out[i]=cos(a); out[half+i]=sin(a); i=i+1;
+  }
+  return out;
+}
+fn nsr_embedding(s,t,d,td,block) {
+  let a=nsx_linear(s,nsr_time(t,d),"time_embedding.linear_1",1,d,td,block,1,0);
+  return nsx_linear(s,nu_silu(a),"time_embedding.linear_2",1,td,td,block,1,0);
+}
+# F16/BF16/F32 original OIHW, output-channel block transposed to OHWI.
+# A fixed cap guards decoded values and per-call kernel work.
+fn nsr_conv(s,x,name,h,w,ci,co,block) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co); nt_shape(x,h*w*ci); nt_dim(h*w*co);
+  assert(block>=1 && block<=256 && floor(block)==block);
+  assert(h*w*ci*co*9<=2000000000);
+  let e=ne_entry(s,concat(name,".weight"),nu_shape4(co,ci,3,3));
+  let bias=ne_param(s,concat(name,".bias"),ne_shape1(co)); let cap=min(block,floor(1048576/(ci*9)));
+  cap=min(cap,floor(200000000/(h*w*ci*9))); assert(cap>=1);
+  let out=array(h*w*co); let first=0;
+  while first<co {
+    let count=min(cap,co-first); let raw=ne_slice(s,e,first*ci*9,count*ci*9);
+    let weight=array(len(raw)); let b=array(count); let j=0;
+    while j<count {
+      b[j]=bias[first+j]; let k=0;
+      while k<9 {
+        let i=0;
+        while i<ci { weight[(j*9+k)*ci+i]=raw[(j*ci+i)*9+k]; i=i+1; } k=k+1;
+      }
+      j=j+1;
+    }
+    let a=array(1);
+    if h*w*ci*count*9<=50000000 { a=ta_conv3_fast(x,weight,b,h,w,ci,count); }
+    else { a=ta_conv3_rows(x,weight,b,h,w,ci,count); }
+    let i=0;
+    while i<h*w {
+      j=0; while j<count { out[i*co+first+j]=a[i*count+j]; j=j+1; } i=i+1;
+    }
+    first=first+count;
+  }
+  return out;
+}
+fn nsr_resnet(s,x,temb,name,h,w,ci,co,groups,td,block) {
+  nt_shape(x,h*w*ci); nt_shape(temb,td);
+  let a=nu_norm_silu(s,x,concat(name,".norm1"),h,w,ci,groups,0.00001);
+  a=nsr_conv(s,a,concat(name,".conv1"),h,w,ci,co,block);
+  let time=nsx_linear(s,nu_silu(temb),concat(name,".time_emb_proj"),1,td,co,block,1,0);
+  let i=0; while i<len(a) { a[i]=a[i]+time[i%co]; i=i+1; }
+  a=nsr_conv(s,nu_norm_silu(s,a,concat(name,".norm2"),h,w,co,groups,0.00001),concat(name,".conv2"),h,w,co,co,block);
+  let skip=x;
+  if ci!=co { skip=nsx_linear(s,x,concat(name,".conv_shortcut"),h*w,ci,co,block,1,1); }
+  return nx_add(skip,a);
+}

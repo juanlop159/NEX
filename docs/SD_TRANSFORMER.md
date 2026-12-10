@@ -35,3 +35,7 @@ python3 tests/sd15_spatial_check.py --weights /tmp/sd15-unet.safetensors \
 No model file redistributed; PyTorch is solely an oracle dependency.
 Synthetic transformer fixture checks 24 values and chunk parity.
 Real-weight test not yet executed. Not a full prompt-to-image pipeline.
+
+## Timestep and residual block
+
+lib/sd_resnet.nex adds original cosine-first timestep embedding (freq_shift=0), two time linear layers with SiLU, additive time-conditioned residual blocks and F16/BF16/F32 OIHW 3x3 convolutions in bounded output blocks. The synthetic 2x3 fixture uses distinct input/output channels, original checkpoint names, non-square dimensions, two timesteps and chunk parity. Its 70,000-byte padded header verifies the explicit large-reader mode while the generic mode refuses it; an oversized prefix is also refused. This is a bounded operator reference, not a full U-Net.
