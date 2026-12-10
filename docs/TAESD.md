@@ -80,3 +80,21 @@ subnormals, zero and maximum finite values), and refuses both infinities
 and a NaN. Equality is exact against the generic decoder; signed zero is
 not distinguished by the numerical API. This is a candidate optimization,
 not an established speedup until the real-weight A/B gate completes.
+
+## Paired performance gate
+
+The first two Linux CI reports were obtained on different runner images:
+63e2d3b5 used 15.436 s and 35,274,752 B RSS; c8c1859b used 23.428 s and
+34,955,264 B RSS. Both passed the real-weight numerical comparison and
+PNG equality, with max absolute error 7.77e-16. These are observations,
+not evidence of a speed regression or improvement attributable to code.
+
+`tests/taesd_ab.py` compares the current revision with the frozen baseline
+63e2d3b51afdc2d30428c3264505d8ece92f7b75 in separate builds on the same runner.
+It verifies the checkpoint and both revisions, warms the file cache with
+one fresh process per engine, runs three paired measurements in alternating
+order, checks each result against the unchanged f64 reference and exact PNG
+oracle, and reports per-run RSS/time plus paired median speedup. It reports
+rather than enforces a performance target. The workflow archives both reports
+and uses per-SHA concurrency, so new commits do not cancel older Apple
+Silicon measurements. Results must be attributed to their actual SHA.
