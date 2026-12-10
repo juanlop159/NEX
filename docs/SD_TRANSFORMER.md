@@ -1,0 +1,37 @@
+# Stable Diffusion conditioned spatial transformer
+
+The first original-layout BasicTransformerBlock reference includes
+pre-LayerNorm, bidirectional self-attention, context cross-attention
+and GEGLU (value times exact GELU of gate), with residuals. Bias-free
+Q/K/V projections, original output projection names and [out,in]
+weights. Spatial wrapper uses HWC, GroupNorm epsilon 1e-6, 1x1
+Conv2d projection in/out, and an outer residual. SD1.5 config uses
+8 attention heads (legacy attention_head_dim field), context width 768,
+channels 320/640/1280/1280. The first spatial gate uses 320 channels.
+
+Weights are read in output blocks; query rows are split independently
+without dropping keys. There are caps on resident arrays, products and
+attention work. Full 64x64 latent resolution is NOT currently supported
+by these bounded reference kernels. GEGLU's combined projected activation
+must fit the array cap. No speed improvement or complete denoiser claim.
+
+The strict generic Safetensors reader keeps its previous 64 KiB
+header limit and float-only schema. nss_open explicitly opts into a
+256 KiB header limit, still float-only; legacy CLIP I64 is a different
+mode. No arbitrary offsets or new decoding types.
+
+Original model file (separate CreativeML Open RAIL-M license):
+[FP16 U-Net, 1.72 GB](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/blob/f03de327dd89b501a01da37fc5240cf4fdba85a1/unet/diffusion_pytorch_model.fp16.safetensors).
+SHA-256 c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21.
+Download independently and verify before execution. The test compares
+two 2x2 feature maps (same input, one changed context value) against
+independent torch FP64, 2,560 outputs, with original weights.
+
+```sh
+python3 tests/sd15_spatial_check.py --weights /tmp/sd15-unet.safetensors \
+  --nex bin/nex-linux-amd64 --report /tmp/sd15-spatial-report.json
+```
+
+No model file redistributed; PyTorch is solely an oracle dependency.
+Synthetic transformer fixture checks 24 values and chunk parity.
+Real-weight test not yet executed. Not a full prompt-to-image pipeline.

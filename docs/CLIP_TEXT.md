@@ -76,3 +76,7 @@ prefix. The standalone corrected fixture passed both hosted modes at
 use ID 9; no weight, tolerance or expected-output count changes. Full
 corrected candidate and real-weight tests are still required.
 [Independent diagnosis](https://github.com/juanlop159/NEX/pull/55#issuecomment-7603261710).
+
+## Conditioned denoiser work
+
+[SD spatial transformer](SD_TRANSFORMER.md) adds original-layout conditioned attention and GEGLU, and a separate pinned real-weight spatial-block gate.

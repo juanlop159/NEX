@@ -89,15 +89,18 @@ fn nw_le(s,at,width) {
   return n;
 }
 # Parse only the first eight bytes, before requesting the header itself.
-fn nw_header_size(prefix) {
+fn nw_header_size_mode(prefix,large) {
+  nw_need(large==0 || large==1); let cap=65536; if large { cap=262144; }
   nw_need(len(prefix)==8 && nw_le(prefix,4,4)==0);
-  let n=nw_le(prefix,0,4); nw_need(n>=2 && n<=65536);
+  let n=nw_le(prefix,0,4); nw_need(n>=2 && n<=cap);
   return n;
 }
 # Common strict parser: payload length is supplied by the caller.
 # No payload bytes are touched while validating the descriptor table.
+fn nw_header_size(prefix) { return nw_header_size_mode(prefix,0); }
 fn nw_parse_header_mode(s,payload,max_count,clip_positions) {
-  nw_need(len(s)>=2 && len(s)<=65536 && s[0]==123);
+  let cap=65536; if clip_positions==2 { cap=262144; }
+  nw_need(len(s)>=2 && len(s)<=cap && s[0]==123);
   nw_need(payload>=0 && payload<=274877906944 && floor(payload)==payload);
   let p=array(1); nw_take(s,p,123); let names=list(); let entries=list();
   if nw_peek(s,p)!=125 {
@@ -137,9 +140,11 @@ fn nw_index(data) {
 # Caller supplies the size of the same immutable regular file.
 # Arithmetic is exact binary64 integer arithmetic within the 256 GiB cap.
 fn nw_header_index_mode(header,file_size,clip_positions) {
-  nw_need(clip_positions==0 || clip_positions==1);
-  nw_need(len(header)>=10 && len(header)<=65544);
-  let n=nw_header_size(slice(header,0,8));
+  nw_need(clip_positions==0 || clip_positions==1 || clip_positions==2);
+  let large=0; if clip_positions==2 { large=1; }
+  let cap=65544; if large { cap=262152; }
+  nw_need(len(header)>=10 && len(header)<=cap);
+  let n=nw_header_size_mode(slice(header,0,8),large);
   nw_need(len(header)==8+n && file_size>=len(header) && file_size<=274877906944 && floor(file_size)==file_size);
   return nw_parse_header_mode(slice(header,8,len(header)),file_size-len(header),137438953472,clip_positions);
 }

@@ -1,0 +1,19 @@
+# SD spatial transformer wrapper. Original diffusers 1x1 projections,
+# group norm epsilon 1e-6, one BasicTransformerBlock, residual.
+use "sd_transformer.nex";
+use "unet_ops.nex";
+# Explicit large float-only header route (256 KiB); original generic
+# limit unchanged. Immutable checkpoint required. No I64 mode here.
+fn nss_open(path) {
+  let size=file_size(path); let n=nw_header_size_mode(read_range(path,0,8),1);
+  let index=nw_header_index_mode(read_range(path,0,8+n),size,2);
+  nw_need(file_size(path)==size); let s=list(); push(s,path); push(s,size); push(s,index); return s;
+}
+fn nss_spatial(s,x,ctx,h,w,c,nk,cd,heads,groups,name,block,qblock) {
+  nt_dim(h); nt_dim(w); nt_dim(c); nt_dim(heads); nt_dim(groups);
+  assert(c%heads==0 && c%groups==0); nt_shape(x,h*w*c); nt_shape(ctx,nk*cd);
+  let a=nu_norm(s,x,concat(name,".norm"),h,w,c,groups,0.000001);
+  a=nsx_linear(s,a,concat(name,".proj_in"),h*w,c,c,block,1,1);
+  a=nsx_block(s,a,ctx,h*w,nk,heads,c/heads,cd,4*c,concat(name,".transformer_blocks.0"),block,qblock);
+  return nx_add(x,nsx_linear(s,a,concat(name,".proj_out"),h*w,c,c,block,1,1));
+}
