@@ -101,3 +101,43 @@ benchmark `tests/groupnorm_calibrated_bench.py --cutoff 4 --nex /path/nex
 --report /tmp/norm-cal.json` compares fixed policies with exact parity
 and an independent FP64 oracle. Sweep thresholds on idle runners and
 use held-out shapes and edit patterns before changing any default.
+
+## Certified scheduling to 16 nodes
+
+`lib/recompute_astar.nex` extends the bounded exact planner to the
+existing 16-node graph limit. The search uses an indexed binary heap
+and an admissible, consistent lower bound: the sum of costs of missing
+ancestors, stopping traversal at resident activations. An eviction
+cannot decrease this bound; an eligible computation decreases it by
+at most its own cost. A goal popped from the queue therefore has
+minimum proxy cost under the pinned-input, equal-slot model.
+
+The search can return solved, proven infeasible, or inconclusive at an
+explicit expansion limit. An inconclusive result is not a failure of
+the graph and must not be described as infeasible. The reported open
+lower bound is a certificate only for the bounded model. It excludes
+allocator, parameter, search and kernel-workspace memory. The state
+space remains exponential; 16 nodes are not a full-model solution.
+
+The hybrid planner first tries three deterministic one-pass schedules
+(topological order, immediate releases, and releases plus distance to
+target). A successful one-pass schedule is optimal under the model
+because it evaluates every required non-input ancestor exactly once.
+If none succeeds, it falls back to bounded A*. A failed heuristic is
+not a proof. All successful schedules replay with dependency, capacity
+and cost assertions, and the same dense numerical kernels.
+
+Independent developer algorithm replicas compared A* and Dijkstra
+on 982 seeded cases (728 solved), with 1,752 versus 1,885 expansions
+in aggregate. For the extended 16-node fixture at four slots, both
+found proxy cost 31; A* expanded 121 states versus Dijkstra's 211.
+These numbers are algorithm-level checks in JavaScript, not measured
+NEX performance. The native/hosted fixture and independent generated
+48-case corpus are the execution gates.
+
+Next research: compress search state to the active dependency frontier,
+partition large graphs without losing cross-boundary constraints,
+and incorporate variable tensor sizes and measured recomputation costs.
+A true RAM/SSD policy needs distinct transfer actions, verified data
+identity, bounded staging buffers, and calibrated read/write costs;
+do not silently reinterpret the existing logical slot budget as RAM.
