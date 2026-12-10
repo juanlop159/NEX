@@ -69,13 +69,55 @@ fn ta_weight_ohwi(data,index,name,ci,co) {
   }
   return out;
 }
+# Fixed 3x3 HWC correlation. Reuse the nine valid input offsets for all
+# output channels of a pixel; preserve the reference reduction order.
+# This changes address arithmetic, not floating-point association or padding.
+fn ta_conv3(x,weight,bias,h,w,ci,co) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co);
+  nt_shape(x,h*w*ci); nt_shape(weight,co*9*ci); nt_shape(bias,co);
+  nt_dim(h*w*co); assert(h*w*co*9*ci<=50000000);
+  nt_finite(x); nt_finite(weight); nt_finite(bias);
+  let out=array(h*w*co); let offsets=array(9); let starts=array(9);
+  let y=0;
+  while y<h {
+    let xx=0;
+    while xx<w {
+      let count=0; let ky=0;
+      while ky<3 {
+        let iy=y+ky-1; let kx=0;
+        while kx<3 {
+          let ix=xx+kx-1;
+          if iy>=0 && iy<h && ix>=0 && ix<w {
+            offsets[count]=(iy*w+ix)*ci;
+            starts[count]=(ky*3+kx)*ci; count=count+1;
+          }
+          kx=kx+1;
+        }
+        ky=ky+1;
+      }
+      let c=0; let dst=(y*w+xx)*co;
+      while c<co {
+        let sum=bias[c]; let p=0; let base=c*9*ci;
+        while p<count {
+          let at=offsets[p]; let wi=base+starts[p]; let j=0;
+          while j<ci { sum=sum+x[at+j]*weight[wi+j]; j=j+1; }
+          p=p+1;
+        }
+        out[dst+c]=sum; c=c+1;
+      }
+      xx=xx+1;
+    }
+    y=y+1;
+  }
+  return out;
+}
 fn ta_conv(x,data,index,name,h,w,ci,co,has_bias) {
   let raw=ta_weight_ohwi(data,index,concat(name,".weight"),ci,co);
   let bias=array(co);
   if has_bias {
     let bs=array(1); bs[0]=co; bias=ta_tensor(data,index,concat(name,".bias"),bs);
   }
-  return nt_conv2d(x,raw,bias,h,w,ci,co,3,3);
+  return ta_conv3(x,raw,bias,h,w,ci,co);
 }
 fn ta_block(x,data,index,name,h,w) {
   let prefix=concat(name,".conv.");

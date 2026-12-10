@@ -62,3 +62,11 @@ working array instead of allocating both layouts. For a 64x64x3x3 layer
 this eliminates one 36,864-element numeric array (294,912 bytes of logical
 f64 payload); actual RSS savings depend on the VM and allocator. Real-weight
 comparison remains required, with unchanged tolerances.
+
+The specialized 3x3 HWC correlation reuses the at-most-nine valid input
+offsets for every output channel of a pixel. It preserves the scalar
+reference's exact reduction order. The hermetic fixture verifies direct
+F32-to-OHWI decoding against the original transpose, compares both kernels
+exactly on 20 image shapes (including 1x1 and degenerate edges), checks
+450 dyadic results against a Python Fraction oracle, and refuses wrong
+shape and dtype. These are correctness checks, not throughput measurements.

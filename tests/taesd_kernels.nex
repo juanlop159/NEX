@@ -1,0 +1,27 @@
+use "../lib/taesd.nex";
+fn main() {
+  let data=read("taesd-kernels.safetensors"); let idx=nw_index(data);
+  let mode=arg(0);
+  if mode==1 { ta_weight_ohwi(data,idx,"conv.weight",3,2); return 0; }
+  if mode==2 { ta_weight_ohwi(data,idx,"half.weight",2,3); return 0; }
+  let shape=array(4); shape[0]=3; shape[1]=2; shape[2]=3; shape[3]=3;
+  let raw=ta_tensor(data,idx,"conv.weight",shape);
+  let converted=ta_weight_ohwi(data,idx,"conv.weight",2,3);
+  let old=ta_layout(raw,2,3); let i=0;
+  while i<len(old) { assert(old[i]==converted[i]); i=i+1; }
+  let bias=array(3); bias[0]=0.125; bias[1]=0-0.25; bias[2]=0.0625;
+  let h=1;
+  while h<=4 {
+    let w=1;
+    while w<=5 {
+      let x=array(h*w*2); i=0;
+      while i<len(x) { x[i]=((i*17+h*7+w*11)%31-15)/16; i=i+1; }
+      let ref=nt_conv2d(x,old,bias,h,w,2,3,3,3);
+      let opt=ta_conv3(x,converted,bias,h,w,2,3);
+      i=0; while i<len(ref) { assert(ref[i]==opt[i]); print(opt[i]); i=i+1; }
+      w=w+1;
+    }
+    h=h+1;
+  }
+  print("PASS TAESD direct weight decoding and specialized convolution");
+}

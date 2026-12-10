@@ -15,7 +15,7 @@ permissions:
   contents: read
 concurrency:
   group: image-pretrained-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   taesd:
     name: TAESD real weights (${{ matrix.target }})
