@@ -1,0 +1,88 @@
+# Reference text conditioning: range-backed token/position embeddings,
+# pre-LayerNorm causal attention, QuickGELU MLP and final LayerNorm.
+# Explicit synthetic checkpoint schema, not a CLIP compatibility claim.
+use "byte_bpe.nex";
+use "range_weights.nex";
+use "transformer.nex";
+use "online_attention.nex";
+
+fn ne_shape1(a) { let s=array(1); s[0]=a; return s; }
+fn ne_shape2(a,b) { let s=array(2); s[0]=a; s[1]=b; return s; }
+# Session [path,file size,validated index]; only opened from actual bytes.
+fn ne_open(path) {
+  let info=nrw_open_index(path); let s=list();
+  push(s,path); push(s,info[0]); push(s,info[2]); return s;
+}
+fn ne_entry(session,name,shape) {
+  let e=nw_find(session[2],name); nw_need(len(shape)==len(e[2]));
+  let i=0; while i<len(shape) { nw_need(shape[i]==e[2][i]); i=i+1; }
+  return e;
+}
+fn ne_slice(session,e,first,count) {
+  nw_need(first>=0 && floor(first)==first && count>=1 && count<=1048576 && floor(count)==count && first<=e[5] && count<=e[5]-first);
+  let width=nw_width(e[1]); let at=session[2][0]+e[3]+first*width;
+  let bytes=read_range(session[0],at,count*width);
+  nw_need(file_size(session[0])==session[1]);
+  return nw_decode_bytes(bytes,e[1],count);
+}
+fn ne_param(session,name,shape) {
+  let e=ne_entry(session,name,shape); return ne_slice(session,e,0,e[5]);
+}
+# Token table may exceed resident-array cap: only selected rows are read.
+# Positions are zero-based and use learned absolute embeddings.
+fn ne_embeddings(session,ids,vocab,positions,d) {
+  nt_dim(vocab); nt_dim(positions); nt_dim(d); nt_dim(len(ids));
+  assert(len(ids)<=positions && len(ids)<=256); nt_dim(len(ids)*d);
+  let i=0; while i<len(ids) {
+    assert(ids[i]>=0 && ids[i]<vocab && floor(ids[i])==ids[i]); i=i+1;
+  }
+  let tok=ne_entry(session,"token.weight",ne_shape2(vocab,d));
+  let pos=ne_entry(session,"position.weight",ne_shape2(positions,d));
+  let position=ne_slice(session,pos,0,len(ids)*d);
+  let out=array(len(ids)*d); i=0;
+  while i<len(ids) {
+    let row=ne_slice(session,tok,ids[i]*d,d); let j=0;
+    while j<d { out[i*d+j]=row[j]+position[i*d+j]; j=j+1; }
+    i=i+1;
+  }
+  nt_finite(out); return out;
+}
+fn ne_norm(session,x,prefix,rows,d) {
+  let gain=ne_param(session,concat(prefix,".gain"),ne_shape1(d));
+  let bias=ne_param(session,concat(prefix,".bias"),ne_shape1(d));
+  return nt_layernorm(x,gain,bias,rows,d,0.00001);
+}
+fn ne_linear(session,x,prefix,rows,di,dout) {
+  let w=ne_param(session,concat(prefix,".w"),ne_shape2(di,dout));
+  let b=ne_param(session,concat(prefix,".b"),ne_shape1(dout));
+  return nx_linear(x,w,b,rows,di,dout);
+}
+fn ne_quickgelu(x) {
+  # Stable x*sigmoid(1.702*x) without overflow.
+  if x>=0 { return x/(1+exp(0-1.702*x)); }
+  let e=exp(1.702*x); return x*e/(1+e);
+}
+# One causal text block. Context is returned as [tokens,d], usable by
+# existing image cross-attention when its declared context dimension is d.
+fn ne_encode_ids(path,ids,vocab,positions,heads,hd,hidden) {
+  nt_dim(heads); nt_dim(hd); nt_dim(hidden); let d=heads*hd;
+  nt_dim(d); nt_dim(d*d); nt_dim(d*hidden);
+  let session=ne_open(path); let rows=len(ids);
+  let x=ne_embeddings(session,ids,vocab,positions,d);
+  let a=ne_norm(session,x,"ln1",rows,d);
+  let q=ne_linear(session,a,"q",rows,d,d);
+  let k=ne_linear(session,a,"k",rows,d,d);
+  let v=ne_linear(session,a,"v",rows,d,d);
+  let mask=no_causal(rows,rows,heads,0,rows);
+  let att=no_mha(q,k,v,mask[0],mask[1],rows,rows,heads,hd,hd,min(16,rows));
+  let r=nx_add(x,ne_linear(session,att,"o",rows,d,d));
+  let ff=ne_linear(session,ne_norm(session,r,"ln2",rows,d),"fc1",rows,d,hidden);
+  let i=0; while i<len(ff) { ff[i]=ne_quickgelu(ff[i]); i=i+1; }
+  let y=nx_add(r,ne_linear(session,ff,"fc2",rows,hidden,d));
+  return ne_norm(session,y,"final",rows,d);
+}
+fn ne_encode_bytes(path,data,merges,vocab,positions,heads,hd,hidden) {
+  assert(vocab>=256+len(merges)/2);
+  let ids=nb_encode(data,merges);
+  return ne_encode_ids(path,ids,vocab,positions,heads,hd,hidden);
+}

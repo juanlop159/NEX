@@ -1,0 +1,27 @@
+# Reference text conditioning
+
+`lib/text_encoder.nex` connects the bounded byte BPE encoder to a
+one-block causal transformer with learned absolute positions, affine
+pre-LayerNorm, packed causal online attention, QuickGELU MLP, residuals and
+final LayerNorm. It returns flat [tokens,heads*head_dim] context for the
+existing image/video cross-attention; no automatic special tokens or
+pooling are provided. Dense weights are [input,output]. The 20-tensor
+schema is token.weight, position.weight, ln1/ln2/final gain+bias,
+q/k/v/o w+b, and fc1/fc2 w+b. The checkpoint parser checks exact shapes;
+individual parameter spans are read on demand from one validated index.
+The token embedding table need not fit in a single numeric array: only
+the rows corresponding to requested IDs are fetched. Input length is
+capped at 256 tokens, and all resident arrays and operations retain
+their existing limits. As with other range-backed loaders, files must
+be immutable during a session; size checks alone do not authenticate
+same-size replacement.
+
+The F16 test checkpoint is synthetic, not trained. The independent
+Python oracle compares embeddings and final context on two sequences
+(24 values total) and requires exact preservation of the first
+context row when a future token changes. It checks five invalid
+requests on run, interpret and native nexvm. No claim of CLIP or T5
+interoperability, semantic understanding or learned image generation
+is made. A named pretrained encoder adapter still needs a licensed
+checkpoint, matching tokenizer/preprocessing, full layer configuration,
+weight orientation and an independently measured correctness gate.

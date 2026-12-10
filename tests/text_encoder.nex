@@ -1,0 +1,28 @@
+use "../lib/text_encoder.nex";
+fn main() {
+  let path="text-fixture.safetensors"; let mode=arg(0);
+  let merges=array(4); merges[0]=97; merges[1]=98; merges[2]=256; merges[3]=97;
+  let ids=nb_encode("ababa",merges); assert(len(ids)==2 && ids[0]==256 && ids[1]==257);
+  if mode==1 { put(ids,0,258); ne_encode_ids(path,ids,258,8,2,2,6); return 0; }
+  if mode==2 { ne_encode_ids(path,list(),258,8,2,2,6); return 0; }
+  if mode==3 { ne_encode_bytes(path,"ababa",merges,257,8,2,2,6); return 0; }
+  if mode==4 { ne_encode_ids(path,ids,258,8,1,4,5); return 0; }
+  if mode==5 { ne_encode_ids(path,ids,258,8,1,3,6); return 0; }
+  let session=ne_open(path);
+  let embeddings=ne_embeddings(session,ids,258,8,4); let i=0;
+  while i<len(embeddings) { print(embeddings[i]); i=i+1; }
+  let got=ne_encode_bytes(path,"ababa",merges,258,8,2,2,6);
+  let direct=ne_encode_ids(path,ids,258,8,2,2,6);
+  i=0; while i<len(got) { assert(got[i]==direct[i]); print(got[i]); i=i+1; }
+  # Alter the future token: causal first row must remain bit identical.
+  put(ids,1,98);
+  let changed=ne_encode_ids(path,ids,258,8,2,2,6);
+  let diff=0; i=0;
+  while i<len(changed) {
+    if i<4 { assert(changed[i]==got[i]); }
+    else { diff=diff+abs(changed[i]-got[i]); }
+    print(changed[i]); i=i+1;
+  }
+  assert(diff>0.000001);
+  print("PASS causal text conditioning");
+}

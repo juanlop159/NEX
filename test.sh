@@ -78,6 +78,7 @@ if command -v python3 >/dev/null 2>&1; then
   python3 "$ROOT/tests/tensor_widen_check.py" "$BIN"
   python3 "$ROOT/tests/conv_tiles_check.py" "$BIN"
   python3 "$ROOT/tests/byte_bpe_check.py" "$BIN"
+  python3 "$ROOT/tests/text_encoder_check.py" "$BIN"
 fi
 "$BIN" run "$ROOT/examples/graphics.nex"
 "$BIN" build "$ROOT/examples/graphics.nex" -o graphics.nxb
