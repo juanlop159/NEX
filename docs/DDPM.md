@@ -70,3 +70,24 @@ required; the real checkpoint schema is still checked by the next graph
 gate. The spatial fixture checks 114 dyadic values against a rational
 reference, including asymmetric border padding and channel order, plus
 three invalid requests. Existing stem and scheduler tests remain intact.
+
+## Complete original U-Net topology (experimental)
+
+lib/cifar_unet.nex assembles four down blocks (two residuals per block),
+12 LIFO skip tensors, middle residual-attention-residual, four up blocks
+(three residuals each), spatial attention at the second down/third up
+block, and final group norm, SiLU and RGB epsilon projection. The public
+predictor accepts square 8, 16 or 32 input with three channels; 32 is the
+trained resolution. It returns the complete epsilon and 12 block trace
+triples (element count, first value, last value). It reuses the validated
+checkpoint index, not a fully resident model. Each kernel retains its
+existing shape and work caps; skip activations are intentionally resident.
+The full gate retains the earlier stem check, installs Diffusers 0.30.3
+only as an independent test oracle, loads original weights strictly with
+its own legacy attention conversion, and uses classic attention. The
+only numerical reference override is FP64 evaluation of the weight-free
+timestep sinusoid, because upstream creates that projection in FP32.
+The gate compares every epsilon value and 36 trace values for 8x8 (run
+and interpret) and original 32x32 (run), with unchanged tolerance
+abs=1e-9, rel=1e-8. No native full-weight graph run is claimed by this
+gate. The complete adapter and reference are new and not yet executed.

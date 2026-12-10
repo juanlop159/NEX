@@ -5,6 +5,10 @@ on:
       - intelligence/image-foundation
     paths:
       - 'lib/unet_ops.nex'
+      - 'lib/unet_spatial.nex'
+      - 'lib/cifar_unet.nex'
+      - 'tests/cifar_full_check.py'
+      - 'tests/image_external/cifar_full.nex'
       - 'lib/ddpm.nex'
       - 'lib/taesd.nex'
       - 'lib/tensor.nex'
@@ -26,7 +30,7 @@ concurrency:
 jobs:
   stem:
     name: CIFAR10 U-Net partial weights (${{ matrix.target }})
-    timeout-minutes: 55
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -59,10 +63,17 @@ jobs:
       - name: Pinned partial U-Net verification
         run: |
           python tests/cifar_stem_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --download --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-stem.json"
+      - name: Independent upstream full U-Net reference
+        run: python -m pip install diffusers==0.30.3 huggingface-hub==0.25.2
+      - name: Full graph epsilon prediction and block traces
+        run: |
+          python tests/cifar_full_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-full.json"
       - name: Retain report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cifar-stem-${{ matrix.target }}-${{ github.sha }}
-          path: ${{ runner.temp }}/cifar-stem.json
+          path: |
+            ${{ runner.temp }}/cifar-stem.json
+            ${{ runner.temp }}/cifar-full.json
           if-no-files-found: ignore
