@@ -167,3 +167,68 @@ fn nig_open_budget(x,cfg,ops,a,b,p,policy,budget) {
   assert(plan[5]<=budget);
   return nig_open(x,cfg,ops,a,b,p,policy);
 }
+
+# Demand-driven dense evaluation with explicit activation lifetimes.
+# Plan [reachable nodes, last consumer per node, peak logical live
+# activation slots, number of evaluated nodes excluding input].
+# Includes the newly allocated output before releasing its parents;
+# excludes parameter arrays, VM roots, caller references and workspace.
+fn nig_live_plan(s,target) {
+  let ops=s[1]; let a=s[2]; let b=s[3]; let n=len(ops);
+  assert(target>=0 && target<n && floor(target)==target);
+  let needed=array(n); let last=array(n); let i=0;
+  while i<n { last[i]=0-1; i=i+1; }
+  needed[target]=1; last[target]=n; i=target;
+  while i>0 {
+    if needed[i] {
+      needed[a[i]]=1; last[a[i]]=max(last[a[i]],i);
+      if ops[i]==3 { needed[b[i]]=1; last[b[i]]=max(last[b[i]],i); }
+    }
+    i=i-1;
+  }
+  assert(needed[0]==1);
+  let active=1; let peak=1; let steps=0; i=1;
+  while i<=target {
+    if needed[i] {
+      active=active+1; peak=max(peak,active); steps=steps+1;
+      if last[a[i]]==i { active=active-1; }
+      if ops[i]==3 && b[i]!=a[i] && last[b[i]]==i { active=active-1; }
+    }
+    i=i+1;
+  }
+  assert(active==1);
+  let plan=list(); push(plan,needed); push(plan,last); push(plan,peak); push(plan,steps); return plan;
+}
+fn nig_live_eval(s,slots,i) {
+  let cfg=s[0]; let op=s[1][i]; let x=slots[s[2][i]]; let p=s[4][i];
+  if op==1 {
+    let z=ta_conv3_rows(x,p[0],p[1],cfg[0],cfg[1],cfg[2],cfg[2]); ndm_valid(z,1); return z;
+  }
+  let y=x; if op==3 { y=slots[s[3][i]]; }
+  return nig_eval(op,x,y,p,cfg);
+}
+# Return [requested output, measured logical peak slots, evaluated nodes].
+# Explicit numeric-byte budget is for live activation slots only, not
+# allocator or RSS. Input is counted even though owned by caller.
+# Trusted immutable graph descriptor s (from nig_open) is not mutated.
+fn nig_live_run(s,x,target,budget) {
+  assert(budget>=0 && budget<=9007199254740991 && floor(budget)==budget);
+  let cfg=s[0]; let n=len(s[1]); let volume=cfg[0]*cfg[1]*cfg[2];
+  let plan=nig_live_plan(s,target); assert(plan[2]*volume*8<=budget);
+  nt_shape(x,volume); ndm_valid(x,1);
+  let slots=list(); let i=0;
+  while i<n { push(slots,0); i=i+1; }
+  put(slots,0,x); let active=1; let peak=1; let steps=0; i=1;
+  while i<=target {
+    if plan[0][i] {
+      put(slots,i,nig_live_eval(s,slots,i));
+      active=active+1; peak=max(peak,active); steps=steps+1;
+      let a=s[2][i]; let b=s[3][i];
+      if plan[1][a]==i { put(slots,a,0); active=active-1; }
+      if s[1][i]==3 && b!=a && plan[1][b]==i { put(slots,b,0); active=active-1; }
+    }
+    i=i+1;
+  }
+  assert(active==1 && peak==plan[2] && steps==plan[3]);
+  let result=list(); push(result,slots[target]); push(result,peak); push(result,steps); return result;
+}
