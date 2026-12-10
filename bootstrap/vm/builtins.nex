@@ -610,12 +610,12 @@ fn bi_mha(m,base) {
       }
       j=0;
       while j<nk {
-        let p=f_div(ld64(m,scores+8*j),sum);
-        let src=pv+8*(j*heads+h)*dv; let t=0;
-        while t+1<dv { f_axpy2(m,dst+8*t,src+8*t,p); t=t+2; }
-        if t<dv {
-          let addr=dst+8*t;
-          st64(m,addr,f_add(ld64(m,addr),f_mul(p,ld64(m,src+8*t))));
+        let probability=f_div(ld64(m,scores+8*j),sum);
+        let src=pv+8*(j*heads+h)*dv; let channel=0;
+        while channel+1<dv { f_axpy2(m,dst+8*channel,src+8*channel,probability); channel=channel+2; }
+        if channel<dv {
+          let addr=dst+8*channel;
+          st64(m,addr,f_add(ld64(m,addr),f_mul(probability,ld64(m,src+8*channel))));
         }
         j=j+1;
       }

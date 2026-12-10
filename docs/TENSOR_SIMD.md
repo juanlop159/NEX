@@ -113,3 +113,14 @@ is a deterministic moving-GC boundary test, not merely allocation churn or
 an assumption that a collection happened. The fixture is also reached from
 `image_qa.py --build-native` via check_simd. No production GC policy or
 historical golden is changed.
+
+## Native compiler regression repair
+
+Linux CI for caa4303f08501c5ade11e130ee2a1d160993ed20 passed the native
+seed fixed point, cross-target determinism, sparse range extraction and
+raw SIMD lane/trap checks. It then failed compiling the VM fixture with
+`bootstrap/vm/builtins.nex:612: duplicate variable`. NEX-0 uses a function-wide
+local namespace, so two separate loops in bi_mha cannot redeclare p or t.
+The probability and value-channel locals now have distinct names. No
+instruction ordering, arithmetic, memory limit or expected output was
+changed. The corrected full native fixture still requires a CI rerun.
