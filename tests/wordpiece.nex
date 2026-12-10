@@ -1,0 +1,16 @@
+use "../lib/wordpiece.nex";
+fn main() {
+  let mode=arg(0); let index=wp_index(read("wordpiece-vocab.txt"));
+  if mode==1 { wp_bert(index,read("wordpiece-invalid.bin")); return 0; }
+  if mode==2 { wp_index("[UNK]\n[CLS]\n[SEP]\n[UNK]\n"); return 0; }
+  if mode==3 { wp_index("[UNK]\n[CLS]\n"); return 0; }
+  if mode==4 { wp_bert(index,read("wordpiece-invalid.bin")); return 0; }
+  let raw=read("wordpiece-fixture.bin"); let p=0;
+  while p<len(raw) {
+    let n=raw[p]; p=p+1; assert(p+n<=len(raw));
+    let ids=wp_bert(index,slice(raw,p,p+n)); p=p+n;
+    print(len(ids)); let i=0;
+    while i<len(ids) { print(ids[i]); i=i+1; }
+  }
+  print("PASS ASCII WordPiece");
+}

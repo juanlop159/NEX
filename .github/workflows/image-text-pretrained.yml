@@ -5,6 +5,10 @@ on:
       - intelligence/image-foundation
     paths:
       - 'lib/bert_tiny.nex'
+      - 'lib/wordpiece.nex'
+      - 'tests/wordpiece_check.py'
+      - 'tests/bert_wordpiece_check.py'
+      - 'tests/image_external/bert_wordpiece.nex'
       - 'lib/text_encoder.nex'
       - 'lib/range_weights.nex'
       - 'lib/weights.nex'
@@ -58,10 +62,15 @@ jobs:
       - name: Verify pinned weights and hidden states
         run: |
           python tests/bert_tiny_check.py --weights "${{ runner.temp }}/bert-tiny.safetensors" --download --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/bert-tiny-report.json"
+      - name: Pinned vocabulary and ASCII text parity
+        run: |
+          python tests/bert_wordpiece_check.py --weights "${{ runner.temp }}/bert-tiny.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/bert-wordpiece-report.json"
       - name: Retain report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bert-tiny-${{ matrix.target }}-${{ github.sha }}
-          path: ${{ runner.temp }}/bert-tiny-report.json
+          path: |
+            ${{ runner.temp }}/bert-tiny-report.json
+            ${{ runner.temp }}/bert-wordpiece-report.json
           if-no-files-found: ignore

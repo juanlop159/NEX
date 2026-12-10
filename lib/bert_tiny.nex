@@ -1,6 +1,7 @@
 # BERT-Tiny (Google L-2 H-128 A-2), CPU inference from explicit token IDs.
 # Original Hugging Face dense weights are [output,input].
 use "text_encoder.nex";
+use "wordpiece.nex";
 
 # GELU x*Phi(x) using the regularised incomplete gamma at a=1/2.
 # Series for z<1.5, continued fraction otherwise. Avoid negative-tail
@@ -97,4 +98,13 @@ fn nbt_encode(path,ids,segments) {
     layer=layer+1;
   }
   return x;
+}
+
+# ASCII natural-text convenience route for the pinned uncased vocabulary.
+# Vocabulary provenance is verified externally, not by its length alone.
+fn nbt_encode_text(path,vocab,prompt) {
+  let index=wp_index(vocab);
+  assert(len(index[0])==30522 && wp_find(index,"[CLS]")==101 && wp_find(index,"[SEP]")==102 && wp_find(index,"[UNK]")==100);
+  let ids=wp_bert(index,prompt); let segments=array(len(ids));
+  return nbt_encode(path,ids,segments);
 }

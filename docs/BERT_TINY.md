@@ -51,3 +51,22 @@ this gate rather than a preverified claim.
 The model receives explicit IDs, not tokenized natural language. A verified
 WordPiece implementation and a compatible trained generative model remain
 separate requirements. PyTorch is used only by the independent test oracle.
+
+## ASCII WordPiece subset
+
+The original tokenizer family differs from byte BPE. lib/wordpiece.nex
+indexes a line-based vocabulary with a bounded open-addressed hash table,
+ASCII-lowercases, separates ASCII punctuation and whitespace, then performs
+greedy longest-match WordPiece with ## continuations. Unmatched words map
+entirely to UNK; over-100-character words also map to UNK. CLS and SEP are
+added. It explicitly refuses non-ASCII input and sequences exceeding 64
+IDs. This is not full BasicTokenizer Unicode cleanup/accent stripping,
+CJK segmentation or literal special-token handling. The fixture checks ten
+cases with independent regex/greedy reference and four refusals on all
+three runtime paths. The dedicated pretrained workflow obtains vocab.txt
+from the same immutable model revision, records its observed SHA-256,
+checks all 30,522 vocabulary entries and compares token IDs on hosted
+paths. nbt_encode_text then compares all 512 hidden outputs for Hello world
+against the explicit ID route; that route already has a separate PyTorch
+oracle gate. The vocabulary hash is recorded, not independently pinned
+before download; model weights still require their published SHA-256.
