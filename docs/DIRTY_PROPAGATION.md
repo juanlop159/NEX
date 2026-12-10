@@ -121,3 +121,27 @@ the legacy public API also constructs its own plan. Aggregate RSS is
 for the complete process, not a per-policy RSS comparison. The existing
 fresh-process density sweep remains the startup-inclusive comparison.
 No automatic dispatch threshold or speed claim before results.
+
+## Persistent local convolution session
+
+conv_session.nex is a single-layer reference state machine. It snapshots
+weights, bias and source input on creation, owns a tile-major output
+cache, and derives changed source pixels by exact numeric comparison
+of all channels against its previous input snapshot. The caller no
+longer supplies an input dirty mask. Local dependency expansion is
+conservative, and updated tile arrays are computed before constructing
+a replacement state. Unchanged output tiles are shared as immutable
+references; prior states are not modified. A no-op performs zero
+convolutions and retains the version. The caller must not mutate any
+returned state descriptor or nested array. Changing weights requires
+opening a new session. The full input is scanned and copied on changed
+frames, and the cache retains a full output distributed over tiles;
+old snapshots remain resident if callers retain them. Numeric equality
+is used, not bitwise signed-zero identity. The 50-million product cap
+applies to the initial full operation. The reported output position
+count is the conservative selected area, not the number of actual
+positions executed by explicit dense policy. Dense materialisation is
+optional. No arbitrary graph, attention or temporal model equivalence
+is claimed. The independent rational fixture checks 1,010 values and
+metadata over five updates including no-ops, edits on corners and
+multiple tiles, old-state preservation, and six invalid cases.
