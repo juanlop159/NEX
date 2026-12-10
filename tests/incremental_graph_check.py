@@ -4,6 +4,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import recompute_generated_check
 
 H,W,C=5,7,2
 N=7
@@ -220,6 +221,7 @@ def main(command=None):
             for n in (1,2):
                 r=subprocess.run(prefix+[str(hybrid),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+    recompute_generated_check.main(command)
     print("PASS certified hybrid scheduling and two refusals")
     print("PASS bounded A-star recomputation: exact eight-node oracle, 16-node extension and limit status")
     print("PASS bounded recomputation: eight capacities and four refusals")
