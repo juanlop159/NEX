@@ -71,3 +71,18 @@ Tests require exact parity of all three routes, a separate rational
 90-value gather oracle (including out-of-order/repeated positions), six
 refusals, and forced relocation of the position array. No speedup is
 claimed until a new paired real-weight measurement.
+
+## Density sweep
+
+The additional workflow preserves the original 64-output-channel case
+(256/1024 positions) and adds a controlled 32-channel sweep at 25%,
+56.25% and 100% selected positions. All three policies (dense, historical
+rowwise, batched gather) use the same binary, weights, input edit, and
+ordered tile output within each fixture. The independent PyTorch reference
+checks all selected values and verifies unchanged outputs outside the
+conservative mask. Warm-ups precede three cyclic orders; operator and
+fresh-process timings, RSS, hashes, and paired ratios are recorded. The
+full-density case is a negative control; local computation can be slower
+when the selected region is large. Operator duration includes mask,
+dispatch and assembly; isolated phase instrumentation remains future work.
+No crossover threshold or measured speedup is asserted in advance.

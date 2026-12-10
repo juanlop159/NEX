@@ -5,6 +5,11 @@ on:
       - intelligence/image-foundation
     paths:
       - 'lib/dirty_propagation.nex'
+      - 'bootstrap/vm/**'
+      - 'cmd/nex/tensor_*.go'
+      - 'cmd/nex/main.go'
+      - 'tests/cifar_local_sweep.py'
+      - 'tests/image_external/cifar_local_sweep.nex'
       - 'lib/taesd.nex'
       - 'tests/cifar_local_pair.py'
       - 'tests/image_external/cifar_local_pair.nex'
@@ -15,7 +20,7 @@ permissions:
 jobs:
   local:
     name: Local convolution (${{ matrix.target }})
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -48,9 +53,14 @@ jobs:
       - name: Same-binary paired local convolution
         run: |
           python tests/cifar_local_pair.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --download --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-local.json"
+      - name: Density sweep with historical row-dispatch baseline
+        run: |
+          python tests/cifar_local_sweep.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-local-sweep.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: cifar-local-${{ matrix.target }}-${{ github.sha }}
-          path: ${{ runner.temp }}/cifar-local.json
+          path: |
+            ${{ runner.temp }}/cifar-local.json
+            ${{ runner.temp }}/cifar-local-sweep.json
           if-no-files-found: ignore
