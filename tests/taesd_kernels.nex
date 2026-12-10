@@ -2,6 +2,15 @@ use "../lib/taesd.nex";
 fn main() {
   let data=read("taesd-kernels.safetensors"); let idx=nw_index(data);
   let mode=arg(0);
+  let fp=read("taesd-f32.bin"); let powers=ta_f32_powers();
+  if mode==3 { ta_f32_at(fp,0,powers); return 0; }
+  assert(len(fp)==255*2*4*4);
+  let pos=0;
+  while pos<len(fp) {
+    let a=ta_f32_at(fp,pos,powers);
+    let b=nw_float(nw_le(fp,pos,4),"F32");
+    assert(a==b); pos=pos+4;
+  }
   if mode==1 { ta_weight_ohwi(data,idx,"conv.weight",3,2); return 0; }
   if mode==2 { ta_weight_ohwi(data,idx,"half.weight",2,3); return 0; }
   let shape=array(4); shape[0]=3; shape[1]=2; shape[2]=3; shape[3]=3;

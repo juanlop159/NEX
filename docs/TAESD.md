@@ -70,3 +70,13 @@ F32-to-OHWI decoding against the original transpose, compares both kernels
 exactly on 20 image shapes (including 1x1 and degenerate edges), checks
 450 dyadic results against a Python Fraction oracle, and refuses wrong
 shape and dtype. These are correctness checks, not throughput measurements.
+
+Direct weight decoding now also uses a 255-cell binary64 exponent lookup
+and decodes four F32 bytes directly. It replaces repeated exponentiation
+with an exact lookup and avoids the generic per-value little-endian loop.
+The differential gate checks 2,040 bit patterns spanning every finite F32
+exponent class, both signs and four fraction patterns (including smallest
+subnormals, zero and maximum finite values), and refuses both infinities
+and a NaN. Equality is exact against the generic decoder; signed zero is
+not distinguished by the numerical API. This is a candidate optimization,
+not an established speedup until the real-weight A/B gate completes.

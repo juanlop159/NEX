@@ -41,7 +41,13 @@ def main(command=None):
     want=expected()
     with tempfile.TemporaryDirectory() as tmp:
         (pathlib.Path(tmp)/"taesd-kernels.safetensors").write_bytes(fixture())
+        fp=pathlib.Path(tmp)/"taesd-f32.bin"
+        # All finite exponent classes, both signs, four fraction patterns.
+        bits=[(sign<<31)|(ex<<23)|fraction for ex in range(255)
+              for sign in (0,1) for fraction in (0,1,0x400000,0x7fffff)]
+        raw=struct.pack("<"+"I"*len(bits),*bits)
         for mode,prefix in variants:
+            fp.write_bytes(raw)
             def run(n): return subprocess.run(prefix+[str(source),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
             r=run(0)
             assert r.returncode==0,(mode,r.stdout,r.stderr)
@@ -52,6 +58,11 @@ def main(command=None):
             for n in (1,2):
                 r=run(n)
                 assert r.returncode==1 and "weights: invalid or unsupported safetensors" in r.stderr,(mode,n,r.stderr)
+            for bits in (0x7f800000,0xff800000,0x7fc00001):
+                fp.write_bytes(struct.pack("<I",bits))
+                r=run(3)
+                assert r.returncode==1 and "weights: invalid or unsupported safetensors" in r.stderr,(mode,bits,r.stderr)
+    print(f"PASS 2040 finite F32 patterns and three nonfinite refusals")
     print(f"PASS TAESD kernels: {len(want)} exact dyadic outputs; 20 shapes; 2 checkpoint refusals")
 
 if __name__=="__main__": main()

@@ -52,17 +52,38 @@ fn ta_tensor(data,index,name,shape) {
 }
 # Decode directly into OHWI, without an intermediate full OIHW f64 array.
 # The index is generated from these exact immutable bytes by the caller.
+# The binary32 exponent table is exact in binary64, including the
+# exponent shared by subnormals and the smallest normal numbers.
+# Table entry 255 is unused: nonfinite patterns are always refused.
+fn ta_f32_powers() {
+  let p=array(255); p[0]=nw_pow2(0-126); p[1]=p[0]; let i=2;
+  while i<255 { p[i]=p[i-1]*2; i=i+1; }
+  return p;
+}
+# Internal fast decoder: caller proves that [at,at+4) is inside the
+# validated F32 tensor and supplies the immutable exponent table.
+fn ta_f32_at(data,at,powers) {
+  let b0=data[at]; let b1=data[at+1]; let b2=data[at+2]; let b3=data[at+3];
+  let ex=(b3%128)*2+floor(b2/128);
+  nw_need(ex!=255);
+  let frac=(b2%128)*65536+b1*256+b0;
+  let v=frac/8388608;
+  if ex>0 { v=1+v; }
+  v=v*powers[ex];
+  if b3>=128 { v=0-v; }
+  return v;
+}
 fn ta_weight_ohwi(data,index,name,ci,co) {
   nt_dim(ci); nt_dim(co); nt_dim(ci*co*9);
   let e=nw_find(index,name); let s=e[2];
   nw_need(e[1]=="F32" && len(s)==4 && s[0]==co && s[1]==ci && s[2]==3 && s[3]==3);
   nw_need(e[5]==ci*co*9);
-  let out=array(e[5]); let o=0; let start=index[0]+e[3];
+  let out=array(e[5]); let o=0; let start=index[0]+e[3]; let powers=ta_f32_powers();
   while o<co {
     let c=0; while c<ci {
       let k=0; while k<9 {
         let src=(o*ci+c)*9+k;
-        out[(o*9+k)*ci+c]=nw_float(nw_le(data,start+4*src,4),"F32");
+        out[(o*9+k)*ci+c]=ta_f32_at(data,start+4*src,powers);
         k=k+1;
       } c=c+1;
     } o=o+1;
