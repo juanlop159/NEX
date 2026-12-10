@@ -96,3 +96,37 @@ fn ng_sample(initial,ctx,nctx,empty,nempty,p,cfg,steps,scale,method) {
 fn ng_seed(cfg,seed) {
   let dm=ng_dims(cfg); return im_noise(dm[0]*dm[1],seed);
 }
+
+# Decoder configuration [hidden,groups,kt,kh,kw,scale].
+# It shares the latent shape with the generative model, not its model width.
+fn ng_decoder_dims(cfg,dec) {
+  ng_dims(cfg); assert(len(dec)==6); let i=0;
+  while i<len(dec) { nt_dim(dec[i]); i=i+1; }
+  assert(cfg[3]%dec[1]==0 && dec[3]%2==1 && dec[4]%2==1 && dec[5]<=16);
+  let rgb=3*dec[5]*dec[5];
+  nt_dim(dec[0]*dec[2]*dec[3]*dec[4]*cfg[3]);
+  nt_dim(dec[0]*rgb); nt_dim(cfg[0]*cfg[1]*cfg[2]*rgb);
+  return rgb;
+}
+fn ng_s5(a,b,c,d,e) {
+  let s=array(5); s[0]=a; s[1]=b; s[2]=c; s[3]=d; s[4]=e; return s;
+}
+fn ng_load_decoder(data,cfg,dec) {
+  let rgb=ng_decoder_dims(cfg,dec); let n=list(); let s=list(); let ci=cfg[3]; let h=dec[0];
+  ng_spec(n,s,"decoder.gain",ng_s1(ci)); ng_spec(n,s,"decoder.bias",ng_s1(ci));
+  ng_spec(n,s,"decoder.conv",ng_s5(h,dec[2],dec[3],dec[4],ci));
+  ng_spec(n,s,"decoder.cb",ng_s1(h));
+  ng_spec(n,s,"decoder.proj",ng_s2(h,rgb)); ng_spec(n,s,"decoder.pb",ng_s1(rgb));
+  return nw_load_many(data,n,s);
+}
+# Output is contiguous RGB8 [T,H*scale,W*scale,3].
+fn ng_decode_rgb(latent,p,cfg,dec) {
+  ng_decoder_dims(cfg,dec);
+  return nl_rgb8(nl_decode(latent,p,cfg[0],cfg[1],cfg[2],cfg[3],dec[0],dec[1],dec[2],dec[3],dec[4],dec[5],0.00001));
+}
+# Full numerical inference route with encoded contexts, loaded denoiser and decoder.
+fn ng_render(initial,ctx,nctx,empty,nempty,p,decoder,cfg,dec,steps,scale,method) {
+  ng_decoder_dims(cfg,dec);
+  let latent=ng_sample(initial,ctx,nctx,empty,nempty,p,cfg,steps,scale,method);
+  return ng_decode_rgb(latent,decoder,cfg,dec);
+}

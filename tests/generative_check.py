@@ -14,6 +14,8 @@ def specs():
             s.extend(((prefix+"."+name+"w",(di,6)),(prefix+"."+name+"b",(6,))))
     s.extend((("ff.gw",(6,3)),("ff.gb",(3,)),("ff.uw",(6,3)),("ff.ub",(3,)),
               ("ff.dw",(3,6)),("ff.db",(6,)),("out.w",(6,4)),("out.b",(4,))))
+    s.extend((("decoder.gain",(2,)),("decoder.bias",(2,)),("decoder.conv",(3,2,1,1,2)),
+              ("decoder.cb",(3,)),("decoder.proj",(3,12)),("decoder.pb",(12,))))
     return s
 
 def fixture(wrong=False):
@@ -79,10 +81,39 @@ def reference(p):
         v1=guided(e,nxt); x=[a+dt*(b+c)/2 for a,b,c in zip(x,v,v1)]
     return x
 
+def rgb_reference(x,p):
+    # Independently decode with frame-local statistics and previous/current taps.
+    a=[]
+    for t in range(2):
+        f=x[t*8:t*8+8]; mean=math.fsum(f)/8
+        den=math.sqrt(math.fsum((v-mean)**2 for v in f)/8+1e-5)
+        a.extend((v-mean)/den*p["decoder.gain"][j%2]+p["decoder.bias"][j%2] for j,v in enumerate(f))
+    frames=[]
+    for t in range(2):
+        pixels=[0]*48
+        for xx in range(4):
+            hidden=[]
+            for c in range(3):
+                terms=[]
+                for st in range(max(0,t-1),t+1):
+                    for j in range(2):
+                        terms.append(a[(st*4+xx)*2+j]*p["decoder.conv"][(c*2+st-t+1)*2+j])
+                z=math.fsum(terms)+p["decoder.cb"][c]
+                hidden.append(z/(1+math.exp(-z)))
+            for dy in range(2):
+                for dx in range(2):
+                    for ch in range(3):
+                        j=(dy*2+dx)*3+ch
+                        v=math.fsum(hidden[k]*p["decoder.proj"][k*12+j] for k in range(3))+p["decoder.pb"][j]
+                        pixels[(dy*8+2*xx+dx)*3+ch]=math.floor(127.5*(1+max(-1,min(1,v)))+.5)
+        frames.append(bytes(pixels))
+    return frames
+
 def main(command=None):
     variants=[("native",command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ("run","interpret")]
     src=pathlib.Path(__file__).with_name("generative.nex").resolve()
-    data,p=fixture(); want=reference(p)
+    from nexvm_native import png_pixels
+    data,p=fixture(); want=reference(p); frames=rgb_reference(want,p)
     with tempfile.TemporaryDirectory() as tmp:
         path=pathlib.Path(tmp)/"generative-fixture.safetensors"
         for mode,prefix in variants:
@@ -92,11 +123,14 @@ def main(command=None):
             lines=r.stdout.splitlines(); assert lines[-1]=="PASS conditioned flow pipeline",(mode,lines)
             got=list(map(float,lines[:-1]))
             assert len(got)==len(want) and all(math.isclose(a,b,rel_tol=1e-8,abs_tol=1e-9) for a,b in zip(got,want)),(mode,got,want)
+            for frame in range(2):
+                w,h,pixels=png_pixels((pathlib.Path(tmp)/f"flow-frame{frame}.png").read_bytes())
+                assert (w,h,pixels)==(8,2,frames[frame]),(mode,frame,w,h,pixels,frames[frame])
             for n in (1,2,3):
                 bad=run(n); assert bad.returncode==1 and "assert" in bad.stderr.lower(),(mode,n,bad.stderr)
             path.write_bytes(fixture(True)[0])
             bad=run(0); assert bad.returncode==1 and "weights: invalid or unsupported safetensors" in bad.stderr,(mode,bad.stderr)
-    print("PASS checkpoint-to-latent flow pipeline: 16 activations, exact shape and 3 scheduler refusals")
+    print("PASS checkpoint-to-latent flow pipeline: 16 latent activations, 96 RGB channels, exact shape and 3 scheduler refusals")
 
 if __name__=="__main__":
     main()

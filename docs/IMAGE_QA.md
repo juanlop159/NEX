@@ -31,8 +31,8 @@ not that unselected tests were run.
 
 The QA runner reuses independent numerical references and real binary fixtures.
 It checks generated image pixels, malformed input diagnostics, weight decoding,
-transformer activations, Q4 and online attention, conditioning and causal
-latent decoding. It leaves the old native corpus golden hashes alone. The full
+transformer activations, Q4 and online attention, conditioning, causal latent decoding, and the integrated two-frame
+checkpoint-to-RGB pipeline. It leaves the old native corpus golden hashes alone. The full
 repository conformance job is a separate required gate.
 
 ## Independent reviewer checklist

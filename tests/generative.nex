@@ -22,5 +22,16 @@ fn main() {
   let euler=ng_sample(x,ctx,2,empty,1,p,cfg,3,2,0);
   let diff=0; i=0; while i<len(result) { diff=diff+abs(result[i]-euler[i]); print(result[i]); i=i+1; }
   assert(diff>1e-9);
+  let dec=array(6); dec[0]=3; dec[1]=1; dec[2]=2; dec[3]=1; dec[4]=1; dec[5]=2;
+  let decoder=ng_load_decoder(data,cfg,dec);
+  let rgb=ng_decode_rgb(result,decoder,cfg,dec);
+  let direct=ng_render(x,ctx,2,empty,1,p,decoder,cfg,dec,3,2,1);
+  assert(len(rgb)==96 && len(direct)==96);
+  let frame0=array(48); let frame1=array(48); i=0;
+  while i<48 {
+    assert(rgb[i]==direct[i] && rgb[i+48]==direct[i+48]);
+    frame0[i]=rgb[i]; frame1[i]=rgb[i+48]; i=i+1;
+  }
+  png("flow-frame0.png",8,2,frame0); png("flow-frame1.png",8,2,frame1);
   print("PASS conditioned flow pipeline");
 }
