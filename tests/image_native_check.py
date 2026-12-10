@@ -19,12 +19,13 @@ import latent_decoder_check
 import generative_check
 import taesd_kernels_check
 import weight_ranges_check
+import range_weights_check
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 PROGRAMS={
     "examples/image_lab.nex", "tests/image_foundation.nex", "tests/image_invalid.nex",
     "tests/video_model.nex", "tests/weights.nex", "tests/transformer.nex",
-    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex", "tests/taesd_primitives.nex", "tests/taesd_kernels.nex", "tests/weight_ranges.nex",
+    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex", "tests/taesd_primitives.nex", "tests/taesd_kernels.nex", "tests/weight_ranges.nex", "tests/range_weights.nex",
 }
 
 def check(command, png_pixels):
@@ -62,6 +63,6 @@ def check(command, png_pixels):
         assert rgb==expected,"native learned-image pixels differ from independent oracle"
     # The fixture generators and numerical oracles are the same independent
     # references used against the hosted fast and reference paths.
-    for module in (weights_check,transformer_check,memory_compute_check,conditioning_check,latent_decoder_check,generative_check,taesd_kernels_check,weight_ranges_check):
+    for module in (weights_check,transformer_check,memory_compute_check,conditioning_check,latent_decoder_check,generative_check,taesd_kernels_check,weight_ranges_check,range_weights_check):
         module.main(command=command)
     print("PASS IMAGE suite: real checkpoint fixtures, learned image pixels and numerical contracts")

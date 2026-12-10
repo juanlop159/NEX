@@ -45,3 +45,5 @@ exactly. The Python harness only orchestrates the test and independently
 checks the bytes and offsets. It does not participate in the native reader or
 the tensor decoder. This is staged integration via files, not automatic
 production SSD streaming inside the full-language runtime.
+
+The full-language builtins and direct chunk reader are now implemented in the experimental branch; see [RANGE_WEIGHTS.md](RANGE_WEIGHTS.md). Earlier staged-reader descriptions above describe its standalone mode.

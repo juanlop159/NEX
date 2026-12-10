@@ -113,6 +113,7 @@ fn builtin(m, id, base, argc) {
   if id == 25 { return bi_parse_number(m, base, a0); }
   if id == 26 { return bi_unquote(m, base, a0); }
   if id == 27 { return bi_read(m, base, a0); }
+  if id == 40 || id == 41 { return bi_range(m, base, id); }
   if id == 35 { return bi_write_text(m, base); }
   if id == 30 {
     if !need_str(m, a0) { return 0; }
@@ -392,6 +393,50 @@ fn bi_read(m, base, v) {
   if n == 0 - 2 { vm_fail(m, "file too large for nexvm"); return 0; }
   if n < 0 { path_error(m, "open ", v); return 0; }
   return ret_bytes(m, base, A_FILE(), n);
+}
+# A separate bound avoids the old to_int() +/-1e9 limit.
+fn bi_range_int(m,v,cap) {
+  if kind(v)!=0 { vm_fail(m,"expected number"); return 0; }
+  if !f_le(0,v) || !f_le(v,f_int(cap)) || !f_eq(v,f_floor(v)) {
+    vm_fail(m,"range: invalid argument"); return 0;
+  }
+  return f_trunc(v);
+}
+# Read into fixed non-heap scratch, then copy only the requested bytes into
+# a GC-managed string. No descriptor survives a call or escapes into NEX.
+fn bi_range(m,base,id) {
+  let path=arg_at(m,base,0);
+  if !need_str(m,path) { return 0; }
+  let offset=0; let count=0;
+  if id==41 {
+    offset=bi_range_int(m,arg_at(m,base,1),274877906944);
+    count=bi_range_int(m,arg_at(m,base,2),8388608);
+    if failed(m) { return 0; }
+  }
+  if cpath(m,path,A_TMP()+2048)<=0 { vm_fail(m,"range: invalid path"); return 0; }
+  let fd=sys_open(m,A_TMP()+2048,0);
+  if fd<0 { vm_fail(m,"range: open failed"); return 0; }
+  let size=sys_seek(m,fd,0,2);
+  if size<0 || size>274877906944 {
+    sys_close(m,fd); vm_fail(m,"range: invalid file size"); return 0;
+  }
+  if id==40 { sys_close(m,fd); return ret(m,base,f_int(size)); }
+  if offset>size || count>size-offset {
+    sys_close(m,fd); vm_fail(m,"range: unexpected EOF"); return 0;
+  }
+  if sys_seek(m,fd,offset,0)!=offset {
+    sys_close(m,fd); vm_fail(m,"range: seek failed"); return 0;
+  }
+  let done=0;
+  while done<count {
+    let n=sys_read(m,fd,A_FILE()+done,count-done);
+    if n==0 { sys_close(m,fd); vm_fail(m,"range: unexpected EOF"); return 0; }
+    if n<0 {
+      if n!=0-4 { sys_close(m,fd); vm_fail(m,"range: read failed"); return 0; }
+    } else { done=done+n; }
+  }
+  sys_close(m,fd);
+  return ret_bytes(m,base,A_FILE(),count);
 }
 fn bi_write_text(m, base) {
   let p = arg_at(m, base, 0);

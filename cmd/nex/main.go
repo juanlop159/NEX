@@ -425,7 +425,7 @@ func compileFile(path string, prog *Program, seen map[string]bool) {
 	}
 }
 
-var arities = studioMerge(map[string]int{"array": 1, "len": 1, "sqrt": 1, "sin": 1, "cos": 1, "exp": 1, "log": 1, "abs": 1, "floor": 1, "min": 2, "max": 2, "print": 1, "ppm": 4, "png": 4, "assert": 1, "seconds": 0, "arg": 1, "list": 0, "push": 2, "pop": 1, "put": 3, "slice": 3, "concat": 2, "text": 1, "parse_number": 1, "unquote": 1, "read": 1, "resolve": 2, "absolute": 1, "is_absolute": 1, "error": 1, "arity": 1, "primitive": 2, "wav": 3, "write_text": 2, "is_number": 1, "i64": 1, "f64": 1, "is_i64": 1})
+var arities = studioMerge(map[string]int{"array": 1, "len": 1, "sqrt": 1, "sin": 1, "cos": 1, "exp": 1, "log": 1, "abs": 1, "floor": 1, "min": 2, "max": 2, "print": 1, "ppm": 4, "png": 4, "assert": 1, "seconds": 0, "arg": 1, "list": 0, "push": 2, "pop": 1, "put": 3, "slice": 3, "concat": 2, "text": 1, "parse_number": 1, "unquote": 1, "read": 1, "file_size": 1, "read_range": 3, "resolve": 2, "absolute": 1, "is_absolute": 1, "error": 1, "arity": 1, "primitive": 2, "wav": 3, "write_text": 2, "is_number": 1, "i64": 1, "f64": 1, "is_i64": 1})
 
 func check(p *Program) {
 	if p.Magic != "NEXBC1" || p.Functions["main"] == nil || p.Functions["main"].Params != 0 {
@@ -593,6 +593,15 @@ type VM struct {
 	out io.Writer
 }
 
+// Range offsets are exact binary64 integers within the shared native cap.
+func rangeInteger(v Val, cap float64) int64 {
+	n := v.num()
+	if !(n >= 0 && n <= cap && n == math.Trunc(n)) {
+		fail("range: invalid argument")
+	}
+	return int64(n)
+}
+
 func (v *VM) builtin(s string, a []Val) Val {
 	if v.labPure {
 		switch s {
@@ -673,6 +682,43 @@ func (v *VM) builtin(s string, a []Val) Val {
 			fail("%v", e)
 		}
 		return stringval(string(x))
+	case "file_size", "read_range":
+		path := a[0].str()
+		var offset, count int64
+		if s == "read_range" {
+			offset = rangeInteger(a[1], 274877906944)
+			count = rangeInteger(a[2], 8388608)
+		}
+		if len(path) == 0 || len(path) > 4000 || strings.ContainsRune(path, 0) {
+			fail("range: invalid path")
+		}
+		f, e := os.Open(path)
+		if e != nil {
+			fail("range: open failed")
+		}
+		defer f.Close()
+		size, e := f.Seek(0, io.SeekEnd)
+		if e != nil || size < 0 || size > 274877906944 {
+			fail("range: invalid file size")
+		}
+		if s == "file_size" {
+			return number(float64(size))
+		}
+		if offset > size || count > size-offset {
+			fail("range: unexpected EOF")
+		}
+		at, e := f.Seek(offset, io.SeekStart)
+		if e != nil || at != offset {
+			fail("range: seek failed")
+		}
+		buf := make([]byte, int(count))
+		if _, e = io.ReadFull(f, buf); e != nil {
+			if e == io.EOF || e == io.ErrUnexpectedEOF {
+				fail("range: unexpected EOF")
+			}
+			fail("range: read failed")
+		}
+		return stringval(string(buf))
 	case "resolve":
 		x, e := filepath.Abs(filepath.Join(filepath.Dir(a[0].str()), a[1].str()))
 		if e != nil {
