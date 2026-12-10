@@ -25,3 +25,26 @@ The hermetic fixture checks exact LRU ordering, independent decoded arrays,
 entry count and byte caps, oversized bypass, zero budget, clearing and
 six refusals including nonfinite data and truncation. Registered for all
 three execution routes. No speedup or physical SSD bandwidth is claimed.
+
+## TAESD session integration
+
+ta_decode_cached(cache,x,h,w,scalar_only) reuses a trusted nrc_open session
+across reconstructions. Existing ta_decode and ta_decode_file entrypoints
+retain their prior policies. The hermetic TAESD kernel fixture checks that
+two loads of the same convolution weight read only 216 encoded bytes, and
+that mutating the first decoded numeric array does not alter the second.
+The optional real-checkpoint runner uses an 8 MiB budget and 128 slots,
+expects 67 misses on the first reconstruction and 67 hits on the second,
+no evictions or additional weight-byte reads, exact scalar output equality
+and the existing independent FP64 and PNG gates:
+
+    python tests/taesd_check.py --weights /tmp/taesd_decoder.safetensors \
+      --nex bin/nex-darwin-arm64 --storage cache --repeats 1 \
+      --report /tmp/nex-taesd-cache.json
+
+The cache runner performs TWO decodes per NEX process, whereas whole/range
+perform one. The report labels this explicitly. Its total runtime cannot
+be compared directly with single-decode timings, and the independent
+PyTorch reference still performs one decode. Counters measure requested
+tensor bytes, not physical SSD I/O. This optional real-weight test has
+not been executed at the time of implementation.

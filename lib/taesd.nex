@@ -2,7 +2,7 @@
 # documented MIT-licensed architecture by Ollin Boer Bohan. See docs/TAESD.md.
 # HWC activations, checkpoint weights OIHW, original latent convention.
 use "tensor.nex";
-use "range_weights.nex";
+use "tensor_cache.nex";
 fn ta_relu(x) {
   let a=array(len(x)); let i=0; while i<len(x) { a[i]=max(0,x[i]); i=i+1; } return a;
 }
@@ -141,6 +141,7 @@ fn ta_conv3(x,weight,bias,h,w,ci,co) {
 # For range mode, every tensor is read on demand from the immutable source.
 # Keep the whole-file entrypoint as a separate baseline.
 fn ta_source_range(source,e) {
+  if source[0]==2 { return nrc_bytes(source[5],e[0],0,e[5]); }
   let bytes=read_range(source[1],source[2][0]+e[3],e[4]-e[3]);
   nw_need(len(bytes)==e[4]-e[3] && file_size(source[1])==source[3]);
   return bytes;
@@ -219,6 +220,16 @@ fn ta_decode_file_mode(path,x,h,w,scalar_only) {
   return ta_decode_source(source,x,h,w);
 }
 fn ta_decode_file(path,x,h,w) { return ta_decode_file_mode(path,x,h,w,0); }
+# Explicit opt-in session: cache encoded bytes across repeated decodes.
+# No default policy change; a zero-byte budget retains nothing.
+fn ta_decode_cached(cache,x,h,w,scalar_only) {
+  assert(scalar_only==0 || scalar_only==1);
+  nw_need(file_size(cache[0])==cache[1]);
+  let index=nw_header_index(cache[2],cache[1]);
+  let source=list(); push(source,2); push(source,cache[0]); push(source,index);
+  push(source,cache[1]); push(source,scalar_only); push(source,cache);
+  return ta_decode_source(source,x,h,w);
+}
 # Keep model correctness on unclipped f64 output; this is preview only.
 fn ta_rgb8(x) {
   nt_shape(x,len(x)); nt_finite(x); let out=array(len(x)); let i=0;
