@@ -70,3 +70,12 @@ paths. nbt_encode_text then compares all 512 hidden outputs for Hello world
 against the explicit ID route; that route already has a separate PyTorch
 oracle gate. The vocabulary hash is recorded, not independently pinned
 before download; model weights still require their published SHA-256.
+
+The 4ab7071e real-weight workflow passed on both Linux and Apple Silicon.
+Both observed the identical vocabulary SHA-256
+07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3,
+which is now an enforced download integrity check. The recorded maximum
+absolute hidden-state error across the two cases was 4.22e-15 on Linux
+and 4.44e-15 on Darwin. These are hosted run/interpret results, not native
+VM certification. The separate language conformance at that SHA failed
+in the unrelated synthetic prompt oracle before invoking NEX.

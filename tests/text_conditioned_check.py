@@ -16,9 +16,15 @@ def main(command=None):
     def context(ids):
         _,a=text.reference(q,ids); return [a[i:i+4] for i in range(0,len(a),4)]
     empty=context([97])
-    a=flow.reference(p,context([256,257]),empty)
-    b=flow.reference(p,context([256,256]),empty)
+    ctx_a=context([256,257]); ctx_b=context([256,98])
+    # Guard against a degenerate test stimulus: periodic synthetic embedding
+    # rows 256 and 257 differ only by a constant removed by LayerNorm.
+    assert max(abs(x-y) for row_a,row_b in zip(ctx_a,ctx_b) for x,y in zip(row_a,row_b))>1e-6
+    a=flow.reference(p,ctx_a,empty)
+    b=flow.reference(p,ctx_b,empty)
     assert sum(abs(x-y) for x,y in zip(a,b))>1e-9
+    # Negative control: identical contexts must not change the prediction.
+    assert a==flow.reference(p,ctx_a,empty)
     frames=[flow.rgb_reference(a,p),flow.rgb_reference(b,p)]
     with tempfile.TemporaryDirectory() as tmp:
         work=pathlib.Path(tmp)

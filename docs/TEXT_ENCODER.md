@@ -41,3 +41,17 @@ The legacy generative fixture retains its original default context,
 weights, shapes and numerical/pixel requirements. This is pipeline
 conformance only; synthetic weights cannot establish visual semantics,
 model quality or compatibility with any released text-to-image model.
+
+## Prompt fixture correction
+
+Linux conformance for 09de73ed and 4ab7071e failed before invoking NEX in
+the independent text-conditioned oracle: prompts ababa and abab produced
+indistinguishable contexts under the periodic synthetic embedding weights.
+The second prompt is now abb (IDs 256,98), which is already supported by
+the same tokenizer and checkpoint. An independent NumPy reproduction of
+the same layer math measured a latent L1 difference of 0.02082623975889182
+versus zero for the original pair. The oracle checks context separation
+before sampling and includes an identical-context negative control.
+No tensor weights, model implementation, numerical tolerance, output count,
+or earlier generative golden is changed. The new prompt's expected output
+is computed by the independent oracle, not copied from NEX.

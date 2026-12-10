@@ -11,6 +11,8 @@ from bert_tiny_check import REV,SHA,digest
 from wordpiece_check import check,reference
 from taesd_check import ROOT,measured
 
+VOCAB_SHA="07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--weights",type=pathlib.Path,required=True)
@@ -21,7 +23,7 @@ def main():
     url=f"https://huggingface.co/google/bert_uncased_L-2_H-128_A-2/resolve/{REV}/vocab.txt"
     with urllib.request.urlopen(url,timeout=90) as r:
         raw=r.read(1048577)
-    assert len(raw)<=1048576
+    assert len(raw)<=1048576 and hashlib.sha256(raw).hexdigest()==VOCAB_SHA,"vocabulary hash mismatch"
     words=raw.decode("utf-8").splitlines()
     assert len(words)==30522 and len(set(words))==30522
     assert reference(b"Hello world",words)==[101,7592,2088,102]

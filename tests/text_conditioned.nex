@@ -11,7 +11,9 @@ fn main() {
   if mode==1 { textcfg[3]=3; ng_render_text(x,path,"ababa","a",merges,textcfg,p,decoder,cfg,dec,3,2,1); return 0; }
   if mode==2 { ng_render_text(x,path,"","a",merges,textcfg,p,decoder,cfg,dec,3,2,1); return 0; }
   let a=ng_render_text(x,path,"ababa","a",merges,textcfg,p,decoder,cfg,dec,3,2,1);
-  let b=ng_render_text(x,path,"abab","a",merges,textcfg,p,decoder,cfg,dec,3,2,1);
+  # "abab" is a degenerate stimulus for this periodic synthetic checkpoint.
+  # "abb" has IDs [256,98] and independently distinguishable context.
+  let b=ng_render_text(x,path,"abb","a",merges,textcfg,p,decoder,cfg,dec,3,2,1);
   let diff=0; i=0;
   while i<len(x) { diff=diff+abs(a[0][i]-b[0][i]); print(a[0][i]); i=i+1; }
   assert(diff>1e-9);
