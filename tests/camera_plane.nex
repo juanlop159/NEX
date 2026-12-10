@@ -1,0 +1,24 @@
+use "../lib/camera_plane.nex";
+fn main() {
+  let mode=arg(0); let bg=array(18); let rgba=array(24); let i=0;
+  while i<18 { bg[i]=(i*11+20)%256; i=i+1; }
+  i=0; while i<24 { rgba[i]=(i*37+9)%256; i=i+1; }
+  rgba[3]=0; rgba[7]=255; rgba[11]=128; rgba[15]=255; rgba[19]=0; rgba[23]=255;
+  let p=array(4); p[2]=1; let q=array(4); q[0]=0.5; q[1]=0-0.25; q[2]=2;
+  if mode==1 { ncp_pose(p,q,4,4); return 0; }
+  if mode==2 { ncp_matrix(3,2,3,2,p,5); return 0; }
+  if mode==3 { rgba[23]=256; ncp_over(bg,3,2,rgba,3,2,ncp_matrix(3,2,3,2,p,1)); return 0; }
+  if mode==4 { ncp_over(bg,3,2,rgba,2,2,ncp_matrix(2,2,3,2,p,1)); return 0; }
+  let f=0;
+  while f<5 {
+    let pose=ncp_pose(p,q,f,5); let layer=0;
+    while layer<2 {
+      let m=ncp_matrix(3,2,3,2,pose,layer+1); let out=ncp_over(bg,3,2,rgba,3,2,m);
+      i=0; while i<18 { print(out[i]); i=i+1; } layer=layer+1;
+    }
+    f=f+1;
+  }
+  let m=ncp_matrix(3,2,3,2,p,1); let out=ncp_over(bg,3,2,rgba,3,2,m);
+  assert(out[0]==bg[0] && out[3]==rgba[4] && out[12]==bg[12]);
+  print("PASS camera planes");
+}
