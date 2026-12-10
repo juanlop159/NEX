@@ -1,0 +1,90 @@
+# Pixel-resolution conservative dependency update for the existing
+# immutable convolution session. Unlike tile expansion, a changed
+# input pixel invalidates only its clipped 3x3 output neighborhood.
+use "conv_session.nex";
+
+# Return [dirty output pixels, changed input pixel count, dirty count].
+fn ndx_mask(s,x) {
+  let h=s[0]; let w=s[1]; let ci=s[2];
+  nt_shape(x,h*w*ci); nt_finite(x);
+  let dirty=array(h*w); let changed=0; let count=0; let i=0;
+  while i<h*w {
+    let ch=0; let edit=0;
+    while ch<ci {
+      if x[i*ci+ch]!=s[8][i*ci+ch] { edit=1; }
+      ch=ch+1;
+    }
+    if edit {
+      changed=changed+1;
+      let y=floor(i/w); let xx=i%w;
+      let a=max(0,y-1);
+      while a<=min(h-1,y+1) {
+        let b=max(0,xx-1);
+        while b<=min(w-1,xx+1) {
+          let at=a*w+b;
+          if !dirty[at] { dirty[at]=1; count=count+1; }
+          b=b+1;
+        }
+        a=a+1;
+      }
+    }
+    i=i+1;
+  }
+  let r=list(); push(r,dirty); push(r,changed); push(r,count); return r;
+}
+# Result [new state, changed input pixels, selected output pixels,
+# copied tiles, actual convolution positions]. A compatible runtime
+# without tensor_csel can use dense evaluation; report that explicitly.
+fn ndx_update(s,x,policy) {
+  assert(policy==0 || policy==1);
+  let m=ndx_mask(s,x); let result=list();
+  if m[1]==0 {
+    push(result,s); push(result,0); push(result,0); push(result,0); push(result,0);
+    return result;
+  }
+  assert(s[10]<1048576);
+  let h=s[0]; let w=s[1]; let ci=s[2]; let co=s[3]; let th=s[4]; let tw=s[5];
+  let cols=floor((w+tw-1)/tw);
+  let sx=nds_copy(x); let count=m[2];
+  nt_dim(count); assert(count*ci*co*9<=50000000);
+  let pos=array(count); let at=0; let i=0;
+  while i<h*w {
+    if m[0][i] { pos[at]=i; at=at+1; }
+    i=i+1;
+  }
+  assert(at==count);
+  let packed=array(count*co); let actual=h*w;
+  if policy==1 && arity("tensor_csel")==8 {
+    let args=list(); push(args,sx); push(args,s[6]); push(args,s[7]);
+    push(args,h); push(args,w); push(args,ci); push(args,co); push(args,pos);
+    packed=primitive("tensor_csel",args); actual=count;
+  } else {
+    let full=ta_conv3_rows(sx,s[6],s[7],h,w,ci,co); i=0;
+    while i<count {
+      let j=0; while j<co { packed[i*co+j]=full[pos[i]*co+j]; j=j+1; }
+      i=i+1;
+    }
+  }
+  nt_shape(packed,count*co); nt_finite(packed);
+  # Copy each affected tile only once; preserve all other references.
+  let tiles=list(); let copied=array(len(s[9])); let copies=0; i=0;
+  while i<len(s[9]) { push(tiles,s[9][i]); i=i+1; }
+  i=0;
+  while i<count {
+    let y0=floor(pos[i]/w); let x0=pos[i]%w;
+    let ty=floor(y0/th); let tx=floor(x0/tw); let id=ty*cols+tx;
+    if !copied[id] {
+      put(tiles,id,nds_copy(s[9][id])); copied[id]=1; copies=copies+1;
+    }
+    let tile=tiles[id]; let rw=min(tw,w-tx*tw);
+    let offset=((y0-ty*th)*rw+x0-tx*tw)*co;
+    let ch=0;
+    while ch<co { tile[offset+ch]=packed[i*co+ch]; ch=ch+1; }
+    i=i+1;
+  }
+  let next=list(); i=0;
+  while i<8 { push(next,s[i]); i=i+1; }
+  push(next,sx); push(next,tiles); push(next,s[10]+1);
+  push(result,next); push(result,m[1]); push(result,count); push(result,copies); push(result,actual);
+  return result;
+}

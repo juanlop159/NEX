@@ -1,0 +1,26 @@
+# Pixel-resolution convolution session
+
+The optional ndx_update shares the existing convolution-session state
+layout. It scans the current input against the prior snapshot and
+marks the clipped 3x3 output neighborhood of every changed pixel,
+rather than expanding whole dirty tiles. This conservative support is
+exact for a stride-one 3x3 convolution with unchanged weights, although
+some outputs can remain numerically equal because of zero weights or
+cancellation. It calls tensor_csel once for the selected positions,
+in ascending spatial order. Only affected output tiles are copied;
+individual selected pixels overwrite the copies, preserving unrelated
+values and prior versions. Dense fallback reports actual full spatial
+work. Numeric no-ops return the original state without convolution.
+The input scan, full snapshot copy, pixel mask, position array and
+tile copy costs remain explicit. All existing shape and work bounds
+are preserved. This is not a full neural graph optimization or an
+automatic policy switch.
+
+The independent rational oracle checks 1,218 values/metadata over six
+transitions (corner, no-op, overlapping interior edits, opposite
+corner, full density, no-op). The first fixture selects four spatial
+positions rather than 36 tile-expanded positions and copies one tile.
+It compares full outputs across pixel, tile, dense fallback and the
+existing scalar reference inside every runtime, checks old state
+preservation and rejects three invalid inputs. No timing claim until
+real-weight measurement. State remains immutable by caller contract.

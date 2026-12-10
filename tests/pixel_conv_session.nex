@@ -1,0 +1,35 @@
+use "../lib/pixel_conv_session.nex";
+fn main() {
+  let mode=arg(0); let h=9; let w=11; let ci=2; let co=2;
+  let x=array(h*w*ci); let k=array(co*9*ci); let b=array(co);
+  let i=0;
+  while i<len(x) { x[i]=((i*7)%19-9)/16; i=i+1; }
+  i=0; while i<len(k) { k[i]=((i*11)%23-11)/32; i=i+1; }
+  b[0]=0.125; b[1]=0-0.25;
+  let s=nds_open(x,k,b,h,w,ci,co,3,3,1);
+  if mode==1 { ndx_update(s,array(1),1); return 0; }
+  if mode==2 { x[0]=1e101; ndx_update(s,x,1); return 0; }
+  if mode==3 { ndx_update(s,x,2); return 0; }
+  assert(arity("tensor_csel")==8);
+  let f=0;
+  while f<6 {
+    let old=nds_dense(s);
+    if f==0 { x[0]=x[0]+0.5; x[1]=x[1]-0.25; }
+    if f==2 { x[(4*w+4)*ci]=x[(4*w+4)*ci]+0.125; x[(4*w+5)*ci+1]=x[(4*w+5)*ci+1]-0.25; }
+    if f==3 { x[(h*w-1)*ci]=x[(h*w-1)*ci]+0.5; }
+    if f==4 { i=0; while i<h*w { x[i*ci]=x[i*ci]+0.125; i=i+1; } }
+    let r=ndx_update(s,x,1); let dense=ndx_update(s,x,0); let tiled=nds_update(s,x,1);
+    let a=nds_dense(r[0]); let alt=nds_dense(dense[0]); let tile=nds_dense(tiled[0]);
+    let want=ta_conv3(x,k,b,h,w,ci,co); let previous=nds_dense(s);
+    assert(r[1]==tiled[1] && r[2]<=tiled[2] && r[4]==r[2] && dense[2]==r[2]);
+    if r[1]>0 { assert(dense[4]==h*w); } else { assert(dense[4]==0); }
+    print(r[1]); print(r[2]); print(r[3]); print(r[4]); print(tiled[2]);
+    i=0;
+    while i<len(a) {
+      assert(a[i]==want[i] && a[i]==alt[i] && a[i]==tile[i] && old[i]==previous[i]);
+      print(a[i]); i=i+1;
+    }
+    s=r[0]; f=f+1;
+  }
+  print("PASS pixel selective convolution session");
+}
