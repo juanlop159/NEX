@@ -1,0 +1,89 @@
+# Bounded-state causal video decoder for the existing reference model.
+# A frame may be emitted immediately; only kt-1 normalised frames persist.
+# Parameters/configuration are trusted immutable caller-owned arrays.
+use "latent_decoder.nex";
+
+# cfg [h,w,ci,hidden,groups,kt,kh,kw,scale,eps].
+# state [params,private config,ring,committed frame count].
+fn ns_open(p,cfg) {
+  assert(len(p)==6 && len(cfg)==10);
+  let i=0; let c=array(10);
+  while i<9 { c[i]=nt_dim(cfg[i]); i=i+1; }
+  c[9]=cfg[9]; assert(c[9]>0 && c[9]<=1);
+  let h=c[0]; let w=c[1]; let ci=c[2]; let hidden=c[3];
+  let groups=c[4]; let kt=c[5]; let kh=c[6]; let kw=c[7]; let scale=c[8];
+  assert(ci%groups==0 && kt<=64 && kh%2==1 && kw%2==1 && scale<=16);
+  nt_dim(h*w*ci); nt_dim(h*w*hidden); nt_dim(h*w*3*scale*scale);
+  nt_dim(max(1,(kt-1)*h*w*ci));
+  nt_shape(p[0],ci); nt_shape(p[1],ci);
+  nt_shape(p[2],hidden*kt*kh*kw*ci); nt_shape(p[3],hidden);
+  nt_shape(p[4],hidden*3*scale*scale); nt_shape(p[5],3*scale*scale);
+  assert(h*w*hidden*kt*kh*kw*ci<=50000000);
+  assert(h*w*hidden*3*scale*scale<=50000000);
+  i=0; while i<6 { nt_finite(p[i]); i=i+1; }
+  let s=list(); push(s,p); push(s,c); push(s,array(max(1,(kt-1)*h*w*ci))); push(s,0);
+  return s;
+}
+# Retained numeric elements for history, excluding caller-owned parameters
+# and transient activations. kt=1 uses a one-element placeholder.
+fn ns_history_elements(s) { return len(s[2]); }
+fn ns_reset(s) {
+  # Old contents are unreachable until overwritten by new committed frames.
+  put(s,3,0); return 0;
+}
+fn ns_frame(s,x) {
+  let p=s[0]; let cfg=s[1]; let ring=s[2]; let frame=s[3];
+  assert(frame>=0 && frame<1048576 && floor(frame)==frame);
+  let h=cfg[0]; let w=cfg[1]; let ci=cfg[2]; let hidden=cfg[3];
+  let kt=cfg[5]; let kh=cfg[6]; let kw=cfg[7]; let scale=cfg[8];
+  let span=h*w*ci; nt_shape(x,span);
+  let norm=nl_groupnorm(x,p[0],p[1],1,h,w,ci,cfg[4],cfg[9]);
+  let out=array(h*w*hidden); let y=0;
+  while y<h {
+    let xx=0;
+    while xx<w {
+      let co=0;
+      while co<hidden {
+        let sum=p[3][co]; let a=0;
+        while a<kt {
+          let tt=frame+a-(kt-1);
+          if tt>=0 {
+            let base=0;
+            if tt<frame { base=(tt%(kt-1))*span; }
+            let b=0;
+            while b<kh {
+              let yy=y+b-floor(kh/2); let kx=0;
+              while kx<kw {
+                let px=xx+kx-floor(kw/2);
+                if yy>=0 && yy<h && px>=0 && px<w {
+                  let j=0;
+                  while j<ci {
+                    let at=(yy*w+px)*ci+j;
+                    let v=norm[at]; if tt<frame { v=ring[base+at]; }
+                    let wi=(((co*kt+a)*kh+b)*kw+kx)*ci+j;
+                    sum=sum+v*p[2][wi]; j=j+1;
+                  }
+                }
+                kx=kx+1;
+              }
+              b=b+1;
+            }
+          }
+          a=a+1;
+        }
+        out[(y*w+xx)*hidden+co]=nx_silu(sum); co=co+1;
+      }
+      xx=xx+1;
+    }
+    y=y+1;
+  }
+  let rgb=nl_shuffle(nx_linear(out,p[4],p[5],h*w,hidden,3*scale*scale),1,h,w,3,scale);
+  nt_finite(rgb);
+  # Commit only after output validation. Never evict the oldest frame
+  # while its convolution taps are still in use.
+  if kt>1 {
+    let slot=(frame%(kt-1))*span; let i=0;
+    while i<span { ring[slot+i]=norm[i]; i=i+1; }
+  }
+  put(s,3,frame+1); return rgb;
+}
