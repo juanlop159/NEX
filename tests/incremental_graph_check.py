@@ -37,7 +37,7 @@ def evaluate(x,mode):
 def diff(a,b): return {i//C for i,(x,y) in enumerate(zip(a,b)) if x!=y}
 def support(src):
     return sum(any(abs(y-a//W)<=1 and abs(x-a%W)<=1 for a in src) for y in range(H) for x in range(W))
-def expected():
+def expected(local=False):
     out=[]
     for mode in (0,1):
         x=[((i*7)%19-9)/16 for i in range(H*W*C)]
@@ -52,7 +52,9 @@ def expected():
             for i in range(N):
                 work=0
                 if i in (1,3,6): work=support(changed[A[i]])
-                elif i and (changed[A[i]] or (B[i]>=0 and changed[B[i]])): work=H*W
+                elif i and (changed[A[i]] or (B[i]>=0 and changed[B[i]])):
+                    if local and not (i==4 and mode): work=len(changed[A[i]] | (changed[B[i]] if B[i]>=0 else set()))
+                    else: work=H*W
                 out.extend((work,len(changed[i])))
             out.extend((version,*new[6])); old=new
     return out
@@ -62,6 +64,7 @@ def main(command=None):
     src=pathlib.Path(__file__).with_name("incremental_graph.nex").resolve()
     budget=src.with_name("incremental_graph_budget.nex")
     live=src.with_name("incremental_graph_live.nex")
+    local=src.with_name("incremental_graph_local.nex")
     want=expected(); assert len(want)==680
     with tempfile.TemporaryDirectory() as tmp:
         for mode,prefix in variants:
@@ -79,6 +82,17 @@ def main(command=None):
             for n in (1,2):
                 r=subprocess.run(prefix+[str(budget),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+            r=subprocess.run(prefix+[str(local),"0"],cwd=tmp,capture_output=True,text=True,timeout=300)
+            assert r.returncode==0,(mode,r.stdout[-500:],r.stderr)
+            lines=r.stdout.splitlines(); assert lines[-1]=="PASS local exact neural DAG"
+            got=list(map(float,lines[:-1])); local_want=expected(local=True)
+            assert len(got)==len(local_want)==680
+            for i,(a,b) in enumerate(zip(got,local_want)):
+                if i<340 or i%85<15: assert a==b,(mode,i,a,b)
+                else: assert math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8),(mode,i,a,b)
+            for n in (5,6):
+                r=subprocess.run(prefix+[str(local),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
             r=subprocess.run(prefix+[str(live),"0"],cwd=tmp,capture_output=True,text=True,timeout=300)
             assert r.returncode==0,(mode,r.stdout,r.stderr)
             lines=r.stdout.splitlines()
@@ -89,4 +103,5 @@ def main(command=None):
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
     print("PASS persistent neural DAG: 680 values/metadata, eight transitions, six refusals")
     print("PASS graph cache budget: exact retained payload and two refusals")
+    print("PASS local exact DAG: 680 independent values/metadata and two refusals")
 if __name__=="__main__": main()

@@ -12,7 +12,7 @@ fn main() {
   i=0; while i<30 { x[i]=((i*7)%19-9)/16; i=i+1; }
   let p=list(); push(p,list()); push(p,gl_pair(k,z)); push(p,list()); push(p,list());
   push(p,gl_pair(g,z)); push(p,list()); push(p,list()); push(p,list());
-  let s=nig_open(x,cfg,ops,a,b,p,1);
+  let s=nig_live_compile(cfg,ops,a,b,p); assert(len(s)==5);
   if mode==1 { nig_live_run(s,x,7,959); return 0; }
   if mode==2 { nig_live_run(s,x,8,1920); return 0; }
   if mode==3 { nig_live_run(s,x,7,960.5); return 0; }

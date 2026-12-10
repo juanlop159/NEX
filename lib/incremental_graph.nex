@@ -232,3 +232,98 @@ fn nig_live_run(s,x,target,budget) {
   assert(active==1 && peak==plan[2] && steps==plan[3]);
   let result=list(); push(result,slots[target]); push(result,peak); push(result,steps); return result;
 }
+
+# Compile a private descriptor without allocating activation caches or
+# convolution sessions. Existing validation caps remain in force.
+fn nig_live_compile(cfg,ops,a,b,p) {
+  let n=nig_validate(cfg,ops,a,b,p); let params=list(); let i=0;
+  while i<n {
+    let q=list(); let j=0;
+    while j<len(p[i]) { push(q,nds_copy(p[i][j])); j=j+1; }
+    push(params,q); i=i+1;
+  }
+  let d=list(); push(d,nds_copy(cfg)); push(d,nds_copy(ops));
+  push(d,nds_copy(a)); push(d,nds_copy(b)); push(d,params); return d;
+}
+# Exact pointwise transfer: evaluate only the union of actual parent
+# changes; materialise a new output only on the first changed scalar.
+# Inputs/masks are trusted internal values, not caller dirty hints.
+# Result [output, actual changed-pixel mask, evaluated pixels, changed pixels].
+fn nig_local_eval(op,x,y,old,ma,mb,cfg) {
+  assert(op==2 || op==3);
+  let c=cfg[2]; let pixels=cfg[0]*cfg[1]; let work=0; let i=0;
+  while i<pixels {
+    if ma[i] || (op==3 && mb[i]) { work=work+1; }
+    i=i+1;
+  }
+  let out=old; let mask=array(pixels); let count=0; let copied=0;
+  if work==pixels {
+    out=nig_eval(op,x,y,list(),cfg); mask=ndm_diff(out,old,c,1); count=nig_count(mask);
+    if count==0 { out=old; }
+  } else {
+    i=0;
+    while i<pixels {
+      if ma[i] || (op==3 && mb[i]) {
+        let j=0;
+        while j<c {
+          let at=i*c+j; let v=max(0,x[at]);
+          if op==3 { v=x[at]+y[at]; }
+          assert(abs(v)<=1e100);
+          if v!=old[at] {
+            if !copied { out=nds_copy(old); copied=1; }
+            out[at]=v;
+            if !mask[i] { mask[i]=1; count=count+1; }
+          }
+          j=j+1;
+        }
+      }
+      i=i+1;
+    }
+  }
+  let r=list(); push(r,out); push(r,mask); push(r,work); push(r,count); return r;
+}
+# Explicit opt-in update. Baseline nig_update remains unchanged.
+# Conv and global GroupNorm use their existing exact paths; local nodes
+# consume actual numeric masks instead of invalidating entire tensors.
+fn nig_update_local(s,x,policy) {
+  assert(policy==0 || policy==1);
+  let cfg=s[0]; let ops=s[1]; let a=s[2]; let b=s[3]; let p=s[4]; let n=len(ops);
+  let old=s[5]; let prior=s[6]; let work=array(n); let changed=array(n);
+  let pixels=cfg[0]*cfg[1]; let c=cfg[2]; nt_shape(x,pixels*c);
+  let input_mask=ndm_diff(x,old[0],c,1); changed[0]=nig_count(input_mask);
+  let result=list();
+  if changed[0]==0 { push(result,s); push(result,work); push(result,changed); return result; }
+  assert(s[7]<1048576);
+  let outputs=list(); let sessions=list(); let masks=list(); let clean=array(pixels);
+  push(outputs,nds_copy(x)); push(sessions,0); push(masks,input_mask);
+  let i=1;
+  while i<n {
+    let op=ops[i]; let dirty=changed[a[i]]>0;
+    if op==3 && changed[b[i]]>0 { dirty=1; }
+    if dirty {
+      let v=outputs[a[i]]; let out=array(1); let mask=clean;
+      if op==1 {
+        let patch=ndx_update(prior[i],v,policy);
+        push(sessions,patch[0]); work[i]=patch[4]; out=nds_dense(patch[0]);
+        mask=ndm_diff(out,old[i],c,1); changed[i]=nig_count(mask);
+      } else {
+        if op==4 {
+          out=nig_eval(op,v,v,p[i],cfg); work[i]=pixels;
+          mask=ndm_diff(out,old[i],c,1); changed[i]=nig_count(mask);
+        } else {
+          let rhs=v; let mb=clean;
+          if op==3 { rhs=outputs[b[i]]; mb=masks[b[i]]; }
+          let r=nig_local_eval(op,v,rhs,old[i],masks[a[i]],mb,cfg);
+          out=r[0]; mask=r[1]; work[i]=r[2]; changed[i]=r[3];
+        }
+        push(sessions,0);
+      }
+      if changed[i]==0 { push(outputs,old[i]); push(masks,clean); }
+      else { push(outputs,out); push(masks,mask); }
+    } else { push(outputs,old[i]); push(sessions,prior[i]); push(masks,clean); }
+    i=i+1;
+  }
+  let next=list(); i=0; while i<5 { push(next,s[i]); i=i+1; }
+  push(next,outputs); push(next,sessions); push(next,s[7]+1);
+  push(result,next); push(result,work); push(result,changed); return result;
+}
