@@ -151,3 +151,27 @@ nu_down2_reference and fallback. The new differential fixture compares
 and the padded scalar implementation, with five invalid cases. Existing
 range-backed spatial fixture also checks exact old/new equality. No
 performance claim until full real-weight CI is measured.
+
+## Real generation milestone and paired downsample gate
+
+The original full-graph implementation at 403d724aa82ecec5b79a5f2fa2557d342700e782
+passed the Linux real-weight gate (job 149248191205). The 32x32 epsilon
+prediction had max absolute error 5.551115123125783e-15; the four-step
+trajectory matched 12,288 values with max error 3.752553823233029e-14 and
+all 3,072 final RGB channels exactly. NEX hosted run took 120.948730901 s
+and 50,601,984 bytes RSS; the independent Diffusers FP64 reference took
+3.095944674 s and 801,787,904 bytes RSS. The PNG is archived in artifact
+16418882380. This result predates the new stride-two optimization. It is
+not a visual-quality score, native VM benchmark or Apple Silicon result.
+
+https://github.com/juanlop159/NEX/actions/runs/48573656711/job/149248191205
+
+The new paired benchmark holds the first learned downsample's original
+weights, the deterministic 32x32x128 input, process executable and
+output fixed. It compares all 32,768 activations to a PyTorch FP64
+stride-two convolution with explicit asymmetric padding; both NEX paths
+must also be exactly equal to each other. Three alternating pairs follow
+one warm-up per path. The report records wall time, RSS and hashes without
+a speed threshold. The native tensor GC fixture additionally requires an
+actual relocation during tensor_down2's result allocation, and checks the
+retained inputs and exact result. No new speedup is asserted before CI.
