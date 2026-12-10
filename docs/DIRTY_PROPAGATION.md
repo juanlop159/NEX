@@ -145,3 +145,12 @@ optional. No arbitrary graph, attention or temporal model equivalence
 is claimed. The independent rational fixture checks 1,010 values and
 metadata over five updates including no-ops, edits on corners and
 multiple tiles, old-state preservation, and six invalid cases.
+
+### QA compile correction
+
+The position descriptor always has numeric-array type; empty selection
+uses a one-element sentinel guarded by zero count. This corrects the
+list-to-array assignment rejected by hosted type checking in reviewer
+comments 7593852991 and 7593924288. The result activation remains empty
+for zero selected positions. Re-run all dependent oracles; no tolerance
+or golden changes.

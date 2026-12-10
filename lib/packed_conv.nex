@@ -5,7 +5,7 @@ use "dirty_propagation.nex";
 use "taesd.nex";
 
 # [dirty, tile IDs, offsets, positions, count, h, w, th, tw].
-# Empty selection uses an empty list instead of a numeric array.
+# Empty selection uses a one-element positions sentinel; count is zero.
 fn ndk_plan(mask,h,w,th,tw) {
   let dirty=ndp_expand(mask,h,w,th,tw,1,1);
   let cols=floor((w+tw-1)/tw); let count=0; let ids=list(); let offsets=list();
@@ -18,9 +18,10 @@ fn ndk_plan(mask,h,w,th,tw) {
     }
     i=i+1;
   }
-  let positions=list();
+  # One numeric sentinel when empty; count remains zero and is checked
+  # before indexing or dispatch. No list-to-array type reassignment.
+  nt_dim(max(1,count)); let positions=array(max(1,count));
   if count>0 {
-    nt_dim(count); positions=array(count);
     let at=0; i=0;
     while i<len(ids) {
       let id=ids[i]; let y0=floor(id/cols)*th; let x0=id%cols*tw;
