@@ -24,12 +24,13 @@ import range_matmul_check
 import tensor_gemm_check
 import tensor_conv3_check
 import tensor_mha_check
+import tensor_cache_check
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 PROGRAMS={
     "examples/image_lab.nex", "tests/image_foundation.nex", "tests/image_invalid.nex",
     "tests/video_model.nex", "tests/weights.nex", "tests/transformer.nex",
-    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex", "tests/taesd_primitives.nex", "tests/taesd_kernels.nex", "tests/weight_ranges.nex", "tests/range_weights.nex", "tests/range_matmul.nex", "tests/tensor_gemm.nex", "tests/tensor_conv3.nex", "tests/tensor_mha.nex",
+    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex", "tests/taesd_primitives.nex", "tests/taesd_kernels.nex", "tests/weight_ranges.nex", "tests/range_weights.nex", "tests/range_matmul.nex", "tests/tensor_gemm.nex", "tests/tensor_conv3.nex", "tests/tensor_mha.nex", "tests/tensor_cache.nex",
 }
 
 def check(command, png_pixels):
@@ -67,6 +68,6 @@ def check(command, png_pixels):
         assert rgb==expected,"native learned-image pixels differ from independent oracle"
     # The fixture generators and numerical oracles are the same independent
     # references used against the hosted fast and reference paths.
-    for module in (weights_check,transformer_check,memory_compute_check,conditioning_check,latent_decoder_check,generative_check,taesd_kernels_check,weight_ranges_check,range_weights_check,range_matmul_check,tensor_gemm_check,tensor_conv3_check,tensor_mha_check):
+    for module in (weights_check,transformer_check,memory_compute_check,conditioning_check,latent_decoder_check,generative_check,taesd_kernels_check,weight_ranges_check,range_weights_check,range_matmul_check,tensor_gemm_check,tensor_conv3_check,tensor_mha_check,tensor_cache_check):
         module.main(command=command)
     print("PASS IMAGE suite: real checkpoint fixtures, learned image pixels and numerical contracts")

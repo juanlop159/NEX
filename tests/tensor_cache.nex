@@ -1,0 +1,31 @@
+use "../lib/tensor_cache.nex";
+fn main() {
+  let mode=arg(0); let path="cache.safetensors";
+  if mode==1 { nrc_open(path,0-1,2); return 0; }
+  if mode==2 { nrc_open(path,8,0); return 0; }
+  if mode==3 { nrc_open(path,16777217,2); return 0; }
+  let c=nrc_open(path,16,2);
+  if mode==4 { nrc_load(c,"a",3,2); return 0; }
+  if mode==5 { nrc_load(c,"bad",0,1); return 0; }
+  if mode==6 { write_text(path,"short"); nrc_load(c,"a",0,2); return 0; }
+  let a=nrc_load(c,"a",0,2); assert(a[0]==1 && a[1]==2);
+  a[0]=999; # decoded results must not alias immutable cached bytes.
+  nrc_load(c,"b",0,2);
+  a=nrc_load(c,"a",0,2); assert(a[0]==1);
+  nrc_load(c,"c",0,2); # evicts b, not a
+  nrc_load(c,"a",0,2);
+  nrc_load(c,"b",0,2); # evicts c
+  let s=nrc_stats(c);
+  assert(s[0]==16 && s[1]==2 && s[2]==4 && s[3]==2 && s[4]==32 && s[5]==0);
+  let big=nrc_load(c,"large",0,5); assert(big[4]==5);
+  s=nrc_stats(c); assert(s[0]==16 && s[1]==2 && s[2]==5 && s[3]==2 && s[4]==52 && s[5]==1);
+  s[0]=0; assert(nrc_stats(c)[0]==16);
+  nrc_clear(c); assert(nrc_stats(c)[0]==0 && len(c[5])==0);
+  nrc_load(c,"a",0,2); s=nrc_stats(c);
+  assert(s[0]==8 && s[2]==6 && s[4]==60);
+  let zero=nrc_open(path,0,1); nrc_load(zero,"a",0,2); nrc_load(zero,"a",0,2);
+  s=nrc_stats(zero); assert(s[0]==0 && s[1]==0 && s[2]==2 && s[4]==16 && s[5]==2);
+  let one=nrc_open(path,16,1); nrc_load(one,"a",0,1); nrc_load(one,"a",1,1);
+  s=nrc_stats(one); assert(s[0]==4 && s[3]==1);
+  print("PASS bounded immutable weight cache LRU");
+}

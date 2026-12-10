@@ -1,0 +1,61 @@
+# Bounded LRU of immutable encoded tensor chunks. Not a process RSS limit.
+use "range_weights.nex";
+
+# Trusted mutable session: [path,size,header,budget,slots,entries,stats].
+# Entries are oldest first, keyed by absolute offset and byte length.
+# Stats: [resident_bytes,hits,misses,evictions,bytes_read,bypasses].
+fn nrc_open(path,budget,slots) {
+  assert(budget>=0 && budget<=16777216 && floor(budget)==budget);
+  assert(slots>=1 && slots<=1024 && floor(slots)==slots);
+  let info=nrw_open(path); let c=list();
+  push(c,path); push(c,info[0]); push(c,info[1]); push(c,budget);
+  push(c,slots); push(c,list()); push(c,array(6)); return c;
+}
+fn nrc_remove(entries,i) {
+  let v=entries[i]; let j=i;
+  while j+1<len(entries) { entries[j]=entries[j+1]; j=j+1; }
+  pop(entries); return v;
+}
+fn nrc_stat_add(stats,i,n) {
+  # Exact integer counters, fail explicitly rather than lose precision.
+  assert(n>=0 && stats[i]<=9007199254740991-n);
+  stats[i]=stats[i]+n; return 0;
+}
+fn nrc_bytes(c,name,first,count) {
+  nw_need(file_size(c[0])==c[1]);
+  let p=nw_plan_chunk(c[2],c[1],name,first,count);
+  let entries=c[5]; let stats=c[6]; let i=0;
+  while i<len(entries) {
+    let e=entries[i];
+    if e[0]==p[0] && e[1]==p[1] {
+      let hit=nrc_remove(entries,i); push(entries,hit);
+      nrc_stat_add(stats,1,1); return hit[2];
+    }
+    i=i+1;
+  }
+  nrc_stat_add(stats,2,1);
+  # Evict before fetching, not after, to bound retained encoded payload.
+  if p[1]<=c[3] {
+    while len(entries)>=c[4] || stats[0]>c[3]-p[1] {
+      let old=nrc_remove(entries,0);
+      stats[0]=stats[0]-old[1]; nrc_stat_add(stats,3,1);
+    }
+  }
+  let raw=read_range(c[0],p[0],p[1]);
+  nw_need(len(raw)==p[1] && file_size(c[0])==c[1]);
+  nrc_stat_add(stats,4,p[1]);
+  if p[1]>c[3] { nrc_stat_add(stats,5,1); return raw; }
+  let e=list(); push(e,p[0]); push(e,p[1]); push(e,raw); push(entries,e);
+  stats[0]=stats[0]+p[1]; return raw;
+}
+fn nrc_load(c,name,first,count) {
+  let raw=nrc_bytes(c,name,first,count);
+  return nw_decode_chunk(c[2],c[1],name,first,count,raw);
+}
+fn nrc_stats(c) {
+  let out=array(6); let i=0; while i<6 { out[i]=c[6][i]; i=i+1; } return out;
+}
+# Release retained references, keep historical counters.
+fn nrc_clear(c) {
+  c[5]=list(); c[6][0]=0; return 0;
+}
