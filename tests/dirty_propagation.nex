@@ -1,0 +1,55 @@
+use "../lib/dirty_propagation.nex";
+use "../lib/taesd.nex";
+fn main() {
+  let mode=arg(0); let h=9; let w=11; let th=3; let tw=3; let cols=4;
+  let mask=array(12); mask[0]=1;
+  if mode==1 { mask[0]=2; ndp_expand(mask,h,w,th,tw,1,1); return 0; }
+  if mode==2 { ndp_expand(mask,h,w,th,tw,0-1,1); return 0; }
+  if mode==3 { ndp_expand(mask,h,w,th,tw,1,0.5); return 0; }
+  if mode==4 { ndp_global(array(11),h,w,th,tw); return 0; }
+  if mode==5 { ndp_union(mask,mask,h,w,0,tw); return 0; }
+  let f=0;
+  while f<13 {
+    let m=array(12); if f<12 { m[f]=1; }
+    let r=0;
+    while r<3 {
+      let a=ndp_expand(m,h,w,th,tw,r,r*2);
+      let i=0; while i<12 { print(a[i]); i=i+1; }
+      r=r+1;
+    }
+    let all_dirty=ndp_global(m,h,w,th,tw); let u=ndp_union(m,mask,h,w,th,tw);
+    let j=0; while j<12 { print(all_dirty[j]); print(u[j]); j=j+1; }
+    f=f+1;
+  }
+  let old=array(h*w*2); let x=array(h*w*2); let k=array(2*9*2); let b=array(2);
+  let i=0;
+  while i<len(old) { old[i]=((i*7)%19-9)/16; x[i]=old[i]; i=i+1; }
+  x[(1*w+1)*2]=x[(1*w+1)*2]+0.5;
+  x[(2*w+2)*2+1]=x[(2*w+2)*2+1]-0.25;
+  i=0; while i<len(k) { k[i]=((i*11)%23-11)/32; i=i+1; }
+  b[0]=0.125; b[1]=0-0.25;
+  let before=ta_conv3(old,k,b,h,w,2,2); let full=ta_conv3(x,k,b,h,w,2,2);
+  let patch=ndp_conv3(x,k,b,h,w,2,2,mask,th,tw);
+  assert(patch[3]==36 && len(patch[1])==4);
+  i=0;
+  while i<len(full) {
+    let tile=floor(floor(i/(w*2))/th)*cols+floor((floor(i/2)%w)/tw);
+    if !patch[0][tile] { assert(before[i]==full[i]); }
+    i=i+1;
+  }
+  print(patch[3]); print(len(patch[1]));
+  let p=0;
+  while p<len(patch[1]) {
+    let id=patch[1][p]; let tile=patch[2][p];
+    let y=floor(id/cols)*th; let xx=id%cols*tw; let rw=min(tw,w-xx);
+    print(id); print(len(tile)); i=0;
+    while i<len(tile) {
+      let at=((y+floor(i/(rw*2)))*w+xx+floor(i/2)%rw)*2+i%2;
+      assert(tile[i]==full[at]); print(tile[i]); i=i+1;
+    }
+    p=p+1;
+  }
+  let none=ndp_conv3(x,k,b,h,w,2,2,array(12),th,tw);
+  assert(none[3]==0 && len(none[1])==0 && len(none[2])==0);
+  print("PASS local neural dependency propagation");
+}
