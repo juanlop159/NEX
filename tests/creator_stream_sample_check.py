@@ -1,5 +1,6 @@
 """Independent integer RNG state and schedule oracle (no model needed)."""
 import pathlib,subprocess,sys,tempfile
+from decimal import Decimal
 def expected():
     state=17; out=[]
     for _ in range(4):
@@ -19,7 +20,8 @@ def main(command=None):
             r=subprocess.run(prefix+[str(src),"0"],cwd=tmp,capture_output=True,text=True,timeout=300)
             assert r.returncode==0,(mode,r.stderr)
             lines=r.stdout.splitlines(); assert lines[-1]=="PASS streamed sampler primitives"
-            assert list(map(int,lines[:-1]))==want
+            assert len(lines)-1==len(want)
+            assert all(Decimal(token)==value for token,value in zip(lines[:-1],want))
             for n in (1,2,3,4):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)

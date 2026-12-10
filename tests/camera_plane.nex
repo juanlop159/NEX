@@ -9,6 +9,8 @@ fn main() {
   if mode==2 { ncp_matrix(3,2,3,2,p,5); return 0; }
   if mode==3 { rgba[23]=256; ncp_over(bg,3,2,rgba,3,2,ncp_matrix(3,2,3,2,p,1)); return 0; }
   if mode==4 { ncp_over(bg,3,2,rgba,2,2,ncp_matrix(2,2,3,2,p,1)); return 0; }
+  if mode==5 { q[0]=3; ncp_pose(p,q,0,5); return 0; }
+  if mode==6 { q[3]=7; ncp_pose(p,q,0,5); return 0; }
   let f=0;
   while f<5 {
     let pose=ncp_pose(p,q,f,5); let layer=0;

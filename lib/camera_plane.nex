@@ -9,7 +9,8 @@ fn ncp_pose(start,finish,index,frames) {
   let t=0; if frames>1 { t=index/(frames-1); }
   let u=t*t*(3-2*t); let out=array(4); let i=0;
   while i<4 {
-    assert(abs(start[i])<=100 && abs(finish[i])<=100);
+    if i<2 { assert(abs(start[i])<=2 && abs(finish[i])<=2); }
+    if i==3 { assert(abs(start[i])<=6.283185307179586 && abs(finish[i])<=6.283185307179586); }
     if i==2 { assert(start[i]>=0.25 && start[i]<=8 && finish[i]>=0.25 && finish[i]<=8); }
     if t==0 { out[i]=start[i]; }
     else { if t==1 { out[i]=finish[i]; } else { out[i]=start[i]+u*(finish[i]-start[i]); } }

@@ -31,8 +31,8 @@ def main(command=None):
             lines=r.stdout.splitlines(); assert lines[-1]=="PASS camera planes"
             got=list(map(float,lines[:-1])); assert len(got)==len(want)
             assert all(math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8) for a,b in zip(got,want))
-            for n in (1,2,3,4):
+            for n in (1,2,3,4,5,6):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
-    print("PASS camera planes: 180 rational RGB values and four refusals")
+    print("PASS camera planes: 180 rational RGB values and six refusals")
 if __name__=="__main__": main()
