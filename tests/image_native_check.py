@@ -16,12 +16,13 @@ import transformer_check
 import memory_compute_check
 import conditioning_check
 import latent_decoder_check
+import generative_check
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 PROGRAMS={
     "examples/image_lab.nex", "tests/image_foundation.nex", "tests/image_invalid.nex",
     "tests/video_model.nex", "tests/weights.nex", "tests/transformer.nex",
-    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex",
+    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex",
 }
 
 def check(command, png_pixels):
@@ -58,6 +59,6 @@ def check(command, png_pixels):
         assert rgb==expected,"native learned-image pixels differ from independent oracle"
     # The fixture generators and numerical oracles are the same independent
     # references used against the hosted fast and reference paths.
-    for module in (weights_check,transformer_check,memory_compute_check,conditioning_check,latent_decoder_check):
+    for module in (weights_check,transformer_check,memory_compute_check,conditioning_check,latent_decoder_check,generative_check):
         module.main(command=command)
     print("PASS IMAGE suite: real checkpoint fixtures, learned image pixels and numerical contracts")

@@ -150,3 +150,24 @@ fn nw_load(data,name) {
   }
   let result=list(); push(result,e[2]); push(result,values); return result;
 }
+
+# One validated index per batch, exact rank and dimensions, not just element count.
+# names and shapes describe the caller's expected model schema. Result is ordered.
+fn nw_load_many(data,names,shapes) {
+  nw_need(len(names)>0 && len(names)<=1024 && len(names)==len(shapes));
+  let index=nw_index(data); let result=list(); let seen=list(); let j=0;
+  let total=0;
+  while j<len(names) {
+    nw_need(!nw_seen(seen,names[j])); push(seen,names[j]);
+    let e=nw_find(index,names[j]); let shape=shapes[j];
+    nw_need(len(shape)==len(e[2])); let i=0;
+    while i<len(shape) { nw_need(shape[i]==e[2][i]); i=i+1; }
+    total=total+e[5]; nw_need(total<=1048576);
+    let values=array(e[5]); let width=nw_width(e[1]); i=0;
+    while i<len(values) {
+      values[i]=nw_float(nw_le(data,index[0]+e[3]+i*width,width),e[1]); i=i+1;
+    }
+    push(result,values); j=j+1;
+  }
+  return result;
+}
