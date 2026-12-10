@@ -1,0 +1,29 @@
+use "../lib/masked_diffusion.nex";
+fn main() {
+  let mode=arg(0); let h=2; let w=3; let c=2;
+  let x=array(12); let y=array(12); let z=array(12); let keep=array(6); let i=0;
+  while i<12 { x[i]=i-5; y[i]=(i-6)/8; z[i]=(i-2)/4; i=i+1; }
+  if mode==1 { keep[0]=0.5; nmi_anchor(x,y,z,keep,h,w,c,1); return 0; }
+  if mode==2 { y[0]=2; nmi_anchor(x,y,z,keep,h,w,c,1); return 0; }
+  if mode==3 { nmi_anchor(x,y,z,keep,h,w,c,0); return 0; }
+  if mode==4 { nmi_anchor(x,y,z,keep,h,w,3,1); return 0; }
+  let f=0;
+  while f<3 {
+    i=0;
+    while i<6 { keep[i]=0; if f==1 && i%2==0 { keep[i]=1; } if f==2 { keep[i]=1; } i=i+1; }
+    let a=0.36; let t=0;
+    while t<3 {
+      if t==1 { a=0.64; } if t==2 { a=1; }
+      let out=nmi_anchor(x,y,z,keep,h,w,c,a); i=0;
+      while i<12 { if !keep[floor(i/c)] { assert(out[i]==x[i]); } print(out[i]); i=i+1; }
+      t=t+1;
+    }
+    f=f+1;
+  }
+  let all=array(1024); let reference=array(3072); i=0;
+  while i<1024 { all[i]=1; i=i+1; }
+  i=0; while i<3072 { reference[i]=(i%17-8)/8; i=i+1; }
+  let r=nmi_sample("absent-checkpoint.safetensors",reference,all,17,4,0);
+  assert(r[1]==0); i=0; while i<3072 { assert(r[0][i]==reference[i]); i=i+1; }
+  print("PASS masked diffusion anchor contract");
+}
