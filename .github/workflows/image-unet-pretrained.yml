@@ -24,6 +24,9 @@ on:
       - 'tests/cifar_stem_check.py'
       - 'tests/cifar_down2_ab.py'
       - 'tests/cifar_native_check.py'
+      - 'tests/cifar_ops_profile.py'
+      - 'tests/image_external/cifar_ops_pair.nex'
+      - 'tests/image_external/cifar_profile.nex'
       - 'bootstrap/vm/**'
       - 'bootstrap/nexc0.nex'
       - 'bootstrap/rt_native.nex'
@@ -81,6 +84,9 @@ jobs:
       - name: Full graph epsilon prediction and block traces
         run: |
           python tests/cifar_full_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-full.json"
+      - name: Paired real-weight operators and full graph profile
+        run: |
+          python tests/cifar_ops_profile.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-ops-profile.json"
       - name: Four-step learned image trajectory and exact RGB
         run: |
           python tests/cifar_sample_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-sample.json"
@@ -98,6 +104,7 @@ jobs:
           path: |
             ${{ runner.temp }}/cifar-stem.json
             ${{ runner.temp }}/cifar-down2-ab.json
+            ${{ runner.temp }}/cifar-ops-profile.json
             ${{ runner.temp }}/cifar-full.json
             ${{ runner.temp }}/cifar-sample.json
             ${{ runner.temp }}/cifar-sample.png

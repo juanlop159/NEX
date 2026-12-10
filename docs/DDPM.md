@@ -230,3 +230,33 @@ constant groups, large input magnitude and saturated activation tails,
 and exact equality with the unfused route plus seven invalid cases. The
 GC fixture requires actual relocation inside both new kernels and checks
 source preservation and known outputs. No measured speedup yet.
+
+## Performance evidence and block profiling
+
+The 403d724a real-weight workflow passed on both platforms, including
+32x32 generation with exact RGB. Apple Silicon's hosted four-step process
+was 143.937504958 s, RSS 57,638,912 bytes and max error 2.3092638912203256e-14.
+At db660dd5 the Linux hosted generation passed in 117.721565630 s,
+RSS 51,060,736 bytes. The same binary's paired first downsample achieved
+median paired speedup 2.314749923 (1.19428 vs 0.51600 s medians), exact
+32,768 values. The native ARM64 full U-Net on 8x8 also passed under QEMU,
+run and self-built exec exactly equal, epsilon max error 3.9968028886505635e-15.
+Those results predate the spatial-block and fused GroupNorm optimisations.
+See https://github.com/juanlop159/NEX/actions/runs/48575949847/job/149256366173.
+
+The new operator-pair harness independently verifies the first 64 output
+channels of the original first residual convolution (65,536 values) and
+full first GroupNorm+SiLU (131,072 values). Each compares same-binary
+reference/direct variants to PyTorch FP64, requires exact old/new output
+and reports both internal operator duration (excluding weights and print)
+and fresh-process duration/RSS for three alternating pairs after warm-ups.
+No minimum acceleration threshold is imposed. The profile route additionally
+measures the 12 consecutive full-graph stages (time embedding, input,
+four down blocks, mid, four up blocks, output). It checks all 36 trace
+values and 3,072 epsilon values against the existing independent full
+reference. Stage times include weight loading and block orchestration;
+they are not isolated per-kernel timers. The original two-element predictor
+return and unprofiled inference remain unchanged. All measurements are
+archived with the source, checkpoint and binary hashes. No GPU performance
+claim, and no visual quality claim. The real-weight workflow retains all
+previous conformance gates.

@@ -14,13 +14,26 @@ fn nu_cifar_name(prefix,i,suffix) {
 fn nu_cifar_trace(trace,x) {
   push(trace,len(x)); push(trace,x[0]); push(trace,x[len(x)-1]); return 0;
 }
-fn nu_cifar_predict_session(s,x,n,t) {
+# Optional per-stage wall-clock observations. The regular route performs
+# no clock reads and retains the public two-element return contract.
+fn nu_cifar_mark(profile,start,enabled) {
+  if enabled {
+    let stop=seconds(); assert(stop>=start); push(profile,stop-start); return stop;
+  }
+  return 0;
+}
+fn nu_cifar_predict_impl(s,x,n,t,profiling) {
   assert(n==8 || n==16 || n==32); nt_shape(x,n*n*3); nt_finite(x);
+  assert(profiling==0 || profiling==1);
+  let profile=list(); let clock=0;
+  if profiling { clock=seconds(); }
   let temb=nu_cifar_time(s,t);
   let trace=list(); nu_cifar_trace(trace,temb);
+  clock=nu_cifar_mark(profile,clock,profiling);
   let skips=list(); let skip_channels=list();
   let y=nu_conv3(s,x,"conv_in",n,n,3,128); let c=128; let h=n;
   nu_cifar_trace(trace,y);
+  clock=nu_cifar_mark(profile,clock,profiling);
   push(skips,y); push(skip_channels,c);
   let level=0;
   while level<4 {
@@ -37,13 +50,13 @@ fn nu_cifar_predict_session(s,x,n,t) {
       y=nu_down2(s,y,concat(prefix,"downsamplers.0.conv"),h,h,c); h=h/2;
       push(skips,y); push(skip_channels,c);
     }
-    nu_cifar_trace(trace,y); level=level+1;
+    nu_cifar_trace(trace,y); clock=nu_cifar_mark(profile,clock,profiling); level=level+1;
   }
   assert(len(skips)==12 && len(skip_channels)==12 && h==n/8 && c==256);
   y=nu_resnet_same(s,y,temb,"mid_block.resnets.0",h,h,c,32,512,0.000001);
   y=nu_attn(s,y,"mid_block.attentions.0",h,h,c,32,0.000001);
   y=nu_resnet_same(s,y,temb,"mid_block.resnets.1",h,h,c,32,512,0.000001);
-  nu_cifar_trace(trace,y);
+  nu_cifar_trace(trace,y); clock=nu_cifar_mark(profile,clock,profiling);
   level=0;
   while level<4 {
     let co=256; if level==3 { co=128; }
@@ -60,11 +73,16 @@ fn nu_cifar_predict_session(s,x,n,t) {
       y=nu_up2(y,h,h,c); h=h*2;
       y=nu_conv3(s,y,concat(prefix,"upsamplers.0.conv"),h,h,c,c);
     }
-    nu_cifar_trace(trace,y); level=level+1;
+    nu_cifar_trace(trace,y); clock=nu_cifar_mark(profile,clock,profiling); level=level+1;
   }
   assert(len(skips)==0 && len(skip_channels)==0 && h==n && c==128);
   let eps=nu_conv3(s,nu_norm_silu(s,y,"conv_norm_out",h,h,c,32,0.000001),"conv_out",h,h,c,3);
   nt_finite(eps); nu_cifar_trace(trace,eps);
-  let result=list(); push(result,eps); push(result,trace); return result;
+  clock=nu_cifar_mark(profile,clock,profiling);
+  let result=list(); push(result,eps); push(result,trace);
+  if profiling { assert(len(profile)==12); push(result,profile); }
+  return result;
 }
+fn nu_cifar_predict_session(s,x,n,t) { return nu_cifar_predict_impl(s,x,n,t,0); }
+fn nu_cifar_profile(path,x,n,t) { return nu_cifar_predict_impl(ne_open(path),x,n,t,1); }
 fn nu_cifar_predict(path,x,n,t) { return nu_cifar_predict_session(ne_open(path),x,n,t); }
