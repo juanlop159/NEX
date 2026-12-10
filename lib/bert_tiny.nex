@@ -1,0 +1,100 @@
+# BERT-Tiny (Google L-2 H-128 A-2), CPU inference from explicit token IDs.
+# Original Hugging Face dense weights are [output,input].
+use "text_encoder.nex";
+
+# GELU x*Phi(x) using the regularised incomplete gamma at a=1/2.
+# Series for z<1.5, continued fraction otherwise. Avoid negative-tail
+# cancellation; use the actual GELU rather than QuickGELU or tanh surrogate.
+fn nbt_gelu(x) {
+  assert(abs(x)<=1e100);
+  if x>38 { return x; } if x<0-38 { return 0; }
+  let z=x*x/2; if z==0 { return x/2; }
+  let f=sqrt(z)*exp(0-z)/sqrt(3.141592653589793);
+  let q=0; let i=1;
+  if z<1.5 {
+    let term=2; let sum=term;
+    while i<=128 {
+      term=term*z/(i+0.5); sum=sum+term;
+      if abs(term)<=abs(sum)*1e-16 { i=129; } else { i=i+1; }
+    }
+    q=1-min(1,f*sum);
+  } else {
+    let b=z+0.5; let c=1e300; let d=1/b; let h=d;
+    while i<=128 {
+      let a=(0-i)*(i-0.5); b=b+2;
+      d=1/(b+a*d); c=b+a/c;
+      let delta=d*c; h=h*delta;
+      if abs(delta-1)<=1e-15 { i=129; } else { i=i+1; }
+    }
+    q=f*h;
+  }
+  if x<0 { return x*q/2; }
+  return x*(1-q/2);
+}
+fn nbt_has(session,name) {
+  let entries=session[2][1]; let i=0;
+  while i<len(entries) { if entries[i][0]==name { return 1; } i=i+1; }
+  return 0;
+}
+fn nbt_norm(session,x,name,rows,d) {
+  let g=concat(name,".weight"); let b=concat(name,".bias");
+  # Legacy BERT checkpoints used gamma/beta. Reject ambiguous alternatives.
+  let gamma=concat(name,".gamma"); let beta=concat(name,".beta");
+  if nbt_has(session,g) {
+    nw_need(nbt_has(session,b) && !nbt_has(session,gamma) && !nbt_has(session,beta));
+  } else {
+    nw_need(!nbt_has(session,b) && nbt_has(session,gamma) && nbt_has(session,beta));
+    g=gamma; b=beta;
+  }
+  return nt_layernorm(x,ne_param(session,g,ne_shape1(d)),ne_param(session,b,ne_shape1(d)),rows,d,1e-12);
+}
+fn nbt_linear(session,x,name,rows,di,dout) {
+  let raw=ne_param(session,concat(name,".weight"),ne_shape2(dout,di));
+  let w=array(di*dout); let i=0;
+  while i<di {
+    let j=0; while j<dout { w[i*dout+j]=raw[j*di+i]; j=j+1; }
+    i=i+1;
+  }
+  return nx_linear(x,w,ne_param(session,concat(name,".bias"),ne_shape1(dout)),rows,di,dout);
+}
+# No padding: each supplied token is visible to all other tokens.
+# Explicit IDs and segment IDs, 1..64 tokens; position starts at zero.
+# Returns the last hidden layer, not pooler or MLM logits.
+fn nbt_encode(path,ids,segments) {
+  let rows=len(ids); nt_dim(rows); assert(rows<=64 && len(segments)==rows);
+  let i=0;
+  while i<rows {
+    assert(ids[i]>=0 && ids[i]<30522 && floor(ids[i])==ids[i]);
+    assert(segments[i]==0 || segments[i]==1); i=i+1;
+  }
+  let s=ne_open(path); let prefix="";
+  let bare=nbt_has(s,"embeddings.word_embeddings.weight");
+  let prefixed=nbt_has(s,"bert.embeddings.word_embeddings.weight");
+  nw_need(bare+prefixed==1); if prefixed { prefix="bert."; }
+  let emb=concat(prefix,"embeddings.");
+  let token=ne_entry(s,concat(emb,"word_embeddings.weight"),ne_shape2(30522,128));
+  let pos=ne_entry(s,concat(emb,"position_embeddings.weight"),ne_shape2(512,128));
+  let types=ne_param(s,concat(emb,"token_type_embeddings.weight"),ne_shape2(2,128));
+  let positions=ne_slice(s,pos,0,rows*128); let x=array(rows*128); i=0;
+  while i<rows {
+    let w=ne_slice(s,token,ids[i]*128,128); let j=0;
+    while j<128 { x[i*128+j]=w[j]+types[segments[i]*128+j]+positions[i*128+j]; j=j+1; }
+    i=i+1;
+  }
+  x=nbt_norm(s,x,concat(emb,"LayerNorm"),rows,128);
+  let layer=0;
+  while layer<2 {
+    let p=concat(concat(prefix,"encoder.layer."),concat(text(layer),"."));
+    let a=concat(p,"attention.self.");
+    let q=nbt_linear(s,x,concat(a,"query"),rows,128,128);
+    let k=nbt_linear(s,x,concat(a,"key"),rows,128,128);
+    let v=nbt_linear(s,x,concat(a,"value"),rows,128,128);
+    let attention=nx_mha(q,k,v,rows,rows,2,64,64);
+    x=nbt_norm(s,nx_add(x,nbt_linear(s,attention,concat(p,"attention.output.dense"),rows,128,128)),concat(p,"attention.output.LayerNorm"),rows,128);
+    let ff=nbt_linear(s,x,concat(p,"intermediate.dense"),rows,128,512);
+    i=0; while i<len(ff) { ff[i]=nbt_gelu(ff[i]); i=i+1; }
+    x=nbt_norm(s,nx_add(x,nbt_linear(s,ff,concat(p,"output.dense"),rows,512,128)),concat(p,"output.LayerNorm"),rows,128);
+    layer=layer+1;
+  }
+  return x;
+}

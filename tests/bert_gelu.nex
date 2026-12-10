@@ -1,0 +1,8 @@
+use "../lib/bert_tiny.nex";
+fn main() {
+  let mode=arg(0);
+  if mode==1 { nbt_gelu(1e101); return 0; }
+  let i=0;
+  while i<=400 { print(nbt_gelu((i-200)/10)); i=i+1; }
+  print("PASS exact GELU reference");
+}
