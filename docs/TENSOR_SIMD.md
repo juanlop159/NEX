@@ -79,3 +79,24 @@ No new workflow is automatically triggered solely to benchmark the native
 pair; run the harness in an isolated checkout with available compute. The
 current CI queue has many unvalidated revisions, so avoid treating queued
 or historical successes as validation of this SHA.
+
+## Packed multihead attention
+
+The new tensor_mha(q,k,v,nq,nk,heads,d,dv) builtin operates directly on packed
+[token,head,feature] arrays, including rectangular cross-attention and a
+value width different from the key width. It avoids the reference's three
+head-specific array copies and uses one key-score row (O(nk) scratch), not a
+quadratic score matrix. Native scratch uses the existing A_FILE region,
+which is exclusive to this synchronous builtin; no I/O or allocation occurs
+while raw addresses are in use. Output is a fresh GC array. SIMD dot/axpy
+operations retain the reference order and softmax uses the same max-shifted
+three passes. The host compatibility implementation uses scalar arithmetic.
+
+The transformer projection now dispatches through nt_matmul_fast, and
+nx_mha dispatches to tensor_mha when available. nx_mha_reference remains
+unchanged for differential tests. The new gate checks exact equality within
+each runtime and 480 activations against independent Python math across 48
+shapes, plus extreme logits and five refusals. The existing end-to-end
+transformer, conditioning and generative gates remain mandatory. The native
+SIMD gate now tests actual minimum-subnormal bit patterns, not just a small
+normal number. No GPU or speedup claim is made for this revision.

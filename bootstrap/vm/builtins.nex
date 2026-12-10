@@ -116,6 +116,7 @@ fn builtin(m, id, base, argc) {
   if id == 40 || id == 41 { return bi_range(m, base, id); }
   if id == 42 { return bi_gemm(m,base); }
   if id == 43 { return bi_conv3(m,base); }
+  if id == 44 { return bi_mha(m,base); }
   if id == 35 { return bi_write_text(m, base); }
   if id == 30 {
     if !need_str(m, a0) { return 0; }
@@ -552,6 +553,74 @@ fn bi_conv3(m,base) {
       xx=xx+1;
     }
     y=y+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
+# Packed multihead attention, without materialising head-specific Q/K/V.
+# A_FILE is exclusive scratch for this non-reentrant builtin; no file I/O,
+# allocation or execution of user bytecode after raw addresses are acquired.
+# Softmax uses the same ordered three passes as nt_cross_attention.
+fn bi_mha(m,base) {
+  let q=arg_at(m,base,0); let k=arg_at(m,base,1); let v=arg_at(m,base,2);
+  if kind(q)!=1 || kind(k)!=1 || kind(v)!=1 { vm_fail(m,"tensor_mha: expected arrays"); return 0; }
+  let msg="tensor_mha: invalid dimensions";
+  let nq=bi_tensor_dim(m,arg_at(m,base,3),msg);
+  let nk=bi_tensor_dim(m,arg_at(m,base,4),msg);
+  let heads=bi_tensor_dim(m,arg_at(m,base,5),msg);
+  let d=bi_tensor_dim(m,arg_at(m,base,6),msg);
+  let dv=bi_tensor_dim(m,arg_at(m,base,7),msg);
+  if failed(m) { return 0; }
+  # These three-factor products fit i64; establish caps before work product.
+  if nq*heads*d>1048576 || nk*heads*d>1048576 || nk*heads*dv>1048576 ||
+     nq*heads*dv>1048576 || arr_len(m,q)!=nq*heads*d ||
+     arr_len(m,k)!=nk*heads*d || arr_len(m,v)!=nk*heads*dv {
+    vm_fail(m,"tensor_mha: shape or work limit"); return 0;
+  }
+  if nq*nk*heads*(d+dv)>50000000 || nk*8>FILE_MAX() {
+    vm_fail(m,"tensor_mha: shape or work limit"); return 0;
+  }
+  msg="tensor_mha: nonfinite or unbounded input";
+  if !bi_tensor_finite(m,q,msg) || !bi_tensor_finite(m,k,msg) || !bi_tensor_finite(m,v,msg) { return 0; }
+  let out=alloc(m,4,2+nq*heads*dv);
+  if failed(m) { return 0; }
+  st64(m,out+8,nq*heads*dv);
+  let pq=vaddr(arg_at(m,base,0))+16;
+  let pk=vaddr(arg_at(m,base,1))+16;
+  let pv=vaddr(arg_at(m,base,2))+16;
+  let po=out+16; let scores=A_FILE(); let scale=f_sqrt(f_int(d));
+  let h=0;
+  while h<heads {
+    let i=0;
+    while i<nq {
+      let qi=pq+8*(i*heads+h)*d; let dst=po+8*(i*heads+h)*dv;
+      let j=0; let high=0;
+      while j<nk {
+        let kj=pk+8*(j*heads+h)*d; let t=0; let z=0;
+        while t+1<d { z=f_dot2(m,z,qi+8*t,kj+8*t); t=t+2; }
+        if t<d { z=f_add(z,f_mul(ld64(m,qi+8*t),ld64(m,kj+8*t))); }
+        let s=f_div(z,scale); st64(m,scores+8*j,s);
+        if j==0 || f_lt(high,s) { high=s; }
+        j=j+1;
+      }
+      let sum=0; j=0;
+      while j<nk {
+        let p=m_exp(f_sub(ld64(m,scores+8*j),high));
+        st64(m,scores+8*j,p); sum=f_add(sum,p); j=j+1;
+      }
+      j=0;
+      while j<nk {
+        let p=f_div(ld64(m,scores+8*j),sum);
+        let src=pv+8*(j*heads+h)*dv; let t=0;
+        while t+1<dv { f_axpy2(m,dst+8*t,src+8*t,p); t=t+2; }
+        if t<dv {
+          let addr=dst+8*t;
+          st64(m,addr,f_add(ld64(m,addr),f_mul(p,ld64(m,src+8*t))));
+        }
+        j=j+1;
+      }
+      i=i+1;
+    }
+    h=h+1;
   }
   return ret(m,base,mkref(4,out));
 }

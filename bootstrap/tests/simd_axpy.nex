@@ -42,7 +42,11 @@ fn main() {
   st64(m,5000,f_sub(f_int(1),eps)); st64(m,5008,1);
   f_axpy2(m,4000,5000,av);
   check(m,"no contraction",ld64(m,4000),0);
-  check(m,"subnormal lane",ld64(m,4008),f_mul(av,1));
+  check(m,"second lane",ld64(m,4008),f_mul(av,1));
+  st64(m,4000,0); st64(m,4008,0); st64(m,5000,1); st64(m,5008,2);
+  f_axpy2(m,4000,5000,f_int(2));
+  check(m,"minimum subnormal x2",ld64(m,4000),2);
+  check(m,"second subnormal x2",ld64(m,4008),4);
   st64(m,7000,f_int(1)); st64(m,7008,av);
   st64(m,8000,f_int(0-1)); st64(m,8008,f_sub(f_int(1),eps));
   check(m,"dot no contraction",f_dot2(m,0,7000,8000),0);

@@ -734,7 +734,7 @@ def check_simd(nexc, work):
     r = compile_program(nexc, HOST_TARGET, simd, [BOOT / "tests" / "simd_axpy.nex"])
     assert r.returncode == 0, (r.stdout, r.stderr)
     r = run_native(simd)
-    assert r.returncode == 0 and b"FAIL" not in r.stdout and len(r.stdout.splitlines()) == 10, (r.stdout, r.stderr)
+    assert r.returncode == 0 and b"FAIL" not in r.stdout and len(r.stdout.splitlines()) == 12, (r.stdout, r.stderr)
     # Check that the independent assembler's exact vector opcodes are present.
     image = simd.read_bytes()
     for opcode in (0x4e080c62, 0x6e62dc21, 0x4e61d400, 0x5e180422, 0x1e622800):

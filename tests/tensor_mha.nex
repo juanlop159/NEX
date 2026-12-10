@@ -1,0 +1,32 @@
+use "../lib/transformer.nex";
+fn main() {
+  let mode=arg(0); let q=array(6); let k=array(9); let v=array(6);
+  if mode==1 { tensor_mha(q,k,v,0,3,1,3,2); return 0; }
+  if mode==2 { tensor_mha(q,k,v,2,3,1,3,3); return 0; }
+  if mode==3 { q[0]=1e101; tensor_mha(q,k,v,2,3,1,3,2); return 0; }
+  if mode==4 { tensor_mha(q,k,v,1048576,1048576,1048576,1048576,1048576); return 0; }
+  if mode==5 { tensor_mha(list(),k,v,2,3,1,3,2); return 0; }
+  let heads=1;
+  while heads<=3 {
+    let d=1;
+    while d<=4 {
+      let dv=1;
+      while dv<=4 {
+        q=array(2*heads*d); k=array(3*heads*d); v=array(3*heads*dv);
+        let i=0; while i<len(q) { q[i]=((i*7+heads)%19-9)/8; i=i+1; }
+        i=0; while i<len(k) { k[i]=((i*11+d)%23-11)/16; i=i+1; }
+        i=0; while i<len(v) { v[i]=((i*5+dv)%17-8)/8; i=i+1; }
+        let ref=nx_mha_reference(q,k,v,2,3,heads,d,dv);
+        let got=nx_mha(q,k,v,2,3,heads,d,dv);
+        i=0; while i<len(ref) { assert(got[i]==ref[i]); print(got[i]); i=i+1; }
+        dv=dv+1;
+      }
+      d=d+1;
+    }
+    heads=heads+1;
+  }
+  # Extremely separated logits: no overflow in softmax, one visible weight.
+  q=array(1); k=array(2); v=array(2); q[0]=1000; k[0]=1000; k[1]=0-1000; v[0]=3; v[1]=9;
+  let y=nx_mha(q,k,v,1,2,1,1,1); assert(y[0]==3);
+  print("PASS packed multihead attention");
+}
