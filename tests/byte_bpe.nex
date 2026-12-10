@@ -1,0 +1,26 @@
+use "../lib/byte_bpe.nex";
+fn main() {
+  let merges=array(16);
+  merges[0]=97; merges[1]=98; merges[2]=256; merges[3]=97;
+  merges[4]=97; merges[5]=97; merges[6]=258; merges[7]=258;
+  merges[8]=195; merges[9]=169; merges[10]=240; merges[11]=159;
+  merges[12]=261; merges[13]=153; merges[14]=262; merges[15]=130;
+  let mode=arg(0);
+  if mode==1 { merges[0]=256; nb_validate(merges); return 0; }
+  if mode==2 { merges[2]=97; merges[3]=98; nb_validate(merges); return 0; }
+  if mode==3 { let bad=list(); push(bad,264); nb_decode(bad,merges); return 0; }
+  if mode==4 { nb_encode(array(257),merges); return 0; }
+  if mode==5 { let bad=list(); push(bad,0.5); nb_decode(bad,merges); return 0; }
+  let fixture=read("bpe-fixture.bin"); let at=0;
+  while at<len(fixture) {
+    let size=fixture[at]; at=at+1;
+    assert(at+size<=len(fixture));
+    let data=slice(fixture,at,at+size); at=at+size;
+    let ids=nb_encode(data,merges); let back=nb_decode(ids,merges);
+    assert(len(back)==size); let i=0;
+    while i<size { assert(back[i]==data[i]); i=i+1; }
+    print(len(ids)); i=0;
+    while i<len(ids) { print(ids[i]); i=i+1; }
+  }
+  print("PASS byte BPE");
+}
