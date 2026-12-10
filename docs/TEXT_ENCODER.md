@@ -25,3 +25,19 @@ interoperability, semantic understanding or learned image generation
 is made. A named pretrained encoder adapter still needs a licensed
 checkpoint, matching tokenizer/preprocessing, full layer configuration,
 weight orientation and an independently measured correctness gate.
+
+## End-to-end wiring
+
+`lib/text_conditioned.nex` provides ng_render_text: two explicit byte
+prompts (conditional and unconditional), one tokenizer table, a text
+checkpoint, initial latent, flow weights and decoder. Both contexts are
+encoded once, their width must match the flow config, and the existing
+sampler and decoder produce latent and RGB tensors. Empty encoded sequences
+are refused. The fixture uses two distinct byte prompts with synthetic
+F16 checkpoints and the same deterministic initial latent; an independent
+Python oracle checks 32 latent activations and four PNG frames (192 RGB
+channels) and requires that changing the prompt changes the latent.
+The legacy generative fixture retains its original default context,
+weights, shapes and numerical/pixel requirements. This is pipeline
+conformance only; synthetic weights cannot establish visual semantics,
+model quality or compatibility with any released text-to-image model.

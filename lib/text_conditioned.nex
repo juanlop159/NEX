@@ -1,0 +1,23 @@
+# End-to-end reference wiring from byte text to image/video RGB.
+# Model-specific training, tokenizer and denoiser compatibility are separate.
+use "text_encoder.nex";
+use "generative.nex";
+# text_cfg [vocab,positions,heads,head_dim,hidden].
+# Both prompts are explicit and nonempty after tokenization. No implicit
+# special token or unconditional-embedding semantics are invented.
+fn ng_text_context(path,prompt,merges,text_cfg) {
+  assert(len(text_cfg)==5);
+  let d=text_cfg[2]*text_cfg[3]; nt_dim(d);
+  let ctx=ne_encode_bytes(path,prompt,merges,text_cfg[0],text_cfg[1],text_cfg[2],text_cfg[3],text_cfg[4]);
+  assert(len(ctx)%d==0);
+  let out=list(); push(out,ctx); push(out,len(ctx)/d); return out;
+}
+# Encode both contexts once before sampling; return [latent,RGB].
+fn ng_render_text(initial,path,prompt,unconditional,merges,text_cfg,weights,decoder,cfg,dec,steps,scale,method) {
+  assert(len(text_cfg)==5 && len(cfg)==13 && cfg[12]==text_cfg[2]*text_cfg[3]);
+  let a=ng_text_context(path,prompt,merges,text_cfg);
+  let b=ng_text_context(path,unconditional,merges,text_cfg);
+  let latent=ng_sample(initial,a[0],a[1],b[0],b[1],weights,cfg,steps,scale,method);
+  let rgb=ng_decode_rgb(latent,decoder,cfg,dec);
+  let out=list(); push(out,latent); push(out,rgb); return out;
+}

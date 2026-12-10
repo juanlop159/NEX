@@ -7,9 +7,9 @@ import sys
 import tempfile
 from weights_check import checkpoint, ent
 
-def specs():
+def specs(context_dim=3):
     s=[("in.w",(4,6)),("in.b",(6,)),("time.w",(6,18)),("time.b",(18,))]
-    for prefix,cd in (("self",6),("cross",3)):
+    for prefix,cd in (("self",6),("cross",context_dim)):
         for name,di in (("q",6),("k",cd),("v",cd),("o",6)):
             s.extend(((prefix+"."+name+"w",(di,6)),(prefix+"."+name+"b",(6,))))
     s.extend((("ff.gw",(6,3)),("ff.gb",(3,)),("ff.uw",(6,3)),("ff.ub",(3,)),
@@ -18,16 +18,16 @@ def specs():
               ("decoder.cb",(3,)),("decoder.proj",(3,12)),("decoder.pb",(12,))))
     return s
 
-def fixture(wrong=False):
+def fixture(wrong=False,context_dim=3):
     header={}; payload=bytearray(); params={}
-    for i,(name,shape) in enumerate(specs()):
+    for i,(name,shape) in enumerate(specs(context_dim)):
         n=math.prod(shape); values=[((i*11+j*7)%19-9)/64 for j in range(n)]
         start=len(payload); payload.extend(struct.pack("<"+"e"*n,*values))
         if wrong and name=="in.w": shape=(6,4)
         header[name]=ent("F16",shape,start,len(payload)); params[name]=values
     return checkpoint(header,payload),params
 
-def reference(p):
+def reference(p,context=None,unconditional=None):
     def linear(x,w,b):
         return [[math.fsum(v*w[j*len(b)+k] for j,v in enumerate(row))+bk for k,bk in enumerate(b)] for row in x]
     def proj(x,name):
@@ -70,9 +70,10 @@ def reference(p):
         n=norm(r); g=proj(n,"ff.g"); u=proj(n,"ff.u")
         ff=proj([[a/(1+math.exp(-a))*b for a,b in zip(gr,ur)] for gr,ur in zip(g,u)],"ff.d")
         return [v for row in proj(add(r,ff),"out.") for v in row]
-    ctx=[[(i-2)/4 for i in range(j,j+3)] for j in (0,3)]
+    ctx=[[(i-2)/4 for i in range(j,j+3)] for j in (0,3)] if context is None else context
+    empty=[[0.,0.,0.]] if unconditional is None else unconditional
     def guided(x,t):
-        u=velocity(x,t,[[0.,0.,0.]]); c=velocity(x,t,ctx)
+        u=velocity(x,t,empty); c=velocity(x,t,ctx)
         return [2*b-a for a,b in zip(u,c)]
     x=[((i*7)%19-9)/8 for i in range(16)]
     for i in range(3):
