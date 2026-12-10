@@ -1,0 +1,18 @@
+# Unconditional CIFAR10 experiment: not prompt-to-image.
+# Run in a new directory with the separately hash-verified checkpoint
+# ddpm-cifar10.safetensors. Arguments: seed, steps (2..16), preview scale.
+use "../lib/creator_noise.nex";
+use "../lib/cifar_sample.nex";
+fn main() {
+  let seed=arg(0); let steps=arg(1); let scale=arg(2);
+  assert(scale>=1 && scale<=8 && floor(scale)==scale);
+  let bank=ncs_noise_bank(seed,steps);
+  let trace=nu_cifar_sample("ddpm-cifar10.safetensors",bank[0],bank[1],32,steps);
+  let rgb=nu_cifar_rgb(trace[steps-1],32);
+  png("sample.png",32,32,rgb);
+  png("preview.png",32*scale,32*scale,ncs_preview(rgb,scale));
+  let report=concat("{\"model\":\"google/ddpm-cifar10-32\",\"seed\":",text(seed));
+  report=concat(report,concat(",\"steps\":",text(steps)));
+  report=concat(report,concat(",\"preview_scale\":",text(scale)));
+  print(concat(report,",\"generated_resolution\":32,\"conditional\":false}"));
+}
