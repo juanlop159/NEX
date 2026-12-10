@@ -6,6 +6,9 @@ on:
     paths:
       - 'lib/dirty_propagation.nex'
       - 'lib/packed_conv.nex'
+      - 'lib/tensor_memory.nex'
+      - 'tests/cifar_memory_phases.py'
+      - 'tests/image_external/cifar_memory_phases.nex'
       - 'lib/conv_session.nex'
       - 'lib/pixel_conv_session.nex'
       - 'tests/cifar_pixel_session.py'
@@ -74,6 +77,9 @@ jobs:
       - name: Pixel-resolution real-weight persistent sequence
         run: |
           python tests/cifar_pixel_session.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-pixel-session.json"
+      - name: Matched scalar/runtime memory phase controls
+        run: |
+          python tests/cifar_memory_phases.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-memory-phases.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -84,4 +90,5 @@ jobs:
             ${{ runner.temp }}/cifar-packed-phases.json
             ${{ runner.temp }}/cifar-conv-session.json
             ${{ runner.temp }}/cifar-pixel-session.json
+            ${{ runner.temp }}/cifar-memory-phases.json
           if-no-files-found: ignore

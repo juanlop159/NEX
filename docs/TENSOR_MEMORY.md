@@ -39,3 +39,20 @@ Existing independent session tests retain their goldens; additional
 assertions compare scalar and accelerated materialisation in each
 runtime. A full sequence benchmark and separate phase measurements
 are needed to determine whether these changes remove the regression.
+
+## Matched phase benchmark
+
+The existing real-weight full-sequence tests remain unchanged. The
+additional cifar_memory_phases test measures the same input and output
+shapes (131,072 and 32,768 scalars) using the original CIFAR10 weights.
+It compares explicit scalar and runtime policies in six AB/BA pairs
+after warmup, for no change and one changed source pixel. Every result
+must match: the change mask against the known edit, copy against input,
+materialisation against a dense convolution of the cached snapshot.
+Separate durations cover validation, diff including its validation,
+copy, and full output materialisation. These phases overlap in purpose,
+so their medians are not a full update measurement or additive speedup.
+The materialisation is of the unchanged session snapshot in both cases.
+The full sequence remains the appropriate test of the performance
+hypothesis. Archive all phase timings and provenance; no threshold
+or speedup claimed before measurement. No changes to numerical goldens.
