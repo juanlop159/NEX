@@ -44,3 +44,23 @@ The scene intentionally simplifies transparency, lighting, anatomy and
 weather. It validates geometric transport, not neural scene generation.
 The dedicated workflow archives actual NEX-emitted PNGs with a numerical
 report. Native execution is also included in normal IMAGE conformance.
+
+## Depth projection and sparse repair contract
+
+ndp_project maps pinhole source coordinates through yaw and translation
+into target coordinates, with target-camera Z for visibility and near
+plane clipping. ndp_warp uses the existing two-pass forward splat.
+ndp_certify compares known target Z and coverage; unknown target depth
+is never treated as a match. This is a depth compatibility test, not
+a mathematical guarantee of appearance or identity. The coverage-only
+mask ndp_candidates is explicitly weaker.
+
+ndp_tiles schedules disjoint core rectangles only where the binary
+retain mask rejects at least one pixel. Read halos are clipped to the
+image, may overlap, and their work counts include overlap. ndp_repair
+accepts exact halo-shaped arrays and copies only rejected core pixels;
+all retained features are unchanged. Its mathematical invariants can
+be tested without a neural model. No assertion that actual model
+evaluation can be restricted to these rectangles is made: global
+attention and normalization may require a larger dependency region.
+See the [Creator depth workflow](CREATOR.md#depth-guided-camera-and-repair-maps-experimental).

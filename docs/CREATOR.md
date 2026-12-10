@@ -182,3 +182,55 @@ Test the first command against the previous sample's RGB, then record
 real outputs and compare against an independent reference at additional
 step counts and seeds. Keep the output resolutions and noise stream
 explicit. A single attractive example does not establish quality.
+
+## Depth-guided camera and repair maps (experimental)
+
+The new depth route accepts an opaque RGB reference and a **supplied**
+aligned grayscale depth map. It is not a monocular depth estimator.
+Depth is camera-axis Z; black maps to depth_min and white to depth_max
+linearly, not inverse depth. No hidden surfaces can be inferred from a
+single view. The camera reprojects the original anchor for every frame,
+rather than recursively resampling the previous frame.
+
+In a fresh job directory, try the synthetic example:
+
+```sh
+cp "$ROOT/examples/creator/depth.json" depth.json
+"$NEX" run "$ROOT/examples/creator/depth_assets.nex"
+"$NEX" run "$ROOT/tools/creator_depth.nex" -1
+"$NEX" run "$ROOT/tools/creator_depth.nex" 12
+"$NEX" run "$ROOT/tools/creator_depth.nex" 0
+"$NEX" movie . 12 24 depth-study.avi
+```
+
+The example is 96x64, 24 frames, 12 fps. Use the actual preflight
+manifest after changing configuration. The job contains:
+- intrinsics [fx, fy, cx, cy] in pixels; end [yaw radians, tx, ty, tz]
+  is the source-to-target transform, translation in the same units
+  as depth. Motion eases from identity to end.
+- depth_min, depth_max, depth_band (absolute target-camera Z units);
+  min_mass is a coverage threshold, not a calibrated probability.
+- matte (RGB fallback), tile_height, tile_width, halo (pixels).
+- reference.png and depth.png must both match the configured size.
+  Preflight does not read files; actual rendering verifies dimensions
+  and grayscale before writing output. Max output is 512x512.
+  Use trusted images and a fresh directory.
+
+The preview writes preview.png and repair.png. Full render writes
+frame_NNN.png and repair_NNN.png plus synchronized silent audio.
+White repair pixels indicate low/absent projected coverage. Black
+pixels are candidates for reuse, not proof of correct identity or
+lighting. A mask cannot identify all disocclusions or incorrect
+geometry without additional target evidence. Each frame prints three
+integer metrics: rejected pixels, scheduled tile core pixels,
+halo-inclusive read pixels (overlapping halos counted each time).
+Matte is only a visible placeholder, not inpainting.
+
+`lib/depth_project.nex` includes an optional target-depth compatibility
+mask for cases with independently supplied target Z. It rejects
+unknown or mismatched geometry; compatibility still does not prove
+semantic identity. `lib/depth_repair.nex` defines a sparse repair
+interface that preserves accepted pixels and writes only rejected
+pixels from caller-supplied halo-shaped HWC payloads. It does not
+contain a generative repair model. A global attention or normalization
+operator may require context beyond any chosen finite halo.

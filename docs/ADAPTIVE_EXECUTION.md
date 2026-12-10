@@ -172,3 +172,15 @@ seeds and samples (including failures), then investigate model-specific
 solvers and trained conditional models. Increased step count alone
 does not imply improved quality. The existing 32x32 unconditional
 model is not a candidate for production photoreal media.
+
+## Depth-aware sparse repair interface
+
+The current research candidate separates depth projection, coverage,
+optional known-target-depth compatibility, tile/halo planning, and
+explicit repair payloads. Reprojection always uses the original anchor
+in the creator adapter, avoiding recursive resampling drift. This
+does not solve motion estimation, depth estimation, occlusion completion
+or long-horizon identity. Future learned repair must measure both
+coverage and semantic errors, respect global operator dependencies,
+and compare against independent full-frame inference on held-out scenes.
+The full-recompute path is the reference, not a performance guarantee.
