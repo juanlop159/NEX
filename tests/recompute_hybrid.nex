@@ -13,10 +13,10 @@ fn main() {
   let ref=nig_dense(chain,x); i=0; while i<12 { assert(simple[1][0][i]==ref[15][i]); i=i+1; }
   let stalled=nas_hybrid(chain,15,2,cost,1); assert(stalled[0]==2 && stalled[5]==3);
   ops[1]=3; ops[3]=3; ops[6]=3; ops[7]=3;
-  a[3]=1; a[5]=3; b[1]=0; b[3]=0; b[6]=4; b[7]=1;
+  a[3]=1; a[4]=2; a[5]=3; b[1]=0; b[3]=0; b[6]=4; b[7]=1;
   cost[1]=3; cost[2]=2; cost[3]=4; cost[4]=1; cost[5]=5; cost[6]=2; cost[7]=3;
   let graph=nig_live_compile(cfg,ops,a,b,p); let budget=nas_hybrid_run(graph,x,15,384,cost,8192);
-  assert(budget[0][0]==1 && budget[0][5]==3 && budget[0][2]==31 && budget[1][1]<=4);
+  assert(budget[0][0]==1 && budget[0][5]==3 && budget[0][3]>0 && budget[0][2]==31 && budget[1][1]<=4);
   let ample=nas_hybrid_run(graph,x,15,480,cost,1);
   assert(ample[0][0]==1 && ample[0][5]<3 && ample[0][2]==28 && ample[0][3]==0);
   let dense=nig_dense(graph,x); i=0;
