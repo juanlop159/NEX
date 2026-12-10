@@ -1,0 +1,28 @@
+use "../lib/range_matmul.nex";
+fn main() {
+  let mode=arg(0); let m=3; let k=17; let n=5;
+  let x=array(m*k); let w=array(k*n); let i=0;
+  while i<len(x) { x[i]=((i*7)%19-9)/8; i=i+1; }
+  i=0; while i<len(w) { w[i]=((i*11)%23-11)/16; i=i+1; }
+  let path="range-matmul.safetensors";
+  if mode==1 { nrw_matmul(path,"f32",x,m,k,n,0); return 0; }
+  if mode==2 { nrw_matmul(path,"f32",x,m,k,n,209716); return 0; }
+  if mode==3 { nrw_matmul(path,"transposed",x,m,k,n,3); return 0; }
+  if mode==4 { nrw_matmul(path,"missing",x,m,k,n,3); return 0; }
+  if mode==5 { nrw_matmul(path,"bad",x,m,k,n,3); return 0; }
+  let ref=nt_matmul(x,w,m,k,n);
+  let names=list(); push(names,"f32"); push(names,"f16"); push(names,"bf16");
+  let tiles=array(5); tiles[0]=1; tiles[1]=3; tiles[2]=8; tiles[3]=17; tiles[4]=32;
+  let d=0;
+  while d<len(names) {
+    let t=0;
+    while t<len(tiles) {
+      let got=nrw_matmul(path,names[d],x,m,k,n,tiles[t]);
+      i=0;
+      while i<len(ref) { assert(got[i]==ref[i]); print(got[i]); i=i+1; }
+      t=t+1;
+    }
+    d=d+1;
+  }
+  print("PASS range-backed matrix multiplication");
+}

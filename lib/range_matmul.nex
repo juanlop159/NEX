@@ -1,0 +1,44 @@
+# Bounded range-backed matrix multiplication, scalar f64 correctness kernel.
+# W has row-major shape [input,output] in a local immutable checkpoint.
+use "range_weights.nex";
+use "tensor.nex";
+
+# Keep x and y resident, read at most tile_k contiguous input rows of W.
+# Accumulation for each output element proceeds in ascending input order,
+# exactly as nt_matmul; no per-tile partial-sum reassociation.
+fn nrw_matmul(path,name,x,m,k,n,tile_k) {
+  nt_dim(m); nt_dim(k); nt_dim(n); nt_dim(tile_k);
+  nt_shape(x,m*k); nt_dim(m*n); assert(m*k*n<=50000000);
+  assert(tile_k<=floor(1048576/n));
+  nt_finite(x);
+  let source=nrw_open(path); let size=source[0];
+  let index=nw_header_index(source[1],size); let e=nw_find(index,name);
+  nw_need(len(e[2])==2 && e[2][0]==k && e[2][1]==n);
+  let width=nw_width(e[1]); let out=array(m*n);
+  let first=0;
+  while first<k {
+    let rows=min(tile_k,k-first); let elements=rows*n;
+    let at=index[0]+e[3]+first*n*width;
+    let raw=read_range(path,at,elements*width);
+    nw_need(len(raw)==elements*width && file_size(path)==size);
+    let w=array(elements); let i=0;
+    while i<elements {
+      w[i]=nw_float(nw_le(raw,i*width,width),e[1]); i=i+1;
+    }
+    nt_finite(w);
+    let r=0;
+    while r<m {
+      let t=0;
+      while t<rows {
+        let av=x[r*k+first+t]; let j=0;
+        while j<n {
+          out[r*n+j]=out[r*n+j]+av*w[t*n+j]; j=j+1;
+        }
+        t=t+1;
+      }
+      r=r+1;
+    }
+    first=first+rows;
+  }
+  return out;
+}
