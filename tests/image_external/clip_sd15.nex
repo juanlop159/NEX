@@ -1,0 +1,9 @@
+use "../../lib/clip_text.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0 || mode==1);
+  let ids=array(4); ids[0]=49406; ids[1]=3306; ids[2]=1002; ids[3]=49407;
+  if mode==1 { ids[2]=1003; }
+  let x=ncl_encode("clip-sd15.safetensors",ids,ncl_sd15_config(128));
+  assert(len(x)==3072); let i=0; while i<len(x) { print(x[i]); i=i+1; }
+  print("PASS SD15 CLIP text states");
+}

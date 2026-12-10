@@ -1,0 +1,54 @@
+# CLIP text encoder adapter (SD 1.5 target)
+
+The new range-backed adapter targets the text encoder in
+[Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5),
+not the full image pipeline. The original configuration has 49,408
+tokens, 77 positions, 12 layers, 12 heads of 64 features, hidden width
+768, FFN width 3072, QuickGELU and LayerNorm epsilon 1e-5.
+
+Pinned checkpoint provenance:
+- Revision: f03de327dd89b501a01da37fc5240cf4fdba85a1
+- Path: text_encoder/model.safetensors (492 MB)
+- SHA-256: d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334
+- [Publisher file and license](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/blob/main/text_encoder/model.safetensors):
+  the model repository declares CreativeML Open RAIL-M, separate from
+  NEX's code license. No weights redistributed.
+
+ncl_encode accepts explicit token IDs, learned absolute positions,
+causal attention, two pre-LayerNorm residual branches per layer,
+QuickGELU, final normalization and original HF tensor names/layout.
+No tokenizer, padding mask, pooled projection or SD denoiser is
+implemented by this adapter. The 77-token full context is a supported
+shape, not yet a measured real-weight execution.
+
+Weights are read in contiguous output-row blocks and transposed to
+the existing matrix kernel's input-output layout. Every dot product
+keeps ascending input order; each block respects existing array and
+50-million-product primitive caps. The outer layer cap is 500 million
+products. At output block 128, FFN input 3072 implies at most 393,216
+decoded values per block (3 MiB logical FP64), plus a transposed
+array, output, scratch and other activations; not peak RSS. The
+generic Safetensors parser remains float-only. An explicit CLIP
+mode accepts only the legacy I64 position_ids buffer with shape
+[1,positions] and checks its raw bytes are exactly arange(positions).
+It does not expose arbitrary I64 decoding.
+
+The synthetic two-layer fixture uses original names and an asymmetric
+FFN, tests block 1 vs block 3 bit equality and causal isolation,
+compares 24 values with independent scalar math and refuses seven
+invalid inputs. The new real-weight oracle requires an explicit
+download, verifies the hash and exact key set (optional legacy
+position IDs), compares two four-token sequences, 6,144 output
+activations per tested route, with independent PyTorch FP64:
+
+```sh
+python3 tests/clip_sd15_check.py --weights /tmp/clip-sd15.safetensors \
+  --download --nex bin/nex-linux-amd64 --report /tmp/clip-sd15-report.json
+```
+
+Use --mode both for hosted/reference paths. PyTorch and safetensors
+are oracle dependencies only, not NEX inference dependencies.
+The real checkpoint has not been downloaded or executed by the
+developer. All new tests require independent execution. No text-to-image,
+visual quality, full-length throughput or checkpoint compatibility
+claim until the corresponding gates pass.
