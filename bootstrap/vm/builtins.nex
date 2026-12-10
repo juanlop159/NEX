@@ -115,6 +115,7 @@ fn builtin(m, id, base, argc) {
   if id == 27 { return bi_read(m, base, a0); }
   if id == 40 || id == 41 { return bi_range(m, base, id); }
   if id == 42 { return bi_gemm(m,base); }
+  if id == 43 { return bi_conv3(m,base); }
   if id == 35 { return bi_write_text(m, base); }
   if id == 30 {
     if !need_str(m, a0) { return 0; }
@@ -441,18 +442,18 @@ fn bi_range(m,base,id) {
 }
 # Dense GEMM with explicit checked shapes, finite bounded numeric arrays and
 # ascending reduction order. Allocate once, then reload moving-GC roots.
-fn bi_gemm_dim(m,v) {
+fn bi_tensor_dim(m,v,msg) {
   if kind(v)!=0 || !f_le(f_int(1),v) || !f_le(v,f_int(1048576)) || !f_eq(v,f_floor(v)) {
-    vm_fail(m,"tensor_gemm: invalid dimensions"); return 0;
+    vm_fail(m,msg); return 0;
   }
   return f_trunc(v);
 }
-fn bi_gemm_finite(m,v) {
+fn bi_tensor_finite(m,v,msg) {
   # Exact binary64 bit pattern of 1e100, same domain as nt_finite.
   let cap=6103021453049119613;
   let i=0; let n=arr_len(m,v);
   while i<n {
-    if !f_le(f_abs(arr_at(m,v,i)),cap) { vm_fail(m,"tensor_gemm: nonfinite or unbounded input"); return 0; }
+    if !f_le(f_abs(arr_at(m,v,i)),cap) { vm_fail(m,msg); return 0; }
     i=i+1;
   }
   return 1;
@@ -460,15 +461,15 @@ fn bi_gemm_finite(m,v) {
 fn bi_gemm(m,base) {
   let a=arg_at(m,base,0); let b=arg_at(m,base,1);
   if kind(a)!=1 || kind(b)!=1 { vm_fail(m,"tensor_gemm: expected arrays"); return 0; }
-  let rows=bi_gemm_dim(m,arg_at(m,base,2));
-  let k=bi_gemm_dim(m,arg_at(m,base,3));
-  let cols=bi_gemm_dim(m,arg_at(m,base,4));
+  let rows=bi_tensor_dim(m,arg_at(m,base,2),"tensor_gemm: invalid dimensions");
+  let k=bi_tensor_dim(m,arg_at(m,base,3),"tensor_gemm: invalid dimensions");
+  let cols=bi_tensor_dim(m,arg_at(m,base,4),"tensor_gemm: invalid dimensions");
   if failed(m) { return 0; }
   if rows*k>1048576 || k*cols>1048576 || rows*cols>1048576 || rows*k*cols>50000000 ||
      arr_len(m,a)!=rows*k || arr_len(m,b)!=k*cols {
     vm_fail(m,"tensor_gemm: shape or work limit"); return 0;
   }
-  if !bi_gemm_finite(m,a) || !bi_gemm_finite(m,b) { return 0; }
+  if !bi_tensor_finite(m,a,"tensor_gemm: nonfinite or unbounded input") || !bi_tensor_finite(m,b,"tensor_gemm: nonfinite or unbounded input") { return 0; }
   let out=alloc(m,4,2+rows*cols);
   if failed(m) { return 0; }
   st64(m,out+8,rows*cols);
@@ -494,6 +495,63 @@ fn bi_gemm(m,base) {
       t=t+1;
     }
     i=i+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
+# Direct native convolution, identical HWC/OHWI and zero-padding semantics
+# to ta_conv3. The channels are reduced in their original order.
+fn bi_conv3(m,base) {
+  let x=arg_at(m,base,0); let weights=arg_at(m,base,1); let bias=arg_at(m,base,2);
+  if kind(x)!=1 || kind(weights)!=1 || kind(bias)!=1 { vm_fail(m,"tensor_conv3: expected arrays"); return 0; }
+  let h=bi_tensor_dim(m,arg_at(m,base,3),"tensor_conv3: invalid dimensions");
+  let w=bi_tensor_dim(m,arg_at(m,base,4),"tensor_conv3: invalid dimensions");
+  let ci=bi_tensor_dim(m,arg_at(m,base,5),"tensor_conv3: invalid dimensions");
+  let co=bi_tensor_dim(m,arg_at(m,base,6),"tensor_conv3: invalid dimensions");
+  if failed(m) { return 0; }
+  # Each product here fits signed i64. Check shape caps before total work.
+  if h*w*ci>1048576 || h*w*co>1048576 || co*9*ci>1048576 ||
+     arr_len(m,x)!=h*w*ci || arr_len(m,weights)!=co*9*ci || arr_len(m,bias)!=co {
+    vm_fail(m,"tensor_conv3: shape or work limit"); return 0;
+  }
+  if h*w*co*9*ci>50000000 { vm_fail(m,"tensor_conv3: shape or work limit"); return 0; }
+  let msg="tensor_conv3: nonfinite or unbounded input";
+  if !bi_tensor_finite(m,x,msg) || !bi_tensor_finite(m,weights,msg) || !bi_tensor_finite(m,bias,msg) { return 0; }
+  let out=alloc(m,4,2+h*w*co);
+  if failed(m) { return 0; }
+  st64(m,out+8,h*w*co);
+  # Reacquire roots following the only allocation. No later allocation.
+  let px=vaddr(arg_at(m,base,0))+16;
+  let pw=vaddr(arg_at(m,base,1))+16;
+  let pb=vaddr(arg_at(m,base,2))+16;
+  let y=0;
+  while y<h {
+    let xx=0;
+    while xx<w {
+      let c=0;
+      while c<co {
+        let sum=ld64(m,pb+8*c);
+        let ky=0;
+        while ky<3 {
+          let iy=y+ky-1; let kx=0;
+          while kx<3 {
+            let ix=xx+kx-1;
+            if iy>=0 && iy<h && ix>=0 && ix<w {
+              let ia=px+8*(iy*w+ix)*ci;
+              let ib=pw+8*(c*9+ky*3+kx)*ci;
+              let j=0;
+              while j+1<ci { sum=f_dot2(m,sum,ia+8*j,ib+8*j); j=j+2; }
+              if j<ci { sum=f_add(sum,f_mul(ld64(m,ia+8*j),ld64(m,ib+8*j))); }
+            }
+            kx=kx+1;
+          }
+          ky=ky+1;
+        }
+        st64(m,out+16+8*((y*w+xx)*co+c),sum);
+        c=c+1;
+      }
+      xx=xx+1;
+    }
+    y=y+1;
   }
   return ret(m,base,mkref(4,out));
 }

@@ -55,6 +55,7 @@ fn builtin_id(m, a, n) {
   if span_eq(m, a, n, "file_size") { return 40; }
   if span_eq(m, a, n, "read_range") { return 41; }
   if span_eq(m, a, n, "tensor_gemm") { return 42; }
+  if span_eq(m, a, n, "tensor_conv3") { return 43; }
   return 0;
 }
 fn builtin_arity(id) {
@@ -63,6 +64,7 @@ fn builtin_arity(id) {
   if id == 21 || id == 22 || id == 34 || id == 41 { return 3; }
   if id == 13 || id == 14 { return 4; }
   if id == 42 { return 5; }
+  if id == 43 { return 7; }
   if id == 23 { return 2; }
   return 1;
 }

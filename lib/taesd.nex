@@ -162,11 +162,19 @@ fn ta_source_bias(source,name,co) {
   while i<co { out[i]=ta_f32_at(data,4*i,p); i=i+1; }
   return out;
 }
+# Opt-in fast kernel. Dynamic dispatch preserves older runtime compatibility.
+fn ta_conv3_fast(x,w,b,h,width,ci,co) {
+  if arity("tensor_conv3")==7 {
+    let args=list(); push(args,x); push(args,w); push(args,b); push(args,h); push(args,width); push(args,ci); push(args,co);
+    return primitive("tensor_conv3",args);
+  }
+  return ta_conv3(x,w,b,h,width,ci,co);
+}
 fn ta_conv_source(x,source,name,h,w,ci,co,has_bias) {
   let raw=ta_source_weight(source,concat(name,".weight"),ci,co);
   let bias=array(co);
   if has_bias { bias=ta_source_bias(source,concat(name,".bias"),co); }
-  return ta_conv3(x,raw,bias,h,w,ci,co);
+  return ta_conv3_fast(x,raw,bias,h,w,ci,co);
 }
 fn ta_block_source(x,source,name,h,w) {
   let prefix=concat(name,".conv.");

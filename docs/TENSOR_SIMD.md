@@ -33,3 +33,23 @@ Fraction arithmetic, tests non-contraction and six invalid inputs. The
 scalar nt_matmul, existing model paths and previous goldens remain unchanged.
 No claim of SIMD speedup or model throughput until actual measurements.
 This is CPU Advanced SIMD, not a Metal or AMX backend.
+
+## Ordered convolution microkernel
+
+The native f_dot2 intrinsic multiplies two pairs of binary64 values in a
+SIMD register and adds the resulting lanes to the scalar accumulator in
+strict ascending order. Both spans are checked before loading. Separate
+FMUL and FADD instructions preserve the scalar rounding contract; it never
+uses FADDP or FMA. The independent assembler also verified these opcodes.
+The bootstrap gate adds two bounds traps, a contraction-sensitive dot and
+an order-sensitive cancellation case.
+
+The full-language tensor_conv3 builtin implements checked HWC/OHWI stride-one
+3x3 cross-correlation with zero padding and odd-channel tails, reloading
+roots after output allocation and never allocating during the kernel. It
+keeps the same shape/work and finite input caps as the reference. The Go
+compatibility path uses separate scalar multiply/add. TAESD dispatches to
+this builtin if available, otherwise to the unchanged ta_conv3. The new
+hermetic gate covers 135 shapes, 1,080 exact outputs, five refusals and
+rounding-sensitive arithmetic. Real-weight tests retain the same oracle
+and tolerances; performance of the new path has not yet been measured.

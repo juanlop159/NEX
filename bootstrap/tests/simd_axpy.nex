@@ -16,6 +16,8 @@ fn main() {
         sys_unmap(m,a,65536);
         f_axpy2(m,4000,a,f_int(1)); return 0;
       }
+      if mode==5 { f_dot2(m,0,0-1,5000); return 0; }
+      if mode==6 { f_dot2(m,0,4000,sys_limit(m)-16); return 0; }
     }
     return 2;
   }
@@ -41,5 +43,11 @@ fn main() {
   f_axpy2(m,4000,5000,av);
   check(m,"no contraction",ld64(m,4000),0);
   check(m,"subnormal lane",ld64(m,4008),f_mul(av,1));
+  st64(m,7000,f_int(1)); st64(m,7008,av);
+  st64(m,8000,f_int(0-1)); st64(m,8008,f_sub(f_int(1),eps));
+  check(m,"dot no contraction",f_dot2(m,0,7000,8000),0);
+  st64(m,7000,f_int(1)); st64(m,7008,f_int(1));
+  st64(m,8000,f_int(0-10000000000000000)); st64(m,8008,f_int(1));
+  check(m,"dot ordered sum",f_dot2(m,f_int(10000000000000000),7000,8000),f_int(1));
   return ld64(m,15990000);
 }
