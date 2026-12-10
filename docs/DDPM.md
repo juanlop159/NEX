@@ -175,3 +175,26 @@ one warm-up per path. The report records wall time, RSS and hashes without
 a speed threshold. The native tensor GC fixture additionally requires an
 actual relocation during tensor_down2's result allocation, and checks the
 retained inputs and exact result. No new speedup is asserted before CI.
+
+## Native ARM64 real-weight gate
+
+The pretrained U-Net workflow now also builds the native seed fixed point
+and VM, self-compiles the full model program to NEXBC1 with the native
+compiler, and executes both native run (source compilation included) and
+exec (self-built bytecode) against the same original checkpoint and
+independent Diffusers FP64 oracle. All 192 epsilon activations and 36
+block-trace values for the 8x8 fixture must satisfy the original
+abs_tol=1e-9/rel_tol=1e-8 contract. Both native modes must match exactly,
+including block dimensions. The report includes seed, VM, core, bytecode
+and checkpoint hashes, bootstrap and self-compilation separately from
+inference time, per-process RSS and explicit QEMU labelling. Go is used
+for the initial bootstrap only, not either native inference command.
+The native gate defaults to 8x8 to bound emulation cost; 32x32 can be
+requested manually on physical Apple Silicon. No native result is claimed
+until the workflow completes.
+
+    sh build.sh
+    python3 tests/cifar_native_check.py --weights /tmp/ddpm-cifar10.safetensors \
+      --size 8 --report /tmp/cifar-native.json
+
+The earlier hosted 32x32 trajectory remains mandatory and unchanged.

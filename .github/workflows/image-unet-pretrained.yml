@@ -23,6 +23,11 @@ on:
       - 'cmd/nex/main.go'
       - 'tests/cifar_stem_check.py'
       - 'tests/cifar_down2_ab.py'
+      - 'tests/cifar_native_check.py'
+      - 'bootstrap/vm/**'
+      - 'bootstrap/nexc0.nex'
+      - 'bootstrap/rt_native.nex'
+      - 'cmd/nex/core.json'
       - 'tests/image_external/cifar_down2_pair.nex'
       - 'tests/image_external/cifar_stem.nex'
       - '.github/workflows/image-unet-pretrained.yml'
@@ -79,6 +84,12 @@ jobs:
       - name: Four-step learned image trajectory and exact RGB
         run: |
           python tests/cifar_sample_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-sample.json"
+      - name: Install ARM64 emulator for native correctness
+        if: matrix.target == 'linux-amd64'
+        run: sudo apt-get update && sudo apt-get install -y qemu-user
+      - name: Native ARM64 full U-Net with original weights
+        run: |
+          python tests/cifar_native_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --size 8 --report "${{ runner.temp }}/cifar-native.json"
       - name: Retain report
         if: always()
         uses: actions/upload-artifact@v4
@@ -90,4 +101,5 @@ jobs:
             ${{ runner.temp }}/cifar-full.json
             ${{ runner.temp }}/cifar-sample.json
             ${{ runner.temp }}/cifar-sample.png
+            ${{ runner.temp }}/cifar-native.json
           if-no-files-found: ignore
