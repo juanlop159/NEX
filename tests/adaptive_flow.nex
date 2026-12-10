@@ -1,0 +1,27 @@
+use "../lib/adaptive_flow.nex";
+fn main() {
+  let mode=arg(0);
+  if mode==1 { na_open(3,2,10); return 0; }
+  if mode==2 { na_open(0,21,10); return 0; }
+  if mode==3 { let s=na_open(0,0,2); na_commit(s,2); return 0; }
+  if mode==4 { let s=na_open(0,1,2); na_eval(s); na_eval(s); na_eval(s); return 0; }
+  if mode==5 { na_error(array(1),array(1),array(1),0,0); return 0; }
+  let cfg=array(13); cfg[0]=2; cfg[1]=1; cfg[2]=4; cfg[3]=2;
+  cfg[4]=1; cfg[5]=1; cfg[6]=2; cfg[7]=1; cfg[8]=2; cfg[9]=2; cfg[10]=2; cfg[11]=3; cfg[12]=3;
+  let p=ng_load(read("generative-fixture.safetensors"),cfg);
+  let x=array(16); let ctx=array(6); let empty=array(3); let i=0;
+  while i<16 { x[i]=((i*7)%19-9)/8; i=i+1; }
+  i=0; while i<6 { ctx[i]=(i-2)/4; i=i+1; }
+  let control=array(5); control[0]=0.00001; control[1]=0.0001; control[2]=0; control[3]=12; control[4]=512;
+  if mode==6 { control[4]=2; na_sample(x,ctx,2,empty,1,p,cfg,2,control); return 0; }
+  # Exact dyadic transitions, independent of neural model and clock.
+  let s=na_open(0,4,16); assert(na_commit(s,2)==0 && s[0]==0 && s[1]==8);
+  assert(na_commit(s,0.5)==1 && s[0]==8 && s[1]==8);
+  assert(na_commit(s,0.1)==1 && s[0]==16);
+  let r=na_sample(x,ctx,2,empty,1,p,cfg,2,control); let stats=r[2];
+  assert(stats[0]==stats[3] && stats[4]>0 && stats[5]>0 && stats[6]==2*stats[4]+stats[5]);
+  print(stats[4]); print(stats[5]); print(stats[6]); print(len(r[1])/4);
+  i=0; while i<len(r[1]) { print(r[1][i]); i=i+1; }
+  i=0; while i<16 { print(r[0][i]); assert(x[i]==((i*7)%19-9)/8); i=i+1; }
+  print("PASS adaptive flow");
+}

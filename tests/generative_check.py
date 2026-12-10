@@ -27,7 +27,7 @@ def fixture(wrong=False,context_dim=3):
         header[name]=ent("F16",shape,start,len(payload)); params[name]=values
     return checkpoint(header,payload),params
 
-def reference(p,context=None,unconditional=None):
+def reference(p,context=None,unconditional=None,adaptive=None):
     def linear(x,w,b):
         return [[math.fsum(v*w[j*len(b)+k] for j,v in enumerate(row))+bk for k,bk in enumerate(b)] for row in x]
     def proj(x,name):
@@ -76,6 +76,27 @@ def reference(p,context=None,unconditional=None):
         u=velocity(x,t,empty); c=velocity(x,t,ctx)
         return [2*b-a for a,b in zip(u,c)]
     x=[((i*7)%19-9)/8 for i in range(16)]
+    if adaptive is not None:
+        # Independent time controller using Fraction rather than integer ticks.
+        from fractions import Fraction as F
+        atol,rtol,level,max_level,budget=adaptive
+        t=F(0); dt=F(1,2**level); minimum=F(1,2**max_level)
+        trace=[]; accepted=rejected=evaluations=0; v=None
+        while t<1:
+            nxt=t+dt; assert nxt<=1
+            if v is None: v=guided(x,float(t)); evaluations+=1
+            e=[a+float(dt)*b for a,b in zip(x,v)]
+            v1=guided(e,float(nxt)); evaluations+=1
+            assert evaluations<=budget
+            h=[a+float(dt)*(b+c)/2 for a,b,c in zip(x,v,v1)]
+            err=max(abs(b-c)/(atol+rtol*max(abs(a),abs(c))) for a,b,c in zip(x,e,h))
+            ok=err<=1; trace.extend([float(t),float(nxt),err,int(ok)])
+            if ok:
+                x=h; t=nxt; accepted+=1; v=None
+                if err<=.25 and t%(2*dt)==0 and t+2*dt<=1: dt*=2
+            else:
+                rejected+=1; assert dt>minimum; dt/=2
+        return x,trace,[accepted,rejected,evaluations]
     for i in range(3):
         t=i/3; nxt=(i+1)/3; dt=nxt-t
         v=guided(x,t); e=[a+dt*b for a,b in zip(x,v)]

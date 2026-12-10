@@ -1,0 +1,76 @@
+# Adaptive flow integration on an exactly representable dyadic time grid.
+# Embedded Euler/Heun estimate; local error control, not a global proof
+# or perceptual-quality score. Never silently accept an over-budget step.
+use "generative.nex";
+
+# Controller [tick,step,min_step,grid,accepted,rejected,evaluations,budget].
+# cfg [initial_level,max_level,evaluation_budget]; grid=2^max_level.
+fn na_open(level,max_level,budget) {
+  assert(level>=0 && floor(level)==level && max_level>=level && max_level<=20 && floor(max_level)==max_level);
+  assert(budget>=2 && budget<=512 && floor(budget)==budget);
+  let grid=1; let i=0;
+  while i<max_level { grid=grid*2; i=i+1; }
+  let step=grid; i=0;
+  while i<level { step=step/2; i=i+1; }
+  let s=array(8); s[1]=step; s[2]=1; s[3]=grid; s[7]=budget;
+  return s;
+}
+fn na_times(s) {
+  assert(s[0]<s[3] && s[1]>=1 && s[0]+s[1]<=s[3]);
+  let out=array(2); out[0]=s[0]/s[3]; out[1]=(s[0]+s[1])/s[3]; return out;
+}
+# Count guided evaluations (one or two model calls depending on CFG).
+fn na_eval(s) {
+  assert(s[6]<s[7]); s[6]=s[6]+1; return 0;
+}
+# Infinity norm of the componentwise local estimate. Each accepted
+# component meets its own absolute + relative tolerance, not a global RMS.
+fn na_error(x,euler,heun,atol,rtol) {
+  nt_shape(x,len(x)); nt_shape(euler,len(x)); nt_shape(heun,len(x));
+  assert(atol>=1e-15 && atol<=1 && rtol>=0 && rtol<=1);
+  nt_finite(x); nt_finite(euler); nt_finite(heun);
+  let error=0; let i=0;
+  while i<len(x) {
+    let scale=atol+rtol*max(abs(x[i]),abs(heun[i]));
+    error=max(error,abs(heun[i]-euler[i])/scale); i=i+1;
+  }
+  return error;
+}
+# Commit time only on accepted proposals. Return 1 accept, 0 reject.
+# Double only on aligned grid boundaries to avoid fractional tick drift.
+fn na_commit(s,err) {
+  assert(err>=0 && err<=1e220);
+  if err>1 {
+    s[5]=s[5]+1; assert(s[1]>s[2]); s[1]=s[1]/2;
+    return 0;
+  }
+  s[0]=s[0]+s[1]; s[4]=s[4]+1;
+  if err<=0.25 && s[0]%(2*s[1])==0 && s[0]+2*s[1]<=s[3] {
+    s[1]=s[1]*2;
+  }
+  return 1;
+}
+# control [atol,rtol,initial_level,max_level,guided_evaluation_budget].
+# Result [final latent, flat telemetry, controller]. Telemetry records
+# [t,next,error,accepted] for every attempted step, including refusals.
+# Accepted state is never overwritten by a rejected Euler or Heun proposal.
+fn na_sample(initial,ctx,nctx,empty,nempty,p,cfg,scale,control) {
+  let dm=ng_dims(cfg); nt_shape(initial,dm[0]*dm[1]); nt_finite(initial);
+  assert(len(control)==5 && scale>=0 && scale<=100);
+  assert(control[0]>=1e-15 && control[0]<=1 && control[1]>=0 && control[1]<=1);
+  let s=na_open(control[2],control[3],control[4]);
+  let x=initial; let logbook=list(); let have=0; let v=array(1);
+  while s[0]<s[3] {
+    let times=na_times(s); let t=times[0]; let next=times[1];
+    if !have { na_eval(s); v=ng_guided(x,ctx,nctx,empty,nempty,p,cfg,t,scale); have=1; }
+    let e=nv_flow_euler(x,v,t,next);
+    na_eval(s);
+    let v1=ng_guided(e,ctx,nctx,empty,nempty,p,cfg,next,scale);
+    let h=nv_flow_heun(x,v,v1,t,next);
+    let error=na_error(x,e,h,control[0],control[1]);
+    let accepted=na_commit(s,error);
+    push(logbook,t); push(logbook,next); push(logbook,error); push(logbook,accepted);
+    if accepted { x=h; have=0; }
+  }
+  let out=list(); push(out,x); push(out,logbook); push(out,s); return out;
+}
