@@ -65,6 +65,7 @@ def main(command=None):
     budget=src.with_name("incremental_graph_budget.nex")
     live=src.with_name("incremental_graph_live.nex")
     local=src.with_name("incremental_graph_local.nex")
+    calibrated=src.with_name("incremental_graph_calibrated.nex")
     want=expected(); assert len(want)==680
     with tempfile.TemporaryDirectory() as tmp:
         for mode,prefix in variants:
@@ -101,7 +102,13 @@ def main(command=None):
             for n in (1,2,3):
                 r=subprocess.run(prefix+[str(live),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+            r=subprocess.run(prefix+[str(calibrated),"0"],cwd=tmp,capture_output=True,text=True,timeout=300)
+            assert r.returncode==0 and r.stdout.strip()=="PASS explicit convolution crossover and exact graph parity",(mode,r.stdout,r.stderr)
+            for n in (1,2,3,4):
+                r=subprocess.run(prefix+[str(calibrated),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
     print("PASS persistent neural DAG: 680 values/metadata, eight transitions, six refusals")
     print("PASS graph cache budget: exact retained payload and two refusals")
     print("PASS local exact DAG: 680 independent values/metadata and two refusals")
+    print("PASS explicit crossover and four refusals")
 if __name__=="__main__": main()

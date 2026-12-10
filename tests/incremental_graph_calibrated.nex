@@ -1,0 +1,33 @@
+use "../lib/incremental_graph.nex";
+fn gc_pair(x,y) { let q=list(); push(q,x); push(q,y); return q; }
+fn main() {
+  let mode=arg(0); let h=5; let w=7; let c=2; let x=array(70);
+  let cfg=array(6); cfg[0]=h; cfg[1]=w; cfg[2]=c; cfg[3]=3; cfg[4]=3; cfg[5]=1;
+  let ops=array(4); ops[1]=1; ops[2]=2; ops[3]=1;
+  let a=array(4); let b=array(4); let i=0;
+  while i<4 { a[i]=i-1; b[i]=0-1; i=i+1; }
+  let k=array(36); let z=array(2); k[8]=1; k[27]=1;
+  let p=list(); push(p,list()); push(p,gc_pair(k,z)); push(p,list()); push(p,gc_pair(k,z));
+  let s=nig_open(x,cfg,ops,a,b,p,1); let limits=array(4); i=0;
+  while i<4 { limits[i]=35; i=i+1; } limits[1]=4; limits[3]=5;
+  assert(arity("tensor_crows")==9 && arity("tensor_csel")==8);
+  if mode==1 { limits[1]=0; nig_update_calibrated(s,x,1,limits); return 0; }
+  if mode==2 { limits[1]=36; nig_update_calibrated(s,x,1,limits); return 0; }
+  if mode==3 { limits[1]=4.5; nig_update_calibrated(s,x,1,limits); return 0; }
+  if mode==4 { nig_update_calibrated(s,x,1,array(1)); return 0; }
+  x[0]=0.5;
+  let r=nig_update_calibrated(s,x,1,limits); let base=nig_update_local(s,x,1);
+  assert(r[1][1]==35 && base[1][1]==4 && r[1][3]==4 && base[1][3]==4);
+  assert(r[2][1]==1 && r[2][2]==1 && r[2][3]==1);
+  let dense=nig_dense(s,x); i=0;
+  while i<4 {
+    let j=0;
+    while j<70 { assert(r[0][5][i][j]==dense[i][j] && r[0][5][i][j]==base[0][5][i][j] && s[5][i][j]==0); j=j+1; }
+    i=i+1;
+  }
+  let d=ndx_update_cutoff(s[6][1],x,1,4);
+  assert(d[1]==1 && d[2]==4 && d[3]==6 && d[4]==35);
+  let no=nig_update_calibrated(r[0],x,1,limits); assert(no[0][7]==r[0][7]);
+  i=0; while i<4 { assert(no[1][i]==0 && no[2][i]==0); i=i+1; }
+  print("PASS explicit convolution crossover and exact graph parity");
+}

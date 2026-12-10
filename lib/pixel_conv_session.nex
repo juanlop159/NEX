@@ -33,7 +33,7 @@ fn ndx_mask(s,x) {
 # Saturated support needs no position list, gather, or per-pixel blit.
 # Keep the same convolution accumulator and immutable tile layout.
 # The caller has already validated the input and the 50M work limit.
-fn ndx_full(s,sx,changed) {
+fn ndx_full(s,sx,changed,selected) {
   let h=s[0]; let w=s[1]; let ci=s[2]; let co=s[3]; let th=s[4]; let tw=s[5];
   let args=list(); push(args,sx); push(args,s[6]); push(args,s[7]);
   push(args,h); push(args,w); push(args,ci); push(args,co); push(args,0); push(args,h*w);
@@ -52,14 +52,22 @@ fn ndx_full(s,sx,changed) {
   let next=list(); i=0;
   while i<8 { push(next,s[i]); i=i+1; }
   push(next,sx); push(next,tiles); push(next,s[10]+1);
-  let result=list(); push(result,next); push(result,changed); push(result,h*w);
+  let result=list(); push(result,next); push(result,changed); push(result,selected);
   push(result,len(tiles)); push(result,h*w); return result;
 }
 # Result [new state, changed input pixels, selected output pixels,
 # copied tiles, actual convolution positions]. A compatible runtime
 # without tensor_csel can use dense evaluation; report that explicitly.
 fn ndx_update(s,x,policy) {
+  return ndx_update_cutoff(s,x,policy,s[0]*s[1]);
+}
+# Explicit calibrated threshold, in output positions. At or above this
+# count, rebuild the complete contiguous result if the runtime supports
+# tensor_crows. A full rebuild may replace numerically unchanged tiles.
+# Actual convolution work and selected support remain distinct.
+fn ndx_update_cutoff(s,x,policy,cutoff) {
   assert(policy==0 || policy==1);
+  assert(cutoff>=1 && cutoff<=s[0]*s[1] && floor(cutoff)==cutoff);
   let m=ndx_mask(s,x); let result=list();
   if m[1]==0 {
     push(result,s); push(result,0); push(result,0); push(result,0); push(result,0);
@@ -70,7 +78,7 @@ fn ndx_update(s,x,policy) {
   let cols=floor((w+tw-1)/tw);
   let sx=nds_copy(x); let count=m[2];
   nt_dim(count); assert(count*ci*co*9<=50000000);
-  if policy==1 && count==h*w && arity("tensor_crows")==9 { return ndx_full(s,sx,m[1]); }
+  if policy==1 && count>=cutoff && arity("tensor_crows")==9 { return ndx_full(s,sx,m[1],count); }
   let pos=array(count); let at=0; let i=0;
   while i<h*w {
     if m[0][i] { pos[at]=i; at=at+1; }

@@ -286,7 +286,19 @@ fn nig_local_eval(op,x,y,old,ma,mb,cfg) {
 # Conv and global GroupNorm use their existing exact paths; local nodes
 # consume actual numeric masks instead of invalidating entire tensors.
 fn nig_update_local(s,x,policy) {
+  let cutoffs=array(len(s[1])); let i=0;
+  while i<len(cutoffs) { cutoffs[i]=s[0][0]*s[0][1]; i=i+1; }
+  return nig_update_calibrated(s,x,policy,cutoffs);
+}
+# Explicit per-node crossover vector, in selected output pixels.
+# No thresholds are inferred from timings and no default is changed.
+# Only convolution nodes consume a threshold; all entries validated.
+fn nig_update_calibrated(s,x,policy,cutoffs) {
   assert(policy==0 || policy==1);
+  nt_shape(cutoffs,len(s[1])); let ci=0;
+  while ci<len(cutoffs) {
+    assert(cutoffs[ci]>=1 && cutoffs[ci]<=s[0][0]*s[0][1] && floor(cutoffs[ci])==cutoffs[ci]); ci=ci+1;
+  }
   let cfg=s[0]; let ops=s[1]; let a=s[2]; let b=s[3]; let p=s[4]; let n=len(ops);
   let old=s[5]; let prior=s[6]; let work=array(n); let changed=array(n);
   let pixels=cfg[0]*cfg[1]; let c=cfg[2]; nt_shape(x,pixels*c);
@@ -303,7 +315,7 @@ fn nig_update_local(s,x,policy) {
     if dirty {
       let v=outputs[a[i]]; let out=array(1); let mask=clean;
       if op==1 {
-        let patch=ndx_update(prior[i],v,policy);
+        let patch=ndx_update_cutoff(prior[i],v,policy,cutoffs[i]);
         push(sessions,patch[0]); work[i]=patch[4]; out=nds_dense(patch[0]);
         mask=ndm_diff(out,old[i],c,1); changed[i]=nig_count(mask);
       } else {
