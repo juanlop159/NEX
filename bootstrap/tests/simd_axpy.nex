@@ -1,0 +1,45 @@
+# Native-only tests for exact two-lane memory and arithmetic semantics.
+use "../rt_native.nex";
+use "conformance.nex";
+fn main() {
+  let m=mem_new();
+  let n=sys_argc(m);
+  if n>1 {
+    let code=sys_arg(m,1,1000,8);
+    if code==1 {
+      let mode=ld8(m,1000)-48;
+      if mode==1 { f_axpy2(m,0-1,4000,f_int(1)); return 0; }
+      if mode==2 { f_axpy2(m,4000,sys_limit(m)-16,f_int(1)); return 0; }
+      if mode==3 { f_axpy2(m,sys_limit(m)-16,4000,f_int(1)); return 0; }
+      if mode==4 {
+        let a=sys_map(m,65536);
+        sys_unmap(m,a,65536);
+        f_axpy2(m,4000,a,f_int(1)); return 0;
+      }
+    }
+    return 2;
+  }
+  st64(m,15990000,0);
+  st64(m,4000,f_int(3)); st64(m,4008,f_int(0-5));
+  st64(m,5000,f_int(7)); st64(m,5008,f_int(11));
+  st64(m,3992,123); st64(m,4016,456);
+  f_axpy2(m,4000,5000,f_int(2));
+  check(m,"lane zero",ld64(m,4000),f_int(17));
+  check(m,"lane one",ld64(m,4008),f_int(17));
+  check(m,"before guard",ld64(m,3992),123);
+  check(m,"after guard",ld64(m,4016),456);
+  # The input lanes are loaded before any store, including overlapping spans.
+  st64(m,6000,f_int(1)); st64(m,6008,f_int(2)); st64(m,6016,f_int(3));
+  f_axpy2(m,6008,6000,f_int(2));
+  check(m,"overlap first",ld64(m,6008),f_int(4));
+  check(m,"overlap second",ld64(m,6016),f_int(7));
+  # (1+2^-27)*(1-2^-27) rounds to 1; subtract 1 gives zero, unlike FMA.
+  let eps=f_div(f_int(1),f_int(134217728));
+  let av=f_add(f_int(1),eps);
+  st64(m,4000,f_int(0-1)); st64(m,4008,0);
+  st64(m,5000,f_sub(f_int(1),eps)); st64(m,5008,1);
+  f_axpy2(m,4000,5000,av);
+  check(m,"no contraction",ld64(m,4000),0);
+  check(m,"subnormal lane",ld64(m,4008),f_mul(av,1));
+  return ld64(m,15990000);
+}

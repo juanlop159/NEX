@@ -114,6 +114,7 @@ fn builtin(m, id, base, argc) {
   if id == 26 { return bi_unquote(m, base, a0); }
   if id == 27 { return bi_read(m, base, a0); }
   if id == 40 || id == 41 { return bi_range(m, base, id); }
+  if id == 42 { return bi_gemm(m,base); }
   if id == 35 { return bi_write_text(m, base); }
   if id == 30 {
     if !need_str(m, a0) { return 0; }
@@ -437,6 +438,64 @@ fn bi_range(m,base,id) {
   }
   sys_close(m,fd);
   return ret_bytes(m,base,A_FILE(),count);
+}
+# Dense GEMM with explicit checked shapes, finite bounded numeric arrays and
+# ascending reduction order. Allocate once, then reload moving-GC roots.
+fn bi_gemm_dim(m,v) {
+  if kind(v)!=0 || !f_le(f_int(1),v) || !f_le(v,f_int(1048576)) || !f_eq(v,f_floor(v)) {
+    vm_fail(m,"tensor_gemm: invalid dimensions"); return 0;
+  }
+  return f_trunc(v);
+}
+fn bi_gemm_finite(m,v) {
+  # Exact binary64 bit pattern of 1e100, same domain as nt_finite.
+  let cap=6103021453049119613;
+  let i=0; let n=arr_len(m,v);
+  while i<n {
+    if !f_le(f_abs(arr_at(m,v,i)),cap) { vm_fail(m,"tensor_gemm: nonfinite or unbounded input"); return 0; }
+    i=i+1;
+  }
+  return 1;
+}
+fn bi_gemm(m,base) {
+  let a=arg_at(m,base,0); let b=arg_at(m,base,1);
+  if kind(a)!=1 || kind(b)!=1 { vm_fail(m,"tensor_gemm: expected arrays"); return 0; }
+  let rows=bi_gemm_dim(m,arg_at(m,base,2));
+  let k=bi_gemm_dim(m,arg_at(m,base,3));
+  let cols=bi_gemm_dim(m,arg_at(m,base,4));
+  if failed(m) { return 0; }
+  if rows*k>1048576 || k*cols>1048576 || rows*cols>1048576 || rows*k*cols>50000000 ||
+     arr_len(m,a)!=rows*k || arr_len(m,b)!=k*cols {
+    vm_fail(m,"tensor_gemm: shape or work limit"); return 0;
+  }
+  if !bi_gemm_finite(m,a) || !bi_gemm_finite(m,b) { return 0; }
+  let out=alloc(m,4,2+rows*cols);
+  if failed(m) { return 0; }
+  st64(m,out+8,rows*cols);
+  # Allocation may move a/b. All input references were rooted on the stack.
+  a=arg_at(m,base,0); b=arg_at(m,base,1);
+  let pa=vaddr(a)+16; let pb=vaddr(b)+16; let pc=out+16;
+  # No allocations or calls into bytecode after obtaining raw addresses.
+  let i=0;
+  while i<rows {
+    let t=0;
+    while t<k {
+      let av=ld64(m,pa+8*(i*k+t));
+      let dst=pc+8*i*cols; let src=pb+8*t*cols;
+      let j=0;
+      while j+1<cols {
+        f_axpy2(m,dst+8*j,src+8*j,av);
+        j=j+2;
+      }
+      if j<cols {
+        let p=dst+8*j;
+        st64(m,p,f_add(ld64(m,p),f_mul(av,ld64(m,src+8*j))));
+      }
+      t=t+1;
+    }
+    i=i+1;
+  }
+  return ret(m,base,mkref(4,out));
 }
 fn bi_write_text(m, base) {
   let p = arg_at(m, base, 0);

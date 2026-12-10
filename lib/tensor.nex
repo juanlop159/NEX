@@ -111,3 +111,13 @@ fn nt_conv2d(x, weights, bias, h, w, ci, co, kh, kw) {
   }
   return out;
 }
+
+# Opt-in accelerated builtin, retaining nt_matmul as an independent scalar
+# oracle and supporting older runtimes through its original path.
+fn nt_matmul_fast(a,b,m,k,n) {
+  if arity("tensor_gemm")==5 {
+    let args=list(); push(args,a); push(args,b); push(args,m); push(args,k); push(args,n);
+    return primitive("tensor_gemm",args);
+  }
+  return nt_matmul(a,b,m,k,n);
+}
