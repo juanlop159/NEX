@@ -7,6 +7,9 @@ on:
       - 'lib/unet_ops.nex'
       - 'lib/unet_spatial.nex'
       - 'lib/cifar_unet.nex'
+      - 'lib/cifar_sample.nex'
+      - 'tests/cifar_sample_check.py'
+      - 'tests/image_external/cifar_sample.nex'
       - 'tests/cifar_full_check.py'
       - 'tests/image_external/cifar_full.nex'
       - 'lib/ddpm.nex'
@@ -30,7 +33,7 @@ concurrency:
 jobs:
   stem:
     name: CIFAR10 U-Net partial weights (${{ matrix.target }})
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +71,9 @@ jobs:
       - name: Full graph epsilon prediction and block traces
         run: |
           python tests/cifar_full_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-full.json"
+      - name: Four-step learned image trajectory and exact RGB
+        run: |
+          python tests/cifar_sample_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-sample.json"
       - name: Retain report
         if: always()
         uses: actions/upload-artifact@v4
@@ -76,4 +82,6 @@ jobs:
           path: |
             ${{ runner.temp }}/cifar-stem.json
             ${{ runner.temp }}/cifar-full.json
+            ${{ runner.temp }}/cifar-sample.json
+            ${{ runner.temp }}/cifar-sample.png
           if-no-files-found: ignore

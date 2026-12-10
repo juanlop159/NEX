@@ -67,7 +67,7 @@ fn nu_linear(s,x,name,rows,di,dout) {
 fn nu_conv3(s,x,name,h,w,ci,co) {
   nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co);
   nt_shape(x,h*w*ci); nt_dim(h*w*co);
-  assert(ci*9<=1048576 && h*w*ci*co*9<=600000000);
+  assert(ci*9<=1048576 && h*w*ci*co*9<=640000000);
   let e=ne_entry(s,concat(name,".weight"),nu_shape4(co,ci,3,3));
   nw_need(e[1]=="F32");
   let bias=ne_param(s,concat(name,".bias"),ne_shape1(co));

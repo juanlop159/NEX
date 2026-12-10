@@ -91,3 +91,26 @@ The gate compares every epsilon value and 36 trace values for 8x8 (run
 and interpret) and original 32x32 (run), with unchanged tolerance
 abs=1e-9, rel=1e-8. No native full-weight graph run is claimed by this
 gate. The complete adapter and reference are new and not yet executed.
+
+## Four-step trajectory and precise reference contract
+
+The full 32x32 upsample convolution has 32*32*256*256*9 = 603,979,776
+nominal products. The outer U-Net layer cap is explicitly raised from
+600 to 640 million for this model; the per-kernel 50-million cap, resident
+array cap, spatial halo limits and accumulation order remain unchanged.
+The Diffusers reference uses classic attention with upcast_softmax disabled
+because legacy blocks otherwise downcast FP64 scores to FP32. The only
+reference adaptations are the FP64 sinusoid and FP64 softmax; no weights,
+model topology or numerical tolerances change.
+
+lib/cifar_sample.nex connects the complete predictor to nd_step with a
+shared explicit F32 Gaussian noise fixture (initial plus four noise arrays)
+and four leading-spaced timesteps [750,500,250,0]. It reuses the checkpoint
+index for all steps. The independent oracle uses upstream Diffusers FP64
+and a Decimal schedule with the Gaussian posterior precision formula.
+It compares all 12,288 intermediate sample values and 3,072 final RGB
+channels, requiring exact PNG pixels. CI retains the resulting PNG only
+if these checks succeed. Four steps are deliberately a correctness smoke
+test, not a quality baseline or a claim of competitive text-to-image
+performance. The trained model is unconditional; no prompt is accepted.
+All new full-graph and sample checks are pending actual execution.

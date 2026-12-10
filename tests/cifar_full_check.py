@@ -40,6 +40,17 @@ def model(path,cfg):
     m.load_state_dict(p,strict=True)
     # Classic attention rather than fused, platform-dependent SDPA.
     m.set_attn_processor(AttnProcessor())
+    # Legacy DDPM attention explicitly casts scores to float32 before
+    # softmax, even when the entire model is double. For this FP64
+    # comparison disable that cast; do not alter learned parameters.
+    for module in m.modules():
+        if hasattr(module,"upcast_softmax"):
+            module.upcast_softmax=False
+    import types
+    def project(self,timesteps):
+        angles=timesteps.double()[:,None]*torch.exp(-math.log(10000)*torch.arange(64,dtype=torch.float64)/63)
+        return torch.cat([angles.sin(),angles.cos()],dim=-1)
+    m.time_proj.forward=types.MethodType(project,m.time_proj)
     return m
 
 def reference(path,cfg,n):
@@ -58,15 +69,6 @@ def reference(path,cfg,n):
     register(m.conv_out)
     t=317 if n==8 else 731
     x=torch.tensor([((i*13+7)%41-20)/16 for i in range(n*n*3)],dtype=torch.float64).reshape(1,n,n,3).permute(0,3,1,2)
-    # Diffusers v0.30.3 positional TimeEmbedding constructs frequencies in
-    # float32 and then casts to sample dtype. Override ONLY the weight-free
-    # time projection to evaluate the configured sinusoid in FP64, matching
-    # the explicitly documented NEX precision contract and stem oracle.
-    import types
-    def project(self,timesteps):
-        angles=timesteps.double()[:,None]*torch.exp(-math.log(10000)*torch.arange(64,dtype=torch.float64)/63)
-        return torch.cat([angles.sin(),angles.cos()],dim=-1)
-    m.time_proj.forward=types.MethodType(project,m.time_proj)
     with torch.inference_mode(): y=m(x,t).sample
     for hook in hooks: hook.remove()
     assert len(trace)==36 and tuple(y.shape)==(1,3,n,n)
@@ -110,7 +112,7 @@ def main():
                                  rmse=math.sqrt(math.fsum(d*d for d in diff[36:])/(n*n*3))))
     report={"schema":"nex-cifar-full/1","source_commit":subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),"checkpoint_revision":REV,"checkpoint_sha256":SHA,
             "nex_binary_sha256":digest(exe),"platform":platform.platform(),"machine":platform.machine(),"runs":runs,
-            "reference":"Diffusers 0.30.3 UNet2DModel, strict original weights, classic attention, only parameter-free sinusoid evaluated in FP64",
+            "reference":"Diffusers 0.30.3 UNet2DModel, strict original weights, classic attention, sinusoid and softmax kept in FP64",
             "scope":"complete epsilon predictor, 8x8 and original 32x32 inputs; no generation or native VM throughput claim"}
     with a.report.open("x",encoding="utf-8") as f: json.dump(report,f,indent=2)
     print(json.dumps(report,indent=2))

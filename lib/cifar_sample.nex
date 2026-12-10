@@ -1,0 +1,26 @@
+# Explicit-noise DDPM trajectory driven by original CIFAR10 U-Net.
+use "cifar_unet.nex";
+use "ddpm.nex";
+fn nu_cifar_sample(path,initial,noises,n,steps) {
+  assert(n==32 && steps>=2 && steps<=16 && floor(steps)==steps);
+  nt_shape(initial,n*n*3); nt_finite(initial);
+  assert(len(noises)==steps);
+  let i=0;
+  while i<steps { nt_shape(noises[i],len(initial)); nt_finite(noises[i]); i=i+1; }
+  let s=ne_open(path); let a=nd_schedule(1000,0.0001,0.02);
+  let times=nd_timesteps(1000,steps); let x=initial; let trace=list(); i=0;
+  while i<steps {
+    let t=times[i]; let prev=0-1;
+    if i+1<steps { prev=times[i+1]; }
+    let e=nu_cifar_predict_session(s,x,n,t)[0];
+    x=nd_step(x,e,noises[i],a,t,prev,1,1)[2];
+    push(trace,x); i=i+1;
+  }
+  return trace;
+}
+fn nu_cifar_rgb(x,n) {
+  nt_shape(x,n*n*3); nt_finite(x);
+  let rgb=array(len(x)); let i=0;
+  while i<len(x) { rgb[i]=floor(127.5*(1+max(0-1,min(1,x[i])))+0.5); i=i+1; }
+  return rgb;
+}
