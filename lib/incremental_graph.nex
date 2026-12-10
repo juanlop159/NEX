@@ -296,12 +296,19 @@ fn nig_update_local(s,x,policy) {
 # Trusted graph inputs and parent pixel mask. Return [output, actual
 # pixel mask, evaluated pixels, changed pixels, evaluated groups].
 fn nig_group_eval(x,prior,old,p,cfg,ma) {
+  return nig_group_eval_cutoff(x,prior,old,p,cfg,ma,cfg[5]);
+}
+# Stop discovering dirty groups once the calibrated threshold is met.
+# Dense fallback evaluates ALL groups; telemetry is evaluated groups,
+# not an estimate of the unobserved actual changed group count.
+fn nig_group_eval_cutoff(x,prior,old,p,cfg,ma,cutoff) {
   let c=cfg[2]; let groups=cfg[5]; let width=c/groups; let pixels=cfg[0]*cfg[1];
+  assert(cutoff>=1 && cutoff<=groups && floor(cutoff)==cutoff);
   let dirty=array(groups); let total=0; let i=0;
-  while i<pixels && total<groups {
+  while i<pixels && total<cutoff {
     if ma[i] {
       let j=0;
-      while j<c && total<groups {
+      while j<c && total<cutoff {
         let g=floor(j/width); let at=i*c+j;
         if !dirty[g] && x[at]!=prior[at] { dirty[g]=1; total=total+1; }
         j=j+1;
@@ -311,7 +318,8 @@ fn nig_group_eval(x,prior,old,p,cfg,ma) {
   }
   let out=old; let mask=array(pixels); let changed=0; let copied=0; let work=0;
   if total>0 { work=pixels; }
-  if total==groups {
+  if total>=cutoff {
+    total=groups;
     out=nig_eval(4,x,x,p,cfg); mask=ndm_diff(out,old,c,1); changed=nig_count(mask);
     if changed==0 { out=old; }
   } else {
@@ -363,7 +371,20 @@ fn nig_update_grouped(s,x,policy,cutoffs) {
   return nig_update_graph_mode(s,x,policy,cutoffs,1);
 }
 fn nig_update_graph_mode(s,x,policy,cutoffs,scoped) {
-  assert((policy==0 || policy==1) && (scoped==0 || scoped==1));
+  assert(scoped==0 || scoped==1);
+  return nig_update_graph_policy(s,x,policy,cutoffs,scoped,list());
+}
+# Explicit per-node group threshold vector, independent of convolution
+# cutoffs. No automatic hardware-wide threshold selection.
+fn nig_update_norm_calibrated(s,x,policy,cutoffs,normcuts) {
+  nt_shape(normcuts,len(s[1])); let i=0;
+  while i<len(normcuts) {
+    assert(normcuts[i]>=1 && normcuts[i]<=s[0][5] && floor(normcuts[i])==normcuts[i]); i=i+1;
+  }
+  return nig_update_graph_policy(s,x,policy,cutoffs,2,normcuts);
+}
+fn nig_update_graph_policy(s,x,policy,cutoffs,scoped,normcuts) {
+  assert((policy==0 || policy==1) && (scoped==0 || scoped==1 || scoped==2));
   nt_shape(cutoffs,len(s[1])); let ci=0;
   while ci<len(cutoffs) {
     assert(cutoffs[ci]>=1 && cutoffs[ci]<=s[0][0]*s[0][1] && floor(cutoffs[ci])==cutoffs[ci]); ci=ci+1;
@@ -390,7 +411,8 @@ fn nig_update_graph_mode(s,x,policy,cutoffs,scoped) {
       } else {
         if op==4 {
           if scoped {
-            let q=nig_group_eval(v,old[a[i]],old[i],p[i],cfg,masks[a[i]]);
+            let cutoff=cfg[5]; if scoped==2 { cutoff=normcuts[i]; }
+            let q=nig_group_eval_cutoff(v,old[a[i]],old[i],p[i],cfg,masks[a[i]],cutoff);
             out=q[0]; mask=q[1]; work[i]=q[2]; changed[i]=q[3]; norms[i]=q[4];
           } else {
             out=nig_eval(op,v,v,p[i],cfg); work[i]=pixels;

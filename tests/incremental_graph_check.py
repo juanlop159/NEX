@@ -129,6 +129,7 @@ def main(command=None):
     calibrated=src.with_name("incremental_graph_calibrated.nex")
     grouped=src.with_name("incremental_graph_grouped.nex")
     recompute=src.with_name("recompute_plan.nex")
+    normcal=src.with_name("incremental_graph_norm_calibrated.nex")
     want=expected(); assert len(want)==680
     with tempfile.TemporaryDirectory() as tmp:
         for mode,prefix in variants:
@@ -179,6 +180,18 @@ def main(command=None):
             for i,(a,b) in enumerate(zip(got,want_groups)):
                 if i%93<3: assert a==b,(mode,i,a,b)
                 else: assert math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8),(mode,i,a,b)
+            r=subprocess.run(prefix+[str(normcal),"0"],cwd=tmp,capture_output=True,text=True,timeout=300)
+            assert r.returncode==0,(mode,r.stdout[-500:],r.stderr)
+            lines=r.stdout.splitlines()
+            assert lines[-1]=="PASS calibrated group-scoped normalization"
+            got=list(map(float,lines[:-1])); want_groups=group_expected()
+            assert len(got)==len(want_groups)==465
+            for i,(a,b) in enumerate(zip(got,want_groups)):
+                if i%93<3: assert a==b,(mode,i,a,b)
+                else: assert math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8),(mode,i,a,b)
+            for n in (1,2,3,4):
+                r=subprocess.run(prefix+[str(normcal),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
             r=subprocess.run(prefix+[str(recompute),"0"],cwd=tmp,capture_output=True,text=True,timeout=300)
             assert r.returncode==0,(mode,r.stdout[-500:],r.stderr)
             recompute_check(r.stdout.splitlines())
