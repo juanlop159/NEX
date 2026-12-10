@@ -63,7 +63,7 @@ fn nu_cifar_predict_session(s,x,n,t) {
     nu_cifar_trace(trace,y); level=level+1;
   }
   assert(len(skips)==0 && len(skip_channels)==0 && h==n && c==128);
-  let eps=nu_conv3(s,nu_silu(nu_norm(s,y,"conv_norm_out",h,h,c,32,0.000001)),"conv_out",h,h,c,3);
+  let eps=nu_conv3(s,nu_norm_silu(s,y,"conv_norm_out",h,h,c,32,0.000001),"conv_out",h,h,c,3);
   nt_finite(eps); nu_cifar_trace(trace,eps);
   let result=list(); push(result,eps); push(result,trace); return result;
 }

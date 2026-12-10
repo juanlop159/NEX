@@ -99,14 +99,28 @@ fn nu_norm(s,x,name,h,w,c,groups,eps) {
   let b=ne_param(s,concat(name,".bias"),ne_shape1(c));
   return nu_groupnorm(x,g,b,h,w,c,groups,eps);
 }
+# Exact fused normalisation/activation for residual and output stages.
+fn nu_gsilu(x,gain,bias,h,w,c,groups,eps) {
+  if arity("tensor_gsilu")==8 {
+    let args=list(); push(args,x); push(args,gain); push(args,bias);
+    push(args,h); push(args,w); push(args,c); push(args,groups); push(args,eps);
+    return primitive("tensor_gsilu",args);
+  }
+  return nu_silu(nu_groupnorm(x,gain,bias,h,w,c,groups,eps));
+}
+fn nu_norm_silu(s,x,name,h,w,c,groups,eps) {
+  let g=ne_param(s,concat(name,".weight"),ne_shape1(c));
+  let b=ne_param(s,concat(name,".bias"),ne_shape1(c));
+  return nu_gsilu(x,g,b,h,w,c,groups,eps);
+}
 # Same-width residual block, additive time conditioning, no dropout in
 # inference. Different-width shortcut, down/up blocks and attention remain.
 fn nu_resnet_same(s,x,temb,name,h,w,c,groups,td,eps) {
   nt_shape(temb,td);
-  let y=nu_conv3(s,nu_silu(nu_norm(s,x,concat(name,".norm1"),h,w,c,groups,eps)),concat(name,".conv1"),h,w,c,c);
+  let y=nu_conv3(s,nu_norm_silu(s,x,concat(name,".norm1"),h,w,c,groups,eps),concat(name,".conv1"),h,w,c,c);
   let time=nu_linear(s,nu_silu(temb),concat(name,".time_emb_proj"),1,td,c);
   let i=0; while i<len(y) { y[i]=y[i]+time[i%c]; i=i+1; }
-  y=nu_conv3(s,nu_silu(nu_norm(s,y,concat(name,".norm2"),h,w,c,groups,eps)),concat(name,".conv2"),h,w,c,c);
+  y=nu_conv3(s,nu_norm_silu(s,y,concat(name,".norm2"),h,w,c,groups,eps),concat(name,".conv2"),h,w,c,c);
   return nx_add(x,y);
 }
 # Initial CIFAR10 stages using explicit dimensions. No full denoiser yet.

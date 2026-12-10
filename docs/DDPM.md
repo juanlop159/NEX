@@ -214,3 +214,19 @@ stride-one and halo implementations remain unchanged. The fixture checks
 2,700 rational outputs over 180 shapes, unequal blocks including row
 crossings, eight refusals and a non-contraction cancellation witness.
 No measured speedup is claimed until paired real-weight execution.
+
+## Fused GroupNorm and SiLU
+
+The optional tensor_gsilu(x,gain,bias,h,w,c,groups,eps) primitive keeps
+one output array rather than a normalised tensor followed by a separate
+SiLU tensor. Global per-group mean and population variance are evaluated
+in exactly the former HWC order. The affine expression and stable SiLU
+branch use the same individual FP64 roundings. This is operator fusion,
+not fused multiply-add or a change in precision. Residual and final
+output stages use nu_norm_silu, with the original operations as fallback.
+Attention's GroupNorm remains unfused, because no SiLU follows it. The
+fixture compares 576 independent outputs in 12 configurations including
+constant groups, large input magnitude and saturated activation tails,
+and exact equality with the unfused route plus seven invalid cases. The
+GC fixture requires actual relocation inside both new kernels and checks
+source preservation and known outputs. No measured speedup yet.

@@ -748,7 +748,7 @@ def check_simd(nexc, work):
     assert r.returncode == 0, (r.stdout, r.stderr)
     r = run_native(gc_kernel)
     assert r.returncode == 0 and not r.stdout and not r.stderr, (r.returncode, r.stdout, r.stderr)
-    print("PASS GEMM, convolution, stride-two, MHA and weight decoders: forced moving collection, preserved roots and exact outputs")
+    print("PASS GEMM, convolution, spatial blocks, stride-two, GroupNorm SiLU, MHA and weight decoders: forced moving collection, preserved roots and exact outputs")
     # Independent IEEE binary oracle. Never use NEX's scalar decoder to
     # generate expected bits. Canonicalize signed zero by contract.
     fixture = work / "weight-bits-oracle.bin"

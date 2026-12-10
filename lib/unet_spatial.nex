@@ -121,10 +121,10 @@ fn nu_shortcut(s,x,name,h,w,ci,co) {
 fn nu_resnet(s,x,temb,name,h,w,ci,co,groups,td,eps) {
   if ci==co { return nu_resnet_same(s,x,temb,name,h,w,ci,groups,td,eps); }
   nt_shape(temb,td);
-  let y=nu_conv3(s,nu_silu(nu_norm(s,x,concat(name,".norm1"),h,w,ci,groups,eps)),concat(name,".conv1"),h,w,ci,co);
+  let y=nu_conv3(s,nu_norm_silu(s,x,concat(name,".norm1"),h,w,ci,groups,eps),concat(name,".conv1"),h,w,ci,co);
   let time=nu_linear(s,nu_silu(temb),concat(name,".time_emb_proj"),1,td,co);
   let i=0; while i<len(y) { y[i]=y[i]+time[i%co]; i=i+1; }
-  y=nu_conv3(s,nu_silu(nu_norm(s,y,concat(name,".norm2"),h,w,co,groups,eps)),concat(name,".conv2"),h,w,co,co);
+  y=nu_conv3(s,nu_norm_silu(s,y,concat(name,".norm2"),h,w,co,groups,eps),concat(name,".conv2"),h,w,co,co);
   return nx_add(nu_shortcut(s,x,concat(name,".conv_shortcut"),h,w,ci,co),y);
 }
 # Old checkpoint names or modern names; reject mixed/ambiguous schemas.

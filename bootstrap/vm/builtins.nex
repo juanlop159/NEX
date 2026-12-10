@@ -121,6 +121,7 @@ fn builtin(m, id, base, argc) {
   if id == 46 || id == 47 { return bi_widen(m,base,id); }
   if id == 48 { return bi_down2(m,base); }
   if id == 49 { return bi_crows(m,base); }
+  if id == 50 { return bi_gsilu(m,base); }
   if id == 35 { return bi_write_text(m, base); }
   if id == 30 {
     if !need_str(m, a0) { return 0; }
@@ -674,6 +675,67 @@ fn bi_crows(m,base) {
         c=c+1;
       }
       row=row+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
+# Fused spatial GroupNorm + SiLU, preserving the unfused FP64 operation
+# order. No normalised intermediate array or user bytecode dispatch.
+fn bi_gsilu(m,base) {
+  let x=arg_at(m,base,0); let gain=arg_at(m,base,1); let bias=arg_at(m,base,2);
+  let msg="tensor_gsilu: invalid dimensions";
+  if kind(x)!=1 || kind(gain)!=1 || kind(bias)!=1 { vm_fail(m,"tensor_gsilu: expected arrays"); return 0; }
+  let h=bi_tensor_dim(m,arg_at(m,base,3),msg);
+  let w=bi_tensor_dim(m,arg_at(m,base,4),msg);
+  let c=bi_tensor_dim(m,arg_at(m,base,5),msg);
+  let groups=bi_tensor_dim(m,arg_at(m,base,6),msg);
+  let eps=arg_at(m,base,7);
+  if failed(m) { return 0; }
+  if c%groups!=0 || kind(eps)!=0 || !f_lt(0,eps) || !f_le(eps,f_int(1)) { vm_fail(m,msg); return 0; }
+  let rows=h*w;
+  if rows*c>1048576 || arr_len(m,x)!=rows*c || arr_len(m,gain)!=c || arr_len(m,bias)!=c {
+    vm_fail(m,"tensor_gsilu: shape or work limit"); return 0;
+  }
+  let finite="tensor_gsilu: nonfinite or unbounded input";
+  if !bi_tensor_finite(m,x,finite) || !bi_tensor_finite(m,gain,finite) || !bi_tensor_finite(m,bias,finite) { return 0; }
+  let out=alloc(m,4,2+rows*c);
+  if failed(m) { return 0; }
+  st64(m,out+8,rows*c);
+  let px=vaddr(arg_at(m,base,0))+16; let pg=vaddr(arg_at(m,base,1))+16;
+  let pb=vaddr(arg_at(m,base,2))+16; let po=out+16;
+  let width=div(c,groups); let count=f_int(rows*width); let g=0;
+  while g<groups {
+    let start=g*width; let mean=0; let i=0;
+    while i<rows {
+      let j=0;
+      while j<width { mean=f_add(mean,ld64(m,px+8*(i*c+start+j))); j=j+1; }
+      i=i+1;
+    }
+    mean=f_div(mean,count); let var=0; i=0;
+    while i<rows {
+      let jv=0;
+      while jv<width {
+        let z=f_sub(ld64(m,px+8*(i*c+start+jv)),mean);
+        var=f_add(var,f_mul(z,z)); jv=jv+1;
+      }
+      i=i+1;
+    }
+    let den=f_sqrt(f_add(f_div(var,count),eps)); i=0;
+    while i<rows {
+      let ja=0;
+      while ja<width {
+        let ch=start+ja; let at=i*c+ch;
+        let norm=f_add(f_mul(f_div(f_sub(ld64(m,px+8*at),mean),den),ld64(m,pg+8*ch)),ld64(m,pb+8*ch));
+        let e=0; let val=0;
+        if f_le(0,norm) {
+          e=m_exp(f_sub(0,norm)); val=f_div(norm,f_add(f_int(1),e));
+        } else {
+          e=m_exp(norm); val=f_div(f_mul(norm,e),f_add(f_int(1),e));
+        }
+        st64(m,po+8*at,val); ja=ja+1;
+      }
+      i=i+1;
+    }
+    g=g+1;
   }
   return ret(m,base,mkref(4,out));
 }
