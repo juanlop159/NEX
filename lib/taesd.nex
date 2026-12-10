@@ -227,6 +227,29 @@ fn ta_conv3_tiled(x,weights,bias,h,w,ci,co,th,tw,scalar_only) {
   }
   return out;
 }
+# Compute contiguous flattened spatial positions against the original
+# HWC input. Unlike halo tiling, no crop or redundant border convolution.
+# Keep the same 50-million work cap per primitive and 200-million per layer.
+fn ta_conv3_rows(x,w,b,h,width,ci,co) {
+  nt_dim(h); nt_dim(width); nt_dim(ci); nt_dim(co);
+  nt_shape(x,h*width*ci); nt_shape(w,co*9*ci); nt_shape(b,co);
+  nt_dim(h*width*co); assert(h*width*ci*co*9<=200000000);
+  if arity("tensor_crows")!=9 { return ta_conv3_tiled(x,w,b,h,width,ci,co,8,8,0); }
+  let rows=h*width;
+  let block=min(rows,floor(50000000/(ci*co*9)));
+  assert(block>=1);
+  let out=array(rows*co); let first=0;
+  while first<rows {
+    let count=min(block,rows-first); let args=list();
+    push(args,x); push(args,w); push(args,b); push(args,h); push(args,width);
+    push(args,ci); push(args,co); push(args,first); push(args,count);
+    let part=primitive("tensor_crows",args);
+    let i=0;
+    while i<len(part) { out[first*co+i]=part[i]; i=i+1; }
+    first=first+count;
+  }
+  return out;
+}
 fn ta_conv_source(x,source,name,h,w,ci,co,has_bias) {
   let raw=ta_source_weight(source,concat(name,".weight"),ci,co);
   let bias=array(co);

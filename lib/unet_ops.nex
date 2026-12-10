@@ -84,7 +84,7 @@ fn nu_conv3(s,x,name,h,w,ci,co) {
     while j<count { b[j]=bias[first+j]; j=j+1; }
     let y=array(1);
     if h*w*ci*count*9<=50000000 { y=ta_conv3_fast(x,weight,b,h,w,ci,count); }
-    else { y=ta_conv3_tiled(x,weight,b,h,w,ci,count,8,8,0); }
+    else { y=ta_conv3_rows(x,weight,b,h,w,ci,count); }
     let i=0;
     while i<h*w {
       j=0; while j<count { out[i*co+first+j]=y[i*count+j]; j=j+1; }

@@ -198,3 +198,19 @@ until the workflow completes.
       --size 8 --report /tmp/cifar-native.json
 
 The earlier hosted 32x32 trajectory remains mandatory and unchanged.
+
+## Direct spatial convolution blocks
+
+The U-Net channel chunks formerly used halo tiling for calls exceeding the
+50-million product cap. tensor_crows(x,w,b,h,wid,ci,co,first,count) now
+returns only a contiguous interval of flattened spatial positions, using
+the full original HWC source. No halo crop or discarded border output is
+allocated. All retained accumulations preserve ky/kx/channel order, with
+ordered native f_dot2 and scalar tails. Dimensions, span, input types,
+finite bounds, output size and the existing 50-million product cap are
+checked before allocation; the higher-level ta_conv3_rows keeps the
+200-million layer-chunk bound and old halo fallback. The original
+stride-one and halo implementations remain unchanged. The fixture checks
+2,700 rational outputs over 180 shapes, unequal blocks including row
+crossings, eight refusals and a non-contraction cancellation witness.
+No measured speedup is claimed until paired real-weight execution.
