@@ -12,8 +12,8 @@ fn nrw_matmul_mode(path,name,x,m,k,n,tile_k,scalar_only) {
   nt_shape(x,m*k); nt_dim(m*n); assert(m*k*n<=50000000);
   assert(tile_k<=floor(1048576/n));
   nt_finite(x);
-  let source=nrw_open(path); let size=source[0];
-  let index=nw_header_index(source[1],size); let e=nw_find(index,name);
+  let source=nrw_open_index(path); let size=source[0];
+  let index=source[2]; let e=nw_find(index,name);
   nw_need(len(e[2])==2 && e[2][0]==k && e[2][1]==n);
   let width=nw_width(e[1]); let out=array(m*n);
   let first=0;

@@ -215,7 +215,7 @@ fn ta_decode(data,x,h,w) {
 }
 fn ta_decode_file_mode(path,x,h,w,scalar_only) {
   assert(scalar_only==0 || scalar_only==1);
-  let info=nrw_open(path); let index=nw_header_index(info[1],info[0]);
+  let info=nrw_open_index(path); let index=info[2];
   let source=list(); push(source,1); push(source,path); push(source,index); push(source,info[0]); push(source,scalar_only);
   return ta_decode_source(source,x,h,w);
 }
@@ -225,7 +225,7 @@ fn ta_decode_file(path,x,h,w) { return ta_decode_file_mode(path,x,h,w,0); }
 fn ta_decode_cached(cache,x,h,w,scalar_only) {
   assert(scalar_only==0 || scalar_only==1);
   nw_need(file_size(cache[0])==cache[1]);
-  let index=nw_header_index(cache[2],cache[1]);
+  let index=cache[7];
   let source=list(); push(source,2); push(source,cache[0]); push(source,index);
   push(source,cache[1]); push(source,scalar_only); push(source,cache);
   return ta_decode_source(source,x,h,w);

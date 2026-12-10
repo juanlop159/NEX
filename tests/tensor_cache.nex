@@ -5,9 +5,38 @@ fn main() {
   if mode==2 { nrc_open(path,8,0); return 0; }
   if mode==3 { nrc_open(path,16777217,2); return 0; }
   let c=nrc_open(path,16,2);
+  let open=nrw_open(path); assert(len(open)==2);
+  let indexed=nrw_open_index(path); assert(len(indexed)==3 && indexed[0]==open[0] && indexed[1]==open[1]);
   if mode==4 { nrc_load(c,"a",3,2); return 0; }
   if mode==5 { nrc_load(c,"bad",0,1); return 0; }
   if mode==6 { write_text(path,"short"); nrc_load(c,"a",0,2); return 0; }
+  if mode==7 { nrc_load(c,"unknown",0,1); return 0; }
+  if mode==8 { nrc_load(c,"a",0.5,1); return 0; }
+  if mode==9 { nrc_load(c,"a",0,1048577); return 0; }
+  # Compare every valid nonempty subrange against the strict standalone API.
+  # All are exact finite F32 values. Use a separate zero-budget session so
+  # the historical LRU counter expectations remain unchanged.
+  let check_cache=nrc_open(path,0,1); let names=list();
+  push(names,"a"); push(names,"b"); push(names,"c"); push(names,"large");
+  let ni=0;
+  while ni<len(names) {
+    let name=names[ni]; let e=nw_find(indexed[2],name); let first=0;
+    while first<e[5] {
+      let count=1;
+      while count<=e[5]-first {
+        let p=nw_plan_chunk(open[1],open[0],name,first,count);
+        let cached=nw_plan_index(check_cache[7],check_cache[1],name,first,count);
+        assert(p[0]==cached[0] && p[1]==cached[1] && p[2]==cached[2]);
+        let raw=read_range(path,p[0],p[1]);
+        let expected=nw_decode_chunk(open[1],open[0],name,first,count,raw);
+        let got=nrc_load(check_cache,name,first,count); let j=0;
+        while j<count { assert(got[j]==expected[j]); j=j+1; }
+        count=count+1;
+      }
+      first=first+1;
+    }
+    ni=ni+1;
+  }
   let a=nrc_load(c,"a",0,2); assert(a[0]==1 && a[1]==2);
   a[0]=999; # decoded results must not alias immutable cached bytes.
   nrc_load(c,"b",0,2);

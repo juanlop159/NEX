@@ -27,10 +27,10 @@ def main(command=None):
                 return subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=120)
             r=run(0)
             assert r.returncode==0 and r.stdout.strip()=="PASS bounded immutable weight cache LRU",(mode,r.stdout,r.stderr)
-            for n in range(1,7):
+            for n in range(1,10):
                 r=run(n)
                 diag="assert" if n<=3 else "weights: invalid or unsupported safetensors"
                 assert r.returncode==1 and not r.stdout and diag in r.stderr,(mode,n,r.stdout,r.stderr)
-    print("PASS weight cache: exact LRU counters, bypass, clear, independent decoded results, six refusals")
+    print("PASS weight cache: exact LRU counters, bypass, clear, independent decoded results, 31 exact subrange plans, nine refusals")
 
 if __name__=="__main__": main()

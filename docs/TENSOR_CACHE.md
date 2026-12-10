@@ -69,3 +69,20 @@ Run manually with a built hosted NEX and pinned weights:
 
     python tests/taesd_cache_ab.py --weights /tmp/taesd_decoder.safetensors \
       --nex bin/nex-darwin-arm64 --pairs 3 --report /tmp/cache-ab.json
+
+## Validated index reuse
+
+The trusted session now keeps its validated descriptor index in addition to
+the original header. nrc_bytes and nrc_load use nw_plan_index with that
+index; nrc_load decodes the returned bytes without a second header parse.
+The session must still be immutable except for the library's own cache
+operations. Internal indexed planning/fetch helpers are not an untrusted
+input API; public nw_plan_chunk and nw_decode_chunk retain full header
+validation. nrw_open retains its original two-element return shape;
+nrw_open_index is the internal three-element form. TAESD and range GEMM
+reuse that validated index rather than reparsing immediately after open.
+File-size checks, bounds, finite decoding, cache counters and eviction
+policy are unchanged. This reduces repeated metadata work, not necessarily
+physical disk traffic or peak RSS. The cache fixture compares all 31 valid
+nonempty subranges of its four finite tensors against independent strict
+header planning and decoding, plus three additional invalid requests.

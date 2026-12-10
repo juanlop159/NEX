@@ -194,20 +194,34 @@ fn nw_load_many(data,names,shapes) {
 # Plan a contiguous element chunk within one tensor. The plan is
 # [absolute_byte_offset,byte_count,dtype,full_shape]. Never allocate the
 # declared full tensor: a single decoded chunk is limited to 1M elements.
-fn nw_plan_chunk(header,file_size,name,first,count) {
+# Internal helper for an index validated from the same immutable file.
+# Never accept a caller-forged index from untrusted model data.
+fn nw_plan_index(idx,file_size,name,first,count) {
   nw_need(first>=0 && floor(first)==first && count>=1 && count<=1048576 && floor(count)==count);
-  let idx=nw_header_index(header,file_size); let e=nw_find(idx,name);
+  let e=nw_find(idx,name);
   nw_need(first<=e[5] && count<=e[5]-first);
   let width=nw_width(e[1]); let start=idx[0]+e[3]+first*width;
   nw_need(start<=file_size && count*width<=file_size-start);
   let p=list(); push(p,start); push(p,count*width); push(p,e[1]); push(p,e[2]); return p;
+}
+# Public header-only API retains full validation on every independent call.
+fn nw_plan_chunk(header,file_size,name,first,count) {
+  nw_need(first>=0 && floor(first)==first && count>=1 && count<=1048576 && floor(count)==count);
+  return nw_plan_index(nw_header_index(header,file_size),file_size,name,first,count);
+}
+# Shared finite byte decoder. This does not assert that bytes came from a
+# particular file; that check is the responsibility of the validated reader.
+fn nw_decode_bytes(data,dtype,count) {
+  nw_need(count>=1 && count<=1048576 && floor(count)==count);
+  let width=nw_width(dtype); nw_need(len(data)==count*width);
+  let out=array(count); let i=0;
+  while i<count { out[i]=nw_float(nw_le(data,i*width,width),dtype); i=i+1; }
+  return out;
 }
 # Validate the header again rather than trusting a mutable caller plan.
 # The supplied range must come from the same immutable file at the planned
 # offset; exact length and finite encodings are checked, provenance is external.
 fn nw_decode_chunk(header,file_size,name,first,count,data) {
   let p=nw_plan_chunk(header,file_size,name,first,count);
-  nw_need(len(data)==p[1]); let width=nw_width(p[2]); let out=array(count); let i=0;
-  while i<count { out[i]=nw_float(nw_le(data,i*width,width),p[2]); i=i+1; }
-  return out;
+  nw_need(len(data)==p[1]); return nw_decode_bytes(data,p[2],count);
 }
