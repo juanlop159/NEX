@@ -65,3 +65,39 @@ No claim of invention priority follows from this ledger. Related work
 includes graph liveness analysis, incremental computation, operator
 scheduling, memory planning and tensor offloading; comparisons to prior
 art are necessary before a novelty claim.
+
+## Bounded recomputation and normalization crossover
+
+`lib/recompute_plan.nex` adds an exact small-graph reference planner.
+For up to eight nodes, it searches the finite state space of live
+activation sets with input pinned, positive integer evaluation costs,
+and free abstract eviction. A node may be evaluated only while its
+parents are resident and an output slot is free. Dijkstra returns an
+optimal proxy-cost schedule or an infeasible result. The runtime
+replays the schedule with assertions and uses the original dense kernels.
+The budget counts simultaneous activation slots, not real RAM, search
+workspace or GC retention. It is not an optimal general-purpose memory
+scheduler, and actual execution time is not the proxy cost.
+
+The eight-node regression graph requires recomputation at four slots:
+minimum proxy cost 23, versus 20 with five or more slots. Three slots
+are infeasible. The independent Python oracle relaxes edges over
+explicit sets rather than using the planner's integer masks or Dijkstra.
+The expected numbers are mathematical fixture properties, not measured
+performance.
+
+Kalel's Linux audit at ef932b8 measured group-scoped normalization
+against the global path: 3.454x, 2.399x, 1.746x and 0.671x for 1, 2, 4
+and 8 edited groups respectively, with 163,840 exact values. The
+all-group path regressed and the earlier real-weight GroupNorm local
+speedup did not reproduce. See the [independent audit](https://github.com/juanlop159/NEX/pull/55#issuecomment-7599256381).
+
+`nig_update_norm_calibrated` accepts a separate per-node cutoff for
+normalization. The discovery pass stops as soon as it reaches this
+cutoff, then runs full normalization. Returned group telemetry counts
+actual evaluated groups, not undiscovered dirty groups. The existing
+grouped default continues to use the full group count. The opt-in
+benchmark `tests/groupnorm_calibrated_bench.py --cutoff 4 --nex /path/nex
+--report /tmp/norm-cal.json` compares fixed policies with exact parity
+and an independent FP64 oracle. Sweep thresholds on idle runners and
+use held-out shapes and edit patterns before changing any default.
