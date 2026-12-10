@@ -1,0 +1,81 @@
+# Original CLIPTextModel naming and [output,input] weight orientation.
+# Explicit token IDs, unmasked except causal attention. No tokenizer,
+# pooling, projection or compatibility claim before checkpoint QA.
+use "text_encoder.nex";
+
+# Output-row blocked linear: no full widened FFN weight matrix.
+# Each output sum preserves ascending input order. One validated session.
+fn ncl_linear(s,x,name,rows,di,dout,block) {
+  nt_dim(rows); nt_dim(di); nt_dim(dout); nt_shape(x,rows*di); nt_dim(rows*dout);
+  assert(block>=1 && block<=256 && floor(block)==block);
+  assert(rows*di*dout<=500000000);
+  let e=ne_entry(s,concat(name,".weight"),ne_shape2(dout,di));
+  let bias=ne_param(s,concat(name,".bias"),ne_shape1(dout));
+  let cap=min(block,min(floor(1048576/di),floor(50000000/(rows*di))));
+  assert(cap>=1); let out=array(rows*dout); let first=0;
+  while first<dout {
+    let count=min(cap,dout-first); let raw=ne_slice(s,e,first*di,count*di);
+    let w=array(di*count); let b=array(count); let j=0;
+    while j<count {
+      b[j]=bias[first+j]; let i=0;
+      while i<di { w[i*count+j]=raw[j*di+i]; i=i+1; }
+      j=j+1;
+    }
+    let y=nx_linear(x,w,b,rows,di,count); let i=0;
+    while i<rows {
+      j=0; while j<count { out[i*dout+first+j]=y[i*count+j]; j=j+1; } i=i+1;
+    }
+    first=first+count;
+  }
+  return out;
+}
+fn ncl_norm(s,x,name,rows,d) {
+  return nt_layernorm(x,ne_param(s,concat(name,".weight"),ne_shape1(d)),ne_param(s,concat(name,".bias"),ne_shape1(d)),rows,d,0.00001);
+}
+# cfg [vocab,positions,heads,head_dim,hidden,layers,output-block].
+# Caller supplies already-tokenized sequence; no padding mask.
+fn ncl_config(cfg,rows) {
+  nt_shape(cfg,7); let i=0;
+  while i<7 { nt_dim(cfg[i]); i=i+1; }
+  assert(cfg[0]<=100000 && cfg[1]<=77 && rows>=1 && rows<=cfg[1]);
+  assert(cfg[2]<=32 && cfg[3]<=128 && cfg[4]<=4096 && cfg[5]<=32 && cfg[6]<=256);
+  let d=cfg[2]*cfg[3]; assert(d<=1024);
+  nt_dim(rows*d); nt_dim(rows*cfg[4]);
+  assert(rows*d*cfg[4]<=500000000);
+  return d;
+}
+fn ncl_embed(s,ids,cfg) {
+  let rows=len(ids); let d=ncl_config(cfg,rows);
+  let token=ne_entry(s,"text_model.embeddings.token_embedding.weight",ne_shape2(cfg[0],d));
+  let pos=ne_entry(s,"text_model.embeddings.position_embedding.weight",ne_shape2(cfg[1],d));
+  let out=ne_slice(s,pos,0,rows*d); let i=0;
+  while i<rows {
+    assert(ids[i]>=0 && ids[i]<cfg[0] && floor(ids[i])==ids[i]);
+    let v=ne_slice(s,token,ids[i]*d,d); let j=0;
+    while j<d { out[i*d+j]=out[i*d+j]+v[j]; j=j+1; } i=i+1;
+  }
+  nt_finite(out); return out;
+}
+fn ncl_layer(s,x,cfg,rows,layer) {
+  let d=ncl_config(cfg,rows); assert(layer>=0 && layer<cfg[5] && floor(layer)==layer);
+  let base=concat("text_model.encoder.layers.",concat(text(layer),"."));
+  let att=concat(base,"self_attn."); let a=ncl_norm(s,x,concat(base,"layer_norm1"),rows,d);
+  let q=ncl_linear(s,a,concat(att,"q_proj"),rows,d,d,cfg[6]);
+  let k=ncl_linear(s,a,concat(att,"k_proj"),rows,d,d,cfg[6]);
+  let v=ncl_linear(s,a,concat(att,"v_proj"),rows,d,d,cfg[6]);
+  let mask=no_causal(rows,rows,cfg[2],0,rows);
+  let y=no_mha(q,k,v,mask[0],mask[1],rows,rows,cfg[2],cfg[3],cfg[3],min(16,rows));
+  let r=nx_add(x,ncl_linear(s,y,concat(att,"out_proj"),rows,d,d,cfg[6]));
+  let ff=ncl_linear(s,ncl_norm(s,r,concat(base,"layer_norm2"),rows,d),concat(base,"mlp.fc1"),rows,d,cfg[4],cfg[6]);
+  let i=0; while i<len(ff) { ff[i]=ne_quickgelu(ff[i]); i=i+1; }
+  return nx_add(r,ncl_linear(s,ff,concat(base,"mlp.fc2"),rows,cfg[4],d,cfg[6]));
+}
+fn ncl_encode(path,ids,cfg) {
+  let rows=len(ids); let d=ncl_config(cfg,rows); let s=ne_open(path);
+  let x=ncl_embed(s,ids,cfg); let i=0;
+  while i<cfg[5] { x=ncl_layer(s,x,cfg,rows,i); i=i+1; }
+  return ncl_norm(s,x,"text_model.final_layer_norm",rows,d);
+}
+fn ncl_sd15_config(block) {
+  let c=array(7); c[0]=49408; c[1]=77; c[2]=12; c[3]=64; c[4]=3072; c[5]=12; c[6]=block; return c;
+}

@@ -1,0 +1,19 @@
+use "../lib/clip_text.nex";
+fn main() {
+  let mode=arg(0); let path="clip-fixture.safetensors"; let cfg=array(7);
+  cfg[0]=11; cfg[1]=5; cfg[2]=2; cfg[3]=2; cfg[4]=7; cfg[5]=2; cfg[6]=3;
+  let ids=array(3); ids[0]=1; ids[1]=5; ids[2]=7;
+  if mode==1 { ids[0]=11; ncl_encode(path,ids,cfg); return 0; }
+  if mode==2 { cfg[6]=0; ncl_encode(path,ids,cfg); return 0; }
+  if mode==3 { cfg[4]=8; ncl_encode(path,ids,cfg); return 0; }
+  if mode==4 { cfg[5]=3; ncl_encode(path,ids,cfg); return 0; }
+  let a=ncl_encode(path,ids,cfg); cfg[6]=1; let b=ncl_encode(path,ids,cfg);
+  let i=0; while i<len(a) { assert(a[i]==b[i]); print(a[i]); i=i+1; }
+  ids[2]=8; let changed=ncl_encode(path,ids,cfg); let diff=0; i=0;
+  while i<len(changed) {
+    if i<8 { assert(a[i]==changed[i]); } else { diff=diff+abs(a[i]-changed[i]); }
+    print(changed[i]); i=i+1;
+  }
+  assert(diff>0.000001);
+  print("PASS CLIP text adapter");
+}
