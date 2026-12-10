@@ -64,14 +64,17 @@ fn builtin_id(m, a, n) {
   if span_eq(m, a, n, "tensor_crows") { return 49; }
   if span_eq(m, a, n, "tensor_gsilu") { return 50; }
   if span_eq(m, a, n, "tensor_csel") { return 51; }
+  if span_eq(m, a, n, "tensor_diff") { return 52; }
+  if span_eq(m, a, n, "tensor_blit") { return 53; }
+  if span_eq(m, a, n, "tensor_valid") { return 54; }
   return 0;
 }
 fn builtin_arity(id) {
   if id == 16 || id == 18 { return 0; }
   if id == 10 || id == 11 || id == 19 || id == 28 || id == 33 || id == 35 { return 2; }
-  if id == 21 || id == 22 || id == 34 || id == 41 { return 3; }
+  if id == 21 || id == 22 || id == 34 || id == 41 || id == 52 { return 3; }
   if id == 13 || id == 14 || id == 46 || id == 47 { return 4; }
-  if id == 42 { return 5; }
+  if id == 42 || id == 53 { return 5; }
   if id == 43 || id == 48 { return 7; }
   if id == 44 || id == 45 || id == 50 || id == 51 { return 8; }
   if id == 49 { return 9; }
