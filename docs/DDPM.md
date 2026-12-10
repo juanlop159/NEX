@@ -57,3 +57,16 @@ image, full-size U-Net result or inference speedup is claimed.
 Remaining graph: downsample, upsample, skip concatenation, channel-changing
 residuals, spatial attention, mid/up blocks and final prediction. BERT and
 TAESD are not part of this unconditional pixel-space model.
+
+## Spatial and channel-changing operators
+
+lib/unet_spatial.nex adds bottom/right-zero-padded stride-two downsampling,
+nearest-neighbour doubling, HWC skip concatenation, bounded 1x1 shortcut
+projection, channel-changing residual blocks and spatial self-attention.
+The reference config has attention_head_dim=null, interpreted as one head
+by Diffusers UNet2DModel v0.30.3. Old query/key/value/proj_attn and modern
+to_q/to_k/to_v/to_out.0 name families are supported, with exact shapes
+required; the real checkpoint schema is still checked by the next graph
+gate. The spatial fixture checks 114 dyadic values against a rational
+reference, including asymmetric border padding and channel order, plus
+three invalid requests. Existing stem and scheduler tests remain intact.
