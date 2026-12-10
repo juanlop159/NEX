@@ -27,6 +27,17 @@ def main():
             assert png_pixels((d/f"repair_{f:03}.png").read_bytes())==(w,h,missing)
         assert preview==(d/"frame_001.png").read_bytes() and mask==(d/"repair_001.png").read_bytes()
         with wave.open(str(d/"resonance.wav"),"rb") as a: assert a.getnframes()==12000
+        # Constant RGB is the unique harmonic extension, including border holes.
+        (d/"reference.png").write_bytes(rgba_png(w,h,bytes((42,70,91,255))*256))
+        path.write_text(json.dumps(dict(job,harmonic_iterations=64,harmonic_tolerance=.000001)))
+        r=run(0); assert r.returncode==0,r.stderr
+        vals=list(map(float,r.stdout.split())); assert len(vals)==18
+        for f in range(3):
+            assert vals[f*6:f*6+6]==[16*f,64 if f else 0,110 if f else 0,1,0,0]
+            assert png_pixels((d/f"frame_{f:03}.png").read_bytes())==(w,h,bytes((42,70,91))*256)
+            missing=bytes(v for y in range(h) for x in range(w) for v in ((255,)*3 if x<f else (0,)*3))
+            assert png_pixels((d/f"repair_{f:03}.png").read_bytes())==(w,h,missing)
+        path.write_text(json.dumps(dict(job,harmonic_iterations=513))); assert run(-1).returncode!=0
         path.write_text(json.dumps(dict(job,min_mass=0))); assert run(-1).returncode!=0
     print("PASS depth creator: three exact frames, repair masks and halo telemetry")
 if __name__=="__main__": main()
