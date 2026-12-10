@@ -124,3 +124,14 @@ local namespace, so two separate loops in bi_mha cannot redeclare p or t.
 The probability and value-channel locals now have distinct names. No
 instruction ordering, arithmetic, memory limit or expected output was
 changed. The corrected full native fixture still requires a CI rerun.
+
+## Early compile gate
+
+The conformance workflow now runs tests/native_image_preflight.py directly
+after building the hosted executable, before its language regression suite.
+Hosted NEX-0 stage 0 compiles the actual native VM and the forced-GC fixture
+for the runner's target; the existing independent ELF/Mach-O structural
+parser checks the images. This requires no emulator or execution of native
+code, catches native-only compiler errors sooner, and does not replace any
+later native execution, self-hosting or numerical gate. It adds compile
+work to CI rather than disabling or relaxing any existing test.
