@@ -22,3 +22,20 @@ limit. Tests cover exact diff, validation, both overlap directions,
 zero span, source preservation and seven refusals; forced GC checks
 relocated source roots. These primitives alone do not constitute a
 measured session speedup. The session integration is a separate change.
+
+## Session integration
+
+Numeric-array wrappers retain scalar reference paths. nds_copy and
+nds_tile use checked span copies; nds_diff and ndx_mask compare every
+channel through the validated native difference primitive before tile
+or pixel propagation. nds_dense copies one contiguous row per tile,
+with an explicit scalar materialisation control. Packed output validity
+uses the same historical abs<=1e100 predicate in the runtime, not a
+weakened domain. Pixel updates avoid a redundant initial full packed
+allocation and copy selected channel spans to private tile copies.
+All prior state is still immutable by caller contract, and both old
+and new paths retain their previous numerical and work limits.
+Existing independent session tests retain their goldens; additional
+assertions compare scalar and accelerated materialisation in each
+runtime. A full sequence benchmark and separate phase measurements
+are needed to determine whether these changes remove the regression.

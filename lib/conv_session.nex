@@ -5,16 +5,13 @@
 use "packed_conv.nex";
 
 fn nds_copy(a) {
-  nt_dim(len(a)); let out=array(len(a)); let i=0;
-  while i<len(a) { out[i]=a[i]; i=i+1; }
-  return out;
+  return ndm_copy(a,1);
 }
 # state [h,w,ci,co,th,tw,weight,bias,input,tiles,version].
 # Convert packed output to tile arrays once, sharing clean arrays in updates.
 fn nds_tile(p,packed,i,co) {
   let first=p[2][i]*co; let count=(p[2][i+1]-p[2][i])*co;
-  let out=array(count); let j=0;
-  while j<count { out[j]=packed[first+j]; j=j+1; }
+  let out=array(count); ndm_blit(out,packed,0,first,count,1);
   return out;
 }
 fn nds_open(x,weight,bias,h,w,ci,co,th,tw,policy) {
@@ -37,16 +34,12 @@ fn nds_open(x,weight,bias,h,w,ci,co,th,tw,policy) {
 # each spatial tile contribute. No caller-provided dirty mask.
 fn nds_diff(s,x) {
   let h=s[0]; let w=s[1]; let ci=s[2]; let th=s[4]; let tw=s[5];
-  nt_shape(x,h*w*ci); nt_finite(x);
+  nt_shape(x,h*w*ci);
+  let changed_pixels=ndm_diff(x,s[8],ci,1);
   let cols=floor((w+tw-1)/tw); let rows=floor((h+th-1)/th);
   let mask=array(rows*cols); let count=0; let i=0;
   while i<h*w {
-    let ch=0; let changed=0;
-    while ch<ci {
-      if x[i*ci+ch]!=s[8][i*ci+ch] { changed=1; }
-      ch=ch+1;
-    }
-    if changed {
+    if changed_pixels[i] {
       let tile=floor(floor(i/w)/th)*cols+floor((i%w)/tw);
       mask[tile]=1; count=count+1;
     }
@@ -82,17 +75,27 @@ fn nds_update(s,x,policy) {
 }
 # Explicit dense materialisation for consumers that require a full HWC
 # tensor. A tile consumer can instead use immutable state[9][tile_id].
-fn nds_dense(s) {
+fn nds_dense_mode(s,fast) {
+  assert(fast==0 || fast==1);
   let h=s[0]; let w=s[1]; let co=s[3]; let th=s[4]; let tw=s[5];
   let cols=floor((w+tw-1)/tw); let out=array(h*w*co); let i=0;
   while i<len(s[9]) {
     let y0=floor(i/cols)*th; let x0=i%cols*tw; let rw=min(tw,w-x0);
     let tile=s[9][i]; let j=0;
-    while j<len(tile) {
-      let y=y0+floor(j/(rw*co)); let xx=x0+floor(j/co)%rw;
-      out[(y*w+xx)*co+j%co]=tile[j]; j=j+1;
+    if fast && arity("tensor_blit")==5 {
+      let rh=min(th,h-y0);
+      while j<rh {
+        ndm_blit(out,tile,((y0+j)*w+x0)*co,j*rw*co,rw*co,1); j=j+1;
+      }
+    } else {
+      while j<len(tile) {
+        let y=y0+floor(j/(rw*co)); let xx=x0+floor(j/co)%rw;
+        out[(y*w+xx)*co+j%co]=tile[j]; j=j+1;
+      }
     }
     i=i+1;
   }
   return out;
 }
+
+fn nds_dense(s) { return nds_dense_mode(s,1); }

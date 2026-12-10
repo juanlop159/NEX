@@ -22,10 +22,10 @@ fn main() {
     if f==2 { x[(h*w-1)*ci]=x[(h*w-1)*ci]+0.125; }
     if f==3 { x[(4*w+4)*ci+1]=x[(4*w+4)*ci+1]-0.5; x[0]=x[0]-0.5; }
     let r=nds_update(s,x,f%2); let next=r[0];
-    let actual=nds_dense(next); let want=ta_conv3(x,s[6],s[7],h,w,ci,co);
+    let actual=nds_dense(next); let scalar_dense=nds_dense_mode(next,0); let want=ta_conv3(x,s[6],s[7],h,w,ci,co);
     let old=nds_dense(s);
     print(r[1]); print(r[2]); print(r[3]); print(next[10]); i=0;
-    while i<len(actual) { assert(actual[i]==want[i] && old[i]==prev[i]); print(actual[i]); i=i+1; }
+    while i<len(actual) { assert(actual[i]==want[i] && actual[i]==scalar_dense[i] && old[i]==prev[i]); print(actual[i]); i=i+1; }
     if f==1 || f==4 { assert(r[1]==0 && r[2]==0 && r[3]==0 && next[10]==s[10]); }
     s=next; f=f+1;
   }

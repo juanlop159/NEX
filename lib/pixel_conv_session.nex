@@ -6,15 +6,11 @@ use "conv_session.nex";
 # Return [dirty output pixels, changed input pixel count, dirty count].
 fn ndx_mask(s,x) {
   let h=s[0]; let w=s[1]; let ci=s[2];
-  nt_shape(x,h*w*ci); nt_finite(x);
+  nt_shape(x,h*w*ci);
+  let changed_pixels=ndm_diff(x,s[8],ci,1);
   let dirty=array(h*w); let changed=0; let count=0; let i=0;
   while i<h*w {
-    let ch=0; let edit=0;
-    while ch<ci {
-      if x[i*ci+ch]!=s[8][i*ci+ch] { edit=1; }
-      ch=ch+1;
-    }
-    if edit {
+    if changed_pixels[i] {
       changed=changed+1;
       let y=floor(i/w); let xx=i%w;
       let a=max(0,y-1);
@@ -53,19 +49,19 @@ fn ndx_update(s,x,policy) {
     i=i+1;
   }
   assert(at==count);
-  let packed=array(count*co); let actual=h*w;
+  let packed=array(1); let actual=h*w;
   if policy==1 && arity("tensor_csel")==8 {
     let args=list(); push(args,sx); push(args,s[6]); push(args,s[7]);
     push(args,h); push(args,w); push(args,ci); push(args,co); push(args,pos);
     packed=primitive("tensor_csel",args); actual=count;
   } else {
-    let full=ta_conv3_rows(sx,s[6],s[7],h,w,ci,co); i=0;
+    let full=ta_conv3_rows(sx,s[6],s[7],h,w,ci,co); packed=array(count*co); i=0;
     while i<count {
       let j=0; while j<co { packed[i*co+j]=full[pos[i]*co+j]; j=j+1; }
       i=i+1;
     }
   }
-  nt_shape(packed,count*co); nt_finite(packed);
+  nt_shape(packed,count*co); ndm_valid(packed,1);
   # Copy each affected tile only once; preserve all other references.
   let tiles=list(); let copied=array(len(s[9])); let copies=0; i=0;
   while i<len(s[9]) { push(tiles,s[9][i]); i=i+1; }
@@ -78,8 +74,7 @@ fn ndx_update(s,x,policy) {
     }
     let tile=tiles[id]; let rw=min(tw,w-tx*tw);
     let offset=((y0-ty*th)*rw+x0-tx*tw)*co;
-    let ch=0;
-    while ch<co { tile[offset+ch]=packed[i*co+ch]; ch=ch+1; }
+    ndm_blit(tile,packed,offset,i*co,co,1);
     i=i+1;
   }
   let next=list(); i=0;

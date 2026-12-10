@@ -3,6 +3,7 @@
 # immutable caller-owned descriptor; only ndk_plan produces valid plans.
 use "dirty_propagation.nex";
 use "taesd.nex";
+use "tensor_memory.nex";
 
 # [dirty, tile IDs, offsets, positions, count, h, w, th, tw].
 # Empty selection uses a one-element positions sentinel; count is zero.
@@ -46,12 +47,12 @@ fn ndk_apply(p,x,weight,bias,ci,co,policy) {
   nt_dim(ci); nt_dim(co); nt_shape(x,h*w*ci); nt_shape(weight,co*9*ci);
   nt_shape(bias,co); nt_dim(h*w*co);
   assert(count>=0 && count<=h*w && count*ci*co*9<=50000000);
-  if count==0 { nt_finite(x); nt_finite(weight); nt_finite(bias); return list(); }
+  if count==0 { ndm_valid(x,1); ndm_valid(weight,1); ndm_valid(bias,1); return list(); }
   let positions=p[3]; nt_shape(positions,count);
   if policy==1 && arity("tensor_csel")==8 {
     let args=list(); push(args,x); push(args,weight); push(args,bias);
     push(args,h); push(args,w); push(args,ci); push(args,co); push(args,positions);
-    let packed=primitive("tensor_csel",args); nt_finite(packed); return packed;
+    let packed=primitive("tensor_csel",args); ndm_valid(packed,1); return packed;
   }
   let full=ta_conv3_rows(x,weight,bias,h,w,ci,co);
   let out=array(count*co); let i=0;
@@ -60,7 +61,7 @@ fn ndk_apply(p,x,weight,bias,ci,co,policy) {
     while j<co { out[i*co+j]=full[positions[i]*co+j]; j=j+1; }
     i=i+1;
   }
-  nt_finite(out); return out;
+  ndm_valid(out,1); return out;
 }
 # Return [plan, packed output]. The caller can use offsets to address
 # a tile in place; no per-tile activation copy is needed.

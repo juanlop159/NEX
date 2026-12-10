@@ -1,4 +1,4 @@
-use "../lib/tensor.nex";
+use "../lib/tensor_memory.nex";
 fn main() {
   let mode=arg(0); let a=array(12); let b=array(12); let i=0;
   while i<12 { a[i]=i-6; b[i]=a[i]; i=i+1; }
@@ -11,14 +11,15 @@ fn main() {
   if mode==7 { tensor_blit(a,list(),0,0,1); return 0; }
   assert(arity("tensor_diff")==3 && arity("tensor_blit")==5 && arity("tensor_valid")==1);
   b[0]=7; b[2]=8; b[11]=9; b[6]=0-0;
-  let mask=tensor_diff(a,b,3); i=0;
-  while i<4 { print(mask[i]); i=i+1; }
+  let mask=tensor_diff(a,b,3); let scalar=ndm_diff(a,b,3,0); i=0;
+  while i<4 { assert(mask[i]==scalar[i]); print(mask[i]); i=i+1; }
   assert(tensor_valid(a)==1); b[11]=1e101; assert(tensor_valid(b)==0);
   tensor_blit(b,a,0,0,12); tensor_blit(b,b,2,0,10);
   i=0; while i<12 { print(b[i]); i=i+1; }
   tensor_blit(b,b,0,2,10); tensor_blit(b,a,12,12,0);
   i=0; while i<12 { print(b[i]); i=i+1; }
+  let fallback=ndm_copy(b,0); ndm_blit(fallback,a,4,3,5,0);
   tensor_blit(b,a,4,3,5); i=0;
-  while i<12 { print(b[i]); assert(a[i]==i-6); i=i+1; }
+  while i<12 { assert(b[i]==fallback[i]); print(b[i]); assert(a[i]==i-6); i=i+1; }
   print("PASS native tensor memory primitives");
 }
