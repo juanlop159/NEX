@@ -109,3 +109,81 @@ fn nas_run(s,x,target,budget,cost,limit) {
   if plan[0]==1 { push(result,nrp_replay(s,x,target,cap,cost,plan)); }
   return result;
 }
+
+# Fast, no-recomputation certificate: every reachable non-input node
+# must be computed at least once, so a legal schedule doing exactly that
+# attains the ancestor-cost lower bound. Three deterministic orderings
+# are tried; failure is inconclusive, not proof of infeasibility.
+fn nas_once(s,target,cap,cost,order) {
+  let n=len(s[1]); assert(n>=2 && n<=16);
+  assert(target>=0 && target<n && floor(target)==target);
+  assert(cap>=1 && cap<=n && floor(cap)==cap);
+  assert(order>=0 && order<=2 && floor(order)==order);
+  nt_shape(cost,n); assert(cost[0]==0); let i=1;
+  while i<n { assert(cost[i]>=1 && cost[i]<=1000000 && floor(cost[i])==cost[i]); i=i+1; }
+  let reach=nig_live_plan(s,target); let bits=nrp_bits(n);
+  let uses=array(n); let depth=array(n); let mask=1; let active=1; let seen=1;
+  i=target;
+  while i>0 {
+    if reach[0][i] {
+      let a=s[2][i]; let b=s[3][i]; uses[a]=uses[a]+1; depth[a]=max(depth[a],depth[i]+1);
+      if s[1][i]==3 && b!=a { uses[b]=uses[b]+1; depth[b]=max(depth[b],depth[i]+1); }
+    }
+    i=i-1;
+  }
+  let steps=list(); let spent=0; let status=2; let loop=1;
+  while loop {
+    if nrp_has(mask,bits[target]) { status=1; loop=0; }
+    else {
+      let pick=0; let score=0-100000000; i=1;
+      if active<cap {
+        while i<=target {
+          if reach[0][i] && !nrp_has(seen,bits[i]) && nrp_ready(s,mask,bits,i) {
+            let release=0; let a=s[2][i]; let b=s[3][i];
+            if a>0 && uses[a]==1 { release=release+1; }
+            if s[1][i]==3 && b>0 && b!=a && uses[b]==1 { release=release+1; }
+            let rank=0-i;
+            if order==1 { rank=release*100-i; }
+            if order==2 { rank=release*10000+depth[i]*100-i; }
+            if rank>score { score=rank; pick=i; }
+          }
+          i=i+1;
+        }
+      }
+      if pick==0 { loop=0; }
+      else {
+        push(steps,pick); spent=spent+cost[pick]; mask=mask+bits[pick]; seen=seen+bits[pick]; active=active+1;
+        let a=s[2][pick]; let b=s[3][pick]; uses[a]=uses[a]-1;
+        if a>0 && uses[a]==0 { push(steps,0-a); mask=mask-bits[a]; active=active-1; }
+        if s[1][pick]==3 && b!=a {
+          uses[b]=uses[b]-1;
+          if b>0 && uses[b]==0 { push(steps,0-b); mask=mask-bits[b]; active=active-1; }
+        }
+      }
+    }
+  }
+  let bound=nas_bound(s,1,bits,target,cost);
+  if status==1 { assert(spent==bound); }
+  else { steps=list(); spent=0; }
+  let r=list(); push(r,status); push(r,steps); push(r,spent); push(r,0); push(r,bound); return r;
+}
+# Certified fast path, otherwise bounded A*. Same status/plan contract
+# plus path ID in sixth field (0..2 one-pass, 3 search).
+fn nas_hybrid(s,target,cap,cost,limit) {
+  assert(limit>=1 && limit<=32768 && floor(limit)==limit);
+  let order=0;
+  while order<3 {
+    let q=nas_once(s,target,cap,cost,order);
+    if q[0]==1 { push(q,order); return q; }
+    order=order+1;
+  }
+  let r=nas_plan(s,target,cap,cost,limit); push(r,3); return r;
+}
+fn nas_hybrid_run(s,x,target,budget,cost,limit) {
+  assert(budget>=0 && budget<=9007199254740991 && floor(budget)==budget);
+  let cfg=s[0]; let n=len(s[1]); let volume=cfg[0]*cfg[1]*cfg[2];
+  let cap=min(n,floor(budget/(8*volume))); assert(cap>=1);
+  let plan=nas_hybrid(s,target,cap,cost,limit); let r=list(); push(r,plan);
+  if plan[0]==1 { push(r,nrp_replay(s,x,target,cap,cost,plan)); }
+  return r;
+}

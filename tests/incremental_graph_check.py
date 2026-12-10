@@ -130,6 +130,7 @@ def main(command=None):
     grouped=src.with_name("incremental_graph_grouped.nex")
     recompute=src.with_name("recompute_plan.nex")
     astar=src.with_name("recompute_astar.nex")
+    hybrid=src.with_name("recompute_hybrid.nex")
     normcal=src.with_name("incremental_graph_norm_calibrated.nex")
     want=expected(); assert len(want)==680
     with tempfile.TemporaryDirectory() as tmp:
@@ -214,6 +215,12 @@ def main(command=None):
             for n in (1,2,3,4):
                 r=subprocess.run(prefix+[str(astar),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+            r=subprocess.run(prefix+[str(hybrid),"0"],cwd=tmp,capture_output=True,text=True,timeout=300)
+            assert r.returncode==0 and r.stdout.strip()=="PASS certified hybrid scheduling",(mode,r.stdout,r.stderr)
+            for n in (1,2):
+                r=subprocess.run(prefix+[str(hybrid),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+    print("PASS certified hybrid scheduling and two refusals")
     print("PASS bounded A-star recomputation: exact eight-node oracle, 16-node extension and limit status")
     print("PASS bounded recomputation: eight capacities and four refusals")
     print("PASS persistent neural DAG: 680 values/metadata, eight transitions, six refusals")
