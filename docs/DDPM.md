@@ -129,3 +129,25 @@ downsampling), 5,755,650,048 nominal products, maximum layer work
 (4.71875 MiB FP64 payload, not process RSS). All checked layer, kernel,
 halo and array caps were satisfied and every skip was consumed at the
 matching spatial resolution. This is a shape/work check, not inference.
+
+## Direct stride-two downsample kernel
+
+The former nu_down2 padded the complete HWC input, computed an entire
+stride-one convolution and retained only the odd-indexed centers. The new
+optional tensor_down2 builtin computes only retained positions, with an
+implicit zero row/column at bottom/right. For even h,w the result has
+(h/2)*(w/2)*co elements, compared to (h+1)*(w+1)*co temporary elements in
+the former dense path. The conservative number of convolution positions
+is reduced by 1- (h*w/4)/((h+1)*(w+1)); this is an operation-count bound,
+not a measured wall-time or RSS improvement. Each retained sum keeps the
+same ky,kx,channel order and skips exactly the same invalid taps. The
+native kernel uses ordered f_dot2 with scalar tails and reacquires its
+array roots after allocation. Existing tensor_conv3 is unchanged. The
+host compatibility code mirrors its ordered arithmetic. nu_down2 loads
+only bounded output-channel weight chunks and maintains the 50-million
+product cap per primitive; the previous implementation is preserved as
+nu_down2_reference and fallback. The new differential fixture compares
+648 exact outputs over 81 shapes against independent rational arithmetic
+and the padded scalar implementation, with five invalid cases. Existing
+range-backed spatial fixture also checks exact old/new equality. No
+performance claim until full real-weight CI is measured.
