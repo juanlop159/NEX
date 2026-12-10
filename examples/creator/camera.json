@@ -1,0 +1,26 @@
+{
+  "width": 160,
+  "height": 96,
+  "fps": 12,
+  "frames": 24,
+  "start": [
+    0,
+    0,
+    1,
+    0
+  ],
+  "finish": [
+    0.07,
+    -0.02,
+    1.25,
+    0.035
+  ],
+  "foreground": 1,
+  "background_parallax": 0.5,
+  "foreground_parallax": 1.5,
+  "matte": [
+    12,
+    18,
+    25
+  ]
+}

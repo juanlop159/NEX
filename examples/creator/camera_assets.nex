@@ -1,0 +1,16 @@
+# Synthetic two-layer demo; does not download or use a model.
+fn main() {
+  let w=160; let h=96; let bg=array(w*h*4); let fg=array(w*h*4); let i=0;
+  while i<w*h {
+    let x=i%w; let y=floor(i/w); let at=i*4;
+    bg[at]=floor(16+40*y/h); bg[at+1]=floor(28+48*y/h); bg[at+2]=floor(42+50*y/h); bg[at+3]=255;
+    if y>48+12*sin(x/18)+6*cos(x/7) { bg[at]=18; bg[at+1]=35; bg[at+2]=42; }
+    let d=sqrt((x-83)*(x-83)+(y-45)*(y-45));
+    if d<26 {
+      fg[at]=220; fg[at+1]=floor(165-2*d); fg[at+2]=76;
+      fg[at+3]=floor(255*min(1,26-d));
+    }
+    i=i+1;
+  }
+  png_rgba("background.png",w,h,bg); png_rgba("foreground.png",w,h,fg);
+}
