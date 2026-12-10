@@ -1,0 +1,127 @@
+# Deterministic activation lifetime planner for a finite pure DAG.
+# g=[output bytes,scratch bytes,pinned outputs,dependencies row=consumer].
+# Single worker, fresh output allocation, no in-place alias, no recompute,
+# scratch freed at operator completion. Logical bytes, not allocator RSS.
+use "tensor.nex";
+fn np_validate(g) {
+  assert(len(g)==4); let n=len(g[0]); nt_dim(n); assert(n<=64);
+  nt_shape(g[1],n); nt_shape(g[2],n); nt_shape(g[3],n*n);
+  let i=0;
+  while i<n {
+    assert(g[0][i]>=1 && g[0][i]<=1073741824 && floor(g[0][i])==g[0][i]);
+    assert(g[1][i]>=0 && g[1][i]<=1073741824 && floor(g[1][i])==g[1][i]);
+    assert(g[2][i]==0 || g[2][i]==1);
+    let j=0;
+    while j<n {
+      assert(g[3][i*n+j]==0 || g[3][i*n+j]==1);
+      if i==j { assert(g[3][i*n+j]==0); }
+      j=j+1;
+    }
+    i=i+1;
+  }
+  return n;
+}
+fn np_ready(g,done,i,n) {
+  if done[i] { return 0; }
+  let j=0;
+  while j<n { if g[3][i*n+j] && !done[j] { return 0; } j=j+1; }
+  return 1;
+}
+# After a completed subset, an output is live iff pinned or at least
+# one unfinished consumer remains. This depends only on the subset.
+fn np_live(g,done,n) {
+  let bytes=0; let i=0;
+  while i<n {
+    if done[i] {
+      let keep=g[2][i]; let j=0;
+      while j<n && !keep {
+        if !done[j] && g[3][j*n+i] { keep=1; } j=j+1;
+      }
+      if keep { bytes=bytes+g[0][i]; }
+    }
+    i=i+1;
+  }
+  return bytes;
+}
+# Trace flattened [bytes before, during, after] for each scheduled node.
+fn np_simulate(g,order) {
+  let n=np_validate(g); nt_shape(order,n);
+  let done=array(n); let trace=array(n*3); let peak=0; let at=0;
+  while at<n {
+    let i=order[at]; assert(i>=0 && i<n && floor(i)==i);
+    assert(np_ready(g,done,i,n));
+    let before=np_live(g,done,n); let during=before+g[0][i]+g[1][i];
+    done[i]=1; let after=np_live(g,done,n);
+    trace[3*at]=before; trace[3*at+1]=during; trace[3*at+2]=after;
+    peak=max(peak,during); at=at+1;
+  }
+  let result=list(); push(result,peak); push(result,trace); return result;
+}
+# Greedy fallback: minimum immediate peak, then remaining live bytes,
+# then smallest node ID. Not guaranteed optimal.
+fn np_greedy(g,n) {
+  let order=array(n); let done=array(n); let at=0;
+  while at<n {
+    let best=0-1; let cost=1e100; let left=1e100;
+    let before=np_live(g,done,n); let i=0;
+    while i<n {
+      if np_ready(g,done,i,n) {
+        let during=before+g[0][i]+g[1][i]; done[i]=1;
+        let after=np_live(g,done,n); done[i]=0;
+        if during<cost || (during==cost && after<left) {
+          best=i; cost=during; left=after;
+        }
+      }
+      i=i+1;
+    }
+    assert(best>=0); order[at]=best; done[best]=1; at=at+1;
+  }
+  return order;
+}
+# Exact subset dynamic programming for <=12 nodes. DP[mask] stores
+# optimum peak +1 (zero means unreachable); transitions append a ready
+# node. No future decision depends on the order within mask.
+fn np_exact(g,n) {
+  assert(n<=12);
+  let powers=array(n); let states=1; let i=0;
+  while i<n { powers[i]=states; states=states*2; i=i+1; }
+  let dp=array(states); let pred=array(states); dp[0]=1;
+  let done=array(n); let mask=0;
+  while mask<states {
+    if dp[mask]>0 {
+      i=0;
+      while i<n { done[i]=floor(mask/powers[i])%2; i=i+1; }
+      let before=np_live(g,done,n); i=0;
+      while i<n {
+        if np_ready(g,done,i,n) {
+          let next=mask+powers[i];
+          let candidate=max(dp[mask],before+g[0][i]+g[1][i]+1);
+          if dp[next]==0 || candidate<dp[next] {
+            dp[next]=candidate; pred[next]=i;
+          }
+        }
+        i=i+1;
+      }
+    }
+    mask=mask+1;
+  }
+  mask=states-1; assert(dp[mask]>0);
+  let order=array(n); let at=n;
+  while at>0 {
+    let node=pred[mask]; at=at-1; order[at]=node;
+    mask=mask-powers[node];
+  }
+  assert(mask==0); return order;
+}
+# Result [order,peak,trace,fits,optimal]. Exact can prove infeasibility
+# under THIS allocation model. Greedy failure proves only its own failure.
+fn np_plan(g,budget,method) {
+  let n=np_validate(g); assert(budget>=0 && budget<=68719476736 && floor(budget)==budget);
+  assert(method==0 || method==1);
+  let order=array(n);
+  if method==0 { order=np_exact(g,n); } else { order=np_greedy(g,n); }
+  let result=np_simulate(g,order); let out=list();
+  push(out,order); push(out,result[0]); push(out,result[1]);
+  let fits=0; if result[0]<=budget { fits=1; }
+  push(out,fits); push(out,1-method); return out;
+}
