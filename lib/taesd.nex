@@ -179,10 +179,59 @@ fn ta_conv3_fast(x,w,b,h,width,ci,co) {
   }
   return ta_conv3(x,w,b,h,width,ci,co);
 }
+# Exact spatial tiling for one stride-one 3x3 convolution.
+# A clipped one-pixel halo includes every input required by the interior.
+# Padding outside the image is still handled by the existing kernel.
+fn ta_conv3_tiled(x,weights,bias,h,w,ci,co,th,tw,scalar_only) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co); nt_dim(th); nt_dim(tw);
+  assert(scalar_only==0 || scalar_only==1);
+  nt_shape(x,h*w*ci); nt_shape(weights,co*9*ci); nt_shape(bias,co);
+  nt_dim(h*w*co);
+  # Explicit total and per-call work limits, including conservative halo cost.
+  assert(h*w*co*9*ci<=200000000);
+  let hh=min(h,th+2); let ww=min(w,tw+2);
+  assert(hh*ww*co*9*ci<=50000000);
+  nt_dim(hh*ww*ci); nt_dim(hh*ww*co);
+  assert((floor((h-1)/th)+1)*(floor((w-1)/tw)+1)*hh*ww*co*9*ci<=500000000);
+  nt_finite(x); nt_finite(weights); nt_finite(bias);
+  let out=array(h*w*co); let top=0;
+  while top<h {
+    let bottom=min(top+th,h); let left=0;
+    while left<w {
+      let right=min(left+tw,w);
+      let y0=max(0,top-1); let y1=min(h,bottom+1);
+      let x0=max(0,left-1); let x1=min(w,right+1);
+      let ch=y1-y0; let cw=x1-x0;
+      let crop=array(ch*cw*ci); let y=0;
+      while y<ch {
+        let j=0;
+        while j<cw*ci {
+          crop[y*cw*ci+j]=x[((y0+y)*w+x0)*ci+j]; j=j+1;
+        }
+        y=y+1;
+      }
+      let result=array(1);
+      if scalar_only { result=ta_conv3(crop,weights,bias,ch,cw,ci,co); }
+      else { result=ta_conv3_fast(crop,weights,bias,ch,cw,ci,co); }
+      y=top;
+      while y<bottom {
+        let j=0;
+        while j<(right-left)*co {
+          out[(y*w+left)*co+j]=result[((y-y0)*cw+left-x0)*co+j]; j=j+1;
+        }
+        y=y+1;
+      }
+      left=right;
+    }
+    top=bottom;
+  }
+  return out;
+}
 fn ta_conv_source(x,source,name,h,w,ci,co,has_bias) {
   let raw=ta_source_weight(source,concat(name,".weight"),ci,co);
   let bias=array(co);
   if has_bias { bias=ta_source_bias(source,concat(name,".bias"),co); }
+  if h*w*co*9*ci>50000000 { return ta_conv3_tiled(x,raw,bias,h,w,ci,co,16,16,source[4]); }
   if source[4] { return ta_conv3(x,raw,bias,h,w,ci,co); }
   return ta_conv3_fast(x,raw,bias,h,w,ci,co);
 }
@@ -195,7 +244,7 @@ fn ta_block_source(x,source,name,h,w) {
 }
 # The same network graph executes both loading policies.
 fn ta_decode_source(source,x,h,w) {
-  nt_dim(h); nt_dim(w); assert(h*w<=4); nt_shape(x,h*w*4);
+  nt_dim(h); nt_dim(w); assert(h*w<=64); nt_shape(x,h*w*4);
   assert(len(source[2][1])==67);
   let a=ta_relu(ta_conv_source(ta_clamp(x),source,"1",h,w,4,64,1));
   a=ta_block_source(a,source,"3",h,w);

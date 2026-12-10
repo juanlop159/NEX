@@ -115,3 +115,29 @@ against the original full-buffer path. The dedicated real-weight workflow
 runs both storage modes against the unchanged PyTorch FP64 and pixel oracle;
 `tests/taesd_check.py --storage range` selects the new entrypoint. No memory
 or speed improvement is asserted until measured on the same hardware.
+
+## Exact halo tiling and larger latents
+
+The experimental decoder accepts up to 64 input latent pixels (four
+channels). For layers exceeding the existing 50-million scalar-product
+kernel cap, ta_conv3_tiled extracts clipped 16x16 interiors with a
+one-pixel halo, runs the same 3x3 kernel, and copies only interior results
+back to their global coordinates. Only the true image boundary uses zero
+padding for retained results; internal tile edges have all neighbours.
+The original kernel's cap and reduction order are unchanged. The tiled
+path also checks total layer work <= 200 million scalar products and
+conservative halo-inclusive work <= 500 million. Input and output arrays
+remain resident; this is not a whole-network activation streaming scheme.
+The fixture checks 1,350 exact outputs across 60 shape/tile configurations
+against scalar, accelerated and independent rational arithmetic, including
+nonsquare edges and four invalid cases. The old 1x1 latent gate remains
+unchanged; a new real-checkpoint test uses a deterministic 8x8x4 latent,
+64x64 RGB output and compares every one of 12,288 channels against the
+independent PyTorch FP64 reference and exact PNG oracle. Run:
+
+    python tests/taesd_check.py --weights /tmp/taesd_decoder.safetensors \
+      --nex bin/nex-darwin-arm64 --storage range --latent-size 8 --repeats 1
+
+The larger test is a decoder correctness and process measurement, not a
+visual-quality score or proof of text-to-image generation. No throughput
+or memory claim for the tiled path until this test completes.

@@ -18,6 +18,7 @@ on:
       - 'bootstrap/vm/loader.nex'
       - 'tests/image_external/taesd_range_decode.nex'
       - 'tests/taesd_check.py'
+      - 'tests/image_external/taesd_large_decode.nex'
       - 'tests/taesd_ab.py'
       - 'tests/image_external/taesd_decode.nex'
       - '.github/workflows/image-pretrained.yml'
@@ -80,6 +81,9 @@ jobs:
       - name: Equal-workload encoded cache A/B
         run: |
           python tests/taesd_cache_ab.py --weights "${{ runner.temp }}/taesd_decoder.safetensors" --nex "bin/nex-${{ matrix.target }}" --pairs 3 --report "${{ runner.temp }}/taesd-cache-ab.json"
+      - name: Larger latent real-weight reconstruction with halo tiling
+        run: |
+          python tests/taesd_check.py --weights "${{ runner.temp }}/taesd_decoder.safetensors" --nex "bin/nex-${{ matrix.target }}" --storage range --latent-size 8 --repeats 1 --timeout 1800 --report "${{ runner.temp }}/taesd-large-report.json"
       - name: Retain report
         if: always()
         uses: actions/upload-artifact@v4
@@ -90,4 +94,5 @@ jobs:
             ${{ runner.temp }}/taesd-range-report.json
             ${{ runner.temp }}/taesd-ab.json
             ${{ runner.temp }}/taesd-cache-ab.json
+            ${{ runner.temp }}/taesd-large-report.json
           if-no-files-found: ignore

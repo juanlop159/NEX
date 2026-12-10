@@ -1,0 +1,31 @@
+use "../lib/taesd.nex";
+fn main() {
+  let mode=arg(0); let x=array(30); let weight=array(54); let bias=array(3);
+  if mode==1 { ta_conv3_tiled(x,weight,bias,3,5,2,3,0,1,0); return 0; }
+  if mode==2 { ta_conv3_tiled(x,weight,bias,3,5,2,3,1,1,2); return 0; }
+  if mode==3 { ta_conv3_tiled(x,weight,bias,3,5,2,4,1,1,0); return 0; }
+  if mode==4 { x[0]=1e101; ta_conv3_tiled(x,weight,bias,3,5,2,3,1,1,0); return 0; }
+  let h=1;
+  while h<=4 {
+    let w=1;
+    while w<=5 {
+      let a=array(h*w*2); let i=0;
+      while i<len(a) { a[i]=((i*7+h*3+w)%19-9)/8; i=i+1; }
+      i=0; while i<len(weight) { weight[i]=((i*11)%23-11)/16; i=i+1; }
+      bias[0]=0.125; bias[1]=0-0.25; bias[2]=0.0625;
+      let ref=ta_conv3(a,weight,bias,h,w,2,3);
+      let p=1;
+      while p<=3 {
+        let th=p; let tw=4-p;
+        let got=ta_conv3_tiled(a,weight,bias,h,w,2,3,th,tw,0);
+        let scalar=ta_conv3_tiled(a,weight,bias,h,w,2,3,th,tw,1);
+        i=0;
+        while i<len(ref) { assert(got[i]==ref[i] && scalar[i]==ref[i]); print(got[i]); i=i+1; }
+        p=p+1;
+      }
+      w=w+1;
+    }
+    h=h+1;
+  }
+  print("PASS exact convolution halo tiles");
+}
