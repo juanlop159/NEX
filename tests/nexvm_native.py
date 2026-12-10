@@ -233,7 +233,7 @@ HOST_KERNELS = ("img_", "image_read", "png_rgba(", "wav_read(", "audio_biquad(",
 IMAGE_ORACLE_PROGRAMS = {
     "examples/image_lab.nex", "tests/image_foundation.nex", "tests/image_invalid.nex",
     "tests/video_model.nex", "tests/weights.nex", "tests/transformer.nex",
-    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex", "tests/taesd_primitives.nex", "tests/taesd_kernels.nex", "tests/weight_ranges.nex", "tests/range_weights.nex", "tests/range_matmul.nex", "tests/tensor_gemm.nex", "tests/tensor_conv3.nex", "tests/tensor_mha.nex", "tests/tensor_cache.nex", "tests/online_attention.nex",
+    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex", "tests/taesd_primitives.nex", "tests/taesd_kernels.nex", "tests/weight_ranges.nex", "tests/range_weights.nex", "tests/range_matmul.nex", "tests/tensor_gemm.nex", "tests/tensor_conv3.nex", "tests/tensor_mha.nex", "tests/tensor_cache.nex", "tests/online_attention.nex", "tests/tensor_widen.nex",
 }
 
 

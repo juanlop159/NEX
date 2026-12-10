@@ -22,10 +22,7 @@ fn nrw_matmul_mode(path,name,x,m,k,n,tile_k,scalar_only) {
     let at=index[0]+e[3]+first*n*width;
     let raw=read_range(path,at,elements*width);
     nw_need(len(raw)==elements*width && file_size(path)==size);
-    let w=array(elements); let i=0;
-    while i<elements {
-      w[i]=nw_float(nw_le(raw,i*width,width),e[1]); i=i+1;
-    }
+    let w=nw_decode_bytes(raw,e[1],elements);
     nt_finite(w);
     if !scalar_only && arity("tensor_tile")==8 {
       let args=list(); push(args,x); push(args,w); push(args,out);

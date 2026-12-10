@@ -81,7 +81,7 @@ fn ta_weight_ohwi(data,index,name,ci,co) {
   return ta_decode_ohwi(data,index[0]+e[3],ci,co);
 }
 # Shared exact conversion: whole-file and individual tensor byte buffers.
-fn ta_decode_ohwi(data,start,ci,co) {
+fn ta_decode_ohwi_reference(data,start,ci,co) {
   let out=array(ci*co*9); let o=0; let powers=ta_f32_powers();
   nw_need(start>=0 && start+4*len(out)<=len(data));
   while o<co {
@@ -94,6 +94,16 @@ fn ta_decode_ohwi(data,start,ci,co) {
     } o=o+1;
   }
   return out;
+}
+# Direct native layout conversion, preserving the scalar fallback.
+fn ta_decode_ohwi(data,start,ci,co) {
+  nt_dim(ci); nt_dim(co); nt_dim(ci*co*9);
+  nw_need(start>=0 && floor(start)==start && start+4*ci*co*9<=len(data));
+  if arity("tensor_ohwi")==4 {
+    let args=list(); push(args,data); push(args,start); push(args,ci); push(args,co);
+    return primitive("tensor_ohwi",args);
+  }
+  return ta_decode_ohwi_reference(data,start,ci,co);
 }
 # Fixed 3x3 HWC correlation. Reuse the nine valid input offsets for all
 # output channels of a pixel; preserve the reference reduction order.
@@ -159,9 +169,7 @@ fn ta_source_bias(source,name,co) {
   if source[0]==0 { return ta_tensor(source[1],source[2],name,shape); }
   let e=nw_find(source[2],name); let s=e[2];
   nw_need(e[1]=="F32" && len(s)==1 && s[0]==co && e[5]==co);
-  let data=ta_source_range(source,e); let p=ta_f32_powers(); let out=array(co); let i=0;
-  while i<co { out[i]=ta_f32_at(data,4*i,p); i=i+1; }
-  return out;
+  return nw_decode_bytes(ta_source_range(source,e),"F32",co);
 }
 # Opt-in fast kernel. Dynamic dispatch preserves older runtime compatibility.
 fn ta_conv3_fast(x,w,b,h,width,ci,co) {

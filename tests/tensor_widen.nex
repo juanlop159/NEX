@@ -1,0 +1,28 @@
+use "../lib/taesd.nex";
+fn main() {
+  let mode=arg(0); let data=read("widen.bin");
+  if mode==1 { tensor_widen(data,0-1,"F32",1); return 0; }
+  if mode==2 { tensor_widen(data,0.5,"F32",1); return 0; }
+  if mode==3 { tensor_widen(data,0,"F64",1); return 0; }
+  if mode==4 { tensor_widen(data,len(data)-1,"F16",1); return 0; }
+  if mode==5 { tensor_widen(data,0,"F32",1048577); return 0; }
+  if mode==6 { tensor_widen(data,0,"F32",0); return 0; }
+  if mode==7 { tensor_ohwi(data,0,1048576,1048576); return 0; }
+  if mode==8 { tensor_widen(array(4),0,"F32",1); return 0; }
+  if mode==9 { tensor_widen(data,0,"F32",1); return 0; }
+  if mode==10 { tensor_widen(data,0,"F16",1); return 0; }
+  if mode==11 { tensor_widen(data,0,"BF16",1); return 0; }
+  if mode==12 { tensor_ohwi(data,0,1,1); return 0; }
+  assert(arity("tensor_widen")==4 && arity("tensor_ohwi")==4);
+  let dtype="F32"; if mode==14 { dtype="F16"; } if mode==15 { dtype="BF16"; }
+  let width=nw_width(dtype); let count=(len(data)-3)/width;
+  let a=tensor_widen(data,3,dtype,count);
+  let b=nw_decode_bytes_reference(slice(data,3,len(data)),dtype,count);
+  let i=0; while i<count { assert(a[i]==b[i]); print(a[i]); i=i+1; }
+  if mode==13 {
+    let x=tensor_ohwi(data,3,2,3);
+    let y=ta_decode_ohwi_reference(data,3,2,3);
+    i=0; while i<len(x) { assert(x[i]==y[i]); print(x[i]); i=i+1; }
+  }
+  print("PASS exact checkpoint widening");
+}

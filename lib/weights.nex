@@ -163,10 +163,7 @@ fn nw_find(index,name) {
 # Validate the original byte string before decoding; no caller-supplied offsets.
 fn nw_load(data,name) {
   let index=nw_index(data); let e=nw_find(index,name);
-  let width=nw_width(e[1]); let values=array(e[5]); let i=0;
-  while i<len(values) {
-    values[i]=nw_float(nw_le(data,index[0]+e[3]+i*width,width),e[1]); i=i+1;
-  }
+  let values=nw_decode_span(data,index[0]+e[3],e[1],e[5]);
   let result=list(); push(result,e[2]); push(result,values); return result;
 }
 
@@ -182,10 +179,7 @@ fn nw_load_many(data,names,shapes) {
     nw_need(len(shape)==len(e[2])); let i=0;
     while i<len(shape) { nw_need(shape[i]==e[2][i]); i=i+1; }
     total=total+e[5]; nw_need(total<=1048576);
-    let values=array(e[5]); let width=nw_width(e[1]); i=0;
-    while i<len(values) {
-      values[i]=nw_float(nw_le(data,index[0]+e[3]+i*width,width),e[1]); i=i+1;
-    }
+    let values=nw_decode_span(data,index[0]+e[3],e[1],e[5]);
     push(result,values); j=j+1;
   }
   return result;
@@ -211,12 +205,27 @@ fn nw_plan_chunk(header,file_size,name,first,count) {
 }
 # Shared finite byte decoder. This does not assert that bytes came from a
 # particular file; that check is the responsibility of the validated reader.
-fn nw_decode_bytes(data,dtype,count) {
+fn nw_decode_bytes_reference(data,dtype,count) {
   nw_need(count>=1 && count<=1048576 && floor(count)==count);
   let width=nw_width(dtype); nw_need(len(data)==count*width);
   let out=array(count); let i=0;
   while i<count { out[i]=nw_float(nw_le(data,i*width,width),dtype); i=i+1; }
   return out;
+}
+# Exact span decode; the old scalar implementation remains an oracle.
+fn nw_decode_span(data,start,dtype,count) {
+  nw_need(count>=1 && count<=1048576 && floor(count)==count);
+  let width=nw_width(dtype);
+  nw_need(start>=0 && floor(start)==start && start+count*width<=len(data));
+  if arity("tensor_widen")==4 {
+    let args=list(); push(args,data); push(args,start); push(args,dtype); push(args,count);
+    return primitive("tensor_widen",args);
+  }
+  return nw_decode_bytes_reference(slice(data,start,start+count*width),dtype,count);
+}
+fn nw_decode_bytes(data,dtype,count) {
+  let width=nw_width(dtype); nw_need(len(data)==count*width);
+  return nw_decode_span(data,0,dtype,count);
 }
 # Validate the header again rather than trusting a mutable caller plan.
 # The supplied range must come from the same immutable file at the planned

@@ -118,6 +118,7 @@ fn builtin(m, id, base, argc) {
   if id == 43 { return bi_conv3(m,base); }
   if id == 44 { return bi_mha(m,base); }
   if id == 45 { return bi_tile(m,base); }
+  if id == 46 || id == 47 { return bi_widen(m,base,id); }
   if id == 35 { return bi_write_text(m, base); }
   if id == 30 {
     if !need_str(m, a0) { return 0; }
@@ -669,6 +670,76 @@ fn bi_tile(m,base) {
     i=i+1;
   }
   return ret(m,base,0);
+}
+# Exact widening of finite IEEE binary32, binary16 and bfloat16.
+# All nonzero source subnormals become normal binary64 values.
+# Signed zero is canonicalised. Invalid exponent returns an error.
+fn bi_weight_bits(m,bits,fracbits,expbits,bias) {
+  let radix=shl(1,fracbits);
+  let expmask=shl(1,expbits)-1;
+  let exponent=band(shr(bits,fracbits),expmask);
+  let fraction=band(bits,radix-1);
+  if exponent==expmask { vm_fail(m,"weights: invalid or unsupported safetensors"); return 0; }
+  let value=0;
+  if exponent==0 {
+    if fraction!=0 {
+      let scale=shl(1024-bias-fracbits,52);
+      value=f_mul(f_int(fraction),scale);
+    }
+  } else {
+    value=shl(exponent+1023-bias,52)+shl(fraction,52-fracbits);
+  }
+  if value!=0 && band(shr(bits,fracbits+expbits),1)!=0 { value=f_neg(value); }
+  return value;
+}
+fn bi_weight_word(m,at,width) {
+  let bits=ld8(m,at)+shl(ld8(m,at+1),8);
+  if width==4 { bits=bits+shl(ld8(m,at+2),16)+shl(ld8(m,at+3),24); }
+  return bits;
+}
+# tensor_widen(bytes,offset,dtype,count) returns row-major finite f64.
+# tensor_ohwi(bytes,offset,ci,co) decodes F32 OIHW directly to OHWI.
+# Validate complete byte span before allocation and reload GC roots once.
+fn bi_widen(m,base,id) {
+  let raw=arg_at(m,base,0);
+  let msg="weights: invalid or unsupported safetensors";
+  if kind(raw)!=2 { vm_fail(m,msg); return 0; }
+  let start=arg_at(m,base,1);
+  if kind(start)!=0 || !f_le(0,start) || !f_le(start,f_int(slen_of(m,raw))) || !f_eq(start,f_floor(start)) {
+    vm_fail(m,msg); return 0;
+  }
+  start=f_trunc(start);
+  let ci=1; let co=1; let count=0;
+  let fracbits=23; let expbits=8; let bias=127; let width=4;
+  if id==46 {
+    let dtype=arg_at(m,base,2);
+    if kind(dtype)!=2 { vm_fail(m,msg); return 0; }
+    let at=sdata(m,dtype); let n=slen_of(m,dtype);
+    if span_eq(m,at,n,"F16") { fracbits=10; expbits=5; bias=15; width=2; }
+    else {
+      if span_eq(m,at,n,"BF16") { fracbits=7; width=2; }
+      else { if !span_eq(m,at,n,"F32") { vm_fail(m,msg); return 0; } }
+    }
+    count=bi_tensor_dim(m,arg_at(m,base,3),msg);
+  } else {
+    ci=bi_tensor_dim(m,arg_at(m,base,2),msg); co=bi_tensor_dim(m,arg_at(m,base,3),msg);
+    count=ci*co*9;
+  }
+  if failed(m) { return 0; }
+  if count>1048576 || count*width>slen_of(m,raw)-start { vm_fail(m,msg); return 0; }
+  let out=alloc(m,4,count+2);
+  if failed(m) { return 0; }
+  st64(m,out+8,count);
+  let src=sdata(m,arg_at(m,base,0))+start; let dst=out+16; let i=0;
+  while i<count {
+    let bits=bi_weight_word(m,src+i*width,width);
+    let value=bi_weight_bits(m,bits,fracbits,expbits,bias);
+    if failed(m) { return 0; }
+    let j=i;
+    if id==47 { j=(div(i,ci*9)*9+i%9)*ci+div(i,9)%ci; }
+    st64(m,dst+8*j,value); i=i+1;
+  }
+  return ret(m,base,mkref(4,out));
 }
 fn bi_write_text(m, base) {
   let p = arg_at(m, base, 0);
