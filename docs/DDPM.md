@@ -29,3 +29,31 @@ Diffusers release. It is a tested-reference candidate, not yet proof of
 checkpoint compatibility. The pinned file and actual graph still require
 real-weight verification. This module cannot produce a learned image
 without an epsilon predictor; it does not use BERT or TAESD.
+
+## Partial original U-Net graph
+
+lib/unet_ops.nex implements spatial GroupNorm, the documented sinusoidal
+time embedding with frequency shift one, range-backed original dense
+orientation, F32 convolution with output-channel chunking, and a same-width
+residual block with additive time conditioning. nu_cifar_stem connects the
+original time MLP, input convolution and first down-block residual; it
+returns the three intermediate arrays. It is not a complete U-Net. Spatial
+normalisation uses all pixels of the supplied tensor, not independent
+per-tile statistics. Convolution tiles preserve the original inner sum
+order. Weight chunks are bounded to 64 output channels and the existing
+array/work caps; total layer work is limited to 600 million products.
+
+The hermetic groupnorm/time fixture compares 456 values against an
+independent reference and refuses four invalid requests. The optional
+real-weight workflow downloads the 143 MB checkpoint only with explicit
+--download, verifies its published SHA-256 and checks the pinned config
+and scheduler fields before inference. It compares 16,896 values across
+time, input convolution and first residual on a deterministic 8x8 input
+at timestep 317 against PyTorch FP64 on both hosted paths. The actual
+checkpoint key layout and pinned config must pass this gate. The file was
+not downloaded or executed in the authoring environment. No generated
+image, full-size U-Net result or inference speedup is claimed.
+
+Remaining graph: downsample, upsample, skip concatenation, channel-changing
+residuals, spatial attention, mid/up blocks and final prediction. BERT and
+TAESD are not part of this unconditional pixel-space model.
