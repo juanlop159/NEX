@@ -9,6 +9,7 @@ on:
       - 'lib/weights.nex'
       - 'lib/range_weights.nex'
       - 'lib/tensor_cache.nex'
+      - 'bootstrap/tests/tensor_gc.nex'
       - 'tests/image_external/taesd_cache_pair.nex'
       - 'tests/taesd_cache_ab.py'
       - 'bootstrap/vm/builtins.nex'

@@ -748,7 +748,24 @@ def check_simd(nexc, work):
     assert r.returncode == 0, (r.stdout, r.stderr)
     r = run_native(gc_kernel)
     assert r.returncode == 0 and not r.stdout and not r.stderr, (r.returncode, r.stdout, r.stderr)
-    print("PASS GEMM, convolution and MHA: forced moving collection during output allocation, preserved input roots and exact outputs")
+    print("PASS GEMM, convolution, MHA and weight decoders: forced moving collection, preserved roots and exact outputs")
+    # Independent IEEE binary oracle. Never use NEX's scalar decoder to
+    # generate expected bits. Canonicalize signed zero by contract.
+    fixture = work / "weight-bits-oracle.bin"
+    def record(bits,tag,value):
+        expected = 0xffffffffffffffff if not math.isfinite(value) else struct.unpack("<Q",struct.pack("<d",0.0 if value==0 else value))[0]
+        return struct.pack("<IIQ",bits,tag,expected)
+    with fixture.open("wb") as f:
+        for bits in range(65536):
+            f.write(record(bits,0,struct.unpack("<e",struct.pack("<H",bits))[0]))
+            f.write(record(bits,1,struct.unpack("<f",struct.pack("<I",bits<<16))[0]))
+        rng=random.Random(4628)
+        for _ in range(100000):
+            bits=rng.getrandbits(32)
+            f.write(record(bits,2,struct.unpack("<f",struct.pack("<I",bits))[0]))
+    r=run_native(gc_kernel,fixture)
+    assert r.returncode==0 and not r.stdout and not r.stderr,(r.returncode,r.stdout,r.stderr)
+    print("PASS native bit-exact weight widening: 231072 IEEE patterns and nonfinite refusals")
 
 
 def main():

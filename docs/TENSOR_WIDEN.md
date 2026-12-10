@@ -24,3 +24,24 @@ signs, fraction edges, random bits, unaligned byte offsets, exact layout
 conversion, and refusal of malformed/nonfinite spans on three paths.
 No measured performance improvement is claimed until the real-weight gate
 runs. This is CPU native widening, not a GPU backend.
+
+## Independent native bit-pattern and GC gate
+
+The native bootstrap fixture now additionally forces a moving collection
+inside both tensor_widen and tensor_ohwi after rooting an unaligned source
+byte string. It requires the input address to change, verifies the original
+source byte and every output in its finite F16 and F32 layout examples,
+and keeps the earlier GEMM/convolution/MHA GC cases.
+
+The Python harness writes 231,072 independent 16-byte oracle records
+using struct half/single conversion (all F16 and BF16 bit patterns plus
+100,000 deterministic random F32 patterns). The native fixture invokes
+the actual bi_weight_bits function for every record, compares the exact
+binary64 bits and verifies that each nonfinite pattern triggers a VM error.
+This avoids slow decimal formatting and does not rely on the NEX scalar
+reference to generate expected values. It runs through check_simd in the
+existing native bootstrap and IMAGE QA harnesses. The native fixture is
+also covered by the early hosted-stage-0 compile gate. Independently
+reproducing the bit construction in JavaScript already matched all
+231,072 patterns in a separate formula experiment; this is not yet a
+completed execution of the native fixture itself.
