@@ -1,0 +1,67 @@
+name: IMAGE pretrained text encoder
+on:
+  push:
+    branches:
+      - intelligence/image-foundation
+    paths:
+      - 'lib/bert_tiny.nex'
+      - 'lib/text_encoder.nex'
+      - 'lib/range_weights.nex'
+      - 'lib/weights.nex'
+      - 'lib/transformer.nex'
+      - 'lib/tensor.nex'
+      - 'cmd/nex/tensor_*.go'
+      - 'cmd/nex/main.go'
+      - 'tests/bert_tiny_check.py'
+      - 'tests/image_external/bert_tiny_encode.nex'
+      - '.github/workflows/image-text-pretrained.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: image-text-pretrained-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  bert:
+    name: BERT-Tiny real weights (${{ matrix.target }})
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: macos-15
+            target: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build exact revision
+        run: sh build.sh
+      - name: Install independent CPU reference
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.5.1
+          else
+            python -m pip install torch==2.5.1
+          fi
+          python -m pip install safetensors==0.4.5
+      - name: Verify pinned weights and hidden states
+        run: |
+          python tests/bert_tiny_check.py --weights "${{ runner.temp }}/bert-tiny.safetensors" --download --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/bert-tiny-report.json"
+      - name: Retain report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bert-tiny-${{ matrix.target }}-${{ github.sha }}
+          path: ${{ runner.temp }}/bert-tiny-report.json
+          if-no-files-found: ignore

@@ -29,3 +29,25 @@ The mandatory NEX fixture compares 401 values on all three execution
 paths. This is not a claim that the BERT checkpoint inference passed.
 BERT is an English pretrained text encoder, not an image generator
 or a replacement for the text encoder of a released diffusion model.
+
+## Reproducible real-weight gate
+
+The separate IMAGE pretrained text encoder workflow builds the exact SHA
+on Linux and Apple Silicon and downloads the pinned original Safetensors
+file only when explicitly requested. It compares all 512 hidden values
+per case for two explicit four-token sequences, including different
+segment IDs, using PyTorch FP64 as an independent implementation of the
+BERT layers and original weight orientation. Both run and interpret must
+meet abs_tol=1e-9/rel_tol=1e-8, with per-process timing and RSS recorded.
+No native VM performance assertion is made by this hosted gate. The
+original checkpoint header was not accessible in the development sandbox
+(DNS resolution failure); its actual key/dtype compatibility is part of
+this gate rather than a preverified claim.
+
+    sh build.sh
+    python3 tests/bert_tiny_check.py --weights /tmp/bert-tiny.safetensors \
+      --download --nex bin/nex-darwin-arm64 --report /tmp/bert-tiny.json
+
+The model receives explicit IDs, not tokenized natural language. A verified
+WordPiece implementation and a compatible trained generative model remain
+separate requirements. PyTorch is used only by the independent test oracle.
