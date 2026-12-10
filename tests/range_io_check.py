@@ -43,4 +43,18 @@ def check(bn,nexc,work):
     r=bn.run_native(exe,large,123,8388608,cwd=work)
     assert r.returncode==0 and r.stderr==b"" and len(r.stdout)==8388608
     assert hashlib.sha256(r.stdout).digest()==hashlib.sha256(payload[123:123+8388608]).digest()
-    print(f"PASS bounded native range I/O: {len(cases)+1} byte-exact ranges, {len(bad)} refusals with empty stdout")
+    # Sparse file: no multi-gigabyte allocation or sequential scan.
+    # Exercise signed 64-bit offsets beyond 32-bit and across a hole.
+    sparse=work/"sparse-weights.bin"
+    offset=(1<<32)+65533
+    marker=b"nex-range-64-bit"
+    with sparse.open("wb") as f:
+        f.seek(offset)
+        f.write(marker)
+    for a,n,want in ((offset,len(marker),marker),(offset-3,6,b"\\0"*3+marker[:3]),
+                     (offset+len(marker),0,b"")):
+        r=bn.run_native(exe,sparse,a,n,cwd=work)
+        assert r.returncode==0 and r.stderr==b"" and r.stdout==want,(a,n,r.returncode,r.stderr)
+    r=bn.run_native(exe,sparse,offset+len(marker)+1,0,cwd=work)
+    assert r.returncode==5 and r.stdout==b"" and b"unexpected EOF" in r.stderr
+    print(f"PASS bounded native range I/O: {len(cases)+4} byte-exact ranges, {len(bad)+1} refusals with empty stdout")

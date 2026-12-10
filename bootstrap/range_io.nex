@@ -1,6 +1,6 @@
 # NEX-0 standalone bounded file-range reader using native checked syscalls.
 # Usage: nexrange FILE OFFSET COUNT
-# No lseek/pread yet: skip sequentially using a 64 KiB scratch buffer.
+# Seekable local files only; use signed 64-bit native lseek offsets.
 # Output only after all requested bytes are available; errors before stdout.
 use "rt_native.nex";
 
@@ -35,16 +35,6 @@ fn nr_exact(m,fd,addr,count) {
   }
   return 0;
 }
-fn nr_skip(m,fd,scratch,n) {
-  while n>0 {
-    let chunk=65536;
-    if n<chunk { chunk=n; }
-    let r=nr_exact(m,fd,scratch,chunk);
-    if r<0 { return r; }
-    n=n-chunk;
-  }
-  return 0;
-}
 fn main() {
   let m=mem_new();
   if sys_argc(m)!=4 { return nr_error(m,"usage: nexrange FILE OFFSET COUNT",2); }
@@ -57,20 +47,30 @@ fn main() {
   let offset=nr_decimal(m,8192,off_n,274877906944);
   let count=nr_decimal(m,8256,count_n,8388608);
   if offset<0 || count<0 { return nr_error(m,"range: invalid argument",2); }
-  let bytes=65536+count;
+  # The native checked read primitive reserves the final eight arena bytes.
+  let bytes=count+8;
   let base=sys_map(m,bytes);
   if base<0 { return nr_error(m,"range: memory refused",3); }
   let fd=sys_open(m,4096,0);
   if fd<0 { sys_unmap(m,base,bytes); return nr_error(m,"range: open failed",4); }
-  let r=nr_skip(m,fd,base,offset);
-  if r==0 { r=nr_exact(m,fd,base+65536,count); }
+  # EOF check also covers zero-length ranges (lseek alone accepts beyond EOF).
+  let size=sys_seek(m,fd,0,2);
+  let r=0;
+  if size<0 { r=0-1; }
+  else {
+    if offset>size || count>size-offset { r=0-2; }
+    else {
+      if sys_seek(m,fd,offset,0)!=offset { r=0-1; }
+      else { r=nr_exact(m,fd,base,count); }
+    }
+  }
   sys_close(m,fd);
   if r<0 {
     sys_unmap(m,base,bytes);
     if r==0-2 { return nr_error(m,"range: unexpected EOF",5); }
     return nr_error(m,"range: read failed",4);
   }
-  let written=write_all(m,1,base+65536,count);
+  let written=write_all(m,1,base,count);
   let released=sys_unmap(m,base,bytes);
   if written<0 { return nr_error(m,"range: write failed",6); }
   if released<0 { return nr_error(m,"range: release failed",3); }

@@ -1,34 +1,35 @@
-# Native bounded range I/O
+# Native bounded random-access range I/O
 
-`bootstrap/range_io.nex` is a standalone native NEX-0 program, built with
-the existing self-hosted compiler. After bootstrap, it uses only checked
-native syscalls, including the OS-backed arena. No Python or Go process is
-needed to execute the resulting binary.
+`bootstrap/range_io.nex` is a standalone native NEX-0 program built by the
+existing self-hosted compiler:
 
     nexrange FILE OFFSET COUNT
 
-Offsets and counts are unsigned decimal; offset is capped at 256 GiB,
-count at 8 MiB. The reader reserves a 64 KiB skip buffer plus the requested
-range (rounded up by the existing mapping API). It skips sequentially,
-then reads exactly COUNT bytes into the second part of the mapped region.
-It retries EINTR, handles short reads and releases the mapping. Premature
-EOF or input errors produce no stdout. Zero count is allowed at or before
-EOF. A write failure can leave partial output. This is not random access:
-without pread/lseek, cost is O(offset + count), and repeated distant ranges
-are inefficient. The reader accepts local paths; use only regular,
-immutable files in model workflows. It is not a filesystem sandbox or a
-checkpoint parser. Concurrent file modification is outside the contract.
+The compiler now emits the native `sys_seek(m,fd,offset,whence)` intrinsic:
+Linux AArch64 lseek syscall 62 and Darwin ARM64 lseek syscall 199, with
+the existing negative-errno convention. Offsets and results are signed
+64-bit integers. This is a native-only intrinsic; it is not a full-language
+NEX built-in and the hosted stage-0 prelude does not emulate it. The compiler
+can still bootstrap because its own file reads do not require seeking.
 
-Statuses: 0 success, 2 invalid arguments, 3 memory/release refusal,
-4 open/read failure, 5 unexpected EOF, 6 output failure.
+The utility accepts unsigned decimal offset <= 256 GiB and count <= 8 MiB,
+opens a seekable local file, checks its end offset (also for zero-length
+requests), seeks directly to the requested location, then reads exactly the
+requested bytes. The mapped region is count + 8 bytes rounded by the existing
+OS mapping API; the eight spare bytes satisfy the native checked-read
+boundary. It retries EINTR on read and does not emit data before a complete
+read. Premature EOF and input errors produce empty stdout; output failures
+may leave partial bytes. The file must be regular and immutable for model
+workflows; concurrent modification is outside the contract. Seek failure is
+reported as a read failure. This is neither mmap nor pread: the file offset
+is private to each process, and no shared concurrent descriptor is exposed.
 
-Native bootstrap conformance compiles this utility and checks 33 ranges
-against independent Python byte slicing or SHA-256 (including 8 MiB),
-plus 12 invalid/truncated requests with empty stdout. Runs on Apple
-Silicon and Linux AArch64 (QEMU on x86-64). No historical goldens changed.
+Native bootstrap conformance tests 36 valid byte ranges, including an
+8 MiB payload and a sparse file beyond 4 GiB, and 13 negative cases with
+empty stdout. The fixture does not allocate 4 GiB of RAM or physical disk.
+Existing historical VM goldens remain untouched.
 
-This is groundwork for range-backed checkpoint access. It does not yet
-connect to the full-language VM, which still uses whole-file reads.
-A random-access syscall and lifetime-safe tensor storage ABI are next;
-do not advertise SSD offload, memory mapping of model files, or a
-measured throughput improvement from this standalone utility.
+This enables random-access extraction in the native utility, not SSD-backed
+inference yet. The full-language VM still needs a bounded file-range builtin
+and an ownership/validation contract for tensor descriptors. No measured
+SSD throughput or peak-memory improvement is claimed by this change.
