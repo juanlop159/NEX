@@ -1,0 +1,69 @@
+# Compact selected-convolution plan and output. Tile-major positions,
+# offsets in spatial positions (not scalar channels). The plan is an
+# immutable caller-owned descriptor; only ndk_plan produces valid plans.
+use "dirty_propagation.nex";
+use "taesd.nex";
+
+# [dirty, tile IDs, offsets, positions, count, h, w, th, tw].
+# Empty selection uses an empty list instead of a numeric array.
+fn ndk_plan(mask,h,w,th,tw) {
+  let dirty=ndp_expand(mask,h,w,th,tw,1,1);
+  let cols=floor((w+tw-1)/tw); let count=0; let ids=list(); let offsets=list();
+  push(offsets,0); let i=0;
+  while i<len(dirty) {
+    if dirty[i] {
+      let y=floor(i/cols)*th; let x=i%cols*tw;
+      count=count+min(th,h-y)*min(tw,w-x);
+      push(ids,i); push(offsets,count);
+    }
+    i=i+1;
+  }
+  let positions=list();
+  if count>0 {
+    nt_dim(count); positions=array(count);
+    let at=0; i=0;
+    while i<len(ids) {
+      let id=ids[i]; let y0=floor(id/cols)*th; let x0=id%cols*tw;
+      let rh=min(th,h-y0); let rw=min(tw,w-x0); let yy=0;
+      while yy<rh {
+        let xx=0;
+        while xx<rw { positions[at]=(y0+yy)*w+x0+xx; at=at+1; xx=xx+1; }
+        yy=yy+1;
+      }
+      i=i+1;
+    }
+    assert(at==count);
+  }
+  let p=list(); push(p,dirty); push(p,ids); push(p,offsets); push(p,positions);
+  push(p,count); push(p,h); push(p,w); push(p,th); push(p,tw); return p;
+}
+# Choose explicit policy: 0 dense, 1 gather. No automatic crossover
+# inferred from noisy benchmarks. Dense crop and gather share layout.
+# Use only descriptors produced by ndk_plan; do not mutate them.
+fn ndk_apply(p,x,weight,bias,ci,co,policy) {
+  assert(policy==0 || policy==1); let h=p[5]; let w=p[6]; let count=p[4];
+  nt_dim(ci); nt_dim(co); nt_shape(x,h*w*ci); nt_shape(weight,co*9*ci);
+  nt_shape(bias,co); nt_dim(h*w*co);
+  assert(count>=0 && count<=h*w && count*ci*co*9<=50000000);
+  if count==0 { nt_finite(x); nt_finite(weight); nt_finite(bias); return list(); }
+  let positions=p[3]; nt_shape(positions,count);
+  if policy==1 && arity("tensor_csel")==8 {
+    let args=list(); push(args,x); push(args,weight); push(args,bias);
+    push(args,h); push(args,w); push(args,ci); push(args,co); push(args,positions);
+    let packed=primitive("tensor_csel",args); nt_finite(packed); return packed;
+  }
+  let full=ta_conv3_rows(x,weight,bias,h,w,ci,co);
+  let out=array(count*co); let i=0;
+  while i<count {
+    let j=0;
+    while j<co { out[i*co+j]=full[positions[i]*co+j]; j=j+1; }
+    i=i+1;
+  }
+  nt_finite(out); return out;
+}
+# Return [plan, packed output]. The caller can use offsets to address
+# a tile in place; no per-tile activation copy is needed.
+fn ndk_conv(mask,x,weight,bias,h,w,ci,co,th,tw,policy) {
+  let plan=ndk_plan(mask,h,w,th,tw);
+  let out=list(); push(out,plan); push(out,ndk_apply(plan,x,weight,bias,ci,co,policy)); return out;
+}

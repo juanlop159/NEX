@@ -86,3 +86,21 @@ full-density case is a negative control; local computation can be slower
 when the selected region is large. Operator duration includes mask,
 dispatch and assembly; isolated phase instrumentation remains future work.
 No crossover threshold or measured speedup is asserted in advance.
+
+## Packed convolution plan and zero-copy tile addressing
+
+At 32bebe43 independent QA (PR comment 7593460736) confirmed 75,776
+exact outputs, zero error against FP64 and batched operator ratios
+3.161/2.767/1.586/1.164x. Process ratios were mixed (0.767x at 56.25%).
+The new optional packed_conv.nex API separates immutable position-plan
+construction from execution. A single tile-major output is returned
+with tile IDs and spatial offsets; consumers can index it directly
+without splitting and rejoining individual arrays. Explicit dense
+and gather policies produce identical layout. Empty masks allocate no
+activation output; all inputs are still checked. Plan descriptors are
+trusted immutable caller-owned values produced by ndk_plan. The gather
+path uses existing native validation; older runtimes fall back to dense
+under the original work bounds. No historical path is changed or
+empirical crossover inferred. Independent rational fixture covers
+clipped edge tiles, every single tile, empty and full masks, and five
+refusals. Actual latency/peak RSS remain to be measured.
