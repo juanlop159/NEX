@@ -31,7 +31,7 @@ def config():
 def model(path,cfg):
     import torch
     from diffusers import UNet2DModel
-    from diffusers.models.attention_processor import AttnProcessor
+    from diffusers.models.attention_processor import Attention, AttnProcessor
     from safetensors.torch import load_file
     torch.set_num_threads(1)
     m=UNet2DModel.from_config(cfg).double().eval()
@@ -39,13 +39,15 @@ def model(path,cfg):
     m._convert_deprecated_attention_blocks(p)
     m.load_state_dict(p,strict=True)
     # Classic attention rather than fused, platform-dependent SDPA.
-    m.set_attn_processor(AttnProcessor())
-    # Legacy DDPM attention explicitly casts scores to float32 before
-    # softmax, even when the entire model is double. For this FP64
-    # comparison disable that cast; do not alter learned parameters.
+    # UNet2DModel v0.30.3 has no model-level set_attn_processor method.
+    # Configure the six actual Attention modules and assert their count.
+    attention_count=0
     for module in m.modules():
-        if hasattr(module,"upcast_softmax"):
+        if isinstance(module,Attention):
+            module.set_processor(AttnProcessor())
             module.upcast_softmax=False
+            attention_count+=1
+    assert attention_count==6,attention_count
     import types
     def project(self,timesteps):
         angles=timesteps.double()[:,None]*torch.exp(-math.log(10000)*torch.arange(64,dtype=torch.float64)/63)

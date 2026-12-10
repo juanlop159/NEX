@@ -114,3 +114,18 @@ if these checks succeed. Four steps are deliberately a correctness smoke
 test, not a quality baseline or a claim of competitive text-to-image
 performance. The trained model is unconditional; no prompt is accepted.
 All new full-graph and sample checks are pending actual execution.
+
+The 4ddc1ad7 full-graph workflow failed on both platforms before NEX
+execution: UNet2DModel v0.30.3 has no set_attn_processor method. The
+reference now sets AttnProcessor on the individual Attention modules,
+asserting exactly six modules and retaining FP64 softmax. The original
+strict checkpoint load succeeded before that API error. No expected
+values or tolerances were modified to address it.
+
+A separate static arithmetic check of the complete 32x32 graph found
+52 spatial 3x3 convolutions (including the stride-one work used for
+downsampling), 5,755,650,048 nominal products, maximum layer work
+603,979,776, and 618,496 numeric values across the 12 skip tensors
+(4.71875 MiB FP64 payload, not process RSS). All checked layer, kernel,
+halo and array caps were satisfied and every skip was consumed at the
+matching spatial resolution. This is a shape/work check, not inference.
