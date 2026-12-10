@@ -59,7 +59,8 @@ fn ndp_union(a,b,h,w,th,tw) {
 # x is the complete current input; immutable unchanged kernel/bias and
 # an accurate input dirty mask are caller contracts. No dense output.
 # Result [output mask, tile ids, tile arrays, spatial positions evaluated].
-fn ndp_conv3(x,weight,bias,h,w,ci,co,mask,th,tw) {
+fn ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,fast) {
+  assert(fast==0 || fast==1);
   nt_dim(ci); nt_dim(co); nt_shape(x,h*w*ci);
   nt_shape(weight,co*9*ci); nt_shape(bias,co); nt_dim(h*w*co);
   nt_finite(x); nt_finite(weight); nt_finite(bias);
@@ -78,6 +79,16 @@ fn ndp_conv3(x,weight,bias,h,w,ci,co,mask,th,tw) {
       let y0=floor(i/cols)*th; let x0=i%cols*tw;
       let rh=min(th,h-y0); let rw=min(tw,w-x0);
       let out=array(rh*rw*co); let y=0;
+      if fast && arity("tensor_crows")==9 {
+        while y<rh {
+          let args=list(); push(args,x); push(args,weight); push(args,bias);
+          push(args,h); push(args,w); push(args,ci); push(args,co);
+          push(args,(y0+y)*w+x0); push(args,rw);
+          let part=primitive("tensor_crows",args); let at=0;
+          while at<len(part) { out[y*rw*co+at]=part[at]; at=at+1; }
+          y=y+1;
+        }
+      }
       while y<rh {
         let xx=0;
         while xx<rw {
@@ -108,4 +119,11 @@ fn ndp_conv3(x,weight,bias,h,w,ci,co,mask,th,tw) {
     i=i+1;
   }
   let result=list(); push(result,dirty); push(result,ids); push(result,tiles); push(result,total); return result;
+}
+
+fn ndp_conv3(x,weight,bias,h,w,ci,co,mask,th,tw) {
+  return ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,0);
+}
+fn ndp_conv3_fast(x,weight,bias,h,w,ci,co,mask,th,tw) {
+  return ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,1);
 }

@@ -32,3 +32,22 @@ parity and unchanged clean values. This is an operation-count
 experiment, not a speed or quality benchmark; full model reuse
 requires tracking global dependencies, learned conditioning and
 precision. No pretrained model path is modified.
+
+## Native-kernel dispatch and real-checkpoint pair
+
+ndp_conv3_fast dispatches each dirty tile row to tensor_crows, retaining
+the same bounded direct scalar fallback and ordered arithmetic. The
+existing synthetic fixture checks exact scalar/fast parity on all
+execution routes. The specialized hosted pair uses the original first
+CIFAR10 residual convolution (first 64 output channels) with a deterministic
+32x32x128 input and one local edit. Dense execution evaluates all 1,024
+positions then crops the top-left 16x16 region; local execution evaluates
+256 positions selected by conservative 8x8 tile propagation. Both print
+the identical 16,384 output values. Independent PyTorch FP64 checks the
+crop and confirms unchanged outputs outside the conservative region.
+Three alternating pairs after warm-up measure both whole-process and
+operator time with exact same-binary dense/local equality, the existing
+numerical gate, RSS and checkpoint/binary/source hashes. The theoretical
+75% fewer spatial positions does not imply 4x measured speed: repeated
+input validation and dispatch can dominate. No runtime performance
+or model-level quality claim until the new workflow completes.
