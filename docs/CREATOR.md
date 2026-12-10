@@ -234,3 +234,60 @@ interface that preserves accepted pixels and writes only rejected
 pixels from caller-supplied halo-shaped HWC payloads. It does not
 contain a generative repair model. A global attention or normalization
 operator may require context beyond any chosen finite halo.
+
+## Optional classical repair and masked learned experiment
+
+The depth video route now accepts optional `harmonic_iterations` (0..512,
+default 0) and `harmonic_tolerance` (positive, at most 1; default .001).
+Use examples/creator/depth_harmonic.json as depth.json in a new directory
+with the existing depth_assets.nex example. The default 0 preserves the
+earlier matte-only behavior and its telemetry. With repair enabled,
+each frame prints the previous rejected/core/read counts followed by
+solver status, maximum iterations across channels, and maximum absolute
+equation residual. Status 1 means converged to the requested residual
+or no holes; 2 means the bounded solve did not reach the tolerance
+(approximate completion); 0 means no retained anchor and the matte is
+kept. The white repair mask always records the original coverage
+decision, even if the resulting RGB has been filled.
+
+The solver extends retained colors using a four-connected discrete
+harmonic equation with natural image-border degree and fixed known
+samples. It initializes with a deterministic nearest-anchor BFS and
+solves only unknown pixels with conjugate gradients, then recomputes
+the actual residual. It does not infer texture, objects, lighting,
+identity or physical hidden surfaces. The work cap is 50 million
+hole*channel*iteration units, not total operations or a latency bound.
+An all-missing frame has no solution chosen by this interface. Do not
+treat interpolation as generative AI or assume a small residual implies
+a perceptually correct repair.
+
+A separate learned inpainting research entrypoint,
+`tools/creator_inpaint.nex`, accepts a 32x32 RGB reference.png and a
+matching binary repair.png (white=repair, black=keep). It uses the
+same separately downloaded, hash-verified original CIFAR10 checkpoint
+and explicit seed/step/scale/spacing settings as creator_stream_sample:
+
+```sh
+"$NEX" run "$ROOT/tools/creator_inpaint.nex" 17 16 8 1
+```
+
+Run in a fresh directory. It writes completed.png and an enlarged
+completed_preview.png, and reports retained pixels and U-Net calls.
+The original known RGB bytes are restored exactly, including after
+quantization. For a completely black mask, no checkpoint is accessed;
+for a completely white mask, the unconditional stream is used.
+For a mixed mask, the known region is forward-noised at the current
+noise level and reimposed after every reverse step, using fixed anchor
+noise. This has the correct one-time Gaussian marginal, not a validated
+conditional posterior, trained inpainting model, or RePaint algorithm.
+Every mixed-mask step evaluates the full U-Net; the sparse geometric
+tile planner is not a sparse neural execution backend. No visual quality
+claim is made. Model weights are not redistributed. Do not upscale the
+result and describe it as higher-resolution generation.
+
+Focused validation: harmonic_fill_check.py compares against exact
+rational Gaussian elimination, including edge holes and no anchors;
+masked_diffusion_check.py checks exact mask endpoints, rational
+forward marginals and the no-checkpoint all-known path. The hosted
+adapter tests do not prove mixed-mask learned quality; that requires
+real checkpoint inference and independent numerical/visual comparison.

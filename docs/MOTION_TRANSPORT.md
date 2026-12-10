@@ -64,3 +64,22 @@ be tested without a neural model. No assertion that actual model
 evaluation can be restricted to these rectangles is made: global
 attention and normalization may require a larger dependency region.
 See the [Creator depth workflow](CREATOR.md#depth-guided-camera-and-repair-maps-experimental).
+
+## Bounded harmonic completion and learned anchor projection
+
+nhf_fill is a non-neural discrete harmonic baseline. The unknown-only
+Dirichlet graph has a unique solution when at least one pixel is fixed
+on the connected rectangular lattice. Multi-source BFS initializes
+the unknowns; sparse CG solves per channel and the returned residual
+is recomputed directly. Residual convergence is distinct from visual
+correctness. The original mask is not erased after a fill.
+
+nmi_anchor independently projects known normalized colors onto the
+requested forward-noise marginal. nmi_sample uses the existing
+unconditional CIFAR10 denoiser and fixed anchor noise across steps,
+then reimposes the exact reference at alpha=1. A fully known mask
+bypasses model I/O and inference. Mixed masks are full-frame model
+calls, not a demonstrated sparse model or conditional posterior.
+The first gate is unchanged known pixels and independent numerical
+parity; the second is held-out visual quality against harmonic and
+unconditional baselines. No image-to-video neural model is established.

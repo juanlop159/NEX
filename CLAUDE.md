@@ -26,3 +26,5 @@ and do not merge unvalidated research branches or label unexecuted tests
 as passing. See [docs/ADAPTIVE_EXECUTION.md](docs/ADAPTIVE_EXECUTION.md).
 
 For a photo/cutout camera shot, see the layered camera section of docs/CREATOR.md. Do not claim depth estimation or motion synthesis. Longer CIFAR10 sampling is a separate unconditional 32x32 experiment; it may take many minutes and must not be represented as a photoreal model.
+
+For the supplied-depth route, optional harmonic completion is classical interpolation and does not create correct hidden surfaces. The separate masked CIFAR10 experiment is 32x32 and uses the full U-Net; never market it as high-resolution inpainting or a replacement for a production generator.
