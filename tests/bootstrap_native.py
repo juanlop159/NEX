@@ -745,6 +745,9 @@ def main():
         check_heap_fuzz(nexc, work)
         check_traps(nexc, work)
         check_diagnostics(nexc, work)
+        import range_io_check
+        import sys
+        range_io_check.check(sys.modules[__name__], nexc, work)
 
 
 if __name__ == "__main__":

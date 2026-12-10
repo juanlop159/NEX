@@ -1,0 +1,46 @@
+"""Native NEX-0 range I/O, compared with Python byte slicing."""
+import hashlib
+import random
+
+def check(bn,nexc,work):
+    exe=work/"nexrange"
+    r=bn.compile_program(nexc,bn.HOST_TARGET,exe,[bn.BOOT/"range_io.nex"])
+    assert r.returncode==0,(r.stdout,r.stderr)
+    rng=random.Random(62417)
+    data=rng.randbytes(196733)
+    path=work/"range fixture.bin"
+    path.write_bytes(data)
+    cases=[(0,0),(0,1),(0,65536),(65535,3),(65536,65537),
+           (len(data)-1,1),(len(data),0),(0,len(data))]
+    for _ in range(24):
+        a=rng.randrange(len(data)+1); b=rng.randrange(a,len(data)+1)
+        cases.append((a,b-a))
+    for a,n in cases:
+        r=bn.run_native(exe,path,a,n,cwd=work)
+        assert r.returncode==0 and r.stderr==b"" and r.stdout==data[a:a+n],(a,n,r.returncode,r.stderr)
+    bad=[
+        ((path,),2,b"usage:"),
+        ((path,-1,1),2,b"invalid argument"),
+        ((path,0,-1),2,b"invalid argument"),
+        ((path,"1x",1),2,b"invalid argument"),
+        ((path,"",1),2,b"invalid argument"),
+        ((path,274877906945,0),2,b"invalid argument"),
+        ((path,0,8388609),2,b"invalid argument"),
+        ((path,"9223372036854775808",0),2,b"invalid argument"),
+        ((work/"absent.bin",0,1),4,b"open failed"),
+        ((path,len(data),1),5,b"unexpected EOF"),
+        ((path,len(data)+1,0),5,b"unexpected EOF"),
+        ((path,len(data)-2,3),5,b"unexpected EOF"),
+    ]
+    for args,code,diagnostic in bad:
+        r=bn.run_native(exe,*args,cwd=work)
+        assert r.returncode==code and r.stdout==b"" and diagnostic in r.stderr,(args,r.returncode,r.stdout,r.stderr)
+    # A request longer than the scratch buffer must span multiple reads.
+    # An 8 MiB range crosses both chunk boundaries and a page-map boundary.
+    large=work/"range-large.bin"
+    payload=bytes(range(256))*32769
+    large.write_bytes(payload)
+    r=bn.run_native(exe,large,123,8388608,cwd=work)
+    assert r.returncode==0 and r.stderr==b"" and len(r.stdout)==8388608
+    assert hashlib.sha256(r.stdout).digest()==hashlib.sha256(payload[123:123+8388608]).digest()
+    print(f"PASS bounded native range I/O: {len(cases)+1} byte-exact ranges, {len(bad)} refusals with empty stdout")

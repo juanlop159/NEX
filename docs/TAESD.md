@@ -56,3 +56,9 @@ checkpoint. The download is explicit and hash-verified. No Python or PyTorch
 dependency is introduced into NEX inference. The 8x8 fixture is a numeric
 conformance test, not a visual-quality benchmark. A separate quality test
 will require real encoded latents and a representative licensed dataset.
+
+The convolution loader now decodes F32 OIHW values directly into the OHWI
+working array instead of allocating both layouts. For a 64x64x3x3 layer
+this eliminates one 36,864-element numeric array (294,912 bytes of logical
+f64 payload); actual RSS savings depend on the VM and allocator. Real-weight
+comparison remains required, with unchanged tolerances.

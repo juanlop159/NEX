@@ -50,14 +50,32 @@ fn ta_tensor(data,index,name,shape) {
   }
   return out;
 }
+# Decode directly into OHWI, without an intermediate full OIHW f64 array.
+# The index is generated from these exact immutable bytes by the caller.
+fn ta_weight_ohwi(data,index,name,ci,co) {
+  nt_dim(ci); nt_dim(co); nt_dim(ci*co*9);
+  let e=nw_find(index,name); let s=e[2];
+  nw_need(e[1]=="F32" && len(s)==4 && s[0]==co && s[1]==ci && s[2]==3 && s[3]==3);
+  nw_need(e[5]==ci*co*9);
+  let out=array(e[5]); let o=0; let start=index[0]+e[3];
+  while o<co {
+    let c=0; while c<ci {
+      let k=0; while k<9 {
+        let src=(o*ci+c)*9+k;
+        out[(o*9+k)*ci+c]=nw_float(nw_le(data,start+4*src,4),"F32");
+        k=k+1;
+      } c=c+1;
+    } o=o+1;
+  }
+  return out;
+}
 fn ta_conv(x,data,index,name,h,w,ci,co,has_bias) {
-  let shape=array(4); shape[0]=co; shape[1]=ci; shape[2]=3; shape[3]=3;
-  let raw=ta_tensor(data,index,concat(name,".weight"),shape);
+  let raw=ta_weight_ohwi(data,index,concat(name,".weight"),ci,co);
   let bias=array(co);
   if has_bias {
     let bs=array(1); bs[0]=co; bias=ta_tensor(data,index,concat(name,".bias"),bs);
   }
-  return nt_conv2d(x,ta_layout(raw,ci,co),bias,h,w,ci,co,3,3);
+  return nt_conv2d(x,raw,bias,h,w,ci,co,3,3);
 }
 fn ta_block(x,data,index,name,h,w) {
   let prefix=concat(name,".conv.");

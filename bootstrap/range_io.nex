@@ -1,0 +1,78 @@
+# NEX-0 standalone bounded file-range reader using native checked syscalls.
+# Usage: nexrange FILE OFFSET COUNT
+# No lseek/pread yet: skip sequentially using a 64 KiB scratch buffer.
+# Output only after all requested bytes are available; errors before stdout.
+use "rt_native.nex";
+
+fn nr_error(m,msg,code) {
+  let i=0;
+  while i<slen(msg) { st8(m, 12288+i,sbyte(msg,i)); i=i+1; }
+  st8(m,12288+i,10);
+  write_all(m,2,12288,i+1);
+  return code;
+}
+# Parse an unsigned ASCII decimal argument without signed overflow.
+fn nr_decimal(m,at,n,cap) {
+  if n<1 { return 0-1; }
+  let v=0; let i=0;
+  while i<n {
+    let d=ld8(m,at+i)-48;
+    if d<0 || d>9 || v>div(cap-d,10) { return 0-1; }
+    v=v*10+d; i=i+1;
+  }
+  if v>cap { return 0-1; }
+  return v;
+}
+# Exact read, retry EINTR; return -1 on error or -2 on premature EOF.
+fn nr_exact(m,fd,addr,count) {
+  let done=0;
+  while done<count {
+    let k=sys_read(m,fd,addr+done,count-done);
+    if k==0 { return 0-2; }
+    if k<0 {
+      if k!=0-4 { return 0-1; }
+    } else { done=done+k; }
+  }
+  return 0;
+}
+fn nr_skip(m,fd,scratch,n) {
+  while n>0 {
+    let chunk=65536;
+    if n<chunk { chunk=n; }
+    let r=nr_exact(m,fd,scratch,chunk);
+    if r<0 { return r; }
+    n=n-chunk;
+  }
+  return 0;
+}
+fn main() {
+  let m=mem_new();
+  if sys_argc(m)!=4 { return nr_error(m,"usage: nexrange FILE OFFSET COUNT",2); }
+  let path_n=sys_arg(m,1,4096,4096);
+  let off_n=sys_arg(m,2,8192,64);
+  let count_n=sys_arg(m,3,8256,64);
+  if path_n<=0 || off_n<=0 || count_n<=0 {
+    return nr_error(m,"range: invalid argument",2);
+  }
+  let offset=nr_decimal(m,8192,off_n,274877906944);
+  let count=nr_decimal(m,8256,count_n,8388608);
+  if offset<0 || count<0 { return nr_error(m,"range: invalid argument",2); }
+  let bytes=65536+count;
+  let base=sys_map(m,bytes);
+  if base<0 { return nr_error(m,"range: memory refused",3); }
+  let fd=sys_open(m,4096,0);
+  if fd<0 { sys_unmap(m,base,bytes); return nr_error(m,"range: open failed",4); }
+  let r=nr_skip(m,fd,base,offset);
+  if r==0 { r=nr_exact(m,fd,base+65536,count); }
+  sys_close(m,fd);
+  if r<0 {
+    sys_unmap(m,base,bytes);
+    if r==0-2 { return nr_error(m,"range: unexpected EOF",5); }
+    return nr_error(m,"range: read failed",4);
+  }
+  let written=write_all(m,1,base+65536,count);
+  let released=sys_unmap(m,base,bytes);
+  if written<0 { return nr_error(m,"range: write failed",6); }
+  if released<0 { return nr_error(m,"range: release failed",3); }
+  return 0;
+}
