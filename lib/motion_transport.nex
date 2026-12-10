@@ -1,0 +1,97 @@
+# Geometry-aware temporal feature transport for explicit optical flow.
+# Inputs are caller supplied, not estimated by this module. Forward splat
+# with depth visibility: nearer geometry wins, holes remain explicitly empty.
+use "tensor.nex";
+
+# HWC source features; flow [pixels,2] uses (dy,dx) source->target pixels.
+# depth[p]>0 (smaller is nearer), confidence[p] in [0,1].
+# depth_band is an absolute depth tolerance in caller's units.
+# Returns [transported features, mass, nearest depth]. Zero mass/depth
+# denotes no visible contribution, not a black surface.
+fn nmt_splat(x,flow,depth,confidence,h,w,c,depth_band) {
+  nt_dim(h); nt_dim(w); nt_dim(c); let pixels=h*w;
+  nt_shape(x,pixels*c); nt_shape(flow,pixels*2);
+  nt_shape(depth,pixels); nt_shape(confidence,pixels);
+  nt_finite(x); nt_finite(flow);
+  assert(depth_band>=0 && depth_band<=1000000);
+  let i=0;
+  while i<pixels {
+    assert(depth[i]>0 && depth[i]<=1000000 && confidence[i]>=0 && confidence[i]<=1);
+    assert(abs(flow[2*i])<=1000000 && abs(flow[2*i+1])<=1000000); i=i+1;
+  }
+  # Two deterministic passes. First build a depth buffer; then accumulate
+  # only contributions consistent with that nearest surface.
+  let nearest=array(pixels); let mass=array(pixels); let out=array(pixels*c);
+  let pass=0;
+  while pass<2 {
+    i=0;
+    while i<pixels {
+      if confidence[i]>0 {
+        let yy=floor(i/w)+flow[2*i]; let xx=i%w+flow[2*i+1];
+        let y0=floor(yy); let x0=floor(xx);
+        let dy=yy-y0; let dx=xx-x0; let a=0;
+        while a<2 {
+          let b=0;
+          while b<2 {
+            let target_y=y0+a; let target_x=x0+b;
+            let wy=1-dy; if a==1 { wy=dy; }
+            let wx=1-dx; if b==1 { wx=dx; }
+            let weight=confidence[i]*wy*wx;
+            if weight>0 && target_y>=0 && target_y<h && target_x>=0 && target_x<w {
+              let at=target_y*w+target_x;
+              if pass==0 {
+                if nearest[at]==0 || depth[i]<nearest[at] { nearest[at]=depth[i]; }
+              } else {
+                if depth[i]-nearest[at]<=depth_band {
+                  mass[at]=mass[at]+weight;
+                  let j=0;
+                  while j<c { out[at*c+j]=out[at*c+j]+weight*x[i*c+j]; j=j+1; }
+                }
+              }
+            }
+            b=b+1;
+          }
+          a=a+1;
+        }
+      }
+      i=i+1;
+    }
+    pass=pass+1;
+  }
+  i=0;
+  while i<pixels {
+    if mass[i]>0 {
+      let j=0;
+      while j<c { out[i*c+j]=out[i*c+j]/mass[i]; j=j+1; }
+    }
+    i=i+1;
+  }
+  nt_finite(out);
+  let result=list(); push(result,out); push(result,mass); push(result,nearest); return result;
+}
+# Resolve a target frame using newly generated features, transported features
+# and an explicit per-target retention mask. Missing coverage NEVER borrows
+# from a nonexistent source. Exact 0/1 endpoints avoid arithmetic drift.
+# mass is a splat weight, not a calibrated probability of correct motion.
+fn nmt_resolve(transport,mass,fresh,retain,h,w,c) {
+  nt_dim(h); nt_dim(w); nt_dim(c); let pixels=h*w;
+  nt_shape(transport,pixels*c); nt_shape(fresh,pixels*c);
+  nt_shape(mass,pixels); nt_shape(retain,pixels);
+  nt_finite(transport); nt_finite(fresh);
+  let out=array(pixels*c); let i=0;
+  while i<pixels {
+    assert(mass[i]>=0 && mass[i]<=pixels && retain[i]>=0 && retain[i]<=1);
+    let gate=min(1,mass[i])*retain[i]; let j=0;
+    while j<c {
+      let at=i*c+j;
+      if gate==0 { out[at]=fresh[at]; }
+      else {
+        if gate==1 { out[at]=transport[at]; }
+        else { out[at]=fresh[at]+gate*(transport[at]-fresh[at]); }
+      }
+      j=j+1;
+    }
+    i=i+1;
+  }
+  nt_finite(out); return out;
+}
