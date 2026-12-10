@@ -260,3 +260,24 @@ return and unprofiled inference remain unchanged. All measurements are
 archived with the source, checkpoint and binary hashes. No GPU performance
 claim, and no visual quality claim. The real-weight workflow retains all
 previous conformance gates.
+
+## Full native learned trajectory on physical Apple Silicon
+
+The macOS real-weight workflow now additionally bootstraps the ARM64 VM,
+self-compiles the existing full DDPM sample program to NEXBC1 inside the
+native VM, and runs all four 32x32 diffusion steps using native exec.
+It uses the same pinned original weights and explicitly shared noise as
+the established hosted gate, checks all 12,288 trajectory values at the
+unchanged tolerance and all 3,072 final RGB channels exactly against the
+independent Diffusers/Decimal oracle. It archives the actual native PNG,
+its hash, decoded RGB hash, noise/weights/core/compiler/VM/bytecode hashes,
+per-step error and RMSE, native process RSS/time, and separate bootstrap
+and self-build measurements. It refuses an emulator or non-ARM64 Darwin
+host; Linux retains the earlier 8x8 native gate under QEMU. Neither the
+hosted generation gate nor the 8x8 run/exec parity gate is removed.
+The native 32x32 trajectory is a new validation requirement, not a
+completed result or a quality benchmark.
+
+    sh build.sh
+    python3 tests/cifar_native_sample_check.py --weights /tmp/ddpm-cifar10.safetensors \
+      --report /tmp/cifar-native-sample.json

@@ -24,6 +24,7 @@ on:
       - 'tests/cifar_stem_check.py'
       - 'tests/cifar_down2_ab.py'
       - 'tests/cifar_native_check.py'
+      - 'tests/cifar_native_sample_check.py'
       - 'tests/cifar_ops_profile.py'
       - 'tests/image_external/cifar_ops_pair.nex'
       - 'tests/image_external/cifar_profile.nex'
@@ -96,6 +97,10 @@ jobs:
       - name: Native ARM64 full U-Net with original weights
         run: |
           python tests/cifar_native_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --size 8 --report "${{ runner.temp }}/cifar-native.json"
+      - name: Native ARM64 complete learned trajectory on Apple Silicon
+        if: matrix.target == 'darwin-arm64'
+        run: |
+          python tests/cifar_native_sample_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --report "${{ runner.temp }}/cifar-native-sample.json"
       - name: Retain report
         if: always()
         uses: actions/upload-artifact@v4
@@ -109,4 +114,6 @@ jobs:
             ${{ runner.temp }}/cifar-sample.json
             ${{ runner.temp }}/cifar-sample.png
             ${{ runner.temp }}/cifar-native.json
+            ${{ runner.temp }}/cifar-native-sample.json
+            ${{ runner.temp }}/cifar-native-sample.png
           if-no-files-found: ignore
