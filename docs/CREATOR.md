@@ -105,3 +105,80 @@ structure. `tests/creator_noise_check.py` uses an independent noise
 oracle, exact preview RGB comparison and refusals across hosted/native
 routes. These are pending execution at the new candidate; they do not
 certify a full generative-media pipeline or a replacement for Higgsfield.
+
+## Layered camera / photo animation (development candidate)
+
+`tools/creator_camera.nex` renders a deterministic 2.5D shot with an
+opaque or transparent background and an optional transparent foreground.
+It does not infer depth, segment a photo, animate anatomy, invent new
+surfaces or generate missing image content. Prepare the layers yourself,
+using assets you own or are licensed to use. A single photograph works
+with foreground set to 0. The scalar reference limits the output to
+512x512, each decoded RGBA source to 1,048,576 scalar components, and
+duration to 30 seconds. These are logical limits, not peak RAM or
+latency guarantees. Large input images should be resized beforehand.
+The file adapter uses hosted image_read_rgba; the compositing and camera
+math are NEX source and are separately tested on native VM.
+
+Try a self-contained synthetic two-layer shot, in a new directory:
+
+```sh
+mkdir camera-study && cd camera-study
+cp "$ROOT/examples/creator/camera.json" camera.json
+"$NEX" run "$ROOT/examples/creator/camera_assets.nex"
+"$NEX" run "$ROOT/tools/creator_camera.nex" -1
+"$NEX" run "$ROOT/tools/creator_camera.nex" 12
+"$NEX" run "$ROOT/tools/creator_camera.nex" 0
+"$NEX" movie . 12 24 camera-study.avi
+```
+
+Use the actual manifest after editing the job. The sample is 160x96,
+24 frames at 12 fps, and the result is a two-second abstract motion
+design, not a generated scene. Replace background.png with your own
+image and foreground.png with a cutout on transparency, then set
+the configuration as appropriate in a fresh folder. The required
+camera.json keys are documented by the sample:
+- start and finish are [horizontal pan in output-width fractions,
+  vertical pan in output-height fractions, zoom, roll in radians].
+- The camera interpolates with smoothstep, preserving exact endpoints.
+- Background/foreground parallax factors multiply pan independently.
+  Zoom and roll apply to each plane around its translated center.
+- Transparent borders reveal the previous layer or the matte RGB.
+  This is intentional; no inpainting or hidden pixels are synthesized.
+- The kernel bilinearly samples premultiplied color and alpha to avoid
+  hidden RGB bleed. Composition is in byte space, not linear light.
+
+The preflight does not read assets. Preview and render write fixed
+filenames; use a new job directory to protect previous work.
+Full render writes silent stereo audio at 48 kHz for the AVI muxer.
+
+## Longer learned sampling experiment
+
+The prior seed-17 four-step learned sample at 108a516 was independently
+reproduced twice; all 3,072 final RGB bytes matched the PyTorch FP64
+oracle. The visual output resembled colored noise. It is not a useful
+production image or evidence of competitive generative quality.
+See [independent audit](https://github.com/juanlop159/NEX/pull/55#issuecomment-7601678793).
+
+`tools/creator_stream_sample.nex` adds an explicit 2–64 step range with
+one noise block and one current sample retained by the diffusion loop,
+rather than a full noise bank and trajectory. It does not bound model
+activations, decoded weights, temporary arrays, GC, or RSS. The
+same checkpoint and hash verification are required as before.
+
+```sh
+# In separate fresh job folders containing the verified checkpoint:
+"$NEX" run "$ROOT/tools/creator_stream_sample.nex" 17 4 8 0
+"$NEX" run "$ROOT/tools/creator_stream_sample.nex" 17 16 8 0
+"$NEX" run "$ROOT/tools/creator_stream_sample.nex" 17 16 8 1
+```
+
+The final argument is spacing: 0 preserves leading spacing; 1 uses
+rounded full-span training timesteps 999..0. These are experimental
+alternatives, not recommended production presets. More steps mean
+more U-Net calls; the previous four-step run took roughly 97 seconds
+on a Linux QA runner. No quality or speed improvement is claimed.
+Test the first command against the previous sample's RGB, then record
+real outputs and compare against an independent reference at additional
+step counts and seeds. Keep the output resolutions and noise stream
+explicit. A single attractive example does not establish quality.

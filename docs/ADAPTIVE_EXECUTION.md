@@ -156,3 +156,19 @@ branching fixture is the separate positive fallback gate. The full hosted
 wrapper then exposed a Python variable collision between modes; the cost
 variable is now separate from the 680-value tensor oracle. Full rerun is
 still required. See [audit](https://github.com/juanlop159/NEX/pull/55#issuecomment-7601495453).
+
+## Creator-facing research priorities
+
+The camera plane reference isolates deterministic geometric motion
+from learned content. The next gate is to compose true 3D visibility
+and temporal transport with a learned residual only in newly exposed
+regions, with explicit hole masks, reference identity and separate
+quality metrics. The current camera shot does not fill unseen geometry.
+
+The seeded streaming sampler provides a controlled longer-trajectory
+experiment with the same original checkpoint, explicit noise stream
+and two spacing modes. Benchmark actual latency and RSS, record all
+seeds and samples (including failures), then investigate model-specific
+solvers and trained conditional models. Increased step count alone
+does not imply improved quality. The existing 32x32 unconditional
+model is not a candidate for production photoreal media.

@@ -24,3 +24,5 @@ For compiler/runtime changes, keep existing numerical tolerances and
 historical goldens, add independent tests, report actual SHA and platform,
 and do not merge unvalidated research branches or label unexecuted tests
 as passing. See [docs/ADAPTIVE_EXECUTION.md](docs/ADAPTIVE_EXECUTION.md).
+
+For a photo/cutout camera shot, see the layered camera section of docs/CREATOR.md. Do not claim depth estimation or motion synthesis. Longer CIFAR10 sampling is a separate unconditional 32x32 experiment; it may take many minutes and must not be represented as a photoreal model.
