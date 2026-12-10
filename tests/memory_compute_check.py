@@ -44,7 +44,10 @@ def main(command=None):
         for n in range(1,7):
             bad=subprocess.run(prefix+[str(source),str(n)],capture_output=True,text=True,timeout=60)
             assert bad.returncode==1 and "assert" in bad.stderr.lower(),(mode,n,bad.returncode,bad.stdout,bad.stderr)
-    print("PASS online attention and Q4 GEMM against independent oracle; 6 refusals on all selected paths")
+        for n in range(7,11):
+            bad=subprocess.run(prefix+[str(source),str(n)],capture_output=True,text=True,timeout=60)
+            assert bad.returncode==1 and "Q4: nonzero group requires a normal scale" in bad.stderr,(mode,n,bad.stdout,bad.stderr)
+    print("PASS online attention and Q4 GEMM against independent oracle; 10 refusals on all selected paths")
 
 if __name__=="__main__":
     main()

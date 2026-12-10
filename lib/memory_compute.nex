@@ -59,6 +59,14 @@ fn nm_q4_layout(di,dout,g) {
   nt_dim(groups*dout*words);
   let result=array(2); result[0]=groups; result[1]=words; return result;
 }
+# Zero is canonical for an all-zero group. Every nonzero scale must be normal.
+fn nm_q4_scale_check(scale) {
+  assert(scale>=0 && scale<=1e100);
+  if scale>0 && scale<2.2250738585072014e-308 {
+    error("Q4: nonzero group requires a normal scale");
+  }
+  return 1;
+}
 fn nm_q4_pack(w,di,dout,g) {
   let shape=nm_q4_layout(di,dout,g); nt_shape(w,di*dout); nt_finite(w);
   let groups=shape[0]; let words=shape[1];
@@ -69,8 +77,11 @@ fn nm_q4_pack(w,di,dout,g) {
       let count=min(g,di-group*g); let s=0; let j=0;
       while j<count { s=max(s,abs(w[(group*g+j)*dout+col])); j=j+1; }
       let scale=0; if s>0 { scale=s/7; }
-      # Extremely tiny scales can underflow; reject rather than corrupt the group.
-      assert(s==0 || scale>0);
+      # Binary64 subnormal scale rounding can violate the Q4 half-step bound.
+      # Fail closed: callers may keep this group in dense floating-point storage.
+      # Mixed groups may contain subnormal weights if their scale is normal.
+      nm_q4_scale_check(scale);
+      if s>0 && scale==0 { error("Q4: nonzero group requires a normal scale"); }
       let idx=col*groups+group; scales[idx]=scale; j=0;
       let factor=1; let word=0;
       while j<count {
@@ -99,7 +110,7 @@ fn nm_q4_validate(b) {
   nt_shape(scales,dout*groups); nt_shape(packed,dout*groups*words);
   let idx=0;
   while idx<len(scales) {
-    let scale=scales[idx]; assert(scale>=0 && scale<=1e100);
+    let scale=scales[idx]; nm_q4_scale_check(scale);
     let count=min(g,di-(idx%groups)*g); let j=0;
     while j<words {
       let word=packed[idx*words+j];

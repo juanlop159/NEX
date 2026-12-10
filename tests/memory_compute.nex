@@ -5,6 +5,26 @@ fn mc_close(a,b,t) {
 }
 fn main() {
   let mode=arg(0);
+  # Construct the minimum subnormal exactly from the smallest normal.
+  let normal=2.2250738585072014e-308; let u=normal; let j=0;
+  while j<52 { u=u/2; j=j+1; }
+  assert(u>0 && u/2==0 && u*4503599627370496==normal);
+  let tiny=array(2); tiny[0]=10*u; tiny[1]=0-10*u;
+  if mode==7 { nm_q4_pack(tiny,2,1,2); return 0; }
+  if mode==8 { tiny[0]=u; tiny[1]=0; nm_q4_pack(tiny,2,1,2); return 0; }
+  if mode==9 { tiny[0]=6*normal; tiny[1]=0; nm_q4_pack(tiny,2,1,2); return 0; }
+  if mode==10 {
+    let good=array(2); good[0]=1; let forged=nm_q4_pack(good,2,1,2);
+    forged[3][0]=u; nm_q4_validate(forged); return 0;
+  }
+  # Exact boundary: normal scale and mixed subnormal inputs are accepted.
+  let mixed=array(3); mixed[0]=7*normal; mixed[1]=0-7*normal; mixed[2]=u;
+  let boundary=nm_q4_pack(mixed,3,1,3);
+  assert(boundary[3][0]==normal);
+  let back=nm_q4_unpack(boundary);
+  assert(back[0]==mixed[0] && back[1]==mixed[1] && back[2]==0);
+  let zz=array(2); let zero=nm_q4_pack(zz,2,1,2);
+  assert(zero[3][0]==0 && nm_q4_unpack(zero)[0]==0);
   let q=array(6); let k=array(10); let v=array(15); let i=0;
   while i<len(q) { q[i]=(i-2)*0.75; i=i+1; }
   i=0; while i<len(k) { k[i]=((i*7)%11-5)*0.5; i=i+1; }
