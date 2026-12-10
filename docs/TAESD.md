@@ -1,0 +1,58 @@
+# TAESD real-weight decoder adapter (experimental)
+
+The first external pretrained architecture targeted by IMAGE is the original
+SD1/SD2 TAESD 1.3 decoder by Ollin Boer Bohan. This is a tiny distilled
+autoencoder decoder, not a text-to-image model or denoiser. It reconstructs
+RGB from a supplied latent. Do not conflate it with SDXL, FLUX, or newer
+TAESD variants.
+
+- Architecture and MIT software license: https://github.com/madebyollin/taesd
+  (reviewed source commit fdbae2df989db95761f482efb8977e1182fb68d2).
+- Published weight license: MIT, as declared on
+  https://huggingface.co/madebyollin/taesd/blob/614f76814bbe30edbe2e627ace1c2234c81a2c0e/taesd_decoder.safetensors
+- Pinned checkpoint revision: 614f76814bbe30edbe2e627ace1c2234c81a2c0e
+- SHA256: f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019
+- Original author copyright (c) 2023 Ollin Boer Bohan. See
+  THIRD_PARTY_TAESD_LICENSE.txt. Weights are not redistributed in NEX.
+
+The adapter is an independent implementation using NEX tensor operations.
+It validates the checkpoint index once, expects F32 tensors with exact
+names/shapes, converts OIHW convolution weights to OHWI, uses the original
+latent clamp, residual ReLU blocks and nearest-neighbor upsampling. Layers
+are decoded as needed, not all widened to f64 simultaneously. This is still a
+whole-file byte string; it is not mmap or streaming from SSD. Scalar compute
+caps restrict the reference to at most four spatial latent cells. The QA
+fixture uses one cell, with a fixed four-channel vector and an 8x8 output.
+
+## Real-checkpoint correctness and measurement
+
+From a clean checkout, build NEX, install PyTorch and safetensors in an isolated
+Python environment for the independent oracle only, and run:
+
+```sh
+sh build.sh
+python3 -m venv /tmp/nex-taesd-oracle
+. /tmp/nex-taesd-oracle/bin/activate
+python -m pip install torch safetensors
+python tests/taesd_check.py --weights /tmp/taesd_decoder.safetensors --download \
+  --nex bin/nex-linux-amd64 --repeats 3 --report /tmp/nex-taesd-report.json
+```
+
+On Apple Silicon use bin/nex-darwin-arm64. Repeat with --mode interpret and
+a different report path if practical. The real-weight gate is optional and
+separate from the hermetic default CI suite; default CI checks layout and
+activation primitives on all three execution routes. The benchmark performs
+fresh child-process measurements of NEX versus an independently assembled
+PyTorch f64 decoder, with one reference thread. It compares all unclipped
+values, max absolute error, RMSE and decoded PNG pixels. It records per-run
+wall time, per-child peak RSS (Linux KiB converted to bytes; macOS bytes),
+source SHA and binary hash. These are cold-process figures including model
+load, runtime startup and output. They are not steady-state performance or
+GPU measurements. A failed comparison must not be hidden or made to pass by
+relaxing the threshold.
+
+No correctness measurement is claimed until this script runs on the pinned
+checkpoint. The download is explicit and hash-verified. No Python or PyTorch
+dependency is introduced into NEX inference. The 8x8 fixture is a numeric
+conformance test, not a visual-quality benchmark. A separate quality test
+will require real encoded latents and a representative licensed dataset.

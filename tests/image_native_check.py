@@ -22,7 +22,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 PROGRAMS={
     "examples/image_lab.nex", "tests/image_foundation.nex", "tests/image_invalid.nex",
     "tests/video_model.nex", "tests/weights.nex", "tests/transformer.nex",
-    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex",
+    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex", "tests/taesd_primitives.nex",
 }
 
 def check(command, png_pixels):
@@ -35,6 +35,7 @@ def check(command, png_pixels):
         for name,marker in (
             ("image_foundation","PASS tensor and diffusion reference"),
             ("video_model","PASS spatiotemporal patch layout and flow integration"),
+            ("taesd_primitives","PASS TAESD layout and activation contracts"),
             ("image_invalid","PASS invalid-input fixture compiles"),
         ):
             r=invoke("tests/"+name+".nex",*([0] if name=="image_invalid" else []))

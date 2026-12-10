@@ -1,0 +1,14 @@
+use "../lib/taesd.nex";
+fn main() {
+  let x=array(18); let i=0; while i<len(x) { x[i]=i; i=i+1; }
+  let w=ta_layout(x,2,1); i=0;
+  while i<9 { assert(w[2*i]==i && w[2*i+1]==9+i); i=i+1; }
+  let a=array(4); a[0]=1; a[1]=2; a[2]=3; a[3]=4;
+  let z=ta_up(a,1,2,2);
+  assert(len(z)==16 && z[0]==1 && z[2]==1 && z[4]==3 && z[6]==3);
+  i=0; while i<8 { assert(z[i]==z[i+8]); i=i+1; }
+  let t=array(4); t[0]=0; t[1]=3; t[2]=0-3; t[3]=1000;
+  let c=ta_clamp(t); assert(c[0]==0 && c[3]==3 && c[1]==0-c[2]);
+  assert(abs(c[1]-2.2847824678672946)<1e-12);
+  print("PASS TAESD layout and activation contracts");
+}
