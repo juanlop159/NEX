@@ -100,3 +100,16 @@ shapes, plus extreme logits and five refusals. The existing end-to-end
 transformer, conditioning and generative gates remain mandatory. The native
 SIMD gate now tests actual minimum-subnormal bit patterns, not just a small
 normal number. No GPU or speedup claim is made for this revision.
+
+## Forced collector boundary
+
+The native bootstrap gate includes `bootstrap/tests/tensor_gc.nex`, an
+internal VM fixture that lowers the soft allocation threshold to the exact
+live byte count immediately before each accelerated builtin's output
+allocation. It requires the collector counter to advance and a selected
+input address to actually move, then verifies retained roots, unchanged
+input values and exact GEMM, convolution and uniform-softmax results. This
+is a deterministic moving-GC boundary test, not merely allocation churn or
+an assumption that a collection happened. The fixture is also reached from
+`image_qa.py --build-native` via check_simd. No production GC policy or
+historical golden is changed.

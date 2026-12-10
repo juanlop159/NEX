@@ -743,6 +743,12 @@ def check_simd(nexc, work):
         r = run_native(simd, mode)
         assert r.returncode in TRAP, (mode, r.returncode, r.stderr)
     print("PASS native binary64 SIMD axpy/dot: exact lanes, ordered sums, aliasing, no contraction and 6 bounds traps")
+    gc_kernel = work / "tensor-gc"
+    r = compile_program(nexc, HOST_TARGET, gc_kernel, [BOOT / "tests" / "tensor_gc.nex"])
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    r = run_native(gc_kernel)
+    assert r.returncode == 0 and not r.stdout and not r.stderr, (r.returncode, r.stdout, r.stderr)
+    print("PASS GEMM, convolution and MHA: forced moving collection during output allocation, preserved input roots and exact outputs")
 
 
 def main():

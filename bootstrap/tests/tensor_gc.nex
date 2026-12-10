@@ -1,0 +1,78 @@
+# Native VM unit fixture: force an actual moving collection inside every
+# accelerated builtin, just before it acquires raw input addresses.
+use "../vm/core.nex";
+use "../vm/numfmt.nex";
+use "../vm/loader.nex";
+use "../vm/interp.nex";
+use "../vm/builtins.nex";
+use "../vm/mathlib.nex";
+use "../heap.nex";
+use "../rt_native.nex";
+
+fn tg_array(m,n) {
+  let a=alloc(m,4,n+2);
+  if failed(m) { return 0; }
+  st64(m,a+8,n);
+  push(m,mkref(4,a));
+  return 0;
+}
+fn tg_num(m,n) { push(m,f_int(n)); return 0; }
+fn tg_force(m) {
+  gs(m,12,g(m,11)-g(m,9));
+  return g(m,14);
+}
+fn tg_reset(m) {
+  gs(m,6,0);
+  gs(m,12,div(g(m,13),4));
+  return 0;
+}
+fn tg_gemm(m) {
+  tg_array(m,2); tg_array(m,4);
+  arr_put(m,sget(m,0),0,f_int(2)); arr_put(m,sget(m,0),1,f_int(3));
+  let j=0; while j<4 { arr_put(m,sget(m,1),j,f_int(j+1)); j=j+1; }
+  let old=vaddr(sget(m,0));
+  push(m,sget(m,0)); push(m,sget(m,1)); tg_num(m,1); tg_num(m,2); tg_num(m,2);
+  let before=tg_force(m); bi_gemm(m,2);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,0))==old { return 1; }
+  let r=sget(m,2);
+  if arr_len(m,r)!=2 || arr_at(m,r,0)!=f_int(11) || arr_at(m,r,1)!=f_int(16) { return 2; }
+  if arr_at(m,sget(m,0),0)!=f_int(2) || arr_at(m,sget(m,1),3)!=f_int(4) { return 3; }
+  return 0;
+}
+fn tg_conv(m) {
+  tg_reset(m);
+  tg_array(m,2); tg_array(m,18); tg_array(m,1);
+  arr_put(m,sget(m,0),0,f_int(2)); arr_put(m,sget(m,0),1,f_int(3));
+  arr_put(m,sget(m,1),8,f_int(4)); arr_put(m,sget(m,1),9,f_int(5));
+  arr_put(m,sget(m,2),0,f_int(1));
+  let old=vaddr(sget(m,1));
+  push(m,sget(m,0)); push(m,sget(m,1)); push(m,sget(m,2));
+  tg_num(m,1); tg_num(m,1); tg_num(m,2); tg_num(m,1);
+  let before=tg_force(m); bi_conv3(m,3);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,1))==old { return 4; }
+  let r=sget(m,3);
+  if arr_len(m,r)!=1 || arr_at(m,r,0)!=f_int(24) { return 5; }
+  if arr_at(m,sget(m,1),8)!=f_int(4) || arr_at(m,sget(m,2),0)!=f_int(1) { return 6; }
+  return 0;
+}
+fn tg_mha(m) {
+  tg_reset(m);
+  tg_array(m,2); tg_array(m,4); tg_array(m,4);
+  let j=0; while j<4 { arr_put(m,sget(m,2),j,f_int(2*(j+1))); j=j+1; }
+  let old=vaddr(sget(m,2));
+  push(m,sget(m,0)); push(m,sget(m,1)); push(m,sget(m,2));
+  tg_num(m,1); tg_num(m,2); tg_num(m,1); tg_num(m,2); tg_num(m,2);
+  let before=tg_force(m); bi_mha(m,3);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,2))==old { return 7; }
+  let r=sget(m,3);
+  if arr_len(m,r)!=2 || arr_at(m,r,0)!=f_int(4) || arr_at(m,r,1)!=f_int(6) { return 8; }
+  if arr_at(m,sget(m,2),3)!=f_int(8) { return 9; }
+  return 0;
+}
+fn main() {
+  let m=mem_new(); heap_setup(m);
+  let status=tg_gemm(m); if status!=0 { return status; }
+  status=tg_conv(m); if status!=0 { return status; }
+  status=tg_mha(m); if status!=0 { return status; }
+  return 0;
+}
