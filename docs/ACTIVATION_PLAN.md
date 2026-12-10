@@ -34,3 +34,26 @@ has optimum 59 logical bytes vs greedy 72, i.e. 18.06% less peak.
 These are toy model values, not measured U-Net RSS. Existing inference
 and golden files are untouched. Eight negative cases cover cycle,
 self-edge, invalid sizes, budget, pin, method and invalid order.
+
+## Reference execution contract
+
+tensor_graph.nex implements a deliberately small pure vector IR:
+ramp, add, multiply and affine, one FP64 output per node, equal edge
+shapes and zero declared scratch. nxg_execute validates the graph,
+operator arities, sizes, explicit order and predicted peak before
+any activation is allocated. It allocates new outputs, checks the
+logical size of actual live slot arrays at each step, drops slot
+references after last use unless pinned, and verifies every observed
+before/during/after byte total against the plan. The returned slots
+contain only pinned tensors, with released slots replaced by zero.
+The allocator and GC may retain storage beyond these logical
+lifetimes, so this is NOT an RSS cap or proof of physical memory
+release. Parameters, metadata, VM stacks and allocation headers are
+excluded. It is a small executable proof-of-concept, not yet the
+U-Net compiler or a general tensor graph runtime.
+
+The independent fixture enumerates all valid orders for seven nodes,
+verifies the exact output of two retained branches, compares planned
+and observed logical traces, checks parity with natural order, and
+refuses a budget one byte below the exact optimum and five other
+invalid requests. All historical inference code remains unchanged.
