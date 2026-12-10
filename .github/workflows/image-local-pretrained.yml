@@ -6,6 +6,9 @@ on:
     paths:
       - 'lib/dirty_propagation.nex'
       - 'lib/packed_conv.nex'
+      - 'lib/conv_session.nex'
+      - 'tests/cifar_conv_session.py'
+      - 'tests/image_external/cifar_conv_session.nex'
       - 'tests/cifar_packed_phases.py'
       - 'tests/image_external/cifar_packed_phases.nex'
       - 'bootstrap/vm/**'
@@ -23,7 +26,7 @@ permissions:
 jobs:
   local:
     name: Local convolution (${{ matrix.target }})
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -62,6 +65,9 @@ jobs:
       - name: Balanced in-process packed convolution phases
         run: |
           python tests/cifar_packed_phases.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-packed-phases.json"
+      - name: Persistent real-weight convolution sequence
+        run: |
+          python tests/cifar_conv_session.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-conv-session.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -70,4 +76,5 @@ jobs:
             ${{ runner.temp }}/cifar-local.json
             ${{ runner.temp }}/cifar-local-sweep.json
             ${{ runner.temp }}/cifar-packed-phases.json
+            ${{ runner.temp }}/cifar-conv-session.json
           if-no-files-found: ignore

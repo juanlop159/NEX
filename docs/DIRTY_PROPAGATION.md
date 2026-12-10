@@ -154,3 +154,22 @@ list-to-array assignment rejected by hosted type checking in reviewer
 comments 7593852991 and 7593924288. The result activation remains empty
 for zero selected positions. Re-run all dependent oracles; no tolerance
 or golden changes.
+
+## Original-weight persistent sequence gate
+
+A five-frame sequence now compares the full dense convolution to the
+persistent local session, using the original first residual convolution
+weights (32 output channels). A corner edit, numeric no-op, interior
+edit and distributed changes exercise sparse, empty and full coverage.
+The session's selected positions are 1024,256,0,576,1024 versus five
+dense evaluations of 1024. The initial cache construction and full HWC
+materialisation are included in each session timing; both routes must
+produce identical complete outputs in the same process. An independent
+PyTorch FP64 reference checks all 163,840 values under the unchanged
+numerical gate. Warm-ups and three alternating sequence pairs reuse
+loaded weights, and report initialization/compute/materialisation time,
+selected positions, aggregate RSS and hashes. The analytical reduction
+in selected positions is 43.75%; no measured acceleration or physical
+memory reduction is asserted until the workflow completes. This is one
+convolution with immutable weights and no global operations, not an
+end-to-end video model.

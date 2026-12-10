@@ -1,0 +1,78 @@
+use "../../lib/unet_ops.nex";
+use "../../lib/conv_session.nex";
+fn cs_edit(x,f) {
+  if f==1 { x[(3*32+5)*128+17]=x[(3*32+5)*128+17]+0.5; }
+  if f==3 { x[(11*32+13)*128+17]=x[(11*32+13)*128+17]-0.25; }
+  if f==4 {
+    let i=0;
+    while i<16 {
+      let at=((floor(i/4)*8+3)*32+i%4*8+5)*128+17;
+      x[at]=x[at]+0.125; i=i+1;
+    }
+  }
+  return 0;
+}
+# Result [five full outputs, per-frame [compute,materialise,total,
+# changed pixels (-1 for dense/initial), selected positions]].
+fn cs_run(base,k,b,mode) {
+  let x=nds_copy(base); let state=list(); let outputs=list(); let telemetry=list();
+  let f=0;
+  while f<5 {
+    cs_edit(x,f);
+    let start=seconds(); let calculated=0; let output=array(1); let changed=0-1; let positions=1024;
+    if mode==0 {
+      output=ta_conv3_rows(x,k,b,32,32,128,32); calculated=seconds();
+    } else {
+      if f==0 { state=nds_open(x,k,b,32,32,128,32,8,8,1); }
+      else {
+        let r=nds_update(state,x,1); state=r[0]; changed=r[1]; positions=r[2];
+      }
+      calculated=seconds(); output=nds_dense(state);
+    }
+    let stop=seconds(); assert(calculated>=start && stop>=calculated);
+    push(outputs,output); push(telemetry,calculated-start);
+    push(telemetry,stop-calculated); push(telemetry,stop-start);
+    push(telemetry,changed); push(telemetry,positions); f=f+1;
+  }
+  let r0=list(); push(r0,outputs); push(r0,telemetry); return r0;
+}
+fn cs_equal(a,b) {
+  assert(len(a)==5 && len(b)==5);
+  let f=0;
+  while f<5 {
+    let i=0; assert(len(a[f])==32768 && len(b[f])==32768);
+    while i<32768 { assert(a[f][i]==b[f][i]); i=i+1; }
+    f=f+1;
+  }
+  return 0;
+}
+fn main() {
+  assert(arity("tensor_csel")==8);
+  let setup=seconds(); let s=ne_open("ddpm-cifar10.safetensors");
+  let x=array(32*32*128); let i=0;
+  while i<len(x) { x[i]=((i*13+7)%41-20)/16; i=i+1; }
+  let name="down_blocks.0.resnets.0.conv1";
+  let e=ne_entry(s,concat(name,".weight"),nu_shape4(128,128,3,3));
+  nw_need(e[1]=="F32"); let raw=read_range(s[0],s[2][0]+e[3],32*128*9*4);
+  nw_need(file_size(s[0])==s[1]);
+  let k=ta_decode_ohwi(raw,0,128,32);
+  let bias=ne_param(s,concat(name,".bias"),ne_shape1(128)); let b=array(32);
+  i=0; while i<32 { b[i]=bias[i]; i=i+1; }
+  print(seconds()-setup);
+  let reference=cs_run(x,k,b,0); let warm=cs_run(x,k,b,1);
+  cs_equal(reference[0],warm[0]);
+  let order=array(6); order[1]=1; order[2]=1; order[5]=1;
+  i=0;
+  while i<6 {
+    let result=cs_run(x,k,b,order[i]); cs_equal(reference[0],result[0]);
+    print(order[i]); let j=0;
+    while j<25 { print(result[1][j]); j=j+1; }
+    i=i+1;
+  }
+  let f=0;
+  while f<5 {
+    i=0; while i<32768 { print(reference[0][f][i]); i=i+1; }
+    f=f+1;
+  }
+  print("PASS real-weight persistent convolution sequence");
+}
