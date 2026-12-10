@@ -1,0 +1,35 @@
+use "../lib/depth_project.nex";
+fn main() {
+  let mode=arg(0); let h=3; let w=5; let n=h*w;
+  let x=array(n*2); let depth=array(n); let confidence=array(n); let i=0;
+  while i<n {
+    depth[i]=2; if i%w==2 { depth[i]=1; }
+    confidence[i]=1; if i==0 { confidence[i]=0; }
+    x[2*i]=i+1; x[2*i+1]=2*i-7; i=i+1;
+  }
+  let k=array(4); k[0]=2; k[1]=2; k[2]=2; k[3]=1;
+  let p=array(4);
+  if mode==1 { depth[0]=0; ndp_project(depth,confidence,h,w,k,k,p,0.25); return 0; }
+  if mode==2 { k[0]=0; ndp_project(depth,confidence,h,w,k,k,p,0.25); return 0; }
+  if mode==3 { ndp_project(depth,confidence,h,w,k,k,p,0); return 0; }
+  if mode==4 { p[0]=7; ndp_project(depth,confidence,h,w,k,k,p,0.25); return 0; }
+  if mode==5 { ndp_certify(depth,depth,depth,h,w,0,0); return 0; }
+  let f=0;
+  while f<5 {
+    p[0]=0; p[1]=0; p[2]=0; p[3]=0;
+    if f==1 { p[1]=0.5; }
+    if f==2 { p[1]=0.25; p[2]=0-0.25; }
+    if f==3 { p[3]=0-1.5; }
+    if f==4 { p[0]=0.2; p[1]=0-0.25; }
+    let r=ndp_warp(x,depth,confidence,h,w,2,k,k,p,0.25,0);
+    let known=array(n); i=0;
+    while i<n { known[i]=r[2][i]; if i%4==0 { known[i]=0; } if i%4==1 { known[i]=known[i]+0.5; } i=i+1; }
+    let cert=ndp_certify(r[1],r[2],known,h,w,0.5,0.125);
+    print(cert[1]); print(cert[2]); i=0;
+    while i<n {
+      print(r[0][2*i]); print(r[0][2*i+1]); print(r[1][i]); print(r[2][i]); print(cert[0][i]); i=i+1;
+    }
+    f=f+1;
+  }
+  print("PASS depth reprojection and visibility certificate");
+}
