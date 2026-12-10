@@ -24,3 +24,19 @@ It compares full outputs across pixel, tile, dense fallback and the
 existing scalar reference inside every runtime, checks old state
 preservation and rejects three invalid inputs. No timing claim until
 real-weight measurement. State remains immutable by caller contract.
+
+## Original-weight density and temporal control
+
+The same five-frame sequence as cifar_conv_session is retained, with
+an additional three-policy experiment. Dense, tile and pixel sessions
+produce the same complete HWC result every frame. All six permutations
+are executed after warm-up, weights loaded once. The independent FP64
+oracle from the earlier sequence is unchanged and checks 163,840
+values. Initial cache construction and final dense materialisation are
+counted. Expected convolution positions: dense 5,120; tile 2,880;
+pixel 1,186 (1024,9,0,9,144). This is 76.84% fewer positions than dense
+and 58.82% fewer than tile, not measured latency or RSS. For pixel mode
+the harness requires the gather primitive and confirms actual position
+count, not merely a mask size. Timings include snapshot scans, copies,
+allocation, arithmetic and materialisation. Aggregate RSS is not a
+per-policy memory measurement. No change to existing model or golden.

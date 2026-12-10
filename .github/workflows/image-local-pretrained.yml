@@ -7,6 +7,9 @@ on:
       - 'lib/dirty_propagation.nex'
       - 'lib/packed_conv.nex'
       - 'lib/conv_session.nex'
+      - 'lib/pixel_conv_session.nex'
+      - 'tests/cifar_pixel_session.py'
+      - 'tests/image_external/cifar_pixel_session.nex'
       - 'tests/cifar_conv_session.py'
       - 'tests/image_external/cifar_conv_session.nex'
       - 'tests/cifar_packed_phases.py'
@@ -68,6 +71,9 @@ jobs:
       - name: Persistent real-weight convolution sequence
         run: |
           python tests/cifar_conv_session.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-conv-session.json"
+      - name: Pixel-resolution real-weight persistent sequence
+        run: |
+          python tests/cifar_pixel_session.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-pixel-session.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -77,4 +83,5 @@ jobs:
             ${{ runner.temp }}/cifar-local-sweep.json
             ${{ runner.temp }}/cifar-packed-phases.json
             ${{ runner.temp }}/cifar-conv-session.json
+            ${{ runner.temp }}/cifar-pixel-session.json
           if-no-files-found: ignore
