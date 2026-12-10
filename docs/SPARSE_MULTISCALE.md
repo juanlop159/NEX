@@ -27,3 +27,20 @@ checks 388 exact dyadic outputs, including out-of-order overlapping
 regions, boundary pixels, four detail budgets, and the large logical
 canvas. Seven invalid cases must fail on each execution route.
 The dense transform/selector and all historical goldens remain intact.
+
+## Immutable sparse edits
+
+nhr_edit accepts a validated sparse payload and sorted unique absolute
+coefficient edits. It performs a two-pass linear merge, counting then
+allocating the exact replacement payload. New coefficients can be
+inserted, existing values overwritten and explicitly zeroed detail
+coefficients removed. Zeroed LL values remain present. Unmentioned
+entries and the original payload remain unchanged. The logical cost
+is O(S+E) merge work plus validation, with only the replacement sparse
+arrays (not a dense canvas) allocated. It does not make neural edits
+automatically; a model, user operation or deterministic scene must
+provide the coefficient changes. The fixture checks 192 independently
+expanded values, unchanged prior state, insertion/overwrite/deletion,
+and the exact four-pixel single-channel support of one fine coefficient.
+Five malformed edit requests are rejected. This is an immutable
+reference representation, not an on-disk transactional database.

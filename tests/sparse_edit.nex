@@ -1,0 +1,44 @@
+use "../lib/sparse_multiscale.nex";
+fn nr_pair(ids,vals) { let p=list(); push(p,ids); push(p,vals); return p; }
+fn main() {
+  let mode=arg(0); let ids=array(4); let vals=array(4);
+  ids[0]=0; ids[1]=1; ids[2]=2; ids[3]=3;
+  vals[0]=0.5; vals[1]=0.25; vals[2]=0-0.125; vals[3]=0.375;
+  # 4x8x2, two levels: coarse indices are exactly 0,1,2,3.
+  let p=nr_pair(ids,vals);
+  let ei=array(3); let ev=array(3);
+  ei[0]=0; ei[1]=4; ei[2]=63;
+  ev[0]=0; ev[1]=0.125; ev[2]=0-0.25;
+  if mode==1 { ei[1]=0; nhr_edit(p,nr_pair(ei,ev),4,8,2,2); return 0; }
+  if mode==2 { ei[2]=64; nhr_edit(p,nr_pair(ei,ev),4,8,2,2); return 0; }
+  if mode==3 { ev[1]=1e41; nhr_edit(p,nr_pair(ei,ev),4,8,2,2); return 0; }
+  if mode==4 { ei[1]=4.5; nhr_edit(p,nr_pair(ei,ev),4,8,2,2); return 0; }
+  if mode==5 { nhr_edit(p,nr_pair(ei,array(1)),4,8,2,2); return 0; }
+  let q=nhr_edit(p,nr_pair(ei,ev),4,8,2,2);
+  assert(len(q[0])==6 && vals[0]==0.5 && len(p[0])==4);
+  let full=array(64); let i=0;
+  while i<4 { full[ids[i]]=vals[i]; i=i+1; }
+  i=0; while i<3 { full[ei[i]]=ev[i]; i=i+1; }
+  let want=nh_transform(full,4,8,2,2,1);
+  let got=nhr_region(q,4,8,2,2,0,0,4,8);
+  i=0; while i<64 { assert(got[i]==want[i]); print(got[i]); i=i+1; }
+  # Delete a detail, overwrite another, insert a third in sorted order.
+  ei[0]=4; ei[1]=20; ei[2]=63;
+  ev[0]=0; ev[1]=0.125; ev[2]=0.5;
+  let r=nhr_edit(q,nr_pair(ei,ev),4,8,2,2);
+  assert(len(r[0])==6 && nhr_get(q,4)==0.125 && nhr_get(r,4)==0);
+  i=0; while i<3 { full[ei[i]]=ev[i]; i=i+1; }
+  want=nh_transform(full,4,8,2,2,1); got=nhr_region(r,4,8,2,2,0,0,4,8);
+  i=0; while i<64 { assert(got[i]==want[i]); print(got[i]); i=i+1; }
+  # Editing one fine detail affects only its basis support.
+  let one=array(1); let value=array(1); one[0]=63; value[0]=0;
+  let s=nhr_edit(r,nr_pair(one,value),4,8,2,2);
+  let after=nhr_region(s,4,8,2,2,0,0,4,8);
+  let changed=0; i=0;
+  while i<64 {
+    if after[i]!=got[i] { changed=changed+1; }
+    print(after[i]); i=i+1;
+  }
+  assert(changed==4 && len(s[0])==5);
+  print("PASS immutable sparse coefficient edits");
+}
