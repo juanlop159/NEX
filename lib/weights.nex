@@ -23,7 +23,7 @@ fn nw_uint(s,p) {
   if c==48 { p[0]=p[0]+1; return 0; }
   let n=0;
   while p[0]<len(s) && s[p[0]]>=48 && s[p[0]]<=57 {
-    n=n*10+s[p[0]]-48; nw_need(n<=16777216); p[0]=p[0]+1;
+    n=n*10+s[p[0]]-48; nw_need(n<=274877906944); p[0]=p[0]+1;
   }
   return n;
 }
@@ -56,7 +56,7 @@ fn nw_width(dtype) {
   return nw_fail();
 }
 # Entry: [name,dtype,shape,begin,end,count], offsets relative to data.
-fn nw_entry(s,p,name) {
+fn nw_entry(s,p,name,max_count) {
   nw_take(s,p,123); let keys=list(); let dtype=""; let shape=list(); let offsets=list();
   let more=1;
   while more {
@@ -70,7 +70,7 @@ fn nw_entry(s,p,name) {
   nw_take(s,p,125); nw_need(len(keys)==3 && len(offsets)==2);
   let width=nw_width(dtype); let count=1; let i=0;
   while i<len(shape) {
-    let d=shape[i]; nw_need(d>=1 && d<=1048576 && count<=floor(1048576/d));
+    let d=shape[i]; nw_need(d>=1 && d<=max_count && count<=floor(max_count/d));
     count=count*d; i=i+1;
   }
   nw_need(offsets[1]>=offsets[0] && offsets[1]-offsets[0]==count*width);
@@ -83,20 +83,24 @@ fn nw_le(s,at,width) {
   while i>0 { i=i-1; n=n*256+s[at+i]; }
   return n;
 }
-# Input byte string. Whole-file reference, not mmap: maximum 16 MiB.
-# The 64-bit header length must fit this bounded subset; high half must be zero.
-fn nw_index(data) {
-  nw_need(len(data)>=9 && len(data)<=16777216);
-  nw_need(nw_le(data,4,4)==0);
-  let n=nw_le(data,0,4); nw_need(n>=2 && n<=65536 && 8+n<=len(data));
-  let s=slice(data,8,8+n); nw_need(s[0]==123);
+# Parse only the first eight bytes, before requesting the header itself.
+fn nw_header_size(prefix) {
+  nw_need(len(prefix)==8 && nw_le(prefix,4,4)==0);
+  let n=nw_le(prefix,0,4); nw_need(n>=2 && n<=65536);
+  return n;
+}
+# Common strict parser: payload length is supplied by the caller.
+# No payload bytes are touched while validating the descriptor table.
+fn nw_parse_header(s,payload,max_count) {
+  nw_need(len(s)>=2 && len(s)<=65536 && s[0]==123);
+  nw_need(payload>=0 && payload<=274877906944 && floor(payload)==payload);
   let p=array(1); nw_take(s,p,123); let names=list(); let entries=list();
   if nw_peek(s,p)!=125 {
     let more=1;
     while more {
       let name=nw_string(s,p); nw_need(len(name)>0 && !nw_seen(names,name) && len(names)<1024);
       push(names,name); nw_take(s,p,58);
-      if name=="__metadata__" { nw_metadata(s,p); } else { push(entries,nw_entry(s,p,name)); }
+      if name=="__metadata__" { nw_metadata(s,p); } else { push(entries,nw_entry(s,p,name,max_count)); }
       more=0; if nw_peek(s,p)==44 { nw_take(s,p,44); more=1; }
     }
   }
@@ -104,7 +108,7 @@ fn nw_index(data) {
   while p[0]<len(s) { nw_need(s[p[0]]==32); p[0]=p[0]+1; }
   # Validate complete contiguous coverage independent of JSON field order.
   # Bounded O(tensors^2) reference; nonempty tensors guarantee progress.
-  let pos=0; let done=0; let payload=len(data)-8-n;
+  let pos=0; let done=0;
   while done<len(entries) {
     let i=0; let match_count=0; let next=0;
     while i<len(entries) {
@@ -115,7 +119,22 @@ fn nw_index(data) {
     nw_need(match_count==1 && next>pos); pos=next; done=done+1;
   }
   nw_need(pos==payload);
-  let result=list(); push(result,8+n); push(result,entries); return result;
+  let result=list(); push(result,8+len(s)); push(result,entries); return result;
+}
+# Original API retains its 16 MiB file and one-million-element tensor caps.
+fn nw_index(data) {
+  nw_need(len(data)>=10 && len(data)<=16777216);
+  let n=nw_header_size(slice(data,0,8)); nw_need(8+n<=len(data));
+  return nw_parse_header(slice(data,8,8+n),len(data)-8-n,1048576);
+}
+# Header-only path: exact 8-byte prefix plus the complete declared header.
+# Caller supplies the size of the same immutable regular file.
+# Arithmetic is exact binary64 integer arithmetic within the 256 GiB cap.
+fn nw_header_index(header,file_size) {
+  nw_need(len(header)>=10 && len(header)<=65544);
+  let n=nw_header_size(slice(header,0,8));
+  nw_need(len(header)==8+n && file_size>=len(header) && file_size<=274877906944 && floor(file_size)==file_size);
+  return nw_parse_header(slice(header,8,len(header)),file_size-len(header),137438953472);
 }
 # Exactly representable finite values are widened to f64, including subnormals.
 # Nonfinite bit patterns are refused; zero sign is not part of this numerical API.
@@ -170,4 +189,25 @@ fn nw_load_many(data,names,shapes) {
     push(result,values); j=j+1;
   }
   return result;
+}
+
+# Plan a contiguous element chunk within one tensor. The plan is
+# [absolute_byte_offset,byte_count,dtype,full_shape]. Never allocate the
+# declared full tensor: a single decoded chunk is limited to 1M elements.
+fn nw_plan_chunk(header,file_size,name,first,count) {
+  nw_need(first>=0 && floor(first)==first && count>=1 && count<=1048576 && floor(count)==count);
+  let idx=nw_header_index(header,file_size); let e=nw_find(idx,name);
+  nw_need(first<=e[5] && count<=e[5]-first);
+  let width=nw_width(e[1]); let start=idx[0]+e[3]+first*width;
+  nw_need(start<=file_size && count*width<=file_size-start);
+  let p=list(); push(p,start); push(p,count*width); push(p,e[1]); push(p,e[2]); return p;
+}
+# Validate the header again rather than trusting a mutable caller plan.
+# The supplied range must come from the same immutable file at the planned
+# offset; exact length and finite encodings are checked, provenance is external.
+fn nw_decode_chunk(header,file_size,name,first,count,data) {
+  let p=nw_plan_chunk(header,file_size,name,first,count);
+  nw_need(len(data)==p[1]); let width=nw_width(p[2]); let out=array(count); let i=0;
+  while i<count { out[i]=nw_float(nw_le(data,i*width,width),p[2]); i=i+1; }
+  return out;
 }

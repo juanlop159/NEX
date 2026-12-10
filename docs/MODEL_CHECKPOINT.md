@@ -26,3 +26,29 @@ Tests use Python standard-library struct and JSON to produce actual binary fixtu
 - Implement a model-specific transformer block, tokenizer, text encoder and latent decoder against frozen open-weight fixtures. Establish model licensing and reproducible evaluation before selecting a distribution.
 - Implement spatial/temporal attention and tiled GPU kernels; validate numerical equivalence to the f64 oracle and measure peak unified memory and throughput on Apple Silicon.
 - Evaluate actual images and videos: text alignment, OCR exactness, reference identity, temporal consistency, motion and artifact rates. Compare fixed prompts, seeds, resolution and runtime with open baselines. Frontier claims require measured outcomes.
+
+## Header-only chunk planning
+
+The legacy whole-file API keeps its original limits. The new `nw_header_size`
+reads exactly eight prefix bytes; `nw_header_index(header,file_size)` accepts
+the exact prefix plus complete header and validates contiguous descriptors
+against the declared total size (up to 256 GiB). It uses the same strict
+grammar, 64 KiB header and rank/entry limits. Large tensor shapes are
+permitted in the header-only path; integer calculations stay exact within
+the file cap. `nw_plan_chunk` returns the absolute byte offset and count,
+dtype and full shape for a named tensor and contiguous element range.
+`nw_decode_chunk` revalidates the header, requires exact range length, rejects
+nonfinite data and widens at most 1,048,576 elements. This is a flat chunk,
+not a multidimensional slice or a complete resident tensor.
+
+The header, actual size and requested bytes must come from one immutable
+checkpoint, with provenance verified externally. The API cannot authenticate
+that an arbitrary same-length byte string came from the requested offset.
+The native nexrange executable can extract the planned byte range; no
+automatic full-language file I/O or mmap bridge is implemented yet.
+
+The hermetic test uses metadata for a logical F32 tensor exceeding 4 GiB
+followed by a BF16 tensor, without allocating the declared large payload.
+It checks exact offset arithmetic, finite subnormal BF16 decoding, bounds,
+shape-product caps, holes, overlaps, and nonfinite or truncated chunks on
+all execution paths. Historical tolerances and goldens are unchanged.
