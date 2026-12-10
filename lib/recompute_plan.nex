@@ -81,6 +81,13 @@ fn nrp_run(s,x,target,budget,cost) {
   let cfg=s[0]; let n=len(s[1]); let volume=cfg[0]*cfg[1]*cfg[2];
   let capacity=min(n,floor(budget/(8*volume)));
   assert(capacity>=1); let plan=nrp_plan(s,target,capacity,cost); assert(plan[0]==1);
+  return nrp_replay(s,x,target,capacity,cost,plan);
+}
+# Internal replay accepts a planner-produced schedule. Every action is
+# checked against the pinned-input allocation and dependency contract.
+fn nrp_replay(s,x,target,capacity,cost,plan) {
+  let cfg=s[0]; let n=len(s[1]); let volume=cfg[0]*cfg[1]*cfg[2];
+  assert(plan[0]==1 && capacity>=1 && capacity<=n);
   nt_shape(x,volume); ndm_valid(x,1);
   let slots=list(); let i=0;
   while i<n { push(slots,0); i=i+1; }

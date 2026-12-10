@@ -129,6 +129,7 @@ def main(command=None):
     calibrated=src.with_name("incremental_graph_calibrated.nex")
     grouped=src.with_name("incremental_graph_grouped.nex")
     recompute=src.with_name("recompute_plan.nex")
+    astar=src.with_name("recompute_astar.nex")
     normcal=src.with_name("incremental_graph_norm_calibrated.nex")
     want=expected(); assert len(want)==680
     with tempfile.TemporaryDirectory() as tmp:
@@ -198,6 +199,22 @@ def main(command=None):
             for n in (1,2,3,4):
                 r=subprocess.run(prefix+[str(recompute),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+            for selector in (0,5):
+                r=subprocess.run(prefix+[str(astar),str(selector)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert r.returncode==0,(mode,r.stdout[-500:],r.stderr)
+                lines=r.stdout.splitlines(); assert lines[-1]=="PASS bounded A-star recomputation"
+                vals=list(map(int,lines[:-1]))
+                if selector==0:
+                    assert len(vals)==25
+                    for cap in range(1,9):
+                        feasible,spent,expanded=vals[3*(cap-1):3*cap]; want=recompute_oracle(cap)
+                        assert feasible==int(want is not None) and spent==(want or 0) and 0<=expanded<=128
+                    assert 0<=vals[-1]<=23
+                else: assert len(vals)==3 and vals[0]==31 and 0<vals[1]<=8192 and vals[2]<=4
+            for n in (1,2,3,4):
+                r=subprocess.run(prefix+[str(astar),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+    print("PASS bounded A-star recomputation: exact eight-node oracle, 16-node extension and limit status")
     print("PASS bounded recomputation: eight capacities and four refusals")
     print("PASS persistent neural DAG: 680 values/metadata, eight transitions, six refusals")
     print("PASS graph cache budget: exact retained payload and two refusals")

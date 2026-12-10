@@ -1,0 +1,111 @@
+# Bounded A* over activation sets, up to the graph's 16-node limit.
+# Admissible lower bound: sum costs of missing ancestors needed to
+# compute target, stopping traversal at resident nodes. Consistent:
+# eviction cannot reduce it; computing i reduces it by at most cost[i].
+# No external solver. Planning memory is distinct from activation cap.
+use "recompute_plan.nex";
+
+fn nas_bound(s,mask,bits,target,cost) {
+  let needed=bits[target]; let total=0; let i=target;
+  while i>0 {
+    if nrp_has(needed,bits[i]) && !nrp_has(mask,bits[i]) {
+      total=total+cost[i];
+      let a=s[2][i]; if !nrp_has(needed,bits[a]) { needed=needed+bits[a]; }
+      if s[1][i]==3 {
+        let b=s[3][i]; if !nrp_has(needed,bits[b]) { needed=needed+bits[b]; }
+      }
+    }
+    i=i-1;
+  }
+  return total;
+}
+# Indexed min-heap with one entry per mask; position 0 means absent.
+# Tie-break by mask for reproducible plans. Heap indexing starts at 1.
+fn nas_less(x,y,f) { return f[x]<f[y] || (f[x]==f[y] && x<y); }
+fn nas_swap(heap,pos,a,b) {
+  let x=heap[a]; let y=heap[b]; heap[a]=y; heap[b]=x; pos[x]=b; pos[y]=a; return 0;
+}
+fn nas_up(heap,pos,f,at) {
+  let i=at;
+  while i>1 {
+    let p=floor(i/2);
+    if !nas_less(heap[i],heap[p],f) { return 0; }
+    nas_swap(heap,pos,i,p); i=p;
+  }
+  return 0;
+}
+fn nas_down(heap,pos,f,size) {
+  let i=1;
+  while i*2<=size {
+    let j=i*2;
+    if j+1<=size && nas_less(heap[j+1],heap[j],f) { j=j+1; }
+    if !nas_less(heap[j],heap[i],f) { return 0; }
+    nas_swap(heap,pos,i,j); i=j;
+  }
+  return 0;
+}
+# [status, actions, proxy cost, expanded states, lower bound].
+# 1 solved optimally in model; 0 proven infeasible (exhausted);
+# 2 inconclusive (expansion limit), never mislabeled infeasible.
+# On limit, lower bound is the minimum open f-score; no partial schedule.
+fn nas_plan(s,target,capacity,cost,limit) {
+  let n=len(s[1]); assert(n>=2 && n<=16);
+  assert(target>=0 && target<n && floor(target)==target);
+  assert(capacity>=1 && capacity<=n && floor(capacity)==capacity);
+  assert(limit>=1 && limit<=32768 && floor(limit)==limit);
+  nt_shape(cost,n); assert(cost[0]==0); let i=1;
+  while i<n { assert(cost[i]>=1 && cost[i]<=1000000 && floor(cost[i])==cost[i]); i=i+1; }
+  let reach=nig_live_plan(s,target); let bits=nrp_bits(n); let count=2*bits[n-1];
+  let dist=array(count); let f=array(count); let done=array(count); let prev=array(count); let action=array(count);
+  let heap=array(count/2+1); let pos=array(count);
+  let inf=1000000000000; i=0; while i<count { dist[i]=inf; i=i+1; }
+  let size=1; heap[1]=1; pos[1]=1; dist[1]=0; f[1]=nas_bound(s,1,bits,target,cost);
+  let expanded=0; let finish=0; let status=0; let lower=0; let loop=1;
+  while loop && size>0 {
+    let best=heap[1];
+    if nrp_has(best,bits[target]) { finish=best; status=1; lower=dist[best]; loop=0; }
+    else {
+      if expanded>=limit { status=2; lower=f[best]; loop=0; }
+      else {
+        nas_swap(heap,pos,1,size); size=size-1; pos[best]=0;
+        nas_down(heap,pos,f,size); done[best]=1; expanded=expanded+1;
+        let active=nrp_count(best,bits); i=1;
+        while i<=target {
+          if reach[0][i] {
+            let next=0; let edge=0; let step=0;
+            if nrp_has(best,bits[i]) { next=best-bits[i]; step=0-i; }
+            else {
+              if active<capacity && nrp_ready(s,best,bits,i) { next=best+bits[i]; edge=cost[i]; step=i; }
+            }
+            if next>0 && dist[best]+edge<dist[next] {
+              assert(!done[next]);
+              dist[next]=dist[best]+edge; prev[next]=best; action[next]=step;
+              f[next]=dist[next]+nas_bound(s,next,bits,target,cost);
+              if pos[next]==0 { size=size+1; heap[size]=next; pos[next]=size; }
+              nas_up(heap,pos,f,pos[next]);
+            }
+          }
+          i=i+1;
+        }
+      }
+    }
+  }
+  let steps=list(); let spent=0;
+  if status==1 {
+    let reverse=list(); let at=finish;
+    while at!=1 { assert(prev[at]>0 && len(reverse)<count); push(reverse,action[at]); at=prev[at]; }
+    i=len(reverse); while i>0 { i=i-1; push(steps,reverse[i]); }
+    spent=dist[finish];
+  }
+  let r=list(); push(r,status); push(r,steps); push(r,spent); push(r,expanded); push(r,lower); return r;
+}
+# Return status without attempting tensor execution on inconclusive or
+# infeasible searches. Successful result includes the checked replay.
+fn nas_run(s,x,target,budget,cost,limit) {
+  assert(budget>=0 && budget<=9007199254740991 && floor(budget)==budget);
+  let cfg=s[0]; let n=len(s[1]); let volume=cfg[0]*cfg[1]*cfg[2];
+  let cap=min(n,floor(budget/(8*volume))); assert(cap>=1);
+  let plan=nas_plan(s,target,cap,cost,limit); let result=list(); push(result,plan);
+  if plan[0]==1 { push(result,nrp_replay(s,x,target,cap,cost,plan)); }
+  return result;
+}
