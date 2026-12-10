@@ -27,7 +27,7 @@ Known mathematics (Park-Miller, Haar, embedded Euler/Heun, bilinear
 splatting) is not represented as invented here. The research contribution
 to evaluate is their composition, scheduling and execution contract.
 
-| R13 | Exact local neural dependency propagation can reuse clean activations while respecting global barriers | Reference mask propagation, partial 3x3 convolution independently validated; packed output and persistent single-layer state implemented, new validation pending | Independent receptive-field and dense parity, negative controls for global operators, measured sparse vs dense total work and latency; no reuse with untracked dependencies |
+| R13 | Exact local neural dependency propagation can reuse clean activations while respecting global barriers | Reference mask propagation, partial 3x3 convolution independently validated; packed output and persistent single-layer state validated in three routes at detached 4a3f61c; two-layer local/global bridge reference implemented, pending validation | Independent receptive-field and dense parity, negative controls for global operators, measured sparse vs dense total work and latency; no reuse with untracked dependencies |
 
 ## Benchmark protocol
 
