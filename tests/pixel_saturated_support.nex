@@ -1,0 +1,31 @@
+# Full support from sparse source edits, then local and no-op transitions.
+use "../lib/pixel_conv_session.nex";
+fn main() {
+  let h=9; let w=11; let ci=2; let co=3; let x=array(h*w*ci);
+  let k=array(co*9*ci); let bias=array(co); let i=0;
+  while i<len(x) { x[i]=((i*7)%19-9)/16; i=i+1; }
+  i=0; while i<len(k) { k[i]=((i*11)%23-11)/32; i=i+1; }
+  assert(arity("tensor_crows")==9 && arity("tensor_csel")==8);
+  let s=nds_open(x,k,bias,h,w,ci,co,4,3,1);
+  let old=nds_dense(s); let f=0;
+  while f<3 {
+    if f==0 {
+      let y=1;
+      while y<h { let z=1; while z<w { let at=(y*w+z)*ci; x[at]=x[at]+0.125; z=z+3; } y=y+3; }
+    }
+    if f==1 { x[0]=x[0]-0.25; }
+    let before=nds_dense(s);
+    let r=ndx_update(s,x,1); let control=ndx_update(s,x,0);
+    let out=nds_dense(r[0]); let alt=nds_dense(control[0]); let want=ta_conv3(x,k,bias,h,w,ci,co);
+    if f==0 { assert(r[1]==12 && r[2]==99 && r[3]==12 && r[4]==99); }
+    if f==1 { assert(r[1]==1 && r[2]==4 && r[3]==1 && r[4]==4); }
+    if f==2 { assert(r[1]==0 && r[2]==0 && r[3]==0 && r[4]==0); }
+    let after=nds_dense(s); i=0;
+    while i<len(out) {
+      assert(out[i]==want[i] && out[i]==alt[i] && before[i]==after[i]); i=i+1;
+    }
+    if f==0 { i=0; while i<len(old) { assert(old[i]==after[i]); i=i+1; } }
+    s=r[0]; f=f+1;
+  }
+  print("PASS saturated convolution support, sparse recovery, no-op and immutable prior state");
+}

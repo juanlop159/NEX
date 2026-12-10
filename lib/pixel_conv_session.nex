@@ -12,7 +12,8 @@ fn ndx_mask(s,x) {
   while i<h*w {
     if changed_pixels[i] {
       changed=changed+1;
-      let y=floor(i/w); let xx=i%w;
+      if count<h*w {
+        let y=floor(i/w); let xx=i%w;
       let a=max(0,y-1);
       while a<=min(h-1,y+1) {
         let b=max(0,xx-1);
@@ -23,10 +24,36 @@ fn ndx_mask(s,x) {
         }
         a=a+1;
       }
+      }
     }
     i=i+1;
   }
   let r=list(); push(r,dirty); push(r,changed); push(r,count); return r;
+}
+# Saturated support needs no position list, gather, or per-pixel blit.
+# Keep the same convolution accumulator and immutable tile layout.
+# The caller has already validated the input and the 50M work limit.
+fn ndx_full(s,sx,changed) {
+  let h=s[0]; let w=s[1]; let ci=s[2]; let co=s[3]; let th=s[4]; let tw=s[5];
+  let args=list(); push(args,sx); push(args,s[6]); push(args,s[7]);
+  push(args,h); push(args,w); push(args,ci); push(args,co); push(args,0); push(args,h*w);
+  let full=primitive("tensor_crows",args);
+  nt_shape(full,h*w*co); ndm_valid(full,1);
+  let cols=floor((w+tw-1)/tw); let tiles=list(); let i=0;
+  while i<len(s[9]) {
+    let y=floor(i/cols)*th; let x=i%cols*tw;
+    let rh=min(th,h-y); let rw=min(tw,w-x);
+    let tile=array(rh*rw*co); let j=0;
+    while j<rh {
+      ndm_blit(tile,full,j*rw*co,((y+j)*w+x)*co,rw*co,1); j=j+1;
+    }
+    push(tiles,tile); i=i+1;
+  }
+  let next=list(); i=0;
+  while i<8 { push(next,s[i]); i=i+1; }
+  push(next,sx); push(next,tiles); push(next,s[10]+1);
+  let result=list(); push(result,next); push(result,changed); push(result,h*w);
+  push(result,len(tiles)); push(result,h*w); return result;
 }
 # Result [new state, changed input pixels, selected output pixels,
 # copied tiles, actual convolution positions]. A compatible runtime
@@ -43,6 +70,7 @@ fn ndx_update(s,x,policy) {
   let cols=floor((w+tw-1)/tw);
   let sx=nds_copy(x); let count=m[2];
   nt_dim(count); assert(count*ci*co*9<=50000000);
+  if policy==1 && count==h*w && arity("tensor_crows")==9 { return ndx_full(s,sx,m[1]); }
   let pos=array(count); let at=0; let i=0;
   while i<h*w {
     if m[0][i] { pos[at]=i; at=at+1; }
