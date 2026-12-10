@@ -138,6 +138,8 @@ The current source includes an interactive environment: `nex repl`. Try expressi
 | Space 2 | A gate with lookahead and a filtered key, convolution with an impulse response by partitioned FFT (equal to the exact sum to rounding), chorus and flanger, and rooms built from their mirror images with the differences from Sabine and Eyring measured and shown ([studio](docs/STUDIO.md)). Perfect boxes, no air, no frequency dependence, no recorded room. |
 | Safer code | Types, units of measure and exhaustive `match` are checked before the program runs ([types](docs/TYPES.md)). |
 
+For experimental code-assisted media workflows, see [NEX Creator](docs/CREATOR.md). These source-branch entrypoints are not necessarily in the downloadable release.
+
 Explore the [examples](examples/) for working research prototypes. NEX does not yet replace mature numerical, graphics or machine-learning frameworks.
 
 ## Get started

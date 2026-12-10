@@ -141,3 +141,18 @@ and incorporate variable tensor sizes and measured recomputation costs.
 A true RAM/SSD policy needs distinct transfer actions, verified data
 identity, bounded staging buffers, and calibrated read/write costs;
 do not silently reinterpret the existing logical slot budget as RAM.
+
+## Fixture corrections and independent retest
+
+The first A* regression fixtures accidentally used parent 3 instead of
+parent 2 for node 4. The independent audit reproduced the actual graph's
+21/18 proxy costs rather than the intended 23/20. Commit 44950d4 explicitly
+aligns the topology with the independent oracle and requires a successful
+fallback search. The corrected Linux positive fixtures passed with proxy
+cost 31, 121 expansions and peak four logical slots; the independent
+five-slot optimum is 28. The generated corpus passed in hosted and
+ARM64/QEMU at ec8e8bb but only witnessed the one-pass path; the corrected
+branching fixture is the separate positive fallback gate. The full hosted
+wrapper then exposed a Python variable collision between modes; the cost
+variable is now separate from the 680-value tensor oracle. Full rerun is
+still required. See [audit](https://github.com/juanlop159/NEX/pull/55#issuecomment-7601495453).

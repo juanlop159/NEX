@@ -209,8 +209,8 @@ def main(command=None):
                 if selector==0:
                     assert len(vals)==25
                     for cap in range(1,9):
-                        feasible,spent,expanded=vals[3*(cap-1):3*cap]; want=recompute_oracle(cap)
-                        assert feasible==int(want is not None) and spent==(want or 0) and 0<=expanded<=128
+                        feasible,spent,expanded=vals[3*(cap-1):3*cap]; want_cost=recompute_oracle(cap)
+                        assert feasible==int(want_cost is not None) and spent==(want_cost or 0) and 0<=expanded<=128
                     assert 0<=vals[-1]<=23
                 else: assert len(vals)==3 and vals[0]==31 and 0<vals[1]<=8192 and vals[2]<=4
             for n in (1,2,3,4):
