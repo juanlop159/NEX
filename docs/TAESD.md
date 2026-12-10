@@ -98,3 +98,20 @@ oracle, and reports per-run RSS/time plus paired median speedup. It reports
 rather than enforces a performance target. The workflow archives both reports
 and uses per-SHA concurrency, so new commits do not cancel older Apple
 Silicon measurements. Results must be attributed to their actual SHA.
+
+## Direct range-backed model inference
+
+`ta_decode_file(path,x,h,w)` executes exactly the same decoder graph as
+`ta_decode(data,x,h,w)`, but holds only the validated header/index and reads
+individual F32 tensor byte ranges on demand via the new VM builtins. It never
+calls whole-file read on the model. The largest original 64x64x3x3 weight
+payload is 147,456 bytes; this is a bound on one encoded weight buffer, not
+on process RSS, VM scratch capacity, OS file cache or decoded activations.
+File size is checked after each read. The checkpoint must remain immutable;
+this is not cryptographic verification of each tensor or a persistent handle.
+
+The existing exact-rational fixture also compares the on-demand weight layout
+against the original full-buffer path. The dedicated real-weight workflow
+runs both storage modes against the unchanged PyTorch FP64 and pixel oracle;
+`tests/taesd_check.py --storage range` selects the new entrypoint. No memory
+or speed improvement is asserted until measured on the same hardware.

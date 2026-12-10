@@ -2,7 +2,7 @@
 # documented MIT-licensed architecture by Ollin Boer Bohan. See docs/TAESD.md.
 # HWC activations, checkpoint weights OIHW, original latent convention.
 use "tensor.nex";
-use "weights.nex";
+use "range_weights.nex";
 fn ta_relu(x) {
   let a=array(len(x)); let i=0; while i<len(x) { a[i]=max(0,x[i]); i=i+1; } return a;
 }
@@ -78,7 +78,12 @@ fn ta_weight_ohwi(data,index,name,ci,co) {
   let e=nw_find(index,name); let s=e[2];
   nw_need(e[1]=="F32" && len(s)==4 && s[0]==co && s[1]==ci && s[2]==3 && s[3]==3);
   nw_need(e[5]==ci*co*9);
-  let out=array(e[5]); let o=0; let start=index[0]+e[3]; let powers=ta_f32_powers();
+  return ta_decode_ohwi(data,index[0]+e[3],ci,co);
+}
+# Shared exact conversion: whole-file and individual tensor byte buffers.
+fn ta_decode_ohwi(data,start,ci,co) {
+  let out=array(ci*co*9); let o=0; let powers=ta_f32_powers();
+  nw_need(start>=0 && start+4*len(out)<=len(data));
   while o<co {
     let c=0; while c<ci {
       let k=0; while k<9 {
@@ -132,47 +137,76 @@ fn ta_conv3(x,weight,bias,h,w,ci,co) {
   }
   return out;
 }
-fn ta_conv(x,data,index,name,h,w,ci,co,has_bias) {
-  let raw=ta_weight_ohwi(data,index,concat(name,".weight"),ci,co);
+# Internal source: [kind, bytes-or-path, validated index, file size].
+# For range mode, every tensor is read on demand from the immutable source.
+# Keep the whole-file entrypoint as a separate baseline.
+fn ta_source_range(source,e) {
+  let bytes=read_range(source[1],source[2][0]+e[3],e[4]-e[3]);
+  nw_need(len(bytes)==e[4]-e[3] && file_size(source[1])==source[3]);
+  return bytes;
+}
+fn ta_source_weight(source,name,ci,co) {
+  if source[0]==0 { return ta_weight_ohwi(source[1],source[2],name,ci,co); }
+  nt_dim(ci); nt_dim(co); nt_dim(ci*co*9);
+  let e=nw_find(source[2],name); let s=e[2];
+  nw_need(e[1]=="F32" && len(s)==4 && s[0]==co && s[1]==ci && s[2]==3 && s[3]==3 && e[5]==ci*co*9);
+  let data=ta_source_range(source,e);
+  return ta_decode_ohwi(data,0,ci,co);
+}
+fn ta_source_bias(source,name,co) {
+  let shape=array(1); shape[0]=co;
+  if source[0]==0 { return ta_tensor(source[1],source[2],name,shape); }
+  let e=nw_find(source[2],name); let s=e[2];
+  nw_need(e[1]=="F32" && len(s)==1 && s[0]==co && e[5]==co);
+  let data=ta_source_range(source,e); let p=ta_f32_powers(); let out=array(co); let i=0;
+  while i<co { out[i]=ta_f32_at(data,4*i,p); i=i+1; }
+  return out;
+}
+fn ta_conv_source(x,source,name,h,w,ci,co,has_bias) {
+  let raw=ta_source_weight(source,concat(name,".weight"),ci,co);
   let bias=array(co);
-  if has_bias {
-    let bs=array(1); bs[0]=co; bias=ta_tensor(data,index,concat(name,".bias"),bs);
-  }
+  if has_bias { bias=ta_source_bias(source,concat(name,".bias"),co); }
   return ta_conv3(x,raw,bias,h,w,ci,co);
 }
-fn ta_block(x,data,index,name,h,w) {
+fn ta_block_source(x,source,name,h,w) {
   let prefix=concat(name,".conv.");
-  let a=ta_relu(ta_conv(x,data,index,concat(prefix,"0"),h,w,64,64,1));
-  let b=ta_relu(ta_conv(a,data,index,concat(prefix,"2"),h,w,64,64,1));
-  let c=ta_conv(b,data,index,concat(prefix,"4"),h,w,64,64,1);
+  let a=ta_relu(ta_conv_source(x,source,concat(prefix,"0"),h,w,64,64,1));
+  let b=ta_relu(ta_conv_source(a,source,concat(prefix,"2"),h,w,64,64,1));
+  let c=ta_conv_source(b,source,concat(prefix,"4"),h,w,64,64,1);
   let i=0; while i<len(c) { c[i]=max(0,c[i]+x[i]); i=i+1; } return c;
 }
-# Original standalone checkpoint's sequential module indices:
-# 1 initial conv; 3..5, 8..10, 13..15, 18 residual blocks;
-# 7,12,17 biasless conv after 2x nearest-neighbor upsampling; 19 RGB.
-# Scalar cap: a latent no larger than 4x4 and 4 cells total for this adapter.
-# Model input is raw SD1/SD2 latent, not scaled [0,1] latent storage.
-fn ta_decode(data,x,h,w) {
+# The same network graph executes both loading policies.
+fn ta_decode_source(source,x,h,w) {
   nt_dim(h); nt_dim(w); assert(h*w<=4); nt_shape(x,h*w*4);
-  let index=nw_index(data); assert(len(index[1])==67);
-  let a=ta_relu(ta_conv(ta_clamp(x),data,index,"1",h,w,4,64,1));
-  a=ta_block(a,data,index,"3",h,w);
-  a=ta_block(a,data,index,"4",h,w);
-  a=ta_block(a,data,index,"5",h,w);
+  assert(len(source[2][1])==67);
+  let a=ta_relu(ta_conv_source(ta_clamp(x),source,"1",h,w,4,64,1));
+  a=ta_block_source(a,source,"3",h,w);
+  a=ta_block_source(a,source,"4",h,w);
+  a=ta_block_source(a,source,"5",h,w);
   a=ta_up(a,h,w,64); h=h*2; w=w*2;
-  a=ta_conv(a,data,index,"7",h,w,64,64,0);
-  a=ta_block(a,data,index,"8",h,w);
-  a=ta_block(a,data,index,"9",h,w);
-  a=ta_block(a,data,index,"10",h,w);
+  a=ta_conv_source(a,source,"7",h,w,64,64,0);
+  a=ta_block_source(a,source,"8",h,w);
+  a=ta_block_source(a,source,"9",h,w);
+  a=ta_block_source(a,source,"10",h,w);
   a=ta_up(a,h,w,64); h=h*2; w=w*2;
-  a=ta_conv(a,data,index,"12",h,w,64,64,0);
-  a=ta_block(a,data,index,"13",h,w);
-  a=ta_block(a,data,index,"14",h,w);
-  a=ta_block(a,data,index,"15",h,w);
+  a=ta_conv_source(a,source,"12",h,w,64,64,0);
+  a=ta_block_source(a,source,"13",h,w);
+  a=ta_block_source(a,source,"14",h,w);
+  a=ta_block_source(a,source,"15",h,w);
   a=ta_up(a,h,w,64); h=h*2; w=w*2;
-  a=ta_conv(a,data,index,"17",h,w,64,64,0);
-  a=ta_block(a,data,index,"18",h,w);
-  return ta_conv(a,data,index,"19",h,w,64,3,1);
+  a=ta_conv_source(a,source,"17",h,w,64,64,0);
+  a=ta_block_source(a,source,"18",h,w);
+  return ta_conv_source(a,source,"19",h,w,64,3,1);
+}
+
+fn ta_decode(data,x,h,w) {
+  let source=list(); push(source,0); push(source,data); push(source,nw_index(data)); push(source,len(data));
+  return ta_decode_source(source,x,h,w);
+}
+fn ta_decode_file(path,x,h,w) {
+  let info=nrw_open(path); let index=nw_header_index(info[1],info[0]);
+  let source=list(); push(source,1); push(source,path); push(source,index); push(source,info[0]);
+  return ta_decode_source(source,x,h,w);
 }
 # Keep model correctness on unclipped f64 output; this is preview only.
 fn ta_rgb8(x) {

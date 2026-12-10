@@ -7,6 +7,10 @@ on:
       - 'lib/taesd.nex'
       - 'lib/tensor.nex'
       - 'lib/weights.nex'
+      - 'lib/range_weights.nex'
+      - 'bootstrap/vm/builtins.nex'
+      - 'cmd/nex/main.go'
+      - 'tests/image_external/taesd_range_decode.nex'
       - 'tests/taesd_check.py'
       - 'tests/taesd_ab.py'
       - 'tests/image_external/taesd_decode.nex'
@@ -54,6 +58,9 @@ jobs:
       - name: Pinned TAESD weights and numerical comparison
         run: |
           python tests/taesd_check.py --weights "${{ runner.temp }}/taesd_decoder.safetensors" --download --nex "bin/nex-${{ matrix.target }}" --repeats 1 --timeout 1800 --report "${{ runner.temp }}/taesd-report.json"
+      - name: Pinned TAESD range-backed inference
+        run: |
+          python tests/taesd_check.py --weights "${{ runner.temp }}/taesd_decoder.safetensors" --nex "bin/nex-${{ matrix.target }}" --storage range --repeats 1 --timeout 1800 --report "${{ runner.temp }}/taesd-range-report.json"
       - name: Build frozen baseline on the same runner
         shell: bash
         run: |
@@ -71,5 +78,6 @@ jobs:
           name: taesd-${{ matrix.target }}-${{ github.sha }}
           path: |
             ${{ runner.temp }}/taesd-report.json
+            ${{ runner.temp }}/taesd-range-report.json
             ${{ runner.temp }}/taesd-ab.json
           if-no-files-found: ignore

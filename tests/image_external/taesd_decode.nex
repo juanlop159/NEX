@@ -1,9 +1,9 @@
 # Optional real-weight QA program; invoked from a scratch directory.
 use "../../lib/taesd.nex";
 fn main() {
-  let weights=read("taesd_decoder.safetensors");
+  let path="taesd_decoder.safetensors";
   let x=array(4); x[0]=0.25; x[1]=0-0.5; x[2]=1; x[3]=0-1.5;
-  let out=ta_decode(weights,x,1,1);
+  let out=ta_decode(read(path),x,1,1);
   assert(len(out)==192); let i=0;
   while i<len(out) { print(out[i]); i=i+1; }
   png("taesd-preview.png",8,8,ta_rgb8(out));

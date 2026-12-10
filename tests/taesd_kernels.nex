@@ -17,6 +17,11 @@ fn main() {
   let raw=ta_tensor(data,idx,"conv.weight",shape);
   let converted=ta_weight_ohwi(data,idx,"conv.weight",2,3);
   let old=ta_layout(raw,2,3); let i=0;
+  let path="taesd-kernels.safetensors"; let info=nrw_open(path);
+  let source=list(); push(source,1); push(source,path); push(source,nw_header_index(info[1],info[0])); push(source,info[0]);
+  let ranged=ta_source_weight(source,"conv.weight",2,3);
+  while i<len(ranged) { assert(ranged[i]==converted[i]); i=i+1; }
+  i=0;
   while i<len(old) { assert(old[i]==converted[i]); i=i+1; }
   let bias=array(3); bias[0]=0.125; bias[1]=0-0.25; bias[2]=0.0625;
   let h=1;

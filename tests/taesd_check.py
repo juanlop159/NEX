@@ -82,6 +82,7 @@ def main():
     parser.add_argument("--download",action="store_true")
     parser.add_argument("--nex",type=pathlib.Path)
     parser.add_argument("--mode",choices=("run","interpret"),default="run")
+    parser.add_argument("--storage",choices=("whole","range"),default="whole")
     parser.add_argument("--repeats",type=int,default=3)
     parser.add_argument("--timeout",type=int,default=1800)
     parser.add_argument("--report",type=pathlib.Path)
@@ -102,7 +103,7 @@ def main():
     assert exe.is_file()
     if a.report:
         assert not a.report.exists(),"report already exists"
-    src=ROOT/"tests"/"image_external"/"taesd_decode.nex"
+    src=ROOT/"tests"/"image_external"/("taesd_range_decode.nex" if a.storage=="range" else "taesd_decode.nex")
     with tempfile.TemporaryDirectory(prefix="nex-taesd-") as tmp:
         work=pathlib.Path(tmp); (work/"taesd_decoder.safetensors").write_bytes(raw)
         refcmd=[sys.executable,str(pathlib.Path(__file__).resolve()),"--weights",str(path),"--reference"]
@@ -130,7 +131,7 @@ def main():
     report={"checkpoint_revision":REV,"checkpoint_sha256":SHA,"license":"MIT",
             "source_commit":subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
             "nex_binary_sha256":hashlib.sha256(exe.read_bytes()).hexdigest(),
-            "platform":platform.platform(),"machine":platform.machine(),"mode":a.mode,
+            "platform":platform.platform(),"machine":platform.machine(),"mode":a.mode,"storage":a.storage,
             "input_shape_hwc":[1,1,4],"reference_dtype":"float64","reference_threads":1,
             "measurements":summary,"correctness":results,
             "scope":"cold process wall time and peak RSS including load and initialization; no visual quality score"}
