@@ -1,0 +1,49 @@
+use "../lib/incremental_canvas.nex";
+fn ni_pair(ids,vals) { let p=list(); push(p,ids); push(p,vals); return p; }
+fn main() {
+  let mode=arg(0); let ids=array(4); let vals=array(4);
+  let i=0;
+  while i<4 { ids[i]=i; vals[i]=(i+1)/8; i=i+1; }
+  let p=ni_pair(ids,vals);
+  if mode==1 { ni_dirty(p,p,4,8,2,2,0,3); return 0; }
+  if mode==2 { ni_dirty(p,p,4,8,2,2,3,9); return 0; }
+  if mode==3 { ids[3]=ids[2]; ni_dirty(p,p,4,8,2,2,3,3); return 0; }
+  if mode==4 { ni_dirty(p,p,4,8,2,3,3,3); return 0; }
+  let frame=0;
+  while frame<5 {
+    let e=array(1); let v=array(1);
+    if frame==0 { e[0]=63; v[0]=0.5; }
+    if frame==1 { e[0]=63; v[0]=0.5; }
+    if frame==2 { e[0]=63; v[0]=0; }
+    if frame==3 { e[0]=4; v[0]=0.125; }
+    if frame==4 { e[0]=0; v[0]=0.75; }
+    let q=nhr_edit(p,ni_pair(e,v),4,8,2,2);
+    let r=ni_refresh(p,q,4,8,2,2,3,3); let dirty=r[2];
+    assert(dirty[1]==2 && dirty[2]==3);
+    let before=nhr_region(p,4,8,2,2,0,0,4,8);
+    let after=nhr_region(q,4,8,2,2,0,0,4,8);
+    i=0;
+    while i<64 {
+      let y=floor(i/16); let x=floor(i/2)%8;
+      let tile=floor(y/3)*3+floor(x/3);
+      if !dirty[0][tile] { assert(before[i]==after[i]); }
+      i=i+1;
+    }
+    print(dirty[3]); i=0;
+    while i<6 { print(dirty[0][i]); i=i+1; }
+    print(len(r[0])); let t=0;
+    while t<len(r[0]) {
+      let id=r[0][t]; let y=floor(id/3)*3; let x=id%3*3;
+      let rh=min(3,4-y); let rw=min(3,8-x);
+      let tile=r[1][t]; assert(len(tile)==rh*rw*2);
+      print(id); print(len(tile)); i=0;
+      while i<len(tile) {
+        let at=((y+floor(i/(rw*2)))*8+x+floor(i/2)%rw)*2+i%2;
+        assert(tile[i]==after[at]); print(tile[i]); i=i+1;
+      }
+      t=t+1;
+    }
+    p=q; frame=frame+1;
+  }
+  print("PASS incremental sparse canvas");
+}

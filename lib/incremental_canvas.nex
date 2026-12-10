@@ -1,0 +1,95 @@
+# Incremental sparse canvas invalidation. Conservative structural support,
+# not a perceptual metric or a guarantee that each dirty pixel changes.
+use "sparse_multiscale.nex";
+
+# For one packed coefficient, return [y,x,side,channel] of its exact
+# signed Haar basis support. Dimensions have already been validated.
+fn ni_support(id,h,w,c,levels) {
+  let y=floor(id/(w*c)); let x=floor(id/c)%w; let ch=id%c;
+  let hh=h; let ww=w; let side=1; let l=0;
+  while l<levels {
+    hh=hh/2; ww=ww/2; side=side*2;
+    if y>=hh || x>=ww { l=levels; } else { l=l+1; }
+  }
+  let out=array(4); out[0]=(y%hh)*side; out[1]=(x%ww)*side; out[2]=side; out[3]=ch;
+  return out;
+}
+# Add one half-open tile rectangle to a 2D difference grid.
+fn ni_mark(diff,stride,y0,x0,y1,x1) {
+  diff[y0*stride+x0]=diff[y0*stride+x0]+1;
+  diff[y1*stride+x0]=diff[y1*stride+x0]-1;
+  diff[y0*stride+x1]=diff[y0*stride+x1]-1;
+  diff[y1*stride+x1]=diff[y1*stride+x1]+1;
+  return 0;
+}
+# Return [dirty mask, tile rows, tile cols, changed coefficient count].
+# Merge both sorted sparse payloads treating absent details as zero.
+# Only supports of actual changed coefficient VALUES are marked.
+fn ni_dirty(old,new,h,w,c,levels,th,tw) {
+  nhr_validate(old,h,w,c,levels); nhr_validate(new,h,w,c,levels);
+  nt_dim(th); nt_dim(tw); assert(th<=h && tw<=w);
+  let rows=floor((h+th-1)/th); let cols=floor((w+tw-1)/tw);
+  nt_dim((rows+1)*(cols+1)); let stride=cols+1;
+  let diff=array((rows+1)*stride); let i=0; let j=0; let changed=0;
+  while i<len(old[0]) || j<len(new[0]) {
+    let id=0; let a=0; let b=0;
+    if i<len(old[0]) {
+      id=old[0][i];
+      if j<len(new[0]) { id=min(id,new[0][j]); }
+    } else { id=new[0][j]; }
+    if i<len(old[0]) && old[0][i]==id { a=old[1][i]; i=i+1; }
+    if j<len(new[0]) && new[0][j]==id { b=new[1][j]; j=j+1; }
+    if a!=b {
+      let s=ni_support(id,h,w,c,levels);
+      let y0=floor(s[0]/th); let x0=floor(s[1]/tw);
+      let y1=floor((s[0]+s[2]-1)/th)+1; let x1=floor((s[1]+s[2]-1)/tw)+1;
+      ni_mark(diff,stride,y0,x0,y1,x1); changed=changed+1;
+    }
+  }
+  let mask=array(rows*cols); let y=0;
+  while y<rows {
+    let x=0;
+    while x<cols {
+      let at=y*stride+x; let total=diff[at];
+      if y>0 { total=total+diff[at-stride]; }
+      if x>0 { total=total+diff[at-1]; }
+      if y>0 && x>0 { total=total-diff[at-stride-1]; }
+      diff[at]=total; assert(total>=0);
+      if total>0 { mask[y*cols+x]=1; }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  let out=list(); push(out,mask); push(out,rows); push(out,cols); push(out,changed); return out;
+}
+# Return only dirty tile IDs and their reconstructed HWC arrays.
+# Caller retains unchanged tiles from an immutable prior version.
+# Payload validation happens once; no dense source or inverse allocated.
+fn ni_refresh(old,new,h,w,c,levels,th,tw) {
+  let dirty=ni_dirty(old,new,h,w,c,levels,th,tw);
+  let mask=dirty[0]; let rows=dirty[1]; let cols=dirty[2];
+  let scale=1; let l=0; while l<levels { scale=scale*2; l=l+1; }
+  let ids=list(); let tiles=list(); let i=0;
+  while i<len(mask) {
+    if mask[i] {
+      let y=floor(i/cols)*th; let x=i%cols*tw;
+      let rh=min(th,h-y); let rw=min(tw,w-x);
+      let out=array(rh*rw*c); let a=0;
+      while a<rh {
+        let b=0;
+        while b<rw {
+          let ch=0;
+          while ch<c {
+            out[(a*rw+b)*c+ch]=nhr_pixel(new,h,w,c,levels,scale,y+a,x+b,ch);
+            ch=ch+1;
+          }
+          b=b+1;
+        }
+        a=a+1;
+      }
+      nt_finite(out); push(ids,i); push(tiles,out);
+    }
+    i=i+1;
+  }
+  let result=list(); push(result,ids); push(result,tiles); push(result,dirty); return result;
+}
