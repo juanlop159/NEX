@@ -70,8 +70,31 @@ fn ncl_layer(s,x,cfg,rows,layer) {
   let i=0; while i<len(ff) { ff[i]=ne_quickgelu(ff[i]); i=i+1; }
   return nx_add(r,ncl_linear(s,ff,concat(base,"mlp.fc2"),rows,cfg[4],d,cfg[6]));
 }
+# Opt-in parser admits ONLY the legacy CLIP I64 position buffer; verify
+# its exact bytes as 0..positions-1. Generic float checkpoint APIs remain
+# strict. No I64 values are widened or used as arbitrary weights.
+fn ncl_open(path,positions) {
+  let size=file_size(path); let n=nw_header_size(read_range(path,0,8));
+  let header=read_range(path,0,8+n); let index=nw_header_index_mode(header,size,1);
+  let s=list(); push(s,path); push(s,size); push(s,index); let i=0;
+  while i<len(index[1]) {
+    let e=index[1][i];
+    if e[0]=="text_model.embeddings.position_ids" {
+      nw_need(e[1]=="I64" && len(e[2])==2 && e[2][0]==1 && e[2][1]==positions);
+      let raw=read_range(path,index[0]+e[3],8*positions); nw_need(len(raw)==8*positions);
+      let j=0;
+      while j<positions {
+        nw_need(raw[8*j]==j); let k=1;
+        while k<8 { nw_need(raw[8*j+k]==0); k=k+1; }
+        j=j+1;
+      }
+    }
+    i=i+1;
+  }
+  nw_need(file_size(path)==size); return s;
+}
 fn ncl_encode(path,ids,cfg) {
-  let rows=len(ids); let d=ncl_config(cfg,rows); let s=ne_open(path);
+  let rows=len(ids); let d=ncl_config(cfg,rows); let s=ncl_open(path,cfg[1]);
   let x=ncl_embed(s,ids,cfg); let i=0;
   while i<cfg[5] { x=ncl_layer(s,x,cfg,rows,i); i=i+1; }
   return ncl_norm(s,x,"text_model.final_layer_norm",rows,d);

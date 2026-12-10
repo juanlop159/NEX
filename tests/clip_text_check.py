@@ -15,7 +15,12 @@ def fixture():
         values=[1+((j+k)%5-2)/16 if "norm" in name and name.endswith(".weight") else ((k*13+j*7)%37-18)/32 for j in range(math.prod(shape))]
         start=len(payload); payload.extend(struct.pack("<"+"e"*len(values),*values))
         header[name]=ent("F16",list(shape),start,len(payload)); params[name]=values
-    return checkpoint(header,payload),params
+    # Legacy I64 buffer is not a learned weight. Only its exact arange is accepted.
+    start=len(payload); payload.extend(struct.pack('<5q',*range(5)))
+    header['text_model.embeddings.position_ids']=ent('I64',[1,5],start,len(payload))
+    bad=bytearray(payload); bad[-8]=3
+    extra=dict(header); extra['unexpected.integer']=extra.pop('text_model.embeddings.position_ids')
+    return checkpoint(header,payload),params,checkpoint(header,bad),checkpoint(extra,payload)
 def reference(p,ids):
     x=[[p["text_model.embeddings.token_embedding.weight"][i*4+j]+p["text_model.embeddings.position_embedding.weight"][r*4+j] for j in range(4)] for r,i in enumerate(ids)]
     def norm(a,name):
@@ -47,18 +52,20 @@ def reference(p,ids):
 def main(command=None):
     if not __debug__: raise SystemExit("assertions must be enabled")
     variants=[("native",command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ("run","interpret")]
-    src=pathlib.Path(__file__).with_name("clip_text.nex").resolve(); data,p=fixture()
+    src=pathlib.Path(__file__).with_name("clip_text.nex").resolve(); data,p,bad,extra=fixture()
     a,b=reference(p,[1,5,7]),reference(p,[1,5,8]); assert a[:8]==b[:8] and sum(abs(x-y) for x,y in zip(a[8:],b[8:]))>1e-6
     with tempfile.TemporaryDirectory() as tmp:
         (pathlib.Path(tmp)/"clip-fixture.safetensors").write_bytes(data)
+        (pathlib.Path(tmp)/"clip-bad-position.safetensors").write_bytes(bad)
+        (pathlib.Path(tmp)/"clip-bad-integer.safetensors").write_bytes(extra)
         for mode,prefix in variants:
             r=subprocess.run(prefix+[str(src),"0"],cwd=tmp,capture_output=True,text=True,timeout=300)
             assert r.returncode==0,(mode,r.stderr)
             lines=r.stdout.splitlines(); assert lines[-1]=="PASS CLIP text adapter"
             got=list(map(float,lines[:-1])); assert len(got)==24 and got[:8]==got[12:20]
             assert all(math.isclose(x,y,abs_tol=1e-9,rel_tol=1e-8) for x,y in zip(got,a+b))
-            for n in (1,2,3,4):
+            for n in (1,2,3,4,5,6,7):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and ("assert" in r.stderr or "weights: invalid or unsupported safetensors" in r.stderr),(mode,n,r.stderr)
-    print("PASS CLIP text: two original-layout layers, 24 independent values, exact chunk and causal parity, four refusals")
+    print("PASS CLIP text: two original-layout layers, 24 independent values, exact chunk and causal parity, seven refusals")
 if __name__=="__main__": main()

@@ -56,7 +56,7 @@ fn nw_width(dtype) {
   return nw_fail();
 }
 # Entry: [name,dtype,shape,begin,end,count], offsets relative to data.
-fn nw_entry(s,p,name,max_count) {
+fn nw_entry_mode(s,p,name,max_count,clip_positions) {
   nw_take(s,p,123); let keys=list(); let dtype=""; let shape=list(); let offsets=list();
   let more=1;
   while more {
@@ -68,7 +68,11 @@ fn nw_entry(s,p,name,max_count) {
     more=0; if nw_peek(s,p)==44 { nw_take(s,p,44); more=1; }
   }
   nw_take(s,p,125); nw_need(len(keys)==3 && len(offsets)==2);
-  let width=nw_width(dtype); let count=1; let i=0;
+  let width=0;
+  if dtype=="I64" && clip_positions==1 {
+    nw_need(name=="text_model.embeddings.position_ids" && len(shape)==2 && shape[0]==1 && shape[1]>=1 && shape[1]<=77); width=8;
+  } else { width=nw_width(dtype); }
+  let count=1; let i=0;
   while i<len(shape) {
     let d=shape[i]; nw_need(d>=1 && d<=max_count && count<=floor(max_count/d));
     count=count*d; i=i+1;
@@ -77,6 +81,7 @@ fn nw_entry(s,p,name,max_count) {
   let e=list(); push(e,name); push(e,dtype); push(e,shape); push(e,offsets[0]); push(e,offsets[1]); push(e,count);
   return e;
 }
+fn nw_entry(s,p,name,max_count) { return nw_entry_mode(s,p,name,max_count,0); }
 fn nw_le(s,at,width) {
   nw_need(at>=0 && floor(at)==at && at+width<=len(s));
   let n=0; let i=width;
@@ -91,7 +96,7 @@ fn nw_header_size(prefix) {
 }
 # Common strict parser: payload length is supplied by the caller.
 # No payload bytes are touched while validating the descriptor table.
-fn nw_parse_header(s,payload,max_count) {
+fn nw_parse_header_mode(s,payload,max_count,clip_positions) {
   nw_need(len(s)>=2 && len(s)<=65536 && s[0]==123);
   nw_need(payload>=0 && payload<=274877906944 && floor(payload)==payload);
   let p=array(1); nw_take(s,p,123); let names=list(); let entries=list();
@@ -100,7 +105,7 @@ fn nw_parse_header(s,payload,max_count) {
     while more {
       let name=nw_string(s,p); nw_need(len(name)>0 && !nw_seen(names,name) && len(names)<1024);
       push(names,name); nw_take(s,p,58);
-      if name=="__metadata__" { nw_metadata(s,p); } else { push(entries,nw_entry(s,p,name,max_count)); }
+      if name=="__metadata__" { nw_metadata(s,p); } else { push(entries,nw_entry_mode(s,p,name,max_count,clip_positions)); }
       more=0; if nw_peek(s,p)==44 { nw_take(s,p,44); more=1; }
     }
   }
@@ -121,6 +126,7 @@ fn nw_parse_header(s,payload,max_count) {
   nw_need(pos==payload);
   let result=list(); push(result,8+len(s)); push(result,entries); return result;
 }
+fn nw_parse_header(s,payload,max_count) { return nw_parse_header_mode(s,payload,max_count,0); }
 # Original API retains its 16 MiB file and one-million-element tensor caps.
 fn nw_index(data) {
   nw_need(len(data)>=10 && len(data)<=16777216);
@@ -130,12 +136,14 @@ fn nw_index(data) {
 # Header-only path: exact 8-byte prefix plus the complete declared header.
 # Caller supplies the size of the same immutable regular file.
 # Arithmetic is exact binary64 integer arithmetic within the 256 GiB cap.
-fn nw_header_index(header,file_size) {
+fn nw_header_index_mode(header,file_size,clip_positions) {
+  nw_need(clip_positions==0 || clip_positions==1);
   nw_need(len(header)>=10 && len(header)<=65544);
   let n=nw_header_size(slice(header,0,8));
   nw_need(len(header)==8+n && file_size>=len(header) && file_size<=274877906944 && floor(file_size)==file_size);
-  return nw_parse_header(slice(header,8,len(header)),file_size-len(header),137438953472);
+  return nw_parse_header_mode(slice(header,8,len(header)),file_size-len(header),137438953472,clip_positions);
 }
+fn nw_header_index(header,file_size) { return nw_header_index_mode(header,file_size,0); }
 # Exactly representable finite values are widened to f64, including subnormals.
 # Nonfinite bit patterns are refused; zero sign is not part of this numerical API.
 fn nw_pow2(e) {

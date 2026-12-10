@@ -7,6 +7,9 @@ fn main() {
   if mode==2 { cfg[6]=0; ncl_encode(path,ids,cfg); return 0; }
   if mode==3 { cfg[4]=8; ncl_encode(path,ids,cfg); return 0; }
   if mode==4 { cfg[5]=3; ncl_encode(path,ids,cfg); return 0; }
+  if mode==5 { ncl_encode("clip-bad-position.safetensors",ids,cfg); return 0; }
+  if mode==6 { ncl_encode("clip-bad-integer.safetensors",ids,cfg); return 0; }
+  if mode==7 { ne_open(path); return 0; }
   let a=ncl_encode(path,ids,cfg); cfg[6]=1; let b=ncl_encode(path,ids,cfg);
   let i=0; while i<len(a) { assert(a[i]==b[i]); print(a[i]); i=i+1; }
   ids[2]=8; let changed=ncl_encode(path,ids,cfg); let diff=0; i=0;
