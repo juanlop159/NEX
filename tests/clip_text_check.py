@@ -53,7 +53,7 @@ def main(command=None):
     if not __debug__: raise SystemExit("assertions must be enabled")
     variants=[("native",command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ("run","interpret")]
     src=pathlib.Path(__file__).with_name("clip_text.nex").resolve(); data,p,bad,extra=fixture()
-    a,b=reference(p,[1,5,7]),reference(p,[1,5,8]); assert a[:8]==b[:8] and sum(abs(x-y) for x,y in zip(a[8:],b[8:]))>1e-6
+    a,b=reference(p,[1,5,7]),reference(p,[1,5,9]); assert a[:8]==b[:8] and sum(abs(x-y) for x,y in zip(a[8:],b[8:]))>1e-6
     with tempfile.TemporaryDirectory() as tmp:
         (pathlib.Path(tmp)/"clip-fixture.safetensors").write_bytes(data)
         (pathlib.Path(tmp)/"clip-bad-position.safetensors").write_bytes(bad)

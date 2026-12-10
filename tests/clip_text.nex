@@ -12,7 +12,7 @@ fn main() {
   if mode==7 { ne_open(path); return 0; }
   let a=ncl_encode(path,ids,cfg); cfg[6]=1; let b=ncl_encode(path,ids,cfg);
   let i=0; while i<len(a) { assert(a[i]==b[i]); print(a[i]); i=i+1; }
-  ids[2]=8; let changed=ncl_encode(path,ids,cfg); let diff=0; i=0;
+  ids[2]=9; let changed=ncl_encode(path,ids,cfg); let diff=0; i=0;
   while i<len(changed) {
     if i<8 { assert(a[i]==changed[i]); } else { diff=diff+abs(a[i]-changed[i]); }
     print(changed[i]); i=i+1;

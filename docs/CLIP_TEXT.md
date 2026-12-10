@@ -64,3 +64,15 @@ epsilon-parameterized DDIM alternative, with explicit terminal alpha
 convention and no clipping. The existing CIFAR10 DDPM stays unchanged.
 Independent Decimal checks cover three grids, both terminal conventions
 and skipped steps. No SD denoiser is connected yet.
+
+## Synthetic fixture correction
+
+Independent QA at 53f1799 found the initial suffix IDs 7 and 8 differ by
+a constant -0.28125 across features; normalization eliminates that
+contrast. The independent oracle measured suffix L1 8.33e-16, while
+substitution of ID 9 gives 2.6407955263792857 and retains exact causal
+prefix. The standalone corrected fixture passed both hosted modes at
+53f1799 before the legacy I64 buffer change. The checked-in fixtures now
+use ID 9; no weight, tolerance or expected-output count changes. Full
+corrected candidate and real-weight tests are still required.
+[Independent diagnosis](https://github.com/juanlop159/NEX/pull/55#issuecomment-7603261710).
