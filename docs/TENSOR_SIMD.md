@@ -53,3 +53,29 @@ this builtin if available, otherwise to the unchanged ta_conv3. The new
 hermetic gate covers 135 shapes, 1,080 exact outputs, five refusals and
 rounding-sensitive arithmetic. Real-weight tests retain the same oracle
 and tolerances; performance of the new path has not yet been measured.
+
+## Real-weight native A/B
+
+The optional `tests/taesd_native_pair.py` harness builds the seed compiler
+and native VM from the current checkout, self-compiles one NEX program into
+one bytecode file, then runs scalar and SIMD convolution selections inside
+that exact VM. Both routes read the same immutable checkpoint by ranges.
+Every output must match the pinned PyTorch f64 reference and PNG oracle;
+all 192 scalar/SIMD float outputs must also match each other exactly.
+It records source, compiler, VM, bytecode and checkpoint hashes, per-child
+RSS and wall time. Three alternating pairs follow one warm-up per route.
+QEMU results are explicitly labeled emulated/wrapped, not physical ARM64
+performance evidence. Use --correctness-only for an initial QEMU check.
+
+```sh
+sh build.sh
+python3 tests/taesd_native_pair.py --weights /tmp/taesd_decoder.safetensors \
+  --report /tmp/nex-taesd-native.json --pairs 3
+```
+
+The existing image_qa.py --build-native gate also now runs the raw SIMD
+bounds checks and sparse native range reader gate before IMAGE conformance.
+No new workflow is automatically triggered solely to benchmark the native
+pair; run the harness in an isolated checkout with available compute. The
+current CI queue has many unvalidated revisions, so avoid treating queued
+or historical successes as validation of this SHA.

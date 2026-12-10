@@ -1,0 +1,13 @@
+# Same compiled program and immutable checkpoint for scalar/native SIMD A/B.
+use "../../lib/taesd.nex";
+fn main() {
+  let mode=arg(0);
+  assert(arity("tensor_conv3")==7);
+  assert(mode==0 || mode==1);
+  let x=array(4); x[0]=0.25; x[1]=0-0.5; x[2]=1; x[3]=0-1.5;
+  let out=ta_decode_file_mode("taesd_decoder.safetensors",x,1,1,mode);
+  assert(len(out)==192); let i=0;
+  while i<len(out) { print(out[i]); i=i+1; }
+  png("taesd-preview.png",8,8,ta_rgb8(out));
+  print("PASS TAESD native paired decoder");
+}

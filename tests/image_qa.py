@@ -92,9 +92,14 @@ def main():
         with tempfile.TemporaryDirectory(prefix="nex-image-qa-") as tmp:
             def native():
                 work=pathlib.Path(os.path.realpath(tmp))
-                _,vm=nv.build(work)
+                nexc,vm=nv.build(work)
                 report["native"]={"sha256":sha256(vm),"bytes":vm.stat().st_size,
                                   "target":nv.bn.HOST_TARGET,"launcher":nv.bn.EXEC}
+                # Run the actual seed-level SIMD and sparse range tests too;
+                # the full-language suite alone cannot certify raw bounds traps.
+                nv.bn.check_simd(nexc,work)
+                import range_io_check
+                range_io_check.check(nv.bn,nexc,work)
                 image.check(nv.nexvm_cmd(vm,"run",nv.CORE),nv.png_pixels)
             report["phases"].append(run_phase("native_build_and_image",native))
     else:

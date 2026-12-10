@@ -137,7 +137,7 @@ fn ta_conv3(x,weight,bias,h,w,ci,co) {
   }
   return out;
 }
-# Internal source: [kind, bytes-or-path, validated index, file size].
+# Internal source: [kind, bytes-or-path, validated index, file size, scalar_only].
 # For range mode, every tensor is read on demand from the immutable source.
 # Keep the whole-file entrypoint as a separate baseline.
 fn ta_source_range(source,e) {
@@ -174,6 +174,7 @@ fn ta_conv_source(x,source,name,h,w,ci,co,has_bias) {
   let raw=ta_source_weight(source,concat(name,".weight"),ci,co);
   let bias=array(co);
   if has_bias { bias=ta_source_bias(source,concat(name,".bias"),co); }
+  if source[4] { return ta_conv3(x,raw,bias,h,w,ci,co); }
   return ta_conv3_fast(x,raw,bias,h,w,ci,co);
 }
 fn ta_block_source(x,source,name,h,w) {
@@ -208,14 +209,16 @@ fn ta_decode_source(source,x,h,w) {
 }
 
 fn ta_decode(data,x,h,w) {
-  let source=list(); push(source,0); push(source,data); push(source,nw_index(data)); push(source,len(data));
+  let source=list(); push(source,0); push(source,data); push(source,nw_index(data)); push(source,len(data)); push(source,0);
   return ta_decode_source(source,x,h,w);
 }
-fn ta_decode_file(path,x,h,w) {
+fn ta_decode_file_mode(path,x,h,w,scalar_only) {
+  assert(scalar_only==0 || scalar_only==1);
   let info=nrw_open(path); let index=nw_header_index(info[1],info[0]);
-  let source=list(); push(source,1); push(source,path); push(source,index); push(source,info[0]);
+  let source=list(); push(source,1); push(source,path); push(source,index); push(source,info[0]); push(source,scalar_only);
   return ta_decode_source(source,x,h,w);
 }
+fn ta_decode_file(path,x,h,w) { return ta_decode_file_mode(path,x,h,w,0); }
 # Keep model correctness on unclipped f64 output; this is preview only.
 fn ta_rgb8(x) {
   nt_shape(x,len(x)); nt_finite(x); let out=array(len(x)); let i=0;
