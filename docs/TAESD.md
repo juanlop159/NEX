@@ -40,7 +40,7 @@ python tests/taesd_check.py --weights /tmp/taesd_decoder.safetensors --download 
 
 On Apple Silicon use bin/nex-darwin-arm64. Repeat with --mode interpret and
 a different report path if practical. The real-weight gate is optional and
-separate from the hermetic default CI suite; default CI checks layout and
+separate from the hermetic default CI suite; a dedicated IMAGE pretrained decoder workflow runs on relevant branch changes, with Linux and Apple Silicon jobs and archived JSON reports. Default CI checks layout and
 activation primitives on all three execution routes. The benchmark performs
 fresh child-process measurements of NEX versus an independently assembled
 PyTorch f64 decoder, with one reference thread. It compares all unclipped

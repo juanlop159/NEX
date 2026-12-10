@@ -1,0 +1,62 @@
+name: IMAGE pretrained decoder
+on:
+  push:
+    branches:
+      - intelligence/image-foundation
+    paths:
+      - 'lib/taesd.nex'
+      - 'lib/tensor.nex'
+      - 'lib/weights.nex'
+      - 'tests/taesd_check.py'
+      - 'tests/image_external/taesd_decode.nex'
+      - '.github/workflows/image-pretrained.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: image-pretrained-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  taesd:
+    name: TAESD real weights (${{ matrix.target }})
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: macos-15
+            target: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build exact revision
+        run: sh build.sh
+      - name: Install independent CPU reference
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.5.1
+          else
+            python -m pip install torch==2.5.1
+          fi
+          python -m pip install safetensors==0.4.5
+      - name: Pinned TAESD weights and numerical comparison
+        run: |
+          python tests/taesd_check.py --weights "${{ runner.temp }}/taesd_decoder.safetensors" --download --nex "bin/nex-${{ matrix.target }}" --repeats 1 --timeout 1800 --report "${{ runner.temp }}/taesd-report.json"
+      - name: Retain report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: taesd-${{ matrix.target }}-${{ github.sha }}
+          path: ${{ runner.temp }}/taesd-report.json
+          if-no-files-found: ignore
