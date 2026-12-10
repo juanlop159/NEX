@@ -5,6 +5,9 @@ on:
       - intelligence/image-foundation
     paths:
       - 'lib/dirty_propagation.nex'
+      - 'lib/packed_conv.nex'
+      - 'tests/cifar_packed_phases.py'
+      - 'tests/image_external/cifar_packed_phases.nex'
       - 'bootstrap/vm/**'
       - 'cmd/nex/tensor_*.go'
       - 'cmd/nex/main.go'
@@ -56,6 +59,9 @@ jobs:
       - name: Density sweep with historical row-dispatch baseline
         run: |
           python tests/cifar_local_sweep.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-local-sweep.json"
+      - name: Balanced in-process packed convolution phases
+        run: |
+          python tests/cifar_packed_phases.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-packed-phases.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -63,4 +69,5 @@ jobs:
           path: |
             ${{ runner.temp }}/cifar-local.json
             ${{ runner.temp }}/cifar-local-sweep.json
+            ${{ runner.temp }}/cifar-packed-phases.json
           if-no-files-found: ignore

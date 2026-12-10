@@ -104,3 +104,20 @@ under the original work bounds. No historical path is changed or
 empirical crossover inferred. Independent rational fixture covers
 clipped edge tiles, every single tile, empty and full masks, and five
 refusals. Actual latency/peak RSS remain to be measured.
+
+## Balanced in-process phase measurements
+
+The new real-weight harness retains the four existing fixtures and all
+historical benchmarks. Within each fresh process it loads the shared
+input/weights once, warms all three policies, then executes all six
+permutations of dense packed, legacy tile arrays, and gathered packed
+output. Every trial must match the same dense result exactly before
+its timing is accepted, and the independent FP64 oracle is unchanged.
+Record setup, plan creation, API duration, additional assembly and total
+separately. API duration is not pure arithmetic: validation, dispatch,
+allocation and (legacy only) repeated planning/splitting remain inside.
+The common plan creation is included in every timed policy for comparison;
+the legacy public API also constructs its own plan. Aggregate RSS is
+for the complete process, not a per-policy RSS comparison. The existing
+fresh-process density sweep remains the startup-inclusive comparison.
+No automatic dispatch threshold or speed claim before results.
