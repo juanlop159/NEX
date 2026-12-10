@@ -60,10 +60,9 @@ fn ndp_union(a,b,h,w,th,tw) {
 # an accurate input dirty mask are caller contracts. No dense output.
 # Result [output mask, tile ids, tile arrays, spatial positions evaluated].
 fn ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,fast) {
-  assert(fast==0 || fast==1);
+  assert(fast>=0 && fast<=2 && floor(fast)==fast);
   nt_dim(ci); nt_dim(co); nt_shape(x,h*w*ci);
   nt_shape(weight,co*9*ci); nt_shape(bias,co); nt_dim(h*w*co);
-  nt_finite(x); nt_finite(weight); nt_finite(bias);
   let dirty=ndp_expand(mask,h,w,th,tw,1,1); let cols=floor((w+tw-1)/tw);
   let total=0; let i=0;
   while i<len(dirty) {
@@ -73,13 +72,39 @@ fn ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,fast) {
     i=i+1;
   }
   assert(total*ci*co*9<=50000000);
+  let selected=fast==2 && arity("tensor_csel")==8 && total>0;
+  let packed=array(1); let offset=0;
+  if selected {
+    let positions=array(total); let pos=0; i=0;
+    while i<len(dirty) {
+      if dirty[i] {
+        let py=floor(i/cols)*th; let px=i%cols*tw;
+        let ph=min(th,h-py); let pw=min(tw,w-px); let yy=0;
+        while yy<ph {
+          let xxp=0;
+          while xxp<pw { positions[pos]=(py+yy)*w+px+xxp; pos=pos+1; xxp=xxp+1; }
+          yy=yy+1;
+        }
+      }
+      i=i+1;
+    }
+    assert(pos==total);
+    let batch=list(); push(batch,x); push(batch,weight); push(batch,bias);
+    push(batch,h); push(batch,w); push(batch,ci); push(batch,co); push(batch,positions);
+    packed=primitive("tensor_csel",batch);
+  } else { nt_finite(x); nt_finite(weight); nt_finite(bias); }
   let ids=list(); let tiles=list(); i=0;
   while i<len(dirty) {
     if dirty[i] {
       let y0=floor(i/cols)*th; let x0=i%cols*tw;
       let rh=min(th,h-y0); let rw=min(tw,w-x0);
       let out=array(rh*rw*co); let y=0;
-      if fast && arity("tensor_crows")==9 {
+      if selected {
+        let z=0;
+        while z<len(out) { out[z]=packed[offset+z]; z=z+1; }
+        offset=offset+len(out); y=rh;
+      }
+      if !selected && fast && arity("tensor_crows")==9 {
         while y<rh {
           let args=list(); push(args,x); push(args,weight); push(args,bias);
           push(args,h); push(args,w); push(args,ci); push(args,co);
@@ -118,6 +143,7 @@ fn ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,fast) {
     }
     i=i+1;
   }
+  if selected { assert(offset==len(packed)); }
   let result=list(); push(result,dirty); push(result,ids); push(result,tiles); push(result,total); return result;
 }
 
@@ -125,5 +151,5 @@ fn ndp_conv3(x,weight,bias,h,w,ci,co,mask,th,tw) {
   return ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,0);
 }
 fn ndp_conv3_fast(x,weight,bias,h,w,ci,co,mask,th,tw) {
-  return ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,1);
+  return ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,2);
 }

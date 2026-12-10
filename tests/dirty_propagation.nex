@@ -32,12 +32,13 @@ fn main() {
   let patch=ndp_conv3(x,k,b,h,w,2,2,mask,th,tw);
   assert(patch[3]==36 && len(patch[1])==4);
   let fast=ndp_conv3_fast(x,k,b,h,w,2,2,mask,th,tw);
+  let rowwise=ndp_conv3_mode(x,k,b,h,w,2,2,mask,th,tw,1);
   assert(fast[3]==patch[3] && len(fast[1])==len(patch[1]));
   let z=0;
   while z<len(patch[1]) {
     assert(fast[1][z]==patch[1][z] && len(fast[2][z])==len(patch[2][z]));
     let u=0;
-    while u<len(patch[2][z]) { assert(fast[2][z][u]==patch[2][z][u]); u=u+1; }
+    while u<len(patch[2][z]) { assert(fast[2][z][u]==patch[2][z][u] && rowwise[2][z][u]==patch[2][z][u]); u=u+1; }
     z=z+1;
   }
   i=0;

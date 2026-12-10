@@ -51,3 +51,23 @@ numerical gate, RSS and checkpoint/binary/source hashes. The theoretical
 75% fewer spatial positions does not imply 4x measured speed: repeated
 input validation and dispatch can dominate. No runtime performance
 or model-level quality claim until the new workflow completes.
+
+## Batched position gather (response to independent QA)
+
+At 88edfec the independent Linux paired test passed numerically but the
+selective implementation was slower: median dense/selective operator
+ratio 0.7271x, process ratio 0.8620x, despite 256 vs 1024 positions.
+See PR #55 comment 7592900518. A plausible overhead source is repeated
+validation and row dispatch (32 calls in that case). tensor_csel takes
+one array of requested flattened spatial positions in caller order,
+including repeats, with one finite/shape/position validation and one
+result allocation. It preserves ky/kx/channel order and existing work
+caps, and reacquires all four array roots after potential moving GC.
+The selective fast wrapper now packs tile-major positions and calls it
+once when available; mode 1 preserves the former rowwise kernel and
+mode 0 preserves the scalar route. The wrapper still allocates a packed
+output and individual tile arrays; this tradeoff must be measured.
+Tests require exact parity of all three routes, a separate rational
+90-value gather oracle (including out-of-order/repeated positions), six
+refusals, and forced relocation of the position array. No speedup is
+claimed until a new paired real-weight measurement.

@@ -86,6 +86,20 @@ fn tg_crows(m) {
   if arr_len(m,r)!=1 || arr_at(m,r,0)!=f_int(13) || arr_at(m,sget(m,0),2)!=f_int(3) { return 24; }
   return 0;
 }
+fn tg_csel(m) {
+  tg_reset(m);
+  tg_array(m,4); tg_array(m,9); tg_array(m,1); tg_array(m,2);
+  arr_put(m,sget(m,0),2,f_int(3)); arr_put(m,sget(m,1),4,f_int(4));
+  arr_put(m,sget(m,2),0,f_int(1)); arr_put(m,sget(m,3),0,f_int(2));
+  let old=vaddr(sget(m,3));
+  push(m,sget(m,0)); push(m,sget(m,1)); push(m,sget(m,2));
+  tg_num(m,2); tg_num(m,2); tg_num(m,1); tg_num(m,1); push(m,sget(m,3));
+  let before=tg_force(m); bi_csel(m,4);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,3))==old { return 27; }
+  let r=sget(m,4);
+  if arr_len(m,r)!=2 || arr_at(m,r,0)!=f_int(13) || arr_at(m,r,1)!=f_int(1) || arr_at(m,sget(m,3),0)!=f_int(2) { return 28; }
+  return 0;
+}
 fn tg_gsilu(m) {
   tg_reset(m);
   tg_array(m,4); tg_array(m,2); tg_array(m,2);
@@ -188,6 +202,7 @@ fn main() {
   status=tg_conv(m); if status!=0 { return status; }
   status=tg_down2(m); if status!=0 { return status; }
   status=tg_crows(m); if status!=0 { return status; }
+  status=tg_csel(m); if status!=0 { return status; }
   status=tg_gsilu(m); if status!=0 { return status; }
   status=tg_mha(m); if status!=0 { return status; }
   status=tg_widen(m); if status!=0 { return status; }
