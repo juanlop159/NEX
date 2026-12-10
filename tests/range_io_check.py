@@ -35,8 +35,7 @@ def check(bn,nexc,work):
     for args,code,diagnostic in bad:
         r=bn.run_native(exe,*args,cwd=work)
         assert r.returncode==code and r.stdout==b"" and diagnostic in r.stderr,(args,r.returncode,r.stdout,r.stderr)
-    # A request longer than the scratch buffer must span multiple reads.
-    # An 8 MiB range crosses both chunk boundaries and a page-map boundary.
+    # An 8 MiB range crosses mapping granules and exercises exact reading.
     large=work/"range-large.bin"
     payload=bytes(range(256))*32769
     large.write_bytes(payload)
@@ -51,10 +50,51 @@ def check(bn,nexc,work):
     with sparse.open("wb") as f:
         f.seek(offset)
         f.write(marker)
-    for a,n,want in ((offset,len(marker),marker),(offset-3,6,b"\\0"*3+marker[:3]),
+    for a,n,want in ((offset,len(marker),marker),(offset-3,6,bytes(3)+marker[:3]),
                      (offset+len(marker),0,b"")):
         r=bn.run_native(exe,sparse,a,n,cwd=work)
         assert r.returncode==0 and r.stderr==b"" and r.stdout==want,(a,n,r.returncode,r.stderr)
     r=bn.run_native(exe,sparse,offset+len(marker)+1,0,cwd=work)
     assert r.returncode==5 and r.stdout==b"" and b"unexpected EOF" in r.stderr
     print(f"PASS bounded native range I/O: {len(cases)+4} byte-exact ranges, {len(bad)+1} refusals with empty stdout")
+
+    # Integrate the real native range reader with the NEX header/chunk API.
+    # The sparse F32 bulk region is never read or allocated in full.
+    from weights_check import checkpoint, ent
+    import pathlib
+    import struct
+    import subprocess
+    header=checkpoint({"tail":ent("BF16",[4],4294967300,4294967308),
+                       "bulk":ent("F32",[1073741825],0,4294967300)},b"")
+    model=work/"sparse-model.safetensors"
+    tail=struct.pack("<4H",0x3f80,0xc000,1,0x4000)
+    with model.open("wb") as f:
+        f.write(header)
+        f.seek(len(header)+4294967300)
+        f.write(tail)
+    size=model.stat().st_size
+    src=bn.ROOT/"tests"/"image_external"/"range_bridge.nex"
+    def extract(offset,count,dest):
+        r=bn.run_native(exe,model,offset,count,cwd=work)
+        assert r.returncode==0 and r.stderr==b"" and len(r.stdout)==count,(offset,count,r.stderr)
+        (work/dest).write_bytes(r.stdout)
+        return r.stdout
+    def host(mode,selector):
+        r=subprocess.run([bn.NEX,mode,str(src),str(selector),str(size)],cwd=work,
+                         capture_output=True,text=True,timeout=120)
+        assert r.returncode==0,(mode,selector,r.stdout,r.stderr)
+        return r.stdout.splitlines()
+    assert extract(0,8,"range-prefix.bin")==header[:8]
+    for mode in ("run","interpret"):
+        n=int(float(host(mode,0)[0]))
+        assert n==len(header)-8
+        assert extract(0,8+n,"range-header.bin")==header
+        offsets=host(mode,1)
+        assert len(offsets)==2
+        start,count=map(lambda x:int(float(x)),offsets)
+        assert (start,count)==(len(header)+4294967302,4)
+        assert extract(start,count,"range-payload.bin")==tail[2:6]
+        values=host(mode,2)
+        assert values[-1]=="PASS sparse checkpoint extracted and decoded"
+        assert list(map(float,values[:-1]))==[-2.,2.**-133]
+    print("PASS actual sparse Safetensors range extraction -> hosted/reference chunk decoding; >4 GiB logical offset")

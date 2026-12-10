@@ -1,0 +1,16 @@
+# Test harness for the staged native range reader + full-language chunk API.
+# It never reads the complete checkpoint.
+use "../../lib/weights.nex";
+fn main() {
+  let mode=arg(0); let size=arg(1);
+  if mode==0 { print(nw_header_size(read("range-prefix.bin"))); return 0; }
+  let header=read("range-header.bin");
+  if mode==1 {
+    let p=nw_plan_chunk(header,size,"tail",1,2);
+    print(p[0]); print(p[1]); return 0;
+  }
+  assert(mode==2);
+  let x=nw_decode_chunk(header,size,"tail",1,2,read("range-payload.bin"));
+  assert(x[0]==0-2 && x[1]==nw_pow2(0-133));
+  print(x[0]); print(x[1]); print("PASS sparse checkpoint extracted and decoded");
+}

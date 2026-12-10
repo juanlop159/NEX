@@ -33,3 +33,15 @@ This enables random-access extraction in the native utility, not SSD-backed
 inference yet. The full-language VM still needs a bounded file-range builtin
 and an ownership/validation contract for tensor descriptors. No measured
 SSD throughput or peak-memory improvement is claimed by this change.
+
+## End-to-end sparse checkpoint gate
+
+The native bootstrap suite also writes a sparse Safetensors file containing a
+logical F32 tensor over 4 GiB followed by four BF16 elements. The compiled
+nexrange binary extracts the prefix and exact header, the full-language NEX
+planner computes a named chunk's absolute range, nexrange reads that range,
+and both hosted and reference NEX execution paths decode the two values
+exactly. The Python harness only orchestrates the test and independently
+checks the bytes and offsets. It does not participate in the native reader or
+the tensor decoder. This is staged integration via files, not automatic
+production SSD streaming inside the full-language runtime.
