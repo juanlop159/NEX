@@ -57,3 +57,17 @@ verifies the exact output of two retained branches, compares planned
 and observed logical traces, checks parity with natural order, and
 refuses a budget one byte below the exact optimum and five other
 invalid requests. All historical inference code remains unchanged.
+
+## Independent QA follow-up: executable reordering witness
+
+The original graph has equal optimal and natural peaks (256 bytes),
+as reviewer comment 7592688720 correctly noted. The original case
+remains intact. A second isomorphic graph declares the independent
+pinned branch first, forcing natural order to retain it through the
+critical section. The independent exhaustive oracle checks all 42
+legal schedules and establishes 256 vs 320 logical bytes. At exactly
+256 the planned order executes with all 16 output values identical to
+natural order at 320; natural order at 256 is refused by the existing
+preflight before any activation allocation. This is 20% less logical
+live payload, not measured RSS; the actual allocator remains outside
+the proof. No historical golden or tolerance is changed.
