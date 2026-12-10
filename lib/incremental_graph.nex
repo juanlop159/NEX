@@ -1,0 +1,117 @@
+# Persistent fixed-shape neural DAG reference. Topological node IDs,
+# one input, immutable snapshots, exact numeric change propagation.
+use "pixel_conv_session.nex";
+use "unet_ops.nex";
+
+# cfg=[h,w,c,th,tw,groups]; ops 0 input,1 conv3,2 ReLU,3 add,
+# 4 spatial GroupNorm. Parents a,b use -1 for absent. Params per
+# node are [weight,bias] for conv or [gain,bias] for norm, empty otherwise.
+fn nig_validate(cfg,ops,a,b,p) {
+  nt_shape(cfg,6); let h=cfg[0]; let w=cfg[1]; let c=cfg[2];
+  let i=0; while i<6 { nt_dim(cfg[i]); i=i+1; }
+  assert(cfg[3]<=h && cfg[4]<=w && c%cfg[5]==0);
+  nt_dim(h*w*c); let n=len(ops); assert(n>=2 && n<=16);
+  nt_shape(a,n); nt_shape(b,n); assert(len(p)==n);
+  # Explicit reference cap for dense cached outputs only, not RSS.
+  assert(n*h*w*c<=4194304);
+  let work=0; i=0;
+  while i<n {
+    let op=ops[i]; assert(op>=0 && op<=4 && floor(op)==op);
+    if i==0 { assert(op==0 && a[i]==0-1 && b[i]==0-1 && len(p[i])==0); }
+    else {
+      assert(op>0 && a[i]>=0 && a[i]<i && floor(a[i])==a[i]);
+      if op==3 { assert(b[i]>=0 && b[i]<i && floor(b[i])==b[i]); }
+      else { assert(b[i]==0-1); }
+      if op==1 {
+        assert(len(p[i])==2 && h*w*c*c*9<=50000000);
+        nt_shape(p[i][0],9*c*c); nt_shape(p[i][1],c);
+        ndm_valid(p[i][0],1); ndm_valid(p[i][1],1);
+        work=work+h*w*c*c*9;
+      } else {
+        if op==4 {
+          assert(len(p[i])==2); nt_shape(p[i][0],c); nt_shape(p[i][1],c);
+          ndm_valid(p[i][0],1); ndm_valid(p[i][1],1);
+        } else { assert(len(p[i])==0); }
+      }
+    }
+    i=i+1;
+  }
+  assert(work<=100000000); return n;
+}
+fn nig_count(mask) {
+  let n=0; let i=0; while i<len(mask) { n=n+mask[i]; i=i+1; } return n;
+}
+fn nig_eval(op,x,y,p,cfg) {
+  let out=array(len(x)); let i=0;
+  if op==4 { out=nu_groupnorm(x,p[0],p[1],cfg[0],cfg[1],cfg[2],cfg[5],0.00001); }
+  else {
+    while i<len(x) {
+      if op==2 { out[i]=max(0,x[i]); }
+      else { assert(op==3); out[i]=x[i]+y[i]; }
+      i=i+1;
+    }
+  }
+  ndm_valid(out,1); return out;
+}
+# state [cfg,ops,a,b,params,outputs,conv sessions,version].
+# Caller must not mutate returned descriptors or nested arrays.
+fn nig_open(x,cfg,ops,a,b,p,policy) {
+  assert(policy==0 || policy==1);
+  let n=nig_validate(cfg,ops,a,b,p); nt_shape(x,cfg[0]*cfg[1]*cfg[2]); ndm_valid(x,1);
+  let c=nds_copy(cfg); let o=nds_copy(ops); let pa=nds_copy(a); let pb=nds_copy(b);
+  let weights=list(); let outputs=list(); let sessions=list(); let i=0;
+  while i<n {
+    let q=list(); let j=0;
+    while j<len(p[i]) { push(q,nds_copy(p[i][j])); j=j+1; }
+    push(weights,q); i=i+1;
+  }
+  push(outputs,nds_copy(x)); push(sessions,0); i=1;
+  while i<n {
+    let v=outputs[pa[i]];
+    if o[i]==1 {
+      let layer=nds_open(v,weights[i][0],weights[i][1],c[0],c[1],c[2],c[2],c[3],c[4],policy);
+      push(sessions,layer); push(outputs,nds_dense(layer));
+    } else {
+      let rhs=v; if o[i]==3 { rhs=outputs[pb[i]]; }
+      push(outputs,nig_eval(o[i],v,rhs,weights[i],c)); push(sessions,0);
+    }
+    i=i+1;
+  }
+  let s=list(); push(s,c); push(s,o); push(s,pa); push(s,pb); push(s,weights);
+  push(s,outputs); push(s,sessions); push(s,0); return s;
+}
+# Result [state, evaluated spatial positions per node, actual changed
+# pixels per node]. Dense policy counts actual full convolution work.
+# Non-conv nodes are evaluated in full if a dependency actually changes.
+fn nig_update(s,x,policy) {
+  assert(policy==0 || policy==1);
+  let cfg=s[0]; let ops=s[1]; let a=s[2]; let b=s[3]; let p=s[4]; let n=len(ops);
+  let old=s[5]; let prior=s[6]; let work=array(n); let changed=array(n);
+  nt_shape(x,cfg[0]*cfg[1]*cfg[2]);
+  changed[0]=nig_count(ndm_diff(x,old[0],cfg[2],1));
+  let result=list();
+  if changed[0]==0 { push(result,s); push(result,work); push(result,changed); return result; }
+  assert(s[7]<1048576);
+  let outputs=list(); let sessions=list(); push(outputs,nds_copy(x)); push(sessions,0);
+  let i=1;
+  while i<n {
+    let dirty=changed[a[i]]>0;
+    if ops[i]==3 && changed[b[i]]>0 { dirty=1; }
+    if dirty {
+      let v=outputs[a[i]]; let out=array(1);
+      if ops[i]==1 {
+        let patch=ndx_update(prior[i],v,policy);
+        push(sessions,patch[0]); work[i]=patch[4]; out=nds_dense(patch[0]);
+      } else {
+        let rhs=v; if ops[i]==3 { rhs=outputs[b[i]]; }
+        out=nig_eval(ops[i],v,rhs,p[i],cfg); push(sessions,0); work[i]=cfg[0]*cfg[1];
+      }
+      changed[i]=nig_count(ndm_diff(out,old[i],cfg[2],1));
+      if changed[i]==0 { push(outputs,old[i]); } else { push(outputs,out); }
+    } else { push(outputs,old[i]); push(sessions,prior[i]); }
+    i=i+1;
+  }
+  let next=list(); i=0; while i<5 { push(next,s[i]); i=i+1; }
+  push(next,outputs); push(next,sessions); push(next,s[7]+1);
+  push(result,next); push(result,work); push(result,changed); return result;
+}

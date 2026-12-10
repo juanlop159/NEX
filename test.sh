@@ -106,6 +106,7 @@ if command -v python3 >/dev/null 2>&1; then
   python3 "$ROOT/tests/conv_chain_check.py" "$BIN"
   python3 "$ROOT/tests/pixel_conv_session_check.py" "$BIN"
   python3 "$ROOT/tests/tensor_memory_check.py" "$BIN"
+  python3 "$ROOT/tests/incremental_graph_check.py" "$BIN"
 fi
 "$BIN" run "$ROOT/examples/graphics.nex"
 "$BIN" build "$ROOT/examples/graphics.nex" -o graphics.nxb
