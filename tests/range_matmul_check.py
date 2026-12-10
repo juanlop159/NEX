@@ -43,9 +43,12 @@ def main(command=None):
             assert lines[-1]=="PASS range-backed matrix multiplication",(mode,lines[-1:])
             assert list(map(float,lines[:-1]))==want,(mode,lines)
             for n,diag in ((1,"assert"),(2,"assert"),(3,"weights: invalid or unsupported safetensors"),
-                           (4,"weights: invalid or unsupported safetensors"),(5,"weights: invalid or unsupported safetensors")):
+                           (4,"weights: invalid or unsupported safetensors"),(5,"weights: invalid or unsupported safetensors"),
+                           (6,"tensor_tile: shape or work limit"),(7,"tensor_tile: aliased output"),
+                           (8,"tensor_tile: invalid dimensions"),(9,"tensor_tile: nonfinite or unbounded input"),
+                           (10,"tensor_tile: invalid accumulator")):
                 r=run(n)
                 assert r.returncode==1 and not r.stdout and diag in r.stderr,(mode,n,r.stdout,r.stderr)
-    print("PASS range-backed GEMM: 225 exact outputs across 3 dtypes and 5 tile sizes, 5 refusals")
+    print("PASS range-backed GEMM: 225 exact outputs across 3 dtypes and 5 tile sizes, scalar/SIMD parity, 10 refusals")
 
 if __name__=="__main__": main()
