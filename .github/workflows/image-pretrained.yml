@@ -8,6 +8,9 @@ on:
       - 'lib/tensor.nex'
       - 'lib/weights.nex'
       - 'lib/range_weights.nex'
+      - 'lib/tensor_cache.nex'
+      - 'tests/image_external/taesd_cache_pair.nex'
+      - 'tests/taesd_cache_ab.py'
       - 'bootstrap/vm/builtins.nex'
       - 'cmd/nex/main.go'
       - 'cmd/nex/tensor_*.go'
@@ -74,6 +77,9 @@ jobs:
       - name: Paired candidate versus baseline measurements
         run: |
           python tests/taesd_ab.py --weights "${{ runner.temp }}/taesd_decoder.safetensors" --baseline "${{ runner.temp }}/nex-baseline" --target "${{ matrix.target }}" --pairs 3 --report "${{ runner.temp }}/taesd-ab.json"
+      - name: Equal-workload encoded cache A/B
+        run: |
+          python tests/taesd_cache_ab.py --weights "${{ runner.temp }}/taesd_decoder.safetensors" --nex "bin/nex-${{ matrix.target }}" --pairs 3 --report "${{ runner.temp }}/taesd-cache-ab.json"
       - name: Retain report
         if: always()
         uses: actions/upload-artifact@v4
@@ -83,4 +89,5 @@ jobs:
             ${{ runner.temp }}/taesd-report.json
             ${{ runner.temp }}/taesd-range-report.json
             ${{ runner.temp }}/taesd-ab.json
+            ${{ runner.temp }}/taesd-cache-ab.json
           if-no-files-found: ignore

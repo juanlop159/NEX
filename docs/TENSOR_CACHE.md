@@ -48,3 +48,24 @@ be compared directly with single-decode timings, and the independent
 PyTorch reference still performs one decode. Counters measure requested
 tensor bytes, not physical SSD I/O. This optional real-weight test has
 not been executed at the time of implementation.
+
+## Equal-workload cache benchmark
+
+The dedicated IMAGE pretrained workflow now runs taesd_cache_ab.py on both
+platforms. It holds the same executable, program, model, input and decoder
+graph constant, and compares retention disabled (budget 0) with LRU enabled
+(8 MiB, 128 entries). Each fresh process performs exactly two decodes; the
+first and second outputs must agree exactly and match the independent FP64
+reference and PNG oracle. Every invocation also emits all six counters.
+The Python oracle derives total encoded payload bytes from the pinned
+Safetensors file itself and requires 134 misses/zero hits without retention
+versus 67 misses/67 hits with retention, and half the logical weight bytes
+requested. Three alternating pairs follow one warm-up per policy. Reported
+RSS and wall time include startup and both decodes; OS page cache, header
+reads and physical disk traffic are not represented by the cache counters.
+The harness reports speedup without requiring a performance improvement.
+
+Run manually with a built hosted NEX and pinned weights:
+
+    python tests/taesd_cache_ab.py --weights /tmp/taesd_decoder.safetensors \
+      --nex bin/nex-darwin-arm64 --pairs 3 --report /tmp/cache-ab.json
