@@ -81,6 +81,44 @@ def group_expected():
         changed={i//6 for i,(a,b) in enumerate(zip(old,new)) if a!=b}
         out.extend((len(groups),len(changed),len(changed),*new)); old=new
     return out
+def recompute_oracle(cap):
+    # Independent relaxation over sets, no integer masks or Dijkstra.
+    from itertools import combinations
+    a=(-1,0,1,1,2,3,5,6); b=(-1,0,-1,0,-1,-1,4,1)
+    cost=(0,3,2,4,1,5,2,3)
+    states=[frozenset((0,*r)) for k in range(cap) for r in combinations(range(1,8),k)]
+    d={frozenset((0,)):0}
+    for _ in range(len(states)):
+        changed=False
+        for s in states:
+            if s not in d: continue
+            for i in range(1,8):
+                if i in s: t=s-{i}; w=0
+                elif len(s)<cap and a[i] in s and (b[i]<0 or b[i] in s):
+                    t=s|{i}; w=cost[i]
+                else: continue
+                if d[s]+w<d.get(t,10**9): d[t]=d[s]+w; changed=True
+        if not changed: break
+    return min((v for s,v in d.items() if 7 in s),default=None)
+def recompute_check(lines):
+    assert lines[-1]=="PASS bounded optimal recomputation"
+    vals=iter(map(int,lines[:-1]))
+    a=(-1,0,1,1,2,3,5,6); b=(-1,0,-1,0,-1,-1,4,1); cost=(0,3,2,4,1,5,2,3)
+    for cap in range(1,9):
+        feasible,spent=next(vals),next(vals); want=recompute_oracle(cap)
+        assert feasible==int(want is not None) and spent==(want or 0)
+        if not feasible: continue
+        peak,count,n=next(vals),next(vals),next(vals)
+        live={0}; actual_peak=1; actual_count=actual_cost=0
+        for _ in range(n):
+            step=next(vals); i=abs(step); assert 1<=i<8
+            if step>0:
+                assert i not in live and len(live)<cap and a[i] in live and (b[i]<0 or b[i] in live)
+                live.add(i); actual_peak=max(actual_peak,len(live)); actual_count+=1; actual_cost+=cost[i]
+            else:
+                assert i in live; live.remove(i)
+        assert 7 in live and (peak,count,spent)==(actual_peak,actual_count,actual_cost)
+    assert next(vals,None) is None
 def main(command=None):
     if not __debug__: raise SystemExit("assertions must be enabled")
     variants=[("native",command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ("run","interpret")]
@@ -90,6 +128,7 @@ def main(command=None):
     local=src.with_name("incremental_graph_local.nex")
     calibrated=src.with_name("incremental_graph_calibrated.nex")
     grouped=src.with_name("incremental_graph_grouped.nex")
+    recompute=src.with_name("recompute_plan.nex")
     want=expected(); assert len(want)==680
     with tempfile.TemporaryDirectory() as tmp:
         for mode,prefix in variants:
@@ -140,6 +179,13 @@ def main(command=None):
             for i,(a,b) in enumerate(zip(got,want_groups)):
                 if i%93<3: assert a==b,(mode,i,a,b)
                 else: assert math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8),(mode,i,a,b)
+            r=subprocess.run(prefix+[str(recompute),"0"],cwd=tmp,capture_output=True,text=True,timeout=300)
+            assert r.returncode==0,(mode,r.stdout[-500:],r.stderr)
+            recompute_check(r.stdout.splitlines())
+            for n in (1,2,3,4):
+                r=subprocess.run(prefix+[str(recompute),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+    print("PASS bounded recomputation: eight capacities and four refusals")
     print("PASS persistent neural DAG: 680 values/metadata, eight transitions, six refusals")
     print("PASS graph cache budget: exact retained payload and two refusals")
     print("PASS local exact DAG: 680 independent values/metadata and two refusals")

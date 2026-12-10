@@ -1,0 +1,34 @@
+use "../lib/recompute_plan.nex";
+fn main() {
+  let mode=arg(0); let cfg=array(6); cfg[0]=2; cfg[1]=3; cfg[2]=2; cfg[3]=2; cfg[4]=2; cfg[5]=1;
+  let ops=array(8); ops[1]=3; ops[2]=2; ops[3]=3; ops[4]=2; ops[5]=2; ops[6]=3; ops[7]=3;
+  let a=array(8); let b=array(8); let i=0;
+  while i<8 { b[i]=0-1; i=i+1; }
+  a[0]=0-1; a[1]=0; a[2]=1; a[3]=1; a[4]=2; a[5]=3; a[6]=5; a[7]=6;
+  b[1]=0; b[3]=0; b[6]=4; b[7]=1;
+  let p=list(); i=0; while i<8 { push(p,list()); i=i+1; }
+  let cost=array(8); cost[1]=3; cost[2]=2; cost[3]=4; cost[4]=1; cost[5]=5; cost[6]=2; cost[7]=3;
+  let x=array(12); i=0; while i<12 { x[i]=(i-5)/8; i=i+1; }
+  let s=nig_live_compile(cfg,ops,a,b,p);
+  if mode==1 { nrp_run(s,x,7,288,cost); return 0; }
+  if mode==2 { cost[1]=0; nrp_plan(s,7,4,cost); return 0; }
+  if mode==3 { nrp_run(s,x,7,384.5,cost); return 0; }
+  if mode==4 { nrp_plan(s,8,4,cost); return 0; }
+  let dense=nig_dense(s,x); let cap=1;
+  while cap<=8 {
+    let plan=nrp_plan(s,7,cap,cost);
+    print(plan[0]); print(plan[2]);
+    if cap<4 { assert(plan[0]==0 && len(plan[1])==0); }
+    else {
+      let r=nrp_run(s,x,7,cap*96,cost);
+      assert(plan[0]==1 && r[1]<=cap && r[3]==plan[2]);
+      if cap==4 { assert(r[2]>7 && r[3]==23); } else { assert(r[2]==7 && r[3]==20); }
+      i=0; while i<12 { assert(r[0][i]==dense[7][i]); i=i+1; }
+      print(r[1]); print(r[2]); print(len(r[4])); i=0;
+      while i<len(r[4]) { print(r[4][i]); i=i+1; }
+    }
+    cap=cap+1;
+  }
+  let trivial=nrp_run(s,x,0,96,cost); assert(trivial[1]==1 && trivial[2]==0 && trivial[3]==0 && len(trivial[4])==0);
+  print("PASS bounded optimal recomputation");
+}
