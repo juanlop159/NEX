@@ -31,3 +31,16 @@ subpixel motion, collisions/depth exclusion, holes and residual blending
 model, perceptual-quality improvement or production acceleration is
 claimed. Future experiments must measure motion/occlusion accuracy and
 compare generation with and without transport on held-out sequences.
+
+## Procedural rain scene
+
+A deterministic 64x48 eight-frame fixture contains a translated opaque
+human silhouette, stationary urban background and translating rain.
+The source flow and both depth maps are analytic. At each transition the
+target depth explicitly guards retained features, and known procedural
+RGB supplies the new regions. The independent Python gather oracle
+verifies each retained pixel, holes, fresh regions, and all eight PNGs.
+The scene intentionally simplifies transparency, lighting, anatomy and
+weather. It validates geometric transport, not neural scene generation.
+The dedicated workflow archives actual NEX-emitted PNGs with a numerical
+report. Native execution is also included in normal IMAGE conformance.
