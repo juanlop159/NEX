@@ -58,6 +58,29 @@ def expected(local=False):
                 out.extend((work,len(changed[i])))
             out.extend((version,*new[6])); old=new
     return out
+def group_expected():
+    x=[((i*7)%23-11)/16 for i in range(90)]
+    gain=(1,1.25,0,0,.75,1); bias=(0,0,.125,-.25,0,0)
+    def norm(a):
+        out=[0.0]*90
+        for g in range(3):
+            indices=[i*6+g*2+j for i in range(15) for j in range(2)]
+            mean=sum(a[i] for i in indices)/30
+            den=math.sqrt(sum((a[i]-mean)**2 for i in indices)/30+1e-5)
+            for i in indices: out[i]=(a[i]-mean)/den*gain[i%6]+bias[i%6]
+        return out
+    out=[]; old=norm(x)
+    for f in range(5):
+        prev=x.copy()
+        if f==0: x[0]+=.125
+        if f==1: x[2]+=.25
+        if f==2: x[7]-=.125; x[10]+=.25
+        if f==3: x[1]+=.25; x[3]-=.125; x[5]+=.125
+        groups={i%6//2 for i,(a,b) in enumerate(zip(prev,x)) if a!=b}
+        new=norm(x)
+        changed={i//6 for i,(a,b) in enumerate(zip(old,new)) if a!=b}
+        out.extend((len(groups),len(changed),len(changed),*new)); old=new
+    return out
 def main(command=None):
     if not __debug__: raise SystemExit("assertions must be enabled")
     variants=[("native",command)] if command is not None else [(m,[str(pathlib.Path(sys.argv[1]).resolve()),m]) for m in ("run","interpret")]
@@ -66,6 +89,7 @@ def main(command=None):
     live=src.with_name("incremental_graph_live.nex")
     local=src.with_name("incremental_graph_local.nex")
     calibrated=src.with_name("incremental_graph_calibrated.nex")
+    grouped=src.with_name("incremental_graph_grouped.nex")
     want=expected(); assert len(want)==680
     with tempfile.TemporaryDirectory() as tmp:
         for mode,prefix in variants:
@@ -107,8 +131,18 @@ def main(command=None):
             for n in (1,2,3,4):
                 r=subprocess.run(prefix+[str(calibrated),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
+            r=subprocess.run(prefix+[str(grouped)],cwd=tmp,capture_output=True,text=True,timeout=300)
+            assert r.returncode==0,(mode,r.stdout[-500:],r.stderr)
+            lines=r.stdout.splitlines()
+            assert lines[-1]=="PASS group-scoped normalization and exact graph parity"
+            got=list(map(float,lines[:-1])); want_groups=group_expected()
+            assert len(got)==len(want_groups)==465
+            for i,(a,b) in enumerate(zip(got,want_groups)):
+                if i%93<3: assert a==b,(mode,i,a,b)
+                else: assert math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8),(mode,i,a,b)
     print("PASS persistent neural DAG: 680 values/metadata, eight transitions, six refusals")
     print("PASS graph cache budget: exact retained payload and two refusals")
     print("PASS local exact DAG: 680 independent values/metadata and two refusals")
     print("PASS explicit crossover and four refusals")
+    print("PASS group-scoped normalization: 465 independent values/metadata")
 if __name__=="__main__": main()

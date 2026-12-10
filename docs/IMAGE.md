@@ -67,6 +67,11 @@ incremental inference or an accelerator replacement.
   can rebuild contiguous convolution rows rather than gather and scatter.
   Returned work counts actual computed positions, not just dirty support.
   No automatic crossover or hardware-independent threshold is claimed.
+- `nig_update_grouped` is an additional opt-in experiment that invalidates
+  GroupNorm by channel group, preserves each group's scalar reduction order,
+  and reports evaluated groups in a fourth result field. Spatial work
+  remains full if any group changes; full mixing convolutions may invalidate
+  every group. No speedup is claimed without measurement.
 
 Focused tests are invoked through `tests/incremental_graph_check.py` and
 `tests/pixel_conv_session_check.py` in hosted and native conformance.

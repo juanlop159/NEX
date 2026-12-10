@@ -290,21 +290,90 @@ fn nig_update_local(s,x,policy) {
   while i<len(cutoffs) { cutoffs[i]=s[0][0]*s[0][1]; i=i+1; }
   return nig_update_calibrated(s,x,policy,cutoffs);
 }
+# Spatial GroupNorm has independent channel-group reductions. Recompute
+# each affected group in the original scalar summation order, never by
+# a reordered delta sum. Unchanged groups retain exact cached values.
+# Trusted graph inputs and parent pixel mask. Return [output, actual
+# pixel mask, evaluated pixels, changed pixels, evaluated groups].
+fn nig_group_eval(x,prior,old,p,cfg,ma) {
+  let c=cfg[2]; let groups=cfg[5]; let width=c/groups; let pixels=cfg[0]*cfg[1];
+  let dirty=array(groups); let total=0; let i=0;
+  while i<pixels && total<groups {
+    if ma[i] {
+      let j=0;
+      while j<c && total<groups {
+        let g=floor(j/width); let at=i*c+j;
+        if !dirty[g] && x[at]!=prior[at] { dirty[g]=1; total=total+1; }
+        j=j+1;
+      }
+    }
+    i=i+1;
+  }
+  let out=old; let mask=array(pixels); let changed=0; let copied=0; let work=0;
+  if total>0 { work=pixels; }
+  if total==groups {
+    out=nig_eval(4,x,x,p,cfg); mask=ndm_diff(out,old,c,1); changed=nig_count(mask);
+    if changed==0 { out=old; }
+  } else {
+    let g=0;
+    while g<groups {
+      if dirty[g] {
+        let mean=0; i=0;
+        while i<pixels {
+          let j=0; while j<width { mean=mean+x[i*c+g*width+j]; j=j+1; }
+          i=i+1;
+        }
+        let count=pixels*width; mean=mean/count; let var=0; i=0;
+        while i<pixels {
+          let j=0;
+          while j<width { let z=x[i*c+g*width+j]-mean; var=var+z*z; j=j+1; }
+          i=i+1;
+        }
+        let den=sqrt(var/count+0.00001); i=0;
+        while i<pixels {
+          let j=0;
+          while j<width {
+            let ch=g*width+j; let at=i*c+ch; let v=(x[at]-mean)/den*p[0][ch]+p[1][ch];
+            assert(abs(v)<=1e100);
+            if v!=old[at] {
+              if !copied { out=nds_copy(old); copied=1; }
+              out[at]=v;
+              if !mask[i] { mask[i]=1; changed=changed+1; }
+            }
+            j=j+1;
+          }
+          i=i+1;
+        }
+      }
+      g=g+1;
+    }
+  }
+  let r=list(); push(r,out); push(r,mask); push(r,work); push(r,changed); push(r,total); return r;
+}
 # Explicit per-node crossover vector, in selected output pixels.
 # No thresholds are inferred from timings and no default is changed.
 # Only convolution nodes consume a threshold; all entries validated.
 fn nig_update_calibrated(s,x,policy,cutoffs) {
-  assert(policy==0 || policy==1);
+  return nig_update_graph_mode(s,x,policy,cutoffs,0);
+}
+# Optional group-scoped normalization. Fourth result is the number of
+# evaluated normalization groups per node (zero for other operations).
+# Spatial work remains full pixels if any group is evaluated.
+fn nig_update_grouped(s,x,policy,cutoffs) {
+  return nig_update_graph_mode(s,x,policy,cutoffs,1);
+}
+fn nig_update_graph_mode(s,x,policy,cutoffs,scoped) {
+  assert((policy==0 || policy==1) && (scoped==0 || scoped==1));
   nt_shape(cutoffs,len(s[1])); let ci=0;
   while ci<len(cutoffs) {
     assert(cutoffs[ci]>=1 && cutoffs[ci]<=s[0][0]*s[0][1] && floor(cutoffs[ci])==cutoffs[ci]); ci=ci+1;
   }
   let cfg=s[0]; let ops=s[1]; let a=s[2]; let b=s[3]; let p=s[4]; let n=len(ops);
-  let old=s[5]; let prior=s[6]; let work=array(n); let changed=array(n);
+  let old=s[5]; let prior=s[6]; let work=array(n); let changed=array(n); let norms=array(n);
   let pixels=cfg[0]*cfg[1]; let c=cfg[2]; nt_shape(x,pixels*c);
   let input_mask=ndm_diff(x,old[0],c,1); changed[0]=nig_count(input_mask);
   let result=list();
-  if changed[0]==0 { push(result,s); push(result,work); push(result,changed); return result; }
+  if changed[0]==0 { push(result,s); push(result,work); push(result,changed); if scoped { push(result,norms); } return result; }
   assert(s[7]<1048576);
   let outputs=list(); let sessions=list(); let masks=list(); let clean=array(pixels);
   push(outputs,nds_copy(x)); push(sessions,0); push(masks,input_mask);
@@ -320,8 +389,13 @@ fn nig_update_calibrated(s,x,policy,cutoffs) {
         mask=ndm_diff(out,old[i],c,1); changed[i]=nig_count(mask);
       } else {
         if op==4 {
-          out=nig_eval(op,v,v,p[i],cfg); work[i]=pixels;
-          mask=ndm_diff(out,old[i],c,1); changed[i]=nig_count(mask);
+          if scoped {
+            let q=nig_group_eval(v,old[a[i]],old[i],p[i],cfg,masks[a[i]]);
+            out=q[0]; mask=q[1]; work[i]=q[2]; changed[i]=q[3]; norms[i]=q[4];
+          } else {
+            out=nig_eval(op,v,v,p[i],cfg); work[i]=pixels;
+            mask=ndm_diff(out,old[i],c,1); changed[i]=nig_count(mask);
+          }
         } else {
           let rhs=v; let mb=clean;
           if op==3 { rhs=outputs[b[i]]; mb=masks[b[i]]; }
@@ -337,5 +411,5 @@ fn nig_update_calibrated(s,x,policy,cutoffs) {
   }
   let next=list(); i=0; while i<5 { push(next,s[i]); i=i+1; }
   push(next,outputs); push(next,sessions); push(next,s[7]+1);
-  push(result,next); push(result,work); push(result,changed); return result;
+  push(result,next); push(result,work); push(result,changed); if scoped { push(result,norms); } return result;
 }
