@@ -52,3 +52,15 @@ The real checkpoint has not been downloaded or executed by the
 developer. All new tests require independent execution. No text-to-image,
 visual quality, full-length throughput or checkpoint compatibility
 claim until the corresponding gates pass.
+
+## Next pipeline component: scaled-linear DDIM
+
+The [published scheduler configuration](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/blob/main/scheduler/scheduler_config.json)
+uses 1000 training timesteps, scaled-linear betas .00085.. .012,
+steps_offset=1, clip_sample=false and set_alpha_to_one=false.
+Its default algorithm is PNDM, not DDIM. The new lib/sd_schedule.nex
+implements only the scaled-linear schedule and a deterministic
+epsilon-parameterized DDIM alternative, with explicit terminal alpha
+convention and no clipping. The existing CIFAR10 DDPM stays unchanged.
+Independent Decimal checks cover three grids, both terminal conventions
+and skipped steps. No SD denoiser is connected yet.
