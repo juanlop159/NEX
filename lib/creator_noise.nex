@@ -32,3 +32,17 @@ fn ncs_preview(rgb,scale) {
   }
   return out;
 }
+
+# Stateful continuation of the original even-length Box-Muller stream.
+# Return [samples, exact next Park-Miller state]. No hidden RNG.
+fn ncs_noise_block(n,seed) {
+  nt_dim(n); assert(n%2==0 && seed>=1 && seed<2147483647 && floor(seed)==seed);
+  let out=array(n); let s=seed; let i=0;
+  while i<n {
+    s=im_next(s); let u=s/2147483647;
+    s=im_next(s); let v=s/2147483647;
+    let r=sqrt(0-2*log(u)); let t=6.283185307179586*v;
+    out[i]=r*cos(t); out[i+1]=r*sin(t); i=i+2;
+  }
+  let q=list(); push(q,out); push(q,s); return q;
+}

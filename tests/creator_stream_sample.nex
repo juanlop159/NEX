@@ -1,0 +1,22 @@
+use "../lib/creator_stream_sample.nex";
+fn main() {
+  let mode=arg(0);
+  if mode==1 { ncs_noise_block(3,17); return 0; }
+  if mode==2 { ncs_noise_block(4,0); return 0; }
+  if mode==3 { ncs_times(65,0); return 0; }
+  if mode==4 { ncs_times(4,2); return 0; }
+  let whole=im_noise(12288,17); let state=17; let i=0;
+  while i<4 {
+    let q=ncs_noise_block(3072,state); let j=0;
+    while j<3072 { assert(q[0][j]==whole[i*3072+j]); j=j+1; }
+    state=q[1]; print(state); i=i+1;
+  }
+  let n=2;
+  while n<=64 {
+    let a=ncs_times(n,0); let b=ncs_times(n,1); assert(a[n-1]==0 && b[0]==999 && b[n-1]==0);
+    i=0;
+    while i<n { print(a[i]); print(b[i]); if i>0 { assert(a[i]<a[i-1] && b[i]<b[i-1]); } i=i+1; }
+    n=n+1;
+  }
+  print("PASS streamed sampler primitives");
+}

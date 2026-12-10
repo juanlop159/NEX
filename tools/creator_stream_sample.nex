@@ -1,0 +1,14 @@
+# Arguments: seed, 2..64 steps, preview scale 1..8, spacing 0 or 1.
+# Requires independently hash-verified immutable original checkpoint.
+use "../lib/creator_stream_sample.nex";
+fn main() {
+  let seed=arg(0); let steps=arg(1); let scale=arg(2); let spacing=arg(3);
+  assert(scale>=1 && scale<=8 && floor(scale)==scale);
+  let x=ncs_stream_sample("ddpm-cifar10.safetensors",seed,steps,spacing);
+  let rgb=nu_cifar_rgb(x,32); png("sample.png",32,32,rgb);
+  png("preview.png",32*scale,32*scale,ncs_preview(rgb,scale));
+  let s=concat("{\"model\":\"google/ddpm-cifar10-32\",\"seed\":",text(seed));
+  s=concat(s,concat(",\"steps\":",text(steps))); s=concat(s,concat(",\"spacing\":",text(spacing)));
+  s=concat(s,concat(",\"preview_scale\":",text(scale)));
+  print(concat(s,",\"generated_resolution\":32,\"conditional\":false}"));
+}
