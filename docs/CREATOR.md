@@ -701,3 +701,51 @@ CLI remains fixed at 768. The planner uses original-width cost estimates
 to select valid stage cuts even in this reduced-width fixture. Compare
 all arrays, traces and numerical hashes, excluding only log filenames.
 This is an invariant test, not an original-weight performance benchmark.
+
+
+## Correlated latent sequence experiment (SD1.5)
+
+`tools/creator_sd15_transition.nex` renders one independent image per
+frame using a shared pair of seeded Gaussian initial latents. The frame
+coordinate is zero-based. For t=frame/(frames-1), the intermediate
+noise is ((1-t)*a+t*b)/sqrt((1-t)^2+t^2). The endpoints are the original
+seeded noise exactly. The normalization maintains unit marginal variance
+under the ideal independent standard-normal assumption; the deterministic
+Park–Miller streams are not certified independent. This does not guarantee
+semantic continuity, physical motion, or temporal consistency after
+denoising. It is not a trained video model.
+
+Use a fresh job directory and copy the existing explicit-ID SD15 example
+to sd15-transition.json, then add end_seed (different from seed) and frames
+(integer 2..120). Example:
+
+```json
+{
+  "seed": 17, "end_seed": 73, "frames": 5,
+  "steps": 2, "guidance": 1, "latent_side": 8,
+  "positive_ids": [49406,3306,1002,49407],
+  "negative_ids": [49406,49407]
+}
+```
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_transition.nex" -1 2
+"$NEX" run "$ROOT/tools/creator_sd15_transition.nex" 1 2
+"$NEX" run "$ROOT/tools/creator_sd15_transition.nex" 0 2
+```
+
+Modes -1 (preflight) and 1 (initial latent inspection) require no
+checkpoints and write no images. Mode 0 requires the same three pinned,
+separately verified checkpoints as the explicit-ID job; it writes
+transition.png (64x64, or experimental 128x128 with latent_side=16).
+Use separate directories for different frames to avoid overwriting.
+Every frame repeats CLIP and U-Net work: sequence_unet_calls is an
+explicit cost counter, not an estimate of time. There is no cross-frame
+activation cache or video muxing in this tool.
+
+`tests/creator_sd15_transition_check.py` is an independent scalar oracle
+for the ten frame latents at both resolutions, preflight cost accounting
+and invalid input refusals. It runs in hosted conformance, without model
+downloads. A passing result validates only these numerical contracts.
+Real-weight endpoint identity and measured image/temporal quality remain
+separate required gates.
