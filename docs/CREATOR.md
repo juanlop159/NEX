@@ -653,3 +653,25 @@ checks optimality and infeasibility. Estimates are not disk bytes,
 RSS, wall time or measured savings. The 16MiB actual snapshot byte
 guard still applies. The existing fixed-segment executor is unchanged;
 this is an offline planning capability, not automatic dispatch yet.
+
+### Optional adaptive executor dispatch
+
+The recovered original-weight runner accepts both
+--segment-mac-limit and --snapshot-values-limit together with
+--segment-stages (now the maximum gap when adaptive mode is on).
+It calls the NEX planner before inference and independently checks
+the returned boundaries and logical budgets. Positive and negative
+contexts use separate plans, reused across diffusion steps. A partial
+job can replan from its committed stage under new budgets, without
+changing neural inputs or checkpoint identity. Impossible budgets
+fail closed; no automatic relaxation. Both flags omitted retains the
+previous fixed-step behavior. Example addition to the existing command:
+
+```sh
+--segment-stages 8 --segment-mac-limit 4000000000 --snapshot-values-limit 4194304
+```
+
+The planner's logical field limit is not the serialized byte limit;
+the existing 16MiB runtime guard still applies. This dispatch uses
+the original SD widths only. No real-weight adaptive run or measured
+speedup is claimed. Hosted orchestration remains Python.
