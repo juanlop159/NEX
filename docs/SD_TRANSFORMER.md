@@ -324,3 +324,12 @@ padding 1 only. Unsupported shapes refuse; existing convolution
 and default inference are unchanged. The oracle requires exact
 kernel parity, exact dyadic outputs and independent non-dyadic
 reference values. No speed or memory benefit claimed yet.
+
+The separate lib/sd_linear_shared.nex candidate keeps the same original
+projection math and output-channel blocking, but builds immutable query
+row tiles once per layer and reuses them across weight blocks. If all
+rows fit the primitive budget it uses the input array directly. Uses
+existing bounded blit/GEMM and retains the reference default. Extra
+packed activation values are bounded by the original input shape; no
+new array or work cap. Tests cover tail tiles, bias-free linear and
+bias-bearing 1x1 layouts. Performance is not measured yet.

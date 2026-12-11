@@ -1,0 +1,27 @@
+use "../lib/sd_linear_shared.nex";
+fn main() {
+  let mode=arg(0); let x=array(15); let i=0;
+  while i<len(x) { x[i]=(i*7%19-9)/16; i=i+1; }
+  if mode==1 { nsl_plan(0,5,4,3); return 0; }
+  if mode==2 { nsl_plan(1024,1024,4096,256); return 0; }
+  if mode==3 { nsl_tiles(x,3,5,0); return 0; }
+  if mode==4 { nsl_tiles(x,3,5,4); return 0; }
+  let a=nsl_tiles(x,3,5,2); assert(len(a)==2 && len(a[0])==10 && len(a[1])==5);
+  i=0; while i<15 { assert(a[floor(i/10)][i%10]==x[i]); i=i+1; }
+  let b=nsl_tiles(x,3,5,3); assert(len(b)==1 && len(b[0])==15);
+  let s=nss_open("sd-unet-fixture.safetensors");
+  # The first spatial block has context width 5 and output width 4.
+  let name="down_blocks.0.attentions.0.transformer_blocks.0.attn2.to_k";
+  let r=nsx_linear_reference(s,x,name,3,5,4,3,0,0);
+  let y=nsl_project(s,x,name,3,5,4,3,0,0);
+  let z=nsl_project(s,x,name,3,5,4,1,0,0);
+  i=0; while i<len(r) { assert(r[i]==y[i] && r[i]==z[i]); print(y[i]); i=i+1; }
+  # Bias-bearing 1x1 residual projection, input channels 4, output 6.
+  let q=array(24); i=0; while i<len(q) { q[i]=(i*13%31-15)/32; i=i+1; }
+  # Use a known original-format 1x1 spatial projection of width 4.
+  let p="down_blocks.0.attentions.0.proj_in";
+  let u=nsx_linear_reference(s,q,p,6,4,4,3,1,1);
+  let v=nsl_project(s,q,p,6,4,4,3,1,1);
+  i=0; while i<len(u) { assert(u[i]==v[i]); print(v[i]); i=i+1; }
+  print("PASS SD shared linear tiles");
+}
