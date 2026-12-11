@@ -291,3 +291,42 @@ masked_diffusion_check.py checks exact mask endpoints, rational
 forward marginals and the no-checkpoint all-known path. The hosted
 adapter tests do not prove mixed-mask learned quality; that requires
 real checkpoint inference and independent numerical/visual comparison.
+
+## Experimental SD1.5 explicit-token job (unvalidated real pipeline)
+
+The new `tools/creator_sd15.nex` connects the original-layout CLIP
+adapter, the bounded four-level SD U-Net, deterministic DDIM and
+the existing SD1/SD2 TAESD decoder. It accepts explicit CLIP IDs,
+not natural text, and produces a fixed 64x64 image from an 8x8
+four-channel latent. This is a research integration candidate;
+the complete original-weight U-Net and trajectory have not yet passed
+the external gate. 64x64 latent (512x512 output) is not supported.
+
+In a fresh directory, copy examples/creator/sd15.json to sd15.json.
+Verify all three separate checkpoint files against the pinned SHA-256
+in [CLIP_TEXT.md](CLIP_TEXT.md), [SD_TRANSFORMER.md](SD_TRANSFORMER.md)
+and [TAESD.md](TAESD.md); use filenames clip-sd15.safetensors,
+sd15-unet.safetensors and taesd_decoder.safetensors. They retain
+their separate licenses and are not redistributed. The first two
+tokens sequences in the example are explicit IDs, not a claim of
+a semantically correct tokenization.
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15.nex" -1
+"$NEX" run "$ROOT/tools/creator_sd15.nex" 0 > sd15-latent.log
+```
+
+Preflight checks the job schema values without touching weights.
+Rendering requires seed 1..2147483646, 2..32 steps, guidance 0..30,
+positive_ids and negative_ids of 1..77 integer IDs each.
+Guidance 0 selects negative only; 1 selects positive only;
+other values evaluate both branches at each step and use
+epsilon_negative + scale*(epsilon_positive-epsilon_negative).
+Only needed CLIP contexts are evaluated, once per job. No hidden
+per-step noise: Park-Miller/Box-Muller initial latent, leading
+DDIM grid offset 1, eta=0, no clipping, terminal alpha=alphas[0].
+The original TAESD accepts the SD scaled latent directly; no
+division by the full VAE scaling factor. Output sd15.png and
+256 serialized final latent values followed by manifest. No
+semantic-quality claim, no text tokenizer, no production API.
+The preflight test requires no downloaded weights.

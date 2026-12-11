@@ -75,3 +75,17 @@ not prompt-to-image, image quality, a complete trajectory or speed.
 The oracle streams tensors via safetensors and torch test-only code.
 The NEX implementation uses its own range-backed session. No full
 original-weight run executed by the developer.
+
+## Bounded latent trajectory and guidance
+
+lib/sd_sampler.nex couples the complete small-latent topology with
+the scaled-linear DDIM implementation. It supports unequal positive
+and negative context lengths, exact scale-0 and scale-1 single-model
+routes and two-model CFG for other scales. Trace stores timestep,
+previous timestep, model calls, first and last latent, not the full
+activation graph. The two-step synthetic tests use the same 686-tensor
+reduced-width fixture with independent scalar model plus scheduler,
+three guidance settings 0/1/2, 417 output/metadata values and three
+refusals. The earlier complete-graph fixture defaults remain unchanged.
+Real-weight trajectory and image output remain pending. See
+[Creator](CREATOR.md#experimental-sd15-explicit-token-job-unvalidated-real-pipeline).
