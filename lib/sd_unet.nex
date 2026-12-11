@@ -27,9 +27,9 @@ fn nsu_name(prefix,i,suffix) { return concat(concat(prefix,text(i)),suffix); }
 # SD padding=1, stride=2. Retain even centers of the SAME 3x3 result.
 # Reference implementation deliberately computes discarded positions.
 # This is not the CIFAR padding=0 bottom/right convention.
-fn nsu_down_reference(s,x,name,h,w,c,block) {
+fn nsu_down_reference_limit(s,x,name,h,w,c,block,limit) {
   assert(h%2==0 && w%2==0 && h>=2 && w>=2);
-  let full=nsr_conv(s,x,name,h,w,c,c,block);
+  let full=nsr_conv_stride_limit(s,x,name,h,w,c,c,block,1,limit);
   let out=array(h*w*c/4); let y=0;
   while y<h/2 {
     let i=0;
@@ -42,6 +42,7 @@ fn nsu_down_reference(s,x,name,h,w,c,block) {
   }
   return out;
 }
+fn nsu_down_reference(s,x,name,h,w,c,block) { return nsu_down_reference_limit(s,x,name,h,w,c,block,2000000000); }
 # Exact selected convolution, same padding/reduction order.
 fn nsu_down_selected(s,x,name,h,w,c,block) { return nsr_conv_stride(s,x,name,h,w,c,c,block,2); }
 # Keep baseline until isolated timing shows a dependable gain.

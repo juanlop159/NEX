@@ -1,7 +1,7 @@
 """Independent graph ledger for original SD widths; no model files."""
 import pathlib,subprocess,sys,tempfile
 from decimal import Decimal
-def reference(n,nk=77):
+def reference(n,nk=77,conv_limit=2_000_000_000):
     widths=[320,640,1280,1280]; td=1280; cd=768; b=128; qb=32
     ledger=[]; skip=[]; ops=[]
     def linear(r,i,o): ops.append((r,i,o,1))
@@ -31,7 +31,7 @@ def reference(n,nk=77):
                 work=r*i*o*k; weights+=i*o*k; sizes=(r*i,r*o)
                 cap=min(b,1048576//(i*k))
                 if k==9: cap=min(cap,200_000_000//(r*i*k))
-            peak=max(peak,*sizes); viol+=sum(v>1048576 for v in sizes)+(work>2_000_000_000)+(cap<1)
+            peak=max(peak,*sizes); viol+=sum(v>1048576 for v in sizes)+(work>(conv_limit if k==9 else 2_000_000_000))+(cap<1)
             mac+=work
         ledger.extend([len(ledger)//8+1,out,sum(r*c for r,c in skip),mac,weights,peak,viol,count])
         ops.clear()

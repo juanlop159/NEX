@@ -8,6 +8,7 @@ fn main() {
   assert(nsj_admit(cfg,32,77,4000000000)==1 && r[0][5]==0);
   let i=0; while i<7 { print(r[0][i]); i=i+1; }
   i=0; while i<len(r[1]) { print(r[1][i]); i=i+1; }
+  if mode==5 { print("PASS SD extended admission"); return 0; }
   cfg[0]=2; cfg[1]=4; cfg[2]=6; cfg[3]=8; cfg[4]=8; cfg[5]=2; cfg[6]=2; cfg[7]=5; cfg[8]=8; cfg[9]=16;
   let x=array(32*32*2); let ctx=array(15); i=0;
   while i<len(x) { x[i]=(i*7%31-15)/16; i=i+1; }

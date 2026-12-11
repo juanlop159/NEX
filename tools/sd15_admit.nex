@@ -1,0 +1,9 @@
+# No-weight explicit work-envelope admission for the staged candidate.
+# 1=admitted by modeled guards and work envelope; not execution proof.
+use "../lib/sd_journey.nex";
+fn main() {
+  let n=arg(0); let nk=arg(1); let limit=arg(2);
+  assert(nsj_admit(nsu_sd15(128,32),n,nk,limit)==1);
+  let r=nsp_plan_limit(nsu_sd15(128,32),n,nk,limit)[0];
+  print("ADMITTED STATIC ONLY"); print(r[1]); print(r[3]); print(r[4]); print(r[5]);
+}

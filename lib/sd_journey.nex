@@ -102,7 +102,7 @@ fn nsj_advance_limit(s,state,ctx,n,nk,t,cfg,target,limit) {
         y=nsr_resnet_limit(s,y,temb,nsu_name(concat(p,"resnets."),j,""),h,h,c,co,g,td,b,limit); c=co;
         if level<3 { y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(p,"attentions."),j,""),b,qb); }
       }
-      if k==3 { y=nsu_down(s,y,nsu_name("down_blocks.",level,".downsamplers.0.conv"),h,h,c,b); h=h/2; }
+      if k==3 { y=nsu_down_reference_limit(s,y,nsu_name("down_blocks.",level,".downsamplers.0.conv"),h,h,c,b,limit); h=h/2; }
       if k==4 { y=nsr_resnet_limit(s,y,temb,nsu_name("mid_block.resnets.",j,""),h,h,c,c,g,td,b,limit); }
       if k==5 { y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,"mid_block.attentions.0",b,qb); }
       if k==6 {

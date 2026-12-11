@@ -50,7 +50,7 @@ def fixture():
         start=len(payload); payload.extend(struct.pack("<"+"e"*len(values),*values))
         header[name]=ent("F16",list(shape),start,len(payload)); p[name]=(shape,values)
     return checkpoint(header,payload),p
-def reference(p,change,initial=None,timestep=21,context=None):
+def reference(p,change,initial=None,timestep=21,context=None,side=8):
     def vals(n): return p[n][1]
     def silu(v): return v/(1+math.exp(-v))
     def lin(rows,n):
@@ -108,8 +108,8 @@ def reference(p,change,initial=None,timestep=21,context=None):
         return add(a,conv(add(y,lin(ff,b+"ff.net.2")),n+".proj_out",h))
     trace=[]
     def mark(a): trace.extend((len(a)*len(a[0]),a[0][0],a[-1][-1]))
-    mark([time]); h=8
-    x=[[(i*7%31-15)/16 for i in range(r*2,r*2+2)] for r in range(64)]
+    mark([time]); h=side
+    x=[[(i*7%31-15)/16 for i in range(r*2,r*2+2)] for r in range(side*side)]
     if initial is not None: x=[initial[i:i+2] for i in range(0,len(initial),2)]
     y=conv(x,"conv_in",h); mark(y); skips=[y]
     for level in range(4):
@@ -132,7 +132,7 @@ def reference(p,change,initial=None,timestep=21,context=None):
         if level<3:
             y=[y[(r//2)*h+x//2] for r in range(2*h) for x in range(2*h)]; h*=2
             y=conv(y,b+"upsamplers.0.conv",h); mark(y)
-    assert not skips and h==8
+    assert not skips and h==side
     y=conv(norm(y,"conv_norm_out",G,activation=True),"conv_out",h); mark(y)
     assert len(trace)==96
     return trace+[v for r in y for v in r]

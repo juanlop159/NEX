@@ -279,3 +279,34 @@ does report.json record a numerical pass. The harness is Linux/macOS
 specific, test-only, and may add substantial process, parse and
 serialization overhead; no performance or visual quality claim.
 Actual original-weight staged execution is pending.
+
+## Explicit staged 32-side work envelope (experimental)
+
+The original static ledger identified four dense convolution work
+guards at latent side 32: stages 24/28 upsample projections
+(3,774,873,600 MAC upper bounds each) and stages 25/29 first
+residual convolutions (2,831,155,200 each). Other modeled guards
+are zero. The default 2B per-convolution guard and 8/16 shape
+gate remain in the old APIs. The opt-in staged start/advance
+functions accept a bounded explicit convolution limit up to 4B,
+only sides 8/16/32, and require zero modeled violations and at
+most 100B total dense MACs per prediction. All individual array,
+weight block and primitive caps remain unchanged. This is an
+explicit work-envelope admission policy, not a performance
+optimization or a proof all backend limits are satisfied.
+For original 32-side widths the static MAC upper bound remains
+92.177B, not reduced by admission. Side 64 is refused.
+
+```sh
+"$NEX" run "$ROOT/tools/sd15_admit.nex" 32 77 4000000000
+```
+
+The command prints static admission and resource values without
+model I/O. The legacy ledger's current_shape_allowed field still
+refers to the old 8/16 entrypoints. The expanded route is only
+the in-memory staged reference; no 32-side snapshot size policy,
+sampler/Creator integration, original-weight run, or image
+quality claim. Hosted test compares a complete reduced-width
+32-side graph to a scalar independent oracle and the original
+width admission ledger to the independent static reference.
+Full native 32-side execution is not a gate yet.
