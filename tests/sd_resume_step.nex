@@ -15,6 +15,17 @@ fn main() {
   }
   if mode==5 { return nsr_step_job(nss_open("sd-unet-fixture.safetensors"),1,arg(1),arg(2),n,2,cfg); }
   if mode==6 { return nsr_guided_job(arg(1),arg(2),n,3,cfg,json_get(json_parse(read("fixture-job.json")),"guidance")); }
+  # Test-only uncompressed protocol baseline, same t/weights/context.
+  if mode==7 {
+    let step=arg(1); let steps=arg(2); let target=arg(3); let resume=arg(4);
+    assert(resume==0 || resume==1);
+    let ctx=nsj_copy_numbers(json_parse(read("context.json")),15);
+    let state=list();
+    if resume { state=nsj_restore(read("unet-state.json"),n,3,cfg); }
+    else { state=nsj_start(nsj_copy_numbers(json_parse(read("latent.json")),n*n*2),n,3,cfg); }
+    nsj_advance(nss_open("sd-unet-fixture.safetensors"),state,ctx,n,3,nsr_step_times(step,steps)[0],cfg,target);
+    return nsj_emit(state,n,3,cfg);
+  }
   let s=list(); if mode==1 { s=nss_open("sd-unet-fixture.safetensors"); }
   return nsr_step_job(s,mode,arg(1),arg(2),n,3,cfg);
 }

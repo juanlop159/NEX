@@ -691,4 +691,5 @@ DDIM update no longer parses the unused context. This is not a new
 snapshot storage format or permission to exceed the 16MiB guard.
 The test checks eight cuts, exact canonical state against full
 input and continuous execution, and malformed aliases. It measures
-only synthetic input bytes elided; wall/RSS improvement not claimed.
+synthetic input and output bytes elided against the unchanged v1 wire
+encoder; wall/RSS improvement not claimed.

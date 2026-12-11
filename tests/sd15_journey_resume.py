@@ -31,7 +31,7 @@ def decode_snapshot(text):
         else:
             assert header!="NEX-SD-STATE/2" or i!=count-1,"missing alias marker"
             skips.append([number() for _ in range(size)])
-    if header=="NEX-SD-STATE/2": assert 2<=done<=13 and count>0
+    if header=="NEX-SD-STATE/2": assert 2<=done<=13 and count==done-1
     channels=vector(); trace=vector()
     assert len(x)==h*h*c and len(channels)==len(skips) and len(trace)==3*done
     assert next(lines)=="END "+header and next(lines,None) is None
