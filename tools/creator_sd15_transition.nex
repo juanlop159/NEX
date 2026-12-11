@@ -1,6 +1,7 @@
 # Experimental correlated initial latents for reproducible image sequences.
 # This is NOT a temporal denoiser: no optical flow, learned motion or identity guarantee.
 use "../lib/creator_sd15_job.nex";
+use "../lib/json.nex";
 
 fn st_seed(seed) { assert(seed>=1 && seed<2147483647 && floor(seed)==seed); return seed; }
 fn st_latent(n,a,b,frame,frames) {
@@ -18,9 +19,25 @@ fn st_latent(n,a,b,frame,frames) {
   return x;
 }
 
+# Full sequence and single-frame routes share exactly the same renderer.
+fn st_render(s,latent,p,np,u,nn,n,cfg,steps,scale,budget,policy,calls,bytes,pairs) {
+  let r=nsg_sample_policy(s,latent,p,np,u,nn,n,cfg,steps,scale,budget,policy);
+  assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1));
+  if n==8 { return ta_rgb8(ta_decode_file("taesd_decoder.safetensors",r[0],n,n)); }
+  return ta_rgb8(ta_decode_file_extended("taesd_decoder.safetensors",r[0],n,n,0));
+}
+fn st_name(i) {
+  let suffix=text(i);
+  if i<10 { suffix=concat("00",suffix); }
+  else { if i<100 { suffix=concat("0",suffix); } }
+  return concat(concat("frame_",suffix),".png");
+}
+
 fn main() {
   let mode=arg(0); let frame=arg(1);
-  assert(mode==0-1 || mode==0 || mode==1);
+  assert(mode==0-2 || mode==0-1 || mode==0 || mode==1 || mode==3);
+  let batch=mode==0-2 || mode==3;
+  let fps=0; if batch { fps=frame; frame=0; }
   let job=json_parse(read("sd15-transition.json"));
   let a=st_seed(json_get(job,"seed"));
   let b=st_seed(json_get(job,"end_seed"));
@@ -30,6 +47,10 @@ fn main() {
   let budget=sg_cache_budget(job); let policy=sg_cache_policy(job);
   sg_ids(pos); sg_ids(neg);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
+  if batch {
+    assert(fps>=4 && fps<=60 && floor(fps)==fps && 48000%fps==0);
+    assert(frames/fps<=10);
+  }
   let latent=st_latent(n,a,b,frame,frames);
   let cfg=nsu_sd15(128,32);
   nsu_config(cfg,n,len(pos)); nsu_config(cfg,n,len(neg));
@@ -41,8 +62,14 @@ fn main() {
   manifest=concat(manifest,concat(",\"frames\":",text(frames)));
   manifest=concat(manifest,concat(",\"unet_calls\":",text(calls)));
   manifest=concat(manifest,concat(",\"sequence_unet_calls\":",text(calls*frames)));
+  if batch {
+    let contexts=1; if scale!=0 && scale!=1 { contexts=2; }
+    manifest=concat(manifest,concat(",\"fps\":",text(fps)));
+    manifest=concat(manifest,concat(",\"clip_calls\":",text(contexts)));
+    manifest=concat(manifest,concat(",\"audio_samples_per_channel\":",text(frames*48000/fps)));
+  }
   manifest=concat(manifest,"}");
-  if mode==0-1 { print(manifest); return 0; }
+  if mode==0-1 || mode==0-2 { print(manifest); return 0; }
   if mode==1 {
     let i=0; while i<len(latent) { print(latent[i]); i=i+1; } return 0;
   }
@@ -50,13 +77,21 @@ fn main() {
   let p=array(len(pos)*768); let u=array(len(neg)*768);
   if scale!=0 { p=ncl_encode("clip-sd15.safetensors",pos,cc); }
   if scale!=1 { u=ncl_encode("clip-sd15.safetensors",neg,cc); }
-  let r=nsg_sample_policy(nss_open("sd15-unet.safetensors"),latent,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy);
+  let source=nss_open("sd15-unet.safetensors");
   let bytes=plans[0][1]+plans[1][1]; let pairs=plans[0][2]+plans[1][2];
-  assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1));
-  let rgb=array(1);
-  if n==8 { rgb=ta_rgb8(ta_decode_file("taesd_decoder.safetensors",r[0],n,n)); }
-  else { rgb=ta_rgb8(ta_decode_file_extended("taesd_decoder.safetensors",r[0],n,n,0)); }
-  png("transition.png",n*8,n*8,rgb);
+  if batch {
+    let i=0;
+    while i<frames {
+      let x=st_latent(n,a,b,i,frames);
+      let rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs);
+      png(st_name(i),n*8,n*8,rgb);
+      i=i+1;
+    }
+    wav("resonance.wav",48000,array(2*frames*48000/fps));
+  } else {
+    let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs);
+    png("transition.png",n*8,n*8,rgb);
+  }
   print(manifest);
   return 0;
 }
