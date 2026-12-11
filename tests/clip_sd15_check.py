@@ -12,7 +12,7 @@ def digest(path):
     with path.open("rb") as f:
         for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
     return h.hexdigest()
-def reference(path,case):
+def reference(path,case,full_context=False):
     import torch
     from torch.nn import functional as F
     from safetensors import safe_open
@@ -31,7 +31,9 @@ def reference(path,case):
         def w(name): return p.get_tensor(name).to(torch.float64)
         def norm(x,name): return F.layer_norm(x,(768,),w(name+".weight"),w(name+".bias"),1e-5)
         def linear(x,name): return F.linear(x,w(name+".weight"),w(name+".bias"))
-        ids=CASES[case]; tok=p.get_slice("text_model.embeddings.token_embedding.weight")
+        ids=list(CASES[case]);
+        if full_context: ids.extend([49407]*(77-len(ids)))
+        tok=p.get_slice("text_model.embeddings.token_embedding.weight")
         x=torch.stack([tok[i:i+1][0] for i in ids]).to(torch.float64)+p.get_slice("text_model.embeddings.position_embedding.weight")[:len(ids)].to(torch.float64)
         for layer in range(12):
             base=f"text_model.encoder.layers.{layer}."
@@ -44,7 +46,7 @@ def reference(path,case):
             ff=linear(norm(r,base+"layer_norm2"),base+"mlp.fc1")
             x=r+linear(ff*torch.sigmoid(1.702*ff),base+"mlp.fc2")
         x=norm(x,"text_model.final_layer_norm")
-    assert tuple(x.shape)==(4,768)
+    assert tuple(x.shape)==(len(ids),768)
     print(json.dumps(x.reshape(-1).tolist()))
 def main():
     if not __debug__: raise SystemExit("assertions must be enabled")
@@ -53,6 +55,7 @@ def main():
     ap.add_argument("--nex",type=pathlib.Path); ap.add_argument("--reference",type=int,choices=(0,1))
     ap.add_argument("--report",type=pathlib.Path); ap.add_argument("--timeout",type=int,default=1800)
     ap.add_argument("--mode",choices=("run","interpret","both"),default="run")
+    ap.add_argument("--full-context",action="store_true")
     args=ap.parse_args(); path=args.weights.resolve()
     if args.download and not path.exists():
         path.parent.mkdir(parents=True,exist_ok=True)
@@ -65,28 +68,30 @@ def main():
                 name.unlink(missing_ok=True); raise
         name.replace(path)
     assert digest(path)==SHA,"checkpoint hash mismatch"
-    if args.reference is not None: reference(path,args.reference); return
+    if args.reference is not None: reference(path,args.reference,args.full_context); return
     assert args.nex and args.nex.is_file() and args.report and not args.report.exists()
     exe=args.nex.resolve(); src=ROOT/"tests/image_external/clip_sd15.nex"; runs=[]
+    count=77*768 if args.full_context else 3072
+    extra=["--full-context"] if args.full_context else []
     modes=("run","interpret") if args.mode=="both" else (args.mode,)
     with tempfile.TemporaryDirectory(prefix="nex-clip-") as tmp:
         work=pathlib.Path(tmp); (work/"clip-sd15.safetensors").symlink_to(path)
         previous={}
         for i in range(2):
-            ref,refstats=measured([sys.executable,str(pathlib.Path(__file__).resolve()),"--weights",str(path),"--reference",str(i)],work,args.timeout)
-            want=json.loads(ref); assert len(want)==3072 and all(map(math.isfinite,want))
+            ref,refstats=measured([sys.executable,str(pathlib.Path(__file__).resolve()),"--weights",str(path),"--reference",str(i),*extra],work,args.timeout)
+            want=json.loads(ref); assert len(want)==count and all(map(math.isfinite,want))
             for mode in modes:
-                out,stats=measured([str(exe),mode,str(src),str(i)],work,args.timeout)
+                out,stats=measured([str(exe),mode,str(src),str(i+2 if args.full_context else i)],work,args.timeout)
                 lines=out.splitlines(); assert lines[-1]=="PASS SD15 CLIP text states"
-                got=list(map(float,lines[:-1])); assert len(got)==3072 and all(map(math.isfinite,got))
+                got=list(map(float,lines[:-1])); assert len(got)==count and all(map(math.isfinite,got))
                 dif=[a-b for a,b in zip(got,want)]
                 assert all(math.isclose(a,b,abs_tol=1e-9,rel_tol=1e-8) for a,b in zip(got,want)),(mode,i,max(map(abs,dif)))
                 if i==0: previous[mode]=got
                 else:
                     assert got[:1536]==previous[mode][:1536],"causal prefix changed"
                     assert sum(abs(a-b) for a,b in zip(got[1536:],previous[mode][1536:]))>1e-6
-                runs.append(dict(stats,case=i,mode=mode,reference=refstats,activations=3072,max_abs_error=max(map(abs,dif)),rmse=math.sqrt(math.fsum(v*v for v in dif)/len(dif))))
-    report=dict(schema="nex-clip-sd15/1",checkpoint_revision=REV,checkpoint_sha256=SHA,source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),nex_binary_sha256=digest(exe),platform=platform.platform(),cases=CASES,runs=runs,scope="original text encoder only, unpadded explicit IDs, FP64 independent oracle; not prompt-to-image or production latency")
+                runs.append(dict(stats,case=i,mode=mode,reference=refstats,activations=count,max_abs_error=max(map(abs,dif)),rmse=math.sqrt(math.fsum(v*v for v in dif)/len(dif))))
+    report=dict(schema="nex-clip-sd15/1",checkpoint_revision=REV,checkpoint_sha256=SHA,source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),nex_binary_sha256=digest(exe),platform=platform.platform(),cases=CASES,positions=77 if args.full_context else 4,runs=runs,scope="original text encoder only, explicit IDs, FP64 independent oracle; not prompt-to-image or production latency")
     with args.report.open("x",encoding="utf-8") as f: json.dump(report,f,indent=2)
     print(json.dumps(report,indent=2))
 if __name__=="__main__": main()

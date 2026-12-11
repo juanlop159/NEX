@@ -102,3 +102,5 @@ with independent transformers.CLIPTokenizer and includes all
 77 positions. Synthetic fixture checks 48 exact IDs and six refusals.
 External transformers is a test-only dependency. No full-context
 original-weight CLIP or prompt-to-image pass is established yet.
+
+To audit the full padded context separately, run the original CLIP gate with `--full-context` and a fresh report path. It tests 118,272 activations per execution mode across two 77-token sequences. The first 1,536 activations must remain identical when the third token changes. The existing four-token gate remains the default. No full-context result is claimed until this test executes.
