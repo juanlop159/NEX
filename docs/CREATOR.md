@@ -504,3 +504,31 @@ original-weight success yet. New synthetic oracle compares all 192 trace
 fields, 1,024 epsilon and 1,024 post-step latent values across two steps
 and fresh processes. Real decoder-only 128px parity is a prerequisite
 (see TAESD.md). More steps and CFG are still separate quality work.
+
+## Direct NEX image jobs for coding agents
+
+Both Creator job entrypoints accept optional latent_side 8 or 16.
+The default 8 preserves its old manifest. A 16-side job is experimental:
+preflight reports 128x128 output, total baseline U-Net MAC upper bound
+across active branches/steps (no cache discount), max single U-Net
+activation elements and experimental_resolution=1. These are estimates,
+not wall time or total memory. The same job may use guidance 0..30,
+2..32 steps and the existing explicit K/V budget/policy. Unlike the
+staged diagnostic, direct inference supports CFG but is not restartable.
+
+Example job: examples/creator/sd15-prompt-128.json. Copy it to
+sd15-prompt.json in a dedicated job directory, use prompt.txt and
+negative.txt, and place or link the five verified assets there.
+From that directory, using the exact built executable:
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_prompt.nex" -1
+"$NEX" run "$ROOT/tools/creator_sd15_prompt.nex" 0 > latent.log
+```
+
+The render writes sd15.png and prints final latent then manifest.
+Do not claim the example is photorealistic or validated at 128px.
+It is a configuration for future quality experiments, potentially slow.
+The direct route, higher resolution and normal CFG require their own
+original-weight validation. The audited 64px two-step resumed result
+is not equivalent to this direct route.

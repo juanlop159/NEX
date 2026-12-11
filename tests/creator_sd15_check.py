@@ -34,9 +34,20 @@ def main():
                 assert m["planned_kv_pairs"]==m["planned_avoided_kv_pairs"]==k
         r=run(dict(job,kv_cache_policy=1)); assert r.returncode==0,r.stderr
         assert json.loads(r.stdout)==dict(width=64,height=64,latent_side=8,unet_calls=2,kv_cache_policy=1)
-        for bad in (dict(job,kv_cache_policy=2),dict(job,kv_cache_policy=-1),dict(job,kv_cache_policy=.5),dict(job,kv_cache_bytes=-1),dict(job,kv_cache_bytes=67108865),dict(job,kv_cache_bytes=1.5),dict(job,positive_ids=[]),dict(job,negative_ids=[49408]),dict(job,steps=1),dict(job,guidance=31),dict(job,seed=0),dict(job,positive_ids=[1]*78)):
+        from sd_plan_check import reference as ledger
+        # 128px direct route is opt-in. Include both CFG endpoints and
+        # normal dual-context guidance, with exact independent static costs.
+        for scale in (0,1,7.5):
+            r=run(dict(job,latent_side=16,steps=16,guidance=scale))
+            assert r.returncode==0,r.stderr
+            active=([ledger(16,4)] if scale!=0 else [])+([ledger(16,2)] if scale!=1 else [])
+            assert json.loads(r.stdout)==dict(width=128,height=128,latent_side=16,
+                unet_calls=16*len(active),baseline_unet_mac_upper=16*sum(v[1] for v in active),
+                max_unet_activation_elements=max(v[3] for v in active),experimental_resolution=1)
+        assert json.loads(run(dict(job,latent_side=8)).stdout)==dict(width=64,height=64,latent_side=8,unet_calls=2)
+        for bad in (dict(job,latent_side=32),dict(job,latent_side=0),dict(job,latent_side=8.5),dict(job,kv_cache_policy=2),dict(job,kv_cache_policy=-1),dict(job,kv_cache_policy=.5),dict(job,kv_cache_bytes=-1),dict(job,kv_cache_bytes=67108865),dict(job,kv_cache_bytes=1.5),dict(job,positive_ids=[]),dict(job,negative_ids=[49408]),dict(job,steps=1),dict(job,guidance=31),dict(job,seed=0),dict(job,positive_ids=[1]*78)):
             r=run(bad); assert r.returncode==1 and not r.stdout and "assert" in r.stderr,r.stderr
         r=run(job,1); assert r.returncode==1 and not r.stdout and "assert" in r.stderr,r.stderr
         assert not (d/"sd15.png").exists()
-    print("PASS Creator SD15 preflight: three guidance routes, seventeen cache plans, thirteen refusals, no checkpoint access")
+    print("PASS Creator SD15 preflight: three guidance routes, seventeen cache plans, three 128px plans, sixteen refusals, no checkpoint access")
 if __name__=="__main__": main()
