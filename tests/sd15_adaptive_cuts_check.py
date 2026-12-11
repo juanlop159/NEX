@@ -27,9 +27,12 @@ def main():
     assert next_target(None,0,30,8)==32
     good=dict(schema="nex-sd-cut-plan/1",feasible=1,commits=1,total_mac_upper=12,total_snapshot_values=8,segments=[[32,12,8]])
     assert parse_plan(json.dumps(good),31,1,12,8)=={31:32}
+    scientific=json.dumps(dict(good,total_mac_upper=2000000000,segments=[[32,2000000000,8]])).replace("2000000000","2e9")
+    assert parse_plan(scientific,31,1,2000000000,8)=={31:32}
+    refused(lambda:parse_plan(scientific.replace("2e9","2.0000000001e9"),31,1,3000000000,8))
     for bad in (dict(good,commits=2),dict(good,total_mac_upper=11),
                 dict(good,segments=[[32,13,8]]),dict(good,segments=[[31,12,8]]),
                 dict(good,segments=[[32.0,12,8]]),dict(good,segments=[[32,12,9]])):
         refused(lambda:parse_plan(json.dumps(bad),31,1,12,8))
-    print("PASS adaptive dispatch: 16 original-shape cut plans, four budget refusals, six malformed plan refusals")
+    print("PASS adaptive dispatch: 16 original-shape cut plans, four budget refusals, seven malformed plan refusals")
 if __name__=="__main__": main()

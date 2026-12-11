@@ -1,5 +1,6 @@
 """Independent forward path search for resource-bounded checkpoint cuts."""
 import functools,json,pathlib,subprocess,sys,tempfile
+from decimal import Decimal
 from sd_plan_check import reference
 from sd_resume_plan_check import states
 ROOT=pathlib.Path(__file__).resolve().parents[1]
@@ -58,7 +59,7 @@ def main():
         feasible=0
         for args in cases:
             r=run(args); assert r.returncode==0,(args,r.stderr)
-            data=json.loads(r.stdout); verify(data,args); feasible+=data["feasible"]
+            data=json.loads(r.stdout,parse_float=Decimal); verify(data,args); feasible+=data["feasible"]
             if args[2]==0 and args[3]==8 and args[4]==100000000000 and args[5]==4194304:
                 # Equal-length cuts form a feasible baseline. Optimizer cannot be worse.
                 assert data["commits"]==4

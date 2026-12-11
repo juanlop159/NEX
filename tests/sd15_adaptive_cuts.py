@@ -1,9 +1,16 @@
 """Opt-in host dispatch of the NEX offline cut planner.
 No neural arithmetic here. A budget change may replan at a committed cut."""
 import json,pathlib,subprocess,tempfile
+from decimal import Decimal
+
+def exact_count(v,limit):
+    assert type(v) in (int,Decimal)
+    if type(v) is Decimal: assert v.is_finite()
+    assert 0<=v<=limit and v==int(v)
+    return int(v)
 
 def parse_plan(raw,start,max_stages,max_mac,max_values):
-    p=json.loads(raw)
+    p=json.loads(raw,parse_float=Decimal)
     assert p["schema"]=="nex-sd-cut-plan/1"
     assert p["feasible"] in (0,1)
     assert p["feasible"]==1,"no checkpoint schedule fits the requested budgets"
@@ -11,12 +18,13 @@ def parse_plan(raw,start,max_stages,max_mac,max_values):
     assert len(rows)==p["commits"] and len(rows)<=32
     targets={}; mac=fields=0; at=start
     for row in rows:
-        assert len(row)==3 and all(type(v) is int for v in row)
-        end,cost,size=row
+        assert len(row)==3 and type(row[0]) is int
+        end=row[0]; cost=exact_count(row[1],max_mac); size=exact_count(row[2],max_values)
         assert at<end<=min(32,at+max_stages)
         assert 0<=cost<=max_mac and 1<=size<=max_values
         targets[at]=end; at=end; mac+=cost; fields+=size
-    assert at==32 and mac==p["total_mac_upper"] and fields==p["total_snapshot_values"]
+    assert at==32 and mac==exact_count(p["total_mac_upper"],32*max_mac)
+    assert fields==exact_count(p["total_snapshot_values"],32*max_values)
     return targets
 
 class AdaptiveCuts:

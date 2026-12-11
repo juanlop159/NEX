@@ -179,12 +179,21 @@ def main():
             cuts=AdaptiveCuts(exe,ROOT,a.latent_side,a.segment_stages,a.segment_mac_limit,a.snapshot_values_limit,a.timeout)
             # Refuse impossible plans before CLIP or U-Net inference. Future
             # predictions need a full path; an active partial path must fit too.
-            if previous is None or previous["step"]<a.steps:
+            if previous is None:
                 cuts.plan(len(a.ids),0)
                 if a.guidance!=1: cuts.plan(len(a.negative_ids),0)
-                if previous is not None and previous["unet"] is not None:
-                    positions=len(a.negative_ids) if a.guidance!=1 and previous["negative_epsilon"] is None else len(a.ids)
-                    cuts.plan(positions,previous["unet"][0])
+            elif previous["step"]<a.steps:
+                # Full paths for future steps only; allow a tighter budget
+                # on the final partial prediction if its suffix fits.
+                if previous["step"]+1<a.steps:
+                    cuts.plan(len(a.ids),0)
+                    if a.guidance!=1: cuts.plan(len(a.negative_ids),0)
+                current=previous["unet"]; start=current[0] if current is not None else 0
+                if a.guidance!=1 and previous["negative_epsilon"] is None:
+                    cuts.plan(len(a.negative_ids),start)
+                    cuts.plan(len(a.ids),0)
+                else:
+                    cuts.plan(len(a.ids),start)
         del previous
         with tempfile.TemporaryDirectory(prefix="nex-sd15-creator-") as tmp:
             d=pathlib.Path(tmp)
