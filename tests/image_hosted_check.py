@@ -10,7 +10,7 @@ ORACLES={
     "sd_resume_step_check.py": ("tests/sd_resume_step.nex",),
 }
 PROGRAMS={path for fixtures in ORACLES.values() for path in fixtures}
-ADDITIONAL_ORACLES=("sd_resume_16_check.py","sd_resume_cfg_check.py","sd15_prompt_input_check.py","sd_resume_plan_check.py","sd15_state_location_check.py","sd_cut_schedule_check.py","sd15_adaptive_cuts_check.py","sd_snapshot_compact_check.py")
+ADDITIONAL_ORACLES=("sd_resume_16_check.py","sd_resume_cfg_check.py","sd15_prompt_input_check.py","sd_resume_plan_check.py","sd15_state_location_check.py","sd_cut_schedule_check.py","sd15_adaptive_cuts_check.py","sd_snapshot_compact_check.py","sd_adaptive_trajectory_check.py")
 def check_registration(native_programs,programs):
     assert PROGRAMS.isdisjoint(native_programs),"hosted/native fixture overlap"
     assert PROGRAMS<=set(programs),"missing hosted IMAGE fixture"
