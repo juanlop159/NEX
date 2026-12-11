@@ -89,3 +89,39 @@ three guidance settings 0/1/2, 417 output/metadata values and three
 refusals. The earlier complete-graph fixture defaults remain unchanged.
 Real-weight trajectory and image output remain pending. See
 [Creator](CREATOR.md#experimental-sd15-explicit-token-job-unvalidated-real-pipeline).
+
+## Job-local exact cross-attention reuse
+
+nsg_sample_cached adds an explicit total logical FP64 K/V byte
+budget (0..64 MiB). Context projections in the 16 spatial
+transformers are invariant over denoising steps for the same
+checkpoint and context; self-attention and visual queries are
+still recomputed. The sampler creates fresh private per-layer
+slots for each active context at job start, fills selected slots
+lazily on the first pass, and never persists them across jobs.
+Treat model files and context arrays as immutable for the entire
+call. Low-level cache arguments are internal, not an untrusted
+cache serialization interface.
+
+Budget is split equally between positive/negative contexts when
+both are used; guidance 0 or 1 gives the active branch all of it.
+For each branch the policy scans layers in execution order, keeps
+a pair when it fits, and otherwise recomputes it. Logical cost
+is 16*context_tokens*channels bytes per pair. There is no
+approximation and no change to the attention span. The plan does
+not include scratch, allocator overhead or other RSS. The old
+nsg_sample is a zero-budget wrapper with its three-element result
+preserved; the cached route returns an extra telemetry array
+[logical bytes, retained pairs, avoided K/V pair projections].
+Actual slot population is checked after the trajectory.
+
+For original widths the sum over all spatial blocks is 12,480.
+At 77 tokens, complete one-context cache is 15,375,360 bytes
+(14.66 MiB); two contexts are 30,750,720 bytes (29.33 MiB).
+For 20 steps, full cache avoids 304 K/V pair projections per
+branch, not 304 entire U-Net passes. These are analytical counts,
+not measured speed or memory savings. The synthetic oracle checks
+exact cached/uncached trajectories and traces for partial and
+full budgets, CFG endpoints, changed context in a new job,
+independent budget accounting and three invalid budgets. Real
+weight A/B measurement is required before enabling this by default.

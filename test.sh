@@ -122,6 +122,7 @@ if command -v python3 >/dev/null 2>&1; then
   python3 "$ROOT/tests/sd_unet_check.py" "$BIN"
   python3 "$ROOT/tests/sd_sampler_check.py" "$BIN"
   python3 "$ROOT/tests/clip_tokenizer_check.py" "$BIN"
+  python3 "$ROOT/tests/sd_kv_cache_check.py" "$BIN"
 fi
 "$BIN" run "$ROOT/examples/graphics.nex"
 "$BIN" build "$ROOT/examples/graphics.nex" -o graphics.nxb
