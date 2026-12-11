@@ -460,3 +460,22 @@ inputs and tolerances. No real execution or parity result claimed
 yet; preserve any numerical or RGB mismatch rather than relaxing
 the gates. The output may not be semantically meaningful at this
 experimental scale and step count.
+
+## Original-weight evidence and CI routing
+
+The complete 64x64 two-step rain job passed the independent FP64
+and exact RGB gate at 09b2d008d75b605b7ff9b14e9b9866f43cf8dde0
+([audit](https://github.com/juanlop159/NEX/pull/55#issuecomment-7608562698)).
+Linux x86-64, 77 explicit IDs, seed 17, guidance 1, t=501 then 1.
+All 59,136 CLIP values, 512 epsilon values and 12,288 RGB bytes
+passed. Final latent max error 1.24345e-14. PNG SHA-256:
+255214bc316657d9a4e9b3aca13ec61f6f644056176f9ae9de5a4202e1a8d4ae.
+Visual result was abstract/blurry, not a recognizable rain scene.
+This proves numerical integration, not semantic quality.
+
+The exact HEAD CI subsequently exposed three hosted process fixtures
+incorrectly entering the native no-argument corpus. They now have
+an explicit hosted-only registry and an executing harness in test.sh
+and image_qa.py. The native historical corpus checks membership before
+executing; historical goldens are untouched. Native IMAGE oracles
+remain a separate set. This correction awaits fresh CI execution.

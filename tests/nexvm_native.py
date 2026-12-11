@@ -243,11 +243,17 @@ def check_corpus(vm, work, update):
     for d in ("lib", "tests", "examples", "core"):
         shutil.copytree(ROOT / d, tree / d)
     programs = sorted(str(p.relative_to(tree)) for d in ("tests", "examples") for p in (tree / d).glob("*.nex"))
+    import image_hosted_check
     assert IMAGE_ORACLE_PROGRAMS <= set(programs), "missing IMAGE oracle source"
-    programs = [p for p in programs if p not in IMAGE_ORACLE_PROGRAMS]
+    image_hosted_check.check_registration(IMAGE_ORACLE_PROGRAMS,programs)
+    excluded=IMAGE_ORACLE_PROGRAMS | image_hosted_check.PROGRAMS
+    programs = [p for p in programs if p not in excluded]
     host_only = [p for p in programs if uses(tree / p, HOST_KERNELS)]
     programs = [p for p in programs if p not in host_only]
     golden = json.loads(GOLDEN.read_text()) if GOLDEN.exists() else {}
+    if not update:
+        old=set(golden.get("corpus",{})); current=set(programs)
+        assert old==current,("historical corpus membership",sorted(current-old),sorted(old-current))
     fresh, compared, skipped = {}, 0, 0
     for rel in programs:
         timing = uses(tree / rel, ("seconds(",))
