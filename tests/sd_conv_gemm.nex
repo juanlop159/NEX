@@ -1,0 +1,24 @@
+use "../lib/sd_conv_gemm.nex";
+fn main() {
+  let mode=arg(0); let x=array(8*6*4); let i=0;
+  while i<len(x) { x[i]=(i*13%53-26)/32; i=i+1; }
+  if mode==1 { nsc_patch_plan(32,32,320,320,128,1); return 0; }
+  if mode==2 { nsc_patch_plan(8,5,4,4,3,2); return 0; }
+  if mode==3 { nsc_patch_plan(8,6,4,4,0,1); return 0; }
+  if mode==4 { nsc_patch_plan(8,6,4,4,3,3); return 0; }
+  let s=nss_open("sd-unet-fixture.safetensors"); let name="down_blocks.0.downsamplers.0.conv";
+  let stride=1;
+  while stride<=2 {
+    let a=nsr_conv_stride(s,x,name,8,6,4,4,3,stride);
+    let b=nsc_conv_gemm(s,x,name,8,6,4,4,3,stride);
+    let c=nsc_conv_gemm(s,x,name,8,6,4,4,1,stride);
+    i=0; while i<len(a) { assert(a[i]==b[i] && a[i]==c[i]); print(b[i]); i=i+1; }
+    stride=stride+1;
+  }
+  # Non-dyadic activation contrast exercises actual f64 rounding order.
+  i=0; while i<len(x) { x[i]=sin(i+1)/3; i=i+1; }
+  let a=nsr_conv_stride(s,x,name,8,6,4,4,3,1);
+  let b=nsc_conv_gemm(s,x,name,8,6,4,4,3,1);
+  i=0; while i<len(a) { assert(a[i]==b[i]); print(b[i]); i=i+1; }
+  print("PASS SD patch matrix convolution");
+}

@@ -120,6 +120,7 @@ if command -v python3 >/dev/null 2>&1; then
   python3 "$ROOT/tests/sd_schedule_check.py" "$BIN"
   python3 "$ROOT/tests/sd_transformer_check.py" "$BIN"
   python3 "$ROOT/tests/sd_resnet_check.py" "$BIN"
+  python3 "$ROOT/tests/sd_conv_gemm_check.py" "$BIN"
   python3 "$ROOT/tests/sd_unet_check.py" "$BIN"
   python3 "$ROOT/tests/sd_sampler_check.py" "$BIN"
   python3 "$ROOT/tests/clip_tokenizer_check.py" "$BIN"
