@@ -330,3 +330,31 @@ division by the full VAE scaling factor. Output sd15.png and
 256 serialized final latent values followed by manifest. No
 semantic-quality claim, no text tokenizer, no production API.
 The preflight test requires no downloaded weights.
+
+## Natural ASCII prompt entrypoint (experimental)
+
+The explicit-ID job remains supported. A separate
+`tools/creator_sd15_prompt.nex` uses the original CLIP vocabulary
+and merge data, without a Python tokenizer at inference time.
+In a fresh directory, copy examples/creator/sd15-prompt.json,
+prompt.txt and negative.txt from the examples directory. Obtain
+vocab.json and merges.txt from the pinned SD1.5 tokenizer revision
+in CLIP_TEXT.md and name them clip-vocab.json and clip-merges.txt.
+Verify provenance; the exact file hashes await independent QA.
+The model checkpoints have the same names and pinned hashes as
+the explicit-ID route.
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_prompt.nex" 1
+"$NEX" run "$ROOT/tools/creator_sd15_prompt.nex" -1
+"$NEX" run "$ROOT/tools/creator_sd15_prompt.nex" 0 > sd15-latent.log
+```
+
+Selector 1 prints 154 token IDs (positive then negative, each
+77 positions); -1 validates job and tokens and prints the manifest.
+Neither accesses model weights. 0 uses the same bounded renderer
+and writes sd15.png. The prompt route is deliberately ASCII-only,
+max 256 bytes per prompt, and rejects overflow, HTML entity syntax
+and angle brackets. No silent truncation or Unicode approximations.
+The full 77-position route and natural prompt render require
+independent execution; no semantic quality or throughput claims.

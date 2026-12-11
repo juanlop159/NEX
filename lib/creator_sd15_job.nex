@@ -1,0 +1,28 @@
+# Shared Creator SD15 job contract. Experimental hosted 64x64 output.
+use "sd_sampler.nex";
+use "clip_text.nex";
+use "taesd.nex";
+fn sg_ids(ids) {
+  nt_dim(len(ids)); assert(len(ids)<=77); let i=0;
+  while i<len(ids) { assert(ids[i]>=0 && ids[i]<49408 && floor(ids[i])==ids[i]); i=i+1; } return 1;
+}
+fn sg_job(mode,seed,steps,scale,pos,neg) {
+  assert(mode==0-1 || mode==0);
+  sg_ids(pos); sg_ids(neg);
+  assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
+  assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
+  let calls=steps; if scale!=0 && scale!=1 { calls=2*steps; }
+  let manifest=concat(concat("{\"width\":64,\"height\":64,\"latent_side\":8,\"unet_calls\":",text(calls)),"}");
+  if mode==0-1 { print(manifest); return 0; }
+  let cfg=nsu_sd15(128,32); let cc=ncl_sd15_config(128);
+  let p=array(len(pos)*768); let u=array(len(neg)*768);
+  if scale!=0 { p=ncl_encode("clip-sd15.safetensors",pos,cc); }
+  if scale!=1 { u=ncl_encode("clip-sd15.safetensors",neg,cc); }
+  let r=nsg_sample(nss_open("sd15-unet.safetensors"),im_noise(256,seed),p,len(pos),u,len(neg),8,cfg,steps,scale);
+  assert(r[1]==calls);
+  # Original TAESD consumes SD scaled latent directly, not /0.18215.
+  let rgb=ta_rgb8(ta_decode_file("taesd_decoder.safetensors",r[0],8,8));
+  png("sd15.png",64,64,rgb);
+  let i=0; while i<len(r[0]) { print(r[0][i]); i=i+1; }
+  print(manifest);
+}

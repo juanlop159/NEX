@@ -1,0 +1,20 @@
+# Natural ASCII prompt entrypoint. Text files preserve literal text.
+# No silent Unicode normalization/truncation, fixed 77-position contexts.
+use "../lib/creator_sd15_job.nex";
+use "../lib/clip_tokenizer.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0 || mode==1);
+  let job=json_parse(read("sd15-prompt.json")); let seed=json_get(job,"seed");
+  let steps=json_get(job,"steps"); let scale=json_get(job,"guidance");
+  assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
+  assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
+  let idx=nct_sd15(read("clip-vocab.json"),read("clip-merges.txt"));
+  let pos=nct_encode(idx,read("prompt.txt"),77);
+  let neg=nct_encode(idx,read("negative.txt"),77);
+  # Token inspection only, no model checkpoint access.
+  if mode==1 {
+    let i=0; while i<77 { print(pos[i]); i=i+1; }
+    i=0; while i<77 { print(neg[i]); i=i+1; } return 0;
+  }
+  return sg_job(mode,seed,steps,scale,pos,neg);
+}

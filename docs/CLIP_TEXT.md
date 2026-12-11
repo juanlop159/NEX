@@ -80,3 +80,25 @@ corrected candidate and real-weight tests are still required.
 ## Conditioned denoiser work
 
 [SD spatial transformer](SD_TRANSFORMER.md) adds original-layout conditioned attention and GEGLU, and a separate pinned real-weight spatial-block gate.
+
+## Original ASCII tokenizer and 77-position prompt route
+
+lib/clip_tokenizer.nex implements ASCII lowercasing, whitespace
+separation, CLIP contraction alternatives, letter runs, single
+digits, punctuation runs, end-of-word markers and ranked BPE.
+The original vocab.json is indexed by string, merges.txt by integer
+pair, with bounded open addressing. It expects 49,408 unique IDs,
+48,894 unique merges and original BOS/EOS IDs. It pads with EOS to
+77 positions and refuses overflow rather than truncating. Literal
+special-token markup, ampersands (HTML normalization ambiguity),
+angle brackets and non-ASCII bytes are refused. No Unicode/FTFY
+equivalence claim; accented Spanish is not yet supported.
+
+The [publisher tokenizer directory](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/tree/f03de327dd89b501a01da37fc5240cf4fdba85a1/tokenizer)
+is pinned by revision. The real gate downloads vocab.json and
+merges.txt from that revision, records their observed SHA-256
+(not yet pre-pinned), compares 616 IDs across eight ASCII prompts
+with independent transformers.CLIPTokenizer and includes all
+77 positions. Synthetic fixture checks 48 exact IDs and six refusals.
+External transformers is a test-only dependency. No full-context
+original-weight CLIP or prompt-to-image pass is established yet.
