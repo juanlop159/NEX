@@ -37,12 +37,13 @@ def main():
     assert render["status"]=="rendered_unverified"
     assert identity["source_commit"]==subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip()
     assert identity["clip_sha256"]==CLIP_SHA and identity["unet_sha256"]==UNET_SHA and identity["decoder_sha256"]==DECODER_SHA
-    assert identity["guidance"]==1 and identity["latent_side"]==8 and 2<=identity["steps"]<=32
+    assert identity["guidance"]==1 and identity["latent_side"] in (8,16) and 2<=identity["steps"]<=32
+    side=identity["latent_side"]
     state=load_state(work/"trajectory.json",identity); steps=identity["steps"]
     assert state["step"]==steps and len(state["history"])==steps and state["unet"] is None
     assert render["state_sha256"]==hash_state(state) and render["latent_sha256"]==hash_state(state["latent"])
     assert digest(work/"sd15.png")==render["image_sha256"]
-    x=noise(identity["seed"],256); initial=compare(state["initial_latent"],x,"initial noise")
+    x=noise(identity["seed"],side*side*4); initial=compare(state["initial_latent"],x,"initial noise")
     ctx=clip_ref(clip,0,ids_override=identity["ids"],return_values=True)
     context=compare(state["context"],ctx,"CLIP context")
     alphas=[]; prod=1.; lo=math.sqrt(.00085); hi=math.sqrt(.012)
@@ -51,7 +52,7 @@ def main():
     times=[(steps-1-i)*(1000//steps)+1 for i in range(steps)]
     records=[]
     for i,t in enumerate(times):
-        result=unet_ref(unet,0,initial=x,context=ctx,timestep=t); e=result[96:]; h=state["history"][i]
+        result=unet_ref(unet,0,initial=x,context=ctx,timestep=t,side=side); e=result[96:]; h=state["history"][i]
         assert h["step"]==i and h["epsilon_sha256"]==hash_state(h["epsilon"]) and h["latent_sha256"]==hash_state(h["latent"])
         assert h["stage_trace"][::3]==result[:96:3]
         stage=compare(h["stage_trace"],result[:96],f"step {i} stage trace")
@@ -61,15 +62,15 @@ def main():
         latent=compare(h["latent"],x,f"step {i} latent")
         records.append(dict(step=i,timestep=t,stage=stage,epsilon=eps,latent=latent))
     final=compare(state["latent"],x,"final latent"); assert state["latent"]==state["history"][-1]["latent"]
-    rgb=decoder_ref(decoder,8,latent_override=x,return_values=True)
+    rgb=decoder_ref(decoder,side,latent_override=x,return_values=True)
     expected=bytes(math.floor(255*max(0,min(1,v))+.5) for v in rgb)
     with Image.open(work/"sd15.png") as img:
-        assert img.size==(64,64); got=img.convert("RGB").tobytes()
-    assert len(got)==len(expected)==12288
+        assert img.size==(side*8,side*8); got=img.convert("RGB").tobytes()
+    assert len(got)==len(expected)==side*side*64*3
     mismatch=sum(a!=b for a,b in zip(got,expected)); assert mismatch==0,("RGB mismatches",mismatch)
     report=dict(schema="nex-sd15-creator-parity/1",status="pass",identity=identity,initial_noise=initial,clip=context,steps=records,
                 final_latent=final,exact_rgb_bytes=len(got),image_sha256=render["image_sha256"],
-                scope="64x64 explicit-token guidance=1 original-weight pipeline; no semantic quality, full-resolution or speed claim")
+                scope=f"{side*8}x{side*8} explicit-token guidance=1 original-weight pipeline; no semantic quality, full-resolution or speed claim")
     with a.report.open("x") as f: json.dump(report,f,indent=2)
     print(json.dumps(report,indent=2))
 if __name__=="__main__": main()

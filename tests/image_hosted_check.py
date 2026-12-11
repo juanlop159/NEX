@@ -10,6 +10,7 @@ ORACLES={
     "sd_resume_step_check.py": ("tests/sd_resume_step.nex",),
 }
 PROGRAMS={path for fixtures in ORACLES.values() for path in fixtures}
+ADDITIONAL_ORACLES=("sd_resume_16_check.py",)
 def check_registration(native_programs,programs):
     assert PROGRAMS.isdisjoint(native_programs),"hosted/native fixture overlap"
     assert PROGRAMS<=set(programs),"missing hosted IMAGE fixture"
@@ -22,10 +23,10 @@ def check_registration(native_programs,programs):
 def check(exe):
     if not __debug__: raise SystemExit("assertions must be enabled")
     exe=pathlib.Path(exe).resolve()
-    for oracle in ORACLES:
+    for oracle in (*ORACLES,*ADDITIONAL_ORACLES):
         p=subprocess.run([sys.executable,"-u",str(ROOT/"tests"/oracle),str(exe)],capture_output=True,text=True)
         print(p.stdout,end="")
         if p.stderr: print(p.stderr,file=sys.stderr,end="")
         assert p.returncode==0,(oracle,p.returncode)
-    print("PASS hosted IMAGE process-level oracles (3)")
+    print(f"PASS hosted IMAGE process-level oracles ({len(ORACLES)+len(ADDITIONAL_ORACLES)})")
 if __name__=="__main__": check(sys.argv[1])

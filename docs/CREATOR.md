@@ -479,3 +479,28 @@ an explicit hosted-only registry and an executing harness in test.sh
 and image_qa.py. The native historical corpus checks membership before
 executing; historical goldens are untouched. Native IMAGE oracles
 remain a separate set. This correction awaits fresh CI execution.
+
+## Experimental 128x128 recovered trajectory
+
+The diagnostic runner now accepts --latent-side 16 (default 8 is
+unchanged). It selects the extended range-backed decoder only for
+16-side input, preserves guidance=1 and the deterministic DDIM route,
+and records the actual side in the immutable job identity. The
+independent end-to-end oracle accepts either 8 or 16 and retains all
+original tolerances. Use a NEW work directory and the exact new build:
+
+```sh
+python3 tests/sd15_creator_resume.py --clip /tmp/clip-sd15.safetensors \\
+  --unet /tmp/sd15-unet.safetensors --decoder /tmp/taesd_decoder.safetensors \\
+  --nex bin/nex-linux-amd64 --work /tmp/nex-sd15-128 \\
+  --latent-side 16 --steps 2 --segment-stages 1 --max-segments 8
+```
+
+Repeat same job until complete; run sd15_creator_parity.py with the same
+weights and work directory. Do not migrate the already validated
+09b2d00 job. Existing 16 MiB snapshot cap remains, so a real large-state
+job may be refused if its serialization exceeds that cap. No claim of
+original-weight success yet. New synthetic oracle compares all 192 trace
+fields, 1,024 epsilon and 1,024 post-step latent values across two steps
+and fresh processes. Real decoder-only 128px parity is a prerequisite
+(see TAESD.md). More steps and CFG are still separate quality work.

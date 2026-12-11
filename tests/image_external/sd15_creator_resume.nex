@@ -7,17 +7,21 @@ fn main() {
   let job=json_parse(read("job.json")); let seed=json_get(job,"seed");
   let ids=json_get(job,"positive_ids"); sg_ids(ids);
   assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
-  let cfg=nsu_sd15(128,32);
+  let cfg=nsu_sd15(128,32); let n=json_get(job,"latent_side");
+  assert(n==8 || n==16); nsu_config(cfg,n,len(ids));
   if mode==0 {
-    nsr_emit_pair(im_noise(256,seed),ncl_encode("clip-sd15.safetensors",ids,ncl_sd15_config(128))); return 0;
+    nsr_emit_pair(im_noise(n*n*4,seed),ncl_encode("clip-sd15.safetensors",ids,ncl_sd15_config(128))); return 0;
   }
   if mode==3 {
-    let x=nsj_copy_numbers(json_parse(read("latent.json")),256);
-    png("sd15.png",64,64,ta_rgb8(ta_decode_file("taesd_decoder.safetensors",x,8,8)));
+    let x=nsj_copy_numbers(json_parse(read("latent.json")),n*n*4);
+    let rgb=array(1);
+    if n==8 { rgb=ta_rgb8(ta_decode_file("taesd_decoder.safetensors",x,n,n)); }
+    else { rgb=ta_rgb8(ta_decode_file_extended("taesd_decoder.safetensors",x,n,n,0)); }
+    png("sd15.png",n*8,n*8,rgb);
     print("PASS SD15 staged decode"); return 0;
   }
   let step=arg(1); let steps=arg(2);
   # DDIM only requires the completed state, not opening model weights.
   let s=list(); if mode==1 { s=nss_open("sd15-unet.safetensors"); }
-  return nsr_step_job(s,mode,step,steps,8,len(ids),cfg);
+  return nsr_step_job(s,mode,step,steps,n,len(ids),cfg);
 }

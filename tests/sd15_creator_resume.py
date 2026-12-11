@@ -71,6 +71,7 @@ def main():
         p.add_argument("--"+name,type=pathlib.Path,required=True)
     p.add_argument("--seed",type=int,default=17); p.add_argument("--steps",type=int,choices=range(2,33),default=2)
     p.add_argument("--ids",type=int,nargs="+",default=[49406,3306,1002,49407])
+    p.add_argument("--latent-side",type=int,choices=(8,16),default=8)
     p.add_argument("--segment-stages",type=int,choices=range(1,9),default=1)
     p.add_argument("--max-segments",type=int,default=0,help="0 = run remaining; positive = stop after committed segments")
     p.add_argument("--timeout",type=int,default=1800)
@@ -80,7 +81,7 @@ def main():
     assert digest(clip)==CLIP_SHA and digest(unet)==UNET_SHA and digest(decoder)==DECODER_SHA
     identity=dict(schema="nex-sd15-creator-resume/1",source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
                   binary_sha256=digest(exe),clip_sha256=CLIP_SHA,unet_sha256=UNET_SHA,decoder_sha256=DECODER_SHA,
-                  seed=a.seed,ids=a.ids,steps=a.steps,guidance=1,latent_side=8)
+                  seed=a.seed,ids=a.ids,steps=a.steps,guidance=1,latent_side=a.latent_side)
     work.mkdir(parents=True,exist_ok=True)
     import fcntl
     with (work/"trajectory.lock").open("a") as lock:
@@ -89,9 +90,9 @@ def main():
             d=pathlib.Path(tmp)
             for path,name in ((clip,"clip-sd15.safetensors"),(unet,"sd15-unet.safetensors"),(decoder,"taesd_decoder.safetensors")):
                 (d/name).symlink_to(path)
-            (d/"job.json").write_bytes(canonical(dict(seed=a.seed,positive_ids=a.ids)))
+            (d/"job.json").write_bytes(canonical(dict(seed=a.seed,positive_ids=a.ids,latent_side=a.latent_side)))
             prefix=[str(exe),"run",str(ROOT/"tests/image_external/sd15_creator_resume.nex")]
-            state=drive(prefix,d,work,identity,a.steps,256,len(a.ids)*768,a.segment_stages,a.timeout,a.max_segments)
+            state=drive(prefix,d,work,identity,a.steps,a.latent_side*a.latent_side*4,len(a.ids)*768,a.segment_stages,a.timeout,a.max_segments)
             if state["step"]!=a.steps:
                 print(json.dumps(dict(status="partial",completed_steps=state["step"],completed_stages=state["unet"][0] if state["unet"] else 0)),flush=True); return
             assert state["unet"] is None
@@ -104,7 +105,7 @@ def main():
             out,log=command(prefix,[3],d,work,a.timeout,"decode")
             assert out.strip()=="PASS SD15 staged decode"
             img=(d/"sd15.png").read_bytes()
-            assert img[:8]==b"\x89PNG\r\n\x1a\n" and img[12:16]==b"IHDR" and struct.unpack(">II",img[16:24])==(64,64)
+            assert img[:8]==b"\x89PNG\r\n\x1a\n" and img[12:16]==b"IHDR" and struct.unpack(">II",img[16:24])==(a.latent_side*8,a.latent_side*8)
             # Atomic output publication. Never call this numerical parity.
             fd,name=tempfile.mkstemp(dir=work,prefix=".image-")
             try:
@@ -114,7 +115,7 @@ def main():
                 if os.path.exists(name): os.unlink(name)
             report=dict(status="rendered_unverified",identity=identity,completed_steps=a.steps,
                         image_sha256=digest(work/"sd15.png"),latent_sha256=hash_state(state["latent"]),state_sha256=hash_state(state),
-                        decode_log=log,scope="actual 64x64 PNG; independent end-to-end parity and semantic quality not established")
+                        decode_log=log,scope=f"actual {a.latent_side*8}x{a.latent_side*8} PNG; independent end-to-end parity and semantic quality not established")
             with (work/"render-report.json").open("x") as f: json.dump(report,f,indent=2)
             print(json.dumps(report,indent=2),flush=True)
 if __name__=="__main__": main()

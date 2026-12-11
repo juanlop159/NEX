@@ -4,7 +4,8 @@ import argparse,hashlib,json,math,pathlib,subprocess,sys,tempfile
 from taesd_check import measured,ROOT
 from sd15_spatial_check import digest,REV,SHA
 
-def reference(path,case,initial=None,context=None,timestep=501):
+def reference(path,case,initial=None,context=None,timestep=501,side=8):
+    assert side in (8,16)
     import torch
     from torch.nn import functional as F
     from safetensors import safe_open
@@ -54,7 +55,7 @@ def reference(path,case,initial=None,context=None,timestep=501):
             value,gate=linear(ln(y,b+"norm3"),b+"ff.net.0.proj").chunk(2,dim=-1)
             y=y+linear(value*F.gelu(gate,approximate="none"),b+"ff.net.2")
             return x+conv(y.T.reshape(1,c,h,width),n+".proj_out")
-        x=torch.tensor([(i*7%53-26)/32 for i in range(256)] if initial is None else initial,dtype=dtype).reshape(1,8,8,4).permute(0,3,1,2)
+        x=torch.tensor([(i*7%53-26)/32 for i in range(side*side*4)] if initial is None else initial,dtype=dtype).reshape(1,side,side,4).permute(0,3,1,2)
         y=conv(x,"conv_in"); mark(y); skips=[y]
         for level in range(4):
             b=f"down_blocks.{level}."
@@ -76,7 +77,7 @@ def reference(path,case,initial=None,context=None,timestep=501):
         assert not skips
         y=conv(F.silu(gn(y,"conv_norm_out")),"conv_out"); mark(y)
         assert seen==set(p.keys()),sorted(set(p.keys())-seen)
-        assert tuple(y.shape)==(1,4,8,8) and len(trace)==96
+        assert tuple(y.shape)==(1,4,side,side) and len(trace)==96
         return trace+y.permute(0,2,3,1).reshape(-1).tolist()
 
 def main():

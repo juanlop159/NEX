@@ -11,6 +11,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         d=pathlib.Path(tmp); work=d/"job"; work.mkdir(); cwd=d/"runtime"; cwd.mkdir()
         (cwd/"sd-unet-fixture.safetensors").write_bytes(data)
+        (cwd/"fixture-job.json").write_text('{"side":8}')
         prefix=[str(exe),"run",str(ROOT/"tests/sd_resume_step.nex")]
         identity=dict(schema="synthetic-resume/1",steps=2)
         # One segment, exit drive, then reload persistent state repeatedly.
