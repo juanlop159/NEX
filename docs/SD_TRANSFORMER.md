@@ -236,3 +236,46 @@ experimental routes and all their dedicated tests/real-weight A/B.
 The full original U-Net and actual render are still unverified;
 previous local sessions disconnected without complete reports.
 Do not treat a runner interruption as a numerical model failure.
+
+## Restartable staged reference and diagnostic snapshots
+
+lib/sd_journey.nex expresses the same uncached U-Net topology as
+32 ordered instructions. A job-local state owns the stage cursor,
+current activation, time embedding, skip stack/channel stack and
+trace. It validates retained shapes and trace boundaries at each
+requested cut. The existing monolithic route is unchanged.
+Synthetic staged oracle checks 224 independent values and exact
+monolithic parity at seven cuts; snapshot tests start fresh
+processes and require identical final state after four cuts.
+No durable snapshot of the K/V cache is included.
+
+lib/sd_snapshot.nex restores a bounded JSON state and emits
+round-trip-checked numeric stdout. It refuses malformed lengths
+and shape metadata. The diagnostic harness performs local file
+persistence because generic file writes are not available in the
+current hosted NEX surface. All neural operations are in NEX;
+Python is test-only orchestration and independent FP64 reference.
+
+```sh
+python3 tests/sd15_journey_resume.py --weights /tmp/sd15-unet.safetensors \
+  --nex bin/nex-linux-amd64 --work /tmp/nex-sd15-job \
+  --segment-stages 1 --stop-after 8
+# Resume in the SAME dedicated directory with the same exact build and weights.
+python3 tests/sd15_journey_resume.py --weights /tmp/sd15-unet.safetensors \
+  --nex bin/nex-linux-amd64 --work /tmp/nex-sd15-job \
+  --segment-stages 1 --stop-after 32
+```
+
+The harness atomically commits each completed segment to resume.json,
+binds it to the exact source commit, binary hash, original checkpoint
+hash and case, verifies the state hash on resume, and holds an
+exclusive local job lock. Interrupted segments leave the preceding
+checkpoint intact; logs remain for inspection. The hash protects
+against accidental alteration, not hostile changes by a local writer.
+Use a dedicated trusted local directory. Do not resume across
+different builds or weights. A partial state is not a PASS.
+Only after all 32 stages and the independent FP64 comparison
+does report.json record a numerical pass. The harness is Linux/macOS
+specific, test-only, and may add substantial process, parse and
+serialization overhead; no performance or visual quality claim.
+Actual original-weight staged execution is pending.

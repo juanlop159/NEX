@@ -1,0 +1,44 @@
+# Hosted diagnostic snapshot codec. Computation remains in NEX.
+# Generic file writes are unavailable; a test harness persists stdout.
+# Snapshot is trusted local data bound to an immutable job by its harness.
+use "sd_journey.nex";
+use "json.nex";
+fn nsj_copy_numbers(v,expected) {
+  assert(len(v)==expected && expected>=0 && expected<=1048576);
+  if expected==0 { return list(); }
+  let out=array(expected); let i=0;
+  while i<expected { assert(abs(v[i])<=1e100); out[i]=v[i]; i=i+1; }
+  return out;
+}
+fn nsj_restore(raw,n,nk,cfg) {
+  assert(len(raw)>=2 && len(raw)<=16777216);
+  let q=json_parse(raw); assert(len(q)==8);
+  let ops=nsj_program(cfg); let l=nsj_layout(cfg,n,q[0],ops);
+  assert(q[1]==l[0] && q[2]==l[1] && len(q[5])==len(l[2]) && len(q[6])==len(l[3]));
+  let state=list(); push(state,q[0]); push(state,q[1]); push(state,q[2]);
+  push(state,nsj_copy_numbers(q[3],l[0]*l[0]*l[1]));
+  let td=0; if q[0]>0 { td=4*cfg[1]; }
+  push(state,nsj_copy_numbers(q[4],td)); let skips=list(); let channels=list();
+  let i=0; while i<len(l[2]) {
+    push(skips,nsj_copy_numbers(q[5][i],l[2][i])); assert(q[6][i]==l[3][i]);
+    push(channels,q[6][i]); i=i+1;
+  }
+  push(state,skips); push(state,channels); let trace=list();
+  assert(len(q[7])==3*q[0]); i=0;
+  while i<len(q[7]) { assert(abs(q[7][i])<=1e100); push(trace,q[7][i]); i=i+1; }
+  push(state,trace); nsj_validate(state,n,nk,cfg,ops); return state;
+}
+fn nsj_emit_number(v) {
+  assert(abs(v)<=1e100); let s=text(v); assert(parse_number(s)==v); print(s); return 0;
+}
+fn nsj_emit_vector(v) {
+  print(len(v)); let i=0;
+  while i<len(v) { nsj_emit_number(v[i]); i=i+1; } return 0;
+}
+fn nsj_emit(state,n,nk,cfg) {
+  nsj_validate(state,n,nk,cfg,nsj_program(cfg));
+  print("NEX-SD-STATE/1"); print(state[0]); print(state[1]); print(state[2]);
+  nsj_emit_vector(state[3]); nsj_emit_vector(state[4]); print(len(state[5]));
+  let i=0; while i<len(state[5]) { nsj_emit_vector(state[5][i]); i=i+1; }
+  nsj_emit_vector(state[6]); nsj_emit_vector(state[7]); print("END NEX-SD-STATE/1"); return 0;
+}

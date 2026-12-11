@@ -1,0 +1,13 @@
+use "../../lib/sd_snapshot.nex";
+fn main() {
+  let mode=arg(0); let target=arg(1); let resume=arg(2);
+  assert((mode==0 || mode==1) && (resume==0 || resume==1));
+  let cfg=nsu_sd15(128,32); let x=array(256); let ctx=array(3072); let i=0;
+  while i<len(x) { x[i]=(i*7%53-26)/32; i=i+1; }
+  i=0; while i<len(ctx) { ctx[i]=(i*11%61-30)/32; i=i+1; }
+  if mode==1 { ctx[22]=ctx[22]+1; }
+  let state=nsj_start(x,8,4,cfg);
+  if resume { state=nsj_restore(read("unet-state.json"),8,4,cfg); }
+  nsj_advance(nss_open("sd15-unet.safetensors"),state,ctx,8,4,501,cfg,target);
+  nsj_emit(state,8,4,cfg);
+}
