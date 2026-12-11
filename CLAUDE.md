@@ -1,5 +1,9 @@
 # Working with NEX
 
+Read [docs/DIRECTION.md](docs/DIRECTION.md) first for the owner-defined
+long-term direction and handoff protocol. It applies across assistants,
+chats and development branches; verify the current evidence separately.
+
 NEX is an experimental programming language, not a cloud image/video
 service. Read the repository version and matching documentation before
 writing a program. New source features may not exist in a downloaded
@@ -29,4 +33,4 @@ For a photo/cutout camera shot, see the layered camera section of docs/CREATOR.m
 
 For the supplied-depth route, optional harmonic completion is classical interpolation and does not create correct hidden surfaces. The separate masked CIFAR10 experiment is 32x32 and uses the full U-Net; never market it as high-resolution inpainting or a replacement for a production generator.
 
-The experimental creator_sd15 route accepts explicit CLIP IDs and targets only 64x64 RGB from an 8x8 latent. Do not claim prompt-to-image, full U-Net numerical parity or competitive visual quality until the actual original-weight gates pass. Keep all three checkpoint hashes/licensing separate; no redistributed weights.
+The original-weight 64px two-step Creator route passed numerical/RGB parity at 09b2d00, but produced an abstract/blurry image. ASCII prompts, 128px and CFG routes are experimental; check exact-SHA evidence before claiming support or quality. Keep checkpoint hashes/licensing separate; no redistributed weights. See docs/CREATOR.md.
