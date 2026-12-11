@@ -1,0 +1,17 @@
+# Real-weight single spatial block A/B. Distinct visual input per pass,
+# same context. No whole U-Net speed claim.
+use "../../lib/sd_spatial.nex";
+fn main() {
+  let mode=arg(0); let repeats=arg(1);
+  assert((mode==0 || mode==1) && repeats>=2 && repeats<=8 && floor(repeats)==repeats);
+  let s=nss_open("sd15-unet.safetensors");
+  let x=array(1280); let ctx=array(59136); let i=0;
+  while i<len(ctx) { ctx[i]=(i*11%61-30)/32; i=i+1; }
+  let slot=list(); let j=0;
+  while j<repeats {
+    i=0; while i<len(x) { x[i]=((i*7+j*13)%53-26)/32; i=i+1; }
+    let y=nss_spatial_impl(s,x,ctx,2,2,320,77,768,8,32,"down_blocks.0.attentions.0",128,4,slot,mode);
+    assert(len(slot)==2*mode); i=0; while i<len(y) { print(y[i]); i=i+1; } j=j+1;
+  }
+  print("PASS original SD spatial KV reuse");
+}

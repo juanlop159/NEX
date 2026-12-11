@@ -125,3 +125,18 @@ exact cached/uncached trajectories and traces for partial and
 full budgets, CFG endpoints, changed context in a new job,
 independent budget accounting and three invalid budgets. Real
 weight A/B measurement is required before enabling this by default.
+
+A separate paired A/B gate uses the original 320-channel spatial
+block with 77 synthetic context tokens and distinct 2x2 visual
+inputs per pass. It warms both routes, alternates fresh-process
+order, requires byte-identical serialized output, reports time/RSS
+and paired ratios (no performance threshold). It retains 394,240
+logical bytes and avoids repeats-1 K/V pairs for that one block.
+
+```sh
+python3 tests/sd15_kv_ab.py --weights /tmp/sd15-unet.safetensors \
+  --nex bin/nex-linux-amd64 --report /tmp/sd15-kv-ab.json
+```
+
+The original numerical block gate remains separate. This A/B has
+not been executed by the developer and is not whole-network speed.
