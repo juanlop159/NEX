@@ -358,3 +358,21 @@ max 256 bytes per prompt, and rejects overflow, HTML entity syntax
 and angle brackets. No silent truncation or Unicode approximations.
 The full 77-position route and natural prompt render require
 independent execution; no semantic quality or throughput claims.
+
+## Opt-in cross-attention reuse
+
+Either SD15 job JSON may include `"kv_cache_bytes": 33554432`
+(32 MiB). Default zero preserves the previous manifest and
+uncached route. Range 0..67,108,864 integer bytes. Preflight
+reports the supplied budget, planned logical bytes, retained
+pairs and avoided pair projections over the requested steps.
+A render checks actual populated cache and avoidance counters
+against the plan. The budget covers only decoded cross-attention
+K/V payload, not total process memory or model weights.
+No cache survives between jobs. Both prompt and explicit-ID
+entrypoints use the same planning function. The existing
+no-weight test now includes three active-context/full-budget
+plans, a one-byte budget and invalid-budget refusals.
+
+This opt-in policy is experimental, pending independent numerical
+and paired real-weight timing tests; see SD_TRANSFORMER.md.

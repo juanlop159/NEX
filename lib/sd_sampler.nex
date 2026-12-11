@@ -23,6 +23,13 @@ fn nsg_epsilon(s,x,positive,np,negative,nn,n,t,cfg,scale) {
 # Return [final latent, calls, flat trace, cache telemetry]. Trace per step:
 # [t, previous, calls, first latent, last latent].
 # DDIM leading grid +1 and terminal alpha=alphas[0], no clipping.
+# Same total-budget policy used by runtime and no-weight preflight.
+fn nsg_cache_plans(cfg,n,np,nn,scale,budget) {
+  assert(budget>=0 && budget<=67108864 && floor(budget)==budget && scale>=0 && scale<=30);
+  let pb=floor(budget/2); let nb=budget-pb;
+  if scale==0 { pb=0; nb=budget; } if scale==1 { pb=budget; nb=0; }
+  let r=list(); push(r,nsu_cache_plan(cfg,n,np,pb)); push(r,nsu_cache_plan(cfg,n,nn,nb)); return r;
+}
 fn nsg_sample_cached(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget) {
   assert(budget>=0 && budget<=67108864 && floor(budget)==budget);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
@@ -30,9 +37,7 @@ fn nsg_sample_cached(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget)
   nt_shape(initial,n*n*cfg[0]); nt_finite(initial);
   nt_shape(positive,np*cfg[7]); nt_shape(negative,nn*cfg[7]);
   nt_finite(positive); nt_finite(negative);
-  let pb=floor(budget/2); let nb=budget-pb;
-  if scale==0 { pb=0; nb=budget; } if scale==1 { pb=budget; nb=0; }
-  let pc=nsu_cache_plan(cfg,n,np,pb); let nc=nsu_cache_plan(cfg,n,nn,nb);
+  let plans=nsg_cache_plans(cfg,n,np,nn,scale,budget); let pc=plans[0]; let nc=plans[1];
   let times=nsd_times(1000,steps,1); let a=nsd_sd15_alphas();
   let x=initial; let trace=list(); let total=0; let i=0;
   while i<steps {

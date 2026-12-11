@@ -6,23 +6,45 @@ fn sg_ids(ids) {
   nt_dim(len(ids)); assert(len(ids)<=77); let i=0;
   while i<len(ids) { assert(ids[i]>=0 && ids[i]<49408 && floor(ids[i])==ids[i]); i=i+1; } return 1;
 }
-fn sg_job(mode,seed,steps,scale,pos,neg) {
+# Optional budget in bytes. Existing jobs default to zero. Duplicate
+# cache setting refused rather than selecting one ambiguously.
+fn sg_cache_budget(job) {
+  let budget=0; let seen=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="kv_cache_bytes" { assert(!seen); seen=1; budget=job[i+1]; }
+    i=i+2;
+  }
+  assert(budget>=0 && budget<=67108864 && floor(budget)==budget); return budget;
+}
+fn sg_job_cached(mode,seed,steps,scale,pos,neg,budget) {
   assert(mode==0-1 || mode==0);
   sg_ids(pos); sg_ids(neg);
   assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
   let calls=steps; if scale!=0 && scale!=1 { calls=2*steps; }
-  let manifest=concat(concat("{\"width\":64,\"height\":64,\"latent_side\":8,\"unet_calls\":",text(calls)),"}");
+  let cfg=nsu_sd15(128,32);
+  let plans=nsg_cache_plans(cfg,8,len(pos),len(neg),scale,budget);
+  let bytes=plans[0][1]+plans[1][1]; let pairs=plans[0][2]+plans[1][2];
+  let manifest=concat("{\"width\":64,\"height\":64,\"latent_side\":8,\"unet_calls\":",text(calls));
+  if budget>0 {
+    manifest=concat(manifest,concat(",\"kv_cache_budget_bytes\":",text(budget)));
+    manifest=concat(manifest,concat(",\"planned_kv_bytes\":",text(bytes)));
+    manifest=concat(manifest,concat(",\"planned_kv_pairs\":",text(pairs)));
+    manifest=concat(manifest,concat(",\"planned_avoided_kv_pairs\":",text(pairs*(steps-1))));
+  }
+  manifest=concat(manifest,"}");
   if mode==0-1 { print(manifest); return 0; }
-  let cfg=nsu_sd15(128,32); let cc=ncl_sd15_config(128);
+  let cc=ncl_sd15_config(128);
   let p=array(len(pos)*768); let u=array(len(neg)*768);
   if scale!=0 { p=ncl_encode("clip-sd15.safetensors",pos,cc); }
   if scale!=1 { u=ncl_encode("clip-sd15.safetensors",neg,cc); }
-  let r=nsg_sample(nss_open("sd15-unet.safetensors"),im_noise(256,seed),p,len(pos),u,len(neg),8,cfg,steps,scale);
-  assert(r[1]==calls);
+  let r=nsg_sample_cached(nss_open("sd15-unet.safetensors"),im_noise(256,seed),p,len(pos),u,len(neg),8,cfg,steps,scale,budget);
+  assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1));
   # Original TAESD consumes SD scaled latent directly, not /0.18215.
   let rgb=ta_rgb8(ta_decode_file("taesd_decoder.safetensors",r[0],8,8));
   png("sd15.png",64,64,rgb);
   let i=0; while i<len(r[0]) { print(r[0][i]); i=i+1; }
   print(manifest);
 }
+
+fn sg_job(mode,seed,steps,scale,pos,neg) { return sg_job_cached(mode,seed,steps,scale,pos,neg,0); }
