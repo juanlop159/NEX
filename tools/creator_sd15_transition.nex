@@ -2,6 +2,7 @@
 # This is NOT a temporal denoiser: no optical flow, learned motion or identity guarantee.
 use "../lib/creator_sd15_job.nex";
 use "../lib/json.nex";
+use "../lib/latent_pan.nex";
 
 fn st_seed(seed) { assert(seed>=1 && seed<2147483647 && floor(seed)==seed); return seed; }
 fn st_latent(n,a,b,frame,frames) {
@@ -33,6 +34,25 @@ fn st_name(i) {
   return concat(concat("frame_",suffix),".png");
 }
 
+# Optional pan selects the fixed world field. Equal seeds are required
+# in that mode; the default Gaussian bridge retains its original contract.
+fn st_pan(job,n,a,b) {
+  let pan=array(2); let present=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="pan" {
+      assert(!present); present=1; pan=job[i+1]; nt_shape(pan,2);
+      assert(abs(pan[0])<=n && floor(pan[0])==pan[0] && abs(pan[1])<=n && floor(pan[1])==pan[1]);
+    }
+    i=i+2;
+  }
+  if present { assert(a==b); } else { assert(a!=b); }
+  let result=list(); push(result,present); push(result,pan); return result;
+}
+fn st_initial(n,a,b,frame,frames,motion) {
+  if motion[0] { return nlp_frame(a,n,n,4,motion[1][0],motion[1][1],frame,frames); }
+  return st_latent(n,a,b,frame,frames);
+}
+
 fn main() {
   let mode=arg(0); let frame=arg(1);
   assert(mode==0-2 || mode==0-1 || mode==0 || mode==1 || mode==3);
@@ -51,7 +71,8 @@ fn main() {
     assert(fps>=4 && fps<=60 && floor(fps)==fps && 48000%fps==0);
     assert(frames/fps<=10);
   }
-  let latent=st_latent(n,a,b,frame,frames);
+  let motion=st_pan(job,n,a,b);
+  let latent=st_initial(n,a,b,frame,frames,motion);
   let cfg=nsu_sd15(128,32);
   nsu_config(cfg,n,len(pos)); nsu_config(cfg,n,len(neg));
   let plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy);
@@ -62,6 +83,11 @@ fn main() {
   manifest=concat(manifest,concat(",\"frames\":",text(frames)));
   manifest=concat(manifest,concat(",\"unet_calls\":",text(calls)));
   manifest=concat(manifest,concat(",\"sequence_unet_calls\":",text(calls*frames)));
+  if motion[0] {
+    manifest=concat(manifest,",\"noise_mode\":\"world-pan\"");
+    manifest=concat(manifest,concat(",\"pan_dy\":",text(motion[1][0])));
+    manifest=concat(manifest,concat(",\"pan_dx\":",text(motion[1][1])));
+  }
   if batch {
     let contexts=1; if scale!=0 && scale!=1 { contexts=2; }
     manifest=concat(manifest,concat(",\"fps\":",text(fps)));
@@ -82,7 +108,7 @@ fn main() {
   if batch {
     let i=0;
     while i<frames {
-      let x=st_latent(n,a,b,i,frames);
+      let x=st_initial(n,a,b,i,frames,motion);
       let rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs);
       png(st_name(i),n*8,n*8,rgb);
       i=i+1;
