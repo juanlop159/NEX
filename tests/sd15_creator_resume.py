@@ -51,7 +51,7 @@ def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stag
         done=current[0] if current is not None else 0
         if done<32:
             target=next_target(cuts,context_count//768,done,segment_stages)
-            new,stats=segment([*prefix,"1",str(step),str(steps)],cwd,target,current,work,timeout)
+            new,stats=segment([*prefix,"1",str(step),str(steps)],cwd,target,current,work,timeout,compact=True)
             state["unet"]=new
             event=dict(status="stage_complete",step=step,**stats)
         else:
@@ -96,7 +96,7 @@ def drive_guided(prefix,cwd,work,identity,steps,latent_count,positive_count,nega
             positions=(negative_count if negative else positive_count)//768
             target=next_target(cuts,positions,done,segment_stages)
             mode=5 if negative else 1
-            new,stats=segment([*prefix,str(mode),str(step),str(steps)],cwd,target,current,work,timeout)
+            new,stats=segment([*prefix,str(mode),str(step),str(steps)],cwd,target,current,work,timeout,compact=True)
             state["unet"]=new
             if negative and target==32:
                 assert len(new[3])==latent_count and len(new[7])==96 and not new[5]
