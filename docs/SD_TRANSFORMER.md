@@ -333,3 +333,24 @@ existing bounded blit/GEMM and retains the reference default. Extra
 packed activation values are bounded by the original input shape; no
 new array or work cap. Tests cover tail tiles, bias-free linear and
 bias-bearing 1x1 layouts. Performance is not measured yet.
+
+### Original-weight paired timing gates
+
+The existing sd15_kernel_ab.py now accepts additional explicit routes:
+3 = original 8-side residual conv1, 4 = 16-side residual conv1,
+5 = 16-side spatial proj_in, 6 = 77-position cross K projection.
+The historical default sweep (0/1/2) is unchanged. New routes compare
+reference against patch GEMM (3/4) or shared activation tiles (5/6).
+Each requires exact serialized values before alternating paired fresh
+process timings; independent FP64 tolerance remains unchanged. Record
+peak RSS, wall times, platform and exact source/binary/checkpoint hashes.
+
+```sh
+python3 tests/sd15_kernel_ab.py --clip /tmp/clip-sd15.safetensors \
+  --unet /tmp/sd15-unet.safetensors --nex bin/nex-linux-amd64 \
+  --route 4 --pairs 3 --report /tmp/sd-patch-16-ab.json
+```
+
+Repeat for 3, 5 and 6 with unique report paths. Use isolated runs;
+output serialization and process startup are included. No default
+switch until exact parity and repeatable benefit are demonstrated.
