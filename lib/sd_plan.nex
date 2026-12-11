@@ -16,10 +16,10 @@ fn nsp_linear(s,rows,di,dout,block) {
   if min(block,floor(1048576/di))<1 { s[3]=s[3]+1; }
   return 0;
 }
-fn nsp_conv(s,rows,ci,co,block) {
+fn nsp_conv_limit(s,rows,ci,co,block,limit) {
   nsp_array(s,rows*ci); nsp_array(s,rows*co);
   let work=rows*ci*co*9; s[0]=s[0]+work; s[1]=s[1]+ci*co*9; s[4]=s[4]+1;
-  if work>2000000000 { s[3]=s[3]+1; }
+  if work>limit { s[3]=s[3]+1; }
   if min(block,min(floor(1048576/(ci*9)),floor(200000000/(rows*ci*9))))<1 { s[3]=s[3]+1; }
   return 0;
 }
@@ -30,8 +30,8 @@ fn nsp_attention(s,rows,keys,c,qblock) {
   if min(qblock,floor(50000000/(2*keys*c)))<1 { s[3]=s[3]+1; }
   return 0;
 }
-fn nsp_res(s,rows,ci,co,td,b) {
-  nsp_conv(s,rows,ci,co,b); nsp_linear(s,1,td,co,b); nsp_conv(s,rows,co,co,b);
+fn nsp_res_limit(s,rows,ci,co,td,b,limit) {
+  nsp_conv_limit(s,rows,ci,co,b,limit); nsp_linear(s,1,td,co,b); nsp_conv_limit(s,rows,co,co,b,limit);
   if ci!=co { nsp_linear(s,rows,ci,co,b); }
   return 0;
 }
@@ -63,7 +63,8 @@ fn nsp_mark(table,s,out,live) {
 }
 # Evaluate hypothetical 8/16/32/64 sides without relaxing nsu_config.
 # Baseline SD dispatch: dense downsample, no K/V reuse, tiled GEGLU.
-fn nsp_plan(cfg,n,nk) {
+fn nsp_plan_limit(cfg,n,nk,limit) {
+  assert(limit>=1 && limit<=4000000000 && floor(limit)==limit);
   nt_shape(cfg,10); assert(n==8 || n==16 || n==32 || n==64);
   # Existing configuration validates widths and context independent of n.
   nsu_config(cfg,8,nk);
@@ -71,41 +72,41 @@ fn nsp_plan(cfg,n,nk) {
   let table=list(); let s=array(5); let skips=list(); let widths=list();
   nsp_linear(s,1,cfg[1],td,b); nsp_linear(s,1,td,td,b); nsp_mark(table,s,td,0);
   let h=n; let c=cfg[1]; let live=h*h*c;
-  nsp_conv(s,h*h,cfg[0],c,b); push(skips,live); push(widths,c); nsp_mark(table,s,live,live);
+  nsp_conv_limit(s,h*h,cfg[0],c,b,limit); push(skips,live); push(widths,c); nsp_mark(table,s,live,live);
   let level=0;
   while level<4 {
     let co=cfg[level+1]; let j=0;
     while j<2 {
-      nsp_res(s,h*h,c,co,td,b); c=co;
+      nsp_res_limit(s,h*h,c,co,td,b,limit); c=co;
       if level<3 { nsp_spatial(s,h*h,c,nk,cd,b,qb); }
       let size=h*h*c; live=live+size; push(skips,size); push(widths,c);
       nsp_mark(table,s,size,live); j=j+1;
     }
     if level<3 {
-      nsp_conv(s,h*h,c,c,b); h=h/2;
+      nsp_conv_limit(s,h*h,c,c,b,limit); h=h/2;
       let size=h*h*c; live=live+size; push(skips,size); push(widths,c);
       nsp_mark(table,s,size,live);
     }
     level=level+1;
   }
   assert(len(skips)==12);
-  nsp_res(s,h*h,c,c,td,b); nsp_mark(table,s,h*h*c,live);
+  nsp_res_limit(s,h*h,c,c,td,b,limit); nsp_mark(table,s,h*h*c,live);
   nsp_spatial(s,h*h,c,nk,cd,b,qb); nsp_mark(table,s,h*h*c,live);
-  nsp_res(s,h*h,c,c,td,b); nsp_mark(table,s,h*h*c,live);
+  nsp_res_limit(s,h*h,c,c,td,b,limit); nsp_mark(table,s,h*h*c,live);
   level=0;
   while level<4 {
     let co=cfg[4-level]; let j=0;
     while j<3 {
       let sc=pop(widths); let size=pop(skips); assert(size==h*h*sc); live=live-size;
-      nsp_res(s,h*h,c+sc,co,td,b); c=co;
+      nsp_res_limit(s,h*h,c+sc,co,td,b,limit); c=co;
       if level>0 { nsp_spatial(s,h*h,c,nk,cd,b,qb); }
       nsp_mark(table,s,h*h*c,live); j=j+1;
     }
-    if level<3 { h=h*2; nsp_conv(s,h*h,c,c,b); nsp_mark(table,s,h*h*c,live); }
+    if level<3 { h=h*2; nsp_conv_limit(s,h*h,c,c,b,limit); nsp_mark(table,s,h*h*c,live); }
     level=level+1;
   }
   assert(live==0 && h==n && len(skips)==0 && len(widths)==0);
-  nsp_conv(s,h*h,c,cfg[0],b); nsp_mark(table,s,h*h*cfg[0],0);
+  nsp_conv_limit(s,h*h,c,cfg[0],b,limit); nsp_mark(table,s,h*h*cfg[0],0);
   assert(len(table)==256);
   # [current shape allowed, MACs, logical weight elements, peak single
   # activation elements, peak skip elements, guard violations, op calls].
@@ -117,3 +118,6 @@ fn nsp_plan(cfg,n,nk) {
   }
   let r=list(); push(r,summary); push(r,table); return r;
 }
+
+# Preserve the original static baseline ledger contract.
+fn nsp_plan(cfg,n,nk) { return nsp_plan_limit(cfg,n,nk,2000000000); }

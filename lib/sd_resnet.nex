@@ -54,12 +54,13 @@ fn nsr_selected(x,weight,bias,h,w,ci,co,pos) {
 }
 # Shared range-backed OIHW->OHWI loader. stride=1 preserves dense path;
 # stride=2 uses padding 1 and evaluates only even centers.
-fn nsr_conv_stride(s,x,name,h,w,ci,co,block,stride) {
+fn nsr_conv_stride_limit(s,x,name,h,w,ci,co,block,stride,limit) {
+  assert(limit>=1 && limit<=4000000000 && floor(limit)==limit);
   nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co); nt_shape(x,h*w*ci);
   assert(stride==1 || stride==2); assert(h%stride==0 && w%stride==0);
   let oh=h/stride; let ow=w/stride; let rows=oh*ow; nt_dim(rows*co);
   assert(block>=1 && block<=256 && floor(block)==block);
-  assert(rows*ci*co*9<=2000000000);
+  assert(rows*ci*co*9<=limit);
   let e=ne_entry(s,concat(name,".weight"),nu_shape4(co,ci,3,3));
   let bias=ne_param(s,concat(name,".bias"),ne_shape1(co)); let cap=min(block,floor(1048576/(ci*9)));
   cap=min(cap,floor(200000000/(rows*ci*9))); assert(cap>=1);
@@ -100,15 +101,20 @@ fn nsr_conv_stride(s,x,name,h,w,ci,co,block,stride) {
   }
   return out;
 }
+fn nsr_conv_stride(s,x,name,h,w,ci,co,block,stride) {
+  return nsr_conv_stride_limit(s,x,name,h,w,ci,co,block,stride,2000000000);
+}
 fn nsr_conv(s,x,name,h,w,ci,co,block) { return nsr_conv_stride(s,x,name,h,w,ci,co,block,1); }
-fn nsr_resnet(s,x,temb,name,h,w,ci,co,groups,td,block) {
+fn nsr_resnet_limit(s,x,temb,name,h,w,ci,co,groups,td,block,limit) {
   nt_shape(x,h*w*ci); nt_shape(temb,td);
   let a=nu_norm_silu(s,x,concat(name,".norm1"),h,w,ci,groups,0.00001);
-  a=nsr_conv(s,a,concat(name,".conv1"),h,w,ci,co,block);
+  a=nsr_conv_stride_limit(s,a,concat(name,".conv1"),h,w,ci,co,block,1,limit);
   let time=nsx_linear(s,nu_silu(temb),concat(name,".time_emb_proj"),1,td,co,block,1,0);
   let i=0; while i<len(a) { a[i]=a[i]+time[i%co]; i=i+1; }
-  a=nsr_conv(s,nu_norm_silu(s,a,concat(name,".norm2"),h,w,co,groups,0.00001),concat(name,".conv2"),h,w,co,co,block);
+  a=nsr_conv_stride_limit(s,nu_norm_silu(s,a,concat(name,".norm2"),h,w,co,groups,0.00001),concat(name,".conv2"),h,w,co,co,block,1,limit);
   let skip=x;
   if ci!=co { skip=nsx_linear(s,x,concat(name,".conv_shortcut"),h*w,ci,co,block,1,1); }
   return nx_add(skip,a);
 }
+
+fn nsr_resnet(s,x,temb,name,h,w,ci,co,groups,td,block) { return nsr_resnet_limit(s,x,temb,name,h,w,ci,co,groups,td,block,2000000000); }

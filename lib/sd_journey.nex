@@ -27,11 +27,22 @@ fn nsj_program(cfg) {
 }
 # State [completed stages, h, channels, activation, time embedding,
 #        skip stack, skip channel stack, flat trace].
-fn nsj_start(x,n,nk,cfg) {
-  nsu_config(cfg,n,nk); nt_shape(x,n*n*cfg[0]); nt_finite(x);
+# Explicit opt-in to a larger work envelope. No other operator cap
+# changes. A whole-call 100B MAC ceiling prevents unbounded admission.
+# Old entrypoints still require the existing 8/16 shape guard.
+fn nsj_admit(cfg,n,nk,limit) {
+  assert(limit>=1 && limit<=4000000000 && floor(limit)==limit);
+  assert(n==8 || n==16 || n==32); nsu_config(cfg,8,nk);
+  let plan=nsp_plan_limit(cfg,n,nk,limit)[0];
+  assert(plan[5]==0 && plan[1]<=100000000000);
+  return 1;
+}
+fn nsj_start_limit(x,n,nk,cfg,limit) {
+  nsj_admit(cfg,n,nk,limit); nt_shape(x,n*n*cfg[0]); nt_finite(x);
   let r=list(); push(r,0); push(r,n); push(r,cfg[0]); push(r,x); push(r,list());
   push(r,list()); push(r,list()); push(r,list()); return r;
 }
+fn nsj_start(x,n,nk,cfg) { nsu_config(cfg,n,nk); return nsj_start_limit(x,n,nk,cfg,2000000000); }
 # Expected retained shapes after exactly completed instructions.
 fn nsj_layout(cfg,n,done,ops) {
   assert(done>=0 && done<=32 && floor(done)==done);
@@ -49,8 +60,8 @@ fn nsj_layout(cfg,n,done,ops) {
   }
   let r=list(); push(r,h); push(r,c); push(r,sizes); push(r,channels); return r;
 }
-fn nsj_validate(state,n,nk,cfg,ops) {
-  nsu_config(cfg,n,nk); assert(len(state)==8);
+fn nsj_validate_limit(state,n,nk,cfg,ops,limit) {
+  nsj_admit(cfg,n,nk,limit); assert(len(state)==8);
   let done=state[0]; let l=nsj_layout(cfg,n,done,ops);
   assert(state[1]==l[0] && state[2]==l[1]); nt_shape(state[3],l[0]*l[0]*l[1]); nt_finite(state[3]);
   if done==0 { assert(len(state[4])==0); }
@@ -60,7 +71,7 @@ fn nsj_validate(state,n,nk,cfg,ops) {
   while i<len(l[2]) {
     nt_shape(state[5][i],l[2][i]); nt_finite(state[5][i]); assert(state[6][i]==l[3][i]); i=i+1;
   }
-  let plan=nsp_plan(cfg,n,nk)[1]; i=0;
+  let plan=nsp_plan_limit(cfg,n,nk,limit)[1]; i=0;
   while i<done {
     assert(state[7][3*i]==plan[8*i+1]);
     assert(abs(state[7][3*i+1])<=1e100 && abs(state[7][3*i+2])<=1e100); i=i+1;
@@ -71,10 +82,11 @@ fn nsj_validate(state,n,nk,cfg,ops) {
   }
   return 1;
 }
+fn nsj_validate(state,n,nk,cfg,ops) { nsu_config(cfg,n,nk); return nsj_validate_limit(state,n,nk,cfg,ops,2000000000); }
 # Advance one or more stages. Input context, config, timestep and source
 # must remain identical throughout a job. No reuse across unrelated jobs.
-fn nsj_advance(s,state,ctx,n,nk,t,cfg,target) {
-  let ops=nsj_program(cfg); nsj_validate(state,n,nk,cfg,ops);
+fn nsj_advance_limit(s,state,ctx,n,nk,t,cfg,target,limit) {
+  let ops=nsj_program(cfg); nsj_validate_limit(state,n,nk,cfg,ops,limit);
   nt_shape(ctx,nk*cfg[7]); nt_finite(ctx); assert(t>=0 && t<=999 && floor(t)==t);
   assert(target>=state[0] && target<=32 && floor(target)==target);
   let g=cfg[5]; let heads=cfg[6]; let cd=cfg[7]; let b=cfg[8]; let qb=cfg[9]; let td=4*cfg[1];
@@ -84,26 +96,28 @@ fn nsj_advance(s,state,ctx,n,nk,t,cfg,target) {
     if k==0 {
       state[4]=nsr_embedding(s,t,cfg[1],td,b); nsu_trace(state[7],state[4]);
     } else {
-      if k==1 { y=nsr_conv(s,y,"conv_in",h,h,c,co,b); c=co; }
+      if k==1 { y=nsr_conv_stride_limit(s,y,"conv_in",h,h,c,co,b,1,limit); c=co; }
       if k==2 {
         let p=nsu_name("down_blocks.",level,".");
-        y=nsr_resnet(s,y,temb,nsu_name(concat(p,"resnets."),j,""),h,h,c,co,g,td,b); c=co;
+        y=nsr_resnet_limit(s,y,temb,nsu_name(concat(p,"resnets."),j,""),h,h,c,co,g,td,b,limit); c=co;
         if level<3 { y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(p,"attentions."),j,""),b,qb); }
       }
       if k==3 { y=nsu_down(s,y,nsu_name("down_blocks.",level,".downsamplers.0.conv"),h,h,c,b); h=h/2; }
-      if k==4 { y=nsr_resnet(s,y,temb,nsu_name("mid_block.resnets.",j,""),h,h,c,c,g,td,b); }
+      if k==4 { y=nsr_resnet_limit(s,y,temb,nsu_name("mid_block.resnets.",j,""),h,h,c,c,g,td,b,limit); }
       if k==5 { y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,"mid_block.attentions.0",b,qb); }
       if k==6 {
         let p=nsu_name("up_blocks.",level,"."); let skip=pop(state[5]); let sc=pop(state[6]); nt_shape(skip,h*h*sc);
-        y=nsr_resnet(s,nu_concat(y,skip,h,h,c,sc),temb,nsu_name(concat(p,"resnets."),j,""),h,h,c+sc,co,g,td,b); c=co;
+        y=nsr_resnet_limit(s,nu_concat(y,skip,h,h,c,sc),temb,nsu_name(concat(p,"resnets."),j,""),h,h,c+sc,co,g,td,b,limit); c=co;
         if level>0 { y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(p,"attentions."),j,""),b,qb); }
       }
-      if k==7 { y=nu_up2(y,h,h,c); h=h*2; y=nsr_conv(s,y,nsu_name("up_blocks.",level,".upsamplers.0.conv"),h,h,c,c,b); }
-      if k==8 { y=nsr_conv(s,nu_norm_silu(s,y,"conv_norm_out",h,h,c,g,0.00001),"conv_out",h,h,c,co,b); c=co; }
+      if k==7 { y=nu_up2(y,h,h,c); h=h*2; y=nsr_conv_stride_limit(s,y,nsu_name("up_blocks.",level,".upsamplers.0.conv"),h,h,c,c,b,1,limit); }
+      if k==8 { y=nsr_conv_stride_limit(s,nu_norm_silu(s,y,"conv_norm_out",h,h,c,g,0.00001),"conv_out",h,h,c,co,b,1,limit); c=co; }
       if k==1 || k==2 || k==3 { push(state[5],y); push(state[6],c); }
       state[1]=h; state[2]=c; state[3]=y; nsu_trace(state[7],y);
     }
     state[0]=state[0]+1;
   }
-  nsj_validate(state,n,nk,cfg,ops); return state;
+  nsj_validate_limit(state,n,nk,cfg,ops,limit); return state;
 }
+
+fn nsj_advance(s,state,ctx,n,nk,t,cfg,target) { nsu_config(cfg,n,nk); return nsj_advance_limit(s,state,ctx,n,nk,t,cfg,target,2000000000); }
