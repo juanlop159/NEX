@@ -201,3 +201,17 @@ full-weight oracle remains unchanged for the default route.
 The hosted synthetic profile fixture checks all 64 stage events
 and 448 numerical values across two cases; native regular path
 remains separately covered. No full-weight pass asserted yet.
+
+## Row-bounded feed-forward activations
+
+nsx_geglu_rows retains only a selected independent row tile's
+combined value/gate projection and gated features. Default nsx_geglu
+uses the whole row set when it fits, otherwise limits the tile
+to floor(1048576/(2*hidden)). The full-layer 2-billion-product
+projection cap remains, as do input/output and other operator caps.
+No approximation or cross-row dependency is introduced. The
+tradeoff is repeated weight reads for multiple row tiles, so this
+is a memory-oriented fallback, not a speedup. The synthetic
+seven-row fixture checks tile sizes 1/3/7 exactly, all 28 independent
+values and three refusals. This does NOT enable 64x64 latent
+resolution: other activation and attention caps remain.

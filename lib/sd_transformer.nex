@@ -80,7 +80,7 @@ fn nsx_attend(s,x,kv,name,nq,nk,heads,hd,block,qblock) {
   return nsx_linear(s,a,concat(name,".to_out.0"),nq,d,d,block,1,0);
 }
 # GEGLU uses original projection order [value,gate], exact GELU gate.
-fn nsx_geglu(s,x,name,rows,d,hidden,block) {
+fn nsx_geglu_reference(s,x,name,rows,d,hidden,block) {
   nt_dim(hidden); nt_dim(rows*2*hidden);
   let both=nsx_linear(s,x,concat(name,".net.0.proj"),rows,d,2*hidden,block,1,0);
   let gated=array(rows*hidden); let i=0;
@@ -89,6 +89,27 @@ fn nsx_geglu(s,x,name,rows,d,hidden,block) {
     while j<hidden { gated[i*hidden+j]=both[i*2*hidden+j]*nbt_gelu(both[i*2*hidden+hidden+j]); j=j+1; } i=i+1;
   }
   return nsx_linear(s,gated,concat(name,".net.2"),rows,hidden,d,block,1,0);
+}
+# Feed-forward rows are independent. Retain only the current widened
+# row tile and final output. Weight slices are reread per row tile;
+# no wall-time improvement claimed. Preserve full-layer work cap.
+fn nsx_geglu_rows(s,x,name,rows,d,hidden,block,rowblock) {
+  nt_dim(rows); nt_dim(d); nt_dim(hidden); nt_shape(x,rows*d);
+  nt_dim(rowblock); assert(rowblock<=rows && rows*d*2*hidden<=2000000000);
+  let cap=min(rowblock,floor(1048576/(2*hidden))); assert(cap>=1);
+  if cap==rows { return nsx_geglu_reference(s,x,name,rows,d,hidden,block); }
+  let out=array(rows*d); let first=0;
+  while first<rows {
+    let count=min(cap,rows-first); let a=array(count*d); let i=0;
+    while i<len(a) { a[i]=x[first*d+i]; i=i+1; }
+    let y=nsx_geglu_reference(s,a,name,count,d,hidden,block); i=0;
+    while i<len(y) { out[first*d+i]=y[i]; i=i+1; }
+    first=first+count;
+  }
+  return out;
+}
+fn nsx_geglu(s,x,name,rows,d,hidden,block) {
+  return nsx_geglu_rows(s,x,name,rows,d,hidden,block,rows);
 }
 fn nsx_block_impl(s,x,ctx,nq,nk,heads,hd,cd,hidden,name,block,qblock,slot,retain) {
   assert(retain==0 || retain==1); assert(len(slot)==0 || (retain && len(slot)==2));

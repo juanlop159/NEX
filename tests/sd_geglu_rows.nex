@@ -1,0 +1,15 @@
+use "../lib/sd_transformer.nex";
+fn main() {
+  let mode=arg(0); let s=ne_open("sd-transformer.safetensors");
+  let x=array(28); let i=0;
+  while i<len(x) { x[i]=(i*7%23-11)/16; i=i+1; }
+  if mode==1 { nsx_geglu_rows(s,x,"block.ff",7,4,5,3,0); return 0; }
+  if mode==2 { nsx_geglu_rows(s,x,"block.ff",7,4,5,3,8); return 0; }
+  if mode==3 { nsx_geglu_rows(s,x,"block.ff",7,4,5,3,2.5); return 0; }
+  let a=nsx_geglu_reference(s,x,"block.ff",7,4,5,3);
+  let b=nsx_geglu_rows(s,x,"block.ff",7,4,5,3,3);
+  let c=nsx_geglu_rows(s,x,"block.ff",7,4,5,1,1);
+  assert(len(a)==28 && len(b)==28 && len(c)==28);
+  i=0; while i<len(a) { assert(a[i]==b[i] && a[i]==c[i]); print(b[i]); i=i+1; }
+  print("PASS SD GEGLU row tiling");
+}
