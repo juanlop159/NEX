@@ -4,7 +4,7 @@ use "bert_tiny.nex";
 use "online_attention.nex";
 # Original Linear [out,in] or Conv2d [out,in,1,1]. Bias is explicit.
 # Read output blocks, split query rows to stay within existing GEMM cap.
-fn nsx_linear(s,x,name,rows,di,dout,block,bias_on,conv) {
+fn nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv) {
   nt_dim(rows); nt_dim(di); nt_dim(dout); nt_shape(x,rows*di); nt_dim(rows*dout);
   assert(block>=1 && block<=256 && floor(block)==block);
   assert((bias_on==0 || bias_on==1) && (conv==0 || conv==1));
@@ -36,6 +36,15 @@ fn nsx_linear(s,x,name,rows,di,dout,block,bias_on,conv) {
     first=first+count;
   }
   return out;
+}
+fn nsx_linear(s,x,name,rows,di,dout,block,bias_on,conv) {
+  if rows>128 || rows>dout { return nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv); }
+  assert((bias_on==0 || bias_on==1) && (conv==0 || conv==1));
+  let shape=ne_shape2(dout,di);
+  if conv { shape=array(4); shape[0]=dout; shape[1]=di; shape[2]=1; shape[3]=1; }
+  let e=ne_entry(s,concat(name,".weight"),shape); let bias=array(dout);
+  if bias_on { bias=ne_param(s,concat(name,".bias"),ne_shape1(dout)); }
+  return ne_oi_project(s,x,e,bias,rows,di,dout,block);
 }
 fn nsx_norm(s,x,name,rows,d) {
   return nt_layernorm(x,ne_param(s,concat(name,".weight"),ne_shape1(d)),ne_param(s,concat(name,".bias"),ne_shape1(d)),rows,d,0.00001);

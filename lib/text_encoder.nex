@@ -86,3 +86,32 @@ fn ne_encode_bytes(path,data,merges,vocab,positions,heads,hd,hidden) {
   let ids=nb_encode(data,merges);
   return ne_encode_ids(path,ids,vocab,positions,heads,hd,hidden);
 }
+
+# Exact transposed-result identity: X W^T = (W X^T)^T.
+# For short sequences, transpose the smaller activation once instead
+# of transposing every large output-row weight block. Both dot products
+# sum in ascending input index, and bias is added after the sum.
+# This route is intended for bounded short-context projection only.
+fn ne_oi_project(s,x,e,bias,rows,di,dout,block) {
+  nt_dim(rows); nt_dim(di); nt_dim(dout); nt_shape(x,rows*di); nt_shape(bias,dout); nt_dim(rows*dout);
+  assert(rows<=128 && rows<=dout && rows*di*dout<=2000000000);
+  assert(block>=1 && block<=256 && floor(block)==block);
+  nw_need(e[5]==di*dout); nt_finite(x); nt_finite(bias);
+  let xt=array(rows*di); let i=0;
+  while i<rows {
+    let j=0; while j<di { xt[j*rows+i]=x[i*di+j]; j=j+1; } i=i+1;
+  }
+  let cap=min(block,min(floor(1048576/di),floor(50000000/(rows*di))));
+  assert(cap>=1); let out=array(rows*dout); let first=0;
+  while first<dout {
+    let count=min(cap,dout-first);
+    let raw=ne_slice(s,e,first*di,count*di);
+    let y=nt_matmul_fast(raw,xt,count,di,rows); let j=0;
+    while j<count {
+      i=0; while i<rows { out[i*dout+first+j]=y[j*rows+i]+bias[first+j]; i=i+1; }
+      j=j+1;
+    }
+    first=first+count;
+  }
+  return out;
+}

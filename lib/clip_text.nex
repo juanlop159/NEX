@@ -5,7 +5,7 @@ use "text_encoder.nex";
 
 # Output-row blocked linear: no full widened FFN weight matrix.
 # Each output sum preserves ascending input order. One validated session.
-fn ncl_linear(s,x,name,rows,di,dout,block) {
+fn ncl_linear_reference(s,x,name,rows,di,dout,block) {
   nt_dim(rows); nt_dim(di); nt_dim(dout); nt_shape(x,rows*di); nt_dim(rows*dout);
   assert(block>=1 && block<=256 && floor(block)==block);
   assert(rows*di*dout<=500000000);
@@ -28,6 +28,13 @@ fn ncl_linear(s,x,name,rows,di,dout,block) {
     first=first+count;
   }
   return out;
+}
+fn ncl_linear(s,x,name,rows,di,dout,block) {
+  if rows>128 || rows>dout { return ncl_linear_reference(s,x,name,rows,di,dout,block); }
+  assert(rows*di*dout<=500000000);
+  let e=ne_entry(s,concat(name,".weight"),ne_shape2(dout,di));
+  let bias=ne_param(s,concat(name,".bias"),ne_shape1(dout));
+  return ne_oi_project(s,x,e,bias,rows,di,dout,block);
 }
 fn ncl_norm(s,x,name,rows,d) {
   return nt_layernorm(x,ne_param(s,concat(name,".weight"),ne_shape1(d)),ne_param(s,concat(name,".bias"),ne_shape1(d)),rows,d,0.00001);
