@@ -1,0 +1,21 @@
+use "../lib/sd_journey.nex";
+fn main() {
+  let mode=arg(0); let cfg=array(10); cfg[0]=2; cfg[1]=4; cfg[2]=6; cfg[3]=8; cfg[4]=8;
+  cfg[5]=2; cfg[6]=2; cfg[7]=5; cfg[8]=8; cfg[9]=16;
+  let x=array(128); let ctx=array(15); let i=0;
+  while i<len(x) { x[i]=(i*7%31-15)/16; i=i+1; }
+  i=0; while i<len(ctx) { ctx[i]=(i*11%23-11)/16; i=i+1; }
+  let s=nss_open("sd-unet-fixture.safetensors"); let state=nsj_start(x,8,3,cfg);
+  if mode==1 { nsj_advance(s,state,ctx,8,3,21,cfg,33); return 0; }
+  if mode==2 { state[2]=4; nsj_advance(s,state,ctx,8,3,21,cfg,1); return 0; }
+  if mode==3 { nsj_advance(s,state,ctx,8,3,21,cfg,0-1); return 0; }
+  let baseline=nsu_predict_session(s,x,ctx,8,3,21,cfg);
+  let cuts=array(7); cuts[0]=0; cuts[1]=1; cuts[2]=7; cuts[3]=13; cuts[4]=18; cuts[5]=27; cuts[6]=32;
+  i=0; while i<len(cuts) {
+    nsj_advance(s,state,ctx,8,3,21,cfg,cuts[i]); assert(state[0]==cuts[i]); i=i+1;
+  }
+  assert(len(state[5])==0 && len(state[6])==0 && len(state[7])==96);
+  i=0; while i<96 { assert(state[7][i]==baseline[1][i]); print(state[7][i]); i=i+1; }
+  i=0; while i<128 { assert(state[3][i]==baseline[0][i]); print(state[3][i]); i=i+1; }
+  print("PASS SD staged journey");
+}
