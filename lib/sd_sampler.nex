@@ -30,14 +30,42 @@ fn nsg_cache_plans(cfg,n,np,nn,scale,budget) {
   if scale==0 { pb=0; nb=budget; } if scale==1 { pb=budget; nb=0; }
   let r=list(); push(r,nsu_cache_plan(cfg,n,np,pb)); push(r,nsu_cache_plan(cfg,n,nn,nb)); return r;
 }
-fn nsg_sample_cached(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget) {
+# Exact global allocation: maximize retained bytes (equivalent to
+# avoided projection MACs for a fixed context width), then number of
+# pairs, with deterministic enumeration order as the final tie break.
+# No measured latency claim. At most 432*432 candidate pairs.
+fn nsg_cache_plans_opt(cfg,n,np,nn,scale,budget) {
+  assert(budget>=0 && budget<=67108864 && floor(budget)==budget && scale>=0 && scale<=30);
+  let pb=budget; let nb=budget; if scale==0 { pb=0; } if scale==1 { nb=0; }
+  let p=nsu_cache_options(cfg,n,np,pb); let u=nsu_cache_options(cfg,n,nn,nb);
+  let best=0-1; let count=0-1; let pi=0; let ui=0; let i=0;
+  while i<len(p) {
+    let j=0;
+    while j<len(u) {
+      let bytes=p[i][0]+u[j][0]; let pairs=p[i][1]+u[j][1];
+      if bytes<=budget && (bytes>best || (bytes==best && pairs>count)) {
+        best=bytes; count=pairs; pi=i; ui=j;
+      }
+      j=j+1;
+    }
+    i=i+1;
+  }
+  assert(best>=0 && count>=0);
+  let r=list(); push(r,nsu_cache_from_option(cfg,np,p[pi])); push(r,nsu_cache_from_option(cfg,nn,u[ui])); return r;
+}
+fn nsg_plans(cfg,n,np,nn,scale,budget,policy) {
+  assert(policy==0 || policy==1);
+  if policy==1 { return nsg_cache_plans_opt(cfg,n,np,nn,scale,budget); }
+  return nsg_cache_plans(cfg,n,np,nn,scale,budget);
+}
+fn nsg_sample_policy(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,policy) {
   assert(budget>=0 && budget<=67108864 && floor(budget)==budget);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
   nsu_config(cfg,n,np); nsu_config(cfg,n,nn);
   nt_shape(initial,n*n*cfg[0]); nt_finite(initial);
   nt_shape(positive,np*cfg[7]); nt_shape(negative,nn*cfg[7]);
   nt_finite(positive); nt_finite(negative);
-  let plans=nsg_cache_plans(cfg,n,np,nn,scale,budget); let pc=plans[0]; let nc=plans[1];
+  let plans=nsg_plans(cfg,n,np,nn,scale,budget,policy); let pc=plans[0]; let nc=plans[1];
   let times=nsd_times(1000,steps,1); let a=nsd_sd15_alphas();
   let x=initial; let trace=list(); let total=0; let i=0;
   while i<steps {
@@ -58,6 +86,10 @@ fn nsg_sample_cached(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget)
   let r=list(); push(r,x); push(r,total); push(r,trace); push(r,stats); return r;
 }
 
+# Preserve existing equal-split policy and cached public contract.
+fn nsg_sample_cached(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget) {
+  return nsg_sample_policy(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,0);
+}
 # Preserve old public three-element contract and zero-budget behavior.
 fn nsg_sample(s,initial,positive,np,negative,nn,n,cfg,steps,scale) {
   let r=nsg_sample_cached(s,initial,positive,np,negative,nn,n,cfg,steps,scale,0);

@@ -71,6 +71,44 @@ fn nsu_cache_plan(cfg,n,nk,budget) {
   }
   let r=list(); push(r,mask); push(r,used); push(r,count); push(r,slots); return r;
 }
+# Group the 16 chronological spatial layers by the four configured
+# widths. Multiplicities 5/5/5/1. Enumerate at most 432 choices,
+# irrespective of budget in bytes. Each choice stores [bytes,pairs,a,b,c,d].
+fn nsu_cache_options(cfg,n,nk,budget) {
+  nsu_config(cfg,n,nk); assert(budget>=0 && budget<=67108864 && floor(budget)==budget);
+  let out=list(); let a=5;
+  while a>=0 {
+    let b=5; while b>=0 {
+      let c=5; while c>=0 {
+        let d=1; while d>=0 {
+          let bytes=16*nk*(a*cfg[1]+b*cfg[2]+c*cfg[3]+d*cfg[4]);
+          if bytes<=budget {
+            let v=array(6); v[0]=bytes; v[1]=a+b+c+d; v[2]=a; v[3]=b; v[4]=c; v[5]=d; push(out,v);
+          }
+          d=d-1;
+        }
+        c=c-1;
+      }
+      b=b-1;
+    }
+    a=a-1;
+  }
+  assert(len(out)>=1 && len(out)<=432); return out;
+}
+fn nsu_cache_from_option(cfg,nk,option) {
+  let groups=array(16);
+  groups[2]=1; groups[3]=1; groups[4]=2; groups[5]=2; groups[6]=3;
+  groups[7]=2; groups[8]=2; groups[9]=2; groups[10]=1; groups[11]=1; groups[12]=1;
+  let left=array(4); let i=0; while i<4 { left[i]=option[i+2]; i=i+1; }
+  let slots=list(); let mask=array(16); let bytes=0; let count=0; i=0;
+  while i<16 {
+    let g=groups[i]; push(slots,list());
+    if left[g]>0 { mask[i]=1; left[g]=left[g]-1; bytes=bytes+16*nk*cfg[g+1]; count=count+1; }
+    i=i+1;
+  }
+  assert(bytes==option[0] && count==option[1]);
+  let r=list(); push(r,mask); push(r,bytes); push(r,count); push(r,slots); return r;
+}
 # Opt-in diagnostics: one line per completed stage. No clock reads or
 # diagnostic output in the normal route. Timing includes trace overhead.
 fn nsu_mark(trace,x,profile,clock) {
