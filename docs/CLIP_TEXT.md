@@ -96,11 +96,17 @@ equivalence claim; accented Spanish is not yet supported.
 
 The [publisher tokenizer directory](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/tree/f03de327dd89b501a01da37fc5240cf4fdba85a1/tokenizer)
 is pinned by revision. The real gate downloads vocab.json and
-merges.txt from that revision, records their observed SHA-256
-(not yet pre-pinned), compares 616 IDs across eight ASCII prompts
+merges.txt from that revision, verifies their independently established SHA-256, compares 616 IDs across eight ASCII prompts
 with independent transformers.CLIPTokenizer and includes all
 77 positions. Synthetic fixture checks 48 exact IDs and six refusals.
 External transformers is a test-only dependency. No full-context
 original-weight CLIP or prompt-to-image pass is established yet.
 
 To audit the full padded context separately, run the original CLIP gate with `--full-context` and a fresh report path. It tests 118,272 activations per execution mode across two 77-token sequences. The first 1,536 activations must remain identical when the third token changes. The existing four-token gate remains the default. No full-context result is claimed until this test executes.
+
+### Independently established tokenizer hashes
+
+- vocab.json: e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349
+- merges.txt: 9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a
+
+[Independent audit](https://github.com/juanlop159/NEX/pull/55#issuecomment-7605577258) at 664cfc7: hosted and ARM64/QEMU synthetic 48-ID fixture, six refusals; original assets matched 385 IDs against independent Python regex and ranked-pair BPE. At a1b7196 the actual prompt entrypoint matched 154 IDs and preflight, without model checkpoints. This is not the separate 616-ID Transformers gate or a full-context model inference pass. The external gate now refuses either hash mismatch.

@@ -340,7 +340,7 @@ In a fresh directory, copy examples/creator/sd15-prompt.json,
 prompt.txt and negative.txt from the examples directory. Obtain
 vocab.json and merges.txt from the pinned SD1.5 tokenizer revision
 in CLIP_TEXT.md and name them clip-vocab.json and clip-merges.txt.
-Verify provenance; the exact file hashes await independent QA.
+Verify the exact file hashes listed in CLIP_TEXT.md before use.
 The model checkpoints have the same names and pinned hashes as
 the explicit-ID route.
 
