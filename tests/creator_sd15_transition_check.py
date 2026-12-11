@@ -73,8 +73,40 @@ def main():
         # Invalid batch render must refuse before attempting model access.
         r = run(3,29)
         assert r.returncode != 0 and not r.stdout
+        # Independent full-world oracle: NEX reads addressable row spans;
+        # Python generates the whole virtual field and extracts each crop.
+        for side in (8,16):
+            for dy,dx in ((0,0),(2,-3),(-side,side),(0,1)):
+                j=dict(job,latent_side=side,end_seed=job["seed"],pan=[dy,dx])
+                world_w=side+abs(dx)
+                world=gaussian((side+abs(dy))*world_w*4,job["seed"])
+                previous=None
+                for frame in range(5):
+                    y=max(0,-dy)+(1 if dy>=0 else -1)*((2*abs(dy)*frame+4)//8)
+                    x=max(0,-dx)+(1 if dx>=0 else -1)*((2*abs(dx)*frame+4)//8)
+                    expected=[world[((y+row)*world_w+x+col)*4+ch]
+                              for row in range(side) for col in range(side) for ch in range(4)]
+                    r=run(1,frame,j); assert r.returncode==0,r.stderr
+                    v=list(map(float,r.stdout.splitlines()))
+                    assert len(v)==len(expected)
+                    assert max(abs(a-b) for a,b in zip(v,expected))<1e-10
+                    if previous is not None:
+                        py,px,pv=previous
+                        for row in range(max(y,py),min(y+side,py+side)):
+                            for col in range(max(x,px),min(x+side,px+side)):
+                                ia=((row-y)*side+col-x)*4
+                                ib=((row-py)*side+col-px)*4
+                                assert v[ia:ia+4]==pv[ib:ib+4]
+                    previous=(y,x,v)
+                r=run(-2,12,j); assert r.returncode==0,r.stderr
+                m=json.loads(r.stdout)
+                assert (m["noise_mode"],m["pan_dy"],m["pan_dx"])==("world-pan",dy,dx)
+        for j in (dict(job,pan=[0,1]),dict(job,end_seed=job["seed"],pan=[1]),
+                  dict(job,end_seed=job["seed"],pan=[0,.5]),dict(job,end_seed=job["seed"],pan=[9,0])):
+            r=run(-1,0,j)
+            assert r.returncode!=0 and not r.stdout,(r.stdout,r.stderr)
         assert not list(d.glob("*.png")) and not list(d.glob("*.wav"))
-    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 refusals; no weights accessed")
+    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals; no weights accessed")
 
 if __name__ == "__main__":
     main()
