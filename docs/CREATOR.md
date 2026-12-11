@@ -590,3 +590,20 @@ This route retokenizes on each invocation, but does not repeat committed
 CLIP or U-Net work. The no-weight protocol tests and original-tokenizer
 oracle cover the input boundary separately. Real CFG/128px image quality
 still requires evaluation. The persistence harness is still Python.
+
+## Offline recovery resource ledger
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_resume_plan.nex" 16 77 77 16 7.5 3
+```
+
+Arguments: latent side, positive positions, negative positions, steps,
+guidance and stages per committed segment. The JSON estimates total
+prediction calls, committed segments (excluding initialization/decoder),
+maximum numeric scalar count in a stage snapshot and whole trajectory,
+retained context/history counts, and baseline dense U-Net MACs. Only
+sampled committed cuts count. These are logical counts, not serialized
+bytes, wall time or measured memory. The existing 16MiB byte guard is
+reported separately and remains enforced; no claim the full job fits.
+This supports decisions about segment granularity before model access.
+The independent oracle checks 12 cases and five refusals.
