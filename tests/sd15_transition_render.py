@@ -5,8 +5,8 @@ identity and muxing, not semantic quality or a learned temporal architecture.
 import argparse
 import hashlib
 import json
-import os
 import pathlib
+import platform
 import struct
 import subprocess
 import wave
@@ -30,12 +30,16 @@ def chunks(data, start, end):
 def main():
     if not __debug__:
         raise SystemExit("assertions must be enabled")
-    from sd15_creator_resume import CLIP_SHA, UNET_SHA, DECODER_SHA
+    from clip_sd15_check import SHA as CLIP_SHA
+    from sd15_spatial_check import SHA as UNET_SHA
+    from taesd_check import SHA as DECODER_SHA, measured
     from nexvm_native import png_pixels
     ap = argparse.ArgumentParser(description=__doc__)
     for key in ("nex","clip","unet","decoder","out"):
         ap.add_argument("--"+key, type=pathlib.Path, required=True)
     ap.add_argument("--timeout", type=int, default=14400)
+    ap.add_argument("--phase", choices=("first","batch","full"), default="full",
+                    help="first: one image; batch: three frames and AVI; full: also independent invocations")
     a = ap.parse_args()
     assert a.timeout > 0
     exe = a.nex.resolve(strict=True)
@@ -55,11 +59,30 @@ def main():
             (d/target).symlink_to(p)
         (d/"sd15-transition.json").write_text(json.dumps(job))
         return d
+    timings=[]
     def run(d, *args):
-        r=subprocess.run([str(exe),*map(str,args)],cwd=d,env=dict(os.environ,NEX_NO_UPDATE="1"),
-                         text=True,capture_output=True,timeout=a.timeout)
-        assert r.returncode==0,r.stderr
-        return r.stdout
+        label=f"{d.name}-{len(timings):02d}"
+        print("Running "+label, flush=True)
+        stdout,metrics=measured([str(exe),*map(str,args)],d,a.timeout)
+        timings.append(dict(label=label,**metrics))
+        (out/(label+".stdout")).write_text(stdout)
+        (out/"timings.json").write_text(json.dumps(timings,indent=2))
+        return stdout
+    identity=dict(source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
+                  binary_sha256=sha(exe),weights={target:h for _,h,target in paths},job=job,
+                  platform=platform.platform(),phase=a.phase)
+    (out/"identity.json").write_text(json.dumps(identity,indent=2))
+    if a.phase=="first":
+        d=setup("first")
+        planned=json.loads(run(d,"run",TOOL,-1,0))
+        assert json.loads(run(d,"run",TOOL,0,0))==planned
+        image=d/"transition.png"
+        assert png_pixels(image.read_bytes())[:2]==(64,64)
+        report=dict(status="rendered_unverified",scope="single real-weight image; no independent pixel oracle",
+                    **identity,manifest=planned,image_sha256=sha(image),timings=timings)
+        (out/"report.json").write_text(json.dumps(report,indent=2))
+        print(json.dumps(report,indent=2))
+        return
     d=setup("sequence")
     planned=json.loads(run(d,"run",TOOL,-2,12))
     assert json.loads(run(d,"run",TOOL,3,12))==planned
@@ -68,10 +91,12 @@ def main():
     # One matched single-frame render for each position, including the bridge.
     hashes=[]
     for i,p in enumerate(frames):
-        single=setup("single-"+str(i))
-        run(single,"run",TOOL,0,i)
         got=png_pixels(p.read_bytes())
-        assert got[:2]==(64,64) and got==png_pixels((single/"transition.png").read_bytes())
+        assert got[:2]==(64,64)
+        if a.phase=="full":
+            single=setup("single-"+str(i))
+            run(single,"run",TOOL,0,i)
+            assert got==png_pixels((single/"transition.png").read_bytes())
         hashes.append(sha(p))
     with wave.open(str(d/"resonance.wav"),"rb") as f:
         assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(2,2,48000,12000)
@@ -85,10 +110,9 @@ def main():
     packets=list(chunks(avi,b+4,b+s))
     assert [t for t,_,_ in packets]==[b"00dc",b"01wb"]*3
     assert all(s==16000 and avi[b:b+s]==bytes(s) for t,b,s in packets if t==b"01wb")
-    report=dict(status="pass",scope="batch/single RGB identity and synchronized AVI; no perceptual quality claim",
-                source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
-                binary_sha256=sha(exe),weights={target:h for _,h,target in paths},job=job,
-                manifest=planned,frame_sha256=hashes,avi_sha256=sha(d/"sequence.avi"))
+    scope="batch/single RGB identity and synchronized AVI" if a.phase=="full" else "batch PNG dimensions and synchronized AVI only"
+    report=dict(status="pass",scope=scope+"; no perceptual quality claim",**identity,
+                timings=timings,manifest=planned,frame_sha256=hashes,avi_sha256=sha(d/"sequence.avi"))
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report,indent=2))
 
