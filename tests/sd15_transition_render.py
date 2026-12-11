@@ -5,6 +5,7 @@ identity and muxing, not semantic quality or a learned temporal architecture.
 import argparse
 import hashlib
 import json
+import math
 import pathlib
 import platform
 import struct
@@ -40,8 +41,11 @@ def main():
     ap.add_argument("--timeout", type=int, default=14400)
     ap.add_argument("--phase", choices=("first","batch","full"), default="full",
                     help="first: one image; batch: three frames and AVI; full: also independent invocations")
+    ap.add_argument("--latent-side", type=int, choices=(8,16), default=8)
+    ap.add_argument("--steps", type=int, choices=range(2,33), default=2)
+    ap.add_argument("--guidance", type=float, default=1)
     a = ap.parse_args()
-    assert a.timeout > 0
+    assert a.timeout > 0 and math.isfinite(a.guidance) and 0<=a.guidance<=30
     exe = a.nex.resolve(strict=True)
     paths = [(a.clip.resolve(strict=True), CLIP_SHA, "clip-sd15.safetensors"),
              (a.unet.resolve(strict=True), UNET_SHA, "sd15-unet.safetensors"),
@@ -50,8 +54,9 @@ def main():
         assert sha(p)==h, p
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    job = dict(seed=17,end_seed=73,frames=3,steps=2,guidance=1,latent_side=8,
+    job = dict(seed=17,end_seed=73,frames=3,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side,
                positive_ids=[49406,3306,1002,49407],negative_ids=[49406,49407])
+    size=a.latent_side*8
     def setup(name):
         d=out/name
         d.mkdir()
@@ -77,7 +82,7 @@ def main():
         planned=json.loads(run(d,"run",TOOL,-1,0))
         assert json.loads(run(d,"run",TOOL,0,0))==planned
         image=d/"transition.png"
-        assert png_pixels(image.read_bytes())[:2]==(64,64)
+        assert png_pixels(image.read_bytes())[:2]==(size,size)
         report=dict(status="rendered_unverified",scope="single real-weight image; no independent pixel oracle",
                     **identity,manifest=planned,image_sha256=sha(image),timings=timings)
         (out/"report.json").write_text(json.dumps(report,indent=2))
@@ -89,14 +94,21 @@ def main():
     frames=sorted(d.glob("frame_*.png"))
     assert [p.name for p in frames]==["frame_000.png","frame_001.png","frame_002.png"]
     # One matched single-frame render for each position, including the bridge.
-    hashes=[]
+    hashes=[]; deltas=[]; previous=None
     for i,p in enumerate(frames):
         got=png_pixels(p.read_bytes())
-        assert got[:2]==(64,64)
+        assert got[:2]==(size,size)
         if a.phase=="full":
             single=setup("single-"+str(i))
             run(single,"run",TOOL,0,i)
             assert got==png_pixels((single/"transition.png").read_bytes())
+        rgb=got[2]
+        assert len(rgb)==size*size*3
+        if previous is not None:
+            delta=[abs(x-y) for x,y in zip(previous,rgb)]
+            deltas.append(dict(from_frame=i-1,to_frame=i,mean_absolute_rgb_byte_delta=sum(delta)/len(delta),
+                               identical_rgb_bytes=sum(x==0 for x in delta),total_rgb_bytes=len(delta)))
+        previous=rgb
         hashes.append(sha(p))
     with wave.open(str(d/"resonance.wav"),"rb") as f:
         assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(2,2,48000,12000)
@@ -112,7 +124,7 @@ def main():
     assert all(s==16000 and avi[b:b+s]==bytes(s) for t,b,s in packets if t==b"01wb")
     scope="batch/single RGB identity and synchronized AVI" if a.phase=="full" else "batch PNG dimensions and synchronized AVI only"
     report=dict(status="pass",scope=scope+"; no perceptual quality claim",**identity,
-                timings=timings,manifest=planned,frame_sha256=hashes,avi_sha256=sha(d/"sequence.avi"))
+                timings=timings,manifest=planned,frame_sha256=hashes,adjacent_rgb_deltas=deltas,avi_sha256=sha(d/"sequence.avi"))
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report,indent=2))
 
