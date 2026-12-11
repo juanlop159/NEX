@@ -1,0 +1,98 @@
+# SD1.5 four-level U-Net topology, bounded small-latent reference.
+# Original diffusers names; HWC activations and explicit context.
+use "sd_resnet.nex";
+use "unet_spatial.nex";
+
+# cfg [latent_channels, c0,c1,c2,c3,groups,heads,context_width,
+#      weight_block,query_block]. Time embedding width = 4*c0.
+fn nsu_config(cfg,n,nk) {
+  nt_shape(cfg,10); let i=0;
+  while i<10 { nt_dim(cfg[i]); i=i+1; }
+  assert((n==8 || n==16) && nk>=1 && nk<=77 && floor(nk)==nk);
+  assert(cfg[0]<=16 && cfg[1]%2==0 && cfg[8]<=256 && cfg[9]<=256);
+  assert(cfg[5]<=32 && cfg[6]<=32 && cfg[7]<=1024);
+  i=1; while i<=4 {
+    assert(cfg[i]<=1280 && cfg[i]%cfg[5]==0 && cfg[i]%cfg[6]==0);
+    i=i+1;
+  }
+  nt_dim(n*n*cfg[0]); nt_dim(nk*cfg[7]); return 1;
+}
+fn nsu_sd15(block,qblock) {
+  let cfg=array(10);
+  cfg[0]=4; cfg[1]=320; cfg[2]=640; cfg[3]=1280; cfg[4]=1280;
+  cfg[5]=32; cfg[6]=8; cfg[7]=768; cfg[8]=block; cfg[9]=qblock;
+  return cfg;
+}
+fn nsu_name(prefix,i,suffix) { return concat(concat(prefix,text(i)),suffix); }
+# SD padding=1, stride=2. Retain even centers of the SAME 3x3 result.
+# Reference implementation deliberately computes discarded positions.
+# This is not the CIFAR padding=0 bottom/right convention.
+fn nsu_down(s,x,name,h,w,c,block) {
+  assert(h%2==0 && w%2==0 && h>=2 && w>=2);
+  let full=nsr_conv(s,x,name,h,w,c,c,block);
+  let out=array(h*w*c/4); let y=0;
+  while y<h/2 {
+    let i=0;
+    while i<w/2 {
+      let j=0;
+      while j<c { out[(y*(w/2)+i)*c+j]=full[(2*y*w+2*i)*c+j]; j=j+1; }
+      i=i+1;
+    }
+    y=y+1;
+  }
+  return out;
+}
+# Trace records [element count, first, last] for each stage. No full
+# intermediate tensors are retained by tracing.
+fn nsu_trace(trace,x) {
+  push(trace,len(x)); push(trace,x[0]); push(trace,x[len(x)-1]); return 0;
+}
+fn nsu_predict_session(s,x,ctx,n,nk,t,cfg) {
+  nsu_config(cfg,n,nk); nt_shape(x,n*n*cfg[0]); nt_shape(ctx,nk*cfg[7]);
+  nt_finite(x); nt_finite(ctx);
+  let g=cfg[5]; let heads=cfg[6]; let cd=cfg[7]; let block=cfg[8]; let qb=cfg[9]; let td=4*cfg[1];
+  let temb=nsr_embedding(s,t,cfg[1],td,block);
+  let trace=list(); nsu_trace(trace,temb);
+  let y=nsr_conv(s,x,"conv_in",n,n,cfg[0],cfg[1],block);
+  let c=cfg[1]; let h=n; nsu_trace(trace,y);
+  let skips=list(); let channels=list(); push(skips,y); push(channels,c);
+  let level=0;
+  while level<4 {
+    let co=cfg[level+1]; let prefix=nsu_name("down_blocks.",level,"."); let j=0;
+    while j<2 {
+      y=nsr_resnet(s,y,temb,nsu_name(concat(prefix,"resnets."),j,""),h,h,c,co,g,td,block); c=co;
+      if level<3 { y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(prefix,"attentions."),j,""),block,qb); }
+      push(skips,y); push(channels,c); nsu_trace(trace,y); j=j+1;
+    }
+    if level<3 {
+      y=nsu_down(s,y,concat(prefix,"downsamplers.0.conv"),h,h,c,block); h=h/2;
+      push(skips,y); push(channels,c); nsu_trace(trace,y);
+    }
+    level=level+1;
+  }
+  assert(len(skips)==12 && len(channels)==12 && h==n/8 && c==cfg[4]);
+  y=nsr_resnet(s,y,temb,"mid_block.resnets.0",h,h,c,c,g,td,block); nsu_trace(trace,y);
+  y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,"mid_block.attentions.0",block,qb); nsu_trace(trace,y);
+  y=nsr_resnet(s,y,temb,"mid_block.resnets.1",h,h,c,c,g,td,block); nsu_trace(trace,y);
+  level=0;
+  while level<4 {
+    let co=cfg[4-level]; let prefix=nsu_name("up_blocks.",level,"."); let j=0;
+    while j<3 {
+      let skip=pop(skips); let sc=pop(channels); nt_shape(skip,h*h*sc);
+      y=nsr_resnet(s,nu_concat(y,skip,h,h,c,sc),temb,nsu_name(concat(prefix,"resnets."),j,""),h,h,c+sc,co,g,td,block);
+      c=co;
+      if level>0 { y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(prefix,"attentions."),j,""),block,qb); }
+      nsu_trace(trace,y); j=j+1;
+    }
+    if level<3 {
+      y=nu_up2(y,h,h,c); h=h*2;
+      y=nsr_conv(s,y,concat(prefix,"upsamplers.0.conv"),h,h,c,c,block); nsu_trace(trace,y);
+    }
+    level=level+1;
+  }
+  assert(len(skips)==0 && len(channels)==0 && h==n && c==cfg[1]);
+  let out=nsr_conv(s,nu_norm_silu(s,y,"conv_norm_out",h,h,c,g,0.00001),"conv_out",h,h,c,cfg[0],block);
+  nt_finite(out); nsu_trace(trace,out); assert(len(trace)==96);
+  let r=list(); push(r,out); push(r,trace); return r;
+}
+fn nsu_predict(path,x,ctx,n,nk,t,cfg) { return nsu_predict_session(nss_open(path),x,ctx,n,nk,t,cfg); }
