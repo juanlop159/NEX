@@ -7,6 +7,7 @@ from sd15_journey_resume import canonical,hash_state,save_state,load_state,segme
 from sd15_spatial_check import digest,SHA as UNET_SHA
 from clip_sd15_check import SHA as CLIP_SHA
 from taesd_check import ROOT,SHA as DECODER_SHA
+from sd15_prompt_input import tokenize_prompt
 
 def command(prefix,args,cwd,work,timeout,label):
     fd,name=tempfile.mkstemp(dir=work,prefix=label+"-",suffix=".log")
@@ -122,22 +123,39 @@ def main():
     for name in ("clip","unet","decoder","nex","work"):
         p.add_argument("--"+name,type=pathlib.Path,required=True)
     p.add_argument("--seed",type=int,default=17); p.add_argument("--steps",type=int,choices=range(2,33),default=2)
-    p.add_argument("--ids",type=int,nargs="+",default=[49406,3306,1002,49407])
+    inputs=p.add_mutually_exclusive_group()
+    inputs.add_argument("--ids",type=int,nargs="+")
+    inputs.add_argument("--prompt-file",type=pathlib.Path)
+    p.add_argument("--negative-file",type=pathlib.Path)
+    p.add_argument("--vocab",type=pathlib.Path)
+    p.add_argument("--merges",type=pathlib.Path)
     p.add_argument("--latent-side",type=int,choices=(8,16),default=8)
     p.add_argument("--guidance",type=float,default=1)
-    p.add_argument("--negative-ids",type=int,nargs="+",default=[49406,49407])
+    p.add_argument("--negative-ids",type=int,nargs="+")
     p.add_argument("--segment-stages",type=int,choices=range(1,9),default=1)
     p.add_argument("--max-segments",type=int,default=0,help="0 = run remaining; positive = stop after committed segments")
     p.add_argument("--timeout",type=int,default=1800)
     a=p.parse_args(); assert a.timeout>0 and a.max_segments>=0 and 1<=a.seed<2147483647
-    assert 1<=len(a.ids)<=77 and all(0<=v<49408 for v in a.ids)
-    assert 1<=a.guidance<=30 and 1<=len(a.negative_ids)<=77 and all(0<=v<49408 for v in a.negative_ids)
+    assert 1<=a.guidance<=30
     clip,unet,decoder,exe,work=(getattr(a,n).resolve() for n in ("clip","unet","decoder","nex","work"))
+    prompt_proof=None
+    if a.prompt_file is not None:
+        if a.negative_ids is not None or a.vocab is None or a.merges is None:
+            p.error("--prompt-file requires --vocab and --merges; use --negative-file, not --negative-ids")
+        a.ids,a.negative_ids,prompt_proof=tokenize_prompt(exe,a.prompt_file,a.negative_file,a.vocab,a.merges,a.timeout)
+    else:
+        if any(v is not None for v in (a.negative_file,a.vocab,a.merges)):
+            p.error("prompt assets require --prompt-file")
+        if a.ids is None: a.ids=[49406,3306,1002,49407]
+        if a.negative_ids is None: a.negative_ids=[49406,49407]
+    assert 1<=len(a.ids)<=77 and all(0<=v<49408 for v in a.ids)
+    assert 1<=len(a.negative_ids)<=77 and all(0<=v<49408 for v in a.negative_ids)
     assert digest(clip)==CLIP_SHA and digest(unet)==UNET_SHA and digest(decoder)==DECODER_SHA
     identity=dict(schema="nex-sd15-creator-resume/1",source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
                   binary_sha256=digest(exe),clip_sha256=CLIP_SHA,unet_sha256=UNET_SHA,decoder_sha256=DECODER_SHA,
                   seed=a.seed,ids=a.ids,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side)
     if a.guidance!=1: identity["negative_ids"]=a.negative_ids
+    if prompt_proof is not None: identity["prompt_provenance"]=prompt_proof
     work.mkdir(parents=True,exist_ok=True)
     import fcntl
     with (work/"trajectory.lock").open("a") as lock:

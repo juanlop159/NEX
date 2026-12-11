@@ -564,3 +564,29 @@ between branches and inside the positive branch and checks all
 predictions, guided epsilon and updates. No original-weight CFG
 render or speed claim. Both latent sides 8 and 16 remain candidates;
 the 16 MiB snapshot cap remains unchanged and may reject large jobs.
+
+## Agent-facing resumable prompt inputs
+
+The hosted diagnostic accepts --prompt-file and optional --negative-file
+(empty if omitted), plus --vocab and --merges pointing at the two pinned
+CLIP tokenizer files. The verified tokenizer runs in NEX with selector 1;
+Python only stages local bytes, checks hashes and parses the 154 emitted
+IDs. The actual 77-position positive and negative arrays and prompt/asset
+hashes are recorded in job identity. No downloads, no remote API, no
+silent truncation or Unicode normalization. The ASCII limit is 256 bytes
+per prompt; the tokenizer also refuses overflow beyond 77 positions.
+Explicit --ids/--negative-ids still work as before. Use a new job directory
+when changing prompt, seed, weights, guidance or source build.
+
+```sh
+python3 tests/sd15_creator_resume.py --clip "$W/clip-sd15.safetensors" \\
+  --unet "$W/sd15-unet.safetensors" --decoder "$W/taesd_decoder.safetensors" \\
+  --nex "$NEX" --work "$JOB" --prompt-file prompt.txt --negative-file negative.txt \\
+  --vocab "$W/clip-vocab.json" --merges "$W/clip-merges.txt" \\
+  --latent-side 16 --guidance 7.5 --steps 2 --max-segments 8
+```
+
+This route retokenizes on each invocation, but does not repeat committed
+CLIP or U-Net work. The no-weight protocol tests and original-tokenizer
+oracle cover the input boundary separately. Real CFG/128px image quality
+still requires evaluation. The persistence harness is still Python.

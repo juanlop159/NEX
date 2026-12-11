@@ -33,7 +33,15 @@ def main():
             lines=out.splitlines(); assert lines[-1]=="PASS SD15 ASCII tokenizer"
             got=list(map(int,lines[:-1])); assert got==want,(mode,[(i,x,y) for i,(x,y) in enumerate(zip(got,want)) if x!=y][:20])
             runs.append(dict(stats,mode=mode,exact_ids=len(got)))
-    report=dict(schema="nex-clip-tokenizer/1",revision=REV,verified_file_sha256=hashes,source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),cases=CASES,runs=runs,scope="pinned source revision and exact file hashes, ASCII subset only; no Unicode or generation quality")
+        # Real agent-facing prompt ingestion with already pinned local assets.
+        from sd15_prompt_input import tokenize_prompt
+        (d/"agent-positive.txt").write_text(CASES[1],encoding="ascii")
+        (d/"agent-negative.txt").write_text(CASES[2],encoding="ascii")
+        pos,neg,proof=tokenize_prompt(exe,d/"agent-positive.txt",d/"agent-negative.txt",d/"clip-vocab.json",d/"clip-merges.txt",a.timeout)
+        assert pos==want[77:154] and neg==want[154:231]
+        assert proof["positive_prompt_sha256"]==hashlib.sha256(CASES[1].encode("ascii")).hexdigest()
+        assert proof["negative_prompt_sha256"]==hashlib.sha256(CASES[2].encode("ascii")).hexdigest()
+    report=dict(schema="nex-clip-tokenizer/1",revision=REV,verified_file_sha256=hashes,source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),cases=CASES,runs=runs,agent_prompt_ids_exact=154,scope="pinned source revision and exact file hashes, ASCII subset only; no Unicode or generation quality")
     with a.report.open("x") as f: json.dump(report,f,indent=2)
     print(json.dumps(report,indent=2))
 if __name__=="__main__": main()
