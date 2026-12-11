@@ -81,10 +81,22 @@ fn nsx_geglu(s,x,name,rows,d,hidden,block) {
   }
   return nsx_linear(s,gated,concat(name,".net.2"),rows,hidden,d,block,1,0);
 }
-fn nsx_block(s,x,ctx,nq,nk,heads,hd,cd,hidden,name,block,qblock) {
+fn nsx_block_impl(s,x,ctx,nq,nk,heads,hd,cd,hidden,name,block,qblock,slot,retain) {
+  assert(retain==0 || retain==1); assert(len(slot)==0 || (retain && len(slot)==2));
   let d=heads*hd; let a=nsx_norm(s,x,concat(name,".norm1"),nq,d);
   let self=concat(name,".attn1"); let cross=concat(name,".attn2");
   let y=nx_add(x,nsx_attend(s,a,nsx_kv(s,a,self,nq,d,d,block),self,nq,nq,heads,hd,block,qblock));
-  let z=nx_add(y,nsx_attend(s,nsx_norm(s,y,concat(name,".norm2"),nq,d),nsx_kv(s,ctx,cross,nk,cd,d,block),cross,nq,nk,heads,hd,block,qblock));
+  let kv=slot;
+  if len(slot)==0 {
+    kv=nsx_kv(s,ctx,cross,nk,cd,d,block);
+    if retain { push(slot,kv[0]); push(slot,kv[1]); }
+  }
+  let z=nx_add(y,nsx_attend(s,nsx_norm(s,y,concat(name,".norm2"),nq,d),kv,cross,nq,nk,heads,hd,block,qblock));
   return nx_add(z,nsx_geglu(s,nsx_norm(s,z,concat(name,".norm3"),nq,d),concat(name,".ff"),nq,d,hidden,block));
+}
+
+# Existing uncached interface. A retained slot is private to a single job,
+# exact checkpoint/session, immutable context and layer. Never reuse across jobs.
+fn nsx_block(s,x,ctx,nq,nk,heads,hd,cd,hidden,name,block,qblock) {
+  return nsx_block_impl(s,x,ctx,nq,nk,heads,hd,cd,hidden,name,block,qblock,list(),0);
 }

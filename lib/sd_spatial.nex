@@ -9,11 +9,15 @@ fn nss_open(path) {
   let index=nw_header_index_mode(read_range(path,0,8+n),size,2);
   nw_need(file_size(path)==size); let s=list(); push(s,path); push(s,size); push(s,index); return s;
 }
-fn nss_spatial(s,x,ctx,h,w,c,nk,cd,heads,groups,name,block,qblock) {
+fn nss_spatial_impl(s,x,ctx,h,w,c,nk,cd,heads,groups,name,block,qblock,slot,retain) {
   nt_dim(h); nt_dim(w); nt_dim(c); nt_dim(heads); nt_dim(groups);
   assert(c%heads==0 && c%groups==0); nt_shape(x,h*w*c); nt_shape(ctx,nk*cd);
   let a=nu_norm(s,x,concat(name,".norm"),h,w,c,groups,0.000001);
   a=nsx_linear(s,a,concat(name,".proj_in"),h*w,c,c,block,1,1);
-  a=nsx_block(s,a,ctx,h*w,nk,heads,c/heads,cd,4*c,concat(name,".transformer_blocks.0"),block,qblock);
+  a=nsx_block_impl(s,a,ctx,h*w,nk,heads,c/heads,cd,4*c,concat(name,".transformer_blocks.0"),block,qblock,slot,retain);
   return nx_add(x,nsx_linear(s,a,concat(name,".proj_out"),h*w,c,c,block,1,1));
+}
+
+fn nss_spatial(s,x,ctx,h,w,c,nk,cd,heads,groups,name,block,qblock) {
+  return nss_spatial_impl(s,x,ctx,h,w,c,nk,cd,heads,groups,name,block,qblock,list(),0);
 }

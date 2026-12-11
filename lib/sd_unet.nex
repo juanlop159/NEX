@@ -47,7 +47,29 @@ fn nsu_down(s,x,name,h,w,c,block) {
 fn nsu_trace(trace,x) {
   push(trace,len(x)); push(trace,x[0]); push(trace,x[len(x)-1]); return 0;
 }
-fn nsu_predict_session(s,x,ctx,n,nk,t,cfg) {
+# Per-context chronological plan. Logical FP64 K+V payload only.
+# All layers have equal MAC/byte ratio for fixed context width; use
+# deterministic execution order, skip entries that do not fit.
+# Returns [mask, bytes, selected layers, slots].
+fn nsu_cache_plan(cfg,n,nk,budget) {
+  nsu_config(cfg,n,nk); assert(budget>=0 && budget<=67108864 && floor(budget)==budget);
+  let widths=list(); let level=0;
+  while level<3 { push(widths,cfg[level+1]); push(widths,cfg[level+1]); level=level+1; }
+  push(widths,cfg[4]); level=1;
+  while level<4 {
+    let j=0; while j<3 { push(widths,cfg[4-level]); j=j+1; } level=level+1;
+  }
+  assert(len(widths)==16); let mask=array(16); let slots=list(); let used=0; let count=0; let i=0;
+  while i<16 {
+    let cost=16*nk*widths[i]; push(slots,list());
+    if used+cost<=budget { mask[i]=1; used=used+cost; count=count+1; }
+    i=i+1;
+  }
+  let r=list(); push(r,mask); push(r,used); push(r,count); push(r,slots); return r;
+}
+fn nsu_predict_impl(s,x,ctx,n,nk,t,cfg,cache) {
+  assert(len(cache)==4 && len(cache[0])==16 && len(cache[3])==16);
+  let ci_cache=0;
   nsu_config(cfg,n,nk); nt_shape(x,n*n*cfg[0]); nt_shape(ctx,nk*cfg[7]);
   nt_finite(x); nt_finite(ctx);
   let g=cfg[5]; let heads=cfg[6]; let cd=cfg[7]; let block=cfg[8]; let qb=cfg[9]; let td=4*cfg[1];
@@ -61,7 +83,7 @@ fn nsu_predict_session(s,x,ctx,n,nk,t,cfg) {
     let co=cfg[level+1]; let prefix=nsu_name("down_blocks.",level,"."); let j=0;
     while j<2 {
       y=nsr_resnet(s,y,temb,nsu_name(concat(prefix,"resnets."),j,""),h,h,c,co,g,td,block); c=co;
-      if level<3 { y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(prefix,"attentions."),j,""),block,qb); }
+      if level<3 { y=nss_spatial_impl(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(prefix,"attentions."),j,""),block,qb,cache[3][ci_cache],cache[0][ci_cache]); ci_cache=ci_cache+1; }
       push(skips,y); push(channels,c); nsu_trace(trace,y); j=j+1;
     }
     if level<3 {
@@ -72,7 +94,7 @@ fn nsu_predict_session(s,x,ctx,n,nk,t,cfg) {
   }
   assert(len(skips)==12 && len(channels)==12 && h==n/8 && c==cfg[4]);
   y=nsr_resnet(s,y,temb,"mid_block.resnets.0",h,h,c,c,g,td,block); nsu_trace(trace,y);
-  y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,"mid_block.attentions.0",block,qb); nsu_trace(trace,y);
+  y=nss_spatial_impl(s,y,ctx,h,h,c,nk,cd,heads,g,"mid_block.attentions.0",block,qb,cache[3][ci_cache],cache[0][ci_cache]); ci_cache=ci_cache+1; nsu_trace(trace,y);
   y=nsr_resnet(s,y,temb,"mid_block.resnets.1",h,h,c,c,g,td,block); nsu_trace(trace,y);
   level=0;
   while level<4 {
@@ -81,7 +103,7 @@ fn nsu_predict_session(s,x,ctx,n,nk,t,cfg) {
       let skip=pop(skips); let sc=pop(channels); nt_shape(skip,h*h*sc);
       y=nsr_resnet(s,nu_concat(y,skip,h,h,c,sc),temb,nsu_name(concat(prefix,"resnets."),j,""),h,h,c+sc,co,g,td,block);
       c=co;
-      if level>0 { y=nss_spatial(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(prefix,"attentions."),j,""),block,qb); }
+      if level>0 { y=nss_spatial_impl(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(prefix,"attentions."),j,""),block,qb,cache[3][ci_cache],cache[0][ci_cache]); ci_cache=ci_cache+1; }
       nsu_trace(trace,y); j=j+1;
     }
     if level<3 {
@@ -90,9 +112,12 @@ fn nsu_predict_session(s,x,ctx,n,nk,t,cfg) {
     }
     level=level+1;
   }
-  assert(len(skips)==0 && len(channels)==0 && h==n && c==cfg[1]);
+  assert(len(skips)==0 && len(channels)==0 && h==n && c==cfg[1] && ci_cache==16);
   let out=nsr_conv(s,nu_norm_silu(s,y,"conv_norm_out",h,h,c,g,0.00001),"conv_out",h,h,c,cfg[0],block);
   nt_finite(out); nsu_trace(trace,out); assert(len(trace)==96);
   let r=list(); push(r,out); push(r,trace); return r;
+}
+fn nsu_predict_session(s,x,ctx,n,nk,t,cfg) {
+  return nsu_predict_impl(s,x,ctx,n,nk,t,cfg,nsu_cache_plan(cfg,n,nk,0));
 }
 fn nsu_predict(path,x,ctx,n,nk,t,cfg) { return nsu_predict_session(nss_open(path),x,ctx,n,nk,t,cfg); }
