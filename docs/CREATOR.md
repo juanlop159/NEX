@@ -607,3 +607,21 @@ bytes, wall time or measured memory. The existing 16MiB byte guard is
 reported separately and remains enforced; no claim the full job fits.
 This supports decisions about segment granularity before model access.
 The independent oracle checks 12 cases and five refusals.
+
+## Durable recovery directory (host diagnostic)
+
+Optional --state-dir points to an existing dedicated local directory
+on a filesystem that actually survives the executor lifetime (for
+example a mounted SSD or persistent volume). The trajectory and its
+lock live there; --work keeps logs and the final PNG/report. No
+network uploads, automatic mirror or fallback. Both directories are
+locked, and a conflicting local trajectory is rejected. Resume with
+the same --state-dir and exact job identity even if a new --work is
+needed after executor loss. The parity command accepts --state-dir
+too. A lost executor cannot be recovered if the volume itself was
+lost; verify persistence independently before long runs. Never create
+an empty replacement mount and assume it holds the old trajectory.
+Older jobs continue to use --work as before. No snapshot migration
+across source/binary identities. Final render report is atomically
+written; output PNG and report are separate commits. Python remains
+host orchestration; all neural computation is unchanged.

@@ -31,9 +31,9 @@ def pair(raw):
     assert next(lines)=="END NEX-SD-PAIR/1" and next(lines,None) is None
     return x,ctx
 
-def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stages,timeout,max_segments):
+def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stages,timeout,max_segments,state_dir=None):
     """Commit initialization and each stage/step separately. No neural arithmetic."""
-    checkpoint=work/"trajectory.json"
+    checkpoint=(state_dir if state_dir is not None else work)/"trajectory.json"
     state=load_state(checkpoint,identity)
     if state is None:
         raw,log=command(prefix,[0],cwd,work,timeout,"init")
@@ -65,11 +65,11 @@ def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stag
         print(json.dumps(dict(event,state_sha256=hash_state(state))),flush=True)
     return state
 
-def drive_guided(prefix,cwd,work,identity,steps,latent_count,positive_count,negative_count,segment_stages,timeout,max_segments):
+def drive_guided(prefix,cwd,work,identity,steps,latent_count,positive_count,negative_count,segment_stages,timeout,max_segments,state_dir=None):
     """Two branches, negative first, then positive. Persist each cut and update.
     No CFG arithmetic in Python; mode 6 performs guidance and DDIM in NEX."""
     assert 1<identity["guidance"]<=30 and 2<=steps<=32
-    checkpoint=work/"trajectory.json"; state=load_state(checkpoint,identity)
+    checkpoint=(state_dir if state_dir is not None else work)/"trajectory.json"; state=load_state(checkpoint,identity)
     if state is None:
         raw,log=command(prefix,[0],cwd,work,timeout,"init-positive")
         x,ctx=pair(raw); assert len(x)==latent_count and len(ctx)==positive_count
@@ -122,6 +122,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("clip","unet","decoder","nex","work"):
         p.add_argument("--"+name,type=pathlib.Path,required=True)
+    p.add_argument("--state-dir",type=pathlib.Path,help="existing dedicated durable directory for authoritative trajectory and lock")
     p.add_argument("--seed",type=int,default=17); p.add_argument("--steps",type=int,choices=range(2,33),default=2)
     inputs=p.add_mutually_exclusive_group()
     inputs.add_argument("--ids",type=int,nargs="+")
@@ -156,10 +157,11 @@ def main():
                   seed=a.seed,ids=a.ids,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side)
     if a.guidance!=1 or prompt_proof is not None: identity["negative_ids"]=a.negative_ids
     if prompt_proof is not None: identity["prompt_provenance"]=prompt_proof
+    state_dir=work if a.state_dir is None else a.state_dir.resolve(strict=True)
+    assert a.state_dir is None or state_dir.is_dir(),"durable directory must already exist"
     work.mkdir(parents=True,exist_ok=True)
-    import fcntl
-    with (work/"trajectory.lock").open("a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    from sd15_state_location import locked_job
+    with locked_job(work,state_dir):
         with tempfile.TemporaryDirectory(prefix="nex-sd15-creator-") as tmp:
             d=pathlib.Path(tmp)
             for path,name in ((clip,"clip-sd15.safetensors"),(unet,"sd15-unet.safetensors"),(decoder,"taesd_decoder.safetensors")):
@@ -168,9 +170,9 @@ def main():
             prefix=[str(exe),"run",str(ROOT/"tests/image_external/sd15_creator_resume.nex")]
             count=a.latent_side*a.latent_side*4
             if a.guidance==1:
-                state=drive(prefix,d,work,identity,a.steps,count,len(a.ids)*768,a.segment_stages,a.timeout,a.max_segments)
+                state=drive(prefix,d,work,identity,a.steps,count,len(a.ids)*768,a.segment_stages,a.timeout,a.max_segments,state_dir=state_dir)
             else:
-                state=drive_guided(prefix,d,work,identity,a.steps,count,len(a.ids)*768,len(a.negative_ids)*768,a.segment_stages,a.timeout,a.max_segments)
+                state=drive_guided(prefix,d,work,identity,a.steps,count,len(a.ids)*768,len(a.negative_ids)*768,a.segment_stages,a.timeout,a.max_segments,state_dir=state_dir)
             if state["step"]!=a.steps:
                 partial=dict(status="partial",completed_steps=state["step"],completed_stages=state["unet"][0] if state["unet"] else 0)
                 if a.guidance!=1: partial["branch"]="negative" if state["negative_epsilon"] is None else "positive"
@@ -196,6 +198,7 @@ def main():
             report=dict(status="rendered_unverified",identity=identity,completed_steps=a.steps,
                         image_sha256=digest(work/"sd15.png"),latent_sha256=hash_state(state["latent"]),state_sha256=hash_state(state),
                         decode_log=log,scope=f"actual {a.latent_side*8}x{a.latent_side*8} PNG; independent end-to-end parity and semantic quality not established")
-            with (work/"render-report.json").open("x") as f: json.dump(report,f,indent=2)
+            from sd15_state_location import atomic_bytes
+            atomic_bytes(work/"render-report.json",canonical(report))
             print(json.dumps(report,indent=2),flush=True)
 if __name__=="__main__": main()
