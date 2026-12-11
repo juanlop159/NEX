@@ -632,3 +632,24 @@ new job. The synthetic two-step oracle now deletes its first disposable
 workspace and resumes against the same authoritative trajectory, then
 checks all 128 independent final latent values. This does not simulate
 loss of the durable filesystem itself.
+
+## Adaptive checkpoint planning (offline)
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_cut_plan.nex" 16 77 0 8 4000000000 4194304
+```
+
+Arguments: latent side (8 or 16), context positions, completed stage
+(0..32), maximum stages per segment (1..8), maximum dense MAC upper
+bound per segment, maximum numeric fields per stage snapshot.
+The exact dynamic program minimizes the number of committed cuts,
+then the total numeric fields written. Each result record contains
+target stage, segment MAC upper bound and snapshot numeric fields.
+A feasible=0 result means no path under those budgets; no implicit
+relaxation. A completed stage 32 has a feasible empty plan.
+Positive/negative contexts can be planned independently. The planner
+uses at most 256 candidate transitions; an independent forward search
+checks optimality and infeasibility. Estimates are not disk bytes,
+RSS, wall time or measured savings. The 16MiB actual snapshot byte
+guard still applies. The existing fixed-segment executor is unchanged;
+this is an offline planning capability, not automatic dispatch yet.

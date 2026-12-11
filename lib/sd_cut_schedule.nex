@@ -1,0 +1,63 @@
+# Exact bounded checkpoint scheduling over the sequential U-Net journey.
+# No weights or clocks. Costs are static MAC upper bounds and logical
+# numeric fields, not latency, RSS, disk bytes or a guarantee of execution.
+use "sd_resume_plan.nex";
+# Each record [target_stage, segment_MAC_upper, snapshot_numeric_values].
+# Return [feasible, records, total_snapshot_values, total_MAC_upper].
+# Objective: minimize number of commits; then total numeric fields written.
+# Ties select the earliest immediate predecessor, recursively.
+fn nsp_cut_schedule(work,values,start,max_stages,max_mac,max_values) {
+  nt_shape(work,32); nt_shape(values,32);
+  assert(start>=0 && start<=32 && floor(start)==start);
+  assert(max_stages>=1 && max_stages<=8 && floor(max_stages)==max_stages);
+  assert(max_mac>=1 && max_mac<=100000000000 && floor(max_mac)==max_mac);
+  assert(max_values>=1 && max_values<=4194304 && floor(max_values)==max_values);
+  let prefix=array(33); let i=0;
+  while i<32 {
+    assert(work[i]>=0 && work[i]<=100000000000 && floor(work[i])==work[i]);
+    assert(values[i]>=1 && values[i]<=4194304 && floor(values[i])==values[i]);
+    prefix[i+1]=prefix[i]+work[i]; i=i+1;
+  }
+  let count=array(33); let writes=array(33); let prev=array(33);
+  i=0; while i<=32 { count[i]=0-1; prev[i]=0-1; i=i+1; }
+  count[start]=0; let j=start+1;
+  while j<=32 {
+    if values[j-1]<=max_values {
+      i=max(start,j-max_stages);
+      while i<j {
+        if count[i]>=0 && prefix[j]-prefix[i]<=max_mac {
+          let c=count[i]+1; let v=writes[i]+values[j-1];
+          if count[j]<0 || c<count[j] || (c==count[j] && v<writes[j]) {
+            count[j]=c; writes[j]=v; prev[j]=i;
+          }
+        }
+        i=i+1;
+      }
+    }
+    j=j+1;
+  }
+  let records=list(); let result=list();
+  if count[32]<0 {
+    push(result,0); push(result,records); push(result,0); push(result,0); return result;
+  }
+  let targets=list(); j=32;
+  while j>start { push(targets,j); j=prev[j]; assert(j>=start); }
+  i=start;
+  while len(targets)>0 {
+    j=pop(targets); let row=array(3);
+    row[0]=j; row[1]=prefix[j]-prefix[i]; row[2]=values[j-1];
+    push(records,row); i=j;
+  }
+  assert(len(records)==count[32] && i==32);
+  push(result,1); push(result,records); push(result,writes[32]);
+  push(result,prefix[32]-prefix[start]); return result;
+}
+fn nsp_sd_cuts(n,nk,start,max_stages,max_mac,max_values) {
+  let cfg=nsu_sd15(128,32); nsu_config(cfg,n,nk);
+  let plan=nsp_plan(cfg,n,nk); assert(plan[0][5]==0);
+  let ops=nsj_program(cfg); let work=array(32); let values=array(32); let i=0;
+  while i<32 {
+    work[i]=plan[1][8*i+3]; values[i]=nsp_snapshot_values(cfg,n,i+1,ops); i=i+1;
+  }
+  return nsp_cut_schedule(work,values,start,max_stages,max_mac,max_values);
+}
