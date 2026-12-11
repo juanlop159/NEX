@@ -792,3 +792,36 @@ and SHA-256 evidence. It is a same-engine integration gate, not an
 independent neural oracle or perceptual evaluation. No speed or video
 quality claim until measured. A three-frame 64px result is an experiment,
 not a competitor to a trained text-to-video model.
+
+
+### Physical Apple Silicon validation (staged)
+
+The real-weight integration gate supports three phases, each in a new
+output directory, so a device can be tested without immediately running
+six trajectories:
+
+- `--phase first`: one endpoint image, manifest and PNG size checked.
+  Status is rendered_unverified, not numerical parity.
+- `--phase batch`: three frames, silent audio and AVI structure checked.
+- `--phase full`: batch plus three fresh single-frame invocations with
+  exact decoded RGB equality (default).
+
+Every successful invocation records isolated process wall time and peak
+RSS (macOS bytes, Linux KiB converted to bytes), with the source commit,
+binary hash, platform, weights and job. RSS does not measure GPU use
+or all system memory. Adjacent RGB-byte differences are diagnostics,
+not a temporal quality metric. The optional `--latent-side 16`,
+`--steps 4` and `--guidance 7.5` change the workload; do not compare
+their timing directly with the default 64px two-step route.
+
+Use an exact reviewed source checkout and build its binary with
+`sh build.sh`. Run `python3 tests/creator_sd15_transition_check.py
+bin/nex-darwin-arm64` first (no weights). Python 3.11+ is needed for
+the evidence harness. Existing local weights can be passed directly;
+the harness verifies their pinned hashes, never downloads or modifies
+them, and uses symlinks rather than duplicating the files. Run the
+first phase before the batch or full phase on constrained machines.
+Keep report.json, timings.json, identity.json and actual PNG/AVI files.
+A failed gate is a blocker; retain errors rather than widening
+tolerances or making a quality claim. See docs/DIRECTION.md for
+independent 128px image parity and performance gates.
