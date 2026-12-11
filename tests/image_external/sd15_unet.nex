@@ -1,11 +1,13 @@
 use "../../lib/sd_unet.nex";
 fn main() {
-  let mode=arg(0); assert(mode==0 || mode==1);
+  let mode=arg(0); assert(mode==0 || mode==1 || mode==2 || mode==3);
   let x=array(256); let ctx=array(3072); let i=0;
   while i<len(x) { x[i]=(i*7%53-26)/32; i=i+1; }
   i=0; while i<len(ctx) { ctx[i]=(i*11%61-30)/32; i=i+1; }
-  if mode==1 { ctx[22]=ctx[22]+1; }
-  let r=nsu_predict("sd15-unet.safetensors",x,ctx,8,4,501,nsu_sd15(128,32));
+  if mode%2==1 { ctx[22]=ctx[22]+1; }
+  let r=list();
+  if mode>=2 { r=nsu_predict_profile(nss_open("sd15-unet.safetensors"),x,ctx,8,4,501,nsu_sd15(128,32)); }
+  else { r=nsu_predict("sd15-unet.safetensors",x,ctx,8,4,501,nsu_sd15(128,32)); }
   i=0; while i<len(r[1]) { print(r[1][i]); i=i+1; }
   i=0; while i<len(r[0]) { print(r[0][i]); i=i+1; }
   print("PASS SD15 full small-latent U-Net");

@@ -69,16 +69,31 @@ fn nsu_cache_plan(cfg,n,nk,budget) {
   }
   let r=list(); push(r,mask); push(r,used); push(r,count); push(r,slots); return r;
 }
-fn nsu_predict_impl(s,x,ctx,n,nk,t,cfg,cache) {
+# Opt-in diagnostics: one line per completed stage. No clock reads or
+# diagnostic output in the normal route. Timing includes trace overhead.
+fn nsu_mark(trace,x,profile,clock) {
+  nsu_trace(trace,x);
+  if profile {
+    let now=seconds(); assert(now>=clock);
+    let line=concat("STAGE ",text(len(trace)/3));
+    line=concat(line,concat(" ",text(len(x))));
+    line=concat(line,concat(" ",text(now-clock)));
+    print(line); return now;
+  }
+  return 0;
+}
+fn nsu_predict_profile_impl(s,x,ctx,n,nk,t,cfg,cache,profile) {
+  assert(profile==0 || profile==1);
+  let clock=0; if profile { clock=seconds(); }
   assert(len(cache)==4 && len(cache[0])==16 && len(cache[3])==16);
   let ci_cache=0;
   nsu_config(cfg,n,nk); nt_shape(x,n*n*cfg[0]); nt_shape(ctx,nk*cfg[7]);
   nt_finite(x); nt_finite(ctx);
   let g=cfg[5]; let heads=cfg[6]; let cd=cfg[7]; let block=cfg[8]; let qb=cfg[9]; let td=4*cfg[1];
   let temb=nsr_embedding(s,t,cfg[1],td,block);
-  let trace=list(); nsu_trace(trace,temb);
+  let trace=list(); clock=nsu_mark(trace,temb,profile,clock);
   let y=nsr_conv(s,x,"conv_in",n,n,cfg[0],cfg[1],block);
-  let c=cfg[1]; let h=n; nsu_trace(trace,y);
+  let c=cfg[1]; let h=n; clock=nsu_mark(trace,y,profile,clock);
   let skips=list(); let channels=list(); push(skips,y); push(channels,c);
   let level=0;
   while level<4 {
@@ -86,18 +101,18 @@ fn nsu_predict_impl(s,x,ctx,n,nk,t,cfg,cache) {
     while j<2 {
       y=nsr_resnet(s,y,temb,nsu_name(concat(prefix,"resnets."),j,""),h,h,c,co,g,td,block); c=co;
       if level<3 { y=nss_spatial_impl(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(prefix,"attentions."),j,""),block,qb,cache[3][ci_cache],cache[0][ci_cache]); ci_cache=ci_cache+1; }
-      push(skips,y); push(channels,c); nsu_trace(trace,y); j=j+1;
+      push(skips,y); push(channels,c); clock=nsu_mark(trace,y,profile,clock); j=j+1;
     }
     if level<3 {
       y=nsu_down(s,y,concat(prefix,"downsamplers.0.conv"),h,h,c,block); h=h/2;
-      push(skips,y); push(channels,c); nsu_trace(trace,y);
+      push(skips,y); push(channels,c); clock=nsu_mark(trace,y,profile,clock);
     }
     level=level+1;
   }
   assert(len(skips)==12 && len(channels)==12 && h==n/8 && c==cfg[4]);
-  y=nsr_resnet(s,y,temb,"mid_block.resnets.0",h,h,c,c,g,td,block); nsu_trace(trace,y);
-  y=nss_spatial_impl(s,y,ctx,h,h,c,nk,cd,heads,g,"mid_block.attentions.0",block,qb,cache[3][ci_cache],cache[0][ci_cache]); ci_cache=ci_cache+1; nsu_trace(trace,y);
-  y=nsr_resnet(s,y,temb,"mid_block.resnets.1",h,h,c,c,g,td,block); nsu_trace(trace,y);
+  y=nsr_resnet(s,y,temb,"mid_block.resnets.0",h,h,c,c,g,td,block); clock=nsu_mark(trace,y,profile,clock);
+  y=nss_spatial_impl(s,y,ctx,h,h,c,nk,cd,heads,g,"mid_block.attentions.0",block,qb,cache[3][ci_cache],cache[0][ci_cache]); ci_cache=ci_cache+1; clock=nsu_mark(trace,y,profile,clock);
+  y=nsr_resnet(s,y,temb,"mid_block.resnets.1",h,h,c,c,g,td,block); clock=nsu_mark(trace,y,profile,clock);
   level=0;
   while level<4 {
     let co=cfg[4-level]; let prefix=nsu_name("up_blocks.",level,"."); let j=0;
@@ -106,18 +121,24 @@ fn nsu_predict_impl(s,x,ctx,n,nk,t,cfg,cache) {
       y=nsr_resnet(s,nu_concat(y,skip,h,h,c,sc),temb,nsu_name(concat(prefix,"resnets."),j,""),h,h,c+sc,co,g,td,block);
       c=co;
       if level>0 { y=nss_spatial_impl(s,y,ctx,h,h,c,nk,cd,heads,g,nsu_name(concat(prefix,"attentions."),j,""),block,qb,cache[3][ci_cache],cache[0][ci_cache]); ci_cache=ci_cache+1; }
-      nsu_trace(trace,y); j=j+1;
+      clock=nsu_mark(trace,y,profile,clock); j=j+1;
     }
     if level<3 {
       y=nu_up2(y,h,h,c); h=h*2;
-      y=nsr_conv(s,y,concat(prefix,"upsamplers.0.conv"),h,h,c,c,block); nsu_trace(trace,y);
+      y=nsr_conv(s,y,concat(prefix,"upsamplers.0.conv"),h,h,c,c,block); clock=nsu_mark(trace,y,profile,clock);
     }
     level=level+1;
   }
   assert(len(skips)==0 && len(channels)==0 && h==n && c==cfg[1] && ci_cache==16);
   let out=nsr_conv(s,nu_norm_silu(s,y,"conv_norm_out",h,h,c,g,0.00001),"conv_out",h,h,c,cfg[0],block);
-  nt_finite(out); nsu_trace(trace,out); assert(len(trace)==96);
+  nt_finite(out); clock=nsu_mark(trace,out,profile,clock); assert(len(trace)==96);
   let r=list(); push(r,out); push(r,trace); return r;
+}
+fn nsu_predict_impl(s,x,ctx,n,nk,t,cfg,cache) {
+  return nsu_predict_profile_impl(s,x,ctx,n,nk,t,cfg,cache,0);
+}
+fn nsu_predict_profile(s,x,ctx,n,nk,t,cfg) {
+  return nsu_predict_profile_impl(s,x,ctx,n,nk,t,cfg,nsu_cache_plan(cfg,n,nk,0),1);
 }
 fn nsu_predict_session(s,x,ctx,n,nk,t,cfg) {
   return nsu_predict_impl(s,x,ctx,n,nk,t,cfg,nsu_cache_plan(cfg,n,nk,0));

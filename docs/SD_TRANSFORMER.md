@@ -177,3 +177,27 @@ Both pinned hashes verified; original and candidate output
 serialization must be identical, with independent PyTorch FP64
 comparison. Warmup and alternating fresh-process measurements
 include serialization; not end-to-end speed. No test run claimed yet.
+
+## Stage-level full U-Net diagnostic
+
+The normal route remains silent and does not read clocks. Diagnostic
+mode emits a STAGE record after every completed one of 32 stages:
+ordinal, activation count, elapsed interval seconds. The full original
+FP16 U-Net gate can now preserve those records and partial log on a
+runtime failure or timeout, without calling an incomplete run a pass:
+
+```sh
+python3 tests/sd15_unet_live.py --weights /tmp/sd15-unet.safetensors \
+  --nex bin/nex-linux-amd64 --log /tmp/sd15-live.log \
+  --report /tmp/sd15-live.json
+```
+
+The independent reference completes first; the log and report are new
+files. Inspect the log during a long run for the last completed stage.
+Diagnostic timing includes runtime and tracing overhead; it is not
+a controlled benchmark and does not report RSS. An incomplete job
+records status and completed stages, exits nonzero. The prior
+full-weight oracle remains unchanged for the default route.
+The hosted synthetic profile fixture checks all 64 stage events
+and 448 numerical values across two cases; native regular path
+remains separately covered. No full-weight pass asserted yet.
