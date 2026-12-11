@@ -375,3 +375,12 @@ tiles and GEMM calls. This exposes extra padded computation and
 explicit data movement, not physical traffic, wall time or RSS.
 No automatic dispatch. Candidate shape limits are enforced. A separate
 independent enumerative oracle checks 13 ledgers and five refusals.
+
+The benchmark accepts --kernel-timing. An optional NEX timing header
+records elapsed seconds around the selected operator, including weight
+range reads, conversion and output assembly but excluding checkpoint
+index opening, input construction and result printing. Numerical stdout
+is extracted unchanged before the exact hash check. Wall time and peak
+RSS are still captured independently per child process. Alternating
+pairs report both ratios; do not interpret either as network throughput.
+Untimed probe selectors 0/1 preserve their original output protocol.
