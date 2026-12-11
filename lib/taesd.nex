@@ -182,17 +182,19 @@ fn ta_conv3_fast(x,w,b,h,width,ci,co) {
 # Exact spatial tiling for one stride-one 3x3 convolution.
 # A clipped one-pixel halo includes every input required by the interior.
 # Padding outside the image is still handled by the existing kernel.
-fn ta_conv3_tiled(x,weights,bias,h,w,ci,co,th,tw,scalar_only) {
+fn ta_conv3_tiled_limit(x,weights,bias,h,w,ci,co,th,tw,scalar_only,limit,halo_limit) {
+  assert(limit>=1 && limit<=700000000 && floor(limit)==limit);
+  assert(halo_limit>=1 && halo_limit<=1000000000 && floor(halo_limit)==halo_limit);
   nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co); nt_dim(th); nt_dim(tw);
   assert(scalar_only==0 || scalar_only==1);
   nt_shape(x,h*w*ci); nt_shape(weights,co*9*ci); nt_shape(bias,co);
   nt_dim(h*w*co);
   # Explicit total and per-call work limits, including conservative halo cost.
-  assert(h*w*co*9*ci<=200000000);
+  assert(h*w*co*9*ci<=limit);
   let hh=min(h,th+2); let ww=min(w,tw+2);
   assert(hh*ww*co*9*ci<=50000000);
   nt_dim(hh*ww*ci); nt_dim(hh*ww*co);
-  assert((floor((h-1)/th)+1)*(floor((w-1)/tw)+1)*hh*ww*co*9*ci<=500000000);
+  assert((floor((h-1)/th)+1)*(floor((w-1)/tw)+1)*hh*ww*co*9*ci<=halo_limit);
   nt_finite(x); nt_finite(weights); nt_finite(bias);
   let out=array(h*w*co); let top=0;
   while top<h {
@@ -227,6 +229,9 @@ fn ta_conv3_tiled(x,weights,bias,h,w,ci,co,th,tw,scalar_only) {
   }
   return out;
 }
+fn ta_conv3_tiled(x,weights,bias,h,w,ci,co,th,tw,scalar_only) {
+  return ta_conv3_tiled_limit(x,weights,bias,h,w,ci,co,th,tw,scalar_only,200000000,500000000);
+}
 # Compute contiguous flattened spatial positions against the original
 # HWC input. Unlike halo tiling, no crop or redundant border convolution.
 # Keep the same 50-million work cap per primitive and 200-million per layer.
@@ -250,6 +255,29 @@ fn ta_conv3_rows(x,w,b,h,width,ci,co) {
   }
   return out;
 }
+# Larger layers, bounded row blocks. No altered padding or reduction order.
+# The halo fallback remains a complete independent spatial decomposition.
+fn ta_conv3_extended(x,w,b,h,width,ci,co,scalar_only,rowblock) {
+  nt_dim(h); nt_dim(width); nt_dim(ci); nt_dim(co); nt_dim(rowblock);
+  assert(scalar_only==0 || scalar_only==1);
+  nt_shape(x,h*width*ci); nt_shape(w,co*9*ci); nt_shape(b,co);
+  nt_dim(h*width*co); assert(h*width*ci*co*9<=700000000);
+  nt_finite(x); nt_finite(w); nt_finite(b);
+  if scalar_only || arity("tensor_crows")!=9 {
+    return ta_conv3_tiled_limit(x,w,b,h,width,ci,co,16,16,scalar_only,700000000,1000000000);
+  }
+  let rows=h*width; let block=min(rowblock,min(rows,floor(50000000/(ci*co*9))));
+  assert(block>=1); let out=array(rows*co); let first=0;
+  while first<rows {
+    let count=min(block,rows-first); let args=list();
+    push(args,x); push(args,w); push(args,b); push(args,h); push(args,width);
+    push(args,ci); push(args,co); push(args,first); push(args,count);
+    let part=primitive("tensor_crows",args); let i=0;
+    while i<len(part) { out[first*co+i]=part[i]; i=i+1; }
+    first=first+count;
+  }
+  return out;
+}
 fn ta_conv_source(x,source,name,h,w,ci,co,has_bias) {
   let raw=ta_source_weight(source,concat(name,".weight"),ci,co);
   let bias=array(co);
@@ -258,36 +286,48 @@ fn ta_conv_source(x,source,name,h,w,ci,co,has_bias) {
   if source[4] { return ta_conv3(x,raw,bias,h,w,ci,co); }
   return ta_conv3_fast(x,raw,bias,h,w,ci,co);
 }
-fn ta_block_source(x,source,name,h,w) {
+fn ta_conv_source_policy(x,source,name,h,w,ci,co,has_bias,extended) {
+  assert(extended==0 || extended==1);
+  if !extended || h*w*co*9*ci<=200000000 { return ta_conv_source(x,source,name,h,w,ci,co,has_bias); }
+  let raw=ta_source_weight(source,concat(name,".weight"),ci,co); let bias=array(co);
+  if has_bias { bias=ta_source_bias(source,concat(name,".bias"),co); }
+  return ta_conv3_extended(x,raw,bias,h,w,ci,co,source[4],1024);
+}
+fn ta_block_source_policy(x,source,name,h,w,extended) {
   let prefix=concat(name,".conv.");
-  let a=ta_relu(ta_conv_source(x,source,concat(prefix,"0"),h,w,64,64,1));
-  let b=ta_relu(ta_conv_source(a,source,concat(prefix,"2"),h,w,64,64,1));
-  let c=ta_conv_source(b,source,concat(prefix,"4"),h,w,64,64,1);
+  let a=ta_relu(ta_conv_source_policy(x,source,concat(prefix,"0"),h,w,64,64,1,extended));
+  let b=ta_relu(ta_conv_source_policy(a,source,concat(prefix,"2"),h,w,64,64,1,extended));
+  let c=ta_conv_source_policy(b,source,concat(prefix,"4"),h,w,64,64,1,extended);
   let i=0; while i<len(c) { c[i]=max(0,c[i]+x[i]); i=i+1; } return c;
 }
-# The same network graph executes both loading policies.
-fn ta_decode_source(source,x,h,w) {
-  nt_dim(h); nt_dim(w); assert(h*w<=64); nt_shape(x,h*w*4);
+fn ta_block_source(x,source,name,h,w) { return ta_block_source_policy(x,source,name,h,w,0); }
+# One shared network graph; extended route preserves the default limits.
+fn ta_decode_source_policy(source,x,h,w,extended) {
+  assert(extended==0 || extended==1);
+  nt_dim(h); nt_dim(w); let limit=64; if extended { limit=256; }
+  assert(h*w<=limit); nt_shape(x,h*w*4);
   assert(len(source[2][1])==67);
-  let a=ta_relu(ta_conv_source(ta_clamp(x),source,"1",h,w,4,64,1));
-  a=ta_block_source(a,source,"3",h,w);
-  a=ta_block_source(a,source,"4",h,w);
-  a=ta_block_source(a,source,"5",h,w);
+  let a=ta_relu(ta_conv_source_policy(ta_clamp(x),source,"1",h,w,4,64,1,extended));
+  a=ta_block_source_policy(a,source,"3",h,w,extended);
+  a=ta_block_source_policy(a,source,"4",h,w,extended);
+  a=ta_block_source_policy(a,source,"5",h,w,extended);
   a=ta_up(a,h,w,64); h=h*2; w=w*2;
-  a=ta_conv_source(a,source,"7",h,w,64,64,0);
-  a=ta_block_source(a,source,"8",h,w);
-  a=ta_block_source(a,source,"9",h,w);
-  a=ta_block_source(a,source,"10",h,w);
+  a=ta_conv_source_policy(a,source,"7",h,w,64,64,0,extended);
+  a=ta_block_source_policy(a,source,"8",h,w,extended);
+  a=ta_block_source_policy(a,source,"9",h,w,extended);
+  a=ta_block_source_policy(a,source,"10",h,w,extended);
   a=ta_up(a,h,w,64); h=h*2; w=w*2;
-  a=ta_conv_source(a,source,"12",h,w,64,64,0);
-  a=ta_block_source(a,source,"13",h,w);
-  a=ta_block_source(a,source,"14",h,w);
-  a=ta_block_source(a,source,"15",h,w);
+  a=ta_conv_source_policy(a,source,"12",h,w,64,64,0,extended);
+  a=ta_block_source_policy(a,source,"13",h,w,extended);
+  a=ta_block_source_policy(a,source,"14",h,w,extended);
+  a=ta_block_source_policy(a,source,"15",h,w,extended);
   a=ta_up(a,h,w,64); h=h*2; w=w*2;
-  a=ta_conv_source(a,source,"17",h,w,64,64,0);
-  a=ta_block_source(a,source,"18",h,w);
-  return ta_conv_source(a,source,"19",h,w,64,3,1);
+  a=ta_conv_source_policy(a,source,"17",h,w,64,64,0,extended);
+  a=ta_block_source_policy(a,source,"18",h,w,extended);
+  return ta_conv_source_policy(a,source,"19",h,w,64,3,1,extended);
 }
+
+fn ta_decode_source(source,x,h,w) { return ta_decode_source_policy(source,x,h,w,0); }
 
 fn ta_decode(data,x,h,w) {
   let source=list(); push(source,0); push(source,data); push(source,nw_index(data)); push(source,len(data)); push(source,0);
@@ -300,6 +340,13 @@ fn ta_decode_file_mode(path,x,h,w,scalar_only) {
   return ta_decode_source(source,x,h,w);
 }
 fn ta_decode_file(path,x,h,w) { return ta_decode_file_mode(path,x,h,w,0); }
+# Explicit range-backed 128x128 candidate; no change to legacy entrypoints.
+fn ta_decode_file_extended(path,x,h,w,scalar_only) {
+  assert(scalar_only==0 || scalar_only==1); nt_dim(h); nt_dim(w); assert(h*w<=256);
+  let info=nrw_open_index(path); let source=list();
+  push(source,1); push(source,path); push(source,info[2]); push(source,info[0]); push(source,scalar_only);
+  return ta_decode_source_policy(source,x,h,w,1);
+}
 # Explicit opt-in session: cache encoded bytes across repeated decodes.
 # No default policy change; a zero-byte budget retains nothing.
 fn ta_decode_cached(cache,x,h,w,scalar_only) {

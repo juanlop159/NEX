@@ -92,7 +92,7 @@ def main():
     parser.add_argument("--nex",type=pathlib.Path)
     parser.add_argument("--mode",choices=("run","interpret"),default="run")
     parser.add_argument("--storage",choices=("whole","range","cache"),default="whole")
-    parser.add_argument("--latent-size",type=int,choices=(1,2,4,8),default=1)
+    parser.add_argument("--latent-size",type=int,choices=(1,2,4,8,16),default=1)
     parser.add_argument("--repeats",type=int,default=3)
     parser.add_argument("--timeout",type=int,default=1800)
     parser.add_argument("--report",type=pathlib.Path)
