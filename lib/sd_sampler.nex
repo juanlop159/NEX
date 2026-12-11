@@ -1,0 +1,38 @@
+# Experimental bounded SD1.5 latent trajectory, explicit context IDs
+# are encoded outside this module. DDIM eta=0, no hidden per-step noise.
+use "sd_unet.nex";
+use "sd_schedule.nex";
+use "image_model.nex";
+
+# Return [epsilon, calls]. Exact endpoint routing avoids redundant model
+# passes. The negative and positive context lengths may differ.
+fn nsg_epsilon(s,x,positive,np,negative,nn,n,t,cfg,scale) {
+  assert(scale>=0 && scale<=30);
+  nsu_config(cfg,n,np); nsu_config(cfg,n,nn);
+  nt_shape(positive,np*cfg[7]); nt_shape(negative,nn*cfg[7]);
+  let r=list();
+  if scale==0 { push(r,nsu_predict_session(s,x,negative,n,nn,t,cfg)[0]); push(r,1); return r; }
+  if scale==1 { push(r,nsu_predict_session(s,x,positive,n,np,t,cfg)[0]); push(r,1); return r; }
+  let u=nsu_predict_session(s,x,negative,n,nn,t,cfg)[0];
+  let v=nsu_predict_session(s,x,positive,n,np,t,cfg)[0];
+  push(r,im_guidance(u,v,scale)); push(r,2); return r;
+}
+# Return [final latent, calls, flat trace]. Trace per step:
+# [t, previous, calls, first latent, last latent].
+# DDIM leading grid +1 and terminal alpha=alphas[0], no clipping.
+fn nsg_sample(s,initial,positive,np,negative,nn,n,cfg,steps,scale) {
+  assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
+  nsu_config(cfg,n,np); nsu_config(cfg,n,nn);
+  nt_shape(initial,n*n*cfg[0]); nt_finite(initial);
+  nt_shape(positive,np*cfg[7]); nt_shape(negative,nn*cfg[7]);
+  nt_finite(positive); nt_finite(negative);
+  let times=nsd_times(1000,steps,1); let a=nsd_sd15_alphas();
+  let x=initial; let trace=list(); let total=0; let i=0;
+  while i<steps {
+    let prev=0-1; if i+1<steps { prev=times[i+1]; }
+    let e=nsg_epsilon(s,x,positive,np,negative,nn,n,times[i],cfg,scale);
+    x=nsd_ddim(x,e[0],a,times[i],prev,0)[1]; total=total+e[1];
+    push(trace,times[i]); push(trace,prev); push(trace,e[1]); push(trace,x[0]); push(trace,x[len(x)-1]); i=i+1;
+  }
+  let r=list(); push(r,x); push(r,total); push(r,trace); return r;
+}

@@ -50,7 +50,7 @@ def fixture():
         start=len(payload); payload.extend(struct.pack("<"+"e"*len(values),*values))
         header[name]=ent("F16",list(shape),start,len(payload)); p[name]=(shape,values)
     return checkpoint(header,payload),p
-def reference(p,change):
+def reference(p,change,initial=None,timestep=21,context=None):
     def vals(n): return p[n][1]
     def silu(v): return v/(1+math.exp(-v))
     def lin(rows,n):
@@ -78,9 +78,10 @@ def reference(p,change):
                         for yy,xx in [(y+dy-k//2,x+dx-k//2)] if 0<=yy<h and 0<=xx<h))
                 out.append(row)
         return out
-    t=[math.cos(21*math.exp(-math.log(10000)*i/2)) for i in range(2)]+[math.sin(21*math.exp(-math.log(10000)*i/2)) for i in range(2)]
+    t=[math.cos(timestep*math.exp(-math.log(10000)*i/2)) for i in range(2)]+[math.sin(timestep*math.exp(-math.log(10000)*i/2)) for i in range(2)]
     time=lin([[silu(v) for v in lin([t],"time_embedding.linear_1")[0]]],"time_embedding.linear_2")[0]
     ctx=[[(i*11%23-11)/16 for i in range(r*5,r*5+5)] for r in range(3)]
+    if context is not None: ctx=[list(r) for r in context]
     if change: ctx[0][4]+=1
     def res(a,n,h):
         y=conv(norm(a,n+".norm1",G,activation=True),n+".conv1",h)
@@ -109,6 +110,7 @@ def reference(p,change):
     def mark(a): trace.extend((len(a)*len(a[0]),a[0][0],a[-1][-1]))
     mark([time]); h=8
     x=[[(i*7%31-15)/16 for i in range(r*2,r*2+2)] for r in range(64)]
+    if initial is not None: x=[initial[i:i+2] for i in range(0,len(initial),2)]
     y=conv(x,"conv_in",h); mark(y); skips=[y]
     for level in range(4):
         b=f"down_blocks.{level}."
