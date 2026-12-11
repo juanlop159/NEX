@@ -43,7 +43,9 @@ fn nsu_down_reference(s,x,name,h,w,c,block) {
   return out;
 }
 # Exact selected convolution, same padding/reduction order.
-fn nsu_down(s,x,name,h,w,c,block) { return nsr_conv_stride(s,x,name,h,w,c,c,block,2); }
+fn nsu_down_selected(s,x,name,h,w,c,block) { return nsr_conv_stride(s,x,name,h,w,c,c,block,2); }
+# Keep baseline until isolated timing shows a dependable gain.
+fn nsu_down(s,x,name,h,w,c,block) { return nsu_down_reference(s,x,name,h,w,c,block); }
 # Trace records [element count, first, last] for each stage. No full
 # intermediate tensors are retained by tracing.
 fn nsu_trace(trace,x) {

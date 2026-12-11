@@ -3,17 +3,17 @@ use "../lib/clip_text.nex";
 fn main() {
   let mode=arg(0); let s=ne_open("oi-linear.safetensors");
   let x=array(15); let i=0; while i<len(x) { x[i]=(i*13%23-11)/16; i=i+1; }
-  if mode==1 { nsx_linear(s,x,"linear",3,5,7,0,1,0); return 0; }
-  if mode==2 { nsx_linear(s,x,"linear",3,5,7,3,2,0); return 0; }
-  if mode==3 { nsx_linear(s,x,"linear",3,5,7,3,1,1); return 0; }
+  if mode==1 { nsx_linear_oi(s,x,"linear",3,5,7,0,1,0); return 0; }
+  if mode==2 { nsx_linear_oi(s,x,"linear",3,5,7,3,2,0); return 0; }
+  if mode==3 { nsx_linear_oi(s,x,"linear",3,5,7,3,1,1); return 0; }
   let cases=0;
   while cases<3 {
     let name="linear"; let bias=1; let conv=0;
     if cases==1 { name="nobias"; bias=0; }
     if cases==2 { name="conv"; conv=1; }
     let a=nsx_linear_reference(s,x,name,3,5,7,3,bias,conv);
-    let b=nsx_linear(s,x,name,3,5,7,3,bias,conv);
-    let c=nsx_linear(s,x,name,3,5,7,1,bias,conv);
+    let b=nsx_linear_oi(s,x,name,3,5,7,3,bias,conv);
+    let c=nsx_linear_oi(s,x,name,3,5,7,1,bias,conv);
     i=0; while i<len(a) { assert(a[i]==b[i] && a[i]==c[i]); print(b[i]); i=i+1; }
     cases=cases+1;
   }

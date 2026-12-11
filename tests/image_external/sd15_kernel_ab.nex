@@ -17,14 +17,14 @@ fn main() {
     while i<len(x) { x[i]=(i*11%61-30)/32; i=i+1; }
     let name="down_blocks.0.attentions.0.transformer_blocks.0.attn2.to_k";
     if mode==0 { y=nsx_linear_reference(s,x,name,77,768,320,128,0,0); }
-    else { y=nsx_linear(s,x,name,77,768,320,128,0,0); }
+    else { y=nsx_linear_oi(s,x,name,77,768,320,128,0,0); }
   }
   if route==2 {
     let s=nss_open("sd15-unet.safetensors"); let x=array(8*8*320); let i=0;
     while i<len(x) { x[i]=(i*7%53-26)/32; i=i+1; }
     let name="down_blocks.0.downsamplers.0.conv";
     if mode==0 { y=nsu_down_reference(s,x,name,8,8,320,128); }
-    else { y=nsu_down(s,x,name,8,8,320,128); }
+    else { y=nsu_down_selected(s,x,name,8,8,320,128); }
   }
   let i=0; while i<len(y) { print(y[i]); i=i+1; }
   print("PASS SD original weight kernel");

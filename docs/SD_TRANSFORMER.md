@@ -215,3 +215,24 @@ is a memory-oriented fallback, not a speedup. The synthetic
 seven-row fixture checks tile sizes 1/3/7 exactly, all 28 independent
 values and three refusals. This does NOT enable 64x64 latent
 resolution: other activation and attention caps remain.
+
+### Measured interim result and conservative dispatch
+
+Independent original-weight audit at 9b192f4
+([log](https://github.com/juanlop159/NEX/pull/55#issuecomment-7605905885)):
+266,304 values byte-identical across baseline/candidate and zero
+maximum absolute error against independent FP64 for these inputs.
+One warmed paired run per route, concurrent QA:
+CLIP FC1 3.308 -> 2.017 s (1.640x),
+SD K 2.029 -> 2.076 s (0.977x),
+SD stride-two 3.424 -> 3.958 s (0.865x).
+These are interim observations, not isolated multi-pair evidence.
+
+Conservative default: keep the CLIP original-orientation short-context
+candidate in this development branch, but restore original SD
+linear and dense downsample dispatch while isolated timings remain
+pending. Explicit nsx_linear_oi and nsu_down_selected preserve the
+experimental routes and all their dedicated tests/real-weight A/B.
+The full original U-Net and actual render are still unverified;
+previous local sessions disconnected without complete reports.
+Do not treat a runner interruption as a numerical model failure.

@@ -37,7 +37,7 @@ fn nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv) {
   }
   return out;
 }
-fn nsx_linear(s,x,name,rows,di,dout,block,bias_on,conv) {
+fn nsx_linear_oi(s,x,name,rows,di,dout,block,bias_on,conv) {
   if rows>128 || rows>dout { return nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv); }
   assert((bias_on==0 || bias_on==1) && (conv==0 || conv==1));
   let shape=ne_shape2(dout,di);
@@ -45,6 +45,11 @@ fn nsx_linear(s,x,name,rows,di,dout,block,bias_on,conv) {
   let e=ne_entry(s,concat(name,".weight"),shape); let bias=array(dout);
   if bias_on { bias=ne_param(s,concat(name,".bias"),ne_shape1(dout)); }
   return ne_oi_project(s,x,e,bias,rows,di,dout,block);
+}
+# Keep established SD route as default until isolated paired timings
+# justify dispatch. The OI candidate remains independently callable.
+fn nsx_linear(s,x,name,rows,di,dout,block,bias_on,conv) {
+  return nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv);
 }
 fn nsx_norm(s,x,name,rows,d) {
   return nt_layernorm(x,ne_param(s,concat(name,".weight"),ne_shape1(d)),ne_param(s,concat(name,".bias"),ne_shape1(d)),rows,d,0.00001);
