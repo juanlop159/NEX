@@ -44,7 +44,11 @@ def main():
     ap.add_argument("--latent-side", type=int, choices=(8,16), default=8)
     ap.add_argument("--steps", type=int, choices=range(2,33), default=2)
     ap.add_argument("--guidance", type=float, default=1)
+    ap.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
+                    help="opt-in integer world-space latent crop motion")
     a = ap.parse_args()
+    if a.pan is not None:
+        assert all(abs(x)<=a.latent_side for x in a.pan)
     assert a.timeout > 0 and math.isfinite(a.guidance) and 0<=a.guidance<=30
     exe = a.nex.resolve(strict=True)
     paths = [(a.clip.resolve(strict=True), CLIP_SHA, "clip-sd15.safetensors"),
@@ -56,6 +60,8 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     job = dict(seed=17,end_seed=73,frames=3,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side,
                positive_ids=[49406,3306,1002,49407],negative_ids=[49406,49407])
+    if a.pan is not None:
+        job.update(pan=a.pan,end_seed=job["seed"])
     size=a.latent_side*8
     def setup(name):
         d=out/name
@@ -73,7 +79,9 @@ def main():
         (out/(label+".stdout")).write_text(stdout)
         (out/"timings.json").write_text(json.dumps(timings,indent=2))
         return stdout
-    identity=dict(source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
+    # Do not claim that a dirty tracked checkout corresponds exactly to HEAD.
+    dirty=subprocess.check_output(["git","-C",str(ROOT),"status","--porcelain","--untracked-files=no"],text=True)
+    identity=dict(tracked_worktree_clean=not bool(dirty),source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
                   binary_sha256=sha(exe),weights={target:h for _,h,target in paths},job=job,
                   platform=platform.platform(),phase=a.phase)
     (out/"identity.json").write_text(json.dumps(identity,indent=2))
