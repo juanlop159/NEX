@@ -22,7 +22,9 @@ def main():
         del state
         state=drive(prefix,cwd,work,identity,2,128,15,8,300,0)
         assert state["step"]==2 and state["unet"] is None
-        assert len(state["history"])==2 and all(len(h["stage_trace"])==96 for h in state["history"])
+        assert len(state["initial_latent"])==128
+        assert len(state["history"])==2 and all(len(h["stage_trace"])==96 and len(h["epsilon"])==len(h["latent"])==128 for h in state["history"])
+        assert all(h["epsilon_sha256"]==hash_state(h["epsilon"]) and h["latent_sha256"]==hash_state(h["latent"]) for h in state["history"])
         assert state["history"][-1]["latent_sha256"]==hash_state(state["latent"])
         assert len(state["latent"])==len(want)==128
         assert all(math.isclose(a,b,abs_tol=1e-8,rel_tol=1e-8) for a,b in zip(state["latent"],want))

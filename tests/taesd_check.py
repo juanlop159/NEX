@@ -21,7 +21,7 @@ REV="614f76814bbe30edbe2e627ace1c2234c81a2c0e"
 SHA="f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
 URL=f"https://huggingface.co/madebyollin/taesd/resolve/{REV}/taesd_decoder.safetensors"
 
-def reference(weights,latent_size=1):
+def reference(weights,latent_size=1,latent_override=None,return_values=False):
     import torch
     from safetensors.torch import load_file
     from torch.nn import functional as F
@@ -35,7 +35,10 @@ def reference(weights,latent_size=1):
         a=F.relu(conv(x,key+".conv.0"))
         a=F.relu(conv(a,key+".conv.2"))
         return F.relu(x+conv(a,key+".conv.4"))
-    if latent_size==1:
+    if latent_override is not None:
+        assert len(latent_override)==latent_size*latent_size*4
+        x=torch.tensor(latent_override,dtype=torch.float64).reshape(1,latent_size,latent_size,4).permute(0,3,1,2).contiguous()
+    elif latent_size==1:
         x=torch.tensor([.25,-.5,1.,-1.5],dtype=torch.float64).reshape(1,4,1,1)
     else:
         n=latent_size
@@ -51,7 +54,9 @@ def reference(weights,latent_size=1):
         x=conv(F.interpolate(x,scale_factor=2,mode="nearest"),"17")
         x=conv(block(x,"18"),"19")
     assert tuple(x.shape)==(1,3,latent_size*8,latent_size*8)
-    print(json.dumps(x.permute(0,2,3,1).reshape(-1).tolist()))
+    values=x.permute(0,2,3,1).reshape(-1).tolist()
+    if return_values: return values
+    print(json.dumps(values))
 
 def measured(cmd,cwd,timeout):
     # wait4 yields per-child max RSS (not the cumulative RUSAGE_CHILDREN peak).

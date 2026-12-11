@@ -12,7 +12,7 @@ def digest(path):
     with path.open("rb") as f:
         for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
     return h.hexdigest()
-def reference(path,case,full_context=False):
+def reference(path,case,full_context=False,ids_override=None,return_values=False):
     import torch
     from torch.nn import functional as F
     from safetensors import safe_open
@@ -31,8 +31,9 @@ def reference(path,case,full_context=False):
         def w(name): return p.get_tensor(name).to(torch.float64)
         def norm(x,name): return F.layer_norm(x,(768,),w(name+".weight"),w(name+".bias"),1e-5)
         def linear(x,name): return F.linear(x,w(name+".weight"),w(name+".bias"))
-        ids=list(CASES[case]);
+        ids=list(CASES[case] if ids_override is None else ids_override)
         if full_context: ids.extend([49407]*(77-len(ids)))
+        assert 1<=len(ids)<=77 and all(0<=i<49408 for i in ids)
         tok=p.get_slice("text_model.embeddings.token_embedding.weight")
         x=torch.stack([tok[i:i+1][0] for i in ids]).to(torch.float64)+p.get_slice("text_model.embeddings.position_embedding.weight")[:len(ids)].to(torch.float64)
         for layer in range(12):
@@ -47,7 +48,9 @@ def reference(path,case,full_context=False):
             x=r+linear(ff*torch.sigmoid(1.702*ff),base+"mlp.fc2")
         x=norm(x,"text_model.final_layer_norm")
     assert tuple(x.shape)==(len(ids),768)
-    print(json.dumps(x.reshape(-1).tolist()))
+    values=x.reshape(-1).tolist()
+    if return_values: return values
+    print(json.dumps(values))
 def main():
     if not __debug__: raise SystemExit("assertions must be enabled")
     ap=argparse.ArgumentParser(description=__doc__)

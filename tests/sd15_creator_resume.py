@@ -37,9 +37,9 @@ def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stag
     if state is None:
         raw,log=command(prefix,[0],cwd,work,timeout,"init")
         x,ctx=pair(raw); assert len(x)==latent_count and len(ctx)==context_count
-        state=dict(step=0,latent=x,context=ctx,unet=None,history=[])
+        state=dict(step=0,initial_latent=x,latent=x,context=ctx,unet=None,history=[])
         save_state(checkpoint,identity,state)
-    assert len(state["latent"])==latent_count and len(state["context"])==context_count
+    assert len(state["initial_latent"])==len(state["latent"])==latent_count and len(state["context"])==context_count
     assert 0<=state["step"]<=steps and len(state["history"])==state["step"]
     completed=0
     while state["step"]<steps and (max_segments==0 or completed<max_segments):
@@ -57,7 +57,7 @@ def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stag
             raw,log=command(prefix,[2,step,steps],cwd,work,timeout,"ddim")
             x,empty=pair(raw); assert len(x)==latent_count and not empty
             state["history"].append(dict(step=step,epsilon_sha256=hash_state(current[3]),latent_sha256=hash_state(x),
-                                         stage_trace=current[7],update_log=log))
+                                         stage_trace=current[7],epsilon=current[3],latent=x,update_log=log))
             state["latent"]=x; state["step"]+=1; state["unet"]=None
             event=dict(status="step_complete",step=state["step"],log=log)
         save_state(checkpoint,identity,state); completed+=1
@@ -95,6 +95,11 @@ def main():
             if state["step"]!=a.steps:
                 print(json.dumps(dict(status="partial",completed_steps=state["step"],completed_stages=state["unet"][0] if state["unet"] else 0)),flush=True); return
             assert state["unet"] is None
+            if (work/"render-report.json").exists():
+                report=json.loads((work/"render-report.json").read_bytes())
+                assert report["identity"]==identity and report["state_sha256"]==hash_state(state)
+                assert report["image_sha256"]==digest(work/"sd15.png")
+                print(json.dumps(report,indent=2),flush=True); return
             (d/"latent.json").write_bytes(canonical(state["latent"]))
             out,log=command(prefix,[3],d,work,a.timeout,"decode")
             assert out.strip()=="PASS SD15 staged decode"

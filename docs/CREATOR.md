@@ -438,3 +438,25 @@ not independent end-to-end numerical parity or visual quality.
 The synthetic restart test uses two DDIM steps and compares all
 128 final latent values against a scalar independent oracle.
 No real rendered result has been verified on this candidate.
+
+The resumed job now also retains initial latent, each epsilon and
+each post-update latent (and their hashes) for independent audit.
+A completed render is idempotently returned after verifying the
+persisted state and image hash. On the exact same source commit,
+run the separate FP64 gate after render:
+
+```sh
+python3 tests/sd15_creator_parity.py --clip /tmp/clip-sd15.safetensors \
+  --unet /tmp/sd15-unet.safetensors --decoder /tmp/taesd_decoder.safetensors \
+  --work /tmp/sd15-creator-job --report /tmp/sd15-creator-parity.json
+```
+
+It independently reproduces Park-Miller/Box-Muller initial noise,
+CLIP, every original-weight U-Net prediction and sampled stage
+trace, deterministic DDIM updates and TAESD decoder. It requires
+all 12,288 RGB bytes to match exactly after the reference rounding
+rule. Existing independent gates retain their original default
+inputs and tolerances. No real execution or parity result claimed
+yet; preserve any numerical or RGB mismatch rather than relaxing
+the gates. The output may not be semantically meaningful at this
+experimental scale and step count.

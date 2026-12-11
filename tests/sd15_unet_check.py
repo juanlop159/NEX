@@ -4,7 +4,7 @@ import argparse,hashlib,json,math,pathlib,subprocess,sys,tempfile
 from taesd_check import measured,ROOT
 from sd15_spatial_check import digest,REV,SHA
 
-def reference(path,case):
+def reference(path,case,initial=None,context=None,timestep=501):
     import torch
     from torch.nn import functional as F
     from safetensors import safe_open
@@ -24,11 +24,14 @@ def reference(path,case):
             a=x.permute(0,2,3,1).reshape(-1) if x.ndim==4 else x.reshape(-1)
             trace.extend((a.numel(),a[0].item(),a[-1].item()))
         freqs=torch.exp(-math.log(10000)*torch.arange(160,dtype=dtype)/160)
-        t=torch.cat((torch.cos(501*freqs),torch.sin(501*freqs)))[None]
+        t=torch.cat((torch.cos(timestep*freqs),torch.sin(timestep*freqs)))[None]
         temb=linear(F.silu(linear(t,"time_embedding.linear_1")),"time_embedding.linear_2")
         mark(temb)
         ctx=torch.tensor([(i*11%61-30)/32 for i in range(3072)],dtype=dtype).reshape(4,768)
         if case: ctx.flatten()[22]+=1
+        if context is not None:
+            assert len(context)%768==0 and 1<=len(context)//768<=77
+            ctx=torch.tensor(context,dtype=dtype).reshape(-1,768)
         def res(x,n):
             y=conv(F.silu(gn(x,n+".norm1")),n+".conv1")
             y=y+linear(F.silu(temb),n+".time_emb_proj")[:,:,None,None]
@@ -51,7 +54,7 @@ def reference(path,case):
             value,gate=linear(ln(y,b+"norm3"),b+"ff.net.0.proj").chunk(2,dim=-1)
             y=y+linear(value*F.gelu(gate,approximate="none"),b+"ff.net.2")
             return x+conv(y.T.reshape(1,c,h,width),n+".proj_out")
-        x=torch.tensor([(i*7%53-26)/32 for i in range(256)],dtype=dtype).reshape(1,8,8,4).permute(0,3,1,2)
+        x=torch.tensor([(i*7%53-26)/32 for i in range(256)] if initial is None else initial,dtype=dtype).reshape(1,8,8,4).permute(0,3,1,2)
         y=conv(x,"conv_in"); mark(y); skips=[y]
         for level in range(4):
             b=f"down_blocks.{level}."
