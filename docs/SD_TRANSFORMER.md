@@ -354,3 +354,24 @@ python3 tests/sd15_kernel_ab.py --clip /tmp/clip-sd15.safetensors \
 Repeat for 3, 5 and 6 with unique report paths. Use isolated runs;
 output serialization and process startup are included. No default
 switch until exact parity and repeatable benefit are demonstrated.
+
+### Static candidate work ledger
+
+```sh
+"$NEX" run "$ROOT/tools/sd15_kernel_plan.nex" 0 256 320 320 128
+"$NEX" run "$ROOT/tools/sd15_kernel_plan.nex" 1 16 16 320 320 128 1
+```
+
+Route 0 takes rows, input/output width and output block. The eight
+values are MACs, weight blocks, shared row tiles, reference explicit
+input-copy elements, candidate explicit input-copy elements, their
+difference, reference primitive calls and candidate primitive calls.
+The reference counts use its actual tail block sizes. Route 1 takes
+height, width, input/output channels, block and stride. Its eight
+values are original valid-input MACs (excluding bias), padded GEMM
+MACs (including bias), difference, total packed input elements,
+valid input elements copied into patches, output blocks, patch row
+tiles and GEMM calls. This exposes extra padded computation and
+explicit data movement, not physical traffic, wall time or RSS.
+No automatic dispatch. Candidate shape limits are enforced. A separate
+independent enumerative oracle checks 13 ledgers and five refusals.
