@@ -1,0 +1,119 @@
+# Static SD topology resource ledger, pure NEX, no model I/O.
+# Counts dense multiply-accumulate upper bounds (padding included),
+# logical matrix/kernel elements read, largest single activation array,
+# violated current operator guards, and MAC-bearing operations.
+# Not RSS, wall time, or proof a backend can execute a shape.
+use "sd_unet.nex";
+fn nsp_array(s,n) {
+  s[2]=max(s[2],n);
+  if n>1048576 { s[3]=s[3]+1; }
+  return 0;
+}
+fn nsp_linear(s,rows,di,dout,block) {
+  nsp_array(s,rows*di); nsp_array(s,rows*dout);
+  let work=rows*di*dout; s[0]=s[0]+work; s[1]=s[1]+di*dout; s[4]=s[4]+1;
+  if work>2000000000 { s[3]=s[3]+1; }
+  if min(block,floor(1048576/di))<1 { s[3]=s[3]+1; }
+  return 0;
+}
+fn nsp_conv(s,rows,ci,co,block) {
+  nsp_array(s,rows*ci); nsp_array(s,rows*co);
+  let work=rows*ci*co*9; s[0]=s[0]+work; s[1]=s[1]+ci*co*9; s[4]=s[4]+1;
+  if work>2000000000 { s[3]=s[3]+1; }
+  if min(block,min(floor(1048576/(ci*9)),floor(200000000/(rows*ci*9))))<1 { s[3]=s[3]+1; }
+  return 0;
+}
+fn nsp_attention(s,rows,keys,c,qblock) {
+  nsp_array(s,rows*c); nsp_array(s,keys*c);
+  let work=2*rows*keys*c; s[0]=s[0]+work; s[4]=s[4]+1;
+  if work>2000000000 { s[3]=s[3]+1; }
+  if min(qblock,floor(50000000/(2*keys*c)))<1 { s[3]=s[3]+1; }
+  return 0;
+}
+fn nsp_res(s,rows,ci,co,td,b) {
+  nsp_conv(s,rows,ci,co,b); nsp_linear(s,1,td,co,b); nsp_conv(s,rows,co,co,b);
+  if ci!=co { nsp_linear(s,rows,ci,co,b); }
+  return 0;
+}
+fn nsp_spatial(s,rows,c,nk,cd,b,qb) {
+  # 1x1 projection in/out, self Q K V out, cross Q K V out.
+  nsp_linear(s,rows,c,c,b); let i=0;
+  while i<4 { nsp_linear(s,rows,c,c,b); i=i+1; }
+  nsp_attention(s,rows,rows,c,qb);
+  nsp_linear(s,rows,c,c,b); nsp_linear(s,nk,cd,c,b);
+  nsp_linear(s,nk,cd,c,b); nsp_attention(s,rows,nk,c,qb);
+  nsp_linear(s,rows,c,c,b);
+  let hidden=4*c;
+  if rows*c*2*hidden>2000000000 { s[3]=s[3]+1; }
+  let tile=min(rows,floor(1048576/(2*hidden)));
+  assert(tile>=1); let first=0;
+  while first<rows {
+    let count=min(tile,rows-first);
+    nsp_linear(s,count,c,2*hidden,b); nsp_linear(s,count,hidden,c,b);
+    first=first+count;
+  }
+  nsp_linear(s,rows,c,c,b); return 0;
+}
+# stage record: [ordinal, output elements, retained skip elements,
+# MAC upper bound, logical kernel elements, largest single activation,
+# guard violations, MAC-bearing op calls]. Reset accumulator in place.
+fn nsp_mark(table,s,out,live) {
+  nsp_array(s,out); push(table,len(table)/8+1); push(table,out); push(table,live);
+  let j=0; while j<5 { push(table,s[j]); s[j]=0; j=j+1; } return 0;
+}
+# Evaluate hypothetical 8/16/32/64 sides without relaxing nsu_config.
+# Baseline SD dispatch: dense downsample, no K/V reuse, tiled GEGLU.
+fn nsp_plan(cfg,n,nk) {
+  nt_shape(cfg,10); assert(n==8 || n==16 || n==32 || n==64);
+  # Existing configuration validates widths and context independent of n.
+  nsu_config(cfg,8,nk);
+  let b=cfg[8]; let qb=cfg[9]; let cd=cfg[7]; let td=4*cfg[1];
+  let table=list(); let s=array(5); let skips=list(); let widths=list();
+  nsp_linear(s,1,cfg[1],td,b); nsp_linear(s,1,td,td,b); nsp_mark(table,s,td,0);
+  let h=n; let c=cfg[1]; let live=h*h*c;
+  nsp_conv(s,h*h,cfg[0],c,b); push(skips,live); push(widths,c); nsp_mark(table,s,live,live);
+  let level=0;
+  while level<4 {
+    let co=cfg[level+1]; let j=0;
+    while j<2 {
+      nsp_res(s,h*h,c,co,td,b); c=co;
+      if level<3 { nsp_spatial(s,h*h,c,nk,cd,b,qb); }
+      let size=h*h*c; live=live+size; push(skips,size); push(widths,c);
+      nsp_mark(table,s,size,live); j=j+1;
+    }
+    if level<3 {
+      nsp_conv(s,h*h,c,c,b); h=h/2;
+      let size=h*h*c; live=live+size; push(skips,size); push(widths,c);
+      nsp_mark(table,s,size,live);
+    }
+    level=level+1;
+  }
+  assert(len(skips)==12);
+  nsp_res(s,h*h,c,c,td,b); nsp_mark(table,s,h*h*c,live);
+  nsp_spatial(s,h*h,c,nk,cd,b,qb); nsp_mark(table,s,h*h*c,live);
+  nsp_res(s,h*h,c,c,td,b); nsp_mark(table,s,h*h*c,live);
+  level=0;
+  while level<4 {
+    let co=cfg[4-level]; let j=0;
+    while j<3 {
+      let sc=pop(widths); let size=pop(skips); assert(size==h*h*sc); live=live-size;
+      nsp_res(s,h*h,c+sc,co,td,b); c=co;
+      if level>0 { nsp_spatial(s,h*h,c,nk,cd,b,qb); }
+      nsp_mark(table,s,h*h*c,live); j=j+1;
+    }
+    if level<3 { h=h*2; nsp_conv(s,h*h,c,c,b); nsp_mark(table,s,h*h*c,live); }
+    level=level+1;
+  }
+  assert(live==0 && h==n && len(skips)==0 && len(widths)==0);
+  nsp_conv(s,h*h,c,cfg[0],b); nsp_mark(table,s,h*h*cfg[0],0);
+  assert(len(table)==256);
+  # [current shape allowed, MACs, logical weight elements, peak single
+  # activation elements, peak skip elements, guard violations, op calls].
+  let summary=array(7); if n==8 || n==16 { summary[0]=1; }
+  let i=0; while i<len(table) {
+    summary[1]=summary[1]+table[i+3]; summary[2]=summary[2]+table[i+4];
+    summary[3]=max(summary[3],table[i+5]); summary[4]=max(summary[4],table[i+2]);
+    summary[5]=summary[5]+table[i+6]; summary[6]=summary[6]+table[i+7]; i=i+8;
+  }
+  let r=list(); push(r,summary); push(r,table); return r;
+}
