@@ -39,3 +39,39 @@ Real-weight test not yet executed. Not a full prompt-to-image pipeline.
 ## Timestep and residual block
 
 lib/sd_resnet.nex adds original cosine-first timestep embedding (freq_shift=0), two time linear layers with SiLU, additive time-conditioned residual blocks and F16/BF16/F32 OIHW 3x3 convolutions in bounded output blocks. The synthetic 2x3 fixture uses distinct input/output channels, original checkpoint names, non-square dimensions, two timesteps and chunk parity. Its 70,000-byte padded header verifies the explicit large-reader mode while the generic mode refuses it; an oversized prefix is also refused. This is a bounded operator reference, not a full U-Net.
+
+## Complete bounded topology
+
+lib/sd_unet.nex connects the four SD1.5 down stages (two residual
+blocks per stage, cross attention in the first three), the residual /
+attention / residual middle and four up stages (three residual blocks
+each, cross attention in the last three). Twelve skip tensors are
+consumed in reverse order. SD downsampling is stride 2 padding 1,
+distinct from the CIFAR asymmetric padding convention; the reference
+retains even centers of the dense convolution, with extra work.
+Upsampling is nearest-neighbor followed by learned convolution.
+
+The public shape gate accepts square 8 or 16 latent sides, up to
+77 explicit context tokens, and bounded widths. Individual array
+and operation caps still apply. Neither a successful original-weight
+complete pass nor support for 64x64 latents has been established.
+The fixture has 686 synthetic original-layout tensors and reduced
+widths 4/6/8/8, independent scalar reference, 32 stage records
+per case and 256 final epsilon values over two contexts.
+
+The original-weight gate reuses the pinned FP16 file, checks each
+of the 686 tensors is consumed in the independent FP64 reference,
+compares 32 stage records and 256 final epsilon values for each
+8x8 case. It uses four synthetic context tokens and timestep 501.
+Run one case first; a second context contrast is optional:
+
+```sh
+python3 tests/sd15_unet_check.py --weights /tmp/sd15-unet.safetensors \
+  --nex bin/nex-linux-amd64 --report /tmp/sd15-unet-report.json
+```
+
+A successful run would establish a small-latent epsilon prediction,
+not prompt-to-image, image quality, a complete trajectory or speed.
+The oracle streams tensors via safetensors and torch test-only code.
+The NEX implementation uses its own range-backed session. No full
+original-weight run executed by the developer.
