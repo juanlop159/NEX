@@ -376,3 +376,32 @@ plans, a one-byte budget and invalid-budget refusals.
 
 This opt-in policy is experimental, pending independent numerical
 and paired real-weight timing tests; see SD_TRANSFORMER.md.
+
+## Offline SD resource inspection and exact cache allocation
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_plan.nex" 8 77
+"$NEX" run "$ROOT/tools/creator_sd15_plan.nex" 64 77
+```
+
+The arguments are latent side (8/16/32/64) and context positions
+(1..77). The 32-stage JSON ledger is a static baseline estimate
+without K/V caching. It includes dense MAC upper bounds,
+logical matrix/kernel elements (not physical bytes read), maximum
+single activation elements, retained skip elements and modeled guard
+violations. The eight fields of each stage are ordinal, output
+elements, retained skips, MACs, logical kernel elements, maximum
+activation, guard violations, MAC-bearing calls. It omits biases,
+normalization, allocator overhead, actual I/O, padding savings and
+runtime timing. Shape allowed only describes the existing top-level
+shape guard; zero modeled violations does not guarantee execution.
+32/64 latent sizes are hypothetical, not render support.
+
+Either job JSON may optionally specify integer
+`"kv_cache_policy": 1` together with kv_cache_bytes. This selects
+the exact global allocation maximizing retained logical bytes,
+then pair count, across the active context branches. Policy 0
+(default) retains the previous equal-split behavior. Both policy
+routes reuse the same execution and preflight plan, and output
+manifest adds the policy field only when policy 1 is chosen.
+No change in precision or actual speed is claimed before validation.

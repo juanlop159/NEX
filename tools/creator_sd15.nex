@@ -4,5 +4,5 @@ use "../lib/json.nex";
 fn main() {
   let mode=arg(0); assert(mode==0-1 || mode==0);
   let job=json_parse(read("sd15.json"));
-  return sg_job_cached(mode,json_get(job,"seed"),json_get(job,"steps"),json_get(job,"guidance"),json_get(job,"positive_ids"),json_get(job,"negative_ids"),sg_cache_budget(job));
+  return sg_job_policy(mode,json_get(job,"seed"),json_get(job,"steps"),json_get(job,"guidance"),json_get(job,"positive_ids"),json_get(job,"negative_ids"),sg_cache_budget(job),sg_cache_policy(job));
 }

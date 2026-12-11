@@ -22,9 +22,21 @@ def main():
             assert not (d/"sd15.png").exists()
         r=run(dict(job,kv_cache_bytes=1)); assert r.returncode==0,r.stderr
         m=json.loads(r.stdout); assert m["planned_kv_bytes"]==m["planned_kv_pairs"]==m["planned_avoided_kv_pairs"]==0
-        for bad in (dict(job,kv_cache_bytes=-1),dict(job,kv_cache_bytes=67108865),dict(job,kv_cache_bytes=1.5),dict(job,positive_ids=[]),dict(job,negative_ids=[49408]),dict(job,steps=1),dict(job,guidance=31),dict(job,seed=0),dict(job,positive_ids=[1]*78)):
+        # Unequal context lengths: exact global policy can fill a budget
+        # which the equal split wastes. Independent subset-sum oracle.
+        from sd_cache_opt_check import optimum,WIDTHS
+        for scale in (0,1,2):
+            for budget in (1,10240,400000,2000000):
+                r=run(dict(job,guidance=scale,kv_cache_bytes=budget,kv_cache_policy=1))
+                assert r.returncode==0,r.stderr
+                m=json.loads(r.stdout); b,k=optimum(WIDTHS,4,2,scale,budget)
+                assert m["kv_cache_policy"]==1 and m["planned_kv_bytes"]==b
+                assert m["planned_kv_pairs"]==m["planned_avoided_kv_pairs"]==k
+        r=run(dict(job,kv_cache_policy=1)); assert r.returncode==0,r.stderr
+        assert json.loads(r.stdout)==dict(width=64,height=64,latent_side=8,unet_calls=2,kv_cache_policy=1)
+        for bad in (dict(job,kv_cache_policy=2),dict(job,kv_cache_policy=-1),dict(job,kv_cache_policy=.5),dict(job,kv_cache_bytes=-1),dict(job,kv_cache_bytes=67108865),dict(job,kv_cache_bytes=1.5),dict(job,positive_ids=[]),dict(job,negative_ids=[49408]),dict(job,steps=1),dict(job,guidance=31),dict(job,seed=0),dict(job,positive_ids=[1]*78)):
             r=run(bad); assert r.returncode==1 and not r.stdout and "assert" in r.stderr,r.stderr
         r=run(job,1); assert r.returncode==1 and not r.stdout and "assert" in r.stderr,r.stderr
         assert not (d/"sd15.png").exists()
-    print("PASS Creator SD15 preflight: three guidance routes, four cache plans, ten refusals, no checkpoint access")
+    print("PASS Creator SD15 preflight: three guidance routes, seventeen cache plans, thirteen refusals, no checkpoint access")
 if __name__=="__main__": main()
