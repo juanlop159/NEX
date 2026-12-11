@@ -405,3 +405,36 @@ then pair count, across the active context branches. Policy 0
 routes reuse the same execution and preflight plan, and output
 manifest adds the policy field only when policy 1 is chosen.
 No change in precision or actual speed is claimed before validation.
+
+## Resumable single-context image integration diagnostic
+
+After the independent full original-weight U-Net gate passed at
+61b94ea (8x8 latent, four synthetic tokens, 256 epsilon outputs,
+max abs error 1.0103e-14), this diagnostic extends the staged
+state machine through CLIP encoding, two or more DDIM steps, and
+TAESD decode. The initial target is 64x64 output, explicit IDs,
+guidance=1 only, no K/V reuse. All model/scheduler operations run
+in NEX; Python test-only harness persists state and launches fresh
+processes. Context and latent are saved once at initialization,
+each U-Net segment is committed atomically, and each completed
+DDIM step is committed separately. No silent rerun of completed
+steps. Preserve the same work directory, exact build, checkpoint
+hashes, seed, token IDs and steps.
+
+```sh
+python3 tests/sd15_creator_resume.py --clip /tmp/clip-sd15.safetensors \
+  --unet /tmp/sd15-unet.safetensors --decoder /tmp/taesd_decoder.safetensors \
+  --nex bin/nex-linux-amd64 --work /tmp/sd15-creator-job \
+  --steps 2 --seed 17 --segment-stages 1 --max-segments 8
+```
+
+Repeat with the same arguments and a positive max-segments (or 0
+to finish) to resume. Each successful stage or scheduler update
+counts as one segment. Job identity and state hash are checked
+under an exclusive local lock. Use a fresh dedicated directory
+for a new job. After all steps the tool decodes and publishes
+sd15.png and render-report.json. The report says rendered_unverified,
+not independent end-to-end numerical parity or visual quality.
+The synthetic restart test uses two DDIM steps and compares all
+128 final latent values against a scalar independent oracle.
+No real rendered result has been verified on this candidate.

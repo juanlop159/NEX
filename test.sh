@@ -132,6 +132,7 @@ if command -v python3 >/dev/null 2>&1; then
   python3 "$ROOT/tests/creator_sd15_plan_check.py" "$BIN"
   python3 "$ROOT/tests/sd_journey_resume_check.py" "$BIN"
   python3 "$ROOT/tests/sd_extended_check.py" "$BIN"
+  python3 "$ROOT/tests/sd_resume_step_check.py" "$BIN"
   python3 "$ROOT/tests/sd_unet_profile_check.py" "$BIN"
 fi
 "$BIN" run "$ROOT/examples/graphics.nex"

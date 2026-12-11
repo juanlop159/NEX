@@ -1,0 +1,34 @@
+# Restartable single-context deterministic DDIM. Explicit state, no K/V
+# cache persistence. Neural computation only in NEX; test harness handles I/O.
+use "sd_snapshot.nex";
+use "sd_schedule.nex";
+fn nsr_step_times(step,steps) {
+  assert(steps>=2 && steps<=32 && floor(steps)==steps);
+  assert(step>=0 && step<steps && floor(step)==step);
+  let times=nsd_times(1000,steps,1); let prev=0-1;
+  if step+1<steps { prev=times[step+1]; }
+  let r=array(2); r[0]=times[step]; r[1]=prev; return r;
+}
+fn nsr_step_update(x,state,n,nk,cfg,step,steps) {
+  nsj_validate(state,n,nk,cfg,nsj_program(cfg)); assert(state[0]==32);
+  nt_shape(x,n*n*cfg[0]); let times=nsr_step_times(step,steps);
+  return nsd_ddim(x,state[3],nsd_sd15_alphas(),times[0],times[1],0)[1];
+}
+fn nsr_emit_pair(x,ctx) {
+  print("NEX-SD-PAIR/1"); nsj_emit_vector(x); nsj_emit_vector(ctx); print("END NEX-SD-PAIR/1"); return 0;
+}
+# Shared fresh-process entry for a stage segment or a completed DDIM update.
+fn nsr_step_job(s,mode,step,steps,n,nk,cfg) {
+  assert(mode==1 || mode==2); let times=nsr_step_times(step,steps);
+  let x=nsj_copy_numbers(json_parse(read("latent.json")),n*n*cfg[0]);
+  let ctx=nsj_copy_numbers(json_parse(read("context.json")),nk*cfg[7]);
+  let state=nsj_start(x,n,nk,cfg);
+  if mode==2 {
+    state=nsj_restore(read("unet-state.json"),n,nk,cfg);
+    nsr_emit_pair(nsr_step_update(x,state,n,nk,cfg,step,steps),list()); return 0;
+  }
+  let target=arg(3); let resume=arg(4); assert(resume==0 || resume==1);
+  if resume { state=nsj_restore(read("unet-state.json"),n,nk,cfg); }
+  nsj_advance(s,state,ctx,n,nk,times[0],cfg,target);
+  return nsj_emit(state,n,nk,cfg);
+}
