@@ -825,3 +825,36 @@ Keep report.json, timings.json, identity.json and actual PNG/AVI files.
 A failed gate is a blocker; retain errors rather than widening
 tolerances or making a quality claim. See docs/DIRECTION.md for
 independent 128px image parity and performance gates.
+
+
+### World-addressed motion-conditioned initial noise (experimental)
+
+The optional pan field is [dy,dx], total signed integer crop displacement
+in latent pixels, bounded by the latent side (8 or 16) on each axis.
+With pan present, end_seed must equal seed. Without pan, the original
+different-seed bridge remains unchanged. The world field has dimensions
+(side+abs(dy)) by (side+abs(dx)) by four channels; no full world tensor is
+allocated. Integer crop offsets follow a signed nearest-integer ramp
+(half steps away from zero). New borders are sampled from the same
+addressable Gaussian stream; overlapping world coordinates keep their
+exact values across frames, without wraparound, interpolation-induced
+variance reduction, or accumulation of resampling error. Positive dx
+moves the crop right, not the depicted content right. A zero pan gives
+the original seed's noise at every frame.
+
+Copy examples/creator/sd15-transition-pan.json to sd15-transition.json
+in a fresh directory. Use mode 1 to inspect a frame's initial latent,
+mode -2 to preflight a sequence, and mode 3 to render it as above.
+Manifest noise_mode is world-pan and includes both signed offsets.
+
+The hosted no-weight test compares 40 crops with an independently
+generated full world field, verifies overlapping channels exactly,
+and checks eight manifests plus four invalid configurations.
+For a real-weight comparison add --pan 0 2 to the existing staged
+tests/sd15_transition_render.py command; preserve resolution, steps,
+guidance and seed across matched comparisons. The absence of jitter
+in the initial noise does NOT prove stable decoded images or camera
+motion. An image U-Net may transform shared latent regions differently
+depending on context, and integer motion can cause visible steps.
+This is a controllable hypothesis for subsequent evaluation, not
+a trained temporal model or a quality benchmark against video services.
