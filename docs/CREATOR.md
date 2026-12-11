@@ -739,9 +739,11 @@ checkpoints and write no images. Mode 0 requires the same three pinned,
 separately verified checkpoints as the explicit-ID job; it writes
 transition.png (64x64, or experimental 128x128 with latent_side=16).
 Use separate directories for different frames to avoid overwriting.
-Every frame repeats CLIP and U-Net work: sequence_unet_calls is an
-explicit cost counter, not an estimate of time. There is no cross-frame
-activation cache or video muxing in this tool.
+Single-frame mode repeats CLIP and U-Net work for each invocation.
+The full-sequence mode below reuses CLIP contexts and a validated U-Net
+source descriptor. The U-Net still executes for every denoising step of
+every frame, and its K/V cache remains per frame. Neither counter is a
+wall-clock prediction.
 
 `tests/creator_sd15_transition_check.py` is an independent scalar oracle
 for the ten frame latents at both resolutions, preflight cost accounting
@@ -749,3 +751,44 @@ and invalid input refusals. It runs in hosted conformance, without model
 downloads. A passing result validates only these numerical contracts.
 Real-weight endpoint identity and measured image/temporal quality remain
 separate required gates.
+
+
+### Full sequence export (experimental)
+
+In a fresh job directory containing the same verified immutable weights
+and sd15-transition.json, preflight the complete sequence at 12 fps:
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_transition.nex" -2 12
+"$NEX" run "$ROOT/tools/creator_sd15_transition.nex" 3 12
+"$NEX" movie . 12 5 transition.avi
+```
+
+The second argument in modes -2 and 3 is the frame rate (integer 4..60,
+must divide 48000). Maximum duration is ten seconds, up to 120 frames.
+Mode -2 does not access weights or write media. Mode 3 writes frame_000.png
+onward and a stereo silent resonance.wav at 48 kHz. The manifest includes
+the total U-Net calls, active CLIP encodings (one or two per sequence),
+and samples per audio channel. Use the actual manifest count in the movie
+command (5 is the example), and do not mux if rendering fails or if any
+frame is missing. Partial renders are not resumable in this route;
+do not reuse a directory containing previous output. Muxing uses the
+existing hosted MJPEG/PCM AVI encoder, not a learned video model.
+
+The no-weight CI oracle covers both resolutions, all three guidance
+routes and multiple frame rates. The separate real-weight integration
+gate is deliberately opt-in because it runs six full 64px image trajectories:
+
+```sh
+python3 "$ROOT/tests/sd15_transition_render.py" --nex "$NEX" \
+  --clip /path/clip-sd15.safetensors --unet /path/sd15-unet.safetensors \
+  --decoder /path/taesd_decoder.safetensors --out /path/new-sequence-evidence
+```
+
+It verifies all three checkpoint hashes before creating the output
+directory, compares batch and individual RGB pixels at each position,
+checks silent audio and AVI packet structure, and retains actual media
+and SHA-256 evidence. It is a same-engine integration gate, not an
+independent neural oracle or perceptual evaluation. No speed or video
+quality claim until measured. A three-frame 64px result is an experiment,
+not a competitor to a trained text-to-video model.
