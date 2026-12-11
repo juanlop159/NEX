@@ -154,7 +154,7 @@ def main():
     identity=dict(schema="nex-sd15-creator-resume/1",source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
                   binary_sha256=digest(exe),clip_sha256=CLIP_SHA,unet_sha256=UNET_SHA,decoder_sha256=DECODER_SHA,
                   seed=a.seed,ids=a.ids,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side)
-    if a.guidance!=1: identity["negative_ids"]=a.negative_ids
+    if a.guidance!=1 or prompt_proof is not None: identity["negative_ids"]=a.negative_ids
     if prompt_proof is not None: identity["prompt_provenance"]=prompt_proof
     work.mkdir(parents=True,exist_ok=True)
     import fcntl

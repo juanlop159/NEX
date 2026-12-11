@@ -490,9 +490,9 @@ independent end-to-end oracle accepts either 8 or 16 and retains all
 original tolerances. Use a NEW work directory and the exact new build:
 
 ```sh
-python3 tests/sd15_creator_resume.py --clip /tmp/clip-sd15.safetensors \\
-  --unet /tmp/sd15-unet.safetensors --decoder /tmp/taesd_decoder.safetensors \\
-  --nex bin/nex-linux-amd64 --work /tmp/nex-sd15-128 \\
+python3 tests/sd15_creator_resume.py --clip /tmp/clip-sd15.safetensors \
+  --unet /tmp/sd15-unet.safetensors --decoder /tmp/taesd_decoder.safetensors \
+  --nex bin/nex-linux-amd64 --work /tmp/nex-sd15-128 \
   --latent-side 16 --steps 2 --segment-stages 1 --max-segments 8
 ```
 
@@ -579,10 +579,10 @@ Explicit --ids/--negative-ids still work as before. Use a new job directory
 when changing prompt, seed, weights, guidance or source build.
 
 ```sh
-python3 tests/sd15_creator_resume.py --clip "$W/clip-sd15.safetensors" \\
-  --unet "$W/sd15-unet.safetensors" --decoder "$W/taesd_decoder.safetensors" \\
-  --nex "$NEX" --work "$JOB" --prompt-file prompt.txt --negative-file negative.txt \\
-  --vocab "$W/clip-vocab.json" --merges "$W/clip-merges.txt" \\
+python3 tests/sd15_creator_resume.py --clip "$W/clip-sd15.safetensors" \
+  --unet "$W/sd15-unet.safetensors" --decoder "$W/taesd_decoder.safetensors" \
+  --nex "$NEX" --work "$JOB" --prompt-file prompt.txt --negative-file negative.txt \
+  --vocab "$W/clip-vocab.json" --merges "$W/clip-merges.txt" \
   --latent-side 16 --guidance 7.5 --steps 2 --max-segments 8
 ```
 

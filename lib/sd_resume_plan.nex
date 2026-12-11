@@ -39,7 +39,7 @@ fn nsp_resume_resources(n,np,nn,steps,scale,segment) {
     whole=max(whole,fixed+v+extra);
   }
   let r=array(7); r[0]=steps*branches;
-  r[1]=steps*(branches*ceil(32/segment)+1);
+  r[1]=steps*(branches*(floor(31/segment)+1)+1);
   r[2]=peak; r[3]=whole; r[4]=context; r[5]=steps*history; r[6]=steps*work;
   return r;
 }
