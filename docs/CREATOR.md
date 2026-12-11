@@ -532,3 +532,10 @@ It is a configuration for future quality experiments, potentially slow.
 The direct route, higher resolution and normal CFG require their own
 original-weight validation. The audited 64px two-step resumed result
 is not equivalent to this direct route.
+
+Local/preview installation now stages tools/ alongside lib/ and the
+other data directories; CI exercises the installed no-weight preflight.
+The legacy signed auto-update archive remains unchanged and is not
+certified to distribute Creator. See RELEASE.md. For an existing version
+directory the installer still refuses mismatched contents; do not
+overwrite an installed 0.0.18 directory to test this development branch.

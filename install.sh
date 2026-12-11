@@ -18,7 +18,7 @@ chmod 755 "$TMP"
 if [ "$(uname -s)" = Darwin ]; then codesign --verify --strict "$TMP" || { echo 'Signature verification failed; rebuild locally or authorize this exact executable after review.' >&2; exit 1; }; fi
 NEX_NO_UPDATE=1 "$TMP" version
 NEX_NO_UPDATE=1 "$TMP" run "$ROOT/tests/i64.nex"
-cp -R "$ROOT/examples" "$ROOT/lib" "$ROOT/tests" "$ROOT/core" "$ROOT/docs" "$ROOT/assets" "$STAGE/"
+cp -R "$ROOT/examples" "$ROOT/lib" "$ROOT/tests" "$ROOT/core" "$ROOT/docs" "$ROOT/assets" "$ROOT/tools" "$STAGE/"
 if [ -e "$DATA" ]; then diff -qr "$STAGE" "$DATA" || { echo 'Existing version files differ; move them aside before reinstalling.' >&2; exit 1; }; else mv "$STAGE" "$DATA"; fi
 if [ -f "$DEST/nex" ]; then cp "$DEST/nex" "$DEST/nex.previous"; fi
 mv -f "$TMP" "$DEST/nex"
