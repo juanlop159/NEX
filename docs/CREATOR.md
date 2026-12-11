@@ -625,3 +625,10 @@ Older jobs continue to use --work as before. No snapshot migration
 across source/binary identities. Final render report is atomically
 written; output PNG and report are separate commits. Python remains
 host orchestration; all neural computation is unchanged.
+
+Use --resume-only when a committed job must already exist. This refuses
+an empty replacement state directory instead of silently initializing a
+new job. The synthetic two-step oracle now deletes its first disposable
+workspace and resumes against the same authoritative trajectory, then
+checks all 128 independent final latent values. This does not simulate
+loss of the durable filesystem itself.

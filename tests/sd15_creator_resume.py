@@ -123,6 +123,7 @@ def main():
     for name in ("clip","unet","decoder","nex","work"):
         p.add_argument("--"+name,type=pathlib.Path,required=True)
     p.add_argument("--state-dir",type=pathlib.Path,help="existing dedicated durable directory for authoritative trajectory and lock")
+    p.add_argument("--resume-only",action="store_true",help="refuse if no committed trajectory is present")
     p.add_argument("--seed",type=int,default=17); p.add_argument("--steps",type=int,choices=range(2,33),default=2)
     inputs=p.add_mutually_exclusive_group()
     inputs.add_argument("--ids",type=int,nargs="+")
@@ -162,6 +163,8 @@ def main():
     work.mkdir(parents=True,exist_ok=True)
     from sd15_state_location import locked_job
     with locked_job(work,state_dir):
+        if a.resume_only:
+            assert load_state(state_dir/"trajectory.json",identity) is not None,"no committed trajectory; refusing to restart"
         with tempfile.TemporaryDirectory(prefix="nex-sd15-creator-") as tmp:
             d=pathlib.Path(tmp)
             for path,name in ((clip,"clip-sd15.safetensors"),(unet,"sd15-unet.safetensors"),(decoder,"taesd_decoder.safetensors")):
