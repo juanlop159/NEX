@@ -1,0 +1,62 @@
+# Experimental correlated initial latents for reproducible image sequences.
+# This is NOT a temporal denoiser: no optical flow, learned motion or identity guarantee.
+use "../lib/creator_sd15_job.nex";
+
+fn st_seed(seed) { assert(seed>=1 && seed<2147483647 && floor(seed)==seed); return seed; }
+fn st_latent(n,a,b,frame,frames) {
+  assert(n==8 || n==16);
+  st_seed(a); st_seed(b); assert(a!=b);
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(frame>=0 && frame<frames && floor(frame)==frame);
+  let count=n*n*4;
+  if frame==0 { return im_noise(count,a); }
+  if frame==frames-1 { return im_noise(count,b); }
+  let t=frame/(frames-1); let u=1-t;
+  let denom=sqrt(u*u+t*t);
+  let x=im_noise(count,a); let y=im_noise(count,b);
+  let i=0; while i<count { x[i]=(u*x[i]+t*y[i])/denom; i=i+1; }
+  return x;
+}
+
+fn main() {
+  let mode=arg(0); let frame=arg(1);
+  assert(mode==0-1 || mode==0 || mode==1);
+  let job=json_parse(read("sd15-transition.json"));
+  let a=st_seed(json_get(job,"seed"));
+  let b=st_seed(json_get(job,"end_seed"));
+  let frames=json_get(job,"frames"); let n=sg_side(job);
+  let steps=json_get(job,"steps"); let scale=json_get(job,"guidance");
+  let pos=json_get(job,"positive_ids"); let neg=json_get(job,"negative_ids");
+  let budget=sg_cache_budget(job); let policy=sg_cache_policy(job);
+  sg_ids(pos); sg_ids(neg);
+  assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
+  let latent=st_latent(n,a,b,frame,frames);
+  let cfg=nsu_sd15(128,32);
+  nsu_config(cfg,n,len(pos)); nsu_config(cfg,n,len(neg));
+  let plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy);
+  let calls=steps; if scale!=0 && scale!=1 { calls=2*steps; }
+  let manifest=concat("{\"width\":",text(n*8));
+  manifest=concat(manifest,concat(",\"height\":",text(n*8)));
+  manifest=concat(manifest,concat(",\"frame\":",text(frame)));
+  manifest=concat(manifest,concat(",\"frames\":",text(frames)));
+  manifest=concat(manifest,concat(",\"unet_calls\":",text(calls)));
+  manifest=concat(manifest,concat(",\"sequence_unet_calls\":",text(calls*frames)));
+  manifest=concat(manifest,"}");
+  if mode==0-1 { print(manifest); return 0; }
+  if mode==1 {
+    let i=0; while i<len(latent) { print(latent[i]); i=i+1; } return 0;
+  }
+  let cc=ncl_sd15_config(128);
+  let p=array(len(pos)*768); let u=array(len(neg)*768);
+  if scale!=0 { p=ncl_encode("clip-sd15.safetensors",pos,cc); }
+  if scale!=1 { u=ncl_encode("clip-sd15.safetensors",neg,cc); }
+  let r=nsg_sample_policy(nss_open("sd15-unet.safetensors"),latent,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy);
+  let bytes=plans[0][1]+plans[1][1]; let pairs=plans[0][2]+plans[1][2];
+  assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1));
+  let rgb=array(1);
+  if n==8 { rgb=ta_rgb8(ta_decode_file("taesd_decoder.safetensors",r[0],n,n)); }
+  else { rgb=ta_rgb8(ta_decode_file_extended("taesd_decoder.safetensors",r[0],n,n,0)); }
+  png("transition.png",n*8,n*8,rgb);
+  print(manifest);
+  return 0;
+}
