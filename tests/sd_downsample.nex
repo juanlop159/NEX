@@ -1,0 +1,14 @@
+use "../lib/sd_unet.nex";
+fn main() {
+  let mode=arg(0); let s=nss_open("sd-unet-fixture.safetensors");
+  let x=array(8*6*4); let i=0; while i<len(x) { x[i]=(i*13%53-26)/32; i=i+1; }
+  let name="down_blocks.0.downsamplers.0.conv";
+  if mode==1 { nsr_conv_stride(s,x,name,8,6,4,4,3,3); return 0; }
+  if mode==2 { nsr_conv_stride(s,x,name,8,3,4,4,3,2); return 0; }
+  if mode==3 { nsr_conv_stride(s,x,name,8,6,4,4,0,2); return 0; }
+  let a=nsu_down_reference(s,x,name,8,6,4,3);
+  let b=nsu_down(s,x,name,8,6,4,3); let c=nsu_down(s,x,name,8,6,4,1);
+  assert(len(a)==48 && len(b)==48 && len(c)==48); i=0;
+  while i<len(a) { assert(a[i]==b[i] && a[i]==c[i]); print(b[i]); i=i+1; }
+  print("PASS SD selected stride two");
+}

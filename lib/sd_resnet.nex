@@ -17,14 +17,53 @@ fn nsr_embedding(s,t,d,td,block) {
 }
 # F16/BF16/F32 original OIHW, output-channel block transposed to OHWI.
 # A fixed cap guards decoded values and per-call kernel work.
-fn nsr_conv(s,x,name,h,w,ci,co,block) {
-  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co); nt_shape(x,h*w*ci); nt_dim(h*w*co);
+# Selected centers, original convolution order (bias, ky,kx,ci).
+# Used by stride-two SD downsampling; no discarded output positions.
+fn nsr_selected(x,weight,bias,h,w,ci,co,pos) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co); nt_dim(len(pos));
+  nt_shape(x,h*w*ci); nt_shape(weight,co*9*ci); nt_shape(bias,co);
+  nt_dim(len(pos)*co); assert(len(pos)*co*ci*9<=50000000);
+  nt_finite(x); nt_finite(weight); nt_finite(bias);
+  let i=0; while i<len(pos) { assert(pos[i]>=0 && pos[i]<h*w && floor(pos[i])==pos[i]); i=i+1; }
+  if arity("tensor_csel")==8 {
+    let args=list(); push(args,x); push(args,weight); push(args,bias);
+    push(args,h); push(args,w); push(args,ci); push(args,co); push(args,pos);
+    return primitive("tensor_csel",args);
+  }
+  let out=array(len(pos)*co); i=0;
+  while i<len(pos) {
+    let y=floor(pos[i]/w); let xx=pos[i]%w; let o=0;
+    while o<co {
+      let z=bias[o]; let ky=0;
+      while ky<3 {
+        let iy=y+ky-1; let kx=0;
+        while kx<3 {
+          let ix=xx+kx-1;
+          if iy>=0 && iy<h && ix>=0 && ix<w {
+            let j=0; while j<ci { z=z+x[(iy*w+ix)*ci+j]*weight[((o*3+ky)*3+kx)*ci+j]; j=j+1; }
+          }
+          kx=kx+1;
+        }
+        ky=ky+1;
+      }
+      out[i*co+o]=z; o=o+1;
+    }
+    i=i+1;
+  }
+  return out;
+}
+# Shared range-backed OIHW->OHWI loader. stride=1 preserves dense path;
+# stride=2 uses padding 1 and evaluates only even centers.
+fn nsr_conv_stride(s,x,name,h,w,ci,co,block,stride) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co); nt_shape(x,h*w*ci);
+  assert(stride==1 || stride==2); assert(h%stride==0 && w%stride==0);
+  let oh=h/stride; let ow=w/stride; let rows=oh*ow; nt_dim(rows*co);
   assert(block>=1 && block<=256 && floor(block)==block);
-  assert(h*w*ci*co*9<=2000000000);
+  assert(rows*ci*co*9<=2000000000);
   let e=ne_entry(s,concat(name,".weight"),nu_shape4(co,ci,3,3));
   let bias=ne_param(s,concat(name,".bias"),ne_shape1(co)); let cap=min(block,floor(1048576/(ci*9)));
-  cap=min(cap,floor(200000000/(h*w*ci*9))); assert(cap>=1);
-  let out=array(h*w*co); let first=0;
+  cap=min(cap,floor(200000000/(rows*ci*9))); assert(cap>=1);
+  let out=array(rows*co); let first=0;
   while first<co {
     let count=min(cap,co-first); let raw=ne_slice(s,e,first*ci*9,count*ci*9);
     let weight=array(len(raw)); let b=array(count); let j=0;
@@ -37,16 +76,31 @@ fn nsr_conv(s,x,name,h,w,ci,co,block) {
       j=j+1;
     }
     let a=array(1);
-    if h*w*ci*count*9<=50000000 { a=ta_conv3_fast(x,weight,b,h,w,ci,count); }
-    else { a=ta_conv3_rows(x,weight,b,h,w,ci,count); }
+    if stride==1 {
+      if h*w*ci*count*9<=50000000 { a=ta_conv3_fast(x,weight,b,h,w,ci,count); }
+      else { a=ta_conv3_rows(x,weight,b,h,w,ci,count); }
+    } else {
+      let rc=min(rows,floor(50000000/(ci*count*9))); assert(rc>=1);
+      a=array(rows*count); let start=0;
+      while start<rows {
+        let take=min(rc,rows-start); let pos=array(take); let i=0;
+        while i<take {
+          let p=start+i; pos[i]=2*floor(p/ow)*w+2*(p%ow); i=i+1;
+        }
+        let part=nsr_selected(x,weight,b,h,w,ci,count,pos); i=0;
+        while i<len(part) { a[start*count+i]=part[i]; i=i+1; }
+        start=start+take;
+      }
+    }
     let i=0;
-    while i<h*w {
+    while i<rows {
       j=0; while j<count { out[i*co+first+j]=a[i*count+j]; j=j+1; } i=i+1;
     }
     first=first+count;
   }
   return out;
 }
+fn nsr_conv(s,x,name,h,w,ci,co,block) { return nsr_conv_stride(s,x,name,h,w,ci,co,block,1); }
 fn nsr_resnet(s,x,temb,name,h,w,ci,co,groups,td,block) {
   nt_shape(x,h*w*ci); nt_shape(temb,td);
   let a=nu_norm_silu(s,x,concat(name,".norm1"),h,w,ci,groups,0.00001);
