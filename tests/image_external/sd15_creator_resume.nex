@@ -1,9 +1,9 @@
-# Real single-context creator diagnostic. CLI mode 0 init; 1 stage;
-# 2 DDIM update; 3 decode. Only host harness persists model state.
+# Real Creator diagnostic: 0 positive init, 1 positive stage, 2 single update,
+# 3 decode, 4 negative init, 5 negative stage, 6 CFG update.
 use "../../lib/sd_resume_step.nex";
 use "../../lib/creator_sd15_job.nex";
 fn main() {
-  let mode=arg(0); assert(mode>=0 && mode<=3 && floor(mode)==mode);
+  let mode=arg(0); assert(mode>=0 && mode<=6 && floor(mode)==mode);
   let job=json_parse(read("job.json")); let seed=json_get(job,"seed");
   let ids=json_get(job,"positive_ids"); sg_ids(ids);
   assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
@@ -20,7 +20,16 @@ fn main() {
     png("sd15.png",n*8,n*8,rgb);
     print("PASS SD15 staged decode"); return 0;
   }
+  if mode==4 {
+    let negative=json_get(job,"negative_ids"); sg_ids(negative);
+    nsr_emit_pair(list(),ncl_encode("clip-sd15.safetensors",negative,ncl_sd15_config(128))); return 0;
+  }
   let step=arg(1); let steps=arg(2);
+  if mode==6 { return nsr_guided_job(step,steps,n,len(ids),cfg,json_get(job,"guidance")); }
+  if mode==5 {
+    let negative=json_get(job,"negative_ids"); sg_ids(negative);
+    return nsr_step_job(nss_open("sd15-unet.safetensors"),1,step,steps,n,len(negative),cfg);
+  }
   # DDIM only requires the completed state, not opening model weights.
   let s=list(); if mode==1 { s=nss_open("sd15-unet.safetensors"); }
   return nsr_step_job(s,mode,step,steps,n,len(ids),cfg);

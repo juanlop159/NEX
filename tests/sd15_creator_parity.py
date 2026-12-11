@@ -37,7 +37,8 @@ def main():
     assert render["status"]=="rendered_unverified"
     assert identity["source_commit"]==subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip()
     assert identity["clip_sha256"]==CLIP_SHA and identity["unet_sha256"]==UNET_SHA and identity["decoder_sha256"]==DECODER_SHA
-    assert identity["guidance"]==1 and identity["latent_side"] in (8,16) and 2<=identity["steps"]<=32
+    assert 1<=identity["guidance"]<=30 and identity["latent_side"] in (8,16) and 2<=identity["steps"]<=32
+    scale=identity["guidance"]
     side=identity["latent_side"]
     state=load_state(work/"trajectory.json",identity); steps=identity["steps"]
     assert state["step"]==steps and len(state["history"])==steps and state["unet"] is None
@@ -46,6 +47,10 @@ def main():
     x=noise(identity["seed"],side*side*4); initial=compare(state["initial_latent"],x,"initial noise")
     ctx=clip_ref(clip,0,ids_override=identity["ids"],return_values=True)
     context=compare(state["context"],ctx,"CLIP context")
+    if scale!=1:
+        neg=clip_ref(clip,0,ids_override=identity["negative_ids"],return_values=True)
+        negative_context=compare(state["negative_context"],neg,"negative CLIP context")
+        assert state["negative_epsilon"] is None and state["negative_trace"] is None
     alphas=[]; prod=1.; lo=math.sqrt(.00085); hi=math.sqrt(.012)
     for i in range(1000):
         prod*=1-(lo+(hi-lo)*i/999)**2; alphas.append(prod)
@@ -56,11 +61,22 @@ def main():
         assert h["step"]==i and h["epsilon_sha256"]==hash_state(h["epsilon"]) and h["latent_sha256"]==hash_state(h["latent"])
         assert h["stage_trace"][::3]==result[:96:3]
         stage=compare(h["stage_trace"],result[:96],f"step {i} stage trace")
+        branch={}
+        if scale!=1:
+            nr=unet_ref(unet,0,initial=x,context=neg,timestep=t,side=side)
+            u=nr[96:]
+            assert h["negative_stage_trace"][::3]==nr[:96:3]
+            assert h["negative_epsilon_sha256"]==hash_state(h["negative_epsilon"])
+            assert h["positive_epsilon_sha256"]==hash_state(h["positive_epsilon"])
+            branch=dict(negative_stage=compare(h["negative_stage_trace"],nr[:96],f"step {i} negative trace"),
+                negative_epsilon=compare(h["negative_epsilon"],u,f"step {i} negative epsilon"),
+                positive_epsilon=compare(h["positive_epsilon"],e,f"step {i} positive epsilon"))
+            e=[a+scale*(b-a) for a,b in zip(u,e)]
         eps=compare(h["epsilon"],e,f"step {i} epsilon")
         prev=times[i+1] if i+1<steps else 0; at,aprev=alphas[t],alphas[prev]
         x=[math.sqrt(aprev)*((v-math.sqrt(1-at)*q)/math.sqrt(at))+math.sqrt(1-aprev)*q for v,q in zip(x,e)]
         latent=compare(h["latent"],x,f"step {i} latent")
-        records.append(dict(step=i,timestep=t,stage=stage,epsilon=eps,latent=latent))
+        records.append(dict(step=i,timestep=t,stage=stage,epsilon=eps,latent=latent,**branch))
     final=compare(state["latent"],x,"final latent"); assert state["latent"]==state["history"][-1]["latent"]
     rgb=decoder_ref(decoder,side,latent_override=x,return_values=True)
     expected=bytes(math.floor(255*max(0,min(1,v))+.5) for v in rgb)
@@ -70,7 +86,8 @@ def main():
     mismatch=sum(a!=b for a,b in zip(got,expected)); assert mismatch==0,("RGB mismatches",mismatch)
     report=dict(schema="nex-sd15-creator-parity/1",status="pass",identity=identity,initial_noise=initial,clip=context,steps=records,
                 final_latent=final,exact_rgb_bytes=len(got),image_sha256=render["image_sha256"],
-                scope=f"{side*8}x{side*8} explicit-token guidance=1 original-weight pipeline; no semantic quality, full-resolution or speed claim")
+                scope=f"{side*8}x{side*8} explicit-token guidance={scale} original-weight pipeline; no semantic quality, full-resolution or speed claim")
+    if scale!=1: report["negative_clip"]=negative_context
     with a.report.open("x") as f: json.dump(report,f,indent=2)
     print(json.dumps(report,indent=2))
 if __name__=="__main__": main()

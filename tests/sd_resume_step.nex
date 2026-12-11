@@ -9,6 +9,12 @@ fn main() {
     i=0; while i<len(p) { p[i]=(i*11%23-11)/16; i=i+1; }
     return nsr_emit_pair(x,p);
   }
+  if mode==4 {
+    let u=array(10); let i=0; while i<len(u) { u[i]=(i*3%17-8)/16; i=i+1; }
+    return nsr_emit_pair(list(),u);
+  }
+  if mode==5 { return nsr_step_job(nss_open("sd-unet-fixture.safetensors"),1,arg(1),arg(2),n,2,cfg); }
+  if mode==6 { return nsr_guided_job(arg(1),arg(2),n,3,cfg,json_get(json_parse(read("fixture-job.json")),"guidance")); }
   let s=list(); if mode==1 { s=nss_open("sd-unet-fixture.safetensors"); }
   return nsr_step_job(s,mode,arg(1),arg(2),n,3,cfg);
 }

@@ -539,3 +539,28 @@ The legacy signed auto-update archive remains unchanged and is not
 certified to distribute Creator. See RELEASE.md. For an existing version
 directory the installer still refuses mismatched contents; do not
 overwrite an installed 0.0.18 directory to test this development branch.
+
+## Dual-context resumable guidance (experimental)
+
+The diagnostic now accepts --guidance 1..30 (default 1). Values above
+1 use two separate immutable contexts; --negative-ids supplies the
+negative token sequence. Guidance 1 preserves the previous single
+branch route. The direct Creator route still supports 0..30; the
+resumable diagnostic does not support the guidance-0 endpoint yet.
+Negative and positive CLIP outputs are each committed once. Each
+step predicts negative epsilon, persists it and its trace, then
+predicts positive epsilon. All neural and guidance arithmetic is
+in NEX; mode 6 computes CFG and DDIM with no weights open. The
+snapshot identity includes guidance and negative IDs when active;
+all branch outputs/hashes are retained for the independent FP64
+oracle. Existing single-branch audit remains valid for its own SHA.
+
+For a new two-context job use the existing runner with e.g.
+--guidance 7.5 --negative-ids 49406 49407 and a NEW work directory.
+For natural-prompt quality tests, supply the actual two 77-position
+sequences from the tokenizer (including EOS padding), not these
+short example IDs. The new synthetic oracle interrupts exactly
+between branches and inside the positive branch and checks all
+predictions, guided epsilon and updates. No original-weight CFG
+render or speed claim. Both latent sides 8 and 16 remain candidates;
+the 16 MiB snapshot cap remains unchanged and may reject large jobs.
