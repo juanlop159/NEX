@@ -140,3 +140,40 @@ python3 tests/sd15_kv_ab.py --weights /tmp/sd15-unet.safetensors \
 
 The original numerical block gate remains separate. This A/B has
 not been executed by the developer and is not whole-network speed.
+
+## Exact selected stride-two and original-orientation projections
+
+The SD stride-two padding-1 convolution now requests only centers
+(2y,2x), using the existing selected-position primitive or a pure NEX
+scalar fallback. The old dense-and-gather implementation remains
+as nsu_down_reference. For even h,w this evaluates one quarter
+of the output positions; boundary work and loading overhead mean
+this is not a 4x wall-time claim. F16/BF16/F32 range loading and
+the original bias-first, ky/kx/channel accumulation order are
+preserved. The 8x6 synthetic fixture compares all 48 outputs
+exactly to the dense and independent stride-two paths.
+
+For short contexts, the identity X W^T = (W X^T)^T avoids transposing
+every original [out,in] weight block: ne_oi_project transposes
+the input once, computes with the original weight block, and
+writes the output in its original layout with bias added after
+the dot product. The dot sum order remains ascending input index.
+CLIP and SD linear routes choose this when rows<=128 and rows<=dout;
+otherwise keep the original route. This is a structural memory
+and copy-work choice, not a measured performance guarantee.
+Independent tests use asymmetric dimensions, bias/no-bias and 1x1
+conv schema, 63 exact values and old-route/chunk parity.
+
+Optional real-weight paired benchmark (three independent routes):
+```sh
+python3 tests/sd15_kernel_ab.py --clip /tmp/clip-sd15.safetensors \
+  --unet /tmp/sd15-unet.safetensors --nex bin/nex-linux-amd64 \
+  --report /tmp/sd15-kernel-ab.json
+```
+Routes 0/1/2: CLIP first FFN projection (77x768 to 77x3072),
+SD first cross-attention K (77x768 to 77x320), and SD first
+stride-two 8x8x320 convolution (4x4x320 output).
+Both pinned hashes verified; original and candidate output
+serialization must be identical, with independent PyTorch FP64
+comparison. Warmup and alternating fresh-process measurements
+include serialization; not end-to-end speed. No test run claimed yet.
