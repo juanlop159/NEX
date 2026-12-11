@@ -57,8 +57,24 @@ def main():
                               (-1,0,dict(job,latent_side=32)),(-1,0,dict(job,guidance=31))):
             r = run(mode, frame, j)
             assert r.returncode != 0 and not r.stdout, (r.stdout,r.stderr)
-        assert not (d / "transition.png").exists()
-    print("PASS SD15 transition: 10 Gaussian bridges, 14 preflights, 10 refusals; no weights accessed")
+        # Batch preflight counts CLIP encodings once, not once per frame.
+        for side in (8, 16):
+            for scale in (0, 1, 7.5):
+                for fps in (4, 12, 24, 60):
+                    r = run(-2, fps, dict(job,latent_side=side,guidance=scale))
+                    assert r.returncode == 0, r.stderr
+                    contexts = 1 if scale in (0,1) else 2
+                    assert json.loads(r.stdout) == dict(width=side*8,height=side*8,
+                        frame=0,frames=5,unet_calls=2*contexts,sequence_unet_calls=10*contexts,
+                        fps=fps,clip_calls=contexts,audio_samples_per_channel=5*48000//fps)
+        for fps,j in ((0,job),(3,job),(61,job),(29,job),(12.5,job),(4,dict(job,frames=41))):
+            r = run(-2,fps,j)
+            assert r.returncode != 0 and not r.stdout, (r.stdout,r.stderr)
+        # Invalid batch render must refuse before attempting model access.
+        r = run(3,29)
+        assert r.returncode != 0 and not r.stdout
+        assert not list(d.glob("*.png")) and not list(d.glob("*.wav"))
+    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 refusals; no weights accessed")
 
 if __name__ == "__main__":
     main()
