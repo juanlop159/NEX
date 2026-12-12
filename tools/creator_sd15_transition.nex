@@ -100,6 +100,25 @@ fn st_same_crop(frame,frames,motion) {
   let same_x=nlp_offset(motion[1][1],a,frames)==nlp_offset(motion[1][1],b,frames);
   return same_y && same_x;
 }
+# [curve active, constant strength, sampled Q8 values, easing mode]
+fn ngc_job(job,frames,scale) {
+  let seen=0; let keys=list(); let ease=0; let seen_ease=0; let constant=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="guidance_rescale_keys_q8" { assert(!seen); seen=1; keys=job[i+1]; }
+    if job[i]=="guidance_rescale_ease" { assert(!seen_ease); seen_ease=1; ease=job[i+1]; }
+    if job[i]=="guidance_rescale" { assert(!constant); constant=1; }
+    i=i+2;
+  }
+  let out=list(); push(out,seen);
+  if seen {
+    assert(!constant && scale>1); ngs_validate(scale,0);
+    push(out,0); push(out,ngc_plan(frames,keys,ease)); push(out,ease);
+  } else {
+    assert(!seen_ease);
+    push(out,sg_rescale(job,scale)); push(out,array(1)); push(out,0);
+  }
+  return out;
+}
 fn st_render_sources(frames,motion,curve) {
   let base=array(frames); let i=0;
   while i<frames {
