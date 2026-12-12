@@ -1,0 +1,10 @@
+# Exact clock probe; no audio allocation.
+use "../lib/audio_score_time.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("tempo-probe.json"));
+  let g=nasc_tempo_map(json_get(job,"tpq"),json_get(job,"keys"));
+  let ticks=json_get(job,"ticks"); assert(len(ticks)<=256);
+  let i=0;
+  while i<len(ticks) { print(nasc_boundary(g,ticks[i])); i=i+1; }
+}
