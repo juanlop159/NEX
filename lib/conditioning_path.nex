@@ -1,0 +1,74 @@
+# Bounded explicit CLIP context keyframes. No weights or token interpolation.
+# Descriptor [left unique context, right unique context, alpha Q8].
+# Blend actual encoded contexts later; endpoints and duplicate IDs canonical.
+use "camera_path.nex";
+
+fn nctx_ids(ids) {
+  nt_dim(len(ids)); assert(len(ids)<=77);
+  let i=0;
+  while i<len(ids) {
+    assert(ids[i]>=0 && ids[i]<49408 && floor(ids[i])==ids[i]); i=i+1;
+  }
+  return 1;
+}
+fn nctx_ids_equal(a,b) {
+  if len(a)!=len(b) { return 0; }
+  let i=0;
+  while i<len(a) { if a[i]!=b[i] { return 0; } i=i+1; }
+  return 1;
+}
+# Return [unique ID sequences, flat descriptor table, original key count].
+# Maximum eight keyframes per branch bounds the resident encoded bank.
+fn nctx_plan(frames,base,keys,ease) {
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(ease==0 || ease==1); nctx_ids(base);
+  assert(len(keys)>=2 && len(keys)<=min(8,frames));
+  let unique=list(); let ids_at=array(len(keys)); let previous=0-1; let i=0;
+  while i<len(keys) {
+    let key=keys[i]; nt_shape(key,2);
+    assert(key[0]>previous && key[0]<frames && floor(key[0])==key[0]);
+    nctx_ids(key[1]); assert(len(key[1])==len(base));
+    let j=0; let found=0-1;
+    while j<len(unique) && found<0 {
+      if nctx_ids_equal(key[1],unique[j]) { found=j; }
+      j=j+1;
+    }
+    if found<0 { found=len(unique); push(unique,key[1]); }
+    ids_at[i]=found; previous=key[0]; i=i+1;
+  }
+  assert(keys[0][0]==0 && previous==frames-1 && nctx_ids_equal(keys[0][1],base));
+  let desc=array(3*frames); let segment=0;
+  while segment+1<len(keys) {
+    let a=keys[segment][0]; let length=keys[segment+1][0]-a+1;
+    let left=ids_at[segment]; let right=ids_at[segment+1]; let k=0;
+    while k<length {
+      let t=ncp_offset_ease(256,k,length,ease);
+      let l=left; let rr=right;
+      if t==256 { l=right; }
+      if t==0 || t==256 || l==rr { rr=l; t=0; }
+      let at=3*(a+k); desc[at]=l; desc[at+1]=rr; desc[at+2]=t;
+      k=k+1;
+    }
+    segment=segment+1;
+  }
+  let out=list(); push(out,unique); push(out,desc); push(out,len(keys)); return out;
+}
+fn nctx_fixed(frames,ids) {
+  assert(frames>=2 && frames<=120 && floor(frames)==frames); nctx_ids(ids);
+  let unique=list(); push(unique,ids);
+  let out=list(); push(out,unique); push(out,array(3*frames)); push(out,1); return out;
+}
+fn nctx_at(plan,frame) {
+  assert(frame>=0 && floor(frame)==frame && 3*frame+2<len(plan[1]));
+  let r=array(3); let i=0;
+  while i<3 { r[i]=plan[1][3*frame+i]; i=i+1; }
+  return r;
+}
+fn nctx_same(plan,a,b) {
+  let x=nctx_at(plan,a); let y=nctx_at(plan,b);
+  return x[0]==y[0] && x[1]==y[1] && x[2]==y[2];
+}
+fn nctx_cold_calls(plan,frame) {
+  let at=nctx_at(plan,frame);
+  if at[0]==at[1] { return 1; } return 2;
+}
