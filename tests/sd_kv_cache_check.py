@@ -33,6 +33,13 @@ def main(command=None):
                 if n==0:
                     a,b=plan(widths,3,8192); c,d=plan(widths,2,8192)
                     assert got[143:]==[a+c,b+d,b+d]
+            if command is None:
+                for n,pairs in ((6,16),(7,16),(8,32)):
+                    r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=900)
+                    assert r.returncode==0,(mode,n,r.stderr)
+                    lines=r.stdout.splitlines()
+                    assert lines[-1]=="PASS cross-frame SD KV cache"
+                    assert list(map(float,lines[2:-1]))==[pairs,pairs,2*pairs],(mode,n,lines)
             for n in (1,2,3):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
