@@ -3,6 +3,7 @@
 use "../lib/creator_sd15_job.nex";
 use "../lib/json.nex";
 use "../lib/latent_pan.nex";
+use "../lib/clip_tokenizer.nex";
 
 fn st_seed(seed) { assert(seed>=1 && seed<2147483647 && floor(seed)==seed); return seed; }
 fn st_latent(n,a,b,frame,frames) {
@@ -117,9 +118,34 @@ fn st_weight_budget(job) {
   }
   return budget;
 }
+# Either explicit token IDs or local ASCII prompt files, never both.
+# Return [prompt-file flag, positive context IDs, negative context IDs].
+fn st_contexts(job) {
+  let mode=0; let seen=0; let p=0; let n=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="prompt_files" {
+      assert(!seen); seen=1; mode=job[i+1]; assert(mode==0 || mode==1);
+    }
+    if job[i]=="positive_ids" { assert(!p); p=1; }
+    if job[i]=="negative_ids" { assert(!n); n=1; }
+    i=i+2;
+  }
+  let result=list(); push(result,mode);
+  if mode {
+    assert(!p && !n);
+    let idx=nct_sd15(read("clip-vocab.json"),read("clip-merges.txt"));
+    push(result,nct_encode(idx,read("prompt.txt"),77));
+    push(result,nct_encode(idx,read("negative.txt"),77));
+  } else {
+    assert(p && n);
+    push(result,json_get(job,"positive_ids"));
+    push(result,json_get(job,"negative_ids"));
+  }
+  return result;
+}
 fn main() {
   let mode=arg(0); let frame=arg(1);
-  assert(mode==0-2 || mode==0-1 || mode==0 || mode==1 || mode==3 || mode==4 || mode==5 || mode==6);
+  assert(mode==0-2 || mode==0-1 || mode==0 || mode==1 || mode==3 || mode==4 || mode==5 || mode==6 || mode==7);
   let batch=mode==0-2 || mode==3 || mode==4 || mode==6;
   let fps=0; if batch { fps=frame; frame=0; }
   let job=json_parse(read("sd15-transition.json"));
@@ -127,7 +153,8 @@ fn main() {
   let b=st_seed(json_get(job,"end_seed"));
   let frames=json_get(job,"frames"); let n=sg_side(job);
   let steps=json_get(job,"steps"); let scale=json_get(job,"guidance");
-  let pos=json_get(job,"positive_ids"); let neg=json_get(job,"negative_ids");
+  let context_ids=st_contexts(job);
+  let pos=context_ids[1]; let neg=context_ids[2];
   let budget=sg_cache_budget(job); let policy=sg_cache_policy(job);
   let kv_reuse=st_kv_reuse(job,budget);
   let linear_policy=st_linear_policy(job);
@@ -179,12 +206,18 @@ fn main() {
     manifest=concat(manifest,concat(",\"clip_calls\":",text(contexts)));
     manifest=concat(manifest,concat(",\"audio_samples_per_channel\":",text(frames*48000/fps)));
   }
+  if context_ids[0] { manifest=concat(manifest,",\"prompt_files\":1"); }
   if linear_policy==1 { manifest=concat(manifest,",\"linear_policy\":1"); }
   if weight_budget>0 { manifest=concat(manifest,concat(",\"weight_cache_bytes\":",text(weight_budget))); }
   manifest=concat(manifest,"}");
   if mode==0-1 || mode==0-2 { print(manifest); return 0; }
   if mode==1 {
     let i=0; while i<len(latent) { print(latent[i]); i=i+1; } return 0;
+  }
+  # Inspect both contexts without any model checkpoint IO.
+  if mode==7 {
+    let i=0; while i<len(pos) { print(pos[i]); i=i+1; }
+    i=0; while i<len(neg) { print(neg[i]); i=i+1; } return 0;
   }
   # Finalization of separately rendered frames: no checkpoint access.
   # Preflight all frame dimensions before writing the silent PCM track.
