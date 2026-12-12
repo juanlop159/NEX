@@ -43,35 +43,51 @@ def inspect_png(p,w,h):
     assert (x,y,len(rgb))==(w,h,w*h*3)
     return sha(p)
 
-def verify_prefix(out,state,w,h,n):
+def verify_prefix(out,state,w,h,n,job=None):
     assert isinstance(state,list) and len(state)<=n
     for i,r in enumerate(state):
         assert r["frame"]==i
         assert inspect_png(frame_path(out,i),w,h)==r["sha256"],f"frame {i} changed"
+        if job is not None:
+            source=reuse_source(job,i)
+            if source==i:
+                assert "reused_from" not in r["metrics"]
+            else:
+                if job.get("reuse_identical")==1: source=i-1
+                assert r["metrics"]=={"reused_from":source}
+                assert r["sha256"]==state[source]["sha256"],"reused frame differs from source"
 
 def crop(job,i):
-    i=job.get("hold_frame",i)
-    den=job["frames"]-1
-    return tuple((1 if d>=0 else -1)*((2*abs(d)*i+den)//(2*den)) for d in job["pan"])
+    from sd15_camera_path import job_coords
+    return job_coords(job)[i]
+
+def reuse_source(job,i):
+    if not job.get("reuse_identical",0): return i
+    from sd15_camera_path import reuse_sources
+    return reuse_sources(job)[i]
 
 def reusable(job,i):
-    return i>0 and job.get("reuse_identical")==1 and "pan" in job and crop(job,i)==crop(job,i-1)
+    return reuse_source(job,i)!=i
 
 def advance(out,identity,n,w,h,produce,limit=0):
     """Injectable producer for tests; never trust uncommitted media on resume."""
     ledger=out/"frames-state.json"
     state=load_state(ledger,identity)
     if state is None: state=[]
-    verify_prefix(out,state,w,h,n)
     job=identity["job"]
+    verify_prefix(out,state,w,h,n,job)
     start=len(state)
     while len(state)<n and (not limit or len(state)-start<limit):
         i=len(state)
         dst=frame_path(out,i)
         assert not dst.is_symlink()
-        if reusable(job,i):
-            commit_file(frame_path(out,i-1),dst)
-            metrics=dict(reused_from=i-1)
+        source=reuse_source(job,i)
+        if source!=i:
+            # Mode 1 retains the historical immediate-parent ledger.
+            if job.get("reuse_identical")==1: source=i-1
+            assert 0<=source<i
+            commit_file(frame_path(out,source),dst)
+            metrics=dict(reused_from=source)
         else:
             with tempfile.TemporaryDirectory(prefix="render-",dir=out) as tmp:
                 path,metrics=produce(i,pathlib.Path(tmp))
@@ -121,6 +137,10 @@ def main():
     assert a.job.stat().st_size<=65536
     job=json.loads(a.job.read_bytes(),object_pairs_hook=unique)
     assert isinstance(job,dict)
+    from sd15_guidance_curve import schedule
+    schedule(job)
+    from sd15_camera_path import validate_motion_job
+    validate_motion_job(job)
     assert job.get("kv_across_frames",0)==0,"cross-frame KV reuse is in-process only; use the batch renderer"
     from sd15_sequence_prompt import resolve_job
     job,prompt_identity=resolve_job(job,exe,a.prompt_file,a.negative_file,a.vocab,a.merges,a.timeout)
@@ -150,18 +170,21 @@ def main():
         with tempfile.TemporaryDirectory(prefix="preflight-",dir=out) as tmp:
             d=pathlib.Path(tmp); (d/"sd15-transition.json").write_bytes(raw)
             plan=json.loads(run(d,"run",TOOL,-2,fps)[0])
+            from sd15_camera_path import verify_camera_manifest
+            verify_camera_manifest(job,plan)
         n,w,h=plan["frames"],plan["width"],plan["height"]
         def produce(i,d):
             (d/"sd15-transition.json").write_bytes(raw)
             for p,_,target in paths: (d/target).symlink_to(p)
             expect=json.loads(run(d,"run",TOOL,-1,i)[0])
+            verify_camera_manifest(job,expect,i)
             stdout,metrics=run(d,"run",TOOL,0,i)
             assert json.loads(stdout)==expect
             return d/"transition.png",metrics
         previous=load_state(out/"report-state.json",identity)
         if previous is not None:
             committed=load_state(out/"frames-state.json",identity)
-            verify_prefix(out,committed,w,h,n)
+            verify_prefix(out,committed,w,h,n,job)
             assert len(committed)==n and previous["frames"]==committed and previous["manifest"]==plan
             assert sha(out/"sequence.avi")==previous["avi_sha256"] and sha(out/"resonance.wav")==previous["wav_sha256"]
             check_video(out,n,fps)

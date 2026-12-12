@@ -1,0 +1,41 @@
+# Q8 subpixel crop of the same addressable Gaussian world.
+# A separable bilinear mixture normalized by its weight L2 norm
+# has unit marginal variance for independent unit Gaussian samples.
+# Adjacent outputs are correlated; this is not learned optical flow.
+use "camera_path.nex";
+
+fn nqcp_plan(n,frames,keys) { return ncp_plan_units(n,frames,keys,256); }
+fn nqcp_frame(seed,n,plan,frame) {
+  assert(plan[3]==256);
+  let origin=ncp_origin(plan,frame);
+  let oy=floor(origin[0]/256); let ox=floor(origin[1]/256);
+  let fy=(origin[0]%256)/256; let fx=(origin[1]%256)/256;
+  if fy==0 && fx==0 {
+    return nra_region(seed,1,plan[1][2],plan[1][3],4,0,oy,ox,n,n);
+  }
+  let rh=n; let rw=n;
+  if fy>0 { rh=rh+1; }
+  if fx>0 { rw=rw+1; }
+  let field=nra_region(seed,1,plan[1][2],plan[1][3],4,0,oy,ox,rh,rw);
+  let a=(1-fy)*(1-fx); let b=(1-fy)*fx; let c=fy*(1-fx); let d=fy*fx;
+  let norm=sqrt(a*a+b*b+c*c+d*d);
+  assert(norm>=0.5 && norm<=1);
+  let out=array(n*n*4); let y=0;
+  while y<n {
+    let x=0;
+    while x<n {
+      let k=0;
+      while k<4 {
+        let base=(y*rw+x)*4+k;
+        let sum=a*field[base];
+        if fx>0 { sum=sum+b*field[base+4]; }
+        if fy>0 { sum=sum+c*field[base+rw*4]; }
+        if fx>0 && fy>0 { sum=sum+d*field[base+rw*4+4]; }
+        out[(y*n+x)*4+k]=sum/norm; k=k+1;
+      }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  nt_finite(out); return out;
+}

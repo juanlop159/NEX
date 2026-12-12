@@ -141,6 +141,7 @@ def main():
     p.add_argument("--merges",type=pathlib.Path)
     p.add_argument("--latent-side",type=int,choices=(8,16),default=8)
     p.add_argument("--guidance",type=float,default=1)
+    p.add_argument("--guidance-rescale",type=float,default=0)
     p.add_argument("--negative-ids",type=int,nargs="+")
     p.add_argument("--segment-stages",type=int,choices=range(1,9),default=1)
     p.add_argument("--segment-mac-limit",type=int,help="opt-in adaptive cut MAC upper bound")
@@ -149,6 +150,7 @@ def main():
     p.add_argument("--timeout",type=int,default=1800)
     a=p.parse_args(); assert a.timeout>0 and a.max_segments>=0 and 1<=a.seed<2147483647
     assert 1<=a.guidance<=30
+    assert 0<=a.guidance_rescale<=1 and (not a.guidance_rescale or a.guidance>1)
     if (a.segment_mac_limit is None)!=(a.snapshot_values_limit is None):
         p.error("adaptive cuts require both budget flags")
     if a.segment_mac_limit is not None:
@@ -170,6 +172,7 @@ def main():
     identity=dict(schema="nex-sd15-creator-resume/1",source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
                   binary_sha256=digest(exe),clip_sha256=CLIP_SHA,unet_sha256=UNET_SHA,decoder_sha256=DECODER_SHA,
                   seed=a.seed,ids=a.ids,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side)
+    if a.guidance_rescale: identity["guidance_rescale"]=a.guidance_rescale
     if a.guidance!=1 or prompt_proof is not None: identity["negative_ids"]=a.negative_ids
     if prompt_proof is not None: identity["prompt_provenance"]=prompt_proof
     state_dir=work if a.state_dir is None else a.state_dir.resolve(strict=True)
@@ -205,7 +208,9 @@ def main():
             d=pathlib.Path(tmp)
             for path,name in ((clip,"clip-sd15.safetensors"),(unet,"sd15-unet.safetensors"),(decoder,"taesd_decoder.safetensors")):
                 (d/name).symlink_to(path)
-            (d/"job.json").write_bytes(canonical(dict(seed=a.seed,positive_ids=a.ids,latent_side=a.latent_side,guidance=a.guidance,negative_ids=a.negative_ids)))
+            job=dict(seed=a.seed,positive_ids=a.ids,latent_side=a.latent_side,guidance=a.guidance,negative_ids=a.negative_ids)
+            if a.guidance_rescale: job["guidance_rescale"]=a.guidance_rescale
+            (d/"job.json").write_bytes(canonical(job))
             prefix=[str(exe),"run",str(ROOT/"tests/image_external/sd15_creator_resume.nex")]
             count=a.latent_side*a.latent_side*4
             if a.guidance==1:

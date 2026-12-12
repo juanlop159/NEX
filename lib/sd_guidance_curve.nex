@@ -1,0 +1,68 @@
+# Time-varying CFG rescale strength, Q8 units (0..256), fixed CFG scale.
+# A curve changes only the variance adjustment, never CLIP or U-Net call routing.
+use "camera_path.nex";
+
+fn ngc_plan(frames,keys,ease) {
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(ease==0 || ease==1);
+  assert(len(keys)>=2 && len(keys)<=frames);
+  let i=0; let last=0-1;
+  while i<len(keys) {
+    let key=keys[i]; nt_shape(key,2); nt_finite(key);
+    assert(key[0]>last && key[0]<frames && floor(key[0])==key[0]);
+    assert(key[1]>=0 && key[1]<=256 && floor(key[1])==key[1]);
+    last=key[0]; i=i+1;
+  }
+  assert(keys[0][0]==0 && last==frames-1);
+  let out=array(frames); let segment=0;
+  while segment+1<len(keys) {
+    let a=keys[segment]; let b=keys[segment+1];
+    let length=b[0]-a[0]+1; let j=0;
+    while j<length {
+      out[a[0]+j]=a[1]+ncp_offset_ease(b[1]-a[1],j,length,ease);
+      j=j+1;
+    }
+    segment=segment+1;
+  }
+  return out;
+}
+fn ngc_strength(curve,frame) {
+  if !curve[0] { return curve[1]; }
+  assert(frame>=0 && frame<len(curve[2]) && floor(frame)==frame);
+  return curve[2][frame]/256;
+}
+# Refine existing canonical crop equivalence by strength. The base ledger
+# is immutable and every source maps to itself. No cross-context assumption.
+fn ngc_sources(base,curve,mode) {
+  assert(mode==0 || mode==1 || mode==2);
+  let count=len(base); assert(count>=2 && count<=120);
+  if curve[0] { nt_shape(curve[2],count); }
+  let out=array(count); let i=0;
+  while i<count {
+    let source=base[i];
+    assert(source>=0 && source<=i && floor(source)==source);
+    assert(base[source]==source);
+    out[i]=i;
+    if mode>0 && source!=i {
+      let start=i-1; if mode==2 { start=0; }
+      let j=start; let found=0;
+      while j<i && !found {
+        if base[j]==source && ngc_strength(curve,j)==ngc_strength(curve,i) {
+          out[i]=out[j]; found=1;
+        }
+        j=j+1;
+      }
+    }
+    i=i+1;
+  }
+  return out;
+}
+fn ngc_json(values) {
+  let s="["; let i=0;
+  while i<len(values) {
+    assert(values[i]>=0 && values[i]<=256 && floor(values[i])==values[i]);
+    if i>0 { s=concat(s,","); }
+    s=concat(s,text(values[i])); i=i+1;
+  }
+  return concat(s,"]");
+}

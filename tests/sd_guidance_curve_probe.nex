@@ -1,0 +1,12 @@
+# Isolated no-weight probe. Output exact integer curve and refined ledger.
+use "../lib/sd_guidance_curve.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("guidance-curve.json"));
+  let frames=json_get(job,"frames");
+  let values=ngc_plan(frames,json_get(job,"keys"),json_get(job,"ease"));
+  let curve=list(); push(curve,1); push(curve,0); push(curve,values); push(curve,0);
+  let base=json_get(job,"base"); nt_shape(base,frames);
+  let sources=ngc_sources(base,curve,json_get(job,"reuse"));
+  print(ngc_json(values)); print(ncp_sources_json(sources));
+}

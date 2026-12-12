@@ -46,23 +46,57 @@ def main():
     ap.add_argument("--latent-side", type=int, choices=(8,16), default=8)
     ap.add_argument("--steps", type=int, choices=range(2,33), default=2)
     ap.add_argument("--guidance", type=float, default=1)
-    ap.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
+    guide=ap.add_mutually_exclusive_group()
+    guide.add_argument("--guidance-rescale",type=float,default=None)
+    guide.add_argument("--guidance-rescale-keys-q8",type=pathlib.Path)
+    ap.add_argument("--guidance-rescale-ease",type=int,choices=(0,1),default=None)
+    ap.add_argument("--frames",type=int,choices=range(2,121),default=3)
+    ap.add_argument("--fps",type=int,default=12)
+    motion=ap.add_mutually_exclusive_group()
+    motion.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
                     help="opt-in integer world-space latent crop motion")
-    ap.add_argument("--hold-frame",type=int,choices=range(3),
+    motion.add_argument("--camera-path",type=pathlib.Path,help="JSON list of three-frame keyframes")
+    motion.add_argument("--camera-path-q8",type=pathlib.Path,help="JSON keyframes in 1/256 latent pixels")
+    ap.add_argument("--camera-ease",type=int,choices=(0,1),default=None)
+    ap.add_argument("--hold-frame",type=int,
                     help="stationary control on the same world canvas")
-    ap.add_argument("--reuse-identical",action="store_true",
+    reuse_mode=ap.add_mutually_exclusive_group()
+    reuse_mode.add_argument("--reuse-identical",action="store_true",
                     help="skip only consecutive identical world crops")
+    reuse_mode.add_argument("--reuse-returned",action="store_true",help="reuse any earlier matching camera-path crop")
     ap.add_argument("--kv-across-frames",action="store_true",help="retain immutable projected text within batch")
     ap.add_argument("--kv-cache-bytes",type=int,default=0)
     ap.add_argument("--audit-batch",action="store_true",help="retain actual per-frame occupancy, not just planned totals")
     a = ap.parse_args()
+    assert 4<=a.fps<=60 and 48000%a.fps==0 and a.frames<=10*a.fps
+    assert a.hold_frame is None or 0<=a.hold_frame<a.frames
     assert not a.audit_batch or a.phase!="first"
     assert 0<=a.kv_cache_bytes<=67108864
     assert not a.kv_across_frames or (a.kv_cache_bytes>0 and a.phase!="first")
-    assert a.pan is not None or (a.hold_frame is None and not a.reuse_identical)
+    moving=any(v is not None for v in (a.pan,a.camera_path,a.camera_path_q8))
+    assert not a.reuse_returned or a.camera_path is not None or a.camera_path_q8 is not None
+    assert moving or (a.hold_frame is None and not a.reuse_identical)
+    keys=None
+    keyfile=a.camera_path or a.camera_path_q8
+    assert a.camera_ease is None or keyfile is not None
+    if keyfile is not None:
+        assert keyfile.stat().st_size<=65536
+        keys=json.loads(keyfile.read_text())
+        from sd15_camera_path import plan
+        plan(a.latent_side,a.frames,keys,256 if a.camera_path_q8 else 1,a.camera_ease or 0)
     if a.pan is not None:
         assert all(abs(x)<=a.latent_side for x in a.pan)
     assert a.timeout > 0 and math.isfinite(a.guidance) and 0<=a.guidance<=30
+    if a.guidance_rescale is not None:
+        assert math.isfinite(a.guidance_rescale) and 0<=a.guidance_rescale<=1
+        assert not a.guidance_rescale or a.guidance>1
+    assert a.guidance_rescale_ease is None or a.guidance_rescale_keys_q8 is not None
+    guide_keys=None
+    if a.guidance_rescale_keys_q8 is not None:
+        from sd15_guidance_curve import plan as guide_plan
+        assert a.guidance>1 and a.guidance_rescale_keys_q8.stat().st_size<=65536
+        guide_keys=json.loads(a.guidance_rescale_keys_q8.read_text())
+        guide_plan(a.frames,guide_keys,a.guidance_rescale_ease or 0)
     exe = a.nex.resolve(strict=True)
     paths = [(a.clip.resolve(strict=True), CLIP_SHA, "clip-sd15.safetensors"),
              (a.unet.resolve(strict=True), UNET_SHA, "sd15-unet.safetensors"),
@@ -71,14 +105,20 @@ def main():
         assert sha(p)==h, p
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    job = dict(seed=17,end_seed=73,frames=3,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side,
+    job = dict(seed=17,end_seed=73,frames=a.frames,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side,
                positive_ids=[49406,3306,1002,49407],negative_ids=[49406,49407])
-    if a.pan is not None:
-        job.update(pan=a.pan,end_seed=job["seed"])
+    if a.guidance_rescale: job["guidance_rescale"]=a.guidance_rescale
+    if guide_keys is not None: job["guidance_rescale_keys_q8"]=guide_keys
+    if a.guidance_rescale_ease is not None: job["guidance_rescale_ease"]=a.guidance_rescale_ease
+    if moving:
+        job["end_seed"]=job["seed"]
+        if keys is None: job["pan"]=a.pan
+        else: job["camera_path_q8" if a.camera_path_q8 else "camera_path"]=keys
         if a.hold_frame is not None:
             job["hold_frame"]=a.hold_frame
-        if a.reuse_identical:
-            job["reuse_identical"]=1
+        if a.camera_ease is not None: job["camera_ease"]=a.camera_ease
+        if a.reuse_identical: job["reuse_identical"]=1
+        if a.reuse_returned: job["reuse_identical"]=2
     if a.kv_cache_bytes:
         job.update(kv_cache_bytes=a.kv_cache_bytes,kv_cache_policy=1)
     if a.kv_across_frames: job["kv_across_frames"]=1
@@ -117,6 +157,8 @@ def main():
     if a.phase=="first":
         d=setup("first")
         planned=json.loads(run(d,"run",TOOL,-1,0))
+        from sd15_camera_path import verify_camera_manifest
+        verify_camera_manifest(job,planned)
         assert json.loads(run(d,"run",TOOL,0,0))==planned
         image=d/"transition.png"
         assert png_pixels(image.read_bytes())[:2]==(size,size)
@@ -126,8 +168,10 @@ def main():
         print(json.dumps(report,indent=2))
         return
     d=setup("sequence")
-    planned=json.loads(run(d,"run",TOOL,-2,12))
-    batch_stdout=run(d,"run",TOOL,6 if a.audit_batch else 3,12)
+    planned=json.loads(run(d,"run",TOOL,-2,a.fps))
+    from sd15_camera_path import verify_camera_manifest
+    verify_camera_manifest(job,planned)
+    batch_stdout=run(d,"run",TOOL,6 if a.audit_batch else 3,a.fps)
     observed=None
     if a.audit_batch:
         from sd15_batch_audit import parse_batch_audit
@@ -135,19 +179,25 @@ def main():
     else:
         assert json.loads(batch_stdout)==planned
     frames=sorted(d.glob("frame_*.png"))
-    assert [p.name for p in frames]==["frame_000.png","frame_001.png","frame_002.png"]
+    assert [p.name for p in frames]==[f"frame_{i:03d}.png" for i in range(a.frames)]
     # One matched single-frame render for each position, including the bridge.
     hashes=[]; deltas=[]; previous=None
-    def coords(i):
-        i=i if a.hold_frame is None else a.hold_frame
-        return tuple((1 if d>=0 else -1)*math.floor(abs(d)*i/2+.5) for d in a.pan)
+    from sd15_camera_path import job_coords
+    positions=job_coords(job) if moving else None
+    from sd15_guidance_curve import strength_at
+    def coords(i): return positions[i],strength_at(job,i)
     previous_coords=None
+    seen_rgb={}
     for i,p in enumerate(frames):
         got=png_pixels(p.read_bytes())
         assert got[:2]==(size,size)
         if a.phase=="full":
             single=setup("single-"+str(i))
-            run(single,"run",TOOL,0,i)
+            single_plan=json.loads(run(single,"run",TOOL,-1,i))
+            verify_camera_manifest(job,single_plan,i)
+            rendered=json.loads(run(single,"run",TOOL,0,i))
+            verify_camera_manifest(job,rendered,i)
+            assert rendered==single_plan
             assert got==png_pixels((single/"transition.png").read_bytes())
         rgb=got[2]
         assert len(rgb)==size*size*3
@@ -155,33 +205,36 @@ def main():
             delta=[abs(x-y) for x,y in zip(previous,rgb)]
             deltas.append(dict(from_frame=i-1,to_frame=i,mean_absolute_rgb_byte_delta=sum(delta)/len(delta),
                                identical_rgb_bytes=sum(x==0 for x in delta),total_rgb_bytes=len(delta)))
-        if a.pan is not None:
+        if moving:
             position=coords(i)
             if previous_coords==position:
                 assert rgb==previous,"equal crop must have identical decoded RGB"
+            if position in seen_rgb: assert rgb==seen_rgb[position],"revisited crop must match earlier RGB"
+            seen_rgb[position]=rgb
             previous_coords=position
         previous=rgb
         hashes.append(sha(p))
-    if a.reuse_identical:
-        positions=[coords(i) for i in range(3)]
-        count=1+sum(x!=y for x,y in zip(positions,positions[1:]))
-        assert planned["evaluated_frames"]==count and planned["reused_frames"]==3-count
+    if a.reuse_identical or a.reuse_returned:
+        from sd15_camera_path import evaluated_indices
+        count=len(evaluated_indices(job))
+        assert planned["evaluated_frames"]==count and planned["reused_frames"]==a.frames-count
         assert planned["sequence_unet_calls"]==count*planned["unet_calls"]
     if a.kv_across_frames:
-        evaluated=planned.get("evaluated_frames",3)
+        evaluated=planned.get("evaluated_frames",a.frames)
         assert planned["planned_extra_avoided_kv_pairs"]==planned["planned_kv_pairs"]*(evaluated-1)
+    samples=a.frames*48000//a.fps
     with wave.open(str(d/"resonance.wav"),"rb") as f:
-        assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(2,2,48000,12000)
-        assert f.readframes(12000)==bytes(48000)
-    run(d,"movie",".",12,3,"sequence.avi")
+        assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(2,2,48000,samples)
+        assert f.readframes(samples)==bytes(4*samples)
+    run(d,"movie",".",a.fps,a.frames,"sequence.avi")
     avi=(d/"sequence.avi").read_bytes()
     assert avi[:4]==b"RIFF" and avi[8:12]==b"AVI " and struct.unpack_from("<I",avi,4)[0]==len(avi)-8
     movi=[(b,s) for t,b,s in chunks(avi,12,len(avi)) if t==b"LIST" and avi[b:b+4]==b"movi"]
     assert len(movi)==1
     b,s=movi[0]
     packets=list(chunks(avi,b+4,b+s))
-    assert [t for t,_,_ in packets]==[b"00dc",b"01wb"]*3
-    assert all(s==16000 and avi[b:b+s]==bytes(s) for t,b,s in packets if t==b"01wb")
+    assert [t for t,_,_ in packets]==[b"00dc",b"01wb"]*a.frames
+    assert all(s==4*48000//a.fps and avi[b:b+s]==bytes(s) for t,b,s in packets if t==b"01wb")
     scope="batch/single RGB identity and synchronized AVI" if a.phase=="full" else "batch PNG dimensions and synchronized AVI only"
     report=dict(status="pass",scope=scope+"; no perceptual quality claim",**identity,
                 timings=timings,manifest=planned,frame_sha256=hashes,adjacent_rgb_deltas=deltas,avi_sha256=sha(d/"sequence.avi"))

@@ -47,7 +47,26 @@ def main():
         assert json.loads(run(dict(job,latent_side=8)).stdout)==dict(width=64,height=64,latent_side=8,unet_calls=2)
         for bad in (dict(job,latent_side=32),dict(job,latent_side=0),dict(job,latent_side=8.5),dict(job,kv_cache_policy=2),dict(job,kv_cache_policy=-1),dict(job,kv_cache_policy=.5),dict(job,kv_cache_bytes=-1),dict(job,kv_cache_bytes=67108865),dict(job,kv_cache_bytes=1.5),dict(job,positive_ids=[]),dict(job,negative_ids=[49408]),dict(job,steps=1),dict(job,guidance=31),dict(job,seed=0),dict(job,positive_ids=[1]*78)):
             r=run(bad); assert r.returncode==1 and not r.stdout and "assert" in r.stderr,r.stderr
+        # Explicit zero strength preserves all prior preflight fields.
+        for scale in (0,1,7.5):
+            a=run(dict(job,guidance=scale)); b=run(dict(job,guidance=scale,guidance_rescale=0))
+            assert a.returncode==b.returncode==0 and a.stdout==b.stdout
+        for side in (8,16):
+            for strength in (.5,1):
+                a=run(dict(job,guidance=7.5,latent_side=side))
+                b=run(dict(job,guidance=7.5,latent_side=side,guidance_rescale=strength))
+                assert a.returncode==b.returncode==0,(a.stderr,b.stderr)
+                plan=json.loads(b.stdout); assert plan.pop("guidance_rescale")==strength
+                assert plan==json.loads(a.stdout)
+        for scale,strength in ((0,.5),(1,.5),(.5,.5),(7.5,-.1),(7.5,1.1)):
+            r=run(dict(job,guidance=scale,guidance_rescale=strength))
+            assert r.returncode==1 and not r.stdout and "assert" in r.stderr
+        path.write_text(json.dumps(dict(job,guidance=7.5,guidance_rescale=.5))[:-1]+',"guidance_rescale":0}')
+        r=subprocess.run([str(exe),"run",str(ROOT/"tools/creator_sd15.nex"),"-1"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert r.returncode==1 and not r.stdout and "assert" in r.stderr
+        for bad in (dict(job,guidance=7.5,guidance_rescale_keys_q8=[[0,0],[1,256]]),dict(job,guidance_rescale_ease=1)):
+            r=run(bad); assert r.returncode!=0 and not r.stdout
         r=run(job,1); assert r.returncode==1 and not r.stdout and "assert" in r.stderr,r.stderr
         assert not (d/"sd15.png").exists()
-    print("PASS Creator SD15 preflight: three guidance routes, seventeen cache plans, three 128px plans, sixteen refusals, no checkpoint access")
+    print("PASS Creator SD15 preflight: three guidance routes, seventeen cache plans, three 128px plans, sixteen legacy refusals, seven rescale plans, six rescale refusals, two temporal-only refusals, no checkpoint access")
 if __name__=="__main__": main()

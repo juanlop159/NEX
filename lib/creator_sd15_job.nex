@@ -1,5 +1,6 @@
 # Shared Creator SD15 job contract. Experimental hosted 64x64 output.
 use "sd_sampler.nex";
+use "sd_guidance.nex";
 use "clip_text.nex";
 use "taesd.nex";
 use "sd_plan.nex";
@@ -35,7 +36,17 @@ fn sg_side(job) {
   }
   assert(side==8 || side==16); return side;
 }
-fn sg_job_side(mode,seed,steps,scale,pos,neg,budget,policy,n) {
+fn sg_rescale(job,scale) {
+  let strength=0; let seen=0; let i=0;
+  while i+1<len(job) {
+    assert(job[i]!="guidance_rescale_keys_q8" && job[i]!="guidance_rescale_ease");
+    if job[i]=="guidance_rescale" { assert(!seen); seen=1; strength=job[i+1]; }
+    i=i+2;
+  }
+  ngs_validate(scale,strength); return strength;
+}
+fn sg_job_side_rescaled(mode,seed,steps,scale,pos,neg,budget,policy,n,rescale) {
+  ngs_validate(scale,rescale);
   assert(mode==0-1 || mode==0);
   sg_ids(pos); sg_ids(neg);
   assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
@@ -70,13 +81,14 @@ fn sg_job_side(mode,seed,steps,scale,pos,neg,budget,policy,n) {
     manifest=concat(manifest,concat(",\"planned_avoided_kv_pairs\":",text(pairs*(steps-1))));
   }
   if policy==1 { manifest=concat(manifest,",\"kv_cache_policy\":1"); }
+  if rescale>0 { manifest=concat(manifest,concat(",\"guidance_rescale\":",text(rescale))); }
   manifest=concat(manifest,"}");
   if mode==0-1 { print(manifest); return 0; }
   let cc=ncl_sd15_config(128);
   let p=array(len(pos)*768); let u=array(len(neg)*768);
   if scale!=0 { p=ncl_encode("clip-sd15.safetensors",pos,cc); }
   if scale!=1 { u=ncl_encode("clip-sd15.safetensors",neg,cc); }
-  let r=nsg_sample_policy(nss_open("sd15-unet.safetensors"),im_noise(n*n*4,seed),p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy);
+  let r=nsg_sample_rescaled(nss_open("sd15-unet.safetensors"),im_noise(n*n*4,seed),p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,rescale);
   assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1));
   # Original TAESD consumes SD scaled latent directly, not /0.18215.
   let rgb=array(1);
@@ -87,6 +99,9 @@ fn sg_job_side(mode,seed,steps,scale,pos,neg,budget,policy,n) {
   print(manifest);
 }
 
+fn sg_job_side(mode,seed,steps,scale,pos,neg,budget,policy,n) {
+  return sg_job_side_rescaled(mode,seed,steps,scale,pos,neg,budget,policy,n,0);
+}
 fn sg_job_policy(mode,seed,steps,scale,pos,neg,budget,policy) {
   return sg_job_side(mode,seed,steps,scale,pos,neg,budget,policy,8);
 }

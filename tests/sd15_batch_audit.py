@@ -2,24 +2,15 @@
 import json
 import math
 
-def evaluated_indices(job):
-    frames=job["frames"]
-    assert type(frames) is int and 2<=frames<=120
-    if not job.get("reuse_identical",0):
-        return list(range(frames))
-    pan=job["pan"]
-    assert len(pan)==2
-    def coord(i,d):
-        i=job.get("hold_frame",i)
-        return (1 if d>=0 else -1)*((2*abs(d)*i+frames-1)//(2*(frames-1)))
-    coords=[tuple(coord(i,d) for d in pan) for i in range(frames)]
-    return [i for i in range(frames) if i==0 or coords[i]!=coords[i-1]]
+from sd15_camera_path import evaluated_indices,verify_camera_manifest
 
 def parse_batch_audit(stdout,job,manifest,expected_pairs=None):
     lines=stdout.splitlines()
     frames=job["frames"]
     assert len(lines)==frames+3 and lines[0]=="NEX-BATCH-AUDIT/1"
-    assert json.loads(lines[-1])==manifest
+    emitted=json.loads(lines[-1]); assert emitted==manifest
+    verify_camera_manifest(job,manifest)
+    verify_camera_manifest(job,emitted)
     evaluated=evaluated_indices(job)
     reuse=job.get("kv_across_frames",0)==1
     if reuse:

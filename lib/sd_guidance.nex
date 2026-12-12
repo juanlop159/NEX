@@ -1,0 +1,38 @@
+# Experimental CFG standard-deviation rescaling (single sample, all channels).
+# The zero-strength path is the legacy im_guidance, exactly.
+# No trained parameters, extra denoiser pass, clipping or perceptual claim.
+use "image_model.nex";
+
+fn ngs_std(x) {
+  nt_shape(x,len(x)); nt_finite(x);
+  let origin=x[0]; let mean=0; let i=0;
+  while i<len(x) { mean=mean+(x[i]-origin); i=i+1; }
+  mean=mean/len(x);
+  let variance=0; i=0;
+  while i<len(x) { let d=(x[i]-origin)-mean; variance=variance+d*d; i=i+1; }
+  return sqrt(variance/len(x));
+}
+fn ngs_validate(scale,strength) {
+  assert(scale>=0 && scale<=30 && strength>=0 && strength<=1);
+  # Nonzero rescale is explicitly a dual-context extrapolation experiment.
+  if strength>0 { assert(scale>1); }
+  return 1;
+}
+fn ngs_guidance(uncond,cond,scale,strength) {
+  ngs_validate(scale,strength);
+  let guided=im_guidance(uncond,cond,scale);
+  if strength==0 { return guided; }
+  nt_finite(guided);
+  let sigma=ngs_std(guided);
+  # Degenerate or almost constant prediction: preserve guided epsilon.
+  if sigma<=0.000000000001 { return guided; }
+  let target=ngs_std(cond);
+  let out=array(len(guided)); let i=0;
+  while i<len(guided) {
+    let adjusted=(guided[i]/sigma)*target;
+    if strength==1 { out[i]=adjusted; }
+    else { out[i]=(1-strength)*guided[i]+strength*adjusted; }
+    i=i+1;
+  }
+  nt_finite(out); return out;
+}

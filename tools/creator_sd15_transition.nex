@@ -3,6 +3,9 @@
 use "../lib/creator_sd15_job.nex";
 use "../lib/json.nex";
 use "../lib/latent_pan.nex";
+use "../lib/camera_path.nex";
+use "../lib/camera_subpixel.nex";
+use "../lib/sd_guidance_curve.nex";
 use "../lib/clip_tokenizer.nex";
 
 fn st_seed(seed) { assert(seed>=1 && seed<2147483647 && floor(seed)==seed); return seed; }
@@ -22,10 +25,10 @@ fn st_latent(n,a,b,frame,frames) {
 }
 
 # Full sequence and single-frame routes share exactly the same renderer.
-fn st_render(s,latent,p,np,u,nn,n,cfg,steps,scale,calls,plans,profile) {
+fn st_render(s,latent,p,np,u,nn,n,cfg,steps,scale,calls,plans,profile,rescale) {
   let prior=nsg_filled(plans);
   let bytes=plans[0][1]+plans[1][1]; let pairs=plans[0][2]+plans[1][2];
-  let r=nsg_sample_plans(s,latent,p,np,u,nn,n,cfg,steps,scale,plans,profile);
+  let r=nsg_sample_plans_rescaled(s,latent,p,np,u,nn,n,cfg,steps,scale,plans,profile,rescale);
   assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1)+prior);
   let clock=0; if profile { clock=seconds(); }
   let rgb=array(1);
@@ -43,7 +46,18 @@ fn st_name(i) {
 
 # Optional pan selects the fixed world field. Equal seeds are required
 # in that mode; the default Gaussian bridge retains its original contract.
+fn st_camera_ease(job) {
+  let seen=0; let value=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="camera_ease" {
+      assert(!seen); seen=1; value=job[i+1]; assert(value==0 || value==1);
+    }
+    i=i+2;
+  }
+  let result=array(2); result[0]=seen; result[1]=value; return result;
+}
 fn st_pan(job,n,a,b,frames) {
+  let ease=st_camera_ease(job);
   let pan=array(2); let present=0; let hold=0-1; let seen_hold=0;
   let reuse=0; let seen_reuse=0; let i=0;
   while i+1<len(job) {
@@ -51,19 +65,27 @@ fn st_pan(job,n,a,b,frames) {
       assert(!present); present=1; pan=job[i+1]; nt_shape(pan,2);
       assert(abs(pan[0])<=n && floor(pan[0])==pan[0] && abs(pan[1])<=n && floor(pan[1])==pan[1]);
     }
+    if job[i]=="camera_path" {
+      assert(!present); present=2; pan=ncp_plan_ease(n,frames,job[i+1],1,ease[1]);
+    }
+    if job[i]=="camera_path_q8" {
+      assert(!present); present=3; pan=ncp_plan_ease(n,frames,job[i+1],256,ease[1]);
+    }
     if job[i]=="hold_frame" {
       assert(!seen_hold); seen_hold=1; hold=job[i+1];
       assert(hold>=0 && hold<frames && floor(hold)==hold);
     }
     if job[i]=="reuse_identical" {
       assert(!seen_reuse); seen_reuse=1; reuse=job[i+1];
-      assert(reuse==0 || reuse==1);
+      assert(reuse==0 || reuse==1 || reuse==2);
     }
     i=i+2;
   }
   if present { assert(a==b); } else { assert(a!=b && !seen_hold && !seen_reuse); }
+  if reuse==2 || ease[0] { assert(present>=2); }
+  let sources=array(1); if present>=2 { sources=ncp_sources(pan,hold,reuse); }
   let result=list(); push(result,present); push(result,pan);
-  push(result,hold); push(result,reuse); return result;
+  push(result,hold); push(result,reuse); push(result,sources); return result;
 }
 fn st_effective_frame(frame,motion) {
   if motion[2]>=0 { return motion[2]; } return frame;
@@ -73,14 +95,48 @@ fn st_effective_frame(frame,motion) {
 fn st_same_crop(frame,frames,motion) {
   if frame==0 || !motion[0] || !motion[3] { return 0; }
   let a=st_effective_frame(frame-1,motion); let b=st_effective_frame(frame,motion);
+  if motion[0]>=2 { return motion[4][frame]!=frame; }
   let same_y=nlp_offset(motion[1][0],a,frames)==nlp_offset(motion[1][0],b,frames);
   let same_x=nlp_offset(motion[1][1],a,frames)==nlp_offset(motion[1][1],b,frames);
   return same_y && same_x;
+}
+# [curve active, constant strength, sampled Q8 values, easing mode]
+fn ngc_job(job,frames,scale) {
+  let seen=0; let keys=list(); let ease=0; let seen_ease=0; let constant=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="guidance_rescale_keys_q8" { assert(!seen); seen=1; keys=job[i+1]; }
+    if job[i]=="guidance_rescale_ease" { assert(!seen_ease); seen_ease=1; ease=job[i+1]; }
+    if job[i]=="guidance_rescale" { assert(!constant); constant=1; }
+    i=i+2;
+  }
+  let out=list(); push(out,seen);
+  if seen {
+    assert(!constant && scale>1); ngs_validate(scale,0);
+    push(out,0); push(out,ngc_plan(frames,keys,ease)); push(out,ease);
+  } else {
+    assert(!seen_ease);
+    push(out,sg_rescale(job,scale)); push(out,array(1)); push(out,0);
+  }
+  return out;
+}
+fn st_render_sources(frames,motion,curve) {
+  let base=array(frames); let i=0;
+  while i<frames {
+    base[i]=i;
+    if st_same_crop(i,frames,motion) {
+      if motion[0]>=2 { base[i]=motion[4][i]; }
+      else { base[i]=base[i-1]; }
+    }
+    i=i+1;
+  }
+  return ngc_sources(base,curve,motion[3]);
 }
 fn st_initial(n,a,b,frame,frames,motion) {
   assert(frames>=2 && frames<=120 && floor(frames)==frames);
   assert(frame>=0 && frame<frames && floor(frame)==frame);
   frame=st_effective_frame(frame,motion);
+  if motion[0]==3 { return nqcp_frame(a,n,motion[1],frame); }
+  if motion[0]==2 { return ncp_frame(a,n,motion[1],frame); }
   if motion[0] { return nlp_frame(a,n,n,4,motion[1][0],motion[1][1],frame,frames); }
   return st_latent(n,a,b,frame,frames);
 }
@@ -159,6 +215,7 @@ fn main() {
   let kv_reuse=st_kv_reuse(job,budget);
   let linear_policy=st_linear_policy(job);
   let weight_budget=st_weight_budget(job);
+  let curve=ngc_job(job,frames,scale);
   sg_ids(pos); sg_ids(neg);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
   if batch {
@@ -167,6 +224,8 @@ fn main() {
   }
   let motion=st_pan(job,n,a,b,frames);
   let latent=st_initial(n,a,b,frame,frames,motion);
+  let sources=st_render_sources(frames,motion,curve);
+  let rescale=ngc_strength(curve,frame);
   let cfg=nsu_sd15(128,32);
   nsu_config(cfg,n,len(pos)); nsu_config(cfg,n,len(neg));
   let plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy);
@@ -178,16 +237,34 @@ fn main() {
   manifest=concat(manifest,concat(",\"unet_calls\":",text(calls)));
   let evaluated=frames; let j=1;
   if motion[3] {
-    while j<frames { if st_same_crop(j,frames,motion) { evaluated=evaluated-1; } j=j+1; }
+    while j<frames { if sources[j]!=j { evaluated=evaluated-1; } j=j+1; }
   }
   manifest=concat(manifest,concat(",\"sequence_unet_calls\":",text(calls*evaluated)));
   if motion[0] {
-    manifest=concat(manifest,",\"noise_mode\":\"world-pan\"");
-    manifest=concat(manifest,concat(",\"pan_dy\":",text(motion[1][0])));
-    manifest=concat(manifest,concat(",\"pan_dx\":",text(motion[1][1])));
+    if motion[0]>=2 {
+      if motion[0]==3 { manifest=concat(manifest,",\"noise_mode\":\"world-keyframes-q8\""); }
+      else { manifest=concat(manifest,",\"noise_mode\":\"world-keyframes\""); }
+      manifest=concat(manifest,concat(",\"camera_keys\":",text(motion[1][2])));
+      if motion[1][4] { manifest=concat(manifest,",\"camera_ease\":1"); }
+      manifest=concat(manifest,concat(",\"camera_source_frames\":",ncp_sources_json(sources)));
+      manifest=concat(manifest,concat(",\"world_height\":",text(motion[1][1][2])));
+      manifest=concat(manifest,concat(",\"world_width\":",text(motion[1][1][3])));
+      let origin=ncp_origin(motion[1],st_effective_frame(frame,motion));
+      if motion[0]==3 {
+        manifest=concat(manifest,concat(",\"crop_y_q8\":",text(origin[0])));
+        manifest=concat(manifest,concat(",\"crop_x_q8\":",text(origin[1])));
+      } else {
+        manifest=concat(manifest,concat(",\"crop_y\":",text(origin[0])));
+        manifest=concat(manifest,concat(",\"crop_x\":",text(origin[1])));
+      }
+    } else {
+      manifest=concat(manifest,",\"noise_mode\":\"world-pan\"");
+      manifest=concat(manifest,concat(",\"pan_dy\":",text(motion[1][0])));
+      manifest=concat(manifest,concat(",\"pan_dx\":",text(motion[1][1])));
+    }
     if motion[2]>=0 { manifest=concat(manifest,concat(",\"hold_frame\":",text(motion[2]))); }
     if motion[3] {
-      manifest=concat(manifest,",\"reuse_identical\":1");
+      manifest=concat(manifest,concat(",\"reuse_identical\":",text(motion[3])));
       manifest=concat(manifest,concat(",\"evaluated_frames\":",text(evaluated)));
       manifest=concat(manifest,concat(",\"reused_frames\":",text(frames-evaluated)));
     }
@@ -209,6 +286,11 @@ fn main() {
   if context_ids[0] { manifest=concat(manifest,",\"prompt_files\":1"); }
   if linear_policy==1 { manifest=concat(manifest,",\"linear_policy\":1"); }
   if weight_budget>0 { manifest=concat(manifest,concat(",\"weight_cache_bytes\":",text(weight_budget))); }
+  if curve[0] {
+    manifest=concat(manifest,concat(",\"guidance_rescale_curve_q8\":",ngc_json(curve[2])));
+    if curve[3] { manifest=concat(manifest,",\"guidance_rescale_ease\":1"); }
+  }
+  if rescale>0 { manifest=concat(manifest,concat(",\"guidance_rescale\":",text(rescale))); }
   manifest=concat(manifest,"}");
   if mode==0-1 || mode==0-2 { print(manifest); return 0; }
   if mode==1 {
@@ -247,16 +329,23 @@ fn main() {
     let i=0; let actual=0; let rgb=array(1);
     while i<frames {
       let prior=0; let ran=0; let filled=0;
-      if !st_same_crop(i,frames,motion) {
+      if sources[i]==i {
         let x=st_initial(n,a,b,i,frames,motion);
         if !kv_reuse && actual>0 { plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy); }
         let expected_prior=0;
         if kv_reuse && actual>0 { expected_prior=plans[0][2]+plans[1][2]; }
         prior=nsg_filled(plans);
         assert(prior==expected_prior);
-        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile);
+        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile,ngc_strength(curve,i));
         filled=nsg_filled(plans); ran=1;
         extra_pairs=extra_pairs+prior; actual=actual+1;
+      } else {
+        if motion[3]==2 {
+          let source_frame=sources[i]; assert(source_frame>=0 && source_frame<i);
+          let saved=image_read(st_name(source_frame));
+          assert(saved[0]==n*8 && saved[1]==n*8);
+          nt_shape(saved[2],n*n*64*3); rgb=saved[2];
+        }
       }
       png(st_name(i),n*8,n*8,rgb);
       if audit {
@@ -275,7 +364,7 @@ fn main() {
     wav("resonance.wav",48000,array(2*frames*48000/fps));
     if audit { print(concat(concat(concat("TOTAL ",text(actual))," "),text(extra_pairs))); }
   } else {
-    let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile);
+    let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile,rescale);
     if profile { clock=seconds(); }
     png("transition.png",n*8,n*8,rgb);
     if profile { print(concat("PNG ",text(seconds()-clock))); }

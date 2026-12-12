@@ -49,5 +49,29 @@ def main():
             try: parse(bad,cached_job,cached_plan)
             except (AssertionError,ValueError,IndexError): pass
             else: raise AssertionError("invalid cache telemetry accepted")
-    print("PASS profile grammar: 6 valid cases, 42 refusals")
+    # Last fixture uses dual context; compare the same stage trace with a
+    # nonzero rescale manifest and reject a missing or misrepresented option.
+    active=dict(job,guidance_rescale=1)
+    active_plan=dict(plan,guidance_rescale=1)
+    valid=lines[:-1]+[json.dumps(active_plan)]
+    assert parse(valid,active,active_plan)["guidance_rescale"]==1
+    for invalid_job,invalid_plan,emitted in (
+        (active,plan,plan),
+        (dict(active,guidance=1),active_plan,active_plan),
+        (dict(active,guidance_rescale=True),active_plan,active_plan),
+        (active,dict(active_plan,guidance_rescale=True),active_plan),
+        (active,active_plan,dict(active_plan,guidance_rescale=True)),
+        (dict(active,guidance_rescale=1.1),active_plan,active_plan)):
+        try: parse(lines[:-1]+[json.dumps(emitted)],invalid_job,invalid_plan)
+        except (AssertionError,ValueError,IndexError): pass
+        else: raise AssertionError("invalid rescale evidence accepted")
+    curve=dict(job,frames=3,guidance_rescale_keys_q8=[[0,0],[2,256]])
+    curve_plan=dict(plan,frame=1,guidance_rescale_curve_q8=[0,128,256],guidance_rescale=.5)
+    assert parse(lines[:-1]+[json.dumps(curve_plan)],curve,curve_plan)["guidance_rescale"]==.5
+    for bad in (dict(curve_plan,guidance_rescale=1),dict(curve_plan,guidance_rescale_curve_q8=[False,128,256]),
+                dict(curve_plan,frame=2),dict(curve_plan,guidance_rescale_ease=1)):
+        try: parse(lines[:-1]+[json.dumps(bad)],curve,curve_plan)
+        except (AssertionError,ValueError,IndexError): pass
+        else: raise AssertionError("invalid curve profile accepted")
+    print("PASS profile grammar: 8 valid cases, 52 refusals")
 if __name__=="__main__": main()
