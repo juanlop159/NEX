@@ -45,7 +45,18 @@ fn st_name(i) {
 
 # Optional pan selects the fixed world field. Equal seeds are required
 # in that mode; the default Gaussian bridge retains its original contract.
+fn st_camera_ease(job) {
+  let seen=0; let value=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="camera_ease" {
+      assert(!seen); seen=1; value=job[i+1]; assert(value==0 || value==1);
+    }
+    i=i+2;
+  }
+  let result=array(2); result[0]=seen; result[1]=value; return result;
+}
 fn st_pan(job,n,a,b,frames) {
+  let ease=st_camera_ease(job);
   let pan=array(2); let present=0; let hold=0-1; let seen_hold=0;
   let reuse=0; let seen_reuse=0; let i=0;
   while i+1<len(job) {
@@ -54,10 +65,10 @@ fn st_pan(job,n,a,b,frames) {
       assert(abs(pan[0])<=n && floor(pan[0])==pan[0] && abs(pan[1])<=n && floor(pan[1])==pan[1]);
     }
     if job[i]=="camera_path" {
-      assert(!present); present=2; pan=ncp_plan(n,frames,job[i+1]);
+      assert(!present); present=2; pan=ncp_plan_ease(n,frames,job[i+1],1,ease[1]);
     }
     if job[i]=="camera_path_q8" {
-      assert(!present); present=3; pan=nqcp_plan(n,frames,job[i+1]);
+      assert(!present); present=3; pan=ncp_plan_ease(n,frames,job[i+1],256,ease[1]);
     }
     if job[i]=="hold_frame" {
       assert(!seen_hold); seen_hold=1; hold=job[i+1];
@@ -70,7 +81,7 @@ fn st_pan(job,n,a,b,frames) {
     i=i+2;
   }
   if present { assert(a==b); } else { assert(a!=b && !seen_hold && !seen_reuse); }
-  if reuse==2 { assert(present>=2); }
+  if reuse==2 || ease[0] { assert(present>=2); }
   let sources=array(1); if present>=2 { sources=ncp_sources(pan,hold,reuse); }
   let result=list(); push(result,present); push(result,pan);
   push(result,hold); push(result,reuse); push(result,sources); return result;
@@ -199,6 +210,7 @@ fn main() {
       if motion[0]==3 { manifest=concat(manifest,",\"noise_mode\":\"world-keyframes-q8\""); }
       else { manifest=concat(manifest,",\"noise_mode\":\"world-keyframes\""); }
       manifest=concat(manifest,concat(",\"camera_keys\":",text(motion[1][2])));
+      if motion[1][4] { manifest=concat(manifest,",\"camera_ease\":1"); }
       manifest=concat(manifest,concat(",\"camera_source_frames\":",ncp_sources_json(motion[4])));
       manifest=concat(manifest,concat(",\"world_height\":",text(motion[1][1][2])));
       manifest=concat(manifest,concat(",\"world_width\":",text(motion[1][1][3])));
