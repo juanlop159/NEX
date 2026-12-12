@@ -119,8 +119,8 @@ fn st_weight_budget(job) {
 }
 fn main() {
   let mode=arg(0); let frame=arg(1);
-  assert(mode==0-2 || mode==0-1 || mode==0 || mode==1 || mode==3 || mode==4 || mode==5);
-  let batch=mode==0-2 || mode==3 || mode==4;
+  assert(mode==0-2 || mode==0-1 || mode==0 || mode==1 || mode==3 || mode==4 || mode==5 || mode==6);
+  let batch=mode==0-2 || mode==3 || mode==4 || mode==6;
   let fps=0; if batch { fps=frame; frame=0; }
   let job=json_parse(read("sd15-transition.json"));
   let a=st_seed(json_get(job,"seed"));
@@ -209,22 +209,38 @@ fn main() {
   let source=nss_open_cached("sd15-unet.safetensors",linear_policy,weight_budget);
   if profile { print(concat("OPEN ",text(seconds()-clock))); }
   if batch {
+    let audit=mode==6; let extra_pairs=0;
+    if audit { print("NEX-BATCH-AUDIT/1"); }
     let i=0; let actual=0; let rgb=array(1);
     while i<frames {
+      let prior=0; let ran=0; let filled=0;
       if !st_same_crop(i,frames,motion) {
         let x=st_initial(n,a,b,i,frames,motion);
         if !kv_reuse && actual>0 { plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy); }
         let expected_prior=0;
         if kv_reuse && actual>0 { expected_prior=plans[0][2]+plans[1][2]; }
-        assert(nsg_filled(plans)==expected_prior);
+        prior=nsg_filled(plans);
+        assert(prior==expected_prior);
         rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile);
-        actual=actual+1;
+        filled=nsg_filled(plans); ran=1;
+        extra_pairs=extra_pairs+prior; actual=actual+1;
       }
       png(st_name(i),n*8,n*8,rgb);
+      if audit {
+        let line=concat("FRAME ",text(i));
+        line=concat(line,concat(" ",text(ran)));
+        line=concat(line,concat(" ",text(prior)));
+        line=concat(line,concat(" ",text(filled)));
+        print(line);
+      }
       i=i+1;
     }
     assert(actual==evaluated);
+    let expected_extra=0;
+    if kv_reuse { expected_extra=(plans[0][2]+plans[1][2])*(actual-1); }
+    assert(extra_pairs==expected_extra);
     wav("resonance.wav",48000,array(2*frames*48000/fps));
+    if audit { print(concat(concat(concat("TOTAL ",text(actual))," "),text(extra_pairs))); }
   } else {
     let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile);
     if profile { clock=seconds(); }
