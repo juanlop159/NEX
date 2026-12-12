@@ -35,7 +35,7 @@ def main():
         # Marker-only JPEG packets: structural fixture, NOT decoded images.
         movi=b"movi"+(chunk(b"00dc",b"\xff\xd8\xff\xd9")+chunk(b"01wb",bytes(16000)))*3
         avi.write_bytes(chunk(b"RIFF",b"AVI "+chunk(b"LIST",movi)))
-        report=dict(**identity,manifest=plan,timings=timings,
+        report=dict(**identity,evidence_schema="nex-batch-evidence/1",manifest=plan,timings=timings,
                     batch_audit=parse_batch_audit(log.read_text(),job,plan),
                     avi_sha256=digest(avi),wav_sha256=digest(audio))
         assert verify(root,report)==dict(batch_log_sha256=digest(log),wav_sha256=digest(audio),avi_sha256=digest(avi))
@@ -48,6 +48,13 @@ def main():
             path.write_bytes(before+b"x")
             refuse(lambda:verify(root,report))
             path.write_bytes(before)
+        for key in ("evidence_schema","wav_sha256"):
+            bad=copy.deepcopy(report); del bad[key]
+            refuse(lambda:verify(root,bad))
+        bad=copy.deepcopy(report); del bad["timings"][0]["log_sha256"]
+        save(root/"timings.json",bad["timings"])
+        refuse(lambda:verify(root,bad))
+        save(root/"timings.json",timings)
         bad=copy.deepcopy(report); bad["batch_audit"]["frames"][1]["evaluated"]=1
         refuse(lambda:verify(root,bad))
         bad=copy.deepcopy(report); bad["manifest"]["audio_samples_per_channel"]=11999
@@ -62,5 +69,5 @@ def main():
         refuse(lambda:read_json(duplicate))
         duplicate.write_text('{"x":NaN}')
         refuse(lambda:read_json(duplicate))
-    print("PASS batch evidence: one structural fixture, eleven inconsistent-evidence refusals")
+    print("PASS batch evidence: one structural fixture, fourteen inconsistent-evidence refusals")
 if __name__=="__main__": main()
