@@ -61,15 +61,30 @@ fn nsg_plans(cfg,n,np,nn,scale,budget,policy) {
   if policy==1 { return nsg_cache_plans_opt(cfg,n,np,nn,scale,budget); }
   return nsg_cache_plans(cfg,n,np,nn,scale,budget);
 }
-fn nsg_sample_profile(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,policy,profile) {
+# Private plans are owned by one immutable checkpoint/context/config job.
+# No latent-dependent self-attention is retained between trajectories.
+fn nsg_filled(plans) {
+  let count=0; let b=0;
+  while b<2 {
+    let p=plans[b]; let i=0;
+    while i<16 {
+      let size=len(p[3][i]);
+      assert(size==0 || (p[0][i]==1 && size==2));
+      if size==2 { count=count+1; }
+      i=i+1;
+    }
+    b=b+1;
+  }
+  return count;
+}
+fn nsg_sample_plans(s,initial,positive,np,negative,nn,n,cfg,steps,scale,plans,profile) {
   assert(profile==0 || profile==1);
-  assert(budget>=0 && budget<=67108864 && floor(budget)==budget);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
   nsu_config(cfg,n,np); nsu_config(cfg,n,nn);
   nt_shape(initial,n*n*cfg[0]); nt_finite(initial);
   nt_shape(positive,np*cfg[7]); nt_shape(negative,nn*cfg[7]);
   nt_finite(positive); nt_finite(negative);
-  let plans=nsg_plans(cfg,n,np,nn,scale,budget,policy); let pc=plans[0]; let nc=plans[1];
+  let pc=plans[0]; let nc=plans[1]; let prior=nsg_filled(plans);
   let times=nsd_times(1000,steps,1); let a=nsd_sd15_alphas();
   let x=initial; let trace=list(); let total=0; let i=0;
   while i<steps {
@@ -89,10 +104,13 @@ fn nsg_sample_profile(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget
   }
   assert(filled==pc[2]+nc[2]);
   # [retained logical bytes, projected layer pairs retained, avoided K/V pairs].
-  let stats=array(3); stats[0]=pc[1]+nc[1]; stats[1]=filled; stats[2]=filled*(steps-1);
+  let stats=array(3); stats[0]=pc[1]+nc[1]; stats[1]=filled; stats[2]=filled*(steps-1)+prior;
   let r=list(); push(r,x); push(r,total); push(r,trace); push(r,stats); return r;
 }
 
+fn nsg_sample_profile(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,policy,profile) {
+  return nsg_sample_plans(s,initial,positive,np,negative,nn,n,cfg,steps,scale,nsg_plans(cfg,n,np,nn,scale,budget,policy),profile);
+}
 fn nsg_sample_policy(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,policy) {
   return nsg_sample_profile(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,policy,0);
 }
