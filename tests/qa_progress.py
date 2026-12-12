@@ -26,13 +26,15 @@ def publish(path, report, first=False):
 def verdict(report,expected):
     # Do not certify a prefix, duplicated phase, wrong order, or missing
     # terminal identity check. A hosted-only result remains selected-only.
-    if report.get("state")!="finished":
+    if report.get("state")!="finished" or report.get("active_phase") is not None or report.get("active_oracle") is not None:
         return False,False
     phases=report["phases"]
     if [p["name"] for p in phases]!=list(expected):
         return False,False
     statuses=[p["status"] for p in phases]
     native=report["native_requested"]
+    if type(native) is not bool or not statuses:
+        return False,False
     if statuses[-1]!=("pass" if native else "not_run"):
         return False,False
     good=(all(s=="pass" for s in statuses[:-1]) and
