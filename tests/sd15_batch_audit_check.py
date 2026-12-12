@@ -54,5 +54,21 @@ def main():
         try: parse_batch_audit("\n".join(lines[:-1]+[json.dumps(bad)]),guided,manifest)
         except AssertionError: pass
         else: raise AssertionError("false guidance/crop evidence accepted")
-    print("PASS batch audit: 5 legacy crop plans, 6 valid ledgers, 29 invalid records")
+    from sd15_conditioning_path import manifest_fields
+    context_job=dict(frames=5,guidance=7.5,positive_ids=[1,2,3],negative_ids=[4,5],
+                     positive_context_keys=[[0,[1,2,3]],[2,[7,8,9]],[4,[1,2,3]]],
+                     camera_path_q8=[[0,0,0],[1,0,128],[2,0,0],[3,0,128],[4,0,0]],reuse_identical=2)
+    context_sources=[0,1,2,3,0]
+    manifest=dict(camera_manifest(context_job,0),**manifest_fields(context_job,context_sources,0,True),
+                  fps=12,evaluated_frames=4,unet_calls=4,sequence_unet_calls=16)
+    lines=["NEX-BATCH-AUDIT/1","FRAME 0 1 0 0","FRAME 1 1 0 0","FRAME 2 1 0 0",
+           "FRAME 3 1 0 0","FRAME 4 0 0 0","TOTAL 4 0",json.dumps(manifest)]
+    assert parse_batch_audit("\n".join(lines),context_job,manifest)["evaluated_frames"]==4
+    for bad in (dict(manifest,camera_source_frames=[0,1,0,1,0]),
+                dict(manifest,sequence_cold_clip_calls=8),dict(manifest,clip_calls=2),
+                dict(manifest,positive_context_descriptors=[[False,0,0],*[list(x) for x in manifest["positive_context_descriptors"][1:]]])):
+        try: parse_batch_audit("\n".join(lines[:-1]+[json.dumps(bad)]),context_job,bad)
+        except AssertionError: pass
+        else: raise AssertionError("false context evidence accepted")
+    print("PASS batch audit: 5 legacy crop plans, 7 valid ledgers, 33 invalid records")
 if __name__=="__main__": main()
