@@ -101,6 +101,10 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     for key in ("nex","clip","unet","decoder","job","out"):
         ap.add_argument("--"+key,type=pathlib.Path,required=True)
+    ap.add_argument("--prompt-file",type=pathlib.Path)
+    ap.add_argument("--negative-file",type=pathlib.Path)
+    ap.add_argument("--vocab",type=pathlib.Path)
+    ap.add_argument("--merges",type=pathlib.Path)
     ap.add_argument("--fps",type=int,default=12)
     ap.add_argument("--max-frames",type=int,default=0,help="0 = all remaining; otherwise checkpoint after this many")
     ap.add_argument("--timeout",type=int,default=14400)
@@ -118,6 +122,8 @@ def main():
     job=json.loads(a.job.read_bytes(),object_pairs_hook=unique)
     assert isinstance(job,dict)
     assert job.get("kv_across_frames",0)==0,"cross-frame KV reuse is in-process only; use the batch renderer"
+    from sd15_sequence_prompt import resolve_job
+    job,prompt_identity=resolve_job(job,exe,a.prompt_file,a.negative_file,a.vocab,a.merges,a.timeout)
     raw=canonical(job)
     assert len(raw)<=65536
     fps=a.fps
@@ -130,6 +136,7 @@ def main():
     identity=dict(schema="nex-sequence-resume/1",source_commit=git("rev-parse","HEAD"),
                   binary_sha256=sha(exe),weights={target:h for _,h,target in paths},
                   job=job,fps=fps,platform=platform.platform())
+    if prompt_identity is not None: identity["prompt_input"]=prompt_identity
     out=a.out.resolve()
     if a.resume: assert out.is_dir()
     else: out.mkdir(parents=True,exist_ok=False)
