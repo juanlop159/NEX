@@ -27,6 +27,8 @@ def parse(lines,job,manifest):
     from sd15_camera_path import reuse_sources
     sources=reuse_sources(job) if active(job) else []
     verify_context(job,manifest,sources,frame)
+    from sd15_sequence_audio import verify_manifest as verify_audio
+    verify_audio(job,manifest)
     assert lines[0]=="NEX-RENDER-PROFILE/1"
     at=1
     def timing(tag):
@@ -69,6 +71,7 @@ def parse(lines,job,manifest):
     emitted=json.loads(lines[at]); assert emitted==manifest
     verify_manifest(job,emitted,frame)
     verify_context(job,emitted,sources,frame)
+    verify_audio(job,emitted)
     assert manifest["unet_calls"]==len(stages)//32==job["steps"]*passes
     sums=collections.defaultdict(float)
     for s in stages: sums[s["stage"]]+=s["seconds"]
