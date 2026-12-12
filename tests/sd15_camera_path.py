@@ -10,13 +10,14 @@ def signed_round(value):
     rounded=(2*magnitude.numerator+magnitude.denominator)//(2*magnitude.denominator)
     return -rounded if value<0 else rounded
 
-def plan(side,frames,keys):
+def plan(side,frames,keys,units=1):
+    assert type(units) is int and units in (1,256)
     assert type(side) is int and side in (8,16)
     assert type(frames) is int and 2<=frames<=120
     assert isinstance(keys,list) and 2<=len(keys)<=frames
     for k in keys:
         assert isinstance(k,list) and len(k)==3 and all(type(v) is int for v in k)
-        assert 0<=k[0]<frames and all(abs(v)<=side for v in k[1:])
+        assert 0<=k[0]<frames and all(abs(v)<=side*units for v in k[1:])
     assert keys[0]==[0,0,0] and keys[-1][0]==frames-1
     assert all(a[0]<b[0] for a,b in zip(keys,keys[1:]))
     coords=[]
@@ -26,23 +27,26 @@ def plan(side,frames,keys):
             coords.append(tuple(a[i]+signed_round(Fraction((b[i]-a[i])*j,span)) for i in (1,2)))
     coords.append(tuple(keys[-1][1:]))
     assert len(coords)==frames
-    min_y=min(y for y,x in coords); min_x=min(x for y,x in coords)
-    height=side+max(y for y,x in coords)-min_y
-    width=side+max(x for y,x in coords)-min_x
+    min_y=min(y for y,x in coords)//units; min_x=min(x for y,x in coords)//units
+    height=side+-(-max(y for y,x in coords)//units)-min_y
+    width=side+-(-max(x for y,x in coords)//units)-min_x
     return dict(coords=coords,origin=(min_y,min_x),shape=(height,width))
 
 def job_coords(job):
     frames=job["frames"]
     assert type(frames) is int and 2<=frames<=120
-    assert ("pan" in job)!=("camera_path" in job)
+    assert sum(k in job for k in ("pan","camera_path","camera_path_q8"))==1
     side=job.get("latent_side",8)
-    if "camera_path" in job:
+    units=1
+    if "camera_path_q8" in job:
+        keys=job["camera_path_q8"]; units=256
+    elif "camera_path" in job:
         keys=job["camera_path"]
     else:
         pan=job["pan"]
         assert isinstance(pan,list) and len(pan)==2
         keys=[[0,0,0],[frames-1,*pan]]
-    result=plan(side,frames,keys)
+    result=plan(side,frames,keys,units)
     if "hold_frame" in job:
         i=job["hold_frame"]; assert type(i) is int and 0<=i<frames
         return [result["coords"][i]]*frames
@@ -53,7 +57,7 @@ def reuse_sources(job):
     assert type(frames) is int and 2<=frames<=120
     reuse=job.get("reuse_identical",0)
     assert type(reuse) is int and reuse in (0,1,2)
-    assert reuse!=2 or "camera_path" in job
+    assert reuse!=2 or "camera_path" in job or "camera_path_q8" in job
     if not reuse: return list(range(frames))
     coords=job_coords(job)
     sources=[]
