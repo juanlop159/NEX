@@ -29,12 +29,38 @@ def main():
                        (("timings",0,"peak_rss_scope"),"aggregate"),
                        (("timings",0,"peak_rss_bytes"),0),
                        (("timings",0,"wall_seconds"),float("nan")),
-                       (("timings",0,"status"),"timeout")):
+                       (("timings",0,"status"),"timeout"),
+                       (("batch_audit","frames",1,"evaluated"),1),
+                       (("batch_audit","frames",0,"frame"),False),
+                       (("batch_audit","frames",0,"prior_pairs"),False),
+                       (("batch_audit","frames",1,"filled_pairs"),16.0),
+                       (("batch_audit","retained_pairs_per_frame"),16.0),
+                       (("manifest","planned_kv_bytes"),67108872),
+                       (("manifest","planned_kv_bytes"),15375361),
+                       (("manifest","planned_kv_pairs"),16.0),
+                       (("manifest","planned_extra_avoided_kv_pairs"),32.0),
+                       (("manifest","kv_across_frames"),True),
+                       (("job","kv_across_frames"),True),
+                       (("timings",0,"wall_seconds"),True),
+                       (("timings",0,"returncode"),False)):
         bad=deepcopy(b); node=bad
         for key in path[:-1]: node=node[key]
         node[path[-1]]=value
         try: compare(a,bad)
         except (AssertionError,ValueError,KeyError): pass
         else: raise AssertionError("invalid pair accepted: "+str(path))
-    print("PASS batch KV A/B: one matched report pair, twelve refusals")
+    # Even matching reports must not claim an evaluation schedule
+    # inconsistent with the actual pan or call count.
+    for key,value in (("sequence_unet_calls",8),("unet_calls",2.0),("frames",3.0)):
+        aa=deepcopy(a); bb=deepcopy(b)
+        aa["manifest"][key]=bb["manifest"][key]=value
+        try: compare(aa,bb)
+        except AssertionError: pass
+        else: raise AssertionError("matched false manifest accepted: "+key)
+    aa=deepcopy(a); bb=deepcopy(b)
+    for r in (aa,bb): r["job"].update(pan=[0,1],reuse_identical=1)
+    try: compare(aa,bb)
+    except AssertionError: pass
+    else: raise AssertionError("false matched crop schedule accepted")
+    print("PASS batch KV A/B: one matched report pair, 29 refusals")
 if __name__=="__main__": main()
