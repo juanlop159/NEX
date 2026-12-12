@@ -60,7 +60,9 @@ def main():
     sound.add_argument("--audio-string-designs",type=pathlib.Path,help="JSON list of material-derived string designs")
     sound.add_argument("--audio-score",type=pathlib.Path,help="JSON list of note rows")
     sound.add_argument("--audio-string-score",type=pathlib.Path,help="JSON list of material-derived note rows")
-    ap.add_argument("--audio-tempo-milli",type=int)
+    tempo=ap.add_mutually_exclusive_group()
+    tempo.add_argument("--audio-tempo-milli",type=int)
+    tempo.add_argument("--audio-tempo-map",type=pathlib.Path)
     ap.add_argument("--audio-ticks-per-beat",type=int)
     ap.add_argument("--audio-tuning-mhz",type=int)
     ap.add_argument("--audio-room-taps",type=pathlib.Path,help="JSON list of stereo reflection taps")
@@ -132,6 +134,9 @@ def main():
             context_job[key]=json.loads(path.read_text())
     for key,value in (("audio_tempo_milli",a.audio_tempo_milli),("audio_ticks_per_beat",a.audio_ticks_per_beat),("audio_tuning_mhz",a.audio_tuning_mhz)):
         if value is not None: context_job[key]=value
+    if a.audio_tempo_map is not None:
+        assert a.audio_tempo_map.stat().st_size<=65536
+        context_job["audio_tempo_map"]=json.loads(a.audio_tempo_map.read_text())
     if a.audio_room_taps is not None:
         assert a.audio_room_taps.stat().st_size<=65536
         context_job["audio_room_taps"]=json.loads(a.audio_room_taps.read_text())
