@@ -13,8 +13,11 @@ def pitch(note,a4):
     return math.floor(a4*2**((note-69)/12)+.5)
 def compile_score(score,frames,fps):
     from sd15_sequence_audio import sample_count,validate_event
-    assert isinstance(score,list) and len(score)==5
-    ppq,tempo,a4,voices,notes=score
+    assert isinstance(score,list) and len(score) in (5,6)
+    ppq,tempo,a4,voices,notes=score[:5]
+    from sd15_audio_tempo import validate,sample as timed_sample
+    keys=score[5] if len(score)==6 else [[0,tempo]]
+    validate(ppq,tempo,keys)
     sample(0,ppq,tempo); pitch(69,a4)
     assert isinstance(voices,list) and 1<=len(voices)<=8
     assert isinstance(notes,list) and len(notes)<=32
@@ -29,7 +32,9 @@ def compile_score(score,frames,fps):
         a,b,key,velocity,voice=note
         assert b>a and 1<=velocity<=127 and 0<=voice<len(voices)
         amp,*rest=voices[voice]
-        event=[sample(a,ppq,tempo),sample(b,ppq,tempo)-sample(a,ppq,tempo),
+        start=timed_sample(a,ppq,tempo,keys)
+        end=timed_sample(b,ppq,tempo,keys)
+        event=[start,end-start,
                pitch(key,a4),rounded(Fraction(amp*velocity**2,127**2)),*rest]
         validate_event(event,count)
         result.append(event)
