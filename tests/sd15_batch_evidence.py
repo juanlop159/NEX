@@ -88,10 +88,11 @@ def verify(root,report):
     observed=parse_batch_audit(log.read_text(),report["job"],report["manifest"])
     assert same(observed,report["batch_audit"])
     count=report["job"]["frames"]; fps=report["manifest"]["fps"]
-    assert report["manifest"]["audio_samples_per_channel"]==count*48000//fps
     audio=root/"sequence/resonance.wav"
     avi=root/"sequence/sequence.avi"
     check_audio(audio,count,fps); check_avi(avi,count,fps)
+    assert type(report["manifest"]["audio_samples_per_channel"]) is int
+    assert report["manifest"]["audio_samples_per_channel"]==count*48000//fps
     assert digest(avi)==report["avi_sha256"]
     if "wav_sha256" in report: assert digest(audio)==report["wav_sha256"]
     return dict(batch_log_sha256=digest(log),wav_sha256=digest(audio),avi_sha256=digest(avi))
