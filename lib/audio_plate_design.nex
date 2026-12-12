@@ -1,0 +1,29 @@
+# Simply supported thin isotropic rectangular plate: ideal modal frequencies.
+# Dimensions in micrometres, E in MPa, density in kg/m^3, Poisson in Q10000.
+# The approximation is deliberately not a measured soundboard model.
+use "audio_body.nex";
+fn nap_frequency(a,b,h,rho,young,nu,m,n) {
+  let width=a/1000000; let height=b/1000000; let thick=h/1000000;
+  let e=young*1000000; let poisson=nu/10000;
+  let rigidity=e*thick*thick*thick/(12*(1-poisson*poisson));
+  let mx=m/width; let ny=n/height;
+  return (3.141592653589793/2)*sqrt(rigidity/(rho*thick))*(mx*mx+ny*ny);
+}
+fn nap_mode(spec) {
+  # [width_um,height_um,thickness_um,rho,E_MPa,nu_q10000,m,n,
+  #  damping_milli,gain_q15,exchange]
+  assert(len(spec)==11); let i=0;
+  while i<len(spec) { assert(abs(spec[i])<=48000000 && floor(spec[i])==spec[i]); i=i+1; }
+  assert(spec[0]>=50000 && spec[0]<=3000000 && spec[1]>=50000 && spec[1]<=3000000);
+  assert(spec[2]>=100 && spec[2]<=50000 && 20*spec[2]<=min(spec[0],spec[1]));
+  assert(spec[3]>=100 && spec[3]<=22000 && spec[4]>=100 && spec[4]<=500000);
+  assert(spec[5]>=0 && spec[5]<=4900);
+  assert(spec[6]>=1 && spec[6]<=16 && spec[7]>=1 && spec[7]<=16);
+  # Require wavelength to remain long relative to thickness.
+  assert(20*spec[2]*spec[6]<=spec[0] && 20*spec[2]*spec[7]<=spec[1]);
+  let hz=nap_frequency(spec[0],spec[1],spec[2],spec[3],spec[4],spec[5],spec[6],spec[7]);
+  let mode=array(4); mode[0]=floor(hz*1000+0.5); mode[1]=spec[8];
+  mode[2]=spec[9]; mode[3]=spec[10];
+  let single=list(); push(single,mode); nab_plan(2,single);
+  return mode;
+}
