@@ -4,7 +4,7 @@ use "../../lib/sd_resume_step.nex";
 use "../../lib/creator_sd15_job.nex";
 fn main() {
   let mode=arg(0); assert(mode>=0 && mode<=6 && floor(mode)==mode);
-  let job=json_parse(read("job.json")); let seed=json_get(job,"seed");
+  let job=json_parse(read("job.json")); sg_still_context(job); let seed=json_get(job,"seed");
   let rescale=0; let ri=0;
   while ri+1<len(job) {
     assert(job[ri]!="guidance_rescale_keys_q8" && job[ri]!="guidance_rescale_ease");
