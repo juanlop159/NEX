@@ -66,8 +66,9 @@ fn st_effective_frame(frame,motion) {
 fn st_same_crop(frame,frames,motion) {
   if frame==0 || !motion[0] || !motion[3] { return 0; }
   let a=st_effective_frame(frame-1,motion); let b=st_effective_frame(frame,motion);
-  return nlp_offset(motion[1][0],a,frames)==nlp_offset(motion[1][0],b,frames)
-      && nlp_offset(motion[1][1],a,frames)==nlp_offset(motion[1][1],b,frames);
+  let same_y=nlp_offset(motion[1][0],a,frames)==nlp_offset(motion[1][0],b,frames);
+  let same_x=nlp_offset(motion[1][1],a,frames)==nlp_offset(motion[1][1],b,frames);
+  return same_y && same_x;
 }
 fn st_initial(n,a,b,frame,frames,motion) {
   assert(frames>=2 && frames<=120 && floor(frames)==frames);
@@ -107,7 +108,7 @@ fn main() {
   manifest=concat(manifest,concat(",\"frames\":",text(frames)));
   manifest=concat(manifest,concat(",\"unet_calls\":",text(calls)));
   let evaluated=frames; let j=1;
-  if batch && motion[3] {
+  if motion[3] {
     while j<frames { if st_same_crop(j,frames,motion) { evaluated=evaluated-1; } j=j+1; }
   }
   manifest=concat(manifest,concat(",\"sequence_unet_calls\":",text(calls*evaluated)));
@@ -118,10 +119,8 @@ fn main() {
     if motion[2]>=0 { manifest=concat(manifest,concat(",\"hold_frame\":",text(motion[2]))); }
     if motion[3] {
       manifest=concat(manifest,",\"reuse_identical\":1");
-      if batch {
-        manifest=concat(manifest,concat(",\"evaluated_frames\":",text(evaluated)));
-        manifest=concat(manifest,concat(",\"reused_frames\":",text(frames-evaluated)));
-      }
+      manifest=concat(manifest,concat(",\"evaluated_frames\":",text(evaluated)));
+      manifest=concat(manifest,concat(",\"reused_frames\":",text(frames-evaluated)));
     }
   }
   if batch {
