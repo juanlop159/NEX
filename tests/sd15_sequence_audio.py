@@ -47,7 +47,10 @@ def body_modes_for(job):
         assert "audio_body_modes" not in job
         from sd15_audio_plate import compile_plate
         return compile_plate(job["audio_plate_design"])["audio_body_modes"]
-    return job.get("audio_body_modes")
+    if "audio_body_modes" in job:
+        assert isinstance(job["audio_body_modes"],list)
+        return job["audio_body_modes"]
+    return None
 
 def plan(job,fps=None):
     sources=sum(k in job for k in ("audio_events","audio_string_designs","audio_score"))
