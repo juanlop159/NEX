@@ -33,13 +33,9 @@ fn nsl_project(s,x,name,rows,di,dout,block,bias_on,conv) {
   let cap=plan[0]; let rowcap=plan[1]; let tiles=nsl_tiles(x,rows,di,rowcap);
   let out=array(rows*dout); let first=0;
   while first<dout {
-    let count=min(cap,dout-first); let raw=ne_slice(s,e,first*di,count*di);
-    let w=array(di*count); let b=array(count); let j=0;
-    while j<count {
-      b[j]=bias[first+j]; let i=0;
-      while i<di { w[i*count+j]=raw[j*di+i]; i=i+1; }
-      j=j+1;
-    }
+    let count=min(cap,dout-first); let w=ne_packed_weight(s,e,first*di,count,di,0);
+    let b=array(count); let j=0;
+    while j<count { b[j]=bias[first+j]; j=j+1; }
     let row=0; let tile=0;
     while row<rows {
       let n=min(rowcap,rows-row);
