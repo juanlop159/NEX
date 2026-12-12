@@ -42,6 +42,8 @@ fn sg_still_context(job) {
     assert(job[i]!="positive_context_keys" && job[i]!="negative_context_keys" && job[i]!="conditioning_ease");
     assert(job[i]!="audio_fps" && job[i]!="audio_events" && job[i]!="audio_string_designs" && job[i]!="audio_room_taps");
     assert(job[i]!="audio_body_modes" && job[i]!="audio_plate_modes");
+    assert(job[i]!="audio_score" && job[i]!="audio_string_score" && job[i]!="audio_tempo_milli");
+    assert(job[i]!="audio_ticks_per_beat" && job[i]!="audio_tuning_mhz");
     i=i+2;
   }
   return 1;
