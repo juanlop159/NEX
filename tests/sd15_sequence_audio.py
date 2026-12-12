@@ -32,6 +32,10 @@ def validate_event(e,count):
     return len(frequencies(e))
 
 def events_for(job):
+    if "audio_score" in job:
+        assert "audio_events" not in job and "audio_string_designs" not in job
+        from sd15_audio_score import compile_score
+        return compile_score(job["audio_score"],job["frames"],job["audio_fps"])
     if "audio_string_designs" in job:
         assert "audio_events" not in job
         from sd15_string_design import compile_designs
@@ -46,7 +50,7 @@ def body_modes_for(job):
     return job.get("audio_body_modes")
 
 def plan(job,fps=None):
-    sources=sum(k in job for k in ("audio_events","audio_string_designs"))
+    sources=sum(k in job for k in ("audio_events","audio_string_designs","audio_score"))
     assert sources<=1 and bool(sources)==("audio_fps" in job)
     if not sources:
         assert "audio_room_taps" not in job and "audio_body_modes" not in job and "audio_plate_design" not in job
@@ -63,6 +67,8 @@ def plan(job,fps=None):
                 audio_events=len(events),audio_modes=sum(modes),audio_mode_samples=work)
     if "audio_string_designs" in job:
         result.update(audio_source="physical-string/1",audio_resolved_events=events)
+    if "audio_score" in job:
+        result.update(audio_source="musical-score/1",audio_resolved_events=events)
     if "audio_room_taps" in job:
         from sd15_audio_room import plan as room_plan
         result.update(room_plan(count,job["audio_room_taps"]))
