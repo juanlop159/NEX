@@ -105,3 +105,14 @@ The legacy NEX JSON parser represents booleans and null as numbers;
 strict host admission rejects aliases. No real-world instrument
 accuracy, frontier video quality, or hardware acceleration claim.
 Full integrated conformance and original-weight media remain gates.
+
+
+## Extended resonant score authoring
+
+The later resonant-score candidate extends this base contract with
+explicit damped body modes or a material-derived ideal plate, and
+beat-tick scores with optional tempo maps and material voices.
+See [SD_RESONANT_SCORE.md](SD_RESONANT_SCORE.md) for the exact job
+fields, independent validation, and limitations. These optional stages
+run before room reflections; they do not replace the original modal
+strike or change silent-job defaults.
