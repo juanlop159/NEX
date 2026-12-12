@@ -1,5 +1,6 @@
 # Shared Creator SD15 job contract. Experimental hosted 64x64 output.
 use "sd_sampler.nex";
+use "sd_guidance.nex";
 use "clip_text.nex";
 use "taesd.nex";
 use "sd_plan.nex";
