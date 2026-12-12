@@ -158,3 +158,37 @@ fn nctx_descriptor_json(plan) {
   }
   return concat(s,"]");
 }
+
+
+# Optional per-branch keyframes require explicit initial IDs. Fixed branch
+# lengths keep the denoiser shape constant; a text-file job is not mixed.
+fn nctx_job(job,frames,pos,neg,prompt_files) {
+  let ps=0; let ns=0; let pe=list(); let ne=list();
+  let ease=0; let es=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="positive_context_keys" { assert(!ps); ps=1; pe=job[i+1]; }
+    if job[i]=="negative_context_keys" { assert(!ns); ns=1; ne=job[i+1]; }
+    if job[i]=="conditioning_ease" { assert(!es); es=1; ease=job[i+1]; }
+    i=i+2;
+  }
+  assert(ease==0 || ease==1);
+  let active=ps || ns;
+  assert(active || !es);
+  if active { assert(!prompt_files); }
+  let p=nctx_fixed(frames,pos); let n=nctx_fixed(frames,neg);
+  if ps { p=nctx_plan(frames,pos,pe,ease); }
+  if ns { n=nctx_plan(frames,neg,ne,ease); }
+  let out=list(); push(out,active); push(out,p); push(out,n); push(out,ease); return out;
+}
+fn nctx_manifest(s,contexts,scale,frame,sources) {
+  if !contexts[0] { return s; }
+  let p=contexts[1]; let n=contexts[2];
+  s=concat(s,concat(",\"positive_context_descriptors\":",nctx_descriptor_json(p)));
+  s=concat(s,concat(",\"negative_context_descriptors\":",nctx_descriptor_json(n)));
+  s=concat(s,concat(",\"positive_unique_contexts\":",text(len(p[0]))));
+  s=concat(s,concat(",\"negative_unique_contexts\":",text(len(n[0]))));
+  if contexts[3] { s=concat(s,",\"conditioning_ease\":1"); }
+  s=concat(s,concat(",\"frame_clip_calls\":",text(nctx_frame_calls(p,n,scale,frame))));
+  s=concat(s,concat(",\"sequence_cold_clip_calls\":",text(nctx_sequence_calls(p,n,scale,sources))));
+  return s;
+}
