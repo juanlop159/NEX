@@ -153,8 +153,12 @@ def main(command=None):
             opt=subprocess.run(prefix+[str(src),"6"],cwd=tmp,capture_output=True,text=True,timeout=300)
             assert opt.returncode==0,(mode,opt.stderr)
             assert opt.stdout==r.stdout,"shared backend changed full U-Net output"
+            for policy in (8,9):
+                cached=subprocess.run(prefix+[str(src),str(policy)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert cached.returncode==0,(mode,policy,cached.stderr)
+                assert cached.stdout==r.stdout,"packed cache changed full U-Net output"
             for n in (1,2,3,4,7):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
-    print("PASS SD U-Net: 686 original-layout synthetic tensors, 64 stage records, 256 epsilon values, five refusals; exact full-graph shared-backend parity")
+    print("PASS SD U-Net: 686 original-layout synthetic tensors, 64 stage records, 256 epsilon values, five refusals; exact full-graph shared-backend and packed-cache parity")
 if __name__=="__main__": main()
