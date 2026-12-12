@@ -6,7 +6,7 @@ import pathlib
 import random
 import subprocess
 import tempfile
-from sd15_camera_path import plan,job_coords,evaluated_indices,reuse_sources
+from sd15_camera_path import plan,job_coords,evaluated_indices,reuse_sources,verify_camera_manifest,validate_motion_job
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 TOOL=ROOT/"tools/creator_sd15_transition.nex"
@@ -62,6 +62,11 @@ def main():
     assert reuse_sources(dict(loop_job,reuse_identical=2))==[0,1,0,1,0]
     assert reuse_sources(dict(loop_job,reuse_identical=2,hold_frame=1))==[0]*5
     refused(lambda:reuse_sources(dict(frames=3,pan=[0,1],reuse_identical=2)))
+    valid_job=dict(loop_job,seed=17,end_seed=17,reuse_identical=2)
+    assert validate_motion_job(valid_job)
+    for bad in (dict(valid_job,end_seed=73),dict(valid_job,camera_ease=2),
+                dict(valid_job,camera_ease=True),dict(valid_job,pan=[0,1])):
+        refused(lambda:validate_motion_job(bad))
     rng=random.Random(1729)
     for _ in range(128):
         frames=rng.randint(2,120)
@@ -79,7 +84,7 @@ def main():
     refused(lambda:job_coords(dict(job,pan=[0,0])))
     refused(lambda:job_coords(dict(job,hold_frame=7)))
     refused(lambda:evaluated_indices(dict(job,reuse_identical=True)))
-    print(f"PASS camera path host oracle: {legacy} legacy paths, 128 random paths, 4 reuse ledgers, 14 refusals",flush=True)
+    print(f"PASS camera path host oracle: {legacy} legacy paths, 128 random paths, 4 reuse ledgers, 18 refusals",flush=True)
     assert not a.module_only or a.nex is not None
     if a.nex is None: return
     exe=a.nex.resolve(strict=True)
@@ -131,6 +136,7 @@ def main():
                 result=run(backend,-2,12,j)
                 assert result.returncode==0,result.stderr
                 m=json.loads(result.stdout)
+                verify_camera_manifest(j,m)
                 assert m["noise_mode"]=="world-keyframes" and m["camera_keys"]==4
                 assert (m["world_height"],m["world_width"])==p["shape"]
                 assert (m["crop_y"],m["crop_x"])==(3,2)
@@ -138,6 +144,16 @@ def main():
                 for bad in (dict(j,pan=[0,0]),dict(j,end_seed=73),dict(j,camera_path=[[0,0,0],[5,0,0]]),dict(j,hold_frame=7)):
                     result=run(backend,-1,0,bad)
                     assert result.returncode!=0 and not result.stdout
+        for backend in ("run","interpret"):
+            loop_render=dict(j,latent_side=8,frames=5,camera_path=loop,reuse_identical=2,camera_ease=1)
+            r=run(backend,-2,12,loop_render)
+            assert r.returncode==0,r.stderr
+            m=json.loads(r.stdout); verify_camera_manifest(loop_render,m)
+            assert m["camera_source_frames"]==[0,1,0,1,0]
+            assert (m["evaluated_frames"],m["reused_frames"],m["sequence_unet_calls"])==(2,3,4)
+            r=run(backend,-2,12,dict(loop_render,hold_frame=1))
+            assert r.returncode==0,r.stderr
+            assert json.loads(r.stdout)["camera_source_frames"]==[0]*5
         assert not list(d.glob("*.png")) and not list(d.glob("*.wav"))
-    print(f"PASS camera path NEX: {actual_cases} latent crops, four batch manifests and sixteen refusals; no weights")
+    print(f"PASS camera path NEX: {actual_cases} latent crops, eight batch manifests and sixteen refusals; no weights")
 if __name__=="__main__": main()
