@@ -153,8 +153,8 @@ fn main() {
   let b=st_seed(json_get(job,"end_seed"));
   let frames=json_get(job,"frames"); let n=sg_side(job);
   let steps=json_get(job,"steps"); let scale=json_get(job,"guidance");
-  let contexts=st_contexts(job);
-  let pos=contexts[1]; let neg=contexts[2];
+  let context_ids=st_contexts(job);
+  let pos=context_ids[1]; let neg=context_ids[2];
   let budget=sg_cache_budget(job); let policy=sg_cache_policy(job);
   let kv_reuse=st_kv_reuse(job,budget);
   let linear_policy=st_linear_policy(job);
@@ -206,7 +206,7 @@ fn main() {
     manifest=concat(manifest,concat(",\"clip_calls\":",text(contexts)));
     manifest=concat(manifest,concat(",\"audio_samples_per_channel\":",text(frames*48000/fps)));
   }
-  if contexts[0] { manifest=concat(manifest,",\"prompt_files\":1"); }
+  if context_ids[0] { manifest=concat(manifest,",\"prompt_files\":1"); }
   if linear_policy==1 { manifest=concat(manifest,",\"linear_policy\":1"); }
   if weight_budget>0 { manifest=concat(manifest,concat(",\"weight_cache_bytes\":",text(weight_budget))); }
   manifest=concat(manifest,"}");
