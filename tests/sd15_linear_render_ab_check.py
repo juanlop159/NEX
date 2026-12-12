@@ -17,5 +17,16 @@ def main():
         try: compare(base,bad)
         except AssertionError: pass
         else: raise AssertionError("invalid pair accepted: "+key)
-    print("PASS linear render A/B report: one valid pair, ten refusals")
+    cached=deepcopy(base)
+    cached["job"]["weight_cache_bytes"]=120
+    cached["weight_cache"]=dict(logical_bytes=120,hits=1,misses=3,avoided_source_bytes=30,entries=1)
+    cached["wall_seconds"]=80; cached["unet_seconds"]=40
+    assert compare(base,cached,120)==dict(wall_ratio=1.25,unet_ratio=2)
+    for bad in (dict(cached,job=dict(cached["job"],linear_policy=1)),
+                dict(cached,weight_cache=dict(logical_bytes=128)),
+                dict(cached,job=dict(cached["job"],weight_cache_bytes=121))):
+        try: compare(base,bad,120)
+        except AssertionError: pass
+        else: raise AssertionError("unmatched cache A/B accepted")
+    print("PASS render A/B report: two valid pairs, thirteen refusals")
 if __name__=="__main__": main()
