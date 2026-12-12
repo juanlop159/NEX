@@ -1,6 +1,6 @@
 # Experimental projection with shared immutable activation tiles.
 # Original weight orientation and accumulation, no default dispatch.
-use "sd_transformer.nex";
+use "text_encoder.nex";
 use "tensor_memory.nex";
 fn nsl_plan(rows,di,dout,block) {
   nt_dim(rows); nt_dim(di); nt_dim(dout); nt_dim(rows*di); nt_dim(rows*dout);
