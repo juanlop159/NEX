@@ -11,13 +11,13 @@ import pathlib
 import platform
 import subprocess
 import tempfile
-import time
 
 from sd15_transition_render import ROOT, TOOL, sha
 from clip_sd15_check import SHA as CLIP_SHA
 from sd15_spatial_check import SHA as UNET_SHA
 from taesd_check import SHA as DECODER_SHA
 from nexvm_native import png_pixels
+from render_process import measure_render
 
 def parse(lines,job,manifest):
     assert lines[0]=="NEX-RENDER-PROFILE/1"
@@ -86,7 +86,7 @@ def main():
     git=lambda *args: subprocess.check_output(["git","-C",str(ROOT),*args],text=True).strip()
     assert not git("status","--porcelain","--untracked-files=no"),"tracked checkout must be clean"
     out=a.out.resolve(); out.mkdir(parents=True,exist_ok=False)
-    report=dict(schema="nex-render-profile/1",source_commit=git("rev-parse","HEAD"),
+    report=dict(schema="nex-render-profile/2",source_commit=git("rev-parse","HEAD"),
                 binary_sha256=sha(exe),weights={name:h for _,h,name in paths},
                 platform=platform.platform(),job=job,frame=a.frame,status="incomplete")
     (out/"identity.json").write_text(json.dumps(report,indent=2))
@@ -99,17 +99,8 @@ def main():
         r=subprocess.run(cmd+["-1",str(a.frame)],cwd=d,env=env,capture_output=True,text=True,timeout=300)
         assert r.returncode==0,r.stderr
         plan=json.loads(r.stdout)
-        started=time.monotonic()
-        with (out/"profile.log").open("xb") as log:
-            p=subprocess.Popen(cmd+["5",str(a.frame)],cwd=d,env=env,stdout=log,stderr=subprocess.STDOUT)
-            try:
-                rc=p.wait(timeout=a.timeout)
-                report["status"]="completed" if rc==0 else "runtime_failure"
-            except subprocess.TimeoutExpired:
-                p.kill(); rc=p.wait(); report["status"]="timeout"
-            except BaseException:
-                p.kill(); p.wait(); raise
-        report.update(wall_seconds=time.monotonic()-started,returncode=rc,log_sha256=sha(out/"profile.log"))
+        report.update(measure_render(cmd+["5",str(a.frame)],d,env,out/"profile.log",a.timeout))
+        report["log_sha256"]=sha(out/"profile.log")
         if report["status"]=="completed":
             try:
                 report.update(parse((out/"profile.log").read_text().splitlines(),job,plan))
