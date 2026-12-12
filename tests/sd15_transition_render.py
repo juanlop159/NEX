@@ -50,6 +50,9 @@ def main():
     guide.add_argument("--guidance-rescale",type=float,default=None)
     guide.add_argument("--guidance-rescale-keys-q8",type=pathlib.Path)
     ap.add_argument("--guidance-rescale-ease",type=int,choices=(0,1),default=None)
+    ap.add_argument("--positive-context-keys",type=pathlib.Path)
+    ap.add_argument("--negative-context-keys",type=pathlib.Path)
+    ap.add_argument("--conditioning-ease",type=int,choices=(0,1),default=None)
     ap.add_argument("--frames",type=int,choices=range(2,121),default=3)
     ap.add_argument("--fps",type=int,default=12)
     motion=ap.add_mutually_exclusive_group()
@@ -97,6 +100,19 @@ def main():
         assert a.guidance>1 and a.guidance_rescale_keys_q8.stat().st_size<=65536
         guide_keys=json.loads(a.guidance_rescale_keys_q8.read_text())
         guide_plan(a.frames,guide_keys,a.guidance_rescale_ease or 0)
+    context_job=dict(frames=a.frames,guidance=a.guidance,
+                     positive_ids=[49406,3306,1002,49407],negative_ids=[49406,49407])
+    for branch,path in (("positive",a.positive_context_keys),("negative",a.negative_context_keys)):
+        if path is not None:
+            assert path.stat().st_size<=65536
+            keys=json.loads(path.read_text())
+            assert isinstance(keys,list) and len(keys)>=2 and isinstance(keys[0],list) and len(keys[0])==2
+            context_job[branch+"_context_keys"]=keys
+            context_job[branch+"_ids"]=keys[0][1]
+    if a.conditioning_ease is not None: context_job["conditioning_ease"]=a.conditioning_ease
+    if a.kv_across_frames: context_job["kv_across_frames"]=1
+    from sd15_conditioning_path import validate as validate_context,signature
+    context_plans=validate_context(context_job)
     exe = a.nex.resolve(strict=True)
     paths = [(a.clip.resolve(strict=True), CLIP_SHA, "clip-sd15.safetensors"),
              (a.unet.resolve(strict=True), UNET_SHA, "sd15-unet.safetensors"),
@@ -105,8 +121,7 @@ def main():
         assert sha(p)==h, p
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    job = dict(seed=17,end_seed=73,frames=a.frames,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side,
-               positive_ids=[49406,3306,1002,49407],negative_ids=[49406,49407])
+    job = dict(context_job,seed=17,end_seed=73,steps=a.steps,latent_side=a.latent_side)
     if a.guidance_rescale: job["guidance_rescale"]=a.guidance_rescale
     if guide_keys is not None: job["guidance_rescale_keys_q8"]=guide_keys
     if a.guidance_rescale_ease is not None: job["guidance_rescale_ease"]=a.guidance_rescale_ease
@@ -185,7 +200,7 @@ def main():
     from sd15_camera_path import job_coords
     positions=job_coords(job) if moving else None
     from sd15_guidance_curve import strength_at
-    def coords(i): return positions[i],strength_at(job,i)
+    def coords(i): return positions[i],strength_at(job,i),signature(context_plans,job["guidance"],i)
     previous_coords=None
     seen_rgb={}
     for i,p in enumerate(frames):
