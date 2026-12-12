@@ -139,6 +139,8 @@ def main():
     assert isinstance(job,dict)
     from sd15_guidance_curve import schedule
     schedule(job)
+    from sd15_conditioning_path import validate as validate_context
+    validate_context(job)
     from sd15_camera_path import validate_motion_job
     validate_motion_job(job)
     assert job.get("kv_across_frames",0)==0,"cross-frame KV reuse is in-process only; use the batch renderer"
@@ -205,7 +207,7 @@ def main():
         report=dict(status="pass",scope="resumed frame-level render and AVI structure; no independent RGB parity or semantic quality claim",
                     manifest=plan,frames=state,evaluated_frames=evaluated,
                     actual_unet_calls=evaluated*plan["unet_calls"],
-                    actual_clip_calls=evaluated*plan["clip_calls"],
+                    actual_clip_calls=plan.get("sequence_cold_clip_calls",evaluated*plan["clip_calls"]),
                     avi_sha256=sha(out/"sequence.avi"),wav_sha256=sha(out/"resonance.wav"))
         save_state(out/"report-state.json",identity,report)
         print(json.dumps(report,indent=2))
