@@ -1,0 +1,18 @@
+# Constant-tempo score grid. All external timing is integer ticks and
+# millibeats/minute. Round absolute boundaries, not individual durations.
+fn nasc_grid(bpm_milli,tpq) {
+  assert(bpm_milli>=20000 && bpm_milli<=400000 && floor(bpm_milli)==bpm_milli);
+  assert(tpq>=24 && tpq<=9600 && floor(tpq)==tpq);
+  let grid=array(2); grid[0]=2880000000; grid[1]=bpm_milli*tpq; return grid;
+}
+fn nasc_boundary(grid,tick) {
+  assert(tick>=0 && tick<=480000 && floor(tick)==tick);
+  # All integer products remain within exact binary64 integer range.
+  return floor((2*tick*grid[0]+grid[1])/(2*grid[1]));
+}
+fn nasc_span(grid,start,duration) {
+  assert(duration>=1 && floor(duration)==duration);
+  let a=nasc_boundary(grid,start); let b=nasc_boundary(grid,start+duration);
+  assert(b-a>=2);
+  let out=array(2); out[0]=a; out[1]=b-a; return out;
+}
