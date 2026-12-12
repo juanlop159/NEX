@@ -3,7 +3,8 @@
 # Offsets are latent pixels, not an estimated optical flow or 3D camera.
 use "latent_pan.nex";
 
-fn ncp_keys(n,frames,keys) {
+fn ncp_keys_units(n,frames,keys,units) {
+  assert(units==1 || units==256);
   assert(n==8 || n==16);
   assert(frames>=2 && frames<=120 && floor(frames)==frames);
   assert(len(keys)>=2 && len(keys)<=frames);
@@ -11,8 +12,8 @@ fn ncp_keys(n,frames,keys) {
   while i<len(keys) {
     let k=keys[i]; nt_shape(k,3); nt_finite(k);
     assert(k[0]>previous && k[0]<frames && floor(k[0])==k[0]);
-    assert(abs(k[1])<=n && floor(k[1])==k[1]);
-    assert(abs(k[2])<=n && floor(k[2])==k[2]);
+    assert(abs(k[1])<=n*units && floor(k[1])==k[1]);
+    assert(abs(k[2])<=n*units && floor(k[2])==k[2]);
     previous=k[0]; i=i+1;
   }
   assert(keys[0][0]==0 && keys[0][1]==0 && keys[0][2]==0);
@@ -21,8 +22,9 @@ fn ncp_keys(n,frames,keys) {
 # Return [flat signed y/x offsets, [min_y,min_x,height,width], key count].
 # Round displacement relative to the segment start, ties away from zero.
 # A two-key path reproduces the legacy linear pan exactly.
-fn ncp_plan(n,frames,keys) {
-  ncp_keys(n,frames,keys);
+fn ncp_keys(n,frames,keys) { return ncp_keys_units(n,frames,keys,1); }
+fn ncp_plan_units(n,frames,keys,units) {
+  ncp_keys_units(n,frames,keys,units);
   let coords=array(2*frames); let min_y=0; let min_x=0; let max_y=0; let max_x=0;
   let segment=0;
   while segment+1<len(keys) {
@@ -40,15 +42,17 @@ fn ncp_plan(n,frames,keys) {
     segment=segment+1;
   }
   let bounds=array(4);
-  bounds[0]=min_y; bounds[1]=min_x;
-  bounds[2]=n+max_y-min_y; bounds[3]=n+max_x-min_x;
-  let result=list(); push(result,coords); push(result,bounds); push(result,len(keys)); return result;
+  bounds[0]=floor(min_y/units); bounds[1]=floor(min_x/units);
+  bounds[2]=n+floor((max_y+units-1)/units)-bounds[0];
+  bounds[3]=n+floor((max_x+units-1)/units)-bounds[1];
+  let result=list(); push(result,coords); push(result,bounds); push(result,len(keys)); push(result,units); return result;
 }
+fn ncp_plan(n,frames,keys) { return ncp_plan_units(n,frames,keys,1); }
 fn ncp_origin(plan,frame) {
   assert(frame>=0 && floor(frame)==frame && 2*frame+1<len(plan[0]));
   let origin=array(2);
-  origin[0]=plan[0][2*frame]-plan[1][0];
-  origin[1]=plan[0][2*frame+1]-plan[1][1];
+  origin[0]=plan[0][2*frame]-plan[1][0]*plan[3];
+  origin[1]=plan[0][2*frame+1]-plan[1][1]*plan[3];
   return origin;
 }
 fn ncp_equal(plan,a,b) {
@@ -56,6 +60,7 @@ fn ncp_equal(plan,a,b) {
   return x[0]==y[0] && x[1]==y[1];
 }
 fn ncp_frame(seed,n,plan,frame) {
+  assert(plan[3]==1);
   let origin=ncp_origin(plan,frame);
   return nra_region(seed,1,plan[1][2],plan[1][3],4,0,origin[0],origin[1],n,n);
 }
