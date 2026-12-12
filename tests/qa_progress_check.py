@@ -40,7 +40,8 @@ def main():
         for field,value in (("state","running"),("source_unchanged",False),
                             ("host_binary_unchanged",False),("phases",report["phases"][:-1]),
                             ("phases",report["phases"][::-1]),("phases",[report["phases"][0]]*4),
-                            ("native_requested",False)):
+                            ("native_requested",False),("native_requested",1),
+                            ("active_phase","host_run"),("active_oracle","weights_check")):
             bad=copy.deepcopy(report); bad[field]=value
             assert verdict(bad,PHASES)==(False,False)
         for i in range(4):
@@ -50,5 +51,5 @@ def main():
         hosted=copy.deepcopy(report); hosted["native_requested"]=False
         hosted["phases"][-1]["status"]="not_run"
         assert verdict(hosted,PHASES)==(True,False)
-    print("PASS QA progress: 8 incomplete snapshots, 2 terminal paths, 19 invalid verdicts, exclusive and atomic report checks")
+    print("PASS QA progress: 8 incomplete snapshots, 2 terminal paths, 22 invalid verdicts, exclusive and atomic report checks")
 if __name__=="__main__": main()
