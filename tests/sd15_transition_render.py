@@ -52,7 +52,9 @@ def main():
                     help="skip only consecutive identical world crops")
     ap.add_argument("--kv-across-frames",action="store_true",help="retain immutable projected text within batch")
     ap.add_argument("--kv-cache-bytes",type=int,default=0)
+    ap.add_argument("--audit-batch",action="store_true",help="retain actual per-frame occupancy, not just planned totals")
     a = ap.parse_args()
+    assert not a.audit_batch or a.phase!="first"
     assert 0<=a.kv_cache_bytes<=67108864
     assert not a.kv_across_frames or (a.kv_cache_bytes>0 and a.phase!="first")
     assert a.pan is not None or (a.hold_frame is None and not a.reuse_identical)
@@ -114,7 +116,13 @@ def main():
         return
     d=setup("sequence")
     planned=json.loads(run(d,"run",TOOL,-2,12))
-    assert json.loads(run(d,"run",TOOL,3,12))==planned
+    batch_stdout=run(d,"run",TOOL,6 if a.audit_batch else 3,12)
+    observed=None
+    if a.audit_batch:
+        from sd15_batch_audit import parse_batch_audit
+        observed=parse_batch_audit(batch_stdout,job,planned)
+    else:
+        assert json.loads(batch_stdout)==planned
     frames=sorted(d.glob("frame_*.png"))
     assert [p.name for p in frames]==["frame_000.png","frame_001.png","frame_002.png"]
     # One matched single-frame render for each position, including the bridge.
@@ -166,6 +174,7 @@ def main():
     scope="batch/single RGB identity and synchronized AVI" if a.phase=="full" else "batch PNG dimensions and synchronized AVI only"
     report=dict(status="pass",scope=scope+"; no perceptual quality claim",**identity,
                 timings=timings,manifest=planned,frame_sha256=hashes,adjacent_rgb_deltas=deltas,avi_sha256=sha(d/"sequence.avi"))
+    if observed is not None: report["batch_audit"]=observed
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report,indent=2))
 
