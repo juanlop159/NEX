@@ -7,6 +7,7 @@ fn main() {
   let job=json_parse(read("job.json")); let seed=json_get(job,"seed");
   let rescale=0; let ri=0;
   while ri+1<len(job) {
+    assert(job[ri]!="guidance_rescale_keys_q8" && job[ri]!="guidance_rescale_ease");
     if job[ri]=="guidance_rescale" { rescale=sg_rescale(job,json_get(job,"guidance")); }
     ri=ri+2;
   }
