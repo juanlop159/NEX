@@ -1,6 +1,8 @@
 """Weight-free tests of interrupted QA evidence and terminal verdict."""
 import copy
 import json
+import subprocess
+import sys
 import pathlib
 import tempfile
 from qa_progress import publish,verdict
@@ -51,5 +53,12 @@ def main():
         hosted=copy.deepcopy(report); hosted["native_requested"]=False
         hosted["phases"][-1]["status"]="not_run"
         assert verdict(hosted,PHASES)==(True,False)
-    print("PASS QA progress: 8 incomplete snapshots, 2 terminal paths, 22 invalid verdicts, exclusive and atomic report checks")
+        interrupted=p.parent/"interrupted.json"
+        child="""import os,sys,signal\nfrom qa_progress import publish\np=sys.argv[1]\nr=dict(state=\'running\',active_phase=\'host_interpret\',active_oracle=\'weights_check\',phases=[dict(name=\'host_run\',status=\'pass\')],native_requested=True,selected_tests_pass=False,all_three_paths_pass=False)\npublish(p,r,first=True)\nos.kill(os.getpid(),signal.SIGTERM)\n"""
+        proc=subprocess.run([sys.executable,"-c",child,str(interrupted)],cwd=pathlib.Path(__file__).resolve().parent,timeout=30)
+        assert proc.returncode==-15
+        saved=json.loads(interrupted.read_text())
+        assert saved["active_oracle"]=="weights_check" and saved["phases"]==[dict(name="host_run",status="pass")]
+        assert verdict(saved,PHASES)==(False,False)
+    print("PASS QA progress: 8 incomplete snapshots, 2 terminal paths, 22 invalid verdicts, exclusive and atomic report checks, real SIGTERM interruption")
 if __name__=="__main__": main()
