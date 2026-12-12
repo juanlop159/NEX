@@ -3,6 +3,7 @@
 use "sd_snapshot.nex";
 use "sd_schedule.nex";
 use "image_model.nex";
+use "sd_guidance.nex";
 fn nsr_step_times(step,steps) {
   assert(steps>=2 && steps<=32 && floor(steps)==steps);
   assert(step>=0 && step<steps && floor(step)==step);
@@ -40,12 +41,16 @@ fn nsr_step_job(s,mode,step,steps,n,nk,cfg) {
 # Dual-context update. The two predictions must correspond to the same
 # input latent and timestep; host job identity/persistence binds them.
 # No checkpoint access or neural arithmetic outside NEX.
-fn nsr_guided_job(step,steps,n,nk,cfg,scale) {
-  assert(scale>1 && scale<=30);
+fn nsr_guided_job_rescaled(step,steps,n,nk,cfg,scale,rescale) {
+  assert(scale>1 && scale<=30); ngs_validate(scale,rescale);
   let x=nsj_copy_numbers(json_parse(read("latent.json")),n*n*cfg[0]);
   let neg=nsj_copy_numbers(json_parse(read("epsilon-negative.json")),len(x));
   let pos=nsj_restore(read("unet-state.json"),n,nk,cfg); assert(pos[0]==32);
-  let e=im_guidance(neg,pos[3],scale); let t=nsr_step_times(step,steps);
+  let e=ngs_guidance(neg,pos[3],scale,rescale); let t=nsr_step_times(step,steps);
   let next=nsd_ddim(x,e,nsd_sd15_alphas(),t[0],t[1],0)[1];
   return nsr_emit_pair(next,e);
+}
+
+fn nsr_guided_job(step,steps,n,nk,cfg,scale) {
+  return nsr_guided_job_rescaled(step,steps,n,nk,cfg,scale,0);
 }

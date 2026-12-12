@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independent original-weight FP64 end-to-end trajectory and RGB gate.
 Run after the actual NEX staged image exists; no NEX inference in this oracle."""
-import argparse,json,math,pathlib,subprocess
+import argparse,json,math,pathlib,statistics,subprocess
 from PIL import Image
 from sd15_journey_resume import hash_state,load_state
 from sd15_creator_resume import CLIP_SHA,UNET_SHA,DECODER_SHA,ROOT,digest
@@ -40,6 +40,8 @@ def main():
     assert identity["clip_sha256"]==CLIP_SHA and identity["unet_sha256"]==UNET_SHA and identity["decoder_sha256"]==DECODER_SHA
     assert 1<=identity["guidance"]<=30 and identity["latent_side"] in (8,16) and 2<=identity["steps"]<=32
     scale=identity["guidance"]
+    strength=identity.get("guidance_rescale",0)
+    assert type(strength) in (int,float) and 0<=strength<=1 and (not strength or scale>1)
     side=identity["latent_side"]
     state_dir=work if a.state_dir is None else a.state_dir.resolve(strict=True)
     state=load_state(state_dir/"trajectory.json",identity); steps=identity["steps"]
@@ -73,7 +75,11 @@ def main():
             branch=dict(negative_stage=compare(h["negative_stage_trace"],nr[:96],f"step {i} negative trace"),
                 negative_epsilon=compare(h["negative_epsilon"],u,f"step {i} negative epsilon"),
                 positive_epsilon=compare(h["positive_epsilon"],e,f"step {i} positive epsilon"))
-            e=[a+scale*(b-a) for a,b in zip(u,e)]
+            positive=e
+            e=[a+scale*(b-a) for a,b in zip(u,positive)]
+            if strength:
+                sigma=statistics.pstdev(e); target=statistics.pstdev(positive)
+                if sigma>1e-12: e=[(1-strength)*q+strength*(q/sigma)*target for q in e]
         eps=compare(h["epsilon"],e,f"step {i} epsilon")
         prev=times[i+1] if i+1<steps else 0; at,aprev=alphas[t],alphas[prev]
         x=[math.sqrt(aprev)*((v-math.sqrt(1-at)*q)/math.sqrt(at))+math.sqrt(1-aprev)*q for v,q in zip(x,e)]
@@ -88,7 +94,7 @@ def main():
     mismatch=sum(a!=b for a,b in zip(got,expected)); assert mismatch==0,("RGB mismatches",mismatch)
     report=dict(schema="nex-sd15-creator-parity/1",status="pass",identity=identity,initial_noise=initial,clip=context,steps=records,
                 final_latent=final,exact_rgb_bytes=len(got),image_sha256=render["image_sha256"],
-                scope=f"{side*8}x{side*8} explicit-token guidance={scale} original-weight pipeline; no semantic quality, full-resolution or speed claim")
+                scope=f"{side*8}x{side*8} explicit-token guidance={scale}, rescale={strength} original-weight pipeline; no semantic quality, full-resolution or speed claim")
     if scale!=1: report["negative_clip"]=negative_context
     with a.report.open("x") as f: json.dump(report,f,indent=2)
     print(json.dumps(report,indent=2))

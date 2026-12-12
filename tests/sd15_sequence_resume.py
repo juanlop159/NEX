@@ -137,6 +137,9 @@ def main():
     assert a.job.stat().st_size<=65536
     job=json.loads(a.job.read_bytes(),object_pairs_hook=unique)
     assert isinstance(job,dict)
+    strength=job.get("guidance_rescale",0)
+    assert type(strength) in (int,float) and 0<=strength<=1
+    assert not strength or job["guidance"]>1
     from sd15_camera_path import validate_motion_job
     validate_motion_job(job)
     assert job.get("kv_across_frames",0)==0,"cross-frame KV reuse is in-process only; use the batch renderer"

@@ -24,10 +24,10 @@ fn st_latent(n,a,b,frame,frames) {
 }
 
 # Full sequence and single-frame routes share exactly the same renderer.
-fn st_render(s,latent,p,np,u,nn,n,cfg,steps,scale,calls,plans,profile) {
+fn st_render(s,latent,p,np,u,nn,n,cfg,steps,scale,calls,plans,profile,rescale) {
   let prior=nsg_filled(plans);
   let bytes=plans[0][1]+plans[1][1]; let pairs=plans[0][2]+plans[1][2];
-  let r=nsg_sample_plans(s,latent,p,np,u,nn,n,cfg,steps,scale,plans,profile);
+  let r=nsg_sample_plans_rescaled(s,latent,p,np,u,nn,n,cfg,steps,scale,plans,profile,rescale);
   assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1)+prior);
   let clock=0; if profile { clock=seconds(); }
   let rgb=array(1);
@@ -183,6 +183,7 @@ fn main() {
   let kv_reuse=st_kv_reuse(job,budget);
   let linear_policy=st_linear_policy(job);
   let weight_budget=st_weight_budget(job);
+  let rescale=sg_rescale(job,scale);
   sg_ids(pos); sg_ids(neg);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
   if batch {
@@ -251,6 +252,7 @@ fn main() {
   if context_ids[0] { manifest=concat(manifest,",\"prompt_files\":1"); }
   if linear_policy==1 { manifest=concat(manifest,",\"linear_policy\":1"); }
   if weight_budget>0 { manifest=concat(manifest,concat(",\"weight_cache_bytes\":",text(weight_budget))); }
+  if rescale>0 { manifest=concat(manifest,concat(",\"guidance_rescale\":",text(rescale))); }
   manifest=concat(manifest,"}");
   if mode==0-1 || mode==0-2 { print(manifest); return 0; }
   if mode==1 {
@@ -296,7 +298,7 @@ fn main() {
         if kv_reuse && actual>0 { expected_prior=plans[0][2]+plans[1][2]; }
         prior=nsg_filled(plans);
         assert(prior==expected_prior);
-        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile);
+        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile,rescale);
         filled=nsg_filled(plans); ran=1;
         extra_pairs=extra_pairs+prior; actual=actual+1;
       } else {
@@ -324,7 +326,7 @@ fn main() {
     wav("resonance.wav",48000,array(2*frames*48000/fps));
     if audit { print(concat(concat(concat("TOTAL ",text(actual))," "),text(extra_pairs))); }
   } else {
-    let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile);
+    let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile,rescale);
     if profile { clock=seconds(); }
     png("transition.png",n*8,n*8,rgb);
     if profile { print(concat("PNG ",text(seconds()-clock))); }
