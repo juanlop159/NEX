@@ -98,7 +98,7 @@ def main():
         if a.audit_batch and len(args)>2 and args[0]=="run" and args[2]==6:
             log=out/(label+".stdout")
             metrics=measure_render(cmd,d,dict(os.environ,NEX_NO_UPDATE="1"),log,a.timeout)
-            timings.append(dict(label=label,kind="audited_batch",**metrics))
+            timings.append(dict(label=label,kind="audited_batch",log_sha256=sha(log),**metrics))
             (out/"timings.json").write_text(json.dumps(timings,indent=2))
             assert metrics["status"]=="completed",f"batch {metrics['status']}; inspect {log}"
             return log.read_text()
@@ -185,7 +185,12 @@ def main():
     scope="batch/single RGB identity and synchronized AVI" if a.phase=="full" else "batch PNG dimensions and synchronized AVI only"
     report=dict(status="pass",scope=scope+"; no perceptual quality claim",**identity,
                 timings=timings,manifest=planned,frame_sha256=hashes,adjacent_rgb_deltas=deltas,avi_sha256=sha(d/"sequence.avi"))
-    if observed is not None: report["batch_audit"]=observed
+    if observed is not None:
+        report["evidence_schema"]="nex-batch-evidence/1"
+        report["batch_audit"]=observed
+        report["wav_sha256"]=sha(d/"resonance.wav")
+        from sd15_batch_evidence import verify
+        verify(out,report)
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report,indent=2))
 

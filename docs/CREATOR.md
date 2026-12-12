@@ -1204,3 +1204,20 @@ Offline tests: sd15_batch_audit_check.py (5 crop plans, 4 valid
 ledgers, 24 invalid records) and sd15_batch_kv_ab_check.py (one
 valid matched report and twelve refusals). The frozen integration
 candidate 77d9994 is unchanged; this is research-only instrumentation.
+
+
+#### Retained batch evidence
+
+The audited sequence report now records the SHA-256 of its raw batch
+stdout and WAV. Both generation and the A/B comparator reconcile the
+identity, exact job JSON, timing records, original audit stream, and
+retained media before claiming a successful comparison. Reject JSON
+duplicates, nonfinite constants and boolean/numeric aliases. Recheck
+silent stereo PCM sample counts and AVI RIFF/movi packet framing,
+including JPEG SOI/EOI markers and zero PCM payload. Existing decoded
+PNG equality and frame hash checks are still mandatory in the A/B
+comparator. This validates evidence consistency, not authenticity
+against an adversary who rewrites all evidence, JPEG pixel equality
+or independent pretrained-model arithmetic. The offline structural
+fixture uses marker-only JPEG packets; it is not generated video.
+The new regression is `python3 tests/sd15_batch_evidence_check.py`.

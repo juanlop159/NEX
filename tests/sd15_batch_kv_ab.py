@@ -9,6 +9,7 @@ import pathlib
 from sd15_transition_render import sha
 from render_process import RSS_SCOPE
 from sd15_batch_audit import evaluated_indices
+from sd15_batch_evidence import read_json,verify
 
 def compare(a,b):
     for key in ("source_commit","binary_sha256","weights","platform","phase"):
@@ -82,9 +83,11 @@ def main():
     p.add_argument("--candidate",type=pathlib.Path,required=True)
     p.add_argument("--report",type=pathlib.Path,required=True)
     args=p.parse_args()
-    a=json.loads((args.reference/"report.json").read_text())
-    b=json.loads((args.candidate/"report.json").read_text())
+    a=read_json(args.reference/"report.json")
+    b=read_json(args.candidate/"report.json")
     result=compare(a,b)
+    reference_evidence=verify(args.reference,a)
+    candidate_evidence=verify(args.candidate,b)
     count=a["job"]["frames"]
     assert len(a["frame_sha256"])==len(b["frame_sha256"])==count
     for i in range(count):
@@ -97,7 +100,8 @@ def main():
     result.update(status="pass",exact_rgb_frames=count,source_commit=a["source_commit"],
                   reference_report_sha256=sha(args.reference/"report.json"),
                   candidate_report_sha256=sha(args.candidate/"report.json"),
-                  scope="one matched batch pair; no independent FP64 or perceptual claim")
+                  reference_evidence=reference_evidence,candidate_evidence=candidate_evidence,
+                  scope="one matched batch pair, reconciled logs and media; no independent FP64 or perceptual claim")
     with args.report.open("x") as f: json.dump(result,f,indent=2)
     print(json.dumps(result,indent=2))
 if __name__=="__main__": main()
