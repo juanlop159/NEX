@@ -10,7 +10,8 @@ def signed_round(value):
     rounded=(2*magnitude.numerator+magnitude.denominator)//(2*magnitude.denominator)
     return -rounded if value<0 else rounded
 
-def plan(side,frames,keys,units=1):
+def plan(side,frames,keys,units=1,ease=0):
+    assert type(ease) is int and ease in (0,1)
     assert type(units) is int and units in (1,256)
     assert type(side) is int and side in (8,16)
     assert type(frames) is int and 2<=frames<=120
@@ -24,7 +25,9 @@ def plan(side,frames,keys,units=1):
     for a,b in zip(keys,keys[1:]):
         span=b[0]-a[0]
         for j in range(span):
-            coords.append(tuple(a[i]+signed_round(Fraction((b[i]-a[i])*j,span)) for i in (1,2)))
+            t=Fraction(j,span)
+            if ease: t=t*t*(3-2*t)
+            coords.append(tuple(a[i]+signed_round((b[i]-a[i])*t) for i in (1,2)))
     coords.append(tuple(keys[-1][1:]))
     assert len(coords)==frames
     min_y=min(y for y,x in coords)//units; min_x=min(x for y,x in coords)//units
@@ -46,7 +49,9 @@ def job_coords(job):
         pan=job["pan"]
         assert isinstance(pan,list) and len(pan)==2
         keys=[[0,0,0],[frames-1,*pan]]
-    result=plan(side,frames,keys,units)
+    ease=job.get("camera_ease",0)
+    assert "camera_ease" not in job or "pan" not in job
+    result=plan(side,frames,keys,units,ease)
     if "hold_frame" in job:
         i=job["hold_frame"]; assert type(i) is int and 0<=i<frames
         return [result["coords"][i]]*frames
@@ -84,25 +89,29 @@ def validate_motion_job(job):
         assert reuse!=2 or modes[0]!="pan"
     else:
         assert job["seed"]!=job["end_seed"]
-        assert "hold_frame" not in job and "reuse_identical" not in job
+        assert "hold_frame" not in job and "reuse_identical" not in job and "camera_ease" not in job
     return True
 
 def camera_manifest(job,frame):
     mode="camera_path_q8" if "camera_path_q8" in job else "camera_path"
     keys=job[mode]
     units=256 if mode=="camera_path_q8" else 1
-    p=plan(job.get("latent_side",8),job["frames"],keys,units)
+    p=plan(job.get("latent_side",8),job["frames"],keys,units,job.get("camera_ease",0))
     y,x=job_coords(job)[frame]
     my,mx=p["origin"]
     suffix="_q8" if units==256 else ""
-    return {"noise_mode":"world-keyframes-q8" if units==256 else "world-keyframes",
+    result={"noise_mode":"world-keyframes-q8" if units==256 else "world-keyframes",
             "camera_keys":len(keys),"camera_source_frames":reuse_sources(job),
             "world_height":p["shape"][0],"world_width":p["shape"][1],
             "crop_y"+suffix:y-units*my,"crop_x"+suffix:x-units*mx}
+    if job.get("camera_ease",0): result["camera_ease"]=1
+    return result
 
 def verify_camera_manifest(job,manifest,frame=0):
     if "camera_path" not in job and "camera_path_q8" not in job:
         return
+    assert manifest.get("camera_ease",0)==job.get("camera_ease",0)
+    assert type(manifest.get("camera_ease",0)) is int
     for key,expected in camera_manifest(job,frame).items():
         value=manifest[key]
         assert type(value) is type(expected) and value==expected,key
