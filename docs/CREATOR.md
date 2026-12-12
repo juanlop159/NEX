@@ -1079,3 +1079,52 @@ FP64 parity from a two-backend comparison. Retain existing original
 oracle gates, and do not change default dispatch until parity and
 performance are measured. This is CPU/reference-kernel work, not
 Metal integration.
+
+
+### Bounded packed-weight residency (experimental)
+
+The optional transition job field `weight_cache_bytes` (integer
+0..268435456) controls an in-process cache of immutable packed FP64
+U-Net weight blocks. Zero/absent retains the no-residency route.
+Linear OI blocks are packed as IO, and 3x3 OIHW convolution blocks as
+OHWI, using the same indexing and arithmetic as the reference. Cache
+hits avoid checkpoint range reads, dtype decoding and layout conversion
+for the retained blocks. They do not skip denoising or change precision.
+
+The cache belongs to one immutable validated checkpoint session and
+works with either linear policy. Admission is deterministic first-fit,
+up to 512 blocks and the configured logical payload budget. Nonfitting
+blocks are read and packed normally; there is no eviction or preloading.
+Keys include tensor name, element offset, block dimensions and packing
+kind. This is not a complete model cache or an optimal replacement
+policy. Treat the checkpoint as immutable throughout the run; file-size
+checks are not cryptographic verification of modifications. Cache
+metadata, VM overhead, temporary allocations and OS file cache are
+outside the FP64 payload budget. The option is compatible with the
+durable frame driver but each new process starts cold.
+
+In profiled single-frame mode the `WEIGHT_CACHE` record contains:
+entry count, logical retained bytes, actual hits, actual misses, and
+source bytes avoided (based on checkpoint dtype). The last value is
+application-level range reads avoided, NOT measured physical SSD
+traffic. A 256 MiB logical FP64 cache can hold at most 64 MiB of FP16
+payload (before metadata, fragmentation and the block-count cap).
+No RAM, wall-time, or GPU acceleration claim is made without benchmarks.
+
+The existing A/B harness also supports isolating this option:
+```sh
+python3 tests/sd15_linear_render_ab.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job "$JOB" --out "$CACHE_AB_OUT" --frame 0 --pairs 1 \
+  --weight-cache-bytes 268435456
+```
+The original job must disable the weight cache; the linear policy and
+every other setting remain fixed. Both routes must produce exactly
+equal decoded RGB. The candidate report contains actual cache counters,
+plus stage and wall timings. One pair is exploratory. Compare repeated
+isolated alternating pairs, peak memory separately, and zero/low/high
+budgets before promoting any default. Start with the existing 64px
+fixture. The focused synthetic tests verify exact block packing,
+budget rejection, session isolation, full U-Net output equality for both
+linear routes, and profiler accounting; they do not establish performance
+or original-weight parity.
