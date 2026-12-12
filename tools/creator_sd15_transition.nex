@@ -188,7 +188,10 @@ fn main() {
     while i<frames {
       if !st_same_crop(i,frames,motion) {
         let x=st_initial(n,a,b,i,frames,motion);
-        if !kv_reuse { plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy); }
+        if !kv_reuse && actual>0 { plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy); }
+        let expected_prior=0;
+        if kv_reuse && actual>0 { expected_prior=plans[0][2]+plans[1][2]; }
+        assert(nsg_filled(plans)==expected_prior);
         rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile);
         actual=actual+1;
       }
