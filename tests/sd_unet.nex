@@ -9,7 +9,9 @@ fn main() {
   if mode==2 { nsu_config(cfg,8,78); return 0; }
   if mode==3 { cfg[5]=3; nsu_config(cfg,8,3); return 0; }
   if mode==4 { nsu_predict("sd-unet-fixture.safetensors",x,ctx,8,2,21,cfg); return 0; }
+  if mode==7 { nss_open_policy("sd-unet-fixture.safetensors",2); return 0; }
   let s=nss_open("sd-unet-fixture.safetensors"); let f=0;
+  if mode==6 { s=nss_open_policy("sd-unet-fixture.safetensors",1); }
   while f<2 {
     if f==1 { ctx[4]=ctx[4]+1; }
     let a=list();
