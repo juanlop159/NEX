@@ -5,8 +5,30 @@ fn nasc_grid(bpm_milli,tpq) {
   assert(tpq>=24 && tpq<=9600 && floor(tpq)==tpq);
   let grid=array(2); grid[0]=2880000000; grid[1]=bpm_milli*tpq; return grid;
 }
+# Piecewise-constant tempo in integer microseconds per beat. Using
+# 48000/1000000 = 6/125 gives a common exact denominator across segments.
+fn nasc_tempo_map(tpq,keys) {
+  assert(tpq>=24 && tpq<=9600 && floor(tpq)==tpq);
+  assert(len(keys)>=1 && len(keys)<=32);
+  let prefix=array(len(keys)); let prev=0-1; let i=0;
+  while i<len(keys) {
+    let key=keys[i]; assert(len(key)==2);
+    assert(key[0]>prev && key[0]<=480000 && floor(key[0])==key[0]);
+    assert(key[1]>=150000 && key[1]<=3000000 && floor(key[1])==key[1]);
+    if i>0 { prefix[i]=prefix[i-1]+6*(key[0]-prev)*keys[i-1][1]; }
+    prev=key[0]; i=i+1;
+  }
+  assert(keys[0][0]==0);
+  let out=list(); push(out,125*tpq); push(out,keys); push(out,prefix); return out;
+}
 fn nasc_boundary(grid,tick) {
   assert(tick>=0 && tick<=480000 && floor(tick)==tick);
+  if len(grid)==3 {
+    let keys=grid[1]; let i=0;
+    while i+1<len(keys) && keys[i+1][0]<=tick { i=i+1; }
+    let numerator=grid[2][i]+6*(tick-keys[i][0])*keys[i][1];
+    return floor((2*numerator+grid[0])/(2*grid[0]));
+  }
   # All integer products remain within exact binary64 integer range.
   return floor((2*tick*grid[0]+grid[1])/(2*grid[1]));
 }
