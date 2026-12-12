@@ -62,7 +62,10 @@ def parse(lines,job,manifest):
         assert 2*hits<=avoided<=4*1048576*hits
         result["weight_cache"]=dict(entries=entries,logical_bytes=used,hits=hits,misses=misses,
                                     avoided_source_bytes=avoided)
-    assert at==len(lines)-1 and json.loads(lines[at])==manifest
+    assert at==len(lines)-1
+    emitted=json.loads(lines[at]); assert emitted==manifest
+    assert type(emitted.get("guidance_rescale",0)) in (int,float)
+    assert emitted.get("guidance_rescale",0)==strength
     assert manifest["unet_calls"]==len(stages)//32==job["steps"]*passes
     sums=collections.defaultdict(float)
     for s in stages: sums[s["stage"]]+=s["seconds"]
