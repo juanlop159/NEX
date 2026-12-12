@@ -127,12 +127,12 @@ fn main() {
   let b=st_seed(json_get(job,"end_seed"));
   let frames=json_get(job,"frames"); let n=sg_side(job);
   let steps=json_get(job,"steps"); let scale=json_get(job,"guidance");
-  let rescale=sg_rescale(job,scale);
   let pos=json_get(job,"positive_ids"); let neg=json_get(job,"negative_ids");
   let budget=sg_cache_budget(job); let policy=sg_cache_policy(job);
   let kv_reuse=st_kv_reuse(job,budget);
   let linear_policy=st_linear_policy(job);
   let weight_budget=st_weight_budget(job);
+  let rescale=sg_rescale(job,scale);
   sg_ids(pos); sg_ids(neg);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
   if batch {
@@ -180,9 +180,9 @@ fn main() {
     manifest=concat(manifest,concat(",\"clip_calls\":",text(contexts)));
     manifest=concat(manifest,concat(",\"audio_samples_per_channel\":",text(frames*48000/fps)));
   }
-  if rescale>0 { manifest=concat(manifest,concat(",\"guidance_rescale\":",text(rescale))); }
   if linear_policy==1 { manifest=concat(manifest,",\"linear_policy\":1"); }
   if weight_budget>0 { manifest=concat(manifest,concat(",\"weight_cache_bytes\":",text(weight_budget))); }
+  if rescale>0 { manifest=concat(manifest,concat(",\"guidance_rescale\":",text(rescale))); }
   manifest=concat(manifest,"}");
   if mode==0-1 || mode==0-2 { print(manifest); return 0; }
   if mode==1 {
