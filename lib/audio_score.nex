@@ -2,6 +2,7 @@
 # Input tempo is constant microseconds per quarter note; no MIDI dependency.
 use "audio_sequence.nex";
 use "audio_tempo.nex";
+use "audio_string_design.nex";
 fn nasm_sample(tick,ppq,tempo) {
   assert(tick>=0 && tick<=1000000 && floor(tick)==tick);
   assert(ppq>=24 && ppq<=960 && floor(ppq)==ppq);
@@ -14,15 +15,40 @@ fn nasm_pitch(note,a4) {
   assert(a4>=400000 && a4<=480000 && floor(a4)==a4);
   return floor(a4*exp(0.05776226504666211*(note-69))+0.5);
 }
-# Voice [amp_q15, pan_q8, B_ppm, damping_milli, modes, strike_q8, contact_us].
+# Modal voice [amp_q15, pan_q8, B_ppm, damping_milli, modes, strike_q8, contact_us].
+# Material voice [length_um,diameter_um,density,young_mpa,hammer_mass_mg,
+# contact_stiffness,amp_q15,pan_q8,damping_milli,modes,strike_q8].
+fn nasm_voice(voice) {
+  assert(len(voice)==7 || len(voice)==11);
+  let i=0; while i<len(voice) { assert(abs(voice[i])<=48000000 && floor(voice[i])==voice[i]); i=i+1; }
+  let e=array(10); e[1]=2; e[2]=440000;
+  if len(voice)==7 {
+    e[3]=voice[0]; i=1; while i<7 { e[i+3]=voice[i]; i=i+1; }
+  } else {
+    nad_geometry(voice[0],voice[1],voice[2],voice[3]);
+    e[3]=voice[6]; e[4]=voice[7]; e[6]=voice[8]; e[7]=voice[9]; e[8]=voice[10];
+    e[9]=nad_contact(voice[4],voice[5]);
+  }
+  return nam_event(e);
+}
+fn nasm_material(start,duration,pitch,velocity,v) {
+  let spec=array(15);
+  spec[0]=start; spec[1]=duration; spec[2]=v[0]; spec[3]=v[1]; spec[4]=v[2]; spec[5]=v[3];
+  spec[7]=pitch; spec[8]=v[4]; spec[9]=v[5];
+  spec[10]=floor(v[6]*velocity*velocity/16129+0.5);
+  spec[11]=v[7]; spec[12]=v[8]; spec[13]=v[9]; spec[14]=v[10];
+  return nad_event(spec)[0];
+}
 # Note [start_tick, end_tick, midi_note, velocity_1..127, voice_index].
 fn nasm_event_timed(note,voice,ppq,timeline,a4) {
-  assert(len(note)==5 && len(voice)==7);
+  assert(len(note)==5); nasm_voice(voice);
   assert(note[1]>note[0]);
   assert(note[3]>=1 && note[3]<=127 && floor(note[3])==note[3]);
   let start=nat_sample(note[0],ppq,timeline); let end=nat_sample(note[1],ppq,timeline);
+  let target=nasm_pitch(note[2],a4);
+  if len(voice)==11 { return nasm_material(start,end-start,target,note[3],voice); }
   let event=array(10); event[0]=start; event[1]=end-start;
-  event[2]=nasm_pitch(note[2],a4);
+  event[2]=target;
   event[3]=floor(voice[0]*note[3]*note[3]/16129+0.5);
   let i=1; while i<7 { event[i+3]=voice[i]; i=i+1; }
   nam_event(event); return event;
@@ -33,10 +59,7 @@ fn nasm_compile_timed(frames,fps,ppq,tempo,a4,voices,notes,keys) {
   nasm_sample(0,ppq,tempo); nasm_pitch(69,a4);
   let i=0;
   while i<len(voices) {
-    let voice=voices[i]; assert(len(voice)==7);
-    # Validate unused voices too, using a known admitted note and time.
-    let fixture=array(5); fixture[1]=ppq; fixture[2]=69; fixture[3]=127; fixture[4]=i;
-    nasm_event_timed(fixture,voice,ppq,timeline,a4); i=i+1;
+    nasm_voice(voices[i]); i=i+1;
   }
   let events=list(); i=0;
   while i<len(notes) {
