@@ -91,3 +91,34 @@ fn nctx_apply(bank,plan,frame,width) {
   nt_shape(a,size); nt_shape(b,size);
   return nctx_blend(a,b,at[2]);
 }
+
+# Refine a canonical render ledger by active CLIP descriptor identity.
+# Context descriptors are conservative: reversed blends need not compare equal.
+fn nctx_frame_equal(positive,negative,a,b,scale) {
+  assert(scale>=0 && scale<=30);
+  if scale!=0 && !nctx_same(positive,a,b) { return 0; }
+  if scale!=1 && !nctx_same(negative,a,b) { return 0; }
+  return 1;
+}
+fn nctx_sources(base,positive,negative,scale,mode) {
+  assert(mode==0 || mode==1 || mode==2);
+  let frames=len(base); assert(frames>=2 && frames<=120);
+  nt_shape(positive[1],3*frames); nt_shape(negative[1],3*frames);
+  let out=array(frames); let i=0;
+  while i<frames {
+    let source=base[i]; assert(source>=0 && source<=i && floor(source)==source && base[source]==source);
+    out[i]=i;
+    if mode>0 && source!=i {
+      let start=i-1; if mode==2 { start=0; }
+      let j=start; let found=0;
+      while j<i && !found {
+        if base[j]==source && nctx_frame_equal(positive,negative,j,i,scale) {
+          out[i]=out[j]; found=1;
+        }
+        j=j+1;
+      }
+    }
+    i=i+1;
+  }
+  return out;
+}
