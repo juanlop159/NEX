@@ -6,7 +6,7 @@ import sys
 import tempfile
 import wave
 from creator_camera_check import rgba_png
-from sd15_sequence_resume import advance, frame_path, check_video, TOOL
+from sd15_sequence_resume import advance, frame_path, check_video, verify_prefix, TOOL
 from sd15_journey_resume import load_state
 
 def main():
@@ -64,6 +64,40 @@ def main():
         check_video(d,3,12)
         # Finishing does not change committed frame files.
         assert advance(d,identity,3,64,64,produce)==state and calls==[0,1,1]
-    print("PASS sequence checkpoint recovery, exact reuse, identity/tamper refusal, no-weight AVI finish")
+    with tempfile.TemporaryDirectory() as tmp:
+        d=pathlib.Path(tmp)
+        job=dict(seed=17,end_seed=17,frames=5,steps=2,guidance=1,latent_side=8,
+                 camera_path_q8=[[0,0,0],[1,128,64],[2,0,0],[3,128,64],[4,0,0]],reuse_identical=2,
+                 positive_ids=[49406,3306,49407],negative_ids=[49406,49407])
+        identity=dict(job=job,source_commit="synthetic Q8 loop")
+        calls=[]
+        def produce(i,p):
+            calls.append(i)
+            image=p/"transition.png"
+            image.write_bytes(rgba_png(64,64,bytes([i*40,20,30,255])*4096))
+            return image,dict(wall_seconds=0,peak_rss_bytes=0)
+        first=advance(d,identity,5,64,64,produce,2)
+        assert len(first)==2 and calls==[0,1]
+        state=advance(d,identity,5,64,64,produce)
+        assert calls==[0,1] and len(state)==5
+        assert [state[i]["metrics"] for i in (2,3,4)]==[{"reused_from":0},{"reused_from":1},{"reused_from":0}]
+        assert state[0]["sha256"]==state[2]["sha256"]==state[4]["sha256"]
+        assert state[1]["sha256"]==state[3]["sha256"]
+        import copy
+        bad=copy.deepcopy(state); bad[2]["metrics"]={"reused_from":1}
+        try: verify_prefix(d,bad,64,64,5,job)
+        except AssertionError: pass
+        else: raise AssertionError("wrong reused-frame provenance accepted")
+        (d/"sd15-transition.json").write_text(json.dumps(job))
+        def run(*args):
+            return subprocess.run([str(exe),*map(str,args)],cwd=d,capture_output=True,text=True,timeout=300)
+        plan=run("run",TOOL,-2,12); assert plan.returncode==0,plan.stderr
+        m=json.loads(plan.stdout); assert (m["evaluated_frames"],m["reused_frames"])==(2,3)
+        r=run("run",TOOL,4,12); assert r.returncode==0,r.stderr
+        assert json.loads(r.stdout)==m
+        r=run("movie",".",12,5,"sequence.avi"); assert r.returncode==0,r.stderr
+        check_video(d,5,12)
+        assert advance(d,identity,5,64,64,produce)==state and calls==[0,1]
+    print("PASS sequence checkpoint recovery, exact reuse, identity/tamper refusal, no-weight AVI finish and Q8 nonadjacent recovery")
 
 if __name__=="__main__": main()
