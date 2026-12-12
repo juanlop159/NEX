@@ -23,6 +23,10 @@ def parse(lines,job,manifest):
     from sd15_guidance_curve import verify_manifest
     frame=manifest.get("frame",0)
     strength=verify_manifest(job,manifest,frame)
+    from sd15_conditioning_path import active,verify_manifest as verify_context
+    from sd15_camera_path import reuse_sources
+    sources=reuse_sources(job) if active(job) else []
+    verify_context(job,manifest,sources,frame)
     assert lines[0]=="NEX-RENDER-PROFILE/1"
     at=1
     def timing(tag):
@@ -64,6 +68,7 @@ def parse(lines,job,manifest):
     assert at==len(lines)-1
     emitted=json.loads(lines[at]); assert emitted==manifest
     verify_manifest(job,emitted,frame)
+    verify_context(job,emitted,sources,frame)
     assert manifest["unet_calls"]==len(stages)//32==job["steps"]*passes
     sums=collections.defaultdict(float)
     for s in stages: sums[s["stage"]]+=s["seconds"]
