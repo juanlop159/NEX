@@ -8,7 +8,7 @@ import struct
 import wave
 
 RATE=48000
-FIELDS=("audio_mode","audio_fps","audio_events","audio_modes","audio_mode_samples")
+FIELDS=("audio_mode","audio_fps","audio_events","audio_modes","audio_mode_samples","audio_source","audio_resolved_events")
 
 def sample_count(frames,fps):
     assert type(frames) is int and 2<=frames<=120
@@ -31,20 +31,30 @@ def validate_event(e,count):
     assert 1<=position<=255 and 50<=contact<=10000
     return len(frequencies(e))
 
+def events_for(job):
+    if "audio_string_designs" in job:
+        assert "audio_events" not in job
+        from sd15_string_design import compile_designs
+        return compile_designs(job["audio_string_designs"])[0]
+    return job["audio_events"]
+
 def plan(job,fps=None):
-    present="audio_events" in job
-    assert present==("audio_fps" in job)
-    if not present: return {}
+    sources=sum(k in job for k in ("audio_events","audio_string_designs"))
+    assert sources<=1 and bool(sources)==("audio_fps" in job)
+    if not sources: return {}
     rate=job["audio_fps"]
     if fps is not None: assert rate==fps
     count=sample_count(job["frames"],rate)
-    events=job["audio_events"]
+    events=events_for(job)
     assert isinstance(events,list) and len(events)<=32
     modes=[validate_event(e,count) for e in events]
     work=sum(n*e[1] for n,e in zip(modes,events))
     assert work<=2_000_000
-    return dict(audio_mode="modal-strike/1",audio_fps=rate,
+    result=dict(audio_mode="modal-strike/1",audio_fps=rate,
                 audio_events=len(events),audio_modes=sum(modes),audio_mode_samples=work)
+    if "audio_string_designs" in job:
+        result.update(audio_source="physical-string/1",audio_resolved_events=events)
+    return result
 
 def verify_manifest(job,manifest):
     expected=plan(job,manifest.get("fps"))
@@ -53,6 +63,8 @@ def verify_manifest(job,manifest):
     for key,value in expected.items():
         got=manifest[key]
         assert type(got) is type(value) and got==value,key
+        if key=="audio_resolved_events":
+            assert all(isinstance(e,list) and all(type(v) is int for v in e) for e in got)
     if "fps" in manifest:
         assert type(manifest["audio_samples_per_channel"]) is int
         assert manifest["audio_samples_per_channel"]==sample_count(job["frames"],manifest["fps"])
@@ -67,7 +79,7 @@ def reference(job):
     assert p
     count=sample_count(job["frames"],job["audio_fps"])
     mix=[0.0]*(2*count)
-    for e in job["audio_events"]:
+    for e in events_for(job):
         start,n,f,amp,pan,b,decay,modes,position,contact=e
         f/=1000; amp/=32767; pan/=256; decay/=1000
         position/=256; contact/=1_000_000
