@@ -1,0 +1,41 @@
+# SI string design: uniform circular wire, small deflection, fixed ends.
+# All public dimensions are integer engineering units; reports retain
+# unrounded derived values alongside the quantized modal event.
+use "audio_modal.nex";
+fn nad_geometry(length_um,diameter_um,density,young_mpa) {
+  assert(length_um>=10000 && length_um<=3000000 && floor(length_um)==length_um);
+  assert(diameter_um>=50 && diameter_um<=5000 && floor(diameter_um)==diameter_um);
+  assert(density>=500 && density<=22000 && floor(density)==density);
+  assert(young_mpa>=100 && young_mpa<=500000 && floor(young_mpa)==young_mpa);
+  let length=length_um/1000000; let d=diameter_um/1000000;
+  let area=3.141592653589793*d*d/4; let inertia=area*d*d/16;
+  let out=array(5);
+  out[0]=length; out[1]=area; out[2]=density*area;
+  out[3]=young_mpa*1000000; out[4]=inertia;
+  return out;
+}
+fn nad_bending(g) {
+  let pi=3.141592653589793;
+  return pi*pi*g[3]*g[4]/(g[0]*g[0]);
+}
+fn nad_state(g,tension_mn) {
+  assert(tension_mn>=1000 && tension_mn<=2000000 && floor(tension_mn)==tension_mn);
+  let t=tension_mn/1000; let bend=nad_bending(g);
+  let b=bend/t;
+  let f=sqrt((t+bend)/g[2])/(2*g[0]);
+  let out=array(3); out[0]=f; out[1]=b; out[2]=t/g[1]; return out;
+}
+# Solve f1 exactly in the ideal model, then quantize to millinewtons.
+fn nad_tune(g,target_mhz) {
+  assert(target_mhz>=20000 && target_mhz<=12000000 && floor(target_mhz)==target_mhz);
+  let f=target_mhz/1000;
+  let t=4*g[2]*g[0]*g[0]*f*f-nad_bending(g);
+  let mn=floor(t*1000+0.5);
+  assert(mn>=1000 && mn<=2000000); return mn;
+}
+fn nad_contact(mass_mg,stiffness) {
+  assert(mass_mg>=1 && mass_mg<=100000 && floor(mass_mg)==mass_mg);
+  assert(stiffness>=100 && stiffness<=10000000 && floor(stiffness)==stiffness);
+  let us=floor(3.141592653589793*sqrt((mass_mg/1000000)/stiffness)*1000000+0.5);
+  assert(us>=50 && us<=10000); return us;
+}
