@@ -71,6 +71,7 @@ def check_avi(path,count,fps):
 
 def verify(root,report):
     root=pathlib.Path(root)
+    assert report.get("evidence_schema")=="nex-batch-evidence/1"
     identity=read_json(root/"identity.json")
     assert identity and all(k in report and same(v,report[k]) for k,v in identity.items())
     for key in ("source_commit","binary_sha256","weights","platform","phase","job","tracked_worktree_clean"):
@@ -83,8 +84,7 @@ def verify(root,report):
     assert re.fullmatch(r"sequence-[0-9]{2,3}",label)
     assert metric["status"]=="completed" and metric["peak_rss_scope"]==RSS_SCOPE
     log=root/(label+".stdout")
-    if "log_sha256" in metric:
-        assert digest(log)==metric["log_sha256"]
+    assert digest(log)==metric["log_sha256"]
     observed=parse_batch_audit(log.read_text(),report["job"],report["manifest"])
     assert same(observed,report["batch_audit"])
     count=report["job"]["frames"]; fps=report["manifest"]["fps"]
@@ -94,5 +94,5 @@ def verify(root,report):
     assert type(report["manifest"]["audio_samples_per_channel"]) is int
     assert report["manifest"]["audio_samples_per_channel"]==count*48000//fps
     assert digest(avi)==report["avi_sha256"]
-    if "wav_sha256" in report: assert digest(audio)==report["wav_sha256"]
+    assert digest(audio)==report["wav_sha256"]
     return dict(batch_log_sha256=digest(log),wav_sha256=digest(audio),avi_sha256=digest(avi))
