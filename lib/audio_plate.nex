@@ -1,0 +1,51 @@
+# Ideal simply supported, uniform isotropic thin rectangular plate.
+# No claim of real piano soundboard geometry or fluid radiation accuracy.
+use "audio_body.nex";
+fn nap_geometry(spec) {
+  assert(len(spec)==15);
+  let i=0; while i<len(spec) { assert(abs(spec[i])<=48000000 && floor(spec[i])==spec[i]); i=i+1; }
+  assert(spec[0]>=100000 && spec[0]<=3000000 && spec[1]>=100000 && spec[1]<=3000000);
+  assert(spec[2]>=1000 && spec[2]<=50000 && 20*spec[2]<=min(spec[0],spec[1]));
+  assert(spec[3]>=100 && spec[3]<=22000 && spec[4]>=100 && spec[4]<=500000);
+  assert(spec[5]>=0 && spec[5]<=16000);
+  assert(spec[6]>=1 && spec[7]>=1 && spec[6]*spec[7]<=8);
+  i=8; while i<=11 { assert(spec[i]>=1 && spec[i]<=255); i=i+1; }
+  assert(spec[12]>=10 && spec[12]<=10000 && spec[13]>=1 && spec[13]<=16384);
+  assert(spec[14]==0 || spec[14]==1);
+  let a=spec[0]/1000000; let b=spec[1]/1000000; let h=spec[2]/1000000;
+  let nu=spec[5]/32767; let e=spec[4]*1000000;
+  let d=e*h*h*h/(12*(1-nu*nu)); let mu=spec[3]*h;
+  let g=array(5); g[0]=a; g[1]=b; g[2]=d; g[3]=mu;
+  g[4]=3.141592653589793/2*sqrt(d/mu); return g;
+}
+fn nap_frequency(g,m,n) {
+  return g[4]*(m*m/(g[0]*g[0])+n*n/(g[1]*g[1]));
+}
+fn nap_shape(m,n,x,y) {
+  return sin(3.141592653589793*m*x/256)*sin(3.141592653589793*n*y/256);
+}
+fn nap_round(x) {
+  if x<0 { return 0-floor(0-x+0.5); }
+  return floor(x+0.5);
+}
+# Return [admitted resonator modes, [m,n] indices, unrounded Hz, geometry].
+# Divide coupling by the requested grid count: sum |gains| remains bounded.
+fn nap_compile(spec) {
+  let g=nap_geometry(spec); let modes=list(); let indices=list(); let hz=list(); let m=1;
+  while m<=spec[6] {
+    let n=1;
+    while n<=spec[7] {
+      let f=nap_frequency(g,m,n); let mhz=nap_round(1000*f);
+      let gain=nap_round(spec[13]*nap_shape(m,n,spec[8],spec[9])*nap_shape(m,n,spec[10],spec[11])/(spec[6]*spec[7]));
+      if mhz>=20000 && mhz<=21600000 && gain!=0 {
+        let mode=array(4); mode[0]=mhz; mode[1]=spec[12]; mode[2]=gain; mode[3]=spec[14];
+        nab_mode(mode); push(modes,mode);
+        let index=array(2); index[0]=m; index[1]=n; push(indices,index); push(hz,f);
+      }
+      n=n+1;
+    }
+    m=m+1;
+  }
+  assert(len(modes)>0);
+  let result=list(); push(result,modes); push(result,indices); push(result,hz); push(result,g); return result;
+}
