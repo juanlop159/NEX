@@ -1,0 +1,12 @@
+# Standalone physical soundtrack authoring: no image checkpoints needed.
+use "../lib/audio_modal_render.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("audio-plan.json"));
+  let frames=json_get(job,"frames"); let a=nas_job(job,frames); assert(a[0]);
+  let manifest=concat("{\"schema\":\"nex-audio-plan/1\",\"audio_samples_per_channel\":",text(a[3][0]));
+  manifest=concat(nas_manifest(manifest,a),"}");
+  if mode==0 { nas_write(a,frames,a[1]); }
+  print(manifest);
+}
