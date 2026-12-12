@@ -36,19 +36,43 @@ fn st_name(i) {
 
 # Optional pan selects the fixed world field. Equal seeds are required
 # in that mode; the default Gaussian bridge retains its original contract.
-fn st_pan(job,n,a,b) {
-  let pan=array(2); let present=0; let i=0;
+fn st_pan(job,n,a,b,frames) {
+  let pan=array(2); let present=0; let hold=0-1; let seen_hold=0;
+  let reuse=0; let seen_reuse=0; let i=0;
   while i+1<len(job) {
     if job[i]=="pan" {
       assert(!present); present=1; pan=job[i+1]; nt_shape(pan,2);
       assert(abs(pan[0])<=n && floor(pan[0])==pan[0] && abs(pan[1])<=n && floor(pan[1])==pan[1]);
     }
+    if job[i]=="hold_frame" {
+      assert(!seen_hold); seen_hold=1; hold=job[i+1];
+      assert(hold>=0 && hold<frames && floor(hold)==hold);
+    }
+    if job[i]=="reuse_identical" {
+      assert(!seen_reuse); seen_reuse=1; reuse=job[i+1];
+      assert(reuse==0 || reuse==1);
+    }
     i=i+2;
   }
-  if present { assert(a==b); } else { assert(a!=b); }
-  let result=list(); push(result,present); push(result,pan); return result;
+  if present { assert(a==b); } else { assert(a!=b && !seen_hold && !seen_reuse); }
+  let result=list(); push(result,present); push(result,pan);
+  push(result,hold); push(result,reuse); return result;
+}
+fn st_effective_frame(frame,motion) {
+  if motion[2]>=0 { return motion[2]; } return frame;
+}
+# Consecutive crops from the same immutable field are identical by
+# construction. Do not infer equality from image similarity or a hash.
+fn st_same_crop(frame,frames,motion) {
+  if frame==0 || !motion[0] || !motion[3] { return 0; }
+  let a=st_effective_frame(frame-1,motion); let b=st_effective_frame(frame,motion);
+  return nlp_offset(motion[1][0],a,frames)==nlp_offset(motion[1][0],b,frames)
+      && nlp_offset(motion[1][1],a,frames)==nlp_offset(motion[1][1],b,frames);
 }
 fn st_initial(n,a,b,frame,frames,motion) {
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(frame>=0 && frame<frames && floor(frame)==frame);
+  frame=st_effective_frame(frame,motion);
   if motion[0] { return nlp_frame(a,n,n,4,motion[1][0],motion[1][1],frame,frames); }
   return st_latent(n,a,b,frame,frames);
 }
@@ -71,7 +95,7 @@ fn main() {
     assert(fps>=4 && fps<=60 && floor(fps)==fps && 48000%fps==0);
     assert(frames/fps<=10);
   }
-  let motion=st_pan(job,n,a,b);
+  let motion=st_pan(job,n,a,b,frames);
   let latent=st_initial(n,a,b,frame,frames,motion);
   let cfg=nsu_sd15(128,32);
   nsu_config(cfg,n,len(pos)); nsu_config(cfg,n,len(neg));
@@ -82,11 +106,23 @@ fn main() {
   manifest=concat(manifest,concat(",\"frame\":",text(frame)));
   manifest=concat(manifest,concat(",\"frames\":",text(frames)));
   manifest=concat(manifest,concat(",\"unet_calls\":",text(calls)));
-  manifest=concat(manifest,concat(",\"sequence_unet_calls\":",text(calls*frames)));
+  let evaluated=frames; let j=1;
+  if batch && motion[3] {
+    while j<frames { if st_same_crop(j,frames,motion) { evaluated=evaluated-1; } j=j+1; }
+  }
+  manifest=concat(manifest,concat(",\"sequence_unet_calls\":",text(calls*evaluated)));
   if motion[0] {
     manifest=concat(manifest,",\"noise_mode\":\"world-pan\"");
     manifest=concat(manifest,concat(",\"pan_dy\":",text(motion[1][0])));
     manifest=concat(manifest,concat(",\"pan_dx\":",text(motion[1][1])));
+    if motion[2]>=0 { manifest=concat(manifest,concat(",\"hold_frame\":",text(motion[2]))); }
+    if motion[3] {
+      manifest=concat(manifest,",\"reuse_identical\":1");
+      if batch {
+        manifest=concat(manifest,concat(",\"evaluated_frames\":",text(evaluated)));
+        manifest=concat(manifest,concat(",\"reused_frames\":",text(frames-evaluated)));
+      }
+    }
   }
   if batch {
     let contexts=1; if scale!=0 && scale!=1 { contexts=2; }
@@ -106,13 +142,17 @@ fn main() {
   let source=nss_open("sd15-unet.safetensors");
   let bytes=plans[0][1]+plans[1][1]; let pairs=plans[0][2]+plans[1][2];
   if batch {
-    let i=0;
+    let i=0; let actual=0; let rgb=array(1);
     while i<frames {
-      let x=st_initial(n,a,b,i,frames,motion);
-      let rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs);
+      if !st_same_crop(i,frames,motion) {
+        let x=st_initial(n,a,b,i,frames,motion);
+        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs);
+        actual=actual+1;
+      }
       png(st_name(i),n*8,n*8,rgb);
       i=i+1;
     }
+    assert(actual==evaluated);
     wav("resonance.wav",48000,array(2*frames*48000/fps));
   } else {
     let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs);
