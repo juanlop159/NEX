@@ -948,3 +948,42 @@ Offline gate: python3 tests/sd15_sequence_resume_check.py bin/nex-darwin-arm64
 changed identity, altered committed PNG, missing/wrong-sized frame,
 and no-weight AVI finalization). Synthetic test PNGs do not constitute
 neural-render evidence.
+
+
+### Profile an actual frame before changing the compute backend
+
+Physical M4 recovery was reported at 77d9994: 757 and 798 seconds per
+completed 64px render, 98.9 and 115.7 MiB peak process RSS. Raw artifacts
+were not attached; see the owner-reported PR comment 7642920401.
+Do not infer system-wide memory or compute/I/O fractions from RSS.
+
+Mode 5 of creator_sd15_transition.nex renders the same single frame
+as mode 0, with an opt-in timing stream preceding the unchanged manifest.
+It measures CLIP encoding, U-Net source open, 32 stage intervals per
+denoiser pass, DDIM updates, TAESD decode and PNG export. The U-Net stage
+intervals include range reads, activation work, validation and timing/
+trace overhead. They are not pure kernel timings. CFG evaluates negative
+then positive; guidance 0/1 evaluates only one context. Cached paths
+retain their existing cache semantics. No default dispatch changes.
+
+Run the weight-free sampler and profile grammar checks, then collect a
+real profile on the same hardware and job as the baseline:
+
+```sh
+python3 tests/sd_sampler_check.py bin/nex-darwin-arm64
+python3 tests/sd15_render_profile_check.py
+python3 tests/sd15_render_profile.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job "$JOB" --out "$PROFILE_OUT" --frame 0
+```
+
+Use a new output directory and trusted immutable local weights. The
+driver retains the live log, source/binary/weight identities, stage
+ranking, PNG and report. On timeout it preserves a partial log and
+failure status, never a passing result. Optional --baseline-png checks
+decoded RGB equality to a caller-supplied matching unprofiled output;
+the caller must establish that image's provenance. The profile
+instrumentation changes elapsed time; compare candidates with the same
+instrumentation, job, hardware and repeated isolated A/B runs.
+Focus subsequent optimizations on measured dominant stages, then run
+full trajectory and RGB parity. No GPU acceleration or speedup claimed.
