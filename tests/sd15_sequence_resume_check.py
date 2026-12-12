@@ -132,6 +132,38 @@ def main():
         p=subprocess.run([str(exe),"movie",".","12","5","sequence.avi"],cwd=d,capture_output=True,text=True,timeout=300)
         assert p.returncode==0,p.stderr
         check_video(d,5,12)
-    print("PASS sequence checkpoint recovery, exact reuse, identity/tamper refusal, no-weight AVI finish, Q8 nonadjacent recovery and strength-aware recovery")
+    with tempfile.TemporaryDirectory() as tmp:
+        d=pathlib.Path(tmp)
+        job=dict(seed=17,end_seed=17,frames=5,steps=2,guidance=7.5,latent_side=8,
+                 camera_path_q8=[[0,0,0],[1,0,128],[2,0,0],[3,0,128],[4,0,0]],reuse_identical=2,
+                 positive_ids=[1,2,3],negative_ids=[4,5],
+                 positive_context_keys=[[0,[1,2,3]],[2,[7,8,9]],[4,[1,2,3]]])
+        identity=dict(job=job,source_commit="synthetic context loop")
+        calls=[]
+        def produce_context(i,p):
+            calls.append(i)
+            image=p/"transition.png"
+            image.write_bytes(rgba_png(64,64,bytes([i*40,20,30,255])*4096))
+            return image,dict(wall_seconds=0,peak_rss_bytes=0)
+        first=advance(d,identity,5,64,64,produce_context,2)
+        assert calls==[0,1] and len(first)==2
+        changed=dict(identity,job=dict(job,positive_context_keys=[[0,[1,2,3]],[2,[7,8,10]],[4,[1,2,3]]]))
+        try: advance(d,changed,5,64,64,produce_context)
+        except AssertionError: pass
+        else: raise AssertionError("changed context accepted")
+        state=advance(d,identity,5,64,64,produce_context)
+        assert calls==[0,1,2,3] and state[4]["metrics"]=={"reused_from":0}
+        assert state[4]["sha256"]==state[0]["sha256"] and state[2]["sha256"]!=state[0]["sha256"]
+        (d/"sd15-transition.json").write_text(json.dumps(job))
+        r=subprocess.run([str(exe),"run",str(TOOL),"-2","12"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert r.returncode==0,r.stderr
+        m=json.loads(r.stdout); assert m["clip_calls"]==3 and m["sequence_cold_clip_calls"]==10
+        assert m["camera_source_frames"]==[0,1,2,3,0]
+        r=subprocess.run([str(exe),"run",str(TOOL),"4","12"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert r.returncode==0 and json.loads(r.stdout)==m
+        r=subprocess.run([str(exe),"movie",".","12","5","sequence.avi"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert r.returncode==0,r.stderr
+        check_video(d,5,12)
+    print("PASS sequence checkpoint recovery, exact reuse, identity/tamper refusal, no-weight AVI finish, Q8 nonadjacent recovery, strength-aware and context-aware recovery")
 
 if __name__=="__main__": main()
