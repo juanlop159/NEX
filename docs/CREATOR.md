@@ -653,3 +653,43 @@ checks optimality and infeasibility. Estimates are not disk bytes,
 RSS, wall time or measured savings. The 16MiB actual snapshot byte
 guard still applies. The existing fixed-segment executor is unchanged;
 this is an offline planning capability, not automatic dispatch yet.
+
+### Optional adaptive executor dispatch
+
+The recovered original-weight runner accepts both
+--segment-mac-limit and --snapshot-values-limit together with
+--segment-stages (now the maximum gap when adaptive mode is on).
+It calls the NEX planner before inference and independently checks
+the returned boundaries and logical budgets. Positive and negative
+contexts use separate plans, reused across diffusion steps. A partial
+job can replan from its committed stage under new budgets, without
+changing neural inputs or checkpoint identity. Impossible budgets
+fail closed; no automatic relaxation. Both flags omitted retains the
+previous fixed-step behavior. Example addition to the existing command:
+
+```sh
+--segment-stages 8 --segment-mac-limit 4000000000 --snapshot-values-limit 4194304
+```
+
+The planner's logical field limit is not the serialized byte limit;
+the existing 16MiB runtime guard still applies. This dispatch uses
+the original SD widths only. No real-weight adaptive run or measured
+speedup is claimed. Hosted orchestration remains Python.
+
+## Lossless compact stage exchange
+
+For freshly advanced down-path stages 2..13 the current activation
+is also the last retained skip. The Creator process protocol emits
+it only once (NEX-SD-STATE/2, final skip length -1), reconstructing
+the duplicate on the host. The next ephemeral input may omit that
+same proven duplicate using an explicit last-skip-alias/1 marker.
+The NEX restore validates the stage and expected shapes; v1 remains
+supported. Persisted trajectory JSON, hash and neural arithmetic
+are unchanged. Resumed stages no longer parse the initial latent
+or allocate a start state before restoring, and a single-branch
+DDIM update no longer parses the unused context. This is not a new
+snapshot storage format or permission to exceed the 16MiB guard.
+The test checks eight cuts, exact canonical state against full
+input and continuous execution, and malformed aliases. It measures
+synthetic input and output bytes elided against the unchanged v1 wire
+encoder; wall/RSS improvement not claimed.

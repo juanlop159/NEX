@@ -14,7 +14,7 @@ def hash_state(state):
 def decode_snapshot(text):
     assert len(text)<=LIMIT,"snapshot stdout exceeds cap"
     lines=iter(text.splitlines())
-    assert next(lines)=="NEX-SD-STATE/1"
+    header=next(lines); assert header in ("NEX-SD-STATE/1","NEX-SD-STATE/2")
     def number():
         v=float(next(lines)); assert math.isfinite(v) and abs(v)<=1e100; return v
     def integer(lo,hi):
@@ -22,10 +22,19 @@ def decode_snapshot(text):
     def vector():
         return [number() for _ in range(integer(0,1048576))]
     done=integer(0,32); h=integer(1,64); c=integer(1,1280)
-    x=vector(); t=vector(); skips=[vector() for _ in range(integer(0,12))]
+    x=vector(); t=vector(); count=integer(0,12); skips=[]
+    for i in range(count):
+        size=integer(-1,1048576)
+        if size==-1:
+            assert header=="NEX-SD-STATE/2" and 2<=done<=13 and i==count-1
+            skips.append(x.copy())
+        else:
+            assert header!="NEX-SD-STATE/2" or i!=count-1,"missing alias marker"
+            skips.append([number() for _ in range(size)])
+    if header=="NEX-SD-STATE/2": assert 2<=done<=13 and count==done-1
     channels=vector(); trace=vector()
     assert len(x)==h*h*c and len(channels)==len(skips) and len(trace)==3*done
-    assert next(lines)=="END NEX-SD-STATE/1" and next(lines,None) is None
+    assert next(lines)=="END "+header and next(lines,None) is None
     return [done,h,c,x,t,skips,channels,trace]
 
 def save_state(path,identity,state):
@@ -50,10 +59,18 @@ def load_state(path,identity):
     assert hash_state(obj["state"])==obj["state_sha256"],"snapshot hash mismatch"
     return obj["state"]
 
-def segment(prefix,cwd,target,state,logdir,timeout):
+def compact_stage_input(state):
+    # Preserve canonical state and hash on disk. Only the ephemeral NEX
+    # input loses the proven duplicate; v1 remains accepted everywhere.
+    if not 2<=state[0]<=13 or not state[5]: return canonical(state)
+    if canonical(state[3])!=canonical(state[5][-1]): return canonical(state)
+    q=list(state); q[5]=[*state[5][:-1],[]]; q.append("last-skip-alias/1")
+    return canonical(q)
+
+def segment(prefix,cwd,target,state,logdir,timeout,compact=False):
     # Only the harness-owned temporary directory is modified.
     resume=cwd/"unet-state.json"
-    if state is not None: resume.write_bytes(canonical(state))
+    if state is not None: resume.write_bytes(compact_stage_input(state) if compact else canonical(state))
     else: resume.unlink(missing_ok=True)
     start=state[0] if state is not None else 0
     assert start<target<=32
@@ -69,7 +86,7 @@ def segment(prefix,cwd,target,state,logdir,timeout):
     assert log.stat().st_size<=LIMIT
     result=decode_snapshot(log.read_text())
     assert result[0]==target
-    return result,dict(start=start,target=target,seconds=time.monotonic()-before,log=log.name,log_sha256=digest(log))
+    return result,dict(start=start,target=target,seconds=time.monotonic()-before,log=log.name,log_sha256=digest(log),snapshot_wire_bytes=log.stat().st_size)
 
 def main():
     if not __debug__: raise SystemExit("assertions must be enabled")

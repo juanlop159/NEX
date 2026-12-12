@@ -1,5 +1,5 @@
 # Hosted diagnostic snapshot codec. Computation remains in NEX.
-# Generic file writes are unavailable; a test harness persists stdout.
+# Host harness provides atomic persistence and locks; write_text alone does not.
 # Snapshot is trusted local data bound to an immutable job by its harness.
 use "sd_journey.nex";
 use "json.nex";
@@ -12,15 +12,21 @@ fn nsj_copy_numbers(v,expected) {
 }
 fn nsj_restore(raw,n,nk,cfg) {
   assert(len(raw)>=2 && len(raw)<=16777216);
-  let q=json_parse(raw); assert(len(q)==8);
+  let q=json_parse(raw); assert(len(q)==8 || len(q)==9);
+  let alias=0; if len(q)==9 { assert(q[8]=="last-skip-alias/1"); alias=1; }
   let ops=nsj_program(cfg); let l=nsj_layout(cfg,n,q[0],ops);
   assert(q[1]==l[0] && q[2]==l[1] && len(q[5])==len(l[2]) && len(q[6])==len(l[3]));
+  if alias { assert(q[0]>=2 && q[0]<=13 && len(l[2])>0); }
   let state=list(); push(state,q[0]); push(state,q[1]); push(state,q[2]);
   push(state,nsj_copy_numbers(q[3],l[0]*l[0]*l[1]));
   let td=0; if q[0]>0 { td=4*cfg[1]; }
   push(state,nsj_copy_numbers(q[4],td)); let skips=list(); let channels=list();
   let i=0; while i<len(l[2]) {
-    push(skips,nsj_copy_numbers(q[5][i],l[2][i])); assert(q[6][i]==l[3][i]);
+    if alias && i==len(l[2])-1 {
+      assert(len(q[5][i])==0 && l[2][i]==len(state[3]));
+      push(skips,state[3]);
+    } else { push(skips,nsj_copy_numbers(q[5][i],l[2][i])); }
+    assert(q[6][i]==l[3][i]);
     push(channels,q[6][i]); i=i+1;
   }
   push(state,skips); push(state,channels); let trace=list();
@@ -41,4 +47,25 @@ fn nsj_emit(state,n,nk,cfg) {
   nsj_emit_vector(state[3]); nsj_emit_vector(state[4]); print(len(state[5]));
   let i=0; while i<len(state[5]) { nsj_emit_vector(state[5][i]); i=i+1; }
   nsj_emit_vector(state[6]); nsj_emit_vector(state[7]); print("END NEX-SD-STATE/1"); return 0;
+}
+
+# A freshly advanced down-stage state has one exact alias: y is pushed
+# onto the skip stack and also assigned to state[3] in nsj_advance.
+# Only the caller that just advanced to a strictly later stage may use
+# this encoder. Other callers retain the general v1 encoder.
+fn nsj_emit_advanced(state,n,nk,cfg) {
+  if state[0]<2 || state[0]>13 { return nsj_emit(state,n,nk,cfg); }
+  nsj_validate(state,n,nk,cfg,nsj_program(cfg));
+  let k=len(state[5])-1; assert(k>=0 && len(state[5][k])==len(state[3]));
+  # Validate the alias invariant, including serialization of signed zero.
+  let i=0; while i<len(state[3]) {
+    assert(state[3][i]==state[5][k][i]);
+    if state[3][i]==0 { assert(text(state[3][i])==text(state[5][k][i])); }
+    i=i+1;
+  }
+  print("NEX-SD-STATE/2"); print(state[0]); print(state[1]); print(state[2]);
+  nsj_emit_vector(state[3]); nsj_emit_vector(state[4]); print(len(state[5]));
+  i=0; while i<k { nsj_emit_vector(state[5][i]); i=i+1; }
+  print(0-1); nsj_emit_vector(state[6]); nsj_emit_vector(state[7]);
+  print("END NEX-SD-STATE/2"); return 0;
 }
