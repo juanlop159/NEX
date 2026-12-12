@@ -41,5 +41,18 @@ def main():
         try: parse_batch_audit("\n".join(lines[:-1]+[json.dumps(bad)]),job,bad)
         except AssertionError: pass
         else: raise AssertionError("false camera evidence accepted")
-    print("PASS batch audit: 5 legacy crop plans, 5 valid ledgers, 26 invalid records")
+    guided=dict(job,guidance=7.5,guidance_rescale_keys_q8=[[0,0],[1,128],[2,256],[3,128],[4,0]])
+    manifest=dict(camera_manifest(guided,0),guidance_rescale_curve_q8=[0,128,256,128,0],
+                  evaluated_frames=3,unet_calls=4,sequence_unet_calls=12,
+                  planned_kv_pairs=32,planned_extra_avoided_kv_pairs=64)
+    lines=["NEX-BATCH-AUDIT/1","FRAME 0 1 0 32","FRAME 1 1 32 32","FRAME 2 1 32 32",
+           "FRAME 3 0 0 0","FRAME 4 0 0 0","TOTAL 3 64",json.dumps(manifest)]
+    assert parse_batch_audit("\n".join(lines),guided,manifest)["evaluated_frames"]==3
+    for bad in (dict(manifest,camera_source_frames=[0,1,0,1,0]),
+                dict(manifest,guidance_rescale_curve_q8=[0,128,0,128,0]),
+                dict(manifest,guidance_rescale_curve_q8=[False,128,256,128,0])):
+        try: parse_batch_audit("\n".join(lines[:-1]+[json.dumps(bad)]),guided,manifest)
+        except AssertionError: pass
+        else: raise AssertionError("false guidance/crop evidence accepted")
+    print("PASS batch audit: 5 legacy crop plans, 6 valid ledgers, 29 invalid records")
 if __name__=="__main__": main()
