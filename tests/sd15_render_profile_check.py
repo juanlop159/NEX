@@ -33,5 +33,21 @@ def main():
         try: parse(bad,job,wrong)
         except AssertionError: pass
         else: raise AssertionError("matching manifests with wrong invocation count accepted")
-    print("PASS profile grammar: 3 valid cases, 21 refusals")
+        cached_job=dict(job,weight_cache_bytes=120)
+        cached_plan=dict(plan,weight_cache_bytes=120)
+        cached=lines[:-1]+["WEIGHT_CACHE 1 120 1 3 30",json.dumps(cached_plan)]
+        r=parse(cached,cached_job,cached_plan)
+        assert r["weight_cache"]==dict(entries=1,logical_bytes=120,hits=1,misses=3,avoided_source_bytes=30)
+        for invalid in ("WEIGHT_CACHE 513 120 1 3 30",
+                        "WEIGHT_CACHE 1 128 1 3 30",
+                        "WEIGHT_CACHE 1 120 1 0 30",
+                        "WEIGHT_CACHE 1 120 1 3 0",
+                        "WEIGHT_CACHE 0 0 1 3 30",
+                        "WEIGHT_CACHE 1 121 1 3 30",
+                        "WEIGHT_CACHE 1 120 0 3 30"):
+            bad=cached[:-2]+[invalid,cached[-1]]
+            try: parse(bad,cached_job,cached_plan)
+            except (AssertionError,ValueError,IndexError): pass
+            else: raise AssertionError("invalid cache telemetry accepted")
+    print("PASS profile grammar: 6 valid cases, 42 refusals")
 if __name__=="__main__": main()
