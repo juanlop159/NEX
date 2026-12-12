@@ -23,8 +23,21 @@ fn ncp_keys_units(n,frames,keys,units) {
 # Round displacement relative to the segment start, ties away from zero.
 # A two-key path reproduces the legacy linear pan exactly.
 fn ncp_keys(n,frames,keys) { return ncp_keys_units(n,frames,keys,1); }
-fn ncp_plan_units(n,frames,keys,units) {
+# Exact cubic smoothstep displacement in integer coordinate units.
+# With span <=119 and |delta|<=8192, all integer products fit in f64.
+fn ncp_offset_ease(delta,j,length,ease) {
+  assert(ease==0 || ease==1);
+  if ease==0 { return nlp_offset(delta,j,length); }
+  let span=length-1;
+  assert(span>=1 && span<=119 && j>=0 && j<=span && floor(j)==j);
+  assert(abs(delta)<=8192 && floor(delta)==delta);
+  let numerator=j*j*(3*span-2*j); let denominator=span*span*span;
+  let value=floor((2*abs(delta)*numerator+denominator)/(2*denominator));
+  if delta<0 { return 0-value; } return value;
+}
+fn ncp_plan_ease(n,frames,keys,units,ease) {
   ncp_keys_units(n,frames,keys,units);
+  assert(ease==0 || ease==1);
   let coords=array(2*frames); let min_y=0; let min_x=0; let max_y=0; let max_x=0;
   let segment=0;
   while segment+1<len(keys) {
@@ -32,8 +45,8 @@ fn ncp_plan_units(n,frames,keys,units) {
     let length=b[0]-a[0]+1; let j=0;
     while j<length {
       let i=a[0]+j;
-      let y=a[1]+nlp_offset(b[1]-a[1],j,length);
-      let x=a[2]+nlp_offset(b[2]-a[2],j,length);
+      let y=a[1]+ncp_offset_ease(b[1]-a[1],j,length,ease);
+      let x=a[2]+ncp_offset_ease(b[2]-a[2],j,length,ease);
       coords[2*i]=y; coords[2*i+1]=x;
       min_y=min(min_y,y); min_x=min(min_x,x);
       max_y=max(max_y,y); max_x=max(max_x,x);
@@ -45,8 +58,9 @@ fn ncp_plan_units(n,frames,keys,units) {
   bounds[0]=floor(min_y/units); bounds[1]=floor(min_x/units);
   bounds[2]=n+floor((max_y+units-1)/units)-bounds[0];
   bounds[3]=n+floor((max_x+units-1)/units)-bounds[1];
-  let result=list(); push(result,coords); push(result,bounds); push(result,len(keys)); push(result,units); return result;
+  let result=list(); push(result,coords); push(result,bounds); push(result,len(keys)); push(result,units); push(result,ease); return result;
 }
+fn ncp_plan_units(n,frames,keys,units) { return ncp_plan_ease(n,frames,keys,units,0); }
 fn ncp_plan(n,frames,keys) { return ncp_plan_units(n,frames,keys,1); }
 fn ncp_origin(plan,frame) {
   assert(frame>=0 && floor(frame)==frame && 2*frame+1<len(plan[0]));
