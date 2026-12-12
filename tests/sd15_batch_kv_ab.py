@@ -29,8 +29,16 @@ def compare(a,b):
     assert n==bb["evaluated_frames"] and n>1
     assert aa["retained_pairs_per_frame"]==bb["retained_pairs_per_frame"]==planned and planned>0
     assert aa["extra_avoided_kv_pairs"]==0 and bb["extra_avoided_kv_pairs"]==extra==planned*(n-1)
+    evaluated=0
     for i,(f,g) in enumerate(zip(aa["frames"],bb["frames"])):
         assert f["frame"]==g["frame"]==i and f["evaluated"]==g["evaluated"]
+        assert type(f["evaluated"]) is bool
+        ran=f["evaluated"]
+        assert f["prior_pairs"]==0 and f["filled_pairs"]==planned*ran
+        assert g["prior_pairs"]==(planned if ran and evaluated else 0)
+        assert g["filled_pairs"]==planned*ran
+        evaluated+=int(ran)
+    assert evaluated==n
     assert len(aa["frames"])==len(bb["frames"])==x["frames"]
     def metric(r):
         found=[m for m in r["timings"] if m.get("kind")=="audited_batch"]
