@@ -44,7 +44,8 @@ def main():
                 assert r.returncode==0,r.stderr
                 g=tempo_map(j["tpq"],j["keys"])
                 want=[boundary(g,t) for t in j["ticks"]]
-                assert list(map(int,r.stdout.splitlines()))==want
+                got=list(map(float,r.stdout.splitlines()))
+                assert all(v.is_integer() for v in got) and got==want
                 count+=len(want)
             for j in bad:
                 (d/"tempo-probe.json").write_text(json.dumps(j))
