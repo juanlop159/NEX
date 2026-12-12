@@ -28,5 +28,10 @@ def main():
             try: parse(bad,job,plan)
             except (AssertionError,ValueError,IndexError): pass
             else: raise AssertionError("invalid profile accepted")
-    print("PASS profile grammar: 3 valid cases, 18 refusals")
+        wrong=dict(plan,unet_calls=plan["unet_calls"]+2)
+        bad=lines[:-1]+[json.dumps(wrong)]
+        try: parse(bad,job,wrong)
+        except AssertionError: pass
+        else: raise AssertionError("matching manifests with wrong invocation count accepted")
+    print("PASS profile grammar: 3 valid cases, 21 refusals")
 if __name__=="__main__": main()
