@@ -1128,3 +1128,31 @@ fixture. The focused synthetic tests verify exact block packing,
 budget rejection, session isolation, full U-Net output equality for both
 linear routes, and profiler accounting; they do not establish performance
 or original-weight parity.
+
+
+### Per-render resident-memory evidence
+
+The profile report schema is now nex-render-profile/2. In addition to
+the existing NEX timing trace and logical cache counters, the Python
+test driver uses POSIX wait4 for the direct NEX subprocess, including
+timeout and nonzero exit results. Linux ru_maxrss is converted from KiB
+to bytes; Darwin already reports bytes. The report includes
+peak_rss_bytes and peak_rss_scope=direct-render-process/wait4.
+This is neither system-wide unified-memory usage nor a measurement of
+descendant processes, Metal allocations, Python memory or physical SSD
+traffic. The OS high-water measure may include inherited resident pages.
+
+The paired benchmark requires v2 reports on both sides, exact job and
+source provenance and equal decoded RGB. Wall and U-Net ratios are
+reference/candidate (higher favors candidate); RSS ratio is
+candidate/reference (lower favors candidate); RSS delta is candidate
+minus reference in bytes. The logical residency cap remains distinct
+from process RSS. Do not compare v1 reports as if missing RSS were zero.
+The subprocess test exercises real allocation with touched pages,
+nonzero exit, timeout, log preservation and unit conversion without
+model checkpoints. No inference math or default dispatch is changed.
+
+Stage 1 has been merged through #56. Stage 2 remains pinned to
+77d9994 on stabilization/image-foundation-02 while conformance finishes.
+The profile changes are confined to the research branch, not that
+frozen integration candidate.
