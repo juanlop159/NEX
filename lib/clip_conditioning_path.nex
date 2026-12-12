@@ -1,0 +1,18 @@
+# CLIP keyframe encoder. Batch banks are immutable within one job;
+# cold frame recovery encodes just the selected descriptor endpoints.
+use "conditioning_path.nex";
+use "clip_text.nex";
+fn nctx_encode_bank(path,plan,config) {
+  let bank=list(); let i=0;
+  while i<len(plan[0]) {
+    push(bank,ncl_encode(path,plan[0][i],config)); i=i+1;
+  }
+  return bank;
+}
+fn nctx_encode_frame(path,plan,frame,config) {
+  let at=nctx_at(plan,frame);
+  let a=ncl_encode(path,plan[0][at[0]],config);
+  if at[0]==at[1] { return a; }
+  let b=ncl_encode(path,plan[0][at[1]],config);
+  return nctx_blend(a,b,at[2]);
+}
