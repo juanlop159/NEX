@@ -5,6 +5,7 @@ use "../lib/json.nex";
 use "../lib/latent_pan.nex";
 use "../lib/camera_path.nex";
 use "../lib/camera_subpixel.nex";
+use "../lib/sd_guidance_curve.nex";
 use "../lib/clip_tokenizer.nex";
 
 fn st_seed(seed) { assert(seed>=1 && seed<2147483647 && floor(seed)==seed); return seed; }
@@ -99,6 +100,18 @@ fn st_same_crop(frame,frames,motion) {
   let same_x=nlp_offset(motion[1][1],a,frames)==nlp_offset(motion[1][1],b,frames);
   return same_y && same_x;
 }
+fn st_render_sources(frames,motion,curve) {
+  let base=array(frames); let i=0;
+  while i<frames {
+    base[i]=i;
+    if st_same_crop(i,frames,motion) {
+      if motion[0]>=2 { base[i]=motion[4][i]; }
+      else { base[i]=base[i-1]; }
+    }
+    i=i+1;
+  }
+  return ngc_sources(base,curve,motion[3]);
+}
 fn st_initial(n,a,b,frame,frames,motion) {
   assert(frames>=2 && frames<=120 && floor(frames)==frames);
   assert(frame>=0 && frame<frames && floor(frame)==frame);
@@ -183,7 +196,7 @@ fn main() {
   let kv_reuse=st_kv_reuse(job,budget);
   let linear_policy=st_linear_policy(job);
   let weight_budget=st_weight_budget(job);
-  let rescale=sg_rescale(job,scale);
+  let curve=ngc_job(job,frames,scale);
   sg_ids(pos); sg_ids(neg);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
   if batch {
@@ -192,6 +205,8 @@ fn main() {
   }
   let motion=st_pan(job,n,a,b,frames);
   let latent=st_initial(n,a,b,frame,frames,motion);
+  let sources=st_render_sources(frames,motion,curve);
+  let rescale=ngc_strength(curve,frame);
   let cfg=nsu_sd15(128,32);
   nsu_config(cfg,n,len(pos)); nsu_config(cfg,n,len(neg));
   let plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy);
@@ -203,7 +218,7 @@ fn main() {
   manifest=concat(manifest,concat(",\"unet_calls\":",text(calls)));
   let evaluated=frames; let j=1;
   if motion[3] {
-    while j<frames { if st_same_crop(j,frames,motion) { evaluated=evaluated-1; } j=j+1; }
+    while j<frames { if sources[j]!=j { evaluated=evaluated-1; } j=j+1; }
   }
   manifest=concat(manifest,concat(",\"sequence_unet_calls\":",text(calls*evaluated)));
   if motion[0] {
@@ -212,7 +227,7 @@ fn main() {
       else { manifest=concat(manifest,",\"noise_mode\":\"world-keyframes\""); }
       manifest=concat(manifest,concat(",\"camera_keys\":",text(motion[1][2])));
       if motion[1][4] { manifest=concat(manifest,",\"camera_ease\":1"); }
-      manifest=concat(manifest,concat(",\"camera_source_frames\":",ncp_sources_json(motion[4])));
+      manifest=concat(manifest,concat(",\"camera_source_frames\":",ncp_sources_json(sources)));
       manifest=concat(manifest,concat(",\"world_height\":",text(motion[1][1][2])));
       manifest=concat(manifest,concat(",\"world_width\":",text(motion[1][1][3])));
       let origin=ncp_origin(motion[1],st_effective_frame(frame,motion));
@@ -252,6 +267,10 @@ fn main() {
   if context_ids[0] { manifest=concat(manifest,",\"prompt_files\":1"); }
   if linear_policy==1 { manifest=concat(manifest,",\"linear_policy\":1"); }
   if weight_budget>0 { manifest=concat(manifest,concat(",\"weight_cache_bytes\":",text(weight_budget))); }
+  if curve[0] {
+    manifest=concat(manifest,concat(",\"guidance_rescale_curve_q8\":",ngc_json(curve[2])));
+    if curve[3] { manifest=concat(manifest,",\"guidance_rescale_ease\":1"); }
+  }
   if rescale>0 { manifest=concat(manifest,concat(",\"guidance_rescale\":",text(rescale))); }
   manifest=concat(manifest,"}");
   if mode==0-1 || mode==0-2 { print(manifest); return 0; }
@@ -291,19 +310,19 @@ fn main() {
     let i=0; let actual=0; let rgb=array(1);
     while i<frames {
       let prior=0; let ran=0; let filled=0;
-      if !st_same_crop(i,frames,motion) {
+      if sources[i]==i {
         let x=st_initial(n,a,b,i,frames,motion);
         if !kv_reuse && actual>0 { plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy); }
         let expected_prior=0;
         if kv_reuse && actual>0 { expected_prior=plans[0][2]+plans[1][2]; }
         prior=nsg_filled(plans);
         assert(prior==expected_prior);
-        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile,rescale);
+        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile,ngc_strength(curve,i));
         filled=nsg_filled(plans); ran=1;
         extra_pairs=extra_pairs+prior; actual=actual+1;
       } else {
         if motion[3]==2 {
-          let source_frame=motion[4][i]; assert(source_frame>=0 && source_frame<i);
+          let source_frame=sources[i]; assert(source_frame>=0 && source_frame<i);
           let saved=image_read(st_name(source_frame));
           assert(saved[0]==n*8 && saved[1]==n*8);
           nt_shape(saved[2],n*n*64*3); rgb=saved[2];
