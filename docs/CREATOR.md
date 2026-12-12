@@ -1028,3 +1028,54 @@ preflight manifests and 3 refusals.
 The profiler audit found matching preflight/final manifests could both
 misstate the number of U-Net calls. The parser now reconciles the count
 with the measured 32-stage records and requested step/CFG route.
+
+
+### Session-local shared linear backend (experimental)
+
+Set linear_policy=1 in sd15-transition.json to select the NEX shared
+activation-tile projection kernel for all SD U-Net linear and 1x1
+operators, including timestep/residual projections, self/cross attention
+and GEGLU. The convolution, CLIP, attention reduction, scheduler and
+decoder routes remain unchanged. Default or explicit zero selects the
+established reference. The policy is bound to the private validated
+model session, not global mutable state. No precision or tolerance
+change; the same per-output ascending reduction and bias placement
+are retained. The selected row partition may differ for tail blocks.
+The policy is in the manifest and durable job identity, so a resume
+cannot silently change it. Single frames, batch and profiler all use
+the same route.
+
+Earlier original-weight Linux operator measurements at 0d6e987 reported
+1.9374x and 1.3909x median operator interval ratios for two shared
+projection shapes; process wall ratios were only 1.0770x and 1.0500x.
+Other kernel candidates were slower. These measurements motivate the
+experiment, not a whole-U-Net or M4 acceleration claim.
+
+New synthetic gates compare full U-Net traces and final epsilon
+against the original reference and complete DDIM trajectories at
+CFG 0/1/2, with exact serialized output. Existing independent numerical
+tolerances remain unchanged. Transition preflight validates the policy
+for both supported sides and rejects unknown policy values.
+
+For actual M4 performance, run the matched end-to-end harness on a
+clean exact checkout with the same previously verified weights and job:
+
+```sh
+python3 tests/sd_unet_check.py bin/nex-darwin-arm64
+python3 tests/sd_sampler_check.py bin/nex-darwin-arm64
+python3 tests/sd15_linear_render_ab_check.py
+python3 tests/sd15_linear_render_ab.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job "$JOB" --out "$AB_OUT" --frame 0 --pairs 1
+```
+
+The harness changes only linear_policy, runs both actual frame
+profiles, verifies exact decoded RGB, compares source/binary/weight/
+platform/job identity, and stores stage breakdowns and paired wall/
+U-Net ratios. One pair is exploratory, no separate warmup; use three
+or more alternating pairs under isolated load before deciding whether
+to promote the route. Do not claim full original-weight independent
+FP64 parity from a two-backend comparison. Retain existing original
+oracle gates, and do not change default dispatch until parity and
+performance are measured. This is CPU/reference-kernel work, not
+Metal integration.
