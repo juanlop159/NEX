@@ -1,0 +1,42 @@
+# Compile SI string designs to the existing bounded sample timeline.
+use "audio_string_design.nex";
+use "audio_sequence.nex";
+fn nasd_compile(frames,fps,designs) {
+  assert(len(designs)<=32);
+  let events=list(); let reports=list(); let i=0;
+  while i<len(designs) {
+    let report=nad_event(designs[i]);
+    push(events,report[0]); push(reports,report); i=i+1;
+  }
+  let plan=nas_plan(frames,fps,events);
+  let result=list(); push(result,events); push(result,reports); push(result,plan); return result;
+}
+fn nasd_vector_json(a) {
+  let s="["; let i=0;
+  while i<len(a) {
+    if i>0 { s=concat(s,","); }
+    s=concat(s,text(a[i])); i=i+1;
+  }
+  return concat(s,"]");
+}
+fn nasd_events_json(events) {
+  let s="["; let i=0;
+  while i<len(events) {
+    if i>0 { s=concat(s,","); }
+    s=concat(s,nasd_vector_json(events[i])); i=i+1;
+  }
+  return concat(s,"]");
+}
+fn nasd_report_json(reports) {
+  let s="["; let i=0;
+  while i<len(reports) {
+    if i>0 { s=concat(s,","); }
+    let r=reports[i];
+    s=concat(s,concat("{\"tension_mn\":",text(r[1])));
+    s=concat(s,concat(",\"fundamental_hz\":",text(r[2][0])));
+    s=concat(s,concat(",\"stiffness_b\":",text(r[2][1])));
+    s=concat(s,concat(",\"stress_pa\":",text(r[2][2]))); s=concat(s,"}");
+    i=i+1;
+  }
+  return concat(s,"]");
+}
