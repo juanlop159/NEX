@@ -72,3 +72,22 @@ fn nctx_cold_calls(plan,frame) {
   let at=nctx_at(plan,frame);
   if at[0]==at[1] { return 1; } return 2;
 }
+
+# Interpolate already encoded CLIP vectors; never interpolate token IDs.
+# Exact endpoints avoid arithmetic drift. Shape/finite contracts unchanged.
+fn nctx_blend(a,b,alpha) {
+  assert(alpha>=0 && alpha<=256 && floor(alpha)==alpha);
+  nt_shape(a,len(a)); nt_shape(b,len(a)); nt_finite(a); nt_finite(b);
+  if alpha==0 { return a; } if alpha==256 { return b; }
+  let t=alpha/256; let out=array(len(a)); let i=0;
+  while i<len(out) { out[i]=(1-t)*a[i]+t*b[i]; i=i+1; }
+  nt_finite(out); return out;
+}
+fn nctx_apply(bank,plan,frame,width) {
+  nt_dim(width); assert(len(bank)==len(plan[0]));
+  let at=nctx_at(plan,frame);
+  let a=bank[at[0]]; let b=bank[at[1]];
+  let size=len(plan[0][0])*width;
+  nt_shape(a,size); nt_shape(b,size);
+  return nctx_blend(a,b,at[2]);
+}
