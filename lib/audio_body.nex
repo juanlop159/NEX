@@ -1,0 +1,45 @@
+# Causal feed-forward modal body resonance (not reciprocal string coupling).
+# Each mode: [frequency_mHz, T60_ms, signed gain_Q15, exchange_channels].
+# h[0]=0; h[n]=g*(1-r)*r^(n-1)*sin(n*theta), n>=1.
+# Absolute impulse sum <= abs(g), independent of mode frequency.
+fn nab_mode(m) {
+  assert(len(m)==4);
+  assert(m[0]>=20000 && m[0]<=21600000 && floor(m[0])==m[0]);
+  assert(m[1]>=10 && m[1]<=10000 && floor(m[1])==m[1]);
+  assert(abs(m[2])<=16384 && m[2]!=0 && floor(m[2])==m[2]);
+  assert(m[3]==0 || m[3]==1);
+  let theta=6.283185307179586*m[0]/48000000;
+  let r=exp(0-6.907755278982137/(48*m[1]));
+  let c=array(4); c[0]=2*r*cos(theta); c[1]=r*r;
+  c[2]=(m[2]/32767)*(1-r)*sin(theta); c[3]=r; return c;
+}
+fn nab_plan(count,modes) {
+  assert(count>=2 && count<=480000 && floor(count)==count);
+  assert(len(modes)>=1 && len(modes)<=8);
+  let sum=0; let tail=0; let i=0;
+  while i<len(modes) {
+    nab_mode(modes[i]); sum=sum+abs(modes[i][2]);
+    tail=max(tail,modes[i][1]); i=i+1;
+  }
+  let work=count*len(modes); assert(sum<=32767 && work<=2000000);
+  let p=array(3); p[0]=len(modes); p[1]=tail; p[2]=work; return p;
+}
+fn nab_apply(dry,modes) {
+  assert(len(dry)%2==0); let count=len(dry)/2; nab_plan(count,modes);
+  let out=array(len(dry)); let i=0;
+  while i<len(dry) { out[i]=dry[i]; i=i+1; }
+  let j=0;
+  while j<len(modes) {
+    let m=modes[j]; let c=nab_mode(m); let ch=0;
+    while ch<2 {
+      let prev=0; let older=0; i=1;
+      while i<count {
+        let y=c[0]*prev-c[1]*older+c[2]*dry[2*(i-1)+(ch+m[3])%2];
+        out[2*i+ch]=out[2*i+ch]+y; older=prev; prev=y; i=i+1;
+      }
+      ch=ch+1;
+    }
+    j=j+1;
+  }
+  return out;
+}
