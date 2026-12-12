@@ -1,6 +1,7 @@
 # Audio job adapter: explicit modal events or physical wire designs, never both.
 use "audio_string_sequence.nex";
 use "audio_room.nex";
+use "audio_body_job.nex";
 fn nas_job(job,frames) {
   let seen=0; let es=0; let fps=0; let events=list(); let designs=list(); let i=0;
   let room=0; let taps=list();
@@ -21,6 +22,8 @@ fn nas_job(job,frames) {
   push(out,room); push(out,taps);
   if room { push(out,nar_plan(out[3][0],taps)); }
   else { push(out,array(1)); }
+  let count=0; if seen { count=out[3][0]; }
+  push(out,nab_job(job,count));
   return out;
 }
 fn nas_manifest(s,a) {
@@ -40,5 +43,5 @@ fn nas_manifest(s,a) {
     s=concat(s,concat(",\"audio_room_max_delay_samples\":",text(a[6][1])));
     s=concat(s,concat(",\"audio_room_sample_pairs\":",text(a[6][2])));
   }
-  return s;
+  return nab_manifest(s,a[7]);
 }
