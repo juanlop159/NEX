@@ -79,5 +79,16 @@ def main():
         try: parse_batch_audit("\n".join(lines[:-1]+[json.dumps(bad)]),sounding,bad)
         except AssertionError: pass
         else: raise AssertionError("false audio evidence accepted")
-    print("PASS batch audit: 5 legacy crop plans, 8 valid ledgers, 36 invalid records")
+    musical=dict(context_job,audio_fps=12,audio_tempo_map=[[0,500000],[16,250000]],audio_ticks_per_beat=480,
+                 audio_score=[[0,32,69,0,12000,0,100,2000,4,64,800]],
+                 audio_plate_modes=[[600000,400000,5000,600,10000,3000,2,1,20000,8192,0]])
+    m=dict(manifest,**audio_plan(musical))
+    assert parse_batch_audit("\n".join(lines[:-1]+[json.dumps(m)]),musical,m)["evaluated_frames"]==4
+    for bad in (dict(m,audio_tempo_map=[[0,500000],[16,250001]]),
+                dict(m,audio_body_sample_pairs=0),dict(m,audio_body_resolved_modes=[[168455,20000,8192,0]]),
+                dict(m,audio_resolved_events=[[0,1201,440000,12000,0,100,2000,4,64,800]])):
+        try: parse_batch_audit("\n".join(lines[:-1]+[json.dumps(bad)]),musical,bad)
+        except AssertionError: pass
+        else: raise AssertionError("false musical/body evidence accepted")
+    print("PASS batch audit: 5 legacy crop plans, 9 valid ledgers, 40 invalid records")
 if __name__=="__main__": main()
