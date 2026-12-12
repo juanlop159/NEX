@@ -5,11 +5,11 @@ use "image_model.nex";
 
 fn ngs_std(x) {
   nt_shape(x,len(x)); nt_finite(x);
-  let mean=0; let i=0;
-  while i<len(x) { mean=mean+x[i]; i=i+1; }
+  let origin=x[0]; let mean=0; let i=0;
+  while i<len(x) { mean=mean+(x[i]-origin); i=i+1; }
   mean=mean/len(x);
   let variance=0; i=0;
-  while i<len(x) { let d=x[i]-mean; variance=variance+d*d; i=i+1; }
+  while i<len(x) { let d=(x[i]-origin)-mean; variance=variance+d*d; i=i+1; }
   return sqrt(variance/len(x));
 }
 fn ngs_validate(scale,strength) {
