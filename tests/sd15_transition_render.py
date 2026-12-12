@@ -59,7 +59,9 @@ def main():
     sound.add_argument("--audio-events",type=pathlib.Path,help="JSON list of physical modal events")
     sound.add_argument("--audio-string-designs",type=pathlib.Path,help="JSON list of material-derived string designs")
     ap.add_argument("--audio-room-taps",type=pathlib.Path,help="JSON list of stereo reflection taps")
-    ap.add_argument("--audio-body-modes",type=pathlib.Path,help="JSON list of damped resonant body modes")
+    body=ap.add_mutually_exclusive_group()
+    body.add_argument("--audio-body-modes",type=pathlib.Path,help="JSON list of damped resonant body modes")
+    body.add_argument("--audio-plate-design",type=pathlib.Path,help="JSON material plate design")
     motion=ap.add_mutually_exclusive_group()
     motion.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
                     help="opt-in integer world-space latent crop motion")
@@ -126,9 +128,10 @@ def main():
     if a.audio_room_taps is not None:
         assert a.audio_room_taps.stat().st_size<=65536
         context_job["audio_room_taps"]=json.loads(a.audio_room_taps.read_text())
-    if a.audio_body_modes is not None:
-        assert a.audio_body_modes.stat().st_size<=65536
-        context_job["audio_body_modes"]=json.loads(a.audio_body_modes.read_text())
+    for key,path in (("audio_body_modes",a.audio_body_modes),("audio_plate_design",a.audio_plate_design)):
+        if path is not None:
+            assert path.stat().st_size<=65536
+            context_job[key]=json.loads(path.read_text())
     from sd15_sequence_audio import plan as audio_plan,verify_manifest as verify_audio
     audio_plan(context_job,a.fps)
     exe = a.nex.resolve(strict=True)
