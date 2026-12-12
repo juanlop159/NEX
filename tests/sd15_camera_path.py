@@ -130,9 +130,21 @@ def authoring_manifest(job):
     j=dict(frames=frames,latent_side=side,camera_ease=ease,reuse_identical=reuse)
     j["camera_path_q8" if units==256 else "camera_path"]=job["keys"]
     if hold>=0: j["hold_frame"]=hold
+    from sd15_guidance_curve import schedule
+    for key in ("guidance","guidance_rescale_keys_q8","guidance_rescale_ease","guidance_rescale"):
+        if key in job: j[key]=job[key]
+    assert "guidance_rescale" not in job
+    values=schedule(j)
     coords=job_coords(j); sources=reuse_sources(j)
     my,mx=p["origin"]; h,w=p["shape"]
     rows=[[i,y-units*my,x-units*mx,sources[i]] for i,(y,x) in enumerate(coords)]
     count=sum(i==v for i,v in enumerate(sources))
-    return dict(schema="nex-camera-plan/1",units=units,ease=ease,world_height=h,world_width=w,
+    result=dict(schema="nex-camera-plan/1",units=units,ease=ease,world_height=h,world_width=w,
                 frames=rows,evaluated_frames=count,reused_frames=frames-count)
+    if values is not None:
+        steps=job["steps"]; assert type(steps) is int and 2<=steps<=32
+        for row,value in zip(rows,values): row.append(value)
+        result.update(schema="nex-camera-plan/2",guidance_rescale_curve_q8=values,
+                      guidance_rescale_ease=job.get("guidance_rescale_ease",0),
+                      unet_calls=2*steps,sequence_unet_calls=2*steps*count)
+    return result
