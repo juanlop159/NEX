@@ -21,8 +21,7 @@ fn nas_job(job,frames) {
     let resolved=nasd_compile(frames,fps,designs); events=resolved[0];
   }
   if seen==3 {
-    assert(len(score)==5);
-    let compiled_score=nasm_compile(frames,fps,score[0],score[1],score[2],score[3],score[4]);
+    let compiled_score=nasm_job(frames,fps,score);
     events=compiled_score[0];
   }
   let out=list(); push(out,seen); push(out,fps); push(out,events);
