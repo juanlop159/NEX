@@ -34,6 +34,10 @@ def main(command=None):
                 assert r.returncode==0,(mode,n,r.stderr,r.stdout[-1000:])
                 lines=r.stdout.splitlines(); assert lines[-1]=="PASS SD latent trajectory"
                 got=list(map(float,lines[:-1])); assert len(got)==len(want)==139
+                opt={0:10,4:11,5:9}[n]
+                rr=subprocess.run(prefix+[str(src),str(opt)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert rr.returncode==0,(mode,opt,rr.stderr)
+                assert rr.stdout==r.stdout,"shared projection backend changed DDIM trajectory"
                 if command is None:
                     prof={0:6,4:7,5:8}[n]
                     pr=subprocess.run(prefix+[str(src),str(prof)],cwd=tmp,capture_output=True,text=True,timeout=300)
@@ -56,5 +60,5 @@ def main(command=None):
             for n in (1,2,3):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
-    print("PASS SD sampler: 417 independent values, CFG 0/1/2, unequal context lengths, three refusals; hosted profile equality and stage timing order")
+    print("PASS SD sampler: 417 independent values, CFG 0/1/2, unequal context lengths, three refusals; exact shared-backend trajectory equality; hosted profile equality and stage timing order")
 if __name__=="__main__": main()
