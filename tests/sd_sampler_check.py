@@ -81,5 +81,5 @@ def main(command=None):
             for n in (1,2,3,18,19):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
-    print("PASS SD sampler: 417 independent values, CFG 0/1/2, unequal context lengths, three refusals; exact shared-backend trajectory equality; hosted profile equality and stage timing order; 278 additional rescaled values, exact zero-strength compatibility, three degenerate cases and two rescale refusals")
+    print("PASS SD sampler: 417 independent values, CFG 0/1/2, unequal context lengths, three legacy refusals; exact shared-backend trajectory equality; hosted profile equality and stage timing order; 278 additional rescaled values, exact zero-strength compatibility, three degenerate cases and two rescale refusals")
 if __name__=="__main__": main()
