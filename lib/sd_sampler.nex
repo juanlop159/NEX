@@ -2,6 +2,7 @@
 # are encoded outside this module. DDIM eta=0, no hidden per-step noise.
 use "sd_unet.nex";
 use "sd_schedule.nex";
+use "image_model.nex";
 use "sd_guidance.nex";
 
 # Return [epsilon, calls]. Exact endpoint routing avoids redundant model
