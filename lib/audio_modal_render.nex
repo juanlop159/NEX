@@ -1,5 +1,5 @@
 # Modal recurrence and bounded stereo mix. No hidden normalization per voice.
-use "audio_sequence.nex";
+use "audio_job.nex";
 fn nam_envelope(i,count) {
   # Zero at both ends; short events compress the fades without a discontinuity.
   let attack=min(96,max(1,floor((count-1)/2)));
