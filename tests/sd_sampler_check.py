@@ -34,11 +34,27 @@ def main(command=None):
                 assert r.returncode==0,(mode,n,r.stderr,r.stdout[-1000:])
                 lines=r.stdout.splitlines(); assert lines[-1]=="PASS SD latent trajectory"
                 got=list(map(float,lines[:-1])); assert len(got)==len(want)==139
+                if command is None:
+                    prof={0:6,4:7,5:8}[n]
+                    pr=subprocess.run(prefix+[str(src),str(prof)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                    assert pr.returncode==0,(mode,prof,pr.stderr)
+                    pl=pr.stdout.splitlines()
+                    at=0
+                    for step in range(2):
+                        assert pl[at]==f"STEP {step}"; at+=1
+                        for _ in range(2 if n==4 else 1):
+                            for stage in range(1,33):
+                                tag,index,count,elapsed=pl[at].split(); at+=1
+                                assert tag=="STAGE" and int(index)==stage and int(count)>0
+                                assert math.isfinite(float(elapsed)) and float(elapsed)>=0
+                        tag,elapsed=pl[at].split(); at+=1
+                        assert tag=="DDIM" and math.isfinite(float(elapsed)) and float(elapsed)>=0
+                    assert pl[at:]==lines,"profiling changed numerical output"
                 for i,(a,b) in enumerate(zip(got,want)):
                     if i in (0,1,2,3,6,7,8): assert a==b,(mode,n,i,a,b)
                     else: assert math.isclose(a,b,abs_tol=1e-8,rel_tol=1e-8),(mode,n,i,a,b)
             for n in (1,2,3):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
-    print("PASS SD sampler: 417 independent values, CFG 0/1/2, unequal context lengths, three refusals")
+    print("PASS SD sampler: 417 independent values, CFG 0/1/2, unequal context lengths, three refusals; hosted profile equality and stage timing order")
 if __name__=="__main__": main()
