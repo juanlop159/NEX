@@ -190,6 +190,11 @@ fn st_contexts(job) {
   let result=list(); push(result,mode);
   if mode {
     assert(!p && !n);
+    i=0;
+    while i+1<len(job) {
+      assert(job[i]!="positive_context_keys" && job[i]!="negative_context_keys" && job[i]!="conditioning_ease");
+      i=i+2;
+    }
     let idx=nct_sd15(read("clip-vocab.json"),read("clip-merges.txt"));
     push(result,nct_encode(idx,read("prompt.txt"),77));
     push(result,nct_encode(idx,read("negative.txt"),77));
