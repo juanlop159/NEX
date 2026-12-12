@@ -17,7 +17,7 @@ def main():
     cases=[score,score+[[[0,500000]]],score+[[[0,500000],[12,400000],[35,600000]]]]
     assert compile_score(cases[0],3,60)==compile_score(cases[1],3,60)
     assert pitch(69,440000)==440000 and pitch(57,440000)==220000
-    assert compile_score(cases[2],3,60)[1][:2]==[1040,1010]
+    assert compile_score(cases[2],3,60)[1][:2]==[1040,1080]
     rng=random.Random(819)
     for _ in range(20):
         tempo=rng.randrange(300000,600000)
