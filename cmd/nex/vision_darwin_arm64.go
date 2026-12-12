@@ -9,13 +9,22 @@ package main
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
+#include <signal.h>
+#include <pthread.h>
 
 // Both matrix products have a unit inner stride. The padded row strides
 // permit an interleaved attention head and a panel of output channels.
-static void vision_mm(int m, int n, int k, double *x, int dx, double *w, int dw,
+static int vision_mm(int m, int n, int k, double *x, int dx, double *w, int dw,
                       double *out, int dy, int transpose) {
+    // On M4, a Go preemption signal delivered during dgemm can corrupt
+    // complete rows. Defer only SIGURG, only on this calling thread and
+    // only for this BLAS operation. Preserve the previous mask exactly.
+    sigset_t blocked, before;
+    if (sigemptyset(&blocked) || sigaddset(&blocked, SIGURG) ||
+        pthread_sigmask(SIG_BLOCK, &blocked, &before)) return 0;
     cblas_dgemm(CblasRowMajor, CblasNoTrans, transpose ? CblasTrans : CblasNoTrans,
                 m,n,k,1.0,x,dx,w,dw,0.0,out,dy);
+    return pthread_sigmask(SIG_SETMASK, &before, NULL) == 0;
 }
 
 // Source is little-endian, possibly unaligned. Apple Silicon only.
@@ -96,7 +105,7 @@ func visMM(m, n, k int, x []float64, dx int, w []float64, dw int, y []float64, d
 	}
 	visNeed(m > 0 && n > 0 && k > 0 && dx >= k && dw >= cols && dy >= n &&
 		len(x) >= (m-1)*dx+k && len(w) >= (rows-1)*dw+cols && len(y) >= (m-1)*dy+n)
-	C.vision_mm(C.int(m), C.int(n), C.int(k), (*C.double)(&x[0]), C.int(dx), (*C.double)(&w[0]), C.int(dw), (*C.double)(&y[0]), C.int(dy), C.int(flag))
+	visNeed(C.vision_mm(C.int(m), C.int(n), C.int(k), (*C.double)(&x[0]), C.int(dx), (*C.double)(&w[0]), C.int(dw), (*C.double)(&y[0]), C.int(dy), C.int(flag)) == 1)
 }
 
 // HWC cross correlation with SAME padding and stride 1 or 2; k=1 is a
