@@ -6,7 +6,7 @@ import pathlib
 import subprocess
 import tempfile
 from fractions import Fraction
-from sd15_camera_path import plan,reuse_sources
+from sd15_camera_path import plan,reuse_sources,camera_manifest,verify_camera_manifest
 from sd15_camera_path_check import gaussian,pixels,refused
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
@@ -61,7 +61,12 @@ def main():
     refused(lambda:plan(8,5,[[0,0,0],[4,.5,0]],256))
     refused(lambda:plan(8,5,keys,16))
     refused(lambda:reuse_sources(dict(job,camera_path=[[0,0,0],[4,0,0]])))
-    print("PASS Q8 host oracle: bounds, exact integer endpoints, return ledger, four refusals",flush=True)
+    expected=camera_manifest(job,0)
+    verify_camera_manifest(job,expected)
+    for key,value in (("camera_source_frames",[0,1,1,3,1]),("camera_source_frames",[False,1,1,3,0]),
+                      ("world_width",11),("crop_y_q8",255),("noise_mode","world-keyframes")):
+        refused(lambda:verify_camera_manifest(job,dict(expected,**{key:value})))
+    print("PASS Q8 host oracle: bounds, exact integer endpoints, return ledger, nine refusals",flush=True)
     if a.nex is None: return
     exe=a.nex.resolve(strict=True)
     cases=(
@@ -99,6 +104,7 @@ def main():
                         r=subprocess.run([str(exe),backend,str(TOOL),"-2","12"],cwd=d,capture_output=True,text=True,timeout=300)
                         assert r.returncode==0,r.stderr
                         m=json.loads(r.stdout)
+                        verify_camera_manifest(j,m)
                         assert m["noise_mode"]=="world-keyframes-q8"
                         assert (m["world_height"],m["world_width"])==p["shape"]
                         assert (m["crop_y_q8"],m["crop_x_q8"])==tuple(-256*v for v in p["origin"])
