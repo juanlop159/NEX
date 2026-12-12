@@ -10,7 +10,7 @@ import tempfile
 from sd15_sequence_audio import plan,reference,verify_manifest,verify_pcm,sample_count,events_for
 from sd15_string_design import compile_designs
 from sd15_audio_room import apply as room_apply
-from sd15_batch_evidence import check_avi
+from sd15_media import check_avi
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 TOOL=ROOT/"tools/creator_audio_plan.nex"
