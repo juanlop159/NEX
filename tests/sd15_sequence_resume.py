@@ -53,8 +53,13 @@ def crop(job,i):
     from sd15_camera_path import job_coords
     return job_coords(job)[i]
 
+def reuse_source(job,i):
+    if not job.get("reuse_identical",0): return i
+    from sd15_camera_path import reuse_sources
+    return reuse_sources(job)[i]
+
 def reusable(job,i):
-    return i>0 and job.get("reuse_identical")==1 and ("pan" in job or "camera_path" in job) and crop(job,i)==crop(job,i-1)
+    return reuse_source(job,i)!=i
 
 def advance(out,identity,n,w,h,produce,limit=0):
     """Injectable producer for tests; never trust uncommitted media on resume."""
@@ -68,9 +73,13 @@ def advance(out,identity,n,w,h,produce,limit=0):
         i=len(state)
         dst=frame_path(out,i)
         assert not dst.is_symlink()
-        if reusable(job,i):
-            commit_file(frame_path(out,i-1),dst)
-            metrics=dict(reused_from=i-1)
+        source= reuse_source(job,i)
+        if source!=i:
+            # Mode 1 retains the historical immediate-parent ledger.
+            if job.get("reuse_identical")==1: source=i-1
+            assert 0<=source<i
+            commit_file(frame_path(out,source),dst)
+            metrics=dict(reused_from=source)
         else:
             with tempfile.TemporaryDirectory(prefix="render-",dir=out) as tmp:
                 path,metrics=produce(i,pathlib.Path(tmp))
