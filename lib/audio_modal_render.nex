@@ -36,15 +36,18 @@ fn nas_limit(out) {
   }
   return out;
 }
-fn nas_render(frames,fps,events) {
+fn nas_render_dry(frames,fps,events) {
   let p=nas_plan(frames,fps,events); let out=array(2*p[0]); let i=0;
   while i<len(events) { nam_mix(out,events[i]); i=i+1; }
-  return nas_limit(out);
+  return out;
 }
+fn nas_render(frames,fps,events) { return nas_limit(nas_render_dry(frames,fps,events)); }
 fn nas_write(a,frames,fps) {
   if a[0] {
     assert(a[1]==fps);
-    wav("resonance.wav",48000,nas_render(frames,fps,a[2]));
+    let dry=nas_render_dry(frames,fps,a[2]);
+    if a[4] { dry=nar_apply(dry,a[5]); }
+    wav("resonance.wav",48000,nas_limit(dry));
   } else { wav("resonance.wav",48000,array(2*nas_samples(frames,fps))); }
   return 1;
 }
