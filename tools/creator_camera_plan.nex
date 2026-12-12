@@ -1,5 +1,6 @@
 # Weight-free camera planning tool. Input camera-plan.json, output JSON.
 use "../lib/camera_path.nex";
+use "../lib/sd_guidance_curve.nex";
 use "../lib/json.nex";
 fn main() {
   let job=json_parse(read("camera-plan.json"));
@@ -8,7 +9,24 @@ fn main() {
   let hold=json_get(job,"hold"); let reuse=json_get(job,"reuse");
   let p=ncp_plan_ease(n,frames,json_get(job,"keys"),units,ease);
   let sources=ncp_sources(p,hold,reuse);
-  let out=concat("{\"schema\":\"nex-camera-plan/1\",\"units\":",text(units));
+  let active=0; let keys=list(); let guide_ease=0; let seen_ease=0; let at_key=0;
+  while at_key+1<len(job) {
+    assert(job[at_key]!="guidance_rescale");
+    if job[at_key]=="guidance_rescale_keys_q8" { assert(!active); active=1; keys=job[at_key+1]; }
+    if job[at_key]=="guidance_rescale_ease" { assert(!seen_ease); seen_ease=1; guide_ease=job[at_key+1]; }
+    at_key=at_key+2;
+  }
+  assert(active || !seen_ease);
+  let values=array(1); let calls=0;
+  if active {
+    let scale=json_get(job,"guidance"); let steps=json_get(job,"steps");
+    assert(scale>1 && scale<=30 && steps>=2 && steps<=32 && floor(steps)==steps);
+    values=ngc_plan(frames,keys,guide_ease);
+    let curve=list(); push(curve,1); push(curve,0); push(curve,values); push(curve,guide_ease);
+    sources=ngc_sources(sources,curve,reuse); calls=2*steps;
+  }
+  let schema="nex-camera-plan/1"; if active { schema="nex-camera-plan/2"; }
+  let out=concat(concat("{\"schema\":\"",schema),concat("\",\"units\":",text(units)));
   out=concat(out,concat(",\"ease\":",text(ease)));
   out=concat(out,concat(",\"world_height\":",text(p[1][2])));
   out=concat(out,concat(",\"world_width\":",text(p[1][3])));
@@ -21,11 +39,19 @@ fn main() {
     out=concat(out,concat("[",text(i)));
     out=concat(out,concat(",",text(xy[0])));
     out=concat(out,concat(",",text(xy[1])));
-    out=concat(out,concat(",",text(sources[i]))); out=concat(out,"]");
+    out=concat(out,concat(",",text(sources[i])));
+    if active { out=concat(out,concat(",",text(values[i]))); }
+    out=concat(out,"]");
     if sources[i]==i { evaluated=evaluated+1; }
     i=i+1;
   }
   out=concat(out,concat("],\"evaluated_frames\":",text(evaluated)));
   out=concat(out,concat(",\"reused_frames\":",text(frames-evaluated)));
+  if active {
+    out=concat(out,concat(",\"guidance_rescale_curve_q8\":",ngc_json(values)));
+    out=concat(out,concat(",\"guidance_rescale_ease\":",text(guide_ease)));
+    out=concat(out,concat(",\"unet_calls\":",text(calls)));
+    out=concat(out,concat(",\"sequence_unet_calls\":",text(calls*evaluated)));
+  }
   print(concat(out,"}"));
 }
