@@ -187,8 +187,23 @@ def main():
         for invalid in (-1,.5,268435457):
             r=run(-2,12,dict(job,weight_cache_bytes=invalid))
             assert r.returncode!=0 and not r.stdout
+        # Rescale changes prediction math, never the noise or call plan.
+        for side in (8,16):
+            for mode,frame in ((-1,0),(-2,12)):
+                j=dict(job,latent_side=side,guidance=7.5)
+                base=run(mode,frame,j); assert base.returncode==0,base.stderr
+                zero=run(mode,frame,dict(j,guidance_rescale=0))
+                assert zero.returncode==0 and zero.stdout==base.stdout
+                for strength in (.5,1):
+                    opt=run(mode,frame,dict(j,guidance_rescale=strength))
+                    assert opt.returncode==0,opt.stderr
+                    assert json.loads(opt.stdout)==dict(json.loads(base.stdout),guidance_rescale=strength)
+        for scale,strength in ((0,.5),(1,.5),(.5,.5),(7.5,-.1),(7.5,1.1)):
+            for mode,frame in ((-1,0),(-2,12)):
+                r=run(mode,frame,dict(job,guidance=scale,guidance_rescale=strength))
+                assert r.returncode!=0 and not r.stdout
         assert not list(d.glob("*.png")) and not list(d.glob("*.wav"))
-    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals, 54 matched crops, 42 reuse/control manifests, 8 additional refusals, 18 cross-frame KV manifests, 3 KV refusals, 12 shared-backend/legacy manifest comparisons and 3 policy refusals, 16 weight-cache manifest checks and 3 cache refusals; no weights accessed")
+    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals, 54 matched crops, 42 reuse/control manifests, 8 additional refusals, 18 cross-frame KV manifests, 3 KV refusals, 12 shared-backend/legacy manifest comparisons and 3 policy refusals, 16 weight-cache manifest checks and 3 cache refusals, 12 rescale comparisons and 10 rescale refusals; no weights accessed")
 
 if __name__ == "__main__":
     main()
