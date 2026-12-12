@@ -858,3 +858,44 @@ motion. An image U-Net may transform shared latent regions differently
 depending on context, and integer motion can cause visible steps.
 This is a controllable hypothesis for subsequent evaluation, not
 a trained temporal model or a quality benchmark against video services.
+
+
+### Matched world controls and exact render reuse (experimental)
+
+Independent audit of 6973719 found that changing pan also changes the
+world stride: the initial crop for pan [0,2] and pan [0,0] shared only
+32 of 256 values in the 8x8 fixture. Therefore zero-pan is not a matched
+stationary control. Keep pan, seed, geometry and all other inputs fixed
+and set hold_frame to an integer in [0,frames). This freezes the crop
+at that exact sequence position without changing the world dimensions.
+
+For pan jobs only, optional reuse_identical=1 skips neural inference and
+decoder work when successive integer crop coordinates are equal. This
+is exact input identity, not an approximate image cache. CLIP context,
+weights, scheduler, guidance and all other settings are invariant within
+a job; source checkpoints must remain immutable. Only the preceding
+decoded RGB is retained. The same frame count and silent PCM length are
+written even if some images reuse RGB. With reuse absent or zero, every
+frame is evaluated, including a held control. Single-frame mode always
+renders its requested crop; the manifest sequence cost is a hypothetical
+complete batch. unet_calls is per evaluated frame, sequence_unet_calls
+is the planned total for the batch, evaluated_frames/reused_frames count
+logical frame evaluations and reuse. Batch checks the actual evaluation
+count. This does not accelerate distinct crops or prove GPU performance.
+
+Example: five frames, pan [0,2], two denoising steps and guidance 1:
+offsets 0,1,1,2,2; 3 evaluations instead of 5, 6 instead of 10 U-Net
+calls. A matched hold_frame=0 control with reuse evaluates once.
+These are exact planned counts, not measured wall-time speedups.
+Integer steps may visibly freeze; don't confuse repeat-frame elimination
+with generation of smooth motion.
+
+The existing no-weight oracle adds 54 matched-control crops, 42
+manifests and eight refusals; the staged real-weight harness accepts
+--hold-frame 0 and --reuse-identical with --pan. Compare identical
+jobs with and without reuse for performance (full mode independently
+renders all three frames and checks exact RGB). Compare moving vs
+held crop without reuse for the matched motion experiment. For the
+three-frame harness, pan [0,1] gives a repeated adjacent crop.
+Retain timings, PNGs and AVI, and verify the same source/binary/weights.
+No semantic or real-time generation claim is made.
