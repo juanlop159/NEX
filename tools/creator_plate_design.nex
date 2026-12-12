@@ -12,6 +12,6 @@ fn main() {
   s=concat(s,concat(",\"frequencies_hz\":",nasd_vector_json(result[2])));
   s=concat(s,concat(",\"flexural_rigidity_nm\":",text(result[3][2])));
   s=concat(s,concat(",\"surface_density_kg_m2\":",text(result[3][3])));
-  s=concat(s,concat(",\"sample_pairs\":",text(p[2])));
+  s=concat(s,concat(",\"sample_pairs\":",text(i64(p[2]))));
   print(concat(s,"}"));
 }
