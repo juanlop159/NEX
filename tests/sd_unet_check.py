@@ -150,8 +150,11 @@ def main(command=None):
             lines=r.stdout.splitlines(); assert lines[-1]=="PASS SD complete bounded topology"
             got=list(map(float,lines[:-1])); assert len(got)==448
             for i,(x,y) in enumerate(zip(got,a+b)): assert math.isclose(x,y,abs_tol=1e-9,rel_tol=1e-8),(mode,i,x,y)
-            for n in (1,2,3,4):
+            opt=subprocess.run(prefix+[str(src),"6"],cwd=tmp,capture_output=True,text=True,timeout=300)
+            assert opt.returncode==0,(mode,opt.stderr)
+            assert opt.stdout==r.stdout,"shared backend changed full U-Net output"
+            for n in (1,2,3,4,7):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
-    print("PASS SD U-Net: 686 original-layout synthetic tensors, 64 stage records, 256 epsilon values, four refusals")
+    print("PASS SD U-Net: 686 original-layout synthetic tensors, 64 stage records, 256 epsilon values, five refusals; exact full-graph shared-backend parity")
 if __name__=="__main__": main()
