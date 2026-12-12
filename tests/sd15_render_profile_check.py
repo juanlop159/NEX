@@ -49,5 +49,21 @@ def main():
             try: parse(bad,cached_job,cached_plan)
             except (AssertionError,ValueError,IndexError): pass
             else: raise AssertionError("invalid cache telemetry accepted")
-    print("PASS profile grammar: 6 valid cases, 42 refusals")
+    # Last fixture uses dual context; compare the same stage trace with a
+    # nonzero rescale manifest and reject a missing or misrepresented option.
+    active=dict(job,guidance_rescale=1)
+    active_plan=dict(plan,guidance_rescale=1)
+    valid=lines[:-1]+[json.dumps(active_plan)]
+    assert parse(valid,active,active_plan)["guidance_rescale"]==1
+    for invalid_job,invalid_plan,emitted in (
+        (active,plan,plan),
+        (dict(active,guidance=1),active_plan,active_plan),
+        (dict(active,guidance_rescale=True),active_plan,active_plan),
+        (active,dict(active_plan,guidance_rescale=True),active_plan),
+        (active,active_plan,dict(active_plan,guidance_rescale=True)),
+        (dict(active,guidance_rescale=1.1),active_plan,active_plan)):
+        try: parse(lines[:-1]+[json.dumps(emitted)],invalid_job,invalid_plan)
+        except (AssertionError,ValueError,IndexError): pass
+        else: raise AssertionError("invalid rescale evidence accepted")
+    print("PASS profile grammar: 7 valid cases, 48 refusals")
 if __name__=="__main__": main()
