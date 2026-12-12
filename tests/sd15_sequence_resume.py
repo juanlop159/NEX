@@ -43,11 +43,19 @@ def inspect_png(p,w,h):
     assert (x,y,len(rgb))==(w,h,w*h*3)
     return sha(p)
 
-def verify_prefix(out,state,w,h,n):
+def verify_prefix(out,state,w,h,n,job=None):
     assert isinstance(state,list) and len(state)<=n
     for i,r in enumerate(state):
         assert r["frame"]==i
         assert inspect_png(frame_path(out,i),w,h)==r["sha256"],f"frame {i} changed"
+        if job is not None:
+            source=reuse_source(job,i)
+            if source==i:
+                assert "reused_from" not in r["metrics"]
+            else:
+                if job.get("reuse_identical")==1: source=i-1
+                assert r["metrics"]=={"reused_from":source}
+                assert r["sha256"]==state[source]["sha256"],"reused frame differs from source"
 
 def crop(job,i):
     from sd15_camera_path import job_coords
@@ -66,14 +74,14 @@ def advance(out,identity,n,w,h,produce,limit=0):
     ledger=out/"frames-state.json"
     state=load_state(ledger,identity)
     if state is None: state=[]
-    verify_prefix(out,state,w,h,n)
     job=identity["job"]
+    verify_prefix(out,state,w,h,n,job)
     start=len(state)
     while len(state)<n and (not limit or len(state)-start<limit):
         i=len(state)
         dst=frame_path(out,i)
         assert not dst.is_symlink()
-        source= reuse_source(job,i)
+        source=reuse_source(job,i)
         if source!=i:
             # Mode 1 retains the historical immediate-parent ledger.
             if job.get("reuse_identical")==1: source=i-1
@@ -169,7 +177,7 @@ def main():
         previous=load_state(out/"report-state.json",identity)
         if previous is not None:
             committed=load_state(out/"frames-state.json",identity)
-            verify_prefix(out,committed,w,h,n)
+            verify_prefix(out,committed,w,h,n,job)
             assert len(committed)==n and previous["frames"]==committed and previous["manifest"]==plan
             assert sha(out/"sequence.avi")==previous["avi_sha256"] and sha(out/"resonance.wav")==previous["wav_sha256"]
             check_video(out,n,fps)
