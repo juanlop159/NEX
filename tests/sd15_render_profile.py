@@ -20,10 +20,9 @@ from nexvm_native import png_pixels
 from render_process import measure_render
 
 def parse(lines,job,manifest):
-    strength=job.get("guidance_rescale",0)
-    assert type(strength) in (int,float) and 0<=strength<=1 and (not strength or job["guidance"]>1)
-    assert manifest.get("guidance_rescale",0)==strength
-    assert type(manifest.get("guidance_rescale",0)) in (int,float)
+    from sd15_guidance_curve import verify_manifest
+    frame=manifest.get("frame",0)
+    strength=verify_manifest(job,manifest,frame)
     assert lines[0]=="NEX-RENDER-PROFILE/1"
     at=1
     def timing(tag):
@@ -64,8 +63,7 @@ def parse(lines,job,manifest):
                                     avoided_source_bytes=avoided)
     assert at==len(lines)-1
     emitted=json.loads(lines[at]); assert emitted==manifest
-    assert type(emitted.get("guidance_rescale",0)) in (int,float)
-    assert emitted.get("guidance_rescale",0)==strength
+    verify_manifest(job,emitted,frame)
     assert manifest["unet_calls"]==len(stages)//32==job["steps"]*passes
     sums=collections.defaultdict(float)
     for s in stages: sums[s["stage"]]+=s["seconds"]
@@ -107,6 +105,7 @@ def main():
         r=subprocess.run(cmd+["-1",str(a.frame)],cwd=d,env=env,capture_output=True,text=True,timeout=300)
         assert r.returncode==0,r.stderr
         plan=json.loads(r.stdout)
+        assert plan["frame"]==a.frame
         report.update(measure_render(cmd+["5",str(a.frame)],d,env,out/"profile.log",a.timeout))
         report["log_sha256"]=sha(out/"profile.log")
         if report["status"]=="completed":
