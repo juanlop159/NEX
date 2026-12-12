@@ -22,7 +22,7 @@ def main():
             assert type(r["peak_rss_bytes"]) is int and r["peak_rss_bytes"]>0
             assert r["wall_seconds"]>0
             return r,p.read_text()
-        r,log=run("success.log","a=bytearray(32*1024*1024); print(len(a),flush=True)")
+        r,log=run("success.log","a=bytearray(32*1024*1024); a[::4096]=bytes([7])*8192; print(len(a),flush=True)")
         assert r["status"]=="completed" and r["returncode"]==0
         assert r["peak_rss_bytes"]>=32*1024*1024 and log=="33554432\n"
         r,log=run("failure.log","import sys; print('partial',flush=True); sys.exit(7)")
