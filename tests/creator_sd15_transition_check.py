@@ -174,8 +174,21 @@ def main():
         for invalid in (-1,2,.5):
             r=run(-2,12,dict(job,linear_policy=invalid))
             assert r.returncode!=0 and not r.stdout
+        for side in (8,16):
+            for policy in (0,1):
+                j=dict(job,latent_side=side,linear_policy=policy)
+                base=run(-2,12,j); assert base.returncode==0,base.stderr
+                for budget in (1,1048576,268435456):
+                    r=run(-2,12,dict(j,weight_cache_bytes=budget))
+                    assert r.returncode==0,r.stderr
+                    assert json.loads(r.stdout)==dict(json.loads(base.stdout),weight_cache_bytes=budget)
+                zero=run(-2,12,dict(j,weight_cache_bytes=0))
+                assert zero.returncode==0 and zero.stdout==base.stdout
+        for invalid in (-1,.5,268435457):
+            r=run(-2,12,dict(job,weight_cache_bytes=invalid))
+            assert r.returncode!=0 and not r.stdout
         assert not list(d.glob("*.png")) and not list(d.glob("*.wav"))
-    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals, 54 matched crops, 42 reuse/control manifests, 8 additional refusals, 18 cross-frame KV manifests, 3 KV refusals, 12 shared-backend/legacy manifest comparisons and 3 policy refusals; no weights accessed")
+    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals, 54 matched crops, 42 reuse/control manifests, 8 additional refusals, 18 cross-frame KV manifests, 3 KV refusals, 12 shared-backend/legacy manifest comparisons and 3 policy refusals, 16 weight-cache manifest checks and 3 cache refusals; no weights accessed")
 
 if __name__ == "__main__":
     main()
