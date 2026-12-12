@@ -20,6 +20,10 @@ from nexvm_native import png_pixels
 from render_process import measure_render
 
 def parse(lines,job,manifest):
+    strength=job.get("guidance_rescale",0)
+    assert type(strength) in (int,float) and 0<=strength<=1 and (not strength or job["guidance"]>1)
+    assert manifest.get("guidance_rescale",0)==strength
+    assert type(manifest.get("guidance_rescale",0)) in (int,float)
     assert lines[0]=="NEX-RENDER-PROFILE/1"
     at=1
     def timing(tag):
@@ -29,6 +33,7 @@ def parse(lines,job,manifest):
         assert name==tag and math.isfinite(value) and value>=0
         return value
     result={"clip_seconds":timing("CLIP"),"open_seconds":timing("OPEN")}
+    if strength: result["guidance_rescale"]=strength
     stages=[]; ddim=[]
     passes=1 if job["guidance"] in (0,1) else 2
     for step in range(job["steps"]):
@@ -57,7 +62,10 @@ def parse(lines,job,manifest):
         assert 2*hits<=avoided<=4*1048576*hits
         result["weight_cache"]=dict(entries=entries,logical_bytes=used,hits=hits,misses=misses,
                                     avoided_source_bytes=avoided)
-    assert at==len(lines)-1 and json.loads(lines[at])==manifest
+    assert at==len(lines)-1
+    emitted=json.loads(lines[at]); assert emitted==manifest
+    assert type(emitted.get("guidance_rescale",0)) in (int,float)
+    assert emitted.get("guidance_rescale",0)==strength
     assert manifest["unet_calls"]==len(stages)//32==job["steps"]*passes
     sums=collections.defaultdict(float)
     for s in stages: sums[s["stage"]]+=s["seconds"]

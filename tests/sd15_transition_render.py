@@ -46,6 +46,7 @@ def main():
     ap.add_argument("--latent-side", type=int, choices=(8,16), default=8)
     ap.add_argument("--steps", type=int, choices=range(2,33), default=2)
     ap.add_argument("--guidance", type=float, default=1)
+    ap.add_argument("--guidance-rescale",type=float,default=0)
     ap.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
                     help="opt-in integer world-space latent crop motion")
     ap.add_argument("--hold-frame",type=int,choices=range(3),
@@ -63,6 +64,8 @@ def main():
     if a.pan is not None:
         assert all(abs(x)<=a.latent_side for x in a.pan)
     assert a.timeout > 0 and math.isfinite(a.guidance) and 0<=a.guidance<=30
+    assert math.isfinite(a.guidance_rescale) and 0<=a.guidance_rescale<=1
+    assert not a.guidance_rescale or a.guidance>1
     exe = a.nex.resolve(strict=True)
     paths = [(a.clip.resolve(strict=True), CLIP_SHA, "clip-sd15.safetensors"),
              (a.unet.resolve(strict=True), UNET_SHA, "sd15-unet.safetensors"),
@@ -73,6 +76,7 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     job = dict(seed=17,end_seed=73,frames=3,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side,
                positive_ids=[49406,3306,1002,49407],negative_ids=[49406,49407])
+    if a.guidance_rescale: job["guidance_rescale"]=a.guidance_rescale
     if a.pan is not None:
         job.update(pan=a.pan,end_seed=job["seed"])
         if a.hold_frame is not None:
