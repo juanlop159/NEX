@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--conditioning-ease",type=int,choices=(0,1),default=None)
     ap.add_argument("--frames",type=int,choices=range(2,121),default=3)
     ap.add_argument("--fps",type=int,default=12)
+    ap.add_argument("--audio-events",type=pathlib.Path,help="JSON list of physical modal events")
     motion=ap.add_mutually_exclusive_group()
     motion.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
                     help="opt-in integer world-space latent crop motion")
@@ -113,6 +114,11 @@ def main():
     if a.kv_across_frames: context_job["kv_across_frames"]=1
     from sd15_conditioning_path import validate as validate_context,signature
     context_plans=validate_context(context_job)
+    if a.audio_events is not None:
+        assert a.audio_events.stat().st_size<=65536
+        context_job.update(audio_fps=a.fps,audio_events=json.loads(a.audio_events.read_text()))
+    from sd15_sequence_audio import plan as audio_plan,verify_manifest as verify_audio
+    audio_plan(context_job,a.fps)
     exe = a.nex.resolve(strict=True)
     paths = [(a.clip.resolve(strict=True), CLIP_SHA, "clip-sd15.safetensors"),
              (a.unet.resolve(strict=True), UNET_SHA, "sd15-unet.safetensors"),
@@ -174,6 +180,7 @@ def main():
         planned=json.loads(run(d,"run",TOOL,-1,0))
         from sd15_camera_path import verify_camera_manifest
         verify_camera_manifest(job,planned)
+        verify_audio(job,planned)
         assert json.loads(run(d,"run",TOOL,0,0))==planned
         image=d/"transition.png"
         assert png_pixels(image.read_bytes())[:2]==(size,size)
@@ -186,6 +193,7 @@ def main():
     planned=json.loads(run(d,"run",TOOL,-2,a.fps))
     from sd15_camera_path import verify_camera_manifest
     verify_camera_manifest(job,planned)
+    verify_audio(job,planned)
     batch_stdout=run(d,"run",TOOL,6 if a.audit_batch else 3,a.fps)
     observed=None
     if a.audit_batch:
@@ -212,6 +220,7 @@ def main():
             verify_camera_manifest(job,single_plan,i)
             rendered=json.loads(run(single,"run",TOOL,0,i))
             verify_camera_manifest(job,rendered,i)
+            verify_audio(job,single_plan); verify_audio(job,rendered)
             assert rendered==single_plan
             assert got==png_pixels((single/"transition.png").read_bytes())
         rgb=got[2]
@@ -237,19 +246,11 @@ def main():
     if a.kv_across_frames:
         evaluated=planned.get("evaluated_frames",a.frames)
         assert planned["planned_extra_avoided_kv_pairs"]==planned["planned_kv_pairs"]*(evaluated-1)
-    samples=a.frames*48000//a.fps
-    with wave.open(str(d/"resonance.wav"),"rb") as f:
-        assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(2,2,48000,samples)
-        assert f.readframes(samples)==bytes(4*samples)
+    from sd15_sequence_audio import verify_pcm
+    from sd15_batch_evidence import check_avi
+    pcm=verify_pcm(d/"resonance.wav",job,a.fps)
     run(d,"movie",".",a.fps,a.frames,"sequence.avi")
-    avi=(d/"sequence.avi").read_bytes()
-    assert avi[:4]==b"RIFF" and avi[8:12]==b"AVI " and struct.unpack_from("<I",avi,4)[0]==len(avi)-8
-    movi=[(b,s) for t,b,s in chunks(avi,12,len(avi)) if t==b"LIST" and avi[b:b+4]==b"movi"]
-    assert len(movi)==1
-    b,s=movi[0]
-    packets=list(chunks(avi,b+4,b+s))
-    assert [t for t,_,_ in packets]==[b"00dc",b"01wb"]*a.frames
-    assert all(s==4*48000//a.fps and avi[b:b+s]==bytes(s) for t,b,s in packets if t==b"01wb")
+    check_avi(d/"sequence.avi",a.frames,a.fps,pcm)
     scope="batch/single RGB identity and synchronized AVI" if a.phase=="full" else "batch PNG dimensions and synchronized AVI only"
     report=dict(status="pass",scope=scope+"; no perceptual quality claim",**identity,
                 timings=timings,manifest=planned,frame_sha256=hashes,adjacent_rgb_deltas=deltas,avi_sha256=sha(d/"sequence.avi"))
