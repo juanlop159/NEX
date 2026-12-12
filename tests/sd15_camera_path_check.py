@@ -35,6 +35,7 @@ def main():
     if not __debug__: raise SystemExit("assertions required")
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--nex",type=pathlib.Path)
+    ap.add_argument("--module-only",action="store_true",help="check exact camera module using an existing runtime")
     a=ap.parse_args()
     legacy=0
     for frames in (2,3,4,5,16,120):
@@ -69,6 +70,7 @@ def main():
     refused(lambda:job_coords(dict(job,hold_frame=7)))
     refused(lambda:evaluated_indices(dict(job,reuse_identical=True)))
     print(f"PASS camera path host oracle: {legacy} legacy paths, 128 random paths, 13 refusals",flush=True)
+    assert not a.module_only or a.nex is not None
     if a.nex is None: return
     exe=a.nex.resolve(strict=True)
     actual_cases=0
@@ -78,6 +80,20 @@ def main():
             (d/"sd15-transition.json").write_text(json.dumps(j))
             return subprocess.run([str(exe),backend,str(TOOL),str(mode),str(frame)],cwd=d,
                                   capture_output=True,text=True,timeout=300)
+        if a.module_only:
+            for side in (8,16):
+                p=plan(side,7,keys)
+                (d/"camera-fixture.json").write_text(json.dumps(dict(side=side,frames=7,seed=17,keys=keys)))
+                for backend in ("run","interpret"):
+                    for i in range(7):
+                        result=subprocess.run([str(exe),backend,str(ROOT/"tests/camera_path_probe.nex"),str(i)],cwd=d,capture_output=True,text=True,timeout=60)
+                        assert result.returncode==0,(backend,result.stderr)
+                        got=list(map(float,result.stdout.splitlines())); want=pixels(17,side,p,i)
+                        assert len(got)==len(want)
+                        assert all(math.isclose(x,y,abs_tol=1e-12,rel_tol=1e-12) for x,y in zip(got,want))
+                        actual_cases+=1
+            print(f"PASS focused camera module: {actual_cases} crops; transition not exercised")
+            return
         for side in (8,16):
             j=dict(seed=17,end_seed=17,frames=7,steps=2,guidance=1,latent_side=side,
                    positive_ids=[49406,3306,49407],negative_ids=[49406,49407],
