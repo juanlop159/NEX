@@ -4,6 +4,7 @@ use "../lib/creator_sd15_job.nex";
 use "../lib/json.nex";
 use "../lib/latent_pan.nex";
 use "../lib/camera_path.nex";
+use "../lib/camera_subpixel.nex";
 use "../lib/clip_tokenizer.nex";
 
 fn st_seed(seed) { assert(seed>=1 && seed<2147483647 && floor(seed)==seed); return seed; }
@@ -55,6 +56,9 @@ fn st_pan(job,n,a,b,frames) {
     if job[i]=="camera_path" {
       assert(!present); present=2; pan=ncp_plan(n,frames,job[i+1]);
     }
+    if job[i]=="camera_path_q8" {
+      assert(!present); present=3; pan=nqcp_plan(n,frames,job[i+1]);
+    }
     if job[i]=="hold_frame" {
       assert(!seen_hold); seen_hold=1; hold=job[i+1];
       assert(hold>=0 && hold<frames && floor(hold)==hold);
@@ -66,8 +70,8 @@ fn st_pan(job,n,a,b,frames) {
     i=i+2;
   }
   if present { assert(a==b); } else { assert(a!=b && !seen_hold && !seen_reuse); }
-  if reuse==2 { assert(present==2); }
-  let sources=array(1); if present==2 { sources=ncp_sources(pan,hold,reuse); }
+  if reuse==2 { assert(present>=2); }
+  let sources=array(1); if present>=2 { sources=ncp_sources(pan,hold,reuse); }
   let result=list(); push(result,present); push(result,pan);
   push(result,hold); push(result,reuse); push(result,sources); return result;
 }
@@ -79,7 +83,7 @@ fn st_effective_frame(frame,motion) {
 fn st_same_crop(frame,frames,motion) {
   if frame==0 || !motion[0] || !motion[3] { return 0; }
   let a=st_effective_frame(frame-1,motion); let b=st_effective_frame(frame,motion);
-  if motion[0]==2 { return motion[4][frame]!=frame; }
+  if motion[0]>=2 { return motion[4][frame]!=frame; }
   let same_y=nlp_offset(motion[1][0],a,frames)==nlp_offset(motion[1][0],b,frames);
   let same_x=nlp_offset(motion[1][1],a,frames)==nlp_offset(motion[1][1],b,frames);
   return same_y && same_x;
@@ -88,6 +92,7 @@ fn st_initial(n,a,b,frame,frames,motion) {
   assert(frames>=2 && frames<=120 && floor(frames)==frames);
   assert(frame>=0 && frame<frames && floor(frame)==frame);
   frame=st_effective_frame(frame,motion);
+  if motion[0]==3 { return nqcp_frame(a,n,motion[1],frame); }
   if motion[0]==2 { return ncp_frame(a,n,motion[1],frame); }
   if motion[0] { return nlp_frame(a,n,n,4,motion[1][0],motion[1][1],frame,frames); }
   return st_latent(n,a,b,frame,frames);
@@ -190,14 +195,20 @@ fn main() {
   }
   manifest=concat(manifest,concat(",\"sequence_unet_calls\":",text(calls*evaluated)));
   if motion[0] {
-    if motion[0]==2 {
-      manifest=concat(manifest,",\"noise_mode\":\"world-keyframes\"");
+    if motion[0]>=2 {
+      if motion[0]==3 { manifest=concat(manifest,",\"noise_mode\":\"world-keyframes-q8\""); }
+      else { manifest=concat(manifest,",\"noise_mode\":\"world-keyframes\""); }
       manifest=concat(manifest,concat(",\"camera_keys\":",text(motion[1][2])));
       manifest=concat(manifest,concat(",\"world_height\":",text(motion[1][1][2])));
       manifest=concat(manifest,concat(",\"world_width\":",text(motion[1][1][3])));
       let origin=ncp_origin(motion[1],st_effective_frame(frame,motion));
-      manifest=concat(manifest,concat(",\"crop_y\":",text(origin[0])));
-      manifest=concat(manifest,concat(",\"crop_x\":",text(origin[1])));
+      if motion[0]==3 {
+        manifest=concat(manifest,concat(",\"crop_y_q8\":",text(origin[0])));
+        manifest=concat(manifest,concat(",\"crop_x_q8\":",text(origin[1])));
+      } else {
+        manifest=concat(manifest,concat(",\"crop_y\":",text(origin[0])));
+        manifest=concat(manifest,concat(",\"crop_x\":",text(origin[1])));
+      }
     } else {
       manifest=concat(manifest,",\"noise_mode\":\"world-pan\"");
       manifest=concat(manifest,concat(",\"pan_dy\":",text(motion[1][0])));
