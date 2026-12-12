@@ -21,9 +21,11 @@ fn st_latent(n,a,b,frame,frames) {
 }
 
 # Full sequence and single-frame routes share exactly the same renderer.
-fn st_render(s,latent,p,np,u,nn,n,cfg,steps,scale,budget,policy,calls,bytes,pairs,profile) {
-  let r=nsg_sample_profile(s,latent,p,np,u,nn,n,cfg,steps,scale,budget,policy,profile);
-  assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1));
+fn st_render(s,latent,p,np,u,nn,n,cfg,steps,scale,calls,plans,profile) {
+  let prior=nsg_filled(plans);
+  let bytes=plans[0][1]+plans[1][1]; let pairs=plans[0][2]+plans[1][2];
+  let r=nsg_sample_plans(s,latent,p,np,u,nn,n,cfg,steps,scale,plans,profile);
+  assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1)+prior);
   let clock=0; if profile { clock=seconds(); }
   let rgb=array(1);
   if n==8 { rgb=ta_rgb8(ta_decode_file("taesd_decoder.safetensors",r[0],n,n)); }
@@ -82,6 +84,18 @@ fn st_initial(n,a,b,frame,frames,motion) {
   return st_latent(n,a,b,frame,frames);
 }
 
+# Explicit opt-in, never a process-global or cross-job cache.
+fn st_kv_reuse(job,budget) {
+  let reuse=0; let seen=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="kv_across_frames" {
+      assert(!seen); seen=1; reuse=job[i+1]; assert(reuse==0 || reuse==1);
+    }
+    i=i+2;
+  }
+  if reuse { assert(budget>0); }
+  return reuse;
+}
 fn main() {
   let mode=arg(0); let frame=arg(1);
   assert(mode==0-2 || mode==0-1 || mode==0 || mode==1 || mode==3 || mode==4 || mode==5);
@@ -94,6 +108,7 @@ fn main() {
   let steps=json_get(job,"steps"); let scale=json_get(job,"guidance");
   let pos=json_get(job,"positive_ids"); let neg=json_get(job,"negative_ids");
   let budget=sg_cache_budget(job); let policy=sg_cache_policy(job);
+  let kv_reuse=st_kv_reuse(job,budget);
   sg_ids(pos); sg_ids(neg);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
   if batch {
@@ -126,6 +141,14 @@ fn main() {
       manifest=concat(manifest,concat(",\"evaluated_frames\":",text(evaluated)));
       manifest=concat(manifest,concat(",\"reused_frames\":",text(frames-evaluated)));
     }
+  }
+  if kv_reuse {
+    let pairs=plans[0][2]+plans[1][2];
+    let bytes=plans[0][1]+plans[1][1];
+    manifest=concat(manifest,",\"kv_across_frames\":1");
+    manifest=concat(manifest,concat(",\"planned_kv_bytes\":",text(bytes)));
+    manifest=concat(manifest,concat(",\"planned_kv_pairs\":",text(pairs)));
+    manifest=concat(manifest,concat(",\"planned_extra_avoided_kv_pairs\":",text(pairs*(evaluated-1))));
   }
   if batch {
     let contexts=1; if scale!=0 && scale!=1 { contexts=2; }
@@ -160,13 +183,13 @@ fn main() {
   if profile { print(concat("CLIP ",text(seconds()-clock))); clock=seconds(); }
   let source=nss_open("sd15-unet.safetensors");
   if profile { print(concat("OPEN ",text(seconds()-clock))); }
-  let bytes=plans[0][1]+plans[1][1]; let pairs=plans[0][2]+plans[1][2];
   if batch {
     let i=0; let actual=0; let rgb=array(1);
     while i<frames {
       if !st_same_crop(i,frames,motion) {
         let x=st_initial(n,a,b,i,frames,motion);
-        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs,profile);
+        if !kv_reuse { plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy); }
+        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile);
         actual=actual+1;
       }
       png(st_name(i),n*8,n*8,rgb);
@@ -175,7 +198,7 @@ fn main() {
     assert(actual==evaluated);
     wav("resonance.wav",48000,array(2*frames*48000/fps));
   } else {
-    let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs,profile);
+    let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile);
     if profile { clock=seconds(); }
     png("transition.png",n*8,n*8,rgb);
     if profile { print(concat("PNG ",text(seconds()-clock))); }
