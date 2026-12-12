@@ -6,6 +6,7 @@ use "../lib/latent_pan.nex";
 use "../lib/camera_path.nex";
 use "../lib/camera_subpixel.nex";
 use "../lib/sd_guidance_curve.nex";
+use "../lib/clip_conditioning_path.nex";
 use "../lib/clip_tokenizer.nex";
 
 fn st_seed(seed) { assert(seed>=1 && seed<2147483647 && floor(seed)==seed); return seed; }
@@ -211,8 +212,10 @@ fn main() {
   let steps=json_get(job,"steps"); let scale=json_get(job,"guidance");
   let context_ids=st_contexts(job);
   let pos=context_ids[1]; let neg=context_ids[2];
+  let conditioning=nctx_job(job,frames,pos,neg,context_ids[0]);
   let budget=sg_cache_budget(job); let policy=sg_cache_policy(job);
   let kv_reuse=st_kv_reuse(job,budget);
+  assert(!conditioning[0] || !kv_reuse);
   let linear_policy=st_linear_policy(job);
   let weight_budget=st_weight_budget(job);
   let curve=ngc_job(job,frames,scale);
@@ -225,6 +228,7 @@ fn main() {
   let motion=st_pan(job,n,a,b,frames);
   let latent=st_initial(n,a,b,frame,frames,motion);
   let sources=st_render_sources(frames,motion,curve);
+  if conditioning[0] { sources=nctx_sources(sources,conditioning[1],conditioning[2],scale,motion[3]); }
   let rescale=ngc_strength(curve,frame);
   let cfg=nsu_sd15(128,32);
   nsu_config(cfg,n,len(pos)); nsu_config(cfg,n,len(neg));
@@ -279,6 +283,7 @@ fn main() {
   }
   if batch {
     let contexts=1; if scale!=0 && scale!=1 { contexts=2; }
+    if conditioning[0] { contexts=nctx_bank_calls(conditioning[1],conditioning[2],scale); }
     manifest=concat(manifest,concat(",\"fps\":",text(fps)));
     manifest=concat(manifest,concat(",\"clip_calls\":",text(contexts)));
     manifest=concat(manifest,concat(",\"audio_samples_per_channel\":",text(frames*48000/fps)));
@@ -291,6 +296,7 @@ fn main() {
     if curve[3] { manifest=concat(manifest,",\"guidance_rescale_ease\":1"); }
   }
   if rescale>0 { manifest=concat(manifest,concat(",\"guidance_rescale\":",text(rescale))); }
+  manifest=nctx_manifest(manifest,conditioning,scale,frame,sources);
   manifest=concat(manifest,"}");
   if mode==0-1 || mode==0-2 { print(manifest); return 0; }
   if mode==1 {
@@ -298,6 +304,7 @@ fn main() {
   }
   # Inspect both contexts without any model checkpoint IO.
   if mode==7 {
+    assert(!conditioning[0]);
     let i=0; while i<len(pos) { print(pos[i]); i=i+1; }
     i=0; while i<len(neg) { print(neg[i]); i=i+1; } return 0;
   }
@@ -318,8 +325,19 @@ fn main() {
   if profile { print("NEX-RENDER-PROFILE/1"); clock=seconds(); }
   let cc=ncl_sd15_config(128);
   let p=array(len(pos)*768); let u=array(len(neg)*768);
-  if scale!=0 { p=ncl_encode("clip-sd15.safetensors",pos,cc); }
-  if scale!=1 { u=ncl_encode("clip-sd15.safetensors",neg,cc); }
+  let pbank=list(); let nbank=list();
+  if conditioning[0] {
+    if batch {
+      if scale!=0 { pbank=nctx_encode_bank("clip-sd15.safetensors",conditioning[1],cc); }
+      if scale!=1 { nbank=nctx_encode_bank("clip-sd15.safetensors",conditioning[2],cc); }
+    } else {
+      if scale!=0 { p=nctx_encode_frame("clip-sd15.safetensors",conditioning[1],frame,cc); }
+      if scale!=1 { u=nctx_encode_frame("clip-sd15.safetensors",conditioning[2],frame,cc); }
+    }
+  } else {
+    if scale!=0 { p=ncl_encode("clip-sd15.safetensors",pos,cc); }
+    if scale!=1 { u=ncl_encode("clip-sd15.safetensors",neg,cc); }
+  }
   if profile { print(concat("CLIP ",text(seconds()-clock))); clock=seconds(); }
   let source=nss_open_cached("sd15-unet.safetensors",linear_policy,weight_budget);
   if profile { print(concat("OPEN ",text(seconds()-clock))); }
@@ -331,6 +349,10 @@ fn main() {
       let prior=0; let ran=0; let filled=0;
       if sources[i]==i {
         let x=st_initial(n,a,b,i,frames,motion);
+        if conditioning[0] {
+          if scale!=0 { p=nctx_apply(pbank,conditioning[1],i,768); }
+          if scale!=1 { u=nctx_apply(nbank,conditioning[2],i,768); }
+        }
         if !kv_reuse && actual>0 { plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy); }
         let expected_prior=0;
         if kv_reuse && actual>0 { expected_prior=plans[0][2]+plans[1][2]; }
