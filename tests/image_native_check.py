@@ -91,8 +91,9 @@ PROGRAMS={
     "tests/pixel_saturated_support.nex", "tests/incremental_graph_budget.nex", "tests/incremental_graph_live.nex", "tests/incremental_graph_local.nex", "tests/incremental_graph_calibrated.nex", "tests/incremental_graph_grouped.nex", "tests/recompute_plan.nex", "tests/incremental_graph_norm_calibrated.nex", "tests/recompute_astar.nex", "tests/recompute_hybrid.nex", "tests/recompute_generated.nex", "tests/creator_noise.nex", "tests/camera_plane.nex", "tests/creator_stream_sample.nex", "tests/depth_project.nex", "tests/depth_repair.nex", "tests/harmonic_fill.nex", "tests/masked_diffusion.nex", "tests/clip_text.nex", "tests/sd_schedule.nex", "tests/sd_transformer.nex", "tests/sd_resnet.nex", "tests/sd_unet.nex", "tests/sd_sampler.nex", "tests/clip_tokenizer.nex", "tests/sd_kv_cache.nex", "tests/sd_downsample.nex", "tests/oi_linear.nex", "tests/sd_geglu_rows.nex", "tests/sd_plan.nex", "tests/sd_cache_opt.nex", "tests/sd_journey.nex", "tests/taesd_extended.nex", "tests/sd_conv_gemm.nex", "tests/sd_linear_shared.nex",
 }
 
-def check(command, png_pixels):
+def check(command, png_pixels, progress=None):
     command=list(map(str,command))
+    if progress: progress("image_foundation_and_pixels",False)
     with tempfile.TemporaryDirectory() as tmp:
         work=pathlib.Path(tmp)
         def invoke(rel,*args):
@@ -124,8 +125,11 @@ def check(command, png_pixels):
                 pixel=math.floor(127.5*(1+value)+.5)
                 expected.extend((pixel,pixel,pixel))
         assert rgb==expected,"native learned-image pixels differ from independent oracle"
+    if progress: progress("image_foundation_and_pixels",True)
     # The fixture generators and numerical oracles are the same independent
     # references used against the hosted fast and reference paths.
     for module in (weights_check,transformer_check,memory_compute_check,conditioning_check,latent_decoder_check,generative_check,taesd_kernels_check,weight_ranges_check,range_weights_check,range_matmul_check,tensor_gemm_check,tensor_conv3_check,tensor_mha_check,tensor_cache_check,online_attention_check,tensor_widen_check,conv_tiles_check,byte_bpe_check,text_encoder_check,text_conditioned_check,bert_gelu_check,wordpiece_check,ddpm_check,unet_ops_check,unet_spatial_check,tensor_down2_check,tensor_crows_check,tensor_gsilu_check,stream_decoder_check,adaptive_flow_check,motion_transport_check,rain_transport_check,address_noise_check,multiscale_check,sparse_multiscale_check,sparse_edit_check,activation_plan_check,tensor_graph_check,incremental_canvas_check,dirty_propagation_check,tensor_csel_check,packed_conv_check,conv_session_check,conv_chain_check,pixel_conv_session_check,tensor_memory_check,incremental_graph_check,creator_noise_check,camera_plane_check,creator_stream_sample_check,depth_project_check,depth_repair_check,harmonic_fill_check,masked_diffusion_check,clip_text_check,sd_schedule_check,sd_transformer_check,sd_resnet_check,sd_unet_check,sd_sampler_check,clip_tokenizer_check,sd_kv_cache_check,sd_downsample_check,oi_linear_check,sd_geglu_rows_check,sd_plan_check,sd_cache_opt_check,sd_journey_check,taesd_extended_check,sd_conv_gemm_check,sd_linear_shared_check):
+        if progress: progress(module.__name__,False)
         module.main(command=command)
+        if progress: progress(module.__name__,True)
     print("PASS IMAGE suite: real checkpoint fixtures, learned image pixels and numerical contracts")
