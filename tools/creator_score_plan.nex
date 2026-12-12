@@ -1,0 +1,15 @@
+# Musical score authoring without loading checkpoints or synthesizing samples.
+use "../lib/audio_score.nex";
+use "../lib/audio_string_sequence.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("score-plan.json"));
+  let frames=json_get(job,"frames"); let fps=json_get(job,"audio_fps");
+  let s=json_get(job,"audio_score");
+  let plan=nasm_job(frames,fps,s);
+  let result="{\"schema\":\"nex-score-plan/1\"";
+  result=concat(result,concat(",\"audio_resolved_events\":",nasd_events_json(plan[0])));
+  result=concat(result,concat(",\"audio_samples_per_channel\":",text(i64(plan[1][0]))));
+  result=concat(result,concat(",\"audio_mode_samples\":",text(i64(plan[1][2]))));
+  print(concat(result,"}"));
+}

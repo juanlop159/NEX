@@ -13,9 +13,10 @@ ORACLES={
     "sd15_guidance_curve_check.py": ("tests/sd_guidance_curve_probe.nex",),
     "sd15_conditioning_path_check.py": ("tests/sd_conditioning_path_probe.nex",),
     "sd15_sequence_audio_check.py": ("tests/sd_sequence_audio_fixture.nex",),
+    "sd15_audio_body_check.py": ("tests/audio_body_probe.nex",),
 }
 PROGRAMS={path for fixtures in ORACLES.values() for path in fixtures}
-ADDITIONAL_ORACLES=("sd_resume_16_check.py","sd_resume_cfg_check.py","sd15_prompt_input_check.py","sd_resume_plan_check.py","sd15_state_location_check.py","sd_cut_schedule_check.py","sd15_adaptive_cuts_check.py","sd_snapshot_compact_check.py","sd_adaptive_trajectory_check.py","sd_kernel_ledger_check.py","sd_kernel_timing_check.py","sd15_camera_plan_check.py")
+ADDITIONAL_ORACLES=("sd_resume_16_check.py","sd_resume_cfg_check.py","sd15_prompt_input_check.py","sd_resume_plan_check.py","sd15_state_location_check.py","sd_cut_schedule_check.py","sd15_adaptive_cuts_check.py","sd_snapshot_compact_check.py","sd_adaptive_trajectory_check.py","sd_kernel_ledger_check.py","sd_kernel_timing_check.py","sd15_camera_plan_check.py","sd15_audio_plate_check.py","sd15_audio_score_check.py","sd15_audio_composition_check.py")
 def check_registration(native_programs,programs):
     assert PROGRAMS.isdisjoint(native_programs),"hosted/native fixture overlap"
     assert PROGRAMS<=set(programs),"missing hosted IMAGE fixture"

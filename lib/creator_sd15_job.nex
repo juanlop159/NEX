@@ -40,7 +40,7 @@ fn sg_still_context(job) {
   let i=0;
   while i+1<len(job) {
     assert(job[i]!="positive_context_keys" && job[i]!="negative_context_keys" && job[i]!="conditioning_ease");
-    assert(job[i]!="audio_fps" && job[i]!="audio_events" && job[i]!="audio_string_designs" && job[i]!="audio_room_taps");
+    assert(job[i]!="audio_fps" && job[i]!="audio_events" && job[i]!="audio_string_designs" && job[i]!="audio_room_taps" && job[i]!="audio_body_modes" && job[i]!="audio_plate_design" && job[i]!="audio_score");
     i=i+2;
   }
   return 1;

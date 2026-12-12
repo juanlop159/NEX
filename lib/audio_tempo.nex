@@ -1,0 +1,26 @@
+# Absolute musical tick conversion through a bounded piecewise tempo map.
+# Store the unrounded numerator at each key; divide once at note boundary.
+fn nat_plan(ppq,tempo,keys) {
+  assert(ppq>=24 && ppq<=960 && floor(ppq)==ppq);
+  assert(tempo>=100000 && tempo<=3000000 && floor(tempo)==tempo);
+  assert(len(keys)>=1 && len(keys)<=32);
+  let out=list(); let previous=0; let previous_tempo=tempo; let sum=0; let i=0;
+  while i<len(keys) {
+    let k=keys[i]; assert(len(k)==2);
+    assert(k[0]>=0 && k[0]<=1000000 && floor(k[0])==k[0]);
+    assert(k[1]>=100000 && k[1]<=3000000 && floor(k[1])==k[1]);
+    if i==0 { assert(k[0]==0 && k[1]==tempo); }
+    else { assert(k[0]>previous); }
+    sum=sum+(k[0]-previous)*previous_tempo*48;
+    let row=array(3); row[0]=k[0]; row[1]=k[1]; row[2]=sum; push(out,row);
+    previous=k[0]; previous_tempo=k[1]; i=i+1;
+  }
+  return out;
+}
+fn nat_sample(tick,ppq,plan) {
+  assert(tick>=0 && tick<=1000000 && floor(tick)==tick);
+  let i=0;
+  while i+1<len(plan) && plan[i+1][0]<=tick { i=i+1; }
+  let row=plan[i]; let numerator=row[2]+(tick-row[0])*row[1]*48;
+  return floor(numerator/(ppq*1000)+0.5);
+}

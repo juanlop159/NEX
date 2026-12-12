@@ -1,0 +1,17 @@
+# Standalone plate mode authoring. No checkpoint or audio allocation.
+use "../lib/audio_plate.nex";
+use "../lib/audio_string_sequence.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("plate-design.json"));
+  let frames=json_get(job,"frames"); let fps=json_get(job,"audio_fps");
+  let spec=json_get(job,"audio_plate_design");
+  let result=nap_compile(spec); let p=nab_plan(nas_samples(frames,fps),result[0]);
+  let s=concat("{\"schema\":\"nex-plate-design/1\",\"audio_body_modes\":",nasd_events_json(result[0]));
+  s=concat(s,concat(",\"indices\":",nasd_events_json(result[1])));
+  s=concat(s,concat(",\"frequencies_hz\":",nasd_vector_json(result[2])));
+  s=concat(s,concat(",\"flexural_rigidity_nm\":",text(result[3][2])));
+  s=concat(s,concat(",\"surface_density_kg_m2\":",text(result[3][3])));
+  s=concat(s,concat(",\"sample_pairs\":",text(i64(p[2]))));
+  print(concat(s,"}"));
+}

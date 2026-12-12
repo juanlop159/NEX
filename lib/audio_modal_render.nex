@@ -46,6 +46,7 @@ fn nas_write(a,frames,fps) {
   if a[0] {
     assert(a[1]==fps);
     let dry=nas_render_dry(frames,fps,a[2]);
+    if a[7] { dry=nab_apply(dry,a[8]); }
     if a[4] { dry=nar_apply(dry,a[5]); }
     wav("resonance.wav",48000,nas_limit(dry));
   } else { wav("resonance.wav",48000,array(2*nas_samples(frames,fps))); }

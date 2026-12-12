@@ -8,7 +8,7 @@ import struct
 import wave
 
 RATE=48000
-FIELDS=("audio_mode","audio_fps","audio_events","audio_modes","audio_mode_samples","audio_source","audio_resolved_events","audio_room_mode","audio_room_taps","audio_room_max_delay_samples","audio_room_sample_pairs")
+FIELDS=("audio_mode","audio_fps","audio_events","audio_modes","audio_mode_samples","audio_source","audio_resolved_events","audio_room_mode","audio_room_taps","audio_room_max_delay_samples","audio_room_sample_pairs","audio_body_mode","audio_body_modes","audio_body_max_t60_ms","audio_body_sample_pairs","audio_body_source","audio_body_resolved_modes")
 
 def sample_count(frames,fps):
     assert type(frames) is int and 2<=frames<=120
@@ -32,17 +32,31 @@ def validate_event(e,count):
     return len(frequencies(e))
 
 def events_for(job):
+    if "audio_score" in job:
+        assert "audio_events" not in job and "audio_string_designs" not in job
+        from sd15_audio_score import compile_score
+        return compile_score(job["audio_score"],job["frames"],job["audio_fps"])
     if "audio_string_designs" in job:
         assert "audio_events" not in job
         from sd15_string_design import compile_designs
         return compile_designs(job["audio_string_designs"])[0]
     return job["audio_events"]
 
+def body_modes_for(job):
+    if "audio_plate_design" in job:
+        assert "audio_body_modes" not in job
+        from sd15_audio_plate import compile_plate
+        return compile_plate(job["audio_plate_design"])["audio_body_modes"]
+    if "audio_body_modes" in job:
+        assert isinstance(job["audio_body_modes"],list)
+        return job["audio_body_modes"]
+    return None
+
 def plan(job,fps=None):
-    sources=sum(k in job for k in ("audio_events","audio_string_designs"))
+    sources=sum(k in job for k in ("audio_events","audio_string_designs","audio_score"))
     assert sources<=1 and bool(sources)==("audio_fps" in job)
     if not sources:
-        assert "audio_room_taps" not in job
+        assert "audio_room_taps" not in job and "audio_body_modes" not in job and "audio_plate_design" not in job
         return {}
     rate=job["audio_fps"]
     if fps is not None: assert rate==fps
@@ -56,9 +70,17 @@ def plan(job,fps=None):
                 audio_events=len(events),audio_modes=sum(modes),audio_mode_samples=work)
     if "audio_string_designs" in job:
         result.update(audio_source="physical-string/1",audio_resolved_events=events)
+    if "audio_score" in job:
+        result.update(audio_source="musical-score/1",audio_resolved_events=events)
     if "audio_room_taps" in job:
         from sd15_audio_room import plan as room_plan
         result.update(room_plan(count,job["audio_room_taps"]))
+    modes=body_modes_for(job)
+    if modes is not None:
+        from sd15_audio_body import plan as body_plan
+        result.update(body_plan(count,modes))
+        if "audio_plate_design" in job:
+            result.update(audio_body_source="physical-plate/1",audio_body_resolved_modes=modes)
     return result
 
 def verify_manifest(job,manifest):
@@ -68,7 +90,7 @@ def verify_manifest(job,manifest):
     for key,value in expected.items():
         got=manifest[key]
         assert type(got) is type(value) and got==value,key
-        if key=="audio_resolved_events":
+        if key in ("audio_resolved_events","audio_body_resolved_modes"):
             assert all(isinstance(e,list) and all(type(v) is int for v in e) for e in got)
     if "fps" in manifest:
         assert type(manifest["audio_samples_per_channel"]) is int
@@ -96,6 +118,10 @@ def reference(job):
                 sample=weight*math.exp(-damping*i/RATE)*math.sin(math.tau*hz*i/RATE)*envelope(i,n)
                 at=2*(start+i)
                 mix[at]+=sample*left; mix[at+1]+=sample*right
+    modes=body_modes_for(job)
+    if modes is not None:
+        from sd15_audio_body import apply
+        mix=apply(mix,modes)
     if "audio_room_taps" in job:
         from sd15_audio_room import apply
         mix=apply(mix,job["audio_room_taps"])

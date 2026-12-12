@@ -1,19 +1,28 @@
 # Audio job adapter: explicit modal events or physical wire designs, never both.
 use "audio_string_sequence.nex";
 use "audio_room.nex";
+use "audio_plate.nex";
+use "audio_score.nex";
 fn nas_job(job,frames) {
-  let seen=0; let es=0; let fps=0; let events=list(); let designs=list(); let i=0;
-  let room=0; let taps=list();
+  let seen=0; let es=0; let fps=0; let events=list(); let designs=list(); let score=list(); let i=0;
+  let room=0; let taps=list(); let body=0; let modes=list(); let plate=list();
   while i+1<len(job) {
     if job[i]=="audio_events" { assert(!seen); seen=1; events=job[i+1]; }
     if job[i]=="audio_string_designs" { assert(!seen); seen=2; designs=job[i+1]; }
+    if job[i]=="audio_score" { assert(!seen); seen=3; score=job[i+1]; }
     if job[i]=="audio_room_taps" { assert(!room); room=1; taps=job[i+1]; }
+    if job[i]=="audio_body_modes" { assert(!body); body=1; modes=job[i+1]; }
+    if job[i]=="audio_plate_design" { assert(!body); body=2; plate=job[i+1]; }
     if job[i]=="audio_fps" { assert(!es); es=1; fps=job[i+1]; }
     i=i+2;
   }
-  assert((seen>0)==es && (!room || seen>0));
+  assert((seen>0)==es && (!(room || body) || seen>0));
   if seen==2 {
     let resolved=nasd_compile(frames,fps,designs); events=resolved[0];
+  }
+  if seen==3 {
+    let compiled_score=nasm_job(frames,fps,score);
+    events=compiled_score[0];
   }
   let out=list(); push(out,seen); push(out,fps); push(out,events);
   if seen { push(out,nas_plan(frames,fps,events)); }
@@ -21,24 +30,42 @@ fn nas_job(job,frames) {
   push(out,room); push(out,taps);
   if room { push(out,nar_plan(out[3][0],taps)); }
   else { push(out,array(1)); }
+  if body==2 { let compiled=nap_compile(plate); modes=compiled[0]; }
+  push(out,body); push(out,modes);
+  if body { push(out,nab_plan(out[3][0],modes)); }
+  else { push(out,array(1)); }
   return out;
 }
 fn nas_manifest(s,a) {
   if !a[0] { return s; }
   s=concat(s,",\"audio_mode\":\"modal-strike/1\"");
-  s=concat(s,concat(",\"audio_fps\":",text(a[1])));
-  s=concat(s,concat(",\"audio_events\":",text(a[3][3])));
-  s=concat(s,concat(",\"audio_modes\":",text(a[3][1])));
-  s=concat(s,concat(",\"audio_mode_samples\":",text(a[3][2])));
+  s=concat(s,concat(",\"audio_fps\":",text(i64(a[1]))));
+  s=concat(s,concat(",\"audio_events\":",text(i64(a[3][3]))));
+  s=concat(s,concat(",\"audio_modes\":",text(i64(a[3][1]))));
+  s=concat(s,concat(",\"audio_mode_samples\":",text(i64(a[3][2]))));
   if a[0]==2 {
     s=concat(s,",\"audio_source\":\"physical-string/1\"");
     s=concat(s,concat(",\"audio_resolved_events\":",nasd_events_json(a[2])));
   }
+  if a[0]==3 {
+    s=concat(s,",\"audio_source\":\"musical-score/1\"");
+    s=concat(s,concat(",\"audio_resolved_events\":",nasd_events_json(a[2])));
+  }
   if a[4] {
     s=concat(s,",\"audio_room_mode\":\"early-reflections/1\"");
-    s=concat(s,concat(",\"audio_room_taps\":",text(a[6][0])));
-    s=concat(s,concat(",\"audio_room_max_delay_samples\":",text(a[6][1])));
-    s=concat(s,concat(",\"audio_room_sample_pairs\":",text(a[6][2])));
+    s=concat(s,concat(",\"audio_room_taps\":",text(i64(a[6][0]))));
+    s=concat(s,concat(",\"audio_room_max_delay_samples\":",text(i64(a[6][1]))));
+    s=concat(s,concat(",\"audio_room_sample_pairs\":",text(i64(a[6][2]))));
+  }
+  if a[7] {
+    s=concat(s,",\"audio_body_mode\":\"damped-resonators/1\"");
+    s=concat(s,concat(",\"audio_body_modes\":",text(i64(a[9][0]))));
+    s=concat(s,concat(",\"audio_body_max_t60_ms\":",text(i64(a[9][1]))));
+    s=concat(s,concat(",\"audio_body_sample_pairs\":",text(i64(a[9][2]))));
+  }
+  if a[7]==2 {
+    s=concat(s,",\"audio_body_source\":\"physical-plate/1\"");
+    s=concat(s,concat(",\"audio_body_resolved_modes\":",nasd_events_json(a[8])));
   }
   return s;
 }

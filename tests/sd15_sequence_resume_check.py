@@ -170,6 +170,8 @@ def main():
                  reuse_identical=1,positive_ids=[49406,3306,49407],negative_ids=[49406,49407],
                  audio_fps=60,audio_events=[[0,1200,440000,15000,0,100,3000,4,64,800]],
                  audio_room_taps=[[40,8192,1]])
+        from sd15_audio_composition_check import fixture as composed_audio
+        composed=composed_audio(); del job["audio_events"]; job.update(composed)
         identity=dict(job=job,source_commit="synthetic physical soundtrack")
         calls=[]
         def produce_audio(i,p):
@@ -182,12 +184,19 @@ def main():
         try: advance(d,changed,3,64,64,produce_audio)
         except AssertionError: pass
         else: raise AssertionError("changed soundtrack accepted")
+        for key,value in (("audio_plate_design",[650000,420000,8000,450,10000,9000,2,3,75,95,155,190,200,14000,1]),
+                          ("audio_score",job["audio_score"][:-1])):
+            altered=dict(identity,job=dict(job,**{key:value}))
+            try: advance(d,altered,3,64,64,produce_audio)
+            except AssertionError: pass
+            else: raise AssertionError("changed score or plate accepted")
         state=advance(d,identity,3,64,64,produce_audio)
         assert len(state)==3 and calls==[0]
         (d/"sd15-transition.json").write_text(json.dumps(job))
         r=subprocess.run([str(exe),"run",str(TOOL),"-2","60"],cwd=d,capture_output=True,text=True,timeout=300)
         assert r.returncode==0,r.stderr
         m=json.loads(r.stdout); assert m["audio_samples_per_channel"]==2400
+        assert m["audio_source"]=="musical-score/1" and m["audio_body_source"]=="physical-plate/1"
         r=subprocess.run([str(exe),"run",str(TOOL),"4","60"],cwd=d,capture_output=True,text=True,timeout=300)
         assert r.returncode==0 and json.loads(r.stdout)==m
         assert any((d/"resonance.wav").read_bytes()[44:])

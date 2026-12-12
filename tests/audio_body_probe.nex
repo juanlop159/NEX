@@ -1,0 +1,10 @@
+# Independent no-weight body impulse probe. Keep dry and wet evidence separate.
+use "../lib/audio_body.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("body-probe.json"));
+  let dry=json_get(job,"dry"); let modes=json_get(job,"modes");
+  let p=nab_plan(len(dry)/2,modes); let wet=nab_apply(dry,modes);
+  print(p[0]); print(p[1]); print(p[2]);
+  let i=0; while i<len(wet) { print(wet[i]); i=i+1; }
+}
