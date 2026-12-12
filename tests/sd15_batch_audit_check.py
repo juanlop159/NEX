@@ -60,7 +60,7 @@ def main():
                      camera_path_q8=[[0,0,0],[1,0,128],[2,0,0],[3,0,128],[4,0,0]],reuse_identical=2)
     context_sources=[0,1,2,3,0]
     manifest=dict(camera_manifest(context_job,0),**manifest_fields(context_job,context_sources,0,True),
-                  fps=12,evaluated_frames=4,unet_calls=4,sequence_unet_calls=16)
+                  fps=12,audio_samples_per_channel=20000,evaluated_frames=4,unet_calls=4,sequence_unet_calls=16)
     lines=["NEX-BATCH-AUDIT/1","FRAME 0 1 0 0","FRAME 1 1 0 0","FRAME 2 1 0 0",
            "FRAME 3 1 0 0","FRAME 4 0 0 0","TOTAL 4 0",json.dumps(manifest)]
     assert parse_batch_audit("\n".join(lines),context_job,manifest)["evaluated_frames"]==4
