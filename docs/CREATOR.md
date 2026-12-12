@@ -987,3 +987,44 @@ instrumentation changes elapsed time; compare candidates with the same
 instrumentation, job, hardware and repeated isolated A/B runs.
 Focus subsequent optimizations on measured dominant stages, then run
 full trajectory and RGB parity. No GPU acceleration or speedup claimed.
+
+
+### Persistent cross-attention context within a batch (experimental)
+
+Optional job field kv_across_frames=1 requires a positive kv_cache_bytes
+budget (maximum 64 MiB logical FP64 K/V payload). The context cache
+previously survived individual DDIM steps but was rebuilt for each
+distinct frame. This route retains those immutable text projections
+through the complete in-process batch (mode 3), without retaining
+latent-dependent self-attention, altering attention math, or skipping
+any required U-Net denoising call. Context, source, configuration and
+weights must remain fixed for the batch; the plans are private to that
+invocation and must never be passed between unrelated jobs.
+
+Manifest fields planned_kv_bytes and planned_kv_pairs are the retained
+logical payload and selected layer/context pairs. For E evaluated frames
+and P selected pairs, the additional avoided K/V projections compared
+with per-frame caching are (E-1)*P pairs, independent of DDIM step
+count. The sampler checks real populated slots and the batch checks
+the expected occupancy before each evaluated frame. With 77 positive
+tokens and guidance 1, all 16 layers fit in 15,375,360 bytes; a five
+distinct-frame batch avoids 64 additional pairs (128 K or V projection
+operations), not 64 U-Net calls. These are exact planned counts, not
+wall-time or RSS predictions. A full dual-context cache with two 77-token
+contexts requires 30,750,720 logical bytes. Default behavior unchanged.
+
+The existing real-weight batch harness accepts --kv-cache-bytes 67108864
+and --kv-across-frames; use --phase full to compare every decoded RGB
+against fresh independent single-frame runs. Compare otherwise identical
+jobs with the same nonzero budget, with and without --kv-across-frames,
+to isolate the effect; use multiple fresh-process alternating pairs.
+The durable independent-frame driver rejects the flag because it does
+not persist K/V projections across process boundaries. Single-frame
+mode only reports the hypothetical complete-batch count. No GPU
+speedup or quality claim. Offline fixtures cover 3 context routes,
+two distinct latents, exact equality and ledger counts plus 18
+preflight manifests and 3 refusals.
+
+The profiler audit found matching preflight/final manifests could both
+misstate the number of U-Net calls. The parser now reconciles the count
+with the measured 32-stage records and requested step/CFG route.
