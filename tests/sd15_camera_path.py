@@ -63,8 +63,11 @@ def reuse_sources(job):
     reuse=job.get("reuse_identical",0)
     assert type(reuse) is int and reuse in (0,1,2)
     assert reuse!=2 or "camera_path" in job or "camera_path_q8" in job
+    from sd15_guidance_curve import schedule
+    strengths=schedule(job)
     if not reuse: return list(range(frames))
     coords=job_coords(job)
+    if strengths is not None: coords=[(xy,strengths[i]) for i,xy in enumerate(coords)]
     sources=[]
     first={}
     for i,xy in enumerate(coords):
@@ -108,6 +111,8 @@ def camera_manifest(job,frame):
     return result
 
 def verify_camera_manifest(job,manifest,frame=0):
+    from sd15_guidance_curve import verify_manifest
+    verify_manifest(job,manifest,frame)
     if "camera_path" not in job and "camera_path_q8" not in job:
         return
     assert manifest.get("camera_ease",0)==job.get("camera_ease",0)
