@@ -1,0 +1,38 @@
+# Compile note rows to the same modal strike event contract as direct jobs.
+use "audio_score_time.nex";
+use "audio_score_pitch.nex";
+use "audio_string_sequence.nex";
+fn nasc_event(row,grid,tuning) {
+  # [start_tick,duration_tick,note,cents,amp,pan,B_ppm,damping,mode_limit,position,contact_us]
+  assert(len(row)==11);
+  let t=nasc_span(grid,row[0],row[1]);
+  let e=array(10); e[0]=t[0]; e[1]=t[1]; e[2]=nasc_pitch(row[2],row[3],tuning);
+  let i=3;
+  while i<10 { e[i]=row[i+1]; i=i+1; }
+  nam_event(e); return e;
+}
+fn nasc_string(row,grid,tuning) {
+  # [start_tick,duration_tick,note,cents,length_um,diameter_um,rho,E_MPa,
+  #  hammer_mass_mg,contact_stiffness,amp,pan,damping,mode_limit,position]
+  assert(len(row)==15);
+  let t=nasc_span(grid,row[0],row[1]); let spec=array(15);
+  spec[0]=t[0]; spec[1]=t[1];
+  let i=2;
+  while i<6 { spec[i]=row[i+2]; i=i+1; }
+  spec[6]=0; spec[7]=nasc_pitch(row[2],row[3],tuning);
+  i=8; while i<15 { spec[i]=row[i]; i=i+1; }
+  let resolved=nad_event(spec);
+  return resolved[0];
+}
+fn nasc_compile(frames,fps,bpm,tpq,tuning,notes,physical) {
+  assert(len(notes)<=32 && (physical==0 || physical==1));
+  let grid=nasc_grid(bpm,tpq); nasc_pitch(69,0,tuning);
+  let events=list(); let i=0;
+  while i<len(notes) {
+    if physical { push(events,nasc_string(notes[i],grid,tuning)); }
+    else { push(events,nasc_event(notes[i],grid,tuning)); }
+    i=i+1;
+  }
+  nas_plan(frames,fps,events);
+  return events;
+}
