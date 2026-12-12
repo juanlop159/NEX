@@ -21,11 +21,21 @@ import sys
 import tempfile
 import time
 import traceback
-from qa_progress import publish,verdict
-
-PHASES=("host_run","host_interpret","hosted_process_oracles","native_build_and_image")
+from qa_progress import PHASES,publish,verdict
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
+
+def oracle_plan():
+    """Use the same ordered registries as the runners, including one-off gates."""
+    import image_native_check as image
+    import image_hosted_check as hosted
+    common=("image_foundation_and_pixels", *(m.__name__ for m in image.CHECKS))
+    return {
+        "host_run": common,
+        "host_interpret": common,
+        "hosted_process_oracles": ("hosted_registration", *hosted.ORACLES, *hosted.ADDITIONAL_ORACLES),
+        "native_build_and_image": ("native_bootstrap", "native_simd", "native_range_io", *common),
+    }
 
 def git(*args):
     r=subprocess.run(["git","-C",str(ROOT),*args],capture_output=True,text=True,check=True,timeout=30)
@@ -80,6 +90,8 @@ def main():
         os.environ["NEX"]=str(args.host.resolve())
     import nexvm_native as nv
     import image_native_check as image
+    plan=oracle_plan()
+    assert tuple(plan)==PHASES
     host=pathlib.Path(nv.bn.NEX).resolve()
     if not host.is_file():
         p.error(f"host executable missing: {host}; build from this checkout first")
@@ -107,7 +119,11 @@ def main():
     def phase(label,fn):
         report["active_phase"]=label
         save()
-        outcome=run_phase(label,fn)
+        def checked():
+            fn()
+            actual=tuple(e["oracle"] for e in report["completed_oracles"] if e["phase"]==label)
+            assert actual==plan[label], ("incomplete or out-of-order oracle coverage",label,actual,plan[label])
+        outcome=run_phase(label,checked)
         if report["active_oracle"] is not None:
             assert outcome["status"]=="fail"
             outcome["failed_oracle"]=report["active_oracle"]
@@ -153,7 +169,7 @@ def main():
     report["host_binary_unchanged"]=report["host"]["sha256"]==sha256(host)
     report["finished_utc"]=datetime.datetime.now(datetime.timezone.utc).isoformat()
     report["state"]="finished"
-    report["selected_tests_pass"],report["all_three_paths_pass"]=verdict(report,PHASES)
+    report["selected_tests_pass"],report["all_three_paths_pass"]=verdict(report,plan)
     save()
     result=json.dumps(report,indent=2,sort_keys=True)+"\n"
     print(result,end="")
