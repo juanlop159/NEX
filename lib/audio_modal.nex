@@ -1,0 +1,22 @@
+# Deterministic modal strike, fixed 48 kHz. All synthesis in NEX.
+# Stiff-string partials are normalized so mode 1 is the specified frequency.
+fn nam_frequency(f,k,b) { return f*k*sqrt((1+b*k*k)/(1+b)); }
+fn nam_weight(k,position,contact,f) {
+  let z=6.283185307179586*f*contact/4;
+  return sin(3.141592653589793*k*position)*exp(0-0.5*z*z)/k;
+}
+fn nam_modes(e) {
+  let f=e[2]/1000; let b=e[5]/1000000; let k=1;
+  while k<=e[7] && nam_frequency(f,k,b)<21600 { k=k+1; }
+  return k-1;
+}
+fn nam_event(e) {
+  assert(len(e)==10);
+  let i=0; while i<10 { assert(abs(e[i])<=48000000 && floor(e[i])==e[i]); i=i+1; }
+  assert(e[0]>=0 && e[0]<480000 && e[1]>=2 && e[1]<=480000);
+  assert(e[2]>=20000 && e[2]<=12000000 && e[3]>=0 && e[3]<=32767);
+  assert(abs(e[4])<=256 && e[5]>=0 && e[5]<=20000);
+  assert(e[6]>=100 && e[6]<=100000 && e[7]>=1 && e[7]<=32);
+  assert(e[8]>=1 && e[8]<=255 && e[9]>=50 && e[9]<=10000);
+  return nam_modes(e);
+}
