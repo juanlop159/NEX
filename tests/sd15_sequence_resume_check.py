@@ -98,6 +98,40 @@ def main():
         r=run("movie",".",12,5,"sequence.avi"); assert r.returncode==0,r.stderr
         check_video(d,5,12)
         assert advance(d,identity,5,64,64,produce)==state and calls==[0,1]
-    print("PASS sequence checkpoint recovery, exact reuse, identity/tamper refusal, no-weight AVI finish and Q8 nonadjacent recovery")
+    with tempfile.TemporaryDirectory() as tmp:
+        d=pathlib.Path(tmp)
+        job=dict(seed=17,end_seed=17,frames=5,steps=2,guidance=7.5,latent_side=8,
+                 camera_path_q8=[[0,0,0],[1,0,128],[2,0,0],[3,0,128],[4,0,0]],reuse_identical=2,
+                 positive_ids=[49406,3306,49407],negative_ids=[49406,49407],
+                 guidance_rescale_keys_q8=[[0,0],[1,128],[2,256],[3,128],[4,0]])
+        identity=dict(job=job,source_commit="synthetic guidance loop")
+        calls=[]
+        def produce_guided(i,p):
+            calls.append(i)
+            image=p/"transition.png"
+            image.write_bytes(rgba_png(64,64,bytes([i*40,20,30,255])*4096))
+            return image,dict(wall_seconds=0,peak_rss_bytes=0)
+        first=advance(d,identity,5,64,64,produce_guided,2)
+        assert calls==[0,1] and len(first)==2
+        altered=dict(identity,job=dict(job,guidance_rescale_keys_q8=[[0,0],[4,0]]))
+        try: advance(d,altered,5,64,64,produce_guided)
+        except AssertionError: pass
+        else: raise AssertionError("changed guidance schedule accepted")
+        state=advance(d,identity,5,64,64,produce_guided)
+        assert calls==[0,1,2] and len(state)==5
+        assert state[0]["sha256"]!=state[2]["sha256"]
+        assert state[3]["metrics"]=={"reused_from":1} and state[4]["metrics"]=={"reused_from":0}
+        assert state[4]["sha256"]==state[0]["sha256"] and state[3]["sha256"]==state[1]["sha256"]
+        (d/"sd15-transition.json").write_text(json.dumps(job))
+        p=subprocess.run([str(exe),"run",str(TOOL),"-2","12"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert p.returncode==0,p.stderr
+        manifest=json.loads(p.stdout); assert manifest["camera_source_frames"]==[0,1,2,1,0]
+        assert manifest["sequence_unet_calls"]==12
+        p=subprocess.run([str(exe),"run",str(TOOL),"4","12"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert p.returncode==0 and json.loads(p.stdout)==manifest
+        p=subprocess.run([str(exe),"movie",".","12","5","sequence.avi"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert p.returncode==0,p.stderr
+        check_video(d,5,12)
+    print("PASS sequence checkpoint recovery, exact reuse, identity/tamper refusal, no-weight AVI finish, Q8 nonadjacent recovery and strength-aware recovery")
 
 if __name__=="__main__": main()
