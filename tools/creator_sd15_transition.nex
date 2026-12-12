@@ -21,11 +21,15 @@ fn st_latent(n,a,b,frame,frames) {
 }
 
 # Full sequence and single-frame routes share exactly the same renderer.
-fn st_render(s,latent,p,np,u,nn,n,cfg,steps,scale,budget,policy,calls,bytes,pairs) {
-  let r=nsg_sample_policy(s,latent,p,np,u,nn,n,cfg,steps,scale,budget,policy);
+fn st_render(s,latent,p,np,u,nn,n,cfg,steps,scale,budget,policy,calls,bytes,pairs,profile) {
+  let r=nsg_sample_profile(s,latent,p,np,u,nn,n,cfg,steps,scale,budget,policy,profile);
   assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1));
-  if n==8 { return ta_rgb8(ta_decode_file("taesd_decoder.safetensors",r[0],n,n)); }
-  return ta_rgb8(ta_decode_file_extended("taesd_decoder.safetensors",r[0],n,n,0));
+  let clock=0; if profile { clock=seconds(); }
+  let rgb=array(1);
+  if n==8 { rgb=ta_rgb8(ta_decode_file("taesd_decoder.safetensors",r[0],n,n)); }
+  else { rgb=ta_rgb8(ta_decode_file_extended("taesd_decoder.safetensors",r[0],n,n,0)); }
+  if profile { print(concat("DECODE ",text(seconds()-clock))); }
+  return rgb;
 }
 fn st_name(i) {
   let suffix=text(i);
@@ -80,7 +84,7 @@ fn st_initial(n,a,b,frame,frames,motion) {
 
 fn main() {
   let mode=arg(0); let frame=arg(1);
-  assert(mode==0-2 || mode==0-1 || mode==0 || mode==1 || mode==3 || mode==4);
+  assert(mode==0-2 || mode==0-1 || mode==0 || mode==1 || mode==3 || mode==4 || mode==5);
   let batch=mode==0-2 || mode==3 || mode==4;
   let fps=0; if batch { fps=frame; frame=0; }
   let job=json_parse(read("sd15-transition.json"));
@@ -147,18 +151,22 @@ fn main() {
     wav("resonance.wav",48000,array(2*frames*48000/fps));
     print(manifest); return 0;
   }
+  let profile=mode==5; let clock=0;
+  if profile { print("NEX-RENDER-PROFILE/1"); clock=seconds(); }
   let cc=ncl_sd15_config(128);
   let p=array(len(pos)*768); let u=array(len(neg)*768);
   if scale!=0 { p=ncl_encode("clip-sd15.safetensors",pos,cc); }
   if scale!=1 { u=ncl_encode("clip-sd15.safetensors",neg,cc); }
+  if profile { print(concat("CLIP ",text(seconds()-clock))); clock=seconds(); }
   let source=nss_open("sd15-unet.safetensors");
+  if profile { print(concat("OPEN ",text(seconds()-clock))); }
   let bytes=plans[0][1]+plans[1][1]; let pairs=plans[0][2]+plans[1][2];
   if batch {
     let i=0; let actual=0; let rgb=array(1);
     while i<frames {
       if !st_same_crop(i,frames,motion) {
         let x=st_initial(n,a,b,i,frames,motion);
-        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs);
+        rgb=st_render(source,x,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs,profile);
         actual=actual+1;
       }
       png(st_name(i),n*8,n*8,rgb);
@@ -167,8 +175,10 @@ fn main() {
     assert(actual==evaluated);
     wav("resonance.wav",48000,array(2*frames*48000/fps));
   } else {
-    let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs);
+    let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy,calls,bytes,pairs,profile);
+    if profile { clock=seconds(); }
     png("transition.png",n*8,n*8,rgb);
+    if profile { print(concat("PNG ",text(seconds()-clock))); }
   }
   print(manifest);
   return 0;
