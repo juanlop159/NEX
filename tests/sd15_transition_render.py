@@ -46,8 +46,10 @@ def main():
     ap.add_argument("--latent-side", type=int, choices=(8,16), default=8)
     ap.add_argument("--steps", type=int, choices=range(2,33), default=2)
     ap.add_argument("--guidance", type=float, default=1)
-    ap.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
+    motion=ap.add_mutually_exclusive_group()
+    motion.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
                     help="opt-in integer world-space latent crop motion")
+    motion.add_argument("--camera-path",type=pathlib.Path,help="JSON list of three-frame keyframes")
     ap.add_argument("--hold-frame",type=int,choices=range(3),
                     help="stationary control on the same world canvas")
     ap.add_argument("--reuse-identical",action="store_true",
@@ -59,7 +61,14 @@ def main():
     assert not a.audit_batch or a.phase!="first"
     assert 0<=a.kv_cache_bytes<=67108864
     assert not a.kv_across_frames or (a.kv_cache_bytes>0 and a.phase!="first")
-    assert a.pan is not None or (a.hold_frame is None and not a.reuse_identical)
+    moving=a.pan is not None or a.camera_path is not None
+    assert moving or (a.hold_frame is None and not a.reuse_identical)
+    keys=None
+    if a.camera_path is not None:
+        assert a.camera_path.stat().st_size<=65536
+        keys=json.loads(a.camera_path.read_text())
+        from sd15_camera_path import plan
+        plan(a.latent_side,3,keys)
     if a.pan is not None:
         assert all(abs(x)<=a.latent_side for x in a.pan)
     assert a.timeout > 0 and math.isfinite(a.guidance) and 0<=a.guidance<=30
@@ -73,8 +82,10 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     job = dict(seed=17,end_seed=73,frames=3,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side,
                positive_ids=[49406,3306,1002,49407],negative_ids=[49406,49407])
-    if a.pan is not None:
-        job.update(pan=a.pan,end_seed=job["seed"])
+    if moving:
+        job["end_seed"]=job["seed"]
+        if keys is None: job["pan"]=a.pan
+        else: job["camera_path"]=keys
         if a.hold_frame is not None:
             job["hold_frame"]=a.hold_frame
         if a.reuse_identical:
@@ -138,9 +149,9 @@ def main():
     assert [p.name for p in frames]==["frame_000.png","frame_001.png","frame_002.png"]
     # One matched single-frame render for each position, including the bridge.
     hashes=[]; deltas=[]; previous=None
-    def coords(i):
-        i=i if a.hold_frame is None else a.hold_frame
-        return tuple((1 if d>=0 else -1)*math.floor(abs(d)*i/2+.5) for d in a.pan)
+    from sd15_camera_path import job_coords
+    positions=job_coords(job) if moving else None
+    def coords(i): return positions[i]
     previous_coords=None
     for i,p in enumerate(frames):
         got=png_pixels(p.read_bytes())
@@ -155,7 +166,7 @@ def main():
             delta=[abs(x-y) for x,y in zip(previous,rgb)]
             deltas.append(dict(from_frame=i-1,to_frame=i,mean_absolute_rgb_byte_delta=sum(delta)/len(delta),
                                identical_rgb_bytes=sum(x==0 for x in delta),total_rgb_bytes=len(delta)))
-        if a.pan is not None:
+        if moving:
             position=coords(i)
             if previous_coords==position:
                 assert rgb==previous,"equal crop must have identical decoded RGB"
