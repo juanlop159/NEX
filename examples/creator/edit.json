@@ -1,0 +1,90 @@
+{
+  "w": 270,
+  "h": 480,
+  "fps": 12,
+  "look": {
+    "film": 1,
+    "fade_in": 0.25,
+    "fade_out": 0.35
+  },
+  "scenes": [
+    {
+      "start": 0,
+      "dur": 2.5,
+      "transition": {
+        "kind": "fade",
+        "dur": 0.5
+      },
+      "clips": [
+        {
+          "kind": "aurora",
+          "c0": "#101B25",
+          "c1": "#244B53",
+          "c2": "#C7A36A",
+          "seed": 37,
+          "cell": 65
+        },
+        {
+          "kind": "orb",
+          "x": 0.5,
+          "y": 0.35,
+          "r": 96,
+          "color": "#C7A36A",
+          "opacity": 0.65
+        },
+        {
+          "kind": "text",
+          "text": "FORM",
+          "cap": 54,
+          "y": 0.57,
+          "reveal": 0.65,
+          "delay": 0.3,
+          "color": "#F5EBDD"
+        },
+        {
+          "kind": "text",
+          "text": "STUDY 01",
+          "cap": 19,
+          "y": 0.77,
+          "color": "#F5EBDD",
+          "fade_in": 0.5
+        }
+      ]
+    },
+    {
+      "start": 2,
+      "dur": 2,
+      "clips": [
+        {
+          "kind": "solid",
+          "color": "#101B25"
+        },
+        {
+          "kind": "orb",
+          "x": 0.5,
+          "y": 0.45,
+          "r": 120,
+          "color": "#436A70",
+          "swell": 1
+        },
+        {
+          "kind": "text",
+          "text": "MADE BY",
+          "cap": 28,
+          "y": 0.42,
+          "reveal": 0.6,
+          "color": "#F5EBDD"
+        },
+        {
+          "kind": "text",
+          "text": "CODE",
+          "cap": 55,
+          "y": 0.58,
+          "reveal": 0.7,
+          "delay": 0.2,
+          "color": "#C7A36A"
+        }
+      ]
+    }
+  ]
+}

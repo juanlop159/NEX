@@ -1,0 +1,37 @@
+use "../lib/unet_ops.nex";
+fn main() {
+  let mode=arg(0); let x=array(48); let g=array(8); let b=array(8);
+  if mode==1 { tensor_gsilu(x,g,b,2,3,8,3,0.000001); return 0; }
+  if mode==2 { tensor_gsilu(x,g,b,2,3,8,2,0); return 0; }
+  if mode==3 { tensor_gsilu(x,g,b,2,3,8,2,2); return 0; }
+  if mode==4 { tensor_gsilu(x,g,b,2,4,8,2,0.000001); return 0; }
+  if mode==5 { x[0]=1e101; tensor_gsilu(x,g,b,2,3,8,2,0.000001); return 0; }
+  if mode==6 { tensor_gsilu(x,g,b,1048576,1048576,1048576,1,0.000001); return 0; }
+  if mode==7 { tensor_gsilu(list(),g,b,2,3,8,2,0.000001); return 0; }
+  assert(arity("tensor_gsilu")==8);
+  let fixture=0;
+  while fixture<3 {
+    let i=0;
+    while i<len(x) {
+      x[i]=((i*7)%19-9)/8;
+      if fixture==1 { x[i]=0.25; }
+      if fixture==2 { x[i]=x[i]*1e40; }
+      i=i+1;
+    }
+    i=0;
+    while i<8 {
+      g[i]=1+i/8; b[i]=(i-4)/16;
+      if fixture==2 { b[i]=(i-4)*40; }
+      i=i+1;
+    }
+    let groups=1;
+    while groups<=8 {
+      let ref=nu_silu(nu_groupnorm(x,g,b,2,3,8,groups,0.000001));
+      let got=nu_gsilu(x,g,b,2,3,8,groups,0.000001);
+      i=0; while i<len(got) { assert(got[i]==ref[i]); print(got[i]); i=i+1; }
+      groups=groups*2;
+    }
+    fixture=fixture+1;
+  }
+  print("PASS exact fused GroupNorm SiLU");
+}

@@ -1,0 +1,155 @@
+# Conservative dirty-region propagation for fixed spatial shape.
+# Local operators have explicit rectangular receptive radii. Global
+# operators must invalidate everything if any dependency changed.
+use "tensor.nex";
+
+fn ndp_grid(mask,h,w,th,tw) {
+  nt_dim(h); nt_dim(w); nt_dim(th); nt_dim(tw); assert(th<=h && tw<=w);
+  let rows=floor((h+th-1)/th); let cols=floor((w+tw-1)/tw);
+  nt_shape(mask,rows*cols); nt_dim((rows+1)*(cols+1));
+  let i=0;
+  while i<len(mask) { assert(mask[i]==0 || mask[i]==1); i=i+1; }
+  let out=array(2); out[0]=rows; out[1]=cols; return out;
+}
+fn ndp_global(mask,h,w,th,tw) {
+  ndp_grid(mask,h,w,th,tw); let dirty=0; let i=0;
+  while i<len(mask) { dirty=max(dirty,mask[i]); i=i+1; }
+  let out=array(len(mask)); i=0;
+  while i<len(out) { out[i]=dirty; i=i+1; }
+  return out;
+}
+# Tile-rectangle sums over source mask. An output tile is dirty iff its
+# clipped receptive rectangle intersects any dirty source tile.
+fn ndp_expand(mask,h,w,th,tw,ry,rx) {
+  let grid=ndp_grid(mask,h,w,th,tw); let rows=grid[0]; let cols=grid[1];
+  assert(ry>=0 && ry<=h && floor(ry)==ry && rx>=0 && rx<=w && floor(rx)==rx);
+  let stride=cols+1; let prefix=array((rows+1)*stride); let y=0;
+  while y<rows {
+    let x=0; let run=0;
+    while x<cols {
+      run=run+mask[y*cols+x];
+      prefix[(y+1)*stride+x+1]=prefix[y*stride+x+1]+run; x=x+1;
+    }
+    y=y+1;
+  }
+  let out=array(rows*cols); y=0;
+  while y<rows {
+    let x=0;
+    while x<cols {
+      let y0=floor(max(0,y*th-ry)/th);
+      let x0=floor(max(0,x*tw-rx)/tw);
+      let y1=floor(min(h-1,(y+1)*th-1+ry)/th)+1;
+      let x1=floor(min(w-1,(x+1)*tw-1+rx)/tw)+1;
+      let sum=prefix[y1*stride+x1]-prefix[y0*stride+x1]-prefix[y1*stride+x0]+prefix[y0*stride+x0];
+      if sum>0 { out[y*cols+x]=1; }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  return out;
+}
+# Union of dependency masks for skip connections or pointwise mixtures.
+fn ndp_union(a,b,h,w,th,tw) {
+  ndp_grid(a,h,w,th,tw); ndp_grid(b,h,w,th,tw);
+  let out=array(len(a)); let i=0;
+  while i<len(a) { out[i]=max(a[i],b[i]); i=i+1; }
+  return out;
+}
+# HWC/OHWI same-shape stride-one convolution of ONLY dirty output tiles.
+# x is the complete current input; immutable unchanged kernel/bias and
+# an accurate input dirty mask are caller contracts. No dense output.
+# Result [output mask, tile ids, tile arrays, spatial positions evaluated].
+fn ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,fast) {
+  assert(fast>=0 && fast<=2 && floor(fast)==fast);
+  nt_dim(ci); nt_dim(co); nt_shape(x,h*w*ci);
+  nt_shape(weight,co*9*ci); nt_shape(bias,co); nt_dim(h*w*co);
+  let dirty=ndp_expand(mask,h,w,th,tw,1,1); let cols=floor((w+tw-1)/tw);
+  let total=0; let i=0;
+  while i<len(dirty) {
+    if dirty[i] {
+      total=total+min(th,h-floor(i/cols)*th)*min(tw,w-i%cols*tw);
+    }
+    i=i+1;
+  }
+  assert(total*ci*co*9<=50000000);
+  let selected=fast==2 && arity("tensor_csel")==8 && total>0;
+  let packed=array(1); let offset=0;
+  if selected {
+    let positions=array(total); let pos=0; i=0;
+    while i<len(dirty) {
+      if dirty[i] {
+        let py=floor(i/cols)*th; let px=i%cols*tw;
+        let ph=min(th,h-py); let pw=min(tw,w-px); let yy=0;
+        while yy<ph {
+          let xxp=0;
+          while xxp<pw { positions[pos]=(py+yy)*w+px+xxp; pos=pos+1; xxp=xxp+1; }
+          yy=yy+1;
+        }
+      }
+      i=i+1;
+    }
+    assert(pos==total);
+    let batch=list(); push(batch,x); push(batch,weight); push(batch,bias);
+    push(batch,h); push(batch,w); push(batch,ci); push(batch,co); push(batch,positions);
+    packed=primitive("tensor_csel",batch);
+  } else { nt_finite(x); nt_finite(weight); nt_finite(bias); }
+  let ids=list(); let tiles=list(); i=0;
+  while i<len(dirty) {
+    if dirty[i] {
+      let y0=floor(i/cols)*th; let x0=i%cols*tw;
+      let rh=min(th,h-y0); let rw=min(tw,w-x0);
+      let out=array(rh*rw*co); let y=0;
+      if selected {
+        let z=0;
+        while z<len(out) { out[z]=packed[offset+z]; z=z+1; }
+        offset=offset+len(out); y=rh;
+      }
+      if !selected && fast && arity("tensor_crows")==9 {
+        while y<rh {
+          let args=list(); push(args,x); push(args,weight); push(args,bias);
+          push(args,h); push(args,w); push(args,ci); push(args,co);
+          push(args,(y0+y)*w+x0); push(args,rw);
+          let part=primitive("tensor_crows",args); let at=0;
+          while at<len(part) { out[y*rw*co+at]=part[at]; at=at+1; }
+          y=y+1;
+        }
+      }
+      while y<rh {
+        let xx=0;
+        while xx<rw {
+          let c=0;
+          while c<co {
+            let sum=bias[c]; let ky=0;
+            while ky<3 {
+              let iy=y0+y+ky-1; let kx=0;
+              while kx<3 {
+                let ix=x0+xx+kx-1;
+                if iy>=0 && iy<h && ix>=0 && ix<w {
+                  let at=(iy*w+ix)*ci; let wi=(c*9+ky*3+kx)*ci;
+                  let j=0;
+                  while j<ci { sum=sum+x[at+j]*weight[wi+j]; j=j+1; }
+                }
+                kx=kx+1;
+              }
+              ky=ky+1;
+            }
+            out[(y*rw+xx)*co+c]=sum; c=c+1;
+          }
+          xx=xx+1;
+        }
+        y=y+1;
+      }
+      nt_finite(out); push(ids,i); push(tiles,out);
+    }
+    i=i+1;
+  }
+  if selected { assert(offset==len(packed)); }
+  let result=list(); push(result,dirty); push(result,ids); push(result,tiles); push(result,total); return result;
+}
+
+fn ndp_conv3(x,weight,bias,h,w,ci,co,mask,th,tw) {
+  return ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,0);
+}
+fn ndp_conv3_fast(x,weight,bias,h,w,ci,co,mask,th,tw) {
+  return ndp_conv3_mode(x,weight,bias,h,w,ci,co,mask,th,tw,2);
+}

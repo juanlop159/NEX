@@ -1,0 +1,11 @@
+# Synthetic RGB and quantized depth anchor; no model or asset download.
+fn main() {
+  let w=96; let h=64; let rgb=array(w*h*3); let z=array(w*h*3); let i=0;
+  while i<w*h {
+    let x=i%w; let y=floor(i/w); let d=255; let r=28+y; let g=48+y; let b=70+y;
+    if (x-48)*(x-48)+(y-31)*(y-31)<=15*15 { d=0; r=220; g=140; b=65; }
+    rgb[i*3]=r; rgb[i*3+1]=g; rgb[i*3+2]=b;
+    z[i*3]=d; z[i*3+1]=d; z[i*3+2]=d; i=i+1;
+  }
+  png("reference.png",w,h,rgb); png("depth.png",w,h,z);
+}

@@ -1,0 +1,21 @@
+use "../lib/creator_noise.nex";
+fn main() {
+  let mode=arg(0);
+  if mode==1 { ncs_noise_bank(0,2); return 0; }
+  if mode==2 { ncs_noise_bank(17,17); return 0; }
+  if mode==3 { ncs_preview(array(3072),9); return 0; }
+  if mode==4 { let bad=array(3072); bad[3071]=256; ncs_preview(bad,1); return 0; }
+  let bank=ncs_noise_bank(17,2); let other=ncs_noise_bank(17,2); let raw=im_noise(9216,17);
+  assert(len(bank[0])==3072 && len(bank[1])==2);
+  let i=0;
+  while i<9216 {
+    let v=0;
+    if i<3072 { v=bank[0][i]; assert(v==other[0][i]); }
+    else { let f=floor(i/3072)-1; v=bank[1][f][i%3072]; assert(v==other[1][f][i%3072]); }
+    assert(v==raw[i]); if i%3072<8 || i%3072>=3064 { print(v); } i=i+1;
+  }
+  let rgb=array(3072); i=0; while i<3072 { rgb[i]=(i*37)%256; i=i+1; }
+  let out=ncs_preview(rgb,3); assert(len(out)==27648);
+  png("preview.png",96,96,out);
+  print("PASS creator deterministic noise and preview");
+}

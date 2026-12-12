@@ -1,0 +1,12 @@
+use "../../lib/sd_spatial.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0 || mode==1);
+  let s=nss_open("sd15-unet.safetensors");
+  let x=array(1280); let ctx=array(2304); let i=0;
+  while i<len(x) { x[i]=(i*7%53-26)/32; i=i+1; }
+  i=0; while i<len(ctx) { ctx[i]=(i*11%61-30)/32; i=i+1; }
+  if mode==1 { ctx[22]=ctx[22]+1; }
+  let y=nss_spatial(s,x,ctx,2,2,320,3,768,8,32,"down_blocks.0.attentions.0",128,4);
+  i=0; while i<len(y) { print(y[i]); i=i+1; }
+  print("PASS SD15 original spatial transformer");
+}

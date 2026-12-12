@@ -1,0 +1,60 @@
+# Addressable reference Gaussian noise, identical to im_noise's sequence.
+# Jump-ahead uses exact integer-valued binary64 arithmetic, no large
+# rounded integer products. This PRNG is not cryptographic or a new RNG.
+use "image_model.nex";
+fn nra_modmul(a,b) {
+  assert(a>=0 && a<2147483647 && floor(a)==a && b>=0 && b<2147483647 && floor(b)==b);
+  let r=0;
+  while b>0 {
+    if b%2==1 { r=(r+a)%2147483647; }
+    a=(a+a)%2147483647; b=floor(b/2);
+  }
+  return r;
+}
+# State after exactly n Park-Miller transitions, within a single period.
+fn nra_jump(seed,n) {
+  assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
+  assert(n>=0 && n<=2147483646 && floor(n)==n);
+  let p=16807; let result=seed;
+  while n>0 {
+    if n%2==1 { result=nra_modmul(result,p); }
+    p=nra_modmul(p,p); n=floor(n/2);
+  }
+  return result;
+}
+# Half-open sample interval [first,first+count). Each pair is exactly the
+# same Box-Muller evaluation as the legacy generator, including odd starts.
+fn nra_span(seed,first,count) {
+  nt_dim(count);
+  assert(first>=0 && floor(first)==first && first<=2147483646-count);
+  let base=2*floor(first/2); let s=nra_jump(seed,base);
+  let out=array(count); let at=0; let odd=first%2;
+  while at<count {
+    s=im_next(s); let u=s/2147483647;
+    s=im_next(s); let v=s/2147483647;
+    let r=sqrt(0-2*log(u)); let theta=6.283185307179586*v;
+    if odd { out[at]=r*sin(theta); at=at+1; odd=0; }
+    else {
+      out[at]=r*cos(theta); at=at+1;
+      if at<count { out[at]=r*sin(theta); at=at+1; }
+    }
+  }
+  return out;
+}
+# Random-access rectangular HWC region of a logical THWC tensor.
+# Output is local HWC; source need not fit in a resident tensor.
+fn nra_region(seed,frames,h,w,c,t,y,x,rh,rw) {
+  nt_dim(frames); nt_dim(h); nt_dim(w); nt_dim(c); nt_dim(rh); nt_dim(rw);
+  assert(w<=floor(2147483646/c));
+  let stride=w*c; assert(h<=floor(2147483646/stride));
+  let frame=h*stride; assert(frames<=floor(2147483646/frame));
+  assert(t>=0 && floor(t)==t && t<frames && y>=0 && floor(y)==y && y<=h-rh && x>=0 && floor(x)==x && x<=w-rw);
+  nt_dim(rh*rw*c); let out=array(rh*rw*c); let i=0;
+  while i<rh {
+    let row=nra_span(seed,t*frame+(y+i)*stride+x*c,rw*c);
+    let j=0;
+    while j<len(row) { out[i*rw*c+j]=row[j]; j=j+1; }
+    i=i+1;
+  }
+  return out;
+}

@@ -1,0 +1,57 @@
+# Two-layer persistent reference network. The bridge is either local
+# ReLU or global spatial GroupNorm followed by ReLU. No model retraining
+# or approximate reuse: changed intermediate values are compared exactly.
+use "conv_session.nex";
+use "unet_ops.nex";
+
+# cfg [h,w,ci,hidden,co,th,tw,bridge,groups,eps].
+# p [conv0 weights,bias,conv1 weights,bias,gain,norm bias].
+# state [private cfg,first session,second session,private gain,bias].
+fn ndt_bridge(x,cfg,gain,bias) {
+  let out=nds_copy(x);
+  if cfg[7]==1 {
+    out=nu_groupnorm(x,gain,bias,cfg[0],cfg[1],cfg[3],cfg[8],cfg[9]);
+  }
+  let i=0;
+  while i<len(out) { out[i]=max(0,out[i]); i=i+1; }
+  nt_finite(out); return out;
+}
+fn ndt_open(x,p,cfg,policy) {
+  assert(len(p)==6 && len(cfg)==10 && (policy==0 || policy==1));
+  let c=nds_copy(cfg); let i=0;
+  while i<7 { nt_dim(c[i]); i=i+1; }
+  assert(c[7]==0 || c[7]==1);
+  nt_dim(c[8]); assert(c[3]%c[8]==0 && c[9]>0 && c[9]<=1);
+  nt_shape(p[4],c[3]); nt_shape(p[5],c[3]); nt_finite(p[4]); nt_finite(p[5]);
+  # Validate both full-layer bounds before opening either session.
+  nt_shape(x,c[0]*c[1]*c[2]); nt_dim(c[0]*c[1]*c[3]); nt_dim(c[0]*c[1]*c[4]);
+  nt_shape(p[0],c[3]*9*c[2]); nt_shape(p[1],c[3]);
+  nt_shape(p[2],c[4]*9*c[3]); nt_shape(p[3],c[4]);
+  assert(c[5]<=c[0] && c[6]<=c[1]);
+  assert(c[0]*c[1]*c[2]*c[3]*9<=50000000 && c[0]*c[1]*c[3]*c[4]*9<=50000000);
+  let gain=nds_copy(p[4]); let bias=nds_copy(p[5]);
+  let first=nds_open(x,p[0],p[1],c[0],c[1],c[2],c[3],c[5],c[6],policy);
+  let mid=ndt_bridge(nds_dense(first),c,gain,bias);
+  let second=nds_open(mid,p[2],p[3],c[0],c[1],c[3],c[4],c[5],c[6],policy);
+  let s=list(); push(s,c); push(s,first); push(s,second); push(s,gain); push(s,bias); return s;
+}
+# Result [state, source changed pixels, first selected positions,
+# bridge evaluated spatial positions, intermediate changed pixels,
+# second selected positions]. Selected != evaluated for dense policy.
+fn ndt_update(s,x,policy) {
+  assert(policy==0 || policy==1);
+  let a=nds_update(s[1],x,policy); let r=list();
+  if a[1]==0 {
+    push(r,s); let i=0; while i<5 { push(r,0); i=i+1; } return r;
+  }
+  let c=s[0];
+  # Always recompute the full bridge when the first input changes.
+  # GroupNorm has global statistics; never propagate only local dirty
+  # tiles through it. Exact comparison of the resulting bridge tensor
+  # then determines the second convolution's conservative dirty region.
+  let mid=ndt_bridge(nds_dense(a[0]),c,s[3],s[4]);
+  let b=nds_update(s[2],mid,policy);
+  let next=list(); push(next,c); push(next,a[0]); push(next,b[0]); push(next,s[3]); push(next,s[4]);
+  push(r,next); push(r,a[1]); push(r,a[2]); push(r,c[0]*c[1]); push(r,b[1]); push(r,b[2]); return r;
+}
+fn ndt_dense(s) { return nds_dense(s[2]); }

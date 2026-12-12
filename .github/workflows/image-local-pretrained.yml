@@ -1,0 +1,101 @@
+name: IMAGE selective real-weight convolution
+on:
+  push:
+    branches:
+      - intelligence/image-foundation
+    paths:
+      - 'lib/dirty_propagation.nex'
+      - 'lib/packed_conv.nex'
+      - 'lib/tensor_memory.nex'
+      - 'lib/incremental_graph.nex'
+      - 'tests/cifar_residual_graph.py'
+      - 'tests/image_external/cifar_residual_graph.nex'
+      - 'tests/cifar_memory_phases.py'
+      - 'tests/image_external/cifar_memory_phases.nex'
+      - 'lib/conv_session.nex'
+      - 'lib/pixel_conv_session.nex'
+      - 'tests/cifar_pixel_session.py'
+      - 'tests/image_external/cifar_pixel_session.nex'
+      - 'tests/cifar_conv_session.py'
+      - 'tests/image_external/cifar_conv_session.nex'
+      - 'tests/cifar_packed_phases.py'
+      - 'tests/image_external/cifar_packed_phases.nex'
+      - 'bootstrap/vm/**'
+      - 'cmd/nex/tensor_*.go'
+      - 'cmd/nex/main.go'
+      - 'tests/cifar_local_sweep.py'
+      - 'tests/image_external/cifar_local_sweep.nex'
+      - 'lib/taesd.nex'
+      - 'tests/cifar_local_pair.py'
+      - 'tests/image_external/cifar_local_pair.nex'
+      - '.github/workflows/image-local-pretrained.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local:
+    name: Local convolution (${{ matrix.target }})
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: macos-15
+            target: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sh build.sh
+      - name: Independent reference
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.5.1
+          else
+            python -m pip install torch==2.5.1
+          fi
+          python -m pip install safetensors==0.4.5
+      - name: Same-binary paired local convolution
+        run: |
+          python tests/cifar_local_pair.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --download --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-local.json"
+      - name: Density sweep with historical row-dispatch baseline
+        run: |
+          python tests/cifar_local_sweep.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-local-sweep.json"
+      - name: Balanced in-process packed convolution phases
+        run: |
+          python tests/cifar_packed_phases.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-packed-phases.json"
+      - name: Persistent real-weight convolution sequence
+        run: |
+          python tests/cifar_conv_session.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-conv-session.json"
+      - name: Pixel-resolution real-weight persistent sequence
+        run: |
+          python tests/cifar_pixel_session.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-pixel-session.json"
+      - name: Matched scalar/runtime memory phase controls
+        run: |
+          python tests/cifar_memory_phases.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-memory-phases.json"
+      - name: Original-weight sliced residual graph sequence
+        run: |
+          python tests/cifar_residual_graph.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-residual-graph.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cifar-local-${{ matrix.target }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/cifar-local.json
+            ${{ runner.temp }}/cifar-local-sweep.json
+            ${{ runner.temp }}/cifar-packed-phases.json
+            ${{ runner.temp }}/cifar-conv-session.json
+            ${{ runner.temp }}/cifar-pixel-session.json
+            ${{ runner.temp }}/cifar-memory-phases.json
+            ${{ runner.temp }}/cifar-residual-graph.json
+          if-no-files-found: ignore

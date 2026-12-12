@@ -1,0 +1,102 @@
+# Deterministic non-neural hole completion. Four-connected lattice,
+# natural image-border degree, fixed retained Dirichlet samples.
+# Nearest-source BFS initializes a sparse conjugate-gradient solve.
+# All-missing input is explicitly unsupported: no evidence to extend.
+use "tensor.nex";
+fn nhf_neighbor(i,k,h,w) {
+  if k==0 && i>=w { return i-w; }
+  if k==1 && i%w>0 { return i-1; }
+  if k==2 && i%w<w-1 { return i+1; }
+  if k==3 && i<(h-1)*w { return i+w; }
+  return 0-1;
+}
+# [output, status, holes, max iterations used, max equation residual].
+# status 1 converged/no-op, 2 iteration cap or numerical stagnation,
+# 0 no retained anchor (returns input unchanged). Caller can decide
+# whether approximate completion is acceptable. Never modifies input.
+fn nhf_fill(x,keep,h,w,c,limit,tol) {
+  nt_dim(h); nt_dim(w); nt_dim(c); nt_shape(x,h*w*c); nt_shape(keep,h*w);
+  assert(limit>=1 && limit<=512 && floor(limit)==limit && tol>0 && tol<=1);
+  let n=h*w; let out=array(len(x)); let i=0;
+  while i<len(x) { assert(abs(x[i])<=1000000); out[i]=x[i]; i=i+1; }
+  let holes=list(); let queue=array(n); let seen=array(n); let ids=array(n);
+  let tail=0; i=0;
+  while i<n {
+    assert(keep[i]==0 || keep[i]==1);
+    if keep[i] { queue[tail]=i; tail=tail+1; seen[i]=1; }
+    else { push(holes,i); ids[i]=len(holes); }
+    i=i+1;
+  }
+  let m=len(holes); let result=list();
+  if m==0 || tail==0 {
+    push(result,out); push(result,tail>0); push(result,m); push(result,0); push(result,0); return result;
+  }
+  assert(m*c*limit<=50000000); nt_dim(m*4);
+  # Deterministic Manhattan nearest anchor (row-major source order).
+  let head=0;
+  while head<tail {
+    let at=queue[head]; let k=0;
+    while k<4 {
+      let v=nhf_neighbor(at,k,h,w);
+      if v>=0 && !seen[v] {
+        seen[v]=1; queue[tail]=v; tail=tail+1; let j=0;
+        while j<c { out[v*c+j]=out[at*c+j]; j=j+1; }
+      }
+      k=k+1;
+    }
+    head=head+1;
+  }
+  assert(tail==n);
+  let adj=array(m*4); let degree=array(m); i=0;
+  while i<m {
+    let k=0;
+    while k<4 {
+      let v=nhf_neighbor(holes[i],k,h,w); adj[i*4+k]=0-1;
+      if v>=0 { adj[i*4+k]=v; degree[i]=degree[i]+1; }
+      k=k+1;
+    }
+    i=i+1;
+  }
+  let status=1; let iterations=0; let worst=0; let ch=0;
+  while ch<c {
+    let r=array(m); let p=array(m); let ap=array(m); let rr=0; let residual=0; i=0;
+    while i<m {
+      let z=0-degree[i]*out[holes[i]*c+ch]; let k=0;
+      while k<4 { let v=adj[i*4+k]; if v>=0 { z=z+out[v*c+ch]; } k=k+1; }
+      r[i]=z; p[i]=z; rr=rr+z*z; residual=max(residual,abs(z)); i=i+1;
+    }
+    let step=0; let running=1;
+    while step<limit && residual>tol && running {
+      let denom=0; i=0;
+      while i<m {
+        let z=degree[i]*p[i]; let k=0;
+        while k<4 {
+          let v=adj[i*4+k]; if v>=0 { if ids[v]>0 { z=z-p[ids[v]-1]; } }
+          k=k+1;
+        }
+        ap[i]=z; denom=denom+p[i]*z; i=i+1;
+      }
+      if denom<=0 || rr<=0 { running=0; }
+      else {
+        let alpha=rr/denom; let next_rr=0; residual=0; i=0;
+        while i<m {
+          let at=holes[i]*c+ch; out[at]=out[at]+alpha*p[i];
+          r[i]=r[i]-alpha*ap[i]; next_rr=next_rr+r[i]*r[i]; residual=max(residual,abs(r[i])); i=i+1;
+        }
+        let beta=next_rr/rr; rr=next_rr; i=0;
+        while i<m { p[i]=r[i]+beta*p[i]; i=i+1; }
+        step=step+1;
+      }
+    }
+    # Recompute true residual, not the recursively maintained CG estimate.
+    residual=0; i=0;
+    while i<m {
+      let z=0-degree[i]*out[holes[i]*c+ch]; let k=0;
+      while k<4 { let v=adj[i*4+k]; if v>=0 { z=z+out[v*c+ch]; } k=k+1; }
+      residual=max(residual,abs(z)); i=i+1;
+    }
+    if residual>tol { status=2; }
+    worst=max(worst,residual); iterations=max(iterations,step); ch=ch+1;
+  }
+  nt_finite(out); push(result,out); push(result,status); push(result,m); push(result,iterations); push(result,worst); return result;
+}

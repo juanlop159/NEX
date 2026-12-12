@@ -1,0 +1,53 @@
+use "../lib/motion_transport.nex";
+fn main() {
+  let mode=arg(0); let h=3; let w=4; let c=2; let n=h*w;
+  let x=array(n*c); let flow=array(n*2); let z=array(n); let conf=array(n);
+  let fresh=array(n*c); let retain=array(n); let i=0;
+  while i<n {
+    x[2*i]=(i-3)/8; x[2*i+1]=(i*3-4)/16;
+    z[i]=1+(i%3)/2; conf[i]=1;
+    fresh[2*i]=1/2; fresh[2*i+1]=0-1/4; retain[i]=(i%3)/2;
+    i=i+1;
+  }
+  if mode==1 { z[0]=0; nmt_splat(x,flow,z,conf,h,w,c,0); return 0; }
+  if mode==2 { conf[0]=2; nmt_splat(x,flow,z,conf,h,w,c,0); return 0; }
+  if mode==3 { flow[0]=1000001; nmt_splat(x,flow,z,conf,h,w,c,0); return 0; }
+  if mode==4 { nmt_splat(x,flow,z,conf,h,w,c,0-1); return 0; }
+  if mode==5 { nmt_splat(x,array(1),z,conf,h,w,c,0); return 0; }
+  if mode==6 { retain[0]=2; nmt_resolve(x,conf,fresh,retain,h,w,c); return 0; }
+  let fixture=0;
+  while fixture<4 {
+    i=0;
+    while i<n {
+      flow[2*i]=0; flow[2*i+1]=0; conf[i]=1; z[i]=1+(i%3)/2;
+      if fixture==1 { flow[2*i+1]=1; }
+      if fixture==2 {
+        flow[2*i]=(i%3-1)/2; flow[2*i+1]=(i%4-1)/2;
+        conf[i]=(i%4)/4;
+      }
+      if fixture==3 { flow[2*i]=0-floor(i/w); flow[2*i+1]=0-i%w; }
+      i=i+1;
+    }
+    let band=0; if fixture==2 { band=0.5; }
+    let r=nmt_splat(x,flow,z,conf,h,w,c,band);
+    let out=nmt_resolve(r[0],r[1],fresh,retain,h,w,c);
+    if fixture==0 {
+      i=0; while i<n*c { assert(r[0][i]==x[i]); i=i+1; }
+    }
+    if fixture==1 {
+      i=0; while i<h {
+        assert(r[1][i*w]==0 && r[2][i*w]==0);
+        assert(out[(i*w)*c]==fresh[(i*w)*c]); i=i+1;
+      }
+    }
+    if fixture==3 {
+      assert(r[2][0]==1 && r[1][0]==4);
+      i=1; while i<n { assert(r[1][i]==0 && r[2][i]==0); i=i+1; }
+    }
+    let k=0;
+    while k<3 { i=0; while i<len(r[k]) { print(r[k][i]); i=i+1; } k=k+1; }
+    i=0; while i<len(out) { print(out[i]); i=i+1; }
+    fixture=fixture+1;
+  }
+  print("PASS visibility-aware motion transport");
+}

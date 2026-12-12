@@ -130,7 +130,7 @@ jobs:
           stage=$(mktemp -d)
           mkdir -p "$stage/nex/bin"
           cp "bin/nex-$TARGET" "$stage/nex/bin/"
-          cp -R core lib examples tests docs "$stage/nex/"
+          cp -R core lib examples tests docs tools "$stage/nex/"
           cp install.sh test.sh README.md README.es.md LICENSE NOTICE "$stage/nex/"
           mkdir -p "$stage/nex/cmd/nex" "$stage/nex/assets"
           cp cmd/nex/core.json "$stage/nex/cmd/nex/"
@@ -150,6 +150,10 @@ jobs:
           "$HOME/.local/bin/nex" run "$("$HOME/.local/bin/nex" home)/tests/i64.nex"
           data="$("$HOME/.local/bin/nex" home)"
           test -f "$data/docs/LAB.md"
+          test -f "$data/tools/creator_sd15_prompt.nex"
+          creator_job=$(mktemp -d)
+          cp "$data/examples/creator/sd15.json" "$creator_job/sd15.json"
+          (cd "$creator_job"; NEX_NO_UPDATE=1 "$HOME/.local/bin/nex" run "$data/tools/creator_sd15.nex" -1 > manifest.json; grep -F '"width":64' manifest.json; test ! -e sd15.png)
           cmp "$data/assets/anvil-study.svg" dist/anvil-study.svg
           printf 'let n = i64(42)\n:save %s/session.nexlab\n:reset\n:load %s/session.nexlab\nn\n:compare n\n:quit\n' "$HOME" "$HOME" | "$HOME/.local/bin/nex" repl > "$HOME/lab-install.out"
           grep -F '42  : i64' "$HOME/lab-install.out"

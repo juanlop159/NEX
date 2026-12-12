@@ -1,0 +1,30 @@
+use "../lib/incremental_graph.nex";
+fn gl_pair(x,y) { let q=list(); push(q,x); push(q,y); return q; }
+fn main() {
+  let mode=arg(0); let cfg=array(6);
+  cfg[0]=3; cfg[1]=5; cfg[2]=2; cfg[3]=2; cfg[4]=3; cfg[5]=1;
+  let ops=array(8); ops[1]=1; ops[2]=2; ops[3]=3; ops[4]=4; ops[5]=3; ops[6]=2; ops[7]=3;
+  let a=array(8); let b=array(8); let i=0;
+  while i<8 { a[i]=i-1; b[i]=0-1; i=i+1; }
+  b[3]=2; a[4]=0; a[5]=3; b[5]=0; a[6]=4; a[7]=5; b[7]=1;
+  let x=array(30); let k=array(36); let z=array(2); let g=array(2); g[0]=1; g[1]=1;
+  i=0; while i<36 { k[i]=((i*11)%23-11)/32; i=i+1; }
+  i=0; while i<30 { x[i]=((i*7)%19-9)/16; i=i+1; }
+  let p=list(); push(p,list()); push(p,gl_pair(k,z)); push(p,list()); push(p,list());
+  push(p,gl_pair(g,z)); push(p,list()); push(p,list()); push(p,list());
+  let s=nig_live_compile(cfg,ops,a,b,p); assert(len(s)==5);
+  if mode==1 { nig_live_run(s,x,7,959); return 0; }
+  if mode==2 { nig_live_run(s,x,8,1920); return 0; }
+  if mode==3 { nig_live_run(s,x,7,960.5); return 0; }
+  let plan=nig_live_plan(s,7);
+  assert(plan[2]==4 && plan[3]==5 && plan[0][4]==0 && plan[0][6]==0);
+  assert(plan[1][0]==5 && plan[1][1]==7 && plan[1][2]==3 && plan[1][3]==5 && plan[1][5]==7 && plan[1][7]==8);
+  x[0]=x[0]+0.125; let dense=nig_dense(s,x); let t=0;
+  while t<8 {
+    let q=nig_live_plan(s,t); let r=nig_live_run(s,x,t,q[2]*240);
+    assert(r[1]==q[2] && r[2]==q[3]); i=0;
+    while i<30 { assert(r[0][i]==dense[t][i]); i=i+1; }
+    print(r[1]); print(r[2]); t=t+1;
+  }
+  print("PASS demand-driven activation lifetimes");
+}

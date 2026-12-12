@@ -119,6 +119,13 @@ fn builtin(m, id, base, argc) {
   if id == 44 { return bi_mha(m,base); }
   if id == 45 { return bi_tile(m,base); }
   if id == 46 || id == 47 { return bi_widen(m,base,id); }
+  if id == 48 { return bi_down2(m,base); }
+  if id == 49 { return bi_crows(m,base); }
+  if id == 50 { return bi_gsilu(m,base); }
+  if id == 51 { return bi_csel(m,base); }
+  if id == 52 { return bi_tdiff(m,base); }
+  if id == 53 { return bi_tblit(m,base); }
+  if id == 54 { return bi_tvalid(m,base); }
   if id == 35 { return bi_write_text(m, base); }
   if id == 30 {
     if !need_str(m, a0) { return 0; }
@@ -558,6 +565,251 @@ fn bi_conv3(m,base) {
   }
   return ret(m,base,mkref(4,out));
 }
+fn bi_down2(m,base) {
+  let x=arg_at(m,base,0); let weights=arg_at(m,base,1); let bias=arg_at(m,base,2);
+  if kind(x)!=1 || kind(weights)!=1 || kind(bias)!=1 { vm_fail(m,"tensor_down2: expected arrays"); return 0; }
+  let h=bi_tensor_dim(m,arg_at(m,base,3),"tensor_down2: invalid dimensions");
+  let w=bi_tensor_dim(m,arg_at(m,base,4),"tensor_down2: invalid dimensions");
+  let ci=bi_tensor_dim(m,arg_at(m,base,5),"tensor_down2: invalid dimensions");
+  let co=bi_tensor_dim(m,arg_at(m,base,6),"tensor_down2: invalid dimensions");
+  if failed(m) { return 0; }
+  # Even input dimensions; append implicit zero bottom/right only.
+  if h%2!=0 || w%2!=0 { vm_fail(m,"tensor_down2: invalid dimensions"); return 0; }
+  let oh=div(h,2); let ow=div(w,2);
+  # Each product here fits signed i64. Check shape caps before total work.
+  if h*w*ci>1048576 || oh*ow*co>1048576 || co*9*ci>1048576 ||
+     arr_len(m,x)!=h*w*ci || arr_len(m,weights)!=co*9*ci || arr_len(m,bias)!=co {
+    vm_fail(m,"tensor_down2: shape or work limit"); return 0;
+  }
+  if oh*ow*co*9*ci>50000000 { vm_fail(m,"tensor_down2: shape or work limit"); return 0; }
+  let msg="tensor_down2: nonfinite or unbounded input";
+  if !bi_tensor_finite(m,x,msg) || !bi_tensor_finite(m,weights,msg) || !bi_tensor_finite(m,bias,msg) { return 0; }
+  let out=alloc(m,4,2+oh*ow*co);
+  if failed(m) { return 0; }
+  st64(m,out+8,oh*ow*co);
+  # Reacquire roots following the only allocation. No later allocation.
+  let px=vaddr(arg_at(m,base,0))+16;
+  let pw=vaddr(arg_at(m,base,1))+16;
+  let pb=vaddr(arg_at(m,base,2))+16;
+  let y=0;
+  while y<oh {
+    let xx=0;
+    while xx<ow {
+      let c=0;
+      while c<co {
+        let sum=ld64(m,pb+8*c);
+        let ky=0;
+        while ky<3 {
+          let iy=2*y+ky; let kx=0;
+          while kx<3 {
+            let ix=2*xx+kx;
+            if iy>=0 && iy<h && ix>=0 && ix<w {
+              let ia=px+8*(iy*w+ix)*ci;
+              let ib=pw+8*(c*9+ky*3+kx)*ci;
+              let j=0;
+              while j+1<ci { sum=f_dot2(m,sum,ia+8*j,ib+8*j); j=j+2; }
+              if j<ci { sum=f_add(sum,f_mul(ld64(m,ia+8*j),ld64(m,ib+8*j))); }
+            }
+            kx=kx+1;
+          }
+          ky=ky+1;
+        }
+        st64(m,out+16+8*((y*ow+xx)*co+c),sum);
+        c=c+1;
+      }
+      xx=xx+1;
+    }
+    y=y+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
+fn bi_crows(m,base) {
+  let x=arg_at(m,base,0); let weights=arg_at(m,base,1); let bias=arg_at(m,base,2);
+  if kind(x)!=1 || kind(weights)!=1 || kind(bias)!=1 { vm_fail(m,"tensor_crows: expected arrays"); return 0; }
+  let h=bi_tensor_dim(m,arg_at(m,base,3),"tensor_crows: invalid dimensions");
+  let w=bi_tensor_dim(m,arg_at(m,base,4),"tensor_crows: invalid dimensions");
+  let ci=bi_tensor_dim(m,arg_at(m,base,5),"tensor_crows: invalid dimensions");
+  let co=bi_tensor_dim(m,arg_at(m,base,6),"tensor_crows: invalid dimensions");
+  let f=arg_at(m,base,7);
+  let count=bi_tensor_dim(m,arg_at(m,base,8),"tensor_crows: invalid dimensions");
+  if failed(m) { return 0; }
+  if kind(f)!=0 || !f_le(0,f) || !f_le(f,f_int(h*w)) || !f_eq(f,f_floor(f)) {
+    vm_fail(m,"tensor_crows: invalid dimensions"); return 0;
+  }
+  let first=f_trunc(f);
+  if count>h*w-first { vm_fail(m,"tensor_crows: invalid dimensions"); return 0; }
+  # Each product here fits signed i64. Check shape caps before total work.
+  if h*w*ci>1048576 || count*co>1048576 || co*9*ci>1048576 ||
+     arr_len(m,x)!=h*w*ci || arr_len(m,weights)!=co*9*ci || arr_len(m,bias)!=co {
+    vm_fail(m,"tensor_crows: shape or work limit"); return 0;
+  }
+  if count*co*9*ci>50000000 { vm_fail(m,"tensor_crows: shape or work limit"); return 0; }
+  let msg="tensor_crows: nonfinite or unbounded input";
+  if !bi_tensor_finite(m,x,msg) || !bi_tensor_finite(m,weights,msg) || !bi_tensor_finite(m,bias,msg) { return 0; }
+  let out=alloc(m,4,2+count*co);
+  if failed(m) { return 0; }
+  st64(m,out+8,count*co);
+  # Reacquire roots following the only allocation. No later allocation.
+  let px=vaddr(arg_at(m,base,0))+16;
+  let pw=vaddr(arg_at(m,base,1))+16;
+  let pb=vaddr(arg_at(m,base,2))+16;
+  let row=0;
+  while row<count {
+      let y=div(first+row,w); let xx=(first+row)%w;
+      let c=0;
+      while c<co {
+        let sum=ld64(m,pb+8*c);
+        let ky=0;
+        while ky<3 {
+          let iy=y+ky-1; let kx=0;
+          while kx<3 {
+            let ix=xx+kx-1;
+            if iy>=0 && iy<h && ix>=0 && ix<w {
+              let ia=px+8*(iy*w+ix)*ci;
+              let ib=pw+8*(c*9+ky*3+kx)*ci;
+              let j=0;
+              while j+1<ci { sum=f_dot2(m,sum,ia+8*j,ib+8*j); j=j+2; }
+              if j<ci { sum=f_add(sum,f_mul(ld64(m,ia+8*j),ld64(m,ib+8*j))); }
+            }
+            kx=kx+1;
+          }
+          ky=ky+1;
+        }
+        st64(m,out+16+8*(row*co+c),sum);
+        c=c+1;
+      }
+      row=row+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
+# Gather arbitrary spatial positions in caller order. One validation/allocation.
+fn bi_csel(m,base) {
+  let x=arg_at(m,base,0); let weights=arg_at(m,base,1); let bias=arg_at(m,base,2);
+  if kind(x)!=1 || kind(weights)!=1 || kind(bias)!=1 { vm_fail(m,"tensor_csel: expected arrays"); return 0; }
+  let h=bi_tensor_dim(m,arg_at(m,base,3),"tensor_csel: invalid dimensions");
+  let w=bi_tensor_dim(m,arg_at(m,base,4),"tensor_csel: invalid dimensions");
+  let ci=bi_tensor_dim(m,arg_at(m,base,5),"tensor_csel: invalid dimensions");
+  let co=bi_tensor_dim(m,arg_at(m,base,6),"tensor_csel: invalid dimensions");
+  let pos=arg_at(m,base,7);
+  if failed(m) { return 0; }
+  if kind(pos)!=1 { vm_fail(m,"tensor_csel: expected arrays"); return 0; }
+  let count=arr_len(m,pos);
+  if count<1 || count>1048576 { vm_fail(m,"tensor_csel: invalid dimensions"); return 0; }
+  # Each product here fits signed i64. Check shape caps before total work.
+  if h*w*ci>1048576 || count*co>1048576 || co*9*ci>1048576 ||
+     arr_len(m,x)!=h*w*ci || arr_len(m,weights)!=co*9*ci || arr_len(m,bias)!=co {
+    vm_fail(m,"tensor_csel: shape or work limit"); return 0;
+  }
+  if count*co*9*ci>50000000 { vm_fail(m,"tensor_csel: shape or work limit"); return 0; }
+  let idx=0;
+  while idx<count {
+    let v=arr_at(m,pos,idx);
+    if !f_le(0,v) || !f_lt(v,f_int(h*w)) || !f_eq(v,f_floor(v)) {
+      vm_fail(m,"tensor_csel: invalid position"); return 0;
+    }
+    idx=idx+1;
+  }
+  let msg="tensor_csel: nonfinite or unbounded input";
+  if !bi_tensor_finite(m,x,msg) || !bi_tensor_finite(m,weights,msg) || !bi_tensor_finite(m,bias,msg) { return 0; }
+  let out=alloc(m,4,2+count*co);
+  if failed(m) { return 0; }
+  st64(m,out+8,count*co);
+  # Reacquire roots following the only allocation. No later allocation.
+  let px=vaddr(arg_at(m,base,0))+16;
+  let pw=vaddr(arg_at(m,base,1))+16;
+  let pb=vaddr(arg_at(m,base,2))+16;
+  let pp=vaddr(arg_at(m,base,7))+16;
+  let row=0;
+  while row<count {
+      let spatial=f_trunc(ld64(m,pp+8*row));
+      let y=div(spatial,w); let xx=spatial%w;
+      let c=0;
+      while c<co {
+        let sum=ld64(m,pb+8*c);
+        let ky=0;
+        while ky<3 {
+          let iy=y+ky-1; let kx=0;
+          while kx<3 {
+            let ix=xx+kx-1;
+            if iy>=0 && iy<h && ix>=0 && ix<w {
+              let ia=px+8*(iy*w+ix)*ci;
+              let ib=pw+8*(c*9+ky*3+kx)*ci;
+              let j=0;
+              while j+1<ci { sum=f_dot2(m,sum,ia+8*j,ib+8*j); j=j+2; }
+              if j<ci { sum=f_add(sum,f_mul(ld64(m,ia+8*j),ld64(m,ib+8*j))); }
+            }
+            kx=kx+1;
+          }
+          ky=ky+1;
+        }
+        st64(m,out+16+8*(row*co+c),sum);
+        c=c+1;
+      }
+      row=row+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
+# Fused spatial GroupNorm + SiLU, preserving the unfused FP64 operation
+# order. No normalised intermediate array or user bytecode dispatch.
+fn bi_gsilu(m,base) {
+  let x=arg_at(m,base,0); let gain=arg_at(m,base,1); let bias=arg_at(m,base,2);
+  let msg="tensor_gsilu: invalid dimensions";
+  if kind(x)!=1 || kind(gain)!=1 || kind(bias)!=1 { vm_fail(m,"tensor_gsilu: expected arrays"); return 0; }
+  let h=bi_tensor_dim(m,arg_at(m,base,3),msg);
+  let w=bi_tensor_dim(m,arg_at(m,base,4),msg);
+  let c=bi_tensor_dim(m,arg_at(m,base,5),msg);
+  let groups=bi_tensor_dim(m,arg_at(m,base,6),msg);
+  let eps=arg_at(m,base,7);
+  if failed(m) { return 0; }
+  if c%groups!=0 || kind(eps)!=0 || !f_lt(0,eps) || !f_le(eps,f_int(1)) { vm_fail(m,msg); return 0; }
+  let rows=h*w;
+  if rows*c>1048576 || arr_len(m,x)!=rows*c || arr_len(m,gain)!=c || arr_len(m,bias)!=c {
+    vm_fail(m,"tensor_gsilu: shape or work limit"); return 0;
+  }
+  let finite="tensor_gsilu: nonfinite or unbounded input";
+  if !bi_tensor_finite(m,x,finite) || !bi_tensor_finite(m,gain,finite) || !bi_tensor_finite(m,bias,finite) { return 0; }
+  let out=alloc(m,4,2+rows*c);
+  if failed(m) { return 0; }
+  st64(m,out+8,rows*c);
+  let px=vaddr(arg_at(m,base,0))+16; let pg=vaddr(arg_at(m,base,1))+16;
+  let pb=vaddr(arg_at(m,base,2))+16; let po=out+16;
+  let width=div(c,groups); let count=f_int(rows*width); let g=0;
+  while g<groups {
+    let start=g*width; let mean=0; let i=0;
+    while i<rows {
+      let j=0;
+      while j<width { mean=f_add(mean,ld64(m,px+8*(i*c+start+j))); j=j+1; }
+      i=i+1;
+    }
+    mean=f_div(mean,count); let var=0; i=0;
+    while i<rows {
+      let jv=0;
+      while jv<width {
+        let z=f_sub(ld64(m,px+8*(i*c+start+jv)),mean);
+        var=f_add(var,f_mul(z,z)); jv=jv+1;
+      }
+      i=i+1;
+    }
+    let den=f_sqrt(f_add(f_div(var,count),eps)); i=0;
+    while i<rows {
+      let ja=0;
+      while ja<width {
+        let ch=start+ja; let at=i*c+ch;
+        let norm=f_add(f_mul(f_div(f_sub(ld64(m,px+8*at),mean),den),ld64(m,pg+8*ch)),ld64(m,pb+8*ch));
+        let e=0; let val=0;
+        if f_le(0,norm) {
+          e=m_exp(f_sub(0,norm)); val=f_div(norm,f_add(f_int(1),e));
+        } else {
+          e=m_exp(norm); val=f_div(f_mul(norm,e),f_add(f_int(1),e));
+        }
+        st64(m,po+8*at,val); ja=ja+1;
+      }
+      i=i+1;
+    }
+    g=g+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
 # Packed multihead attention, without materialising head-specific Q/K/V.
 # A_FILE is exclusive scratch for this non-reentrant builtin; no file I/O,
 # allocation or execution of user bytecode after raw addresses are acquired.
@@ -989,4 +1241,72 @@ fn crc32(m, a, n) {
     i = i + 1;
   }
   return bxor(c, 4294967295);
+}
+
+# Compare bounded FP64 arrays by spatial pixel. Signed zeros compare
+# equal; every scalar is validated even after finding a changed channel.
+fn bi_tdiff(m,base) {
+  let a=arg_at(m,base,0); let b=arg_at(m,base,1);
+  if kind(a)!=1 || kind(b)!=1 { vm_fail(m,"tensor_diff: expected arrays"); return 0; }
+  let c=bi_tensor_dim(m,arg_at(m,base,2),"tensor_diff: invalid dimensions");
+  if failed(m) { return 0; }
+  let n=arr_len(m,a);
+  if n<1 || n>1048576 || arr_len(m,b)!=n || n%c!=0 { vm_fail(m,"tensor_diff: shape limit"); return 0; }
+  let pixels=div(n,c);
+  let out=alloc(m,4,2+pixels);
+  if failed(m) { return 0; }
+  st64(m,out+8,pixels);
+  let pa=vaddr(arg_at(m,base,0))+16; let pb=vaddr(arg_at(m,base,1))+16;
+  let cap=6103021453049119613; let i=0;
+  while i<pixels {
+    let changed=0; let j=0;
+    while j<c {
+      let x=ld64(m,pa+8*(i*c+j)); let y=ld64(m,pb+8*(i*c+j));
+      if !f_le(f_abs(x),cap) || !f_le(f_abs(y),cap) { vm_fail(m,"tensor_diff: assert nonfinite or unbounded input"); return 0; }
+      if x!=y && !f_eq(x,y) { changed=1; }
+      j=j+1;
+    }
+    st64(m,out+16+8*i,f_int(changed)); i=i+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
+fn bi_tindex(m,v) {
+  if kind(v)!=0 || !f_le(0,v) || !f_le(v,f_int(1048576)) || !f_eq(v,f_floor(v)) {
+    vm_fail(m,"tensor_blit: invalid span"); return 0;
+  }
+  return f_trunc(v);
+}
+# Bit-preserving memmove of numeric array spans. Bounds precede writes.
+# No allocation or GC; overlapping self-copy works in either direction.
+fn bi_tblit(m,base) {
+  let dst=arg_at(m,base,0); let src=arg_at(m,base,1);
+  if kind(dst)!=1 || kind(src)!=1 { vm_fail(m,"tensor_blit: expected arrays"); return 0; }
+  let di=bi_tindex(m,arg_at(m,base,2)); let si=bi_tindex(m,arg_at(m,base,3)); let count=bi_tindex(m,arg_at(m,base,4));
+  if failed(m) { return 0; }
+  let dn=arr_len(m,dst); let sn=arr_len(m,src);
+  if dn>1048576 || sn>1048576 || di>dn || si>sn || count>dn-di || count>sn-si {
+    vm_fail(m,"tensor_blit: invalid span"); return 0;
+  }
+  let pd=vaddr(dst)+16+8*di; let ps=vaddr(src)+16+8*si;
+  let i=0;
+  if dst==src && di>si && di<si+count {
+    i=count;
+    while i>0 { i=i-1; st64(m,pd+8*i,ld64(m,ps+8*i)); }
+  } else {
+    while i<count { st64(m,pd+8*i,ld64(m,ps+8*i)); i=i+1; }
+  }
+  return ret(m,base,0);
+}
+# Numeric-domain predicate, not a conversion or a precision change.
+fn bi_tvalid(m,base) {
+  let a=arg_at(m,base,0);
+  if kind(a)!=1 { vm_fail(m,"tensor_valid: expected array"); return 0; }
+  let n=arr_len(m,a);
+  if n<1 || n>1048576 { vm_fail(m,"tensor_valid: shape limit"); return 0; }
+  let p=vaddr(a)+16; let i=0; let cap=6103021453049119613;
+  while i<n {
+    if !f_le(f_abs(ld64(m,p+8*i)),cap) { return ret(m,base,0); }
+    i=i+1;
+  }
+  return ret(m,base,f_int(1));
 }

@@ -1,0 +1,36 @@
+# Real Creator diagnostic: 0 positive init, 1 positive stage, 2 single update,
+# 3 decode, 4 negative init, 5 negative stage, 6 CFG update.
+use "../../lib/sd_resume_step.nex";
+use "../../lib/creator_sd15_job.nex";
+fn main() {
+  let mode=arg(0); assert(mode>=0 && mode<=6 && floor(mode)==mode);
+  let job=json_parse(read("job.json")); let seed=json_get(job,"seed");
+  let ids=json_get(job,"positive_ids"); sg_ids(ids);
+  assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
+  let cfg=nsu_sd15(128,32); let n=json_get(job,"latent_side");
+  assert(n==8 || n==16); nsu_config(cfg,n,len(ids));
+  if mode==0 {
+    nsr_emit_pair(im_noise(n*n*4,seed),ncl_encode("clip-sd15.safetensors",ids,ncl_sd15_config(128))); return 0;
+  }
+  if mode==3 {
+    let x=nsj_copy_numbers(json_parse(read("latent.json")),n*n*4);
+    let rgb=array(1);
+    if n==8 { rgb=ta_rgb8(ta_decode_file("taesd_decoder.safetensors",x,n,n)); }
+    else { rgb=ta_rgb8(ta_decode_file_extended("taesd_decoder.safetensors",x,n,n,0)); }
+    png("sd15.png",n*8,n*8,rgb);
+    print("PASS SD15 staged decode"); return 0;
+  }
+  if mode==4 {
+    let negative=json_get(job,"negative_ids"); sg_ids(negative);
+    nsr_emit_pair(list(),ncl_encode("clip-sd15.safetensors",negative,ncl_sd15_config(128))); return 0;
+  }
+  let step=arg(1); let steps=arg(2);
+  if mode==6 { return nsr_guided_job(step,steps,n,len(ids),cfg,json_get(job,"guidance")); }
+  if mode==5 {
+    let negative=json_get(job,"negative_ids"); sg_ids(negative);
+    return nsr_step_job(nss_open("sd15-unet.safetensors"),1,step,steps,n,len(negative),cfg);
+  }
+  # DDIM only requires the completed state, not opening model weights.
+  let s=list(); if mode==1 { s=nss_open("sd15-unet.safetensors"); }
+  return nsr_step_job(s,mode,step,steps,n,len(ids),cfg);
+}

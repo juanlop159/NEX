@@ -1,0 +1,13 @@
+use "../../lib/clip_tokenizer.nex";
+fn main() {
+  let idx=nct_sd15(read("clip-vocab.json"),read("clip-merges.txt"));
+  let cases=list(); push(cases,""); push(cases,"A red fox in a snowy forest.");
+  push(cases,"HELLO, world!!"); push(cases,"It's 2026; we're here.");
+  push(cases,"  a\t small\n blue bird  "); push(cases,"photorealistic, 35mm, soft light");
+  push(cases,"can't won't I'll they've he'd I'm"); push(cases,"...!? -- (a cat)");
+  let i=0; while i<len(cases) {
+    let ids=nct_encode(idx,cases[i],77); let j=0;
+    while j<len(ids) { print(ids[j]); j=j+1; } i=i+1;
+  }
+  print("PASS SD15 ASCII tokenizer");
+}

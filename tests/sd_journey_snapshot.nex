@@ -1,0 +1,13 @@
+use "../lib/sd_snapshot.nex";
+fn main() {
+  let target=arg(0); let resume=arg(1); assert(resume==0 || resume==1);
+  let cfg=array(10); cfg[0]=2; cfg[1]=4; cfg[2]=6; cfg[3]=8; cfg[4]=8;
+  cfg[5]=2; cfg[6]=2; cfg[7]=5; cfg[8]=8; cfg[9]=16;
+  let x=array(128); let ctx=array(15); let i=0;
+  while i<len(x) { x[i]=(i*7%31-15)/16; i=i+1; }
+  i=0; while i<len(ctx) { ctx[i]=(i*11%23-11)/16; i=i+1; }
+  let state=nsj_start(x,8,3,cfg);
+  if resume { state=nsj_restore(read("unet-state.json"),8,3,cfg); }
+  nsj_advance(nss_open("sd-unet-fixture.safetensors"),state,ctx,8,3,21,cfg,target);
+  nsj_emit(state,8,3,cfg);
+}

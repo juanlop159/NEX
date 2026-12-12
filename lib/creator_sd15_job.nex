@@ -1,0 +1,96 @@
+# Shared Creator SD15 job contract. Experimental hosted 64x64 output.
+use "sd_sampler.nex";
+use "clip_text.nex";
+use "taesd.nex";
+use "sd_plan.nex";
+fn sg_ids(ids) {
+  nt_dim(len(ids)); assert(len(ids)<=77); let i=0;
+  while i<len(ids) { assert(ids[i]>=0 && ids[i]<49408 && floor(ids[i])==ids[i]); i=i+1; } return 1;
+}
+# Optional budget in bytes. Existing jobs default to zero. Duplicate
+# cache setting refused rather than selecting one ambiguously.
+fn sg_cache_budget(job) {
+  let budget=0; let seen=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="kv_cache_bytes" { assert(!seen); seen=1; budget=job[i+1]; }
+    i=i+2;
+  }
+  assert(budget>=0 && budget<=67108864 && floor(budget)==budget); return budget;
+}
+# Optional exact global allocation policy; default legacy equal split.
+fn sg_cache_policy(job) {
+  let policy=0; let seen=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="kv_cache_policy" { assert(!seen); seen=1; policy=job[i+1]; }
+    i=i+2;
+  }
+  assert(policy==0 || policy==1); return policy;
+}
+# Optional latent side. Old manifests and old callers default to 8.
+fn sg_side(job) {
+  let side=8; let seen=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="latent_side" { assert(!seen); seen=1; side=job[i+1]; }
+    i=i+2;
+  }
+  assert(side==8 || side==16); return side;
+}
+fn sg_job_side(mode,seed,steps,scale,pos,neg,budget,policy,n) {
+  assert(mode==0-1 || mode==0);
+  sg_ids(pos); sg_ids(neg);
+  assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
+  assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
+  let calls=steps; if scale!=0 && scale!=1 { calls=2*steps; }
+  let cfg=nsu_sd15(128,32);
+  assert(n==8 || n==16); nsu_config(cfg,n,len(pos)); nsu_config(cfg,n,len(neg));
+  let plans=nsg_plans(cfg,n,len(pos),len(neg),scale,budget,policy);
+  let bytes=plans[0][1]+plans[1][1]; let pairs=plans[0][2]+plans[1][2];
+  let manifest=concat("{\"width\":",text(n*8));
+  manifest=concat(manifest,concat(",\"height\":",text(n*8)));
+  manifest=concat(manifest,concat(",\"latent_side\":",text(n)));
+  manifest=concat(manifest,concat(",\"unet_calls\":",text(calls)));
+  if n==16 {
+    let work=0; let peak=0;
+    if scale!=0 {
+      let p=nsp_plan(cfg,n,len(pos))[0]; assert(p[5]==0);
+      work=work+p[1]; peak=max(peak,p[3]);
+    }
+    if scale!=1 {
+      let u=nsp_plan(cfg,n,len(neg))[0]; assert(u[5]==0);
+      work=work+u[1]; peak=max(peak,u[3]);
+    }
+    manifest=concat(manifest,concat(",\"baseline_unet_mac_upper\":",text(work*steps)));
+    manifest=concat(manifest,concat(",\"max_unet_activation_elements\":",text(peak)));
+    manifest=concat(manifest,",\"experimental_resolution\":1");
+  }
+  if budget>0 {
+    manifest=concat(manifest,concat(",\"kv_cache_budget_bytes\":",text(budget)));
+    manifest=concat(manifest,concat(",\"planned_kv_bytes\":",text(bytes)));
+    manifest=concat(manifest,concat(",\"planned_kv_pairs\":",text(pairs)));
+    manifest=concat(manifest,concat(",\"planned_avoided_kv_pairs\":",text(pairs*(steps-1))));
+  }
+  if policy==1 { manifest=concat(manifest,",\"kv_cache_policy\":1"); }
+  manifest=concat(manifest,"}");
+  if mode==0-1 { print(manifest); return 0; }
+  let cc=ncl_sd15_config(128);
+  let p=array(len(pos)*768); let u=array(len(neg)*768);
+  if scale!=0 { p=ncl_encode("clip-sd15.safetensors",pos,cc); }
+  if scale!=1 { u=ncl_encode("clip-sd15.safetensors",neg,cc); }
+  let r=nsg_sample_policy(nss_open("sd15-unet.safetensors"),im_noise(n*n*4,seed),p,len(pos),u,len(neg),n,cfg,steps,scale,budget,policy);
+  assert(r[1]==calls && r[3][0]==bytes && r[3][1]==pairs && r[3][2]==pairs*(steps-1));
+  # Original TAESD consumes SD scaled latent directly, not /0.18215.
+  let rgb=array(1);
+  if n==8 { rgb=ta_rgb8(ta_decode_file("taesd_decoder.safetensors",r[0],n,n)); }
+  else { rgb=ta_rgb8(ta_decode_file_extended("taesd_decoder.safetensors",r[0],n,n,0)); }
+  png("sd15.png",n*8,n*8,rgb);
+  let i=0; while i<len(r[0]) { print(r[0][i]); i=i+1; }
+  print(manifest);
+}
+
+fn sg_job_policy(mode,seed,steps,scale,pos,neg,budget,policy) {
+  return sg_job_side(mode,seed,steps,scale,pos,neg,budget,policy,8);
+}
+fn sg_job_cached(mode,seed,steps,scale,pos,neg,budget) {
+  return sg_job_policy(mode,seed,steps,scale,pos,neg,budget,0);
+}
+fn sg_job(mode,seed,steps,scale,pos,neg) { return sg_job_cached(mode,seed,steps,scale,pos,neg,0); }

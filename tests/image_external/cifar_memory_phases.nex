@@ -1,0 +1,58 @@
+use "../../lib/unet_ops.nex";
+use "../../lib/conv_session.nex";
+fn mp_equal(a,b) {
+  assert(len(a)==len(b)); let i=0;
+  while i<len(a) { assert(a[i]==b[i]); i=i+1; }
+  return 0;
+}
+# Validation, comparison, copy, materialisation independently timed.
+# Equality checks occur outside each timed region.
+fn mp_trial(s,x,expected,fast,changed) {
+  let start=seconds(); ndm_valid(x,fast); let t1=seconds();
+  let mask=ndm_diff(x,s[8],128,fast); let t2=seconds();
+  let copy=ndm_copy(x,fast); let t3=seconds();
+  let dense=nds_dense_mode(s,fast); let t4=seconds();
+  assert(t1>=start && t2>=t1 && t3>=t2 && t4>=t3);
+  mp_equal(copy,x); mp_equal(dense,expected);
+  let i=0; let count=0;
+  while i<len(mask) {
+    let want=0; if changed && i==3*32+5 { want=1; }
+    assert(mask[i]==want); count=count+mask[i]; i=i+1;
+  }
+  assert(count==changed);
+  let r=array(4); r[0]=t1-start; r[1]=t2-t1; r[2]=t3-t2; r[3]=t4-t3; return r;
+}
+fn main() {
+  assert(arity("tensor_csel")==8 && arity("tensor_diff")==3 && arity("tensor_blit")==5 && arity("tensor_valid")==1);
+  let setup=seconds(); let s=ne_open("ddpm-cifar10.safetensors");
+  let x=array(32*32*128); let i=0;
+  while i<len(x) { x[i]=((i*13+7)%41-20)/16; i=i+1; }
+  let name="down_blocks.0.resnets.0.conv1";
+  let e=ne_entry(s,concat(name,".weight"),nu_shape4(128,128,3,3));
+  nw_need(e[1]=="F32"); let raw=read_range(s[0],s[2][0]+e[3],32*128*9*4);
+  nw_need(file_size(s[0])==s[1]);
+  let k=ta_decode_ohwi(raw,0,128,32);
+  let bias=ne_param(s,concat(name,".bias"),ne_shape1(128)); let b=array(32);
+  i=0; while i<32 { b[i]=bias[i]; i=i+1; }
+  let state=nds_open(x,k,b,32,32,128,32,8,8,1);
+  let expected=ta_conv3_rows(x,k,b,32,32,128,32);
+  let changed=0;
+  while changed<2 {
+    let current=nds_copy(x);
+    if changed { current[(3*32+5)*128+17]=current[(3*32+5)*128+17]+0.5; }
+    mp_trial(state,current,expected,0,changed);
+    mp_trial(state,current,expected,1,changed);
+    let trial=0;
+    while trial<12 {
+      # AB, BA repeated three times.
+      let fast=trial%2;
+      if floor(trial/2)%2==1 { fast=1-fast; }
+      let t=mp_trial(state,current,expected,fast,changed);
+      print(changed); print(fast); i=0;
+      while i<4 { print(t[i]); i=i+1; }
+      trial=trial+1;
+    }
+    changed=changed+1;
+  }
+  print("PASS tensor memory phases");
+}

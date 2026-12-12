@@ -1,0 +1,45 @@
+# Static resource ledger for recoverable Creator jobs. No model I/O.
+use "sd_journey.nex";
+# Numeric scalar counts, not allocator RSS or actual serialized bytes.
+# The journey state includes stage, side, channels, activation, time,
+# retained skip arrays/channel counts, and three trace values per stage.
+fn nsp_snapshot_values(cfg,n,done,ops) {
+  let l=nsj_layout(cfg,n,done,ops);
+  let values=3+l[0]*l[0]*l[1]+len(l[3])+3*done;
+  if done>0 { values=values+4*cfg[1]; }
+  let i=0; while i<len(l[2]) { values=values+l[2][i]; i=i+1; }
+  return values;
+}
+# [prediction calls, committed segments, largest stage state numeric
+# count, peak whole trajectory numeric count, context values, history
+# numeric values at completion, baseline U-Net MAC upper bound].
+# This excludes JSON keys, hash strings, logs, allocator metadata,
+# model weights and temporary buffers; not a byte-cap admission gate.
+fn nsp_resume_resources(n,np,nn,steps,scale,segment) {
+  assert(n==8 || n==16); assert(scale>=1 && scale<=30);
+  assert(steps>=2 && steps<=32 && floor(steps)==steps);
+  assert(segment>=1 && segment<=8 && floor(segment)==segment);
+  let cfg=nsu_sd15(128,32); nsu_config(cfg,n,np); nsu_config(cfg,n,nn);
+  let p=nsp_plan(cfg,n,np)[0]; assert(p[5]==0);
+  let work=p[1]; let branches=1; let context=np*768; let latent=n*n*4;
+  let history=1+96+2*latent;
+  if scale!=1 {
+    let u=nsp_plan(cfg,n,nn)[0]; assert(u[5]==0);
+    work=work+u[1]; branches=2; context=context+nn*768;
+    history=1+192+4*latent;
+  }
+  let ops=nsj_program(cfg); let peak=0; let whole=1+2*latent+context+steps*history;
+  let fixed=1+2*latent+context+(steps-1)*history;
+  let done=0;
+  while done<32 {
+    done=min(32,done+segment);
+    let v=nsp_snapshot_values(cfg,n,done,ops);
+    peak=max(peak,v);
+    let extra=0; if branches==2 { extra=latent+96; }
+    whole=max(whole,fixed+v+extra);
+  }
+  let r=array(7); r[0]=steps*branches;
+  r[1]=steps*(branches*(floor(31/segment)+1)+1);
+  r[2]=peak; r[3]=whole; r[4]=context; r[5]=steps*history; r[6]=steps*work;
+  return r;
+}

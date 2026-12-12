@@ -1,0 +1,137 @@
+# Original diffusers SD1.x BasicTransformerBlock operators. HWC/row-major
+# tokens. Bounded reference; not a complete UNet or a full-resolution claim.
+use "bert_tiny.nex";
+use "online_attention.nex";
+# Original Linear [out,in] or Conv2d [out,in,1,1]. Bias is explicit.
+# Read output blocks, split query rows to stay within existing GEMM cap.
+fn nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv) {
+  nt_dim(rows); nt_dim(di); nt_dim(dout); nt_shape(x,rows*di); nt_dim(rows*dout);
+  assert(block>=1 && block<=256 && floor(block)==block);
+  assert((bias_on==0 || bias_on==1) && (conv==0 || conv==1));
+  assert(rows*di*dout<=2000000000); nt_finite(x);
+  let shape=ne_shape2(dout,di);
+  if conv { shape=array(4); shape[0]=dout; shape[1]=di; shape[2]=1; shape[3]=1; }
+  let e=ne_entry(s,concat(name,".weight"),shape); let bias=array(dout);
+  if bias_on { bias=ne_param(s,concat(name,".bias"),ne_shape1(dout)); }
+  let cap=min(block,floor(1048576/di)); assert(cap>=1);
+  let out=array(rows*dout); let first=0;
+  while first<dout {
+    let count=min(cap,dout-first); let raw=ne_slice(s,e,first*di,count*di);
+    let w=array(di*count); let b=array(count); let j=0;
+    while j<count {
+      b[j]=bias[first+j]; let i=0;
+      while i<di { w[i*count+j]=raw[j*di+i]; i=i+1; } j=j+1;
+    }
+    let rowcap=min(rows,floor(50000000/(di*count))); assert(rowcap>=1);
+    let row=0;
+    while row<rows {
+      let n=min(rowcap,rows-row); let a=array(n*di); let i=0;
+      while i<len(a) { a[i]=x[row*di+i]; i=i+1; }
+      let y=nx_linear(a,w,b,n,di,count); i=0;
+      while i<n {
+        j=0; while j<count { out[(row+i)*dout+first+j]=y[i*count+j]; j=j+1; } i=i+1;
+      }
+      row=row+n;
+    }
+    first=first+count;
+  }
+  return out;
+}
+fn nsx_linear_oi(s,x,name,rows,di,dout,block,bias_on,conv) {
+  if rows>128 || rows>dout { return nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv); }
+  assert((bias_on==0 || bias_on==1) && (conv==0 || conv==1));
+  let shape=ne_shape2(dout,di);
+  if conv { shape=array(4); shape[0]=dout; shape[1]=di; shape[2]=1; shape[3]=1; }
+  let e=ne_entry(s,concat(name,".weight"),shape); let bias=array(dout);
+  if bias_on { bias=ne_param(s,concat(name,".bias"),ne_shape1(dout)); }
+  return ne_oi_project(s,x,e,bias,rows,di,dout,block);
+}
+# Keep established SD route as default until isolated paired timings
+# justify dispatch. The OI candidate remains independently callable.
+fn nsx_linear(s,x,name,rows,di,dout,block,bias_on,conv) {
+  return nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv);
+}
+fn nsx_norm(s,x,name,rows,d) {
+  return nt_layernorm(x,ne_param(s,concat(name,".weight"),ne_shape1(d)),ne_param(s,concat(name,".bias"),ne_shape1(d)),rows,d,0.00001);
+}
+# Project immutable context once. A cache belongs to its exact layer,
+# checkpoint, context and shape; caller must rebuild on any change.
+fn nsx_kv(s,ctx,name,nk,cd,d,block) {
+  let k=nsx_linear(s,ctx,concat(name,".to_k"),nk,cd,d,block,0,0);
+  let v=nsx_linear(s,ctx,concat(name,".to_v"),nk,cd,d,block,0,0);
+  let r=list(); push(r,k); push(r,v); return r;
+}
+# Full bidirectional attention, split along query rows only.
+# Each query sees every key. No approximate window or dropped context.
+fn nsx_attention(q,k,v,nq,nk,heads,hd,qblock) {
+  nt_dim(nq); nt_dim(nk); nt_dim(heads); nt_dim(hd); let d=heads*hd;
+  nt_shape(q,nq*d); nt_shape(k,nk*d); nt_shape(v,nk*d);
+  assert(qblock>=1 && qblock<=256 && floor(qblock)==qblock);
+  assert(nq*nk*d*2<=2000000000);
+  let cap=min(qblock,floor(50000000/(nk*d*2))); assert(cap>=1);
+  let out=array(nq*d); let first=0;
+  while first<nq {
+    let count=min(cap,nq-first); let chunk=array(count*d); let i=0;
+    while i<len(chunk) { chunk[i]=q[first*d+i]; i=i+1; }
+    let a=nx_mha(chunk,k,v,count,nk,heads,hd,hd); i=0;
+    while i<len(a) { out[first*d+i]=a[i]; i=i+1; } first=first+count;
+  }
+  return out;
+}
+fn nsx_attend(s,x,kv,name,nq,nk,heads,hd,block,qblock) {
+  let d=heads*hd; assert(len(kv)==2);
+  let q=nsx_linear(s,x,concat(name,".to_q"),nq,d,d,block,0,0);
+  let a=nsx_attention(q,kv[0],kv[1],nq,nk,heads,hd,qblock);
+  return nsx_linear(s,a,concat(name,".to_out.0"),nq,d,d,block,1,0);
+}
+# GEGLU uses original projection order [value,gate], exact GELU gate.
+fn nsx_geglu_reference(s,x,name,rows,d,hidden,block) {
+  nt_dim(hidden); nt_dim(rows*2*hidden);
+  let both=nsx_linear(s,x,concat(name,".net.0.proj"),rows,d,2*hidden,block,1,0);
+  let gated=array(rows*hidden); let i=0;
+  while i<rows {
+    let j=0;
+    while j<hidden { gated[i*hidden+j]=both[i*2*hidden+j]*nbt_gelu(both[i*2*hidden+hidden+j]); j=j+1; } i=i+1;
+  }
+  return nsx_linear(s,gated,concat(name,".net.2"),rows,hidden,d,block,1,0);
+}
+# Feed-forward rows are independent. Retain only the current widened
+# row tile and final output. Weight slices are reread per row tile;
+# no wall-time improvement claimed. Preserve full-layer work cap.
+fn nsx_geglu_rows(s,x,name,rows,d,hidden,block,rowblock) {
+  nt_dim(rows); nt_dim(d); nt_dim(hidden); nt_shape(x,rows*d);
+  nt_dim(rowblock); assert(rowblock<=rows && rows*d*2*hidden<=2000000000);
+  let cap=min(rowblock,floor(1048576/(2*hidden))); assert(cap>=1);
+  if cap==rows { return nsx_geglu_reference(s,x,name,rows,d,hidden,block); }
+  let out=array(rows*d); let first=0;
+  while first<rows {
+    let count=min(cap,rows-first); let a=array(count*d); let i=0;
+    while i<len(a) { a[i]=x[first*d+i]; i=i+1; }
+    let y=nsx_geglu_reference(s,a,name,count,d,hidden,block); i=0;
+    while i<len(y) { out[first*d+i]=y[i]; i=i+1; }
+    first=first+count;
+  }
+  return out;
+}
+fn nsx_geglu(s,x,name,rows,d,hidden,block) {
+  return nsx_geglu_rows(s,x,name,rows,d,hidden,block,rows);
+}
+fn nsx_block_impl(s,x,ctx,nq,nk,heads,hd,cd,hidden,name,block,qblock,slot,retain) {
+  assert(retain==0 || retain==1); assert(len(slot)==0 || (retain && len(slot)==2));
+  let d=heads*hd; let a=nsx_norm(s,x,concat(name,".norm1"),nq,d);
+  let self=concat(name,".attn1"); let cross=concat(name,".attn2");
+  let y=nx_add(x,nsx_attend(s,a,nsx_kv(s,a,self,nq,d,d,block),self,nq,nq,heads,hd,block,qblock));
+  let kv=slot;
+  if len(slot)==0 {
+    kv=nsx_kv(s,ctx,cross,nk,cd,d,block);
+    if retain { push(slot,kv[0]); push(slot,kv[1]); }
+  }
+  let z=nx_add(y,nsx_attend(s,nsx_norm(s,y,concat(name,".norm2"),nq,d),kv,cross,nq,nk,heads,hd,block,qblock));
+  return nx_add(z,nsx_geglu(s,nsx_norm(s,z,concat(name,".norm3"),nq,d),concat(name,".ff"),nq,d,hidden,block));
+}
+
+# Existing uncached interface. A retained slot is private to a single job,
+# exact checkpoint/session, immutable context and layer. Never reuse across jobs.
+fn nsx_block(s,x,ctx,nq,nk,heads,hd,cd,hidden,name,block,qblock) {
+  return nsx_block_impl(s,x,ctx,nq,nk,heads,hd,cd,hidden,name,block,qblock,list(),0);
+}

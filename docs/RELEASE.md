@@ -62,3 +62,14 @@ The 0.0.11 preview uses the same checksum-verified prebuilt installation route, 
 ## ANVIL 0.0.12 (released, signed)
 
 The proposed preview uses a fresh version directory, includes the Lab guide and the generated ANVIL executable study, and tests the installed REPL, snapshot round trip and scalar comparison with a Go-free PATH. Both platform archives must pass before a release can be published. The Linux-generated SVG and its SHA-256 sidecar are published separately; each archive includes its locally verified study. The publish gate still requires an explicit `[publish-native-preview]` marker on a push to the official main branch, and refuses to overwrite an existing release. It was published as the signed release v0.0.12 on the updater channel above; the previous 0.0.11 files are not modified.
+
+## Creator distribution compatibility
+
+Local source install and CI preview tarballs now include tools/ and
+verify a no-weight installed Creator preflight in an isolated directory.
+This is a packaging fix only; no release is published and version is
+unchanged. The signed ZIP format and existing updater allowlist remain
+unchanged: older installed updaters reject tools/ entries. Do not add
+that directory to a signed ZIP without designing and testing backward
+compatible distribution (or an explicit staged migration). Creator is
+therefore not yet promised via the signed auto-update channel.

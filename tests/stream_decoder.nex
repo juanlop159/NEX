@@ -1,0 +1,50 @@
+use "../lib/stream_decoder.nex";
+fn sd_params(kt) {
+  let p=list(); let sizes=array(6);
+  sizes[0]=4; sizes[1]=4; sizes[2]=3*kt*3*3*4; sizes[3]=3; sizes[4]=36; sizes[5]=12;
+  let i=0;
+  while i<6 {
+    let a=array(sizes[i]); let j=0;
+    while j<len(a) {
+      a[j]=((i*5+j*3)%17-8)/64;
+      if i==0 { a[j]=1+j/4; }
+      j=j+1;
+    }
+    push(p,a); i=i+1;
+  }
+  return p;
+}
+fn main() {
+  let mode=arg(0); let cfg=array(10);
+  cfg[0]=2; cfg[1]=3; cfg[2]=4; cfg[3]=3; cfg[4]=2; cfg[5]=3; cfg[6]=3; cfg[7]=3; cfg[8]=2; cfg[9]=0.00001;
+  let p=sd_params(3);
+  if mode==1 { cfg[4]=3; ns_open(p,cfg); return 0; }
+  if mode==2 { cfg[5]=65; ns_open(p,cfg); return 0; }
+  if mode==3 { cfg[6]=2; ns_open(p,cfg); return 0; }
+  if mode==4 { cfg[9]=0; ns_open(p,cfg); return 0; }
+  if mode==5 { let s=ns_open(p,cfg); ns_frame(s,array(23)); return 0; }
+  if mode==6 { let s=ns_open(p,cfg); let x=array(24); x[0]=1e101; ns_frame(s,x); return 0; }
+  let kt=1;
+  while kt<=3 {
+    cfg[5]=kt; p=sd_params(kt); let s=ns_open(p,cfg);
+    assert(ns_history_elements(s)==max(1,(kt-1)*24));
+    let all=array(7*24); let i=0;
+    while i<len(all) { all[i]=((i*7)%29-14)/16; i=i+1; }
+    let want=nl_decode(all,p,7,2,3,4,3,2,kt,3,3,2,0.00001);
+    let frame=0;
+    while frame<7 {
+      let x=array(24); i=0;
+      while i<24 { x[i]=all[frame*24+i]; i=i+1; }
+      let got=ns_frame(s,x); assert(len(got)==72 && s[3]==frame+1);
+      i=0; while i<72 { assert(got[i]==want[frame*72+i]); print(got[i]); i=i+1; }
+      frame=frame+1;
+    }
+    # Restart after ring wrap; stale history must not leak.
+    ns_reset(s); let x0=array(24); i=0;
+    while i<24 { x0[i]=all[i]; i=i+1; }
+    let first=ns_frame(s,x0);
+    i=0; while i<72 { assert(first[i]==want[i]); i=i+1; }
+    kt=kt+2;
+  }
+  print("PASS bounded causal stream");
+}

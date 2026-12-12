@@ -1,0 +1,111 @@
+# Exact bounded recomputation planner for small immutable neural DAGs.
+# State is the set of retained activations, input pinned. An allocation
+# needs one free slot while both parents remain resident. Eviction is
+# free in this abstract model; execution cost is an explicit integer
+# proxy per node. No external solver, timing claims or RSS guarantees.
+use "incremental_graph.nex";
+
+fn nrp_has(mask,bit) { return floor(mask/bit)%2==1; }
+fn nrp_bits(n) {
+  let bits=array(n); bits[0]=1; let i=1;
+  while i<n { bits[i]=bits[i-1]*2; i=i+1; } return bits;
+}
+fn nrp_count(mask,bits) {
+  let total=0; let i=0;
+  while i<len(bits) { if nrp_has(mask,bits[i]) { total=total+1; } i=i+1; }
+  return total;
+}
+fn nrp_ready(s,mask,bits,i) {
+  if !nrp_has(mask,bits[s[2][i]]) { return 0; }
+  if s[1][i]==3 && !nrp_has(mask,bits[s[3][i]]) { return 0; }
+  return 1;
+}
+# [feasible, action list, optimal proxy cost]. Positive i computes
+# node i; negative i releases it. The plan stops when target is live.
+# Dijkstra over at most 256 states; no search over unrelated nodes.
+fn nrp_plan(s,target,capacity,cost) {
+  let n=len(s[1]); assert(n>=2 && n<=8);
+  assert(target>=0 && target<n && floor(target)==target);
+  assert(capacity>=1 && capacity<=n && floor(capacity)==capacity);
+  nt_shape(cost,n); assert(cost[0]==0); let i=1;
+  while i<n { assert(cost[i]>=1 && cost[i]<=1000000 && floor(cost[i])==cost[i]); i=i+1; }
+  let reach=nig_live_plan(s,target); let bits=nrp_bits(n); let count=2*bits[n-1];
+  let dist=array(count); let done=array(count); let prev=array(count); let action=array(count);
+  let inf=1000000000; i=0;
+  while i<count { dist[i]=inf; i=i+1; }
+  dist[1]=0; let finish=0; let loop=1;
+  while loop {
+    let best=0; let value=inf; let mask=1;
+    while mask<count {
+      if !done[mask] && dist[mask]<value { best=mask; value=dist[mask]; }
+      mask=mask+2;
+    }
+    if best==0 { loop=0; }
+    else {
+      done[best]=1;
+      if nrp_has(best,bits[target]) { finish=best; loop=0; }
+      else {
+        let active=nrp_count(best,bits); i=1;
+        while i<=target {
+          if reach[0][i] {
+            let next=0; let edge=0; let step=0;
+            if nrp_has(best,bits[i]) { next=best-bits[i]; step=0-i; }
+            else {
+              if active<capacity && nrp_ready(s,best,bits,i) {
+                next=best+bits[i]; edge=cost[i]; step=i;
+              }
+            }
+            if next>0 && !done[next] && value+edge<dist[next] {
+              dist[next]=value+edge; prev[next]=best; action[next]=step;
+            }
+          }
+          i=i+1;
+        }
+      }
+    }
+  }
+  let result=list(); let steps=list();
+  if finish==0 { push(result,0); push(result,steps); push(result,0); return result; }
+  let reverse=list(); let at=finish;
+  while at!=1 { assert(prev[at]>0 && len(reverse)<count); push(reverse,action[at]); at=prev[at]; }
+  i=len(reverse);
+  while i>0 { i=i-1; push(steps,reverse[i]); }
+  push(result,1); push(result,steps); push(result,dist[finish]); return result;
+}
+# [output, logical peak slots, evaluation count, proxy cost, schedule].
+# Preflight and execute a new plan; do not accept arbitrary caller actions.
+# Cap excludes graph params, search workspace, allocator, kernel scratch,
+# caller/GC retention. Input is counted and cannot be evicted.
+fn nrp_run(s,x,target,budget,cost) {
+  assert(budget>=0 && budget<=9007199254740991 && floor(budget)==budget);
+  let cfg=s[0]; let n=len(s[1]); let volume=cfg[0]*cfg[1]*cfg[2];
+  let capacity=min(n,floor(budget/(8*volume)));
+  assert(capacity>=1); let plan=nrp_plan(s,target,capacity,cost); assert(plan[0]==1);
+  return nrp_replay(s,x,target,capacity,cost,plan);
+}
+# Internal replay accepts a planner-produced schedule. Every action is
+# checked against the pinned-input allocation and dependency contract.
+fn nrp_replay(s,x,target,capacity,cost,plan) {
+  let cfg=s[0]; let n=len(s[1]); let volume=cfg[0]*cfg[1]*cfg[2];
+  assert(plan[0]==1 && capacity>=1 && capacity<=n);
+  nt_shape(x,volume); ndm_valid(x,1);
+  let slots=list(); let i=0;
+  while i<n { push(slots,0); i=i+1; }
+  put(slots,0,x); let bits=nrp_bits(n); let mask=1;
+  let active=1; let peak=1; let evaluations=0; let spent=0; let j=0;
+  while j<len(plan[1]) {
+    let step=plan[1][j]; i=abs(step);
+    assert(i>=1 && i<n && floor(i)==i);
+    if step>0 {
+      assert(!nrp_has(mask,bits[i]) && active<capacity && nrp_ready(s,mask,bits,i));
+      put(slots,i,nig_live_eval(s,slots,i)); mask=mask+bits[i]; active=active+1;
+      peak=max(peak,active); evaluations=evaluations+1; spent=spent+cost[i];
+    } else {
+      assert(nrp_has(mask,bits[i])); put(slots,i,0); mask=mask-bits[i]; active=active-1;
+    }
+    j=j+1;
+  }
+  assert(nrp_has(mask,bits[target]) && spent==plan[2] && peak<=capacity);
+  let r=list(); push(r,slots[target]); push(r,peak); push(r,evaluations);
+  push(r,spent); push(r,plan[1]); return r;
+}

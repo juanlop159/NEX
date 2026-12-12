@@ -1,0 +1,79 @@
+# Sparse repair contract. Binary retention is an explicit caller
+# decision, not a probability or an automatic correctness guarantee.
+use "depth_project.nex";
+
+# Candidate mask from coverage only; NOT target-depth certification.
+fn ndp_candidates(mass,h,w,min_mass) {
+  nt_dim(h); nt_dim(w); nt_shape(mass,h*w);
+  assert(min_mass>0 && min_mass<=1); let mask=array(h*w); let i=0;
+  while i<h*w {
+    assert(mass[i]>=0 && mass[i]<=h*w);
+    if mass[i]>=min_mass { mask[i]=1; } i=i+1;
+  }
+  return mask;
+}
+# Plan [boxes, rejected pixels, core pixels, halo-inclusive read pixels].
+# Box [y0,x0,y1,x1,ry0,rx0,ry1,rx1], half-open coordinates.
+# Only disjoint cores with at least one rejected pixel are scheduled.
+# Read rectangles may overlap and their counts include that overlap.
+fn ndp_tiles(retain,h,w,th,tw,halo) {
+  nt_dim(h); nt_dim(w); nt_shape(retain,h*w);
+  nt_dim(th); nt_dim(tw); assert(th<=h && tw<=w);
+  assert(halo>=0 && halo<=max(h,w) && floor(halo)==halo);
+  let boxes=list(); let missing=0; let core=0; let read_pixels=0; let y=0;
+  while y<h {
+    let x=0;
+    while x<w {
+      let y1=min(h,y+th); let x1=min(w,x+tw); let count=0; let a=y;
+      while a<y1 {
+        let b=x;
+        while b<x1 {
+          let v=retain[a*w+b]; assert(v==0 || v==1);
+          if v==0 { count=count+1; } b=b+1;
+        }
+        a=a+1;
+      }
+      if count>0 {
+        let q=array(8); q[0]=y; q[1]=x; q[2]=y1; q[3]=x1;
+        q[4]=max(0,y-halo); q[5]=max(0,x-halo); q[6]=min(h,y1+halo); q[7]=min(w,x1+halo);
+        push(boxes,q); missing=missing+count; core=core+(y1-y)*(x1-x);
+        read_pixels=read_pixels+(q[6]-q[4])*(q[7]-q[5]);
+      }
+      x=x+tw;
+    }
+    y=y+th;
+  }
+  let r=list(); push(r,boxes); push(r,missing); push(r,core); push(r,read_pixels); return r;
+}
+# Fresh arrays must cover each planned halo rectangle in row-major HWC.
+# Write only rejected pixels, never overwrite retained normalized values.
+# No claim that a neural receptive field fits the chosen halo; caller
+# must supply a context-correct repair or explicitly approximate it.
+fn ndp_repair(transport,retain,h,w,c,th,tw,halo,fresh) {
+  nt_dim(c); nt_shape(transport,h*w*c); nt_finite(transport);
+  let plan=ndp_tiles(retain,h,w,th,tw,halo); let boxes=plan[0];
+  assert(len(fresh)==len(boxes)); let i=0;
+  while i<len(boxes) {
+    let q=boxes[i]; nt_shape(fresh[i],(q[6]-q[4])*(q[7]-q[5])*c); nt_finite(fresh[i]); i=i+1;
+  }
+  let out=array(len(transport)); i=0;
+  while i<len(out) { out[i]=transport[i]; i=i+1; }
+  i=0;
+  while i<len(boxes) {
+    let q=boxes[i]; let rw=q[7]-q[5]; let y=q[0];
+    while y<q[2] {
+      let x=q[1];
+      while x<q[3] {
+        let at=y*w+x;
+        if !retain[at] {
+          let from=((y-q[4])*rw+x-q[5])*c; let j=0;
+          while j<c { out[at*c+j]=fresh[i][from+j]; j=j+1; }
+        }
+        x=x+1;
+      }
+      y=y+1;
+    }
+    i=i+1;
+  }
+  let r=list(); push(r,out); push(r,plan); return r;
+}

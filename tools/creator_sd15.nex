@@ -1,0 +1,8 @@
+# Explicit-ID Creator job. Same contract as previous entrypoint.
+use "../lib/creator_sd15_job.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("sd15.json"));
+  return sg_job_side(mode,json_get(job,"seed"),json_get(job,"steps"),json_get(job,"guidance"),json_get(job,"positive_ids"),json_get(job,"negative_ids"),sg_cache_budget(job),sg_cache_policy(job),sg_side(job));
+}

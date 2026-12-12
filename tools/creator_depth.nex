@@ -1,0 +1,94 @@
+# Experimental RGB + supplied depth photo motion, always reproject
+# the original anchor rather than accumulating frame-to-frame drift.
+# Fixed files in a fresh job directory: depth.json, reference.png,
+# depth.png (grayscale). Output mask white=uncovered/low coverage.
+use "../lib/depth_repair.nex";
+use "../lib/json.nex";
+use "../lib/harmonic_fill.nex";
+fn dp_name(prefix,i) {
+  let n=text(i);
+  if i<10 { n=concat("00",n); } else { if i<100 { n=concat("0",n); } }
+  return concat(concat(prefix,n),".png");
+}
+fn dp_pose(end,i,n) {
+  let t=0; if n>1 { t=i/(n-1); }
+  let u=t*t*(3-2*t); let q=array(4); let j=0;
+  while j<4 { q[j]=end[j]*u; j=j+1; } return q;
+}
+fn dp_frame(rgb,z,conf,h,w,k,end,i,n,threshold,band,matte,th,tw,halo,iterations,tol) {
+  let r=ndp_warp(rgb,z,conf,h,w,3,k,k,dp_pose(end,i,n),0.01,band);
+  let keep=ndp_candidates(r[1],h,w,threshold); let plan=ndp_tiles(keep,h,w,th,tw,halo);
+  let out=array(h*w*3); let holes=array(h*w*3); let j=0;
+  while j<h*w {
+    let c=0;
+    while c<3 {
+      if keep[j] { out[j*3+c]=max(0,min(255,r[0][j*3+c])); }
+      else { out[j*3+c]=matte[c]; holes[j*3+c]=255; }
+      c=c+1;
+    }
+    j=j+1;
+  }
+  let status=0; let used=0; let residual=0;
+  if iterations>0 {
+    let fill=nhf_fill(out,keep,h,w,3,iterations,tol);
+    status=fill[1]; used=fill[3]; residual=fill[4];
+    # Preserve matte if no anchor. Approximate capped fills remain labeled.
+    if status>0 { out=fill[0]; }
+    j=0; while j<len(out) { out[j]=max(0,min(255,out[j])); j=j+1; }
+  }
+  let result=list(); push(result,out); push(result,holes); push(result,plan);
+  push(result,status); push(result,used); push(result,residual); return result;
+}
+fn dp_manifest(w,h,fps,n) {
+  let s=concat("{\"width\":",text(w)); s=concat(s,concat(",\"height\":",text(h)));
+  s=concat(s,concat(",\"fps\":",text(fps))); s=concat(s,concat(",\"frames\":",text(n)));
+  print(concat(s,",\"camera\":\"supplied-depth\",\"mask\":\"white-needs-repair\"}")); return 0;
+}
+fn dp_optional(job,key,default_value) {
+  let i=0; while i<len(job) { if job[i]==key { return job[i+1]; } i=i+2; } return default_value;
+}
+fn dp_report(r,iterations) {
+  print(r[2][1]); print(r[2][2]); print(r[2][3]);
+  if iterations>0 { print(r[3]); print(r[4]); print(r[5]); }
+  return 0;
+}
+fn main() {
+  let which=arg(0); let job=json_parse(read("depth.json"));
+  let iterations=dp_optional(job,"harmonic_iterations",0); let tol=dp_optional(job,"harmonic_tolerance",0.001);
+  assert(iterations>=0 && iterations<=512 && floor(iterations)==iterations && tol>0 && tol<=1);
+  let w=json_get(job,"width"); let h=json_get(job,"height"); let fps=json_get(job,"fps"); let n=json_get(job,"frames");
+  let k=json_get(job,"intrinsics"); ndp_intrinsics(k); let end=json_get(job,"end"); nt_shape(end,4); nt_finite(end);
+  assert(abs(end[0])<=6.283185307179586); let i=1; while i<4 { assert(abs(end[i])<=100000); i=i+1; }
+  let lo=json_get(job,"depth_min"); let hi=json_get(job,"depth_max");
+  let threshold=json_get(job,"min_mass"); let band=json_get(job,"depth_band");
+  let matte=json_get(job,"matte"); nt_shape(matte,3); i=0;
+  while i<3 { assert(matte[i]>=0 && matte[i]<=255 && floor(matte[i])==matte[i]); i=i+1; }
+  let th=json_get(job,"tile_height"); let tw=json_get(job,"tile_width"); let halo=json_get(job,"halo");
+  assert(w>=16 && h>=16 && w<=512 && h<=512 && floor(w)==w && floor(h)==h);
+  assert(fps>=1 && fps<=60 && floor(fps)==fps && 48000%fps==0);
+  assert(n>=1 && n<=3600 && floor(n)==n && n/fps<=30);
+  assert(which>=0-1 && which<=n && floor(which)==which);
+  assert(lo>=0.01 && hi>=lo && hi<=100000 && threshold>0 && threshold<=1 && band>=0 && band<=1000000);
+  assert(th>=1 && th<=h && floor(th)==th && tw>=1 && tw<=w && floor(tw)==tw && halo>=0 && halo<=max(h,w) && floor(halo)==halo);
+  if which==0-1 { dp_manifest(w,h,fps,n); return 0; }
+  let ref=image_read("reference.png"); let dep=image_read("depth.png");
+  assert(ref[0]==w && ref[1]==h && dep[0]==w && dep[1]==h);
+  nt_shape(ref[2],w*h*3); nt_shape(dep[2],w*h*3);
+  let z=array(w*h); let conf=array(w*h); i=0;
+  while i<w*h {
+    let v=dep[2][i*3]; assert(v>=0 && v<=255 && v==dep[2][i*3+1] && v==dep[2][i*3+2]);
+    z[i]=lo+(hi-lo)*v/255; conf[i]=1; i=i+1;
+  }
+  if which>0 {
+    let r=dp_frame(ref[2],z,conf,h,w,k,end,which-1,n,threshold,band,matte,th,tw,halo,iterations,tol);
+    png("preview.png",w,h,r[0]); png("repair.png",w,h,r[1]);
+    dp_report(r,iterations); return 0;
+  }
+  i=0;
+  while i<n {
+    let r=dp_frame(ref[2],z,conf,h,w,k,end,i,n,threshold,band,matte,th,tw,halo,iterations,tol);
+    png(dp_name("frame_",i),w,h,r[0]); png(dp_name("repair_",i),w,h,r[1]);
+    dp_report(r,iterations); i=i+1;
+  }
+  wav("resonance.wav",48000,array(2*n*48000/fps));
+}

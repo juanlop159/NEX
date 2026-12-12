@@ -1,0 +1,16 @@
+# Offline machine-readable resume resource estimate. No model files.
+use "../lib/sd_resume_plan.nex";
+fn main() {
+  let n=arg(0); let np=arg(1); let nn=arg(2); let steps=arg(3); let scale=arg(4); let segment=arg(5);
+  let r=nsp_resume_resources(n,np,nn,steps,scale,segment);
+  let s="{\"schema\":\"nex-sd-resume-plan/1\",\"prediction_calls\":";
+  s=concat(s,text(r[0]));
+  s=concat(s,concat(",\"committed_segments\":",text(r[1])));
+  s=concat(s,concat(",\"max_stage_numeric_values\":",text(r[2])));
+  s=concat(s,concat(",\"max_trajectory_numeric_values\":",text(r[3])));
+  s=concat(s,concat(",\"context_numeric_values\":",text(r[4])));
+  s=concat(s,concat(",\"final_history_numeric_values\":",text(r[5])));
+  s=concat(s,concat(",\"baseline_unet_mac_upper\":",text(r[6])));
+  s=concat(s,",\"current_snapshot_byte_cap\":16777216}");
+  print(s);
+}

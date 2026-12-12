@@ -1,0 +1,33 @@
+use "../lib/incremental_graph.nex";
+fn gb_pair(x,y) { let q=list(); push(q,x); push(q,y); return q; }
+fn main() {
+  let mode=arg(0); let cfg=array(6);
+  cfg[0]=5; cfg[1]=7; cfg[2]=2; cfg[3]=3; cfg[4]=3; cfg[5]=1;
+  let ops=array(4); ops[1]=1; ops[2]=4; ops[3]=3;
+  let a=array(4); let b=array(4); let i=0;
+  while i<4 { a[i]=i-1; b[i]=0-1; i=i+1; } b[3]=0;
+  let x=array(70); let k=array(36); let z=array(2); let g=array(2); g[0]=1; g[1]=1;
+  k[8]=1; k[27]=1;
+  let p=list(); push(p,list()); push(p,gb_pair(k,z)); push(p,gb_pair(g,z)); push(p,list());
+  let plan=nig_cache_plan(cfg,ops,a,b,p);
+  assert(plan[0]==280 && plan[1]==42 && plan[2]==178 && plan[3]==18 && plan[4]==518 && plan[5]==4144);
+  if mode==1 { nig_open_budget(x,cfg,ops,a,b,p,1,4143); return 0; }
+  if mode==2 { nig_open_budget(x,cfg,ops,a,b,p,1,4144.5); return 0; }
+  let s=nig_open_budget(x,cfg,ops,a,b,p,1,4144);
+  # Count actual retained numeric arrays directly, independent of formula.
+  let actual=len(s[0])+len(s[1])+len(s[2])+len(s[3]);
+  i=0;
+  while i<len(s[5]) {
+    actual=actual+len(s[5][i]); let j=0;
+    while j<len(s[4][i]) { actual=actual+len(s[4][i][j]); j=j+1; }
+    if ops[i]==1 {
+      let layer=s[6][i]; actual=actual+len(layer[6])+len(layer[7])+len(layer[8]); j=0;
+      while j<len(layer[9]) { actual=actual+len(layer[9][j]); j=j+1; }
+    }
+    i=i+1;
+  }
+  assert(actual==plan[4]); x[0]=0.5;
+  let u=nig_update(s,x,1); let dense=nig_dense(s,x); i=0;
+  while i<70 { assert(u[0][5][3][i]==dense[3][i]); i=i+1; }
+  print("PASS graph cache budget and retained payload");
+}

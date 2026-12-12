@@ -1,0 +1,34 @@
+use "../../lib/unet_ops.nex";
+fn main() {
+  let task=arg(0); let mode=arg(1);
+  assert((task==0 || task==1) && (mode==0 || mode==1));
+  assert(arity("tensor_crows")==9 && arity("tensor_gsilu")==8);
+  let s=ne_open("ddpm-cifar10.safetensors"); let x=array(32*32*128); let i=0;
+  while i<len(x) { x[i]=((i*13+7)%41-20)/16; i=i+1; }
+  let out=array(1); let elapsed=0;
+  if task==0 {
+    let name="down_blocks.0.resnets.0.conv1";
+    let e=ne_entry(s,concat(name,".weight"),nu_shape4(128,128,3,3));
+    nw_need(e[1]=="F32");
+    let raw=read_range(s[0],s[2][0]+e[3],64*128*9*4);
+    nw_need(file_size(s[0])==s[1]);
+    let w=ta_decode_ohwi(raw,0,128,64);
+    let bias=ne_param(s,concat(name,".bias"),ne_shape1(128)); let b=array(64);
+    i=0; while i<64 { b[i]=bias[i]; i=i+1; }
+    let start=seconds();
+    if mode==0 { out=ta_conv3_tiled(x,w,b,32,32,128,64,8,8,0); }
+    else { out=ta_conv3_rows(x,w,b,32,32,128,64); }
+    elapsed=seconds()-start; assert(len(out)==65536);
+  } else {
+    let name="down_blocks.0.resnets.0.norm1";
+    let g=ne_param(s,concat(name,".weight"),ne_shape1(128));
+    let b=ne_param(s,concat(name,".bias"),ne_shape1(128));
+    let start=seconds();
+    if mode==0 { out=nu_silu(nu_groupnorm(x,g,b,32,32,128,32,0.000001)); }
+    else { out=nu_gsilu(x,g,b,32,32,128,32,0.000001); }
+    elapsed=seconds()-start; assert(len(out)==131072);
+  }
+  assert(elapsed>=0); print(elapsed);
+  i=0; while i<len(out) { print(out[i]); i=i+1; }
+  print("PASS real-weight operator pair");
+}

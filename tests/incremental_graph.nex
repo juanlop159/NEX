@@ -1,0 +1,52 @@
+use "../lib/incremental_graph.nex";
+fn ig_pair(a,b) { let p=list(); push(p,a); push(p,b); return p; }
+fn main() {
+  let mode=arg(0); let h=5; let w=7; let c=2; let n=7;
+  let cfg=array(6); cfg[0]=h; cfg[1]=w; cfg[2]=c; cfg[3]=3; cfg[4]=3; cfg[5]=1;
+  let ops=array(n); ops[1]=1; ops[2]=2; ops[3]=1; ops[4]=2; ops[5]=3; ops[6]=1;
+  let a=array(n); let b=array(n); let i=0;
+  while i<n { a[i]=0-1; b[i]=0-1; i=i+1; }
+  a[1]=0; a[2]=1; a[3]=2; a[4]=0; a[5]=3; b[5]=4; a[6]=5;
+  let k0=array(36); let k1=array(36); let k2=array(36); let z=array(2);
+  k0[8]=1; k0[27]=1;
+  i=0;
+  while i<36 { k1[i]=((i*5)%17-8)/32; k2[i]=((i*11)%23-11)/32; i=i+1; }
+  let gain=array(2); gain[0]=1; gain[1]=1.25;
+  let bias=array(2); bias[0]=0.125; bias[1]=0-0.25;
+  let x=array(h*w*c); let p=list(); push(p,list()); push(p,ig_pair(k0,z));
+  push(p,list()); push(p,ig_pair(k1,z)); push(p,list()); push(p,list()); push(p,ig_pair(k2,z));
+  if mode==1 { a[1]=2; nig_open(x,cfg,ops,a,b,p,1); return 0; }
+  if mode==2 { b[5]=5; nig_open(x,cfg,ops,a,b,p,1); return 0; }
+  if mode==3 { ops[4]=9; nig_open(x,cfg,ops,a,b,p,1); return 0; }
+  if mode==4 { put(p,2,ig_pair(k0,z)); nig_open(x,cfg,ops,a,b,p,1); return 0; }
+  let bridge=0;
+  while bridge<2 {
+    if bridge==1 { ops[4]=4; put(p,4,ig_pair(gain,bias)); }
+    i=0; while i<len(x) { x[i]=((i*7)%19-9)/16; i=i+1; }
+    let s=nig_open(x,cfg,ops,a,b,p,1);
+    if mode==5 { nig_update(s,array(1),1); return 0; }
+    if mode==6 { nig_update(s,x,2); return 0; }
+    let f=0;
+    while f<4 {
+      let prev=nds_copy(s[5][6]);
+      if f==0 { x[0]=x[0]+0.125; }
+      if f==2 { x[2]=x[2]+0.5; }
+      if f==3 { x[0]=x[0]-0.125; x[2]=x[2]-0.5; }
+      let r=nig_update(s,x,1); let next=r[0];
+      let dense=nig_open(x,cfg,ops,a,b,p,0); let control=nig_dense(s,x); i=0;
+      while i<n {
+        print(r[1][i]); print(r[2][i]);
+        let j=0;
+        while j<len(x) { assert(next[5][i][j]==dense[5][i][j] && next[5][i][j]==control[i][j]); j=j+1; }
+        i=i+1;
+      }
+      if bridge==0 && f==0 { assert(r[1][1]==4 && r[2][2]==0 && r[1][3]==0 && r[1][6]==0); }
+      if f==1 { assert(next[7]==s[7]); }
+      print(next[7]); i=0;
+      while i<len(x) { assert(s[5][6][i]==prev[i]); print(next[5][6][i]); i=i+1; }
+      s=next; f=f+1;
+    }
+    bridge=bridge+1;
+  }
+  print("PASS persistent neural DAG");
+}

@@ -1,0 +1,37 @@
+use "../lib/multiscale.nex";
+fn main() {
+  let mode=arg(0); let x=array(64);
+  if mode==1 { nh_transform(x,4,8,2,3,0); return 0; }
+  if mode==2 { nh_transform(x,4,8,2,2,2); return 0; }
+  if mode==3 { nh_select(x,4,8,2,2,61); return 0; }
+  if mode==4 { nh_select(x,4,8,2,2,0.5); return 0; }
+  if mode==5 { x[0]=1e41; nh_transform(x,4,8,2,2,0); return 0; }
+  if mode==6 { nh_transform(x,4,8,3,2,0); return 0; }
+  let budgets=array(5); budgets[0]=0; budgets[1]=1; budgets[2]=7; budgets[3]=12; budgets[4]=60;
+  let f=0;
+  while f<2 {
+    let i=0;
+    while i<64 {
+      x[i]=((i*7)%23-11)/16;
+      if f==1 { x[i]=(i%2)*0.25+((floor(i/2)+floor(i/16))%2)*0.5; }
+      i=i+1;
+    }
+    let coeff=nh_transform(x,4,8,2,2,0);
+    let inv=nh_transform(coeff,4,8,2,2,1);
+    i=0; while i<64 { assert(x[i]==inv[i]); print(coeff[i]); i=i+1; }
+    let j=0; let previous=1e100;
+    while j<5 {
+      let r=nh_select(coeff,4,8,2,2,budgets[j]);
+      let decoded=nh_transform(r[0],4,8,2,2,1);
+      let error=0; let kept=0; i=0;
+      while i<64 {
+        error=error+(x[i]-decoded[i])*(x[i]-decoded[i]); kept=kept+r[1][i];
+        print(r[1][i]); print(decoded[i]); i=i+1;
+      }
+      assert(kept==4+budgets[j] && error==r[2] && error<=previous);
+      print(error); previous=error; j=j+1;
+    }
+    assert(previous==0); f=f+1;
+  }
+  print("PASS orthogonal multiscale selection");
+}

@@ -1,0 +1,43 @@
+# SD1.5 scaled-linear beta schedule and explicit deterministic DDIM.
+# This is NOT the publisher's default PNDM scheduler. No image clipping.
+use "ddpm.nex";
+fn nsd_alphas(n,lo,hi) {
+  nt_dim(n); assert(n>=2 && n<=10000 && lo>0 && hi>=lo && hi<1);
+  let a=array(n); let start=sqrt(lo); let finish=sqrt(hi); let p=1; let i=0;
+  while i<n {
+    let s=start+(finish-start)*i/(n-1); p=p*(1-s*s);
+    assert(p>0 && p<1); a[i]=p; i=i+1;
+  }
+  return a;
+}
+fn nsd_sd15_alphas() { return nsd_alphas(1000,0.00085,0.012); }
+# Leading spacing with explicit offset; SD1.5 uses offset 1.
+# Refuse any out-of-range grid instead of silently clipping.
+fn nsd_times(n,steps,offset) {
+  nt_dim(n); nt_dim(steps); assert(n<=10000 && steps<=n && offset>=0 && floor(offset)==offset);
+  let stride=floor(n/steps); assert(offset+(steps-1)*stride<n);
+  let t=array(steps); let i=0;
+  while i<steps { t[i]=(steps-1-i)*stride+offset; i=i+1; } return t;
+}
+# Given epsilon prediction at t, return [x0, deterministic next sample].
+# At previous=-1: terminal_one=1 uses alpha=1; terminal_one=0 uses
+# alphas[0], reproducing that boundary convention explicitly.
+fn nsd_ddim(x,e,alphas,t,previous,terminal_one) {
+  nd_validate(alphas); nt_shape(x,len(x)); nt_shape(e,len(x));
+  nt_finite(x); nt_finite(e);
+  assert(t>=0 && t<len(alphas) && floor(t)==t);
+  assert(previous>=0-1 && previous<t && floor(previous)==previous && (terminal_one==0 || terminal_one==1));
+  let a=alphas[t]; let ap=1;
+  if previous>=0 { ap=alphas[previous]; }
+  else { if !terminal_one { ap=alphas[0]; } }
+  let clean=array(len(x)); let out=array(len(x)); let i=0;
+  while i<len(x) {
+    clean[i]=(x[i]-sqrt(1-a)*e[i])/sqrt(a);
+    if ap==1 { out[i]=clean[i]; }
+    else { if ap==a { out[i]=x[i]; }
+      else { out[i]=sqrt(ap)*clean[i]+sqrt(1-ap)*e[i]; } }
+    i=i+1;
+  }
+  nt_finite(clean); nt_finite(out);
+  let r=list(); push(r,clean); push(r,out); return r;
+}

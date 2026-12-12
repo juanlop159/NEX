@@ -1,0 +1,27 @@
+# Streaming unconditional CIFAR10 sampler. Only the current sample and
+# one noise block are retained by this loop; the model still has its own
+# activations and scratch. Not a total RAM bound or a speed/quality claim.
+use "creator_noise.nex";
+use "cifar_sample.nex";
+# 0: existing leading schedule; 1: rounded full span 999..0.
+# Full span is an experiment, not a validated quality improvement.
+fn ncs_times(steps,spacing) {
+  assert(steps>=2 && steps<=64 && floor(steps)==steps && (spacing==0 || spacing==1));
+  if spacing==0 { return nd_timesteps(1000,steps); }
+  let t=array(steps); let i=0;
+  while i<steps { t[i]=floor(999*(steps-1-i)/(steps-1)+0.5); i=i+1; }
+  return t;
+}
+fn ncs_stream_sample(path,seed,steps,spacing) {
+  let times=ncs_times(steps,spacing);
+  let init=ncs_noise_block(3072,seed); let x=init[0]; let state=init[1]; init=list();
+  let s=ne_open(path); let a=nd_schedule(1000,0.0001,0.02); let i=0;
+  while i<steps {
+    let noise=ncs_noise_block(3072,state); state=noise[1];
+    let prev=0-1; if i+1<steps { prev=times[i+1]; }
+    let e=nu_cifar_predict_session(s,x,32,times[i])[0];
+    x=nd_step(x,e,noise[0],a,times[i],prev,1,1)[2];
+    i=i+1;
+  }
+  return x;
+}

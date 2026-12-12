@@ -1,0 +1,97 @@
+# Experimental bounded SD1.5 latent trajectory, explicit context IDs
+# are encoded outside this module. DDIM eta=0, no hidden per-step noise.
+use "sd_unet.nex";
+use "sd_schedule.nex";
+use "image_model.nex";
+
+# Return [epsilon, calls]. Exact endpoint routing avoids redundant model
+# passes. The negative and positive context lengths may differ.
+fn nsg_epsilon_impl(s,x,positive,np,negative,nn,n,t,cfg,scale,pc,nc) {
+  assert(scale>=0 && scale<=30);
+  nsu_config(cfg,n,np); nsu_config(cfg,n,nn);
+  nt_shape(positive,np*cfg[7]); nt_shape(negative,nn*cfg[7]);
+  let r=list();
+  if scale==0 { push(r,nsu_predict_impl(s,x,negative,n,nn,t,cfg,nc)[0]); push(r,1); return r; }
+  if scale==1 { push(r,nsu_predict_impl(s,x,positive,n,np,t,cfg,pc)[0]); push(r,1); return r; }
+  let u=nsu_predict_impl(s,x,negative,n,nn,t,cfg,nc)[0];
+  let v=nsu_predict_impl(s,x,positive,n,np,t,cfg,pc)[0];
+  push(r,im_guidance(u,v,scale)); push(r,2); return r;
+}
+fn nsg_epsilon(s,x,positive,np,negative,nn,n,t,cfg,scale) {
+  return nsg_epsilon_impl(s,x,positive,np,negative,nn,n,t,cfg,scale,nsu_cache_plan(cfg,n,np,0),nsu_cache_plan(cfg,n,nn,0));
+}
+# Return [final latent, calls, flat trace, cache telemetry]. Trace per step:
+# [t, previous, calls, first latent, last latent].
+# DDIM leading grid +1 and terminal alpha=alphas[0], no clipping.
+# Same total-budget policy used by runtime and no-weight preflight.
+fn nsg_cache_plans(cfg,n,np,nn,scale,budget) {
+  assert(budget>=0 && budget<=67108864 && floor(budget)==budget && scale>=0 && scale<=30);
+  let pb=floor(budget/2); let nb=budget-pb;
+  if scale==0 { pb=0; nb=budget; } if scale==1 { pb=budget; nb=0; }
+  let r=list(); push(r,nsu_cache_plan(cfg,n,np,pb)); push(r,nsu_cache_plan(cfg,n,nn,nb)); return r;
+}
+# Exact global allocation: maximize retained bytes (equivalent to
+# avoided projection MACs for a fixed context width), then number of
+# pairs, with deterministic enumeration order as the final tie break.
+# No measured latency claim. At most 432*432 candidate pairs.
+fn nsg_cache_plans_opt(cfg,n,np,nn,scale,budget) {
+  assert(budget>=0 && budget<=67108864 && floor(budget)==budget && scale>=0 && scale<=30);
+  let pb=budget; let nb=budget; if scale==0 { pb=0; } if scale==1 { nb=0; }
+  let p=nsu_cache_options(cfg,n,np,pb); let u=nsu_cache_options(cfg,n,nn,nb);
+  let best=0-1; let count=0-1; let pi=0; let ui=0; let i=0;
+  while i<len(p) {
+    let j=0;
+    while j<len(u) {
+      let bytes=p[i][0]+u[j][0]; let pairs=p[i][1]+u[j][1];
+      if bytes<=budget && (bytes>best || (bytes==best && pairs>count)) {
+        best=bytes; count=pairs; pi=i; ui=j;
+      }
+      j=j+1;
+    }
+    i=i+1;
+  }
+  assert(best>=0 && count>=0);
+  let r=list(); push(r,nsu_cache_from_option(cfg,np,p[pi])); push(r,nsu_cache_from_option(cfg,nn,u[ui])); return r;
+}
+fn nsg_plans(cfg,n,np,nn,scale,budget,policy) {
+  assert(policy==0 || policy==1);
+  if policy==1 { return nsg_cache_plans_opt(cfg,n,np,nn,scale,budget); }
+  return nsg_cache_plans(cfg,n,np,nn,scale,budget);
+}
+fn nsg_sample_policy(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,policy) {
+  assert(budget>=0 && budget<=67108864 && floor(budget)==budget);
+  assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
+  nsu_config(cfg,n,np); nsu_config(cfg,n,nn);
+  nt_shape(initial,n*n*cfg[0]); nt_finite(initial);
+  nt_shape(positive,np*cfg[7]); nt_shape(negative,nn*cfg[7]);
+  nt_finite(positive); nt_finite(negative);
+  let plans=nsg_plans(cfg,n,np,nn,scale,budget,policy); let pc=plans[0]; let nc=plans[1];
+  let times=nsd_times(1000,steps,1); let a=nsd_sd15_alphas();
+  let x=initial; let trace=list(); let total=0; let i=0;
+  while i<steps {
+    let prev=0-1; if i+1<steps { prev=times[i+1]; }
+    let e=nsg_epsilon_impl(s,x,positive,np,negative,nn,n,times[i],cfg,scale,pc,nc);
+    x=nsd_ddim(x,e[0],a,times[i],prev,0)[1]; total=total+e[1];
+    push(trace,times[i]); push(trace,prev); push(trace,e[1]); push(trace,x[0]); push(trace,x[len(x)-1]); i=i+1;
+  }
+  # Check every selected slot actually populated, not a planned-only hit count.
+  let filled=0; i=0;
+  while i<16 {
+    assert(len(pc[3][i])==2*pc[0][i] && len(nc[3][i])==2*nc[0][i]);
+    filled=filled+pc[0][i]+nc[0][i]; i=i+1;
+  }
+  assert(filled==pc[2]+nc[2]);
+  # [retained logical bytes, projected layer pairs retained, avoided K/V pairs].
+  let stats=array(3); stats[0]=pc[1]+nc[1]; stats[1]=filled; stats[2]=filled*(steps-1);
+  let r=list(); push(r,x); push(r,total); push(r,trace); push(r,stats); return r;
+}
+
+# Preserve existing equal-split policy and cached public contract.
+fn nsg_sample_cached(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget) {
+  return nsg_sample_policy(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,0);
+}
+# Preserve old public three-element contract and zero-budget behavior.
+fn nsg_sample(s,initial,positive,np,negative,nn,n,cfg,steps,scale) {
+  let r=nsg_sample_cached(s,initial,positive,np,negative,nn,n,cfg,steps,scale,0);
+  pop(r); return r;
+}

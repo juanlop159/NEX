@@ -1,0 +1,35 @@
+use "../lib/incremental_graph.nex";
+fn gg_pair(x,y) { let q=list(); push(q,x); push(q,y); return q; }
+fn main() {
+  let cfg=array(6); cfg[0]=3; cfg[1]=5; cfg[2]=6; cfg[3]=2; cfg[4]=3; cfg[5]=3;
+  let ops=array(3); ops[1]=4; ops[2]=2;
+  let a=array(3); let b=array(3); let limits=array(3); let i=0;
+  while i<3 { a[i]=i-1; b[i]=0-1; limits[i]=15; i=i+1; }
+  let x=array(90); i=0; while i<90 { x[i]=((i*7)%23-11)/16; i=i+1; }
+  let gain=array(6); gain[0]=1; gain[1]=1.25; gain[4]=0.75; gain[5]=1;
+  let bias=array(6); bias[2]=0.125; bias[3]=0-0.25;
+  let p=list(); push(p,list()); push(p,gg_pair(gain,bias)); push(p,list());
+  let s=nig_open(x,cfg,ops,a,b,p,1); let f=0;
+  while f<5 {
+    if f==0 { x[0]=x[0]+0.125; }
+    if f==1 { x[2]=x[2]+0.25; }
+    if f==2 { x[7]=x[7]-0.125; x[10]=x[10]+0.25; }
+    if f==3 { x[1]=x[1]+0.25; x[3]=x[3]-0.125; x[5]=x[5]+0.125; }
+    let before=nds_copy(s[5][1]);
+    let r=nig_update_grouped(s,x,1,limits); let base=nig_update_calibrated(s,x,1,limits);
+    let d=nig_dense(s,x); let expected=1;
+    if f==2 { expected=2; } if f==3 { expected=3; } if f==4 { expected=0; }
+    assert(len(r)==4 && len(base)==3 && r[3][0]==0 && r[3][1]==expected && r[3][2]==0);
+    if f==1 { assert(r[2][1]==0 && r[1][2]==0); }
+    if f==4 { assert(r[1][1]==0 && r[0][7]==s[7]); }
+    print(r[3][1]); print(r[2][1]); print(r[1][2]);
+    i=0; while i<90 {
+      assert(s[5][1][i]==before[i]);
+      assert(r[0][5][1][i]==d[1][i] && r[0][5][1][i]==base[0][5][1][i]);
+      assert(r[0][5][2][i]==d[2][i] && r[0][5][2][i]==base[0][5][2][i]);
+      print(r[0][5][1][i]); i=i+1;
+    }
+    s=r[0]; f=f+1;
+  }
+  print("PASS group-scoped normalization and exact graph parity");
+}

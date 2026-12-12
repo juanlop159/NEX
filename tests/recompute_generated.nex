@@ -1,0 +1,33 @@
+# Deterministic generated graph corpus. Compare all results with dense
+# execution and emit costs/status for the independent Python oracle.
+use "../lib/recompute_astar.nex";
+fn main() {
+  let cfg=array(6); cfg[0]=2; cfg[1]=3; cfg[2]=2; cfg[3]=2; cfg[4]=2; cfg[5]=1;
+  let seed=103; let trial=0; let x=array(12); let i=0;
+  while i<12 { x[i]=(i-5)/32; i=i+1; }
+  while trial<12 {
+    let n=8+trial%9; let ops=array(n); let a=array(n); let b=array(n); let cost=array(n); let p=list();
+    a[0]=0-1; b[0]=0-1; push(p,list()); i=1;
+    while i<n {
+      seed=(seed*16807)%2147483647; a[i]=seed%i;
+      seed=(seed*16807)%2147483647; b[i]=0-1; ops[i]=2;
+      if seed%3!=0 { ops[i]=3; b[i]=floor(seed/3)%i; }
+      seed=(seed*16807)%2147483647; cost[i]=1+seed%17;
+      push(p,list()); i=i+1;
+    }
+    let s=nig_live_compile(cfg,ops,a,b,p); let target=n-1; let dense=nig_dense(s,x); let cap=2;
+    while cap<=5 {
+      let plan=nas_hybrid(s,target,cap,cost,8192);
+      print(trial); print(cap); print(plan[0]); print(plan[2]); print(plan[3]); print(plan[4]); print(plan[5]);
+      if plan[0]==1 {
+        let r=nrp_replay(s,x,target,cap,cost,plan); assert(r[1]<=cap);
+        i=0; while i<12 { assert(r[0][i]==dense[target][i]); i=i+1; }
+        print(r[1]); print(r[2]); print(len(r[4])); i=0;
+        while i<len(r[4]) { print(r[4][i]); i=i+1; }
+      }
+      cap=cap+1;
+    }
+    trial=trial+1;
+  }
+  print("PASS generated activation scheduling corpus");
+}

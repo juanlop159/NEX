@@ -1,0 +1,47 @@
+use "../../lib/unet_ops.nex";
+use "../../lib/dirty_propagation.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0 || mode==1);
+  assert(arity("tensor_crows")==9);
+  let s=ne_open("ddpm-cifar10.safetensors"); let x=array(32*32*128); let i=0;
+  while i<len(x) { x[i]=((i*13+7)%41-20)/16; i=i+1; }
+  # A local edit in the top-left input tile; every other input unchanged.
+  x[(3*32+5)*128+17]=x[(3*32+5)*128+17]+0.5;
+  let name="down_blocks.0.resnets.0.conv1";
+  let e=ne_entry(s,concat(name,".weight"),nu_shape4(128,128,3,3));
+  nw_need(e[1]=="F32");
+  let raw=read_range(s[0],s[2][0]+e[3],64*128*9*4);
+  nw_need(file_size(s[0])==s[1]);
+  let weight=ta_decode_ohwi(raw,0,128,64);
+  let bias=ne_param(s,concat(name,".bias"),ne_shape1(128)); let b=array(64);
+  i=0; while i<64 { b[i]=bias[i]; i=i+1; }
+  let out=array(16*16*64); let positions=0; let start=seconds();
+  if mode==0 {
+    let all=ta_conv3_rows(x,weight,b,32,32,128,64); positions=1024;
+    i=0;
+    while i<len(out) {
+      let y=floor(i/(16*64)); let xx=floor(i/64)%16;
+      out[i]=all[(y*32+xx)*64+i%64]; i=i+1;
+    }
+  } else {
+    let mask=array(16); mask[0]=1;
+    let patch=ndp_conv3_fast(x,weight,b,32,32,128,64,mask,8,8);
+    positions=patch[3]; assert(positions==256 && len(patch[1])==4);
+    let j=0;
+    while j<len(patch[1]) {
+      let id=patch[1][j]; let tile=patch[2][j];
+      let y0=floor(id/4)*8; let x0=id%4*8;
+      assert(y0<16 && x0<16 && len(tile)==8*8*64);
+      i=0;
+      while i<len(tile) {
+        let y=y0+floor(i/(8*64)); let xx=x0+floor(i/64)%8;
+        out[(y*16+xx)*64+i%64]=tile[i]; i=i+1;
+      }
+      j=j+1;
+    }
+  }
+  let elapsed=seconds()-start; assert(elapsed>=0);
+  print(elapsed); print(positions);
+  i=0; while i<len(out) { print(out[i]); i=i+1; }
+  print("PASS real-weight local convolution");
+}

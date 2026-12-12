@@ -1,0 +1,41 @@
+use "../lib/sparse_multiscale.nex";
+fn main() {
+  let mode=arg(0); let x=array(64); let mask=array(64);
+  let i=0; while i<64 { x[i]=((i*7)%23-11)/16; mask[i]=1; i=i+1; }
+  let coeff=nh_transform(x,4,8,2,2,0);
+  if mode==1 { mask[0]=0; nhr_pack(coeff,mask,4,8,2,2); return 0; }
+  if mode==2 { mask[3]=2; nhr_pack(coeff,mask,4,8,2,2); return 0; }
+  let p=nhr_pack(coeff,mask,4,8,2,2);
+  let badids=p[0]; let badvals=p[1];
+  if mode==3 { badids[1]=badids[0]; nhr_region(p,4,8,2,2,0,0,1,1); return 0; }
+  if mode==4 { badids[63]=64; nhr_region(p,4,8,2,2,0,0,1,1); return 0; }
+  if mode==5 { nhr_region(p,4,8,2,2,3,7,2,1); return 0; }
+  if mode==6 { badvals[0]=1e41; nhr_region(p,4,8,2,2,0,0,1,1); return 0; }
+  if mode==7 { nhr_region(p,4,8,2,3,0,0,1,1); return 0; }
+  let budgets=array(4); budgets[0]=0; budgets[1]=7; budgets[2]=23; budgets[3]=60;
+  let b=0;
+  while b<4 {
+    let r=nh_select(coeff,4,8,2,2,budgets[b]); p=nhr_pack(coeff,r[1],4,8,2,2);
+    assert(len(p[0])==4+budgets[b] && len(p[1])==len(p[0]));
+    let full=nh_transform(r[0],4,8,2,2,1);
+    # Overlapping, out-of-order regions, including single-pixel edges.
+    let tile=nhr_region(p,4,8,2,2,1,2,3,5);
+    i=0;
+    while i<len(tile) {
+      let at=((1+floor(i/10))*8+2+floor(i%10/2))*2+i%2;
+      assert(tile[i]==full[at]); print(tile[i]); i=i+1;
+    }
+    let edge=nhr_region(p,4,8,2,2,0,7,1,1);
+    assert(edge[0]==full[14] && edge[1]==full[15]); print(edge[0]); print(edge[1]);
+    let all=nhr_region(p,4,8,2,2,0,0,4,8);
+    i=0; while i<64 { assert(all[i]==full[i]); print(all[i]); i=i+1; }
+    b=b+1;
+  }
+  # Construct an LL-only logical 1024x1024 canvas directly: no dense
+  # source tensor is created. The bottom-right 2x2 tile is constant.
+  let ids=array(1); let vals=array(1); vals[0]=0.375;
+  let sparse=list(); push(sparse,ids); push(sparse,vals);
+  let far=nhr_region(sparse,1024,1024,1,10,1022,1022,2,2);
+  i=0; while i<4 { assert(far[i]==0.375); print(far[i]); i=i+1; }
+  print("PASS sparse multiscale regions");
+}

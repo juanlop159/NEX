@@ -39,3 +39,49 @@ Do not describe this experiment as GPT Image or as a replacement for a productio
 ## Native conformance and baseline policy
 
 The pre-existing native VM corpus is guarded by exact historical golden hashes. IMAGE examples and fixtures have explicit selectors, file inputs and independent numerical oracles, so they are enumerated in a separate mandatory suite in `tests/image_native_check.py`. It is invoked from the same native conformance gate, executes through the actual Go-free nexvm, checks all registered sources, exercises negative inputs, constructs actual binary checkpoints, and compares the generated PNG pixels and scalar outputs against independent references. No historic golden is changed; the old corpus remains checked exactly. The hosted suite continues to exercise both `run` and `interpret`. New oracle programs must be explicitly registered in both lists; the check refuses missing registrations or files. This change does not certify the suite until CI has completed.
+
+## Adaptive execution research
+
+The incremental reference DAG is fixed shape HWC, single input, up to 16
+topologically ordered nodes, with 3x3 convolution, ReLU, add and spatial
+GroupNorm. These are reference experiments, not a claim of full-network
+incremental inference or an accelerator replacement.
+
+- `nig_live_compile` constructs a private parameter/graph descriptor without
+  constructing persistent activations. `nig_live_plan` traces only ancestors
+  of a requested output, records the last consumer of each live activation,
+  and predicts a peak number of logical slots. `nig_live_run` releases its
+  own list references at last use. Its explicit byte cap counts logical
+  activation payload (including input and output at their coexistence);
+  it does not cap allocator metadata, GC retention, kernel workspace,
+  external references or process RSS. Existing validation caps still apply.
+- `nig_cache_plan` / `nig_open_budget` instead bound retained numeric-array
+  payload of a single persistent graph state, including private session
+  snapshots and weights. This is a different budget from live slots.
+- `nig_update_local` propagates exact numeric output changes through
+  pointwise operations. If ReLU or a residual sum cancels changes, later
+  consumers see no invalidation. GroupNorm retains the conservative global
+  barrier. The original `nig_update` remains available.
+- `nig_update_calibrated` takes an explicit per-node cutoff in selected
+  output positions. If support reaches the cutoff, a compatible runtime
+  can rebuild contiguous convolution rows rather than gather and scatter.
+  Returned work counts actual computed positions, not just dirty support.
+  No automatic crossover or hardware-independent threshold is claimed.
+- `nig_update_grouped` is an additional opt-in experiment that invalidates
+  GroupNorm by channel group, preserves each group's scalar reduction order,
+  and reports evaluated groups in a fourth result field. Spatial work
+  remains full if any group changes; full mixing convolutions may invalidate
+  every group. No speedup is claimed without measurement.
+
+Focused tests are invoked through `tests/incremental_graph_check.py` and
+`tests/pixel_conv_session_check.py` in hosted and native conformance.
+The independent real-weight comparison is opt-in:
+```sh
+python3 tests/cifar_residual_policies.py --weights /path/ddpm-cifar10.safetensors \
+  --nex /path/nex --cutoff1 128 --cutoff2 128 --report /tmp/policies.json
+```
+It uses original 32-channel slices at 16x16, independent PyTorch FP64 outputs,
+a fresh session per trial, three paired baseline comparisons per candidate,
+and an all-changing workload. Neither thresholds nor performance are
+validated by the implementation alone. See [ADAPTIVE_EXECUTION.md](ADAPTIVE_EXECUTION.md)
+for falsifiable research directions and acceptance gates.

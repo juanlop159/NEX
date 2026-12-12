@@ -55,3 +55,7 @@ before sampling and includes an identical-context negative control.
 No tensor weights, model implementation, numerical tolerance, output count,
 or earlier generative golden is changed. The new prompt's expected output
 is computed by the independent oracle, not copied from NEX.
+
+## SD 1.5 CLIP target
+
+See [CLIP_TEXT.md](CLIP_TEXT.md) for the original-layout multilayer adapter and pinned external test. This is an independent text-encoder gate, not a full diffusion pipeline.

@@ -1,0 +1,16 @@
+use "../lib/taesd.nex";
+fn main() {
+  let mode=arg(0); let x=array(17*19*2); let w=array(54); let b=array(3); let i=0;
+  while i<len(x) { x[i]=(i*13%31-15)/16; i=i+1; }
+  i=0; while i<len(w) { w[i]=(i*7%29-14)/32; i=i+1; }
+  b[0]=0.125; b[1]=0-0.25; b[2]=0.0625;
+  if mode==1 { ta_conv3_extended(x,w,b,17,19,2,3,0,0); return 0; }
+  if mode==2 { ta_conv3_extended(x,w,b,17,19,2,3,2,13); return 0; }
+  if mode==3 { ta_conv3_tiled_limit(x,w,b,17,19,2,3,16,16,0,17441,1000000); return 0; }
+  if mode==4 { ta_decode_file_extended("absent",array(17*17*4),17,17,0); return 0; }
+  let a=ta_conv3(x,w,b,17,19,2,3);
+  let c=ta_conv3_extended(x,w,b,17,19,2,3,0,13);
+  let d=ta_conv3_extended(x,w,b,17,19,2,3,1,29);
+  i=0; while i<len(a) { assert(a[i]==c[i] && a[i]==d[i]); print(a[i]); i=i+1; }
+  print("PASS extended TAESD convolution");
+}

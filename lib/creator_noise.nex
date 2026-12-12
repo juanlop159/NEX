@@ -1,0 +1,48 @@
+# Creator-facing deterministic noise schedule and nearest-neighbour
+# preview. No inference API, hidden randomness or dependency.
+use "image_model.nex";
+fn ncs_noise_bank(seed,steps) {
+  assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
+  assert(steps>=2 && steps<=16 && floor(steps)==steps);
+  let n=32*32*3; let raw=im_noise(n*(steps+1),seed);
+  let initial=array(n); let i=0;
+  while i<n { initial[i]=raw[i]; i=i+1; }
+  let noises=list(); let j=0;
+  while j<steps {
+    let z=array(n); i=0;
+    while i<n { z[i]=raw[(j+1)*n+i]; i=i+1; }
+    push(noises,z); j=j+1;
+  }
+  let r=list(); push(r,initial); push(r,noises); return r;
+}
+fn ncs_preview(rgb,scale) {
+  nt_shape(rgb,3072); assert(scale>=1 && scale<=8 && floor(scale)==scale);
+  let size=32*scale; let out=array(size*size*3); let y=0;
+  while y<size {
+    let x=0;
+    while x<size {
+      let src=(floor(y/scale)*32+floor(x/scale))*3; let dst=(y*size+x)*3; let j=0;
+      while j<3 {
+        let v=rgb[src+j]; assert(v>=0 && v<=255 && floor(v)==v);
+        out[dst+j]=v; j=j+1;
+      }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  return out;
+}
+
+# Stateful continuation of the original even-length Box-Muller stream.
+# Return [samples, exact next Park-Miller state]. No hidden RNG.
+fn ncs_noise_block(n,seed) {
+  nt_dim(n); assert(n%2==0 && seed>=1 && seed<2147483647 && floor(seed)==seed);
+  let out=array(n); let s=seed; let i=0;
+  while i<n {
+    s=im_next(s); let u=s/2147483647;
+    s=im_next(s); let v=s/2147483647;
+    let r=sqrt(0-2*log(u)); let t=6.283185307179586*v;
+    out[i]=r*cos(t); out[i+1]=r*sin(t); i=i+2;
+  }
+  let q=list(); push(q,out); push(q,s); return q;
+}

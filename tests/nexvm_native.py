@@ -233,7 +233,8 @@ HOST_KERNELS = ("img_", "image_read", "png_rgba(", "wav_read(", "audio_biquad(",
 IMAGE_ORACLE_PROGRAMS = {
     "examples/image_lab.nex", "tests/image_foundation.nex", "tests/image_invalid.nex",
     "tests/video_model.nex", "tests/weights.nex", "tests/transformer.nex",
-    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex", "tests/taesd_primitives.nex", "tests/taesd_kernels.nex", "tests/weight_ranges.nex", "tests/range_weights.nex", "tests/range_matmul.nex", "tests/tensor_gemm.nex", "tests/tensor_conv3.nex", "tests/tensor_mha.nex", "tests/tensor_cache.nex", "tests/online_attention.nex", "tests/tensor_widen.nex", "tests/conv_tiles.nex", "tests/byte_bpe.nex", "tests/text_encoder.nex", "tests/text_conditioned.nex", "tests/bert_gelu.nex", "tests/wordpiece.nex", "tests/ddpm.nex", "tests/unet_ops.nex", "tests/unet_spatial.nex",
+    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex", "tests/taesd_primitives.nex", "tests/taesd_kernels.nex", "tests/weight_ranges.nex", "tests/range_weights.nex", "tests/range_matmul.nex", "tests/tensor_gemm.nex", "tests/tensor_conv3.nex", "tests/tensor_mha.nex", "tests/tensor_cache.nex", "tests/online_attention.nex", "tests/tensor_widen.nex", "tests/conv_tiles.nex", "tests/byte_bpe.nex", "tests/text_encoder.nex", "tests/text_conditioned.nex", "tests/bert_gelu.nex", "tests/wordpiece.nex", "tests/ddpm.nex", "tests/unet_ops.nex", "tests/unet_spatial.nex", "tests/tensor_down2.nex", "tests/tensor_crows.nex", "tests/tensor_gsilu.nex", "tests/stream_decoder.nex", "tests/adaptive_flow.nex", "tests/motion_transport.nex", "tests/rain_transport.nex", "tests/address_noise.nex", "tests/multiscale.nex", "tests/sparse_multiscale.nex", "tests/sparse_edit.nex", "tests/activation_plan.nex", "tests/tensor_graph.nex", "tests/incremental_canvas.nex", "tests/dirty_propagation.nex", "tests/tensor_csel.nex", "tests/packed_conv.nex", "tests/conv_session.nex", "tests/conv_chain.nex", "tests/pixel_conv_session.nex", "tests/tensor_memory.nex", "tests/incremental_graph.nex",
+    "tests/pixel_saturated_support.nex", "tests/incremental_graph_budget.nex", "tests/incremental_graph_live.nex", "tests/incremental_graph_local.nex", "tests/incremental_graph_calibrated.nex", "tests/incremental_graph_grouped.nex", "tests/recompute_plan.nex", "tests/incremental_graph_norm_calibrated.nex", "tests/recompute_astar.nex", "tests/recompute_hybrid.nex", "tests/recompute_generated.nex", "tests/creator_noise.nex", "tests/camera_plane.nex", "tests/creator_stream_sample.nex", "tests/depth_project.nex", "tests/depth_repair.nex", "tests/harmonic_fill.nex", "tests/masked_diffusion.nex", "tests/clip_text.nex", "tests/sd_schedule.nex", "tests/sd_transformer.nex", "tests/sd_resnet.nex", "tests/sd_unet.nex", "tests/sd_sampler.nex", "tests/clip_tokenizer.nex", "tests/sd_kv_cache.nex", "tests/sd_downsample.nex", "tests/oi_linear.nex", "tests/sd_geglu_rows.nex", "tests/sd_plan.nex", "tests/sd_cache_opt.nex", "tests/sd_journey.nex", "tests/taesd_extended.nex",
 }
 
 
@@ -242,11 +243,17 @@ def check_corpus(vm, work, update):
     for d in ("lib", "tests", "examples", "core"):
         shutil.copytree(ROOT / d, tree / d)
     programs = sorted(str(p.relative_to(tree)) for d in ("tests", "examples") for p in (tree / d).glob("*.nex"))
+    import image_hosted_check
     assert IMAGE_ORACLE_PROGRAMS <= set(programs), "missing IMAGE oracle source"
-    programs = [p for p in programs if p not in IMAGE_ORACLE_PROGRAMS]
+    image_hosted_check.check_registration(IMAGE_ORACLE_PROGRAMS,programs)
+    excluded=IMAGE_ORACLE_PROGRAMS | image_hosted_check.PROGRAMS
+    programs = [p for p in programs if p not in excluded]
     host_only = [p for p in programs if uses(tree / p, HOST_KERNELS)]
     programs = [p for p in programs if p not in host_only]
     golden = json.loads(GOLDEN.read_text()) if GOLDEN.exists() else {}
+    if not update:
+        old=set(golden.get("corpus",{})); current=set(programs)
+        assert old==current,("historical corpus membership",sorted(current-old),sorted(old-current))
     fresh, compared, skipped = {}, 0, 0
     for rel in programs:
         timing = uses(tree / rel, ("seconds(",))

@@ -1,0 +1,88 @@
+# Executable pure tensor DAG reference for the activation planner.
+# Node operations: 0 ramp, 1 add, 2 multiply, 3 affine.
+# Each node has a single flat FP64 output, no declared scratch, same
+# length on all edges. This is not a general neural IR or allocator.
+use "activation_plan.nex";
+fn nxg_validate(g,ops,params) {
+  let n=np_validate(g); nt_shape(ops,n); nt_shape(params,2*n); nt_finite(params);
+  let i=0;
+  while i<n {
+    assert(g[0][i]%8==0 && g[0][i]/8<=1048576 && g[1][i]==0);
+    let op=ops[i]; assert(op>=0 && op<=3 && floor(op)==op);
+    let parents=0; let j=0;
+    while j<n {
+      if g[3][i*n+j] { assert(g[0][j]==g[0][i]); parents=parents+1; }
+      j=j+1;
+    }
+    if op==0 { assert(parents==0); }
+    else { if op==3 { assert(parents==1); } else { assert(parents==2); } }
+    i=i+1;
+  }
+  return n;
+}
+fn nxg_node(g,ops,params,slots,node,n) {
+  let size=g[0][node]/8; let op=ops[node]; let a=0-1; let b=0-1; let j=0;
+  while j<n {
+    if g[3][node*n+j] {
+      if a<0 { a=j; } else { b=j; }
+    }
+    j=j+1;
+  }
+  let out=array(size); let i=0;
+  while i<size {
+    if op==0 { out[i]=params[2*node]+params[2*node+1]*i; }
+    if op==1 { out[i]=slots[a][i]+slots[b][i]; }
+    if op==2 { out[i]=slots[a][i]*slots[b][i]; }
+    if op==3 { out[i]=slots[a][i]*params[2*node]+params[2*node+1]; }
+    i=i+1;
+  }
+  nt_finite(out); return out;
+}
+fn nxg_bytes(slots,live,n) {
+  let sum=0; let i=0;
+  while i<n {
+    if live[i] { sum=sum+8*len(slots[i]); }
+    i=i+1;
+  }
+  return sum;
+}
+# Explicit order is revalidated before any activation allocation.
+# Return [pinned slots, observed logical peak, observed trace].
+# Runtime allocator headers, uncollected garbage, metadata and code are
+# outside the logical byte count. Do not call it an RSS enforcement gate.
+fn nxg_execute(g,ops,params,order,budget) {
+  let n=nxg_validate(g,ops,params);
+  assert(budget>=0 && budget<=68719476736 && floor(budget)==budget);
+  let predicted=np_simulate(g,order); assert(predicted[0]<=budget);
+  let slots=list(); let live=array(n); let uses=array(n); let trace=array(n*3);
+  let i=0;
+  while i<n {
+    push(slots,0); let j=0;
+    while j<n { uses[i]=uses[i]+g[3][j*n+i]; j=j+1; }
+    i=i+1;
+  }
+  let at=0; let peak=0;
+  while at<n {
+    let node=order[at]; let before=nxg_bytes(slots,live,n);
+    assert(before+g[0][node]<=budget);
+    put(slots,node,nxg_node(g,ops,params,slots,node,n)); live[node]=1;
+    let during=nxg_bytes(slots,live,n); assert(during<=budget);
+    peak=max(peak,during);
+    i=0;
+    while i<n {
+      if g[3][node*n+i] {
+        assert(live[i] && uses[i]>0); uses[i]=uses[i]-1;
+        if uses[i]==0 && !g[2][i] { put(slots,i,0); live[i]=0; }
+      }
+      i=i+1;
+    }
+    if uses[node]==0 && !g[2][node] { put(slots,node,0); live[node]=0; }
+    let after=nxg_bytes(slots,live,n);
+    trace[3*at]=before; trace[3*at+1]=during; trace[3*at+2]=after;
+    assert(before==predicted[1][3*at] && during==predicted[1][3*at+1] && after==predicted[1][3*at+2]);
+    at=at+1;
+  }
+  assert(peak==predicted[0]); i=0;
+  while i<n { assert(live[i]==g[2][i]); i=i+1; }
+  let out=list(); push(out,slots); push(out,peak); push(out,trace); return out;
+}

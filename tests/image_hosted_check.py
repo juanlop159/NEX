@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Explicit process-level IMAGE fixtures, not historical no-argument goldens.
+These oracles exercise hosted subprocesses and persistence, not the native VM.
+Keep their registration separate from the native IMAGE registry."""
+import pathlib,subprocess,sys
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+ORACLES={
+    "sd_extended_check.py": ("tests/sd_extended.nex",),
+    "sd_journey_resume_check.py": ("tests/sd_journey_snapshot.nex",),
+    "sd_resume_step_check.py": ("tests/sd_resume_step.nex",),
+}
+PROGRAMS={path for fixtures in ORACLES.values() for path in fixtures}
+ADDITIONAL_ORACLES=("sd_resume_16_check.py","sd_resume_cfg_check.py","sd15_prompt_input_check.py","sd_resume_plan_check.py")
+def check_registration(native_programs,programs):
+    assert PROGRAMS.isdisjoint(native_programs),"hosted/native fixture overlap"
+    assert PROGRAMS<=set(programs),"missing hosted IMAGE fixture"
+    assert sum(map(len,ORACLES.values()))==len(PROGRAMS),"duplicate hosted fixture"
+    for oracle,fixtures in ORACLES.items():
+        source=(ROOT/"tests"/oracle).read_text()
+        for fixture in fixtures:
+            assert pathlib.Path(fixture).name in source,(oracle,fixture)
+    assert 'tests/image_hosted_check.py' in (ROOT/"test.sh").read_text()
+def check(exe):
+    if not __debug__: raise SystemExit("assertions must be enabled")
+    exe=pathlib.Path(exe).resolve()
+    for oracle in (*ORACLES,*ADDITIONAL_ORACLES):
+        p=subprocess.run([sys.executable,"-u",str(ROOT/"tests"/oracle),str(exe)],capture_output=True,text=True)
+        print(p.stdout,end="")
+        if p.stderr: print(p.stderr,file=sys.stderr,end="")
+        assert p.returncode==0,(oracle,p.returncode)
+    print(f"PASS hosted IMAGE process-level oracles ({len(ORACLES)+len(ADDITIONAL_ORACLES)})")
+if __name__=="__main__": check(sys.argv[1])

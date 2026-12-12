@@ -1,9 +1,11 @@
 use "../../lib/taesd.nex";
 fn main() {
-  let n=arg(0); assert(n==2 || n==4 || n==8);
+  let n=arg(0); assert(n==2 || n==4 || n==8 || n==16);
   let x=array(n*n*4); let i=0;
   while i<len(x) { x[i]=((i*13+7)%41-20)/16; i=i+1; }
-  let out=ta_decode_file("taesd_decoder.safetensors",x,n,n);
+  let out=array(1);
+  if n==16 { out=ta_decode_file_extended("taesd_decoder.safetensors",x,n,n,0); }
+  else { out=ta_decode_file("taesd_decoder.safetensors",x,n,n); }
   assert(len(out)==n*n*64*3);
   i=0; while i<len(out) { print(out[i]); i=i+1; }
   png("taesd-preview.png",n*8,n*8,ta_rgb8(out));

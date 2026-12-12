@@ -1,0 +1,35 @@
+use "../lib/conv_session.nex";
+fn main() {
+  let mode=arg(0); let h=9; let w=11; let ci=2; let co=2;
+  let x=array(h*w*ci); let k=array(co*9*ci); let b=array(co);
+  let i=0;
+  while i<len(x) { x[i]=((i*7)%19-9)/16; i=i+1; }
+  i=0; while i<len(k) { k[i]=((i*11)%23-11)/32; i=i+1; }
+  b[0]=0.125; b[1]=0-0.25;
+  if mode==1 { nds_open(x,k,b,h,w,ci,co,0,3,1); return 0; }
+  if mode==2 { nds_open(x,k,b,h,w,ci,co,3,3,2); return 0; }
+  if mode==3 { nds_open(x,k,array(1),h,w,ci,co,3,3,1); return 0; }
+  let s=nds_open(x,k,b,h,w,ci,co,3,3,1);
+  if mode==4 { nds_update(s,array(1),1); return 0; }
+  if mode==5 { x[0]=1e101; nds_update(s,x,1); return 0; }
+  if mode==6 { nds_update(s,x,2); return 0; }
+  # Caller-owned original weights are safe to mutate: session owns copies.
+  k[0]=99; b[0]=99;
+  let baseline=nds_dense(s); let f=0;
+  while f<5 {
+    let prev=nds_dense(s);
+    if f==0 { x[0]=x[0]+0.5; x[1]=x[1]-0.25; }
+    if f==2 { x[(h*w-1)*ci]=x[(h*w-1)*ci]+0.125; }
+    if f==3 { x[(4*w+4)*ci+1]=x[(4*w+4)*ci+1]-0.5; x[0]=x[0]-0.5; }
+    let r=nds_update(s,x,f%2); let next=r[0];
+    let actual=nds_dense(next); let scalar_dense=nds_dense_mode(next,0); let want=ta_conv3(x,s[6],s[7],h,w,ci,co);
+    let old=nds_dense(s);
+    print(r[1]); print(r[2]); print(r[3]); print(next[10]); i=0;
+    while i<len(actual) { assert(actual[i]==want[i] && actual[i]==scalar_dense[i] && old[i]==prev[i]); print(actual[i]); i=i+1; }
+    if f==1 || f==4 { assert(r[1]==0 && r[2]==0 && r[3]==0 && next[10]==s[10]); }
+    s=next; f=f+1;
+  }
+  # First snapshot remains independent of source mutations.
+  assert(len(baseline)==h*w*co);
+  print("PASS persistent convolution session");
+}

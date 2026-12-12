@@ -141,3 +141,28 @@ independent PyTorch FP64 reference and exact PNG oracle. Run:
 The larger test is a decoder correctness and process measurement, not a
 visual-quality score or proof of text-to-image generation. No throughput
 or memory claim for the tiled path until this test completes.
+
+## Experimental 16x16 latent / 128x128 decode
+
+The default decoder remains capped at 64 latent positions. The opt-in
+range-backed ta_decode_file_extended accepts up to 256 positions.
+The same network graph and original scaling convention apply. Larger
+convolutions use bounded contiguous spatial row blocks or exact clipped
+halo tiles, retaining the existing 1,048,576-element array limit and
+50M MAC primitive cap. Explicit extended per-layer cap is 700M dense
+MACs (1B conservative halo work). At 128x128 the largest 64-channel
+activation is exactly 1,048,576 f64 elements; one 64-to-64 3x3 layer
+has 603,979,776 dense MACs. These are analytical bounds, not measured RSS.
+
+The synthetic oracle checks 969 exact outputs and four refusals, and
+keeps prior default tests intact. Real-weight audit:
+
+```sh
+python3 tests/taesd_check.py --weights /tmp/taesd_decoder.safetensors \\
+  --nex bin/nex-linux-amd64 --storage range --latent-size 16 \\
+  --repeats 1 --report /tmp/taesd-128.json
+```
+
+Requires independent FP64 parity and exact RGB output (49,152 channels).
+The developer has not executed the new route. No larger output or quality
+claim. Existing original 8x8 evidence remains attached to its exact SHA.

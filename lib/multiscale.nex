@@ -1,0 +1,149 @@
+# Packed multilevel 2D Haar representation, HWC.
+# Average/difference halves (not orthonormal scaling); exact for bounded
+# dyadic fixtures, generally subject to FP64 rounding.
+use "tensor.nex";
+fn nh_validate(x,h,w,c,levels) {
+  nt_dim(h); nt_dim(w); nt_dim(c); nt_shape(x,h*w*c);
+  assert(levels>=1 && levels<=10 && floor(levels)==levels);
+  let hh=h; let ww=w; let j=0;
+  while j<levels {
+    assert(hh%2==0 && ww%2==0); hh=hh/2; ww=ww/2; j=j+1;
+  }
+  let i=0; while i<len(x) { assert(abs(x[i])<=1e40); i=i+1; }
+  return 1;
+}
+# Apply one 1D line transform in-place via a caller-provided scratch.
+fn nh_line(out,tmp,base,stride,n,inverse) {
+  let i=0; let half=n/2;
+  while i<half {
+    if inverse {
+      let a=out[base+i*stride]; let d=out[base+(i+half)*stride];
+      tmp[2*i]=a+d; tmp[2*i+1]=a-d;
+    } else {
+      let u=out[base+2*i*stride]; let v=out[base+(2*i+1)*stride];
+      tmp[i]=(u+v)/2; tmp[i+half]=(u-v)/2;
+    }
+    i=i+1;
+  }
+  i=0; while i<n { out[base+i*stride]=tmp[i]; i=i+1; }
+  return 0;
+}
+fn nh_rows(out,tmp,h,w,c,hh,ww,inverse) {
+  let y=0;
+  while y<hh {
+    let ch=0;
+    while ch<c { nh_line(out,tmp,y*w*c+ch,c,ww,inverse); ch=ch+1; }
+    y=y+1;
+  }
+  return 0;
+}
+fn nh_cols(out,tmp,h,w,c,hh,ww,inverse) {
+  let x=0;
+  while x<ww {
+    let ch=0;
+    while ch<c { nh_line(out,tmp,x*c+ch,w*c,hh,inverse); ch=ch+1; }
+    x=x+1;
+  }
+  return 0;
+}
+fn nh_transform(x,h,w,c,levels,inverse) {
+  nh_validate(x,h,w,c,levels); assert(inverse==0 || inverse==1);
+  let out=array(len(x)); let i=0;
+  while i<len(x) { out[i]=x[i]; i=i+1; }
+  let tmp=array(max(h,w)); let hh=h; let ww=w; let j=0;
+  if inverse {
+    while j<levels-1 { hh=hh/2; ww=ww/2; j=j+1; }
+    j=0;
+    while j<levels {
+      nh_cols(out,tmp,h,w,c,hh,ww,1); nh_rows(out,tmp,h,w,c,hh,ww,1);
+      hh=hh*2; ww=ww*2; j=j+1;
+    }
+  } else {
+    while j<levels {
+      nh_rows(out,tmp,h,w,c,hh,ww,0); nh_cols(out,tmp,h,w,c,hh,ww,0);
+      hh=hh/2; ww=ww/2; j=j+1;
+    }
+  }
+  nt_finite(out); return out;
+}
+# Detail basis vectors at level l have squared norm 4^l. The coarsest
+# LL is mandatory. Return zero for LL, otherwise the squared norm.
+fn nh_weight(i,h,w,c,levels) {
+  let y=floor(i/(w*c)); let x=floor(i/c)%w;
+  let hh=h; let ww=w; let scale=1; let j=0;
+  while j<levels {
+    hh=hh/2; ww=ww/2; scale=scale*4;
+    if y>=hh || x>=ww { return scale; }
+    j=j+1;
+  }
+  return 0;
+}
+# Worst-first min heap: on equal scores the larger index is worse.
+fn nh_worse(a,ai,b,bi) { return a<b || (a==b && ai>bi); }
+fn nh_swap(scores,ids,a,b) {
+  let v=scores[a]; scores[a]=scores[b]; scores[b]=v;
+  let i=ids[a]; ids[a]=ids[b]; ids[b]=i; return 0;
+}
+fn nh_up(scores,ids,i) {
+  while i>0 {
+    let parent=floor((i-1)/2);
+    if nh_worse(scores[i],ids[i],scores[parent],ids[parent]) {
+      nh_swap(scores,ids,i,parent); i=parent;
+    } else { return 0; }
+  }
+  return 0;
+}
+fn nh_down(scores,ids,n) {
+  let i=0; let running=1;
+  while running {
+    let left=2*i+1;
+    if left>=n { running=0; }
+    else {
+      let child=left; let right=left+1;
+      if right<n && nh_worse(scores[right],ids[right],scores[left],ids[left]) { child=right; }
+      if nh_worse(scores[child],ids[child],scores[i],ids[i]) {
+        nh_swap(scores,ids,child,i); i=child;
+      } else { running=0; }
+    }
+  }
+  return 0;
+}
+# Retain LL plus exactly budget individual detail coefficients. Under
+# this fixed orthogonal basis and equal per-coefficient cost, choosing
+# largest weighted squared magnitudes minimises reconstruction SSE in
+# exact arithmetic. It is not perceptual ranking or entropy coding.
+# Returns [filtered coefficients, retention mask, omitted energy].
+fn nh_select(x,h,w,c,levels,budget) {
+  nh_validate(x,h,w,c,levels);
+  let coarse=h*w*c; let j=0;
+  while j<levels { coarse=coarse/4; j=j+1; }
+  assert(budget>=0 && floor(budget)==budget && budget<=len(x)-coarse && budget<=65536);
+  let ids=array(max(1,budget)); let scores=array(max(1,budget));
+  let mask=array(len(x)); let used=0; let i=0;
+  while i<len(x) {
+    let weight=nh_weight(i,h,w,c,levels);
+    if weight==0 { mask[i]=1; }
+    else {
+      if budget>0 {
+        let score=weight*x[i]*x[i];
+        if used<budget {
+          ids[used]=i; scores[used]=score; nh_up(scores,ids,used); used=used+1;
+        } else {
+          if nh_worse(scores[0],ids[0],score,i) {
+            ids[0]=i; scores[0]=score; nh_down(scores,ids,used);
+          }
+        }
+      }
+    }
+    i=i+1;
+  }
+  assert(used==budget);
+  i=0; while i<used { mask[ids[i]]=1; i=i+1; }
+  let out=array(len(x)); let error=0; i=0;
+  while i<len(x) {
+    if mask[i] { out[i]=x[i]; }
+    else { error=error+nh_weight(i,h,w,c,levels)*x[i]*x[i]; }
+    i=i+1;
+  }
+  let result=list(); push(result,out); push(result,mask); push(result,error); return result;
+}

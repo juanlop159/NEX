@@ -1,0 +1,46 @@
+# Controlled normalization workload, not a full model or an image benchmark.
+use "../../lib/incremental_graph.nex";
+fn gb_pair(x,y) { let q=list(); push(q,x); push(q,y); return q; }
+fn gb_run(base,cfg,ops,a,b,p,mode) {
+  let x=nds_copy(base); let limits=array(2); limits[0]=1024; limits[1]=1024;
+  let s=nig_open(x,cfg,ops,a,b,p,1); let frames=list(); let stats=list(); let f=0;
+  while f<5 {
+    let groups=1;
+    if f==1 { groups=2; } if f==2 { groups=4; } if f==3 { groups=8; }
+    if f==4 { groups=0; }
+    let g=0;
+    while g<groups { let at=((f*137+g*31)%1024)*32+g*4; x[at]=x[at]+0.125; g=g+1; }
+    let start=seconds(); let r=list();
+    if mode==0 { r=nig_update_calibrated(s,x,1,limits); }
+    else { r=nig_update_grouped(s,x,1,limits); }
+    let elapsed=seconds()-start; assert(elapsed>=0);
+    if mode==1 { assert(r[3][1]==groups); }
+    s=r[0]; push(frames,s[5][1]); push(stats,elapsed);
+    push(stats,r[1][1]); push(stats,r[2][1]); f=f+1;
+  }
+  return gb_pair(frames,stats);
+}
+fn gb_equal(a,b) {
+  let f=0; while f<5 { let i=0; while i<32768 { assert(a[f][i]==b[f][i]); i=i+1; } f=f+1; }
+  return 0;
+}
+fn main() {
+  let cfg=array(6); cfg[0]=32; cfg[1]=32; cfg[2]=32; cfg[3]=4; cfg[4]=4; cfg[5]=8;
+  let ops=array(2); ops[1]=4;
+  let a=array(2); let b=array(2); a[0]=0-1; b[0]=0-1; b[1]=0-1;
+  let x=array(32768); let gain=array(32); let bias=array(32); let i=0;
+  while i<len(x) { x[i]=((i*13+7)%41-20)/16; i=i+1; }
+  i=0; while i<32 { gain[i]=1+(i%3)/8; bias[i]=(i%5-2)/16; i=i+1; }
+  let p=list(); push(p,list()); push(p,gb_pair(gain,bias));
+  let ref=gb_run(x,cfg,ops,a,b,p,0); let warm=gb_run(x,cfg,ops,a,b,p,1); gb_equal(ref[0],warm[0]);
+  i=0;
+  while i<6 {
+    let mode=i%2; if floor(i/2)%2 { mode=1-mode; }
+    let r=gb_run(x,cfg,ops,a,b,p,mode); gb_equal(ref[0],r[0]); print(mode);
+    let j=0; while j<15 { print(r[1][j]); j=j+1; } i=i+1;
+  }
+  let f=0; while f<5 {
+    i=0; while i<32768 { print(ref[0][f][i]); i=i+1; } f=f+1;
+  }
+  print("PASS controlled normalization scope benchmark");
+}

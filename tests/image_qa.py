@@ -88,6 +88,10 @@ def main():
             "native_requested":args.build_native,"native":None,"phases":[]}
     for mode in ("run","interpret"):
         report["phases"].append(run_phase("host_"+mode,lambda mode=mode:image.check([str(host),mode],nv.png_pixels)))
+    import image_hosted_check
+    programs=[str(p.relative_to(ROOT)) for d in ("tests","examples") for p in (ROOT/d).glob("*.nex")]
+    image_hosted_check.check_registration(image.PROGRAMS,programs)
+    report["phases"].append(run_phase("hosted_process_oracles",lambda: image_hosted_check.check(host)))
     if args.build_native:
         with tempfile.TemporaryDirectory(prefix="nex-image-qa-") as tmp:
             def native():

@@ -129,3 +129,155 @@ downsampling), 5,755,650,048 nominal products, maximum layer work
 (4.71875 MiB FP64 payload, not process RSS). All checked layer, kernel,
 halo and array caps were satisfied and every skip was consumed at the
 matching spatial resolution. This is a shape/work check, not inference.
+
+## Direct stride-two downsample kernel
+
+The former nu_down2 padded the complete HWC input, computed an entire
+stride-one convolution and retained only the odd-indexed centers. The new
+optional tensor_down2 builtin computes only retained positions, with an
+implicit zero row/column at bottom/right. For even h,w the result has
+(h/2)*(w/2)*co elements, compared to (h+1)*(w+1)*co temporary elements in
+the former dense path. The conservative number of convolution positions
+is reduced by 1- (h*w/4)/((h+1)*(w+1)); this is an operation-count bound,
+not a measured wall-time or RSS improvement. Each retained sum keeps the
+same ky,kx,channel order and skips exactly the same invalid taps. The
+native kernel uses ordered f_dot2 with scalar tails and reacquires its
+array roots after allocation. Existing tensor_conv3 is unchanged. The
+host compatibility code mirrors its ordered arithmetic. nu_down2 loads
+only bounded output-channel weight chunks and maintains the 50-million
+product cap per primitive; the previous implementation is preserved as
+nu_down2_reference and fallback. The new differential fixture compares
+648 exact outputs over 81 shapes against independent rational arithmetic
+and the padded scalar implementation, with five invalid cases. Existing
+range-backed spatial fixture also checks exact old/new equality. No
+performance claim until full real-weight CI is measured.
+
+## Real generation milestone and paired downsample gate
+
+The original full-graph implementation at 403d724aa82ecec5b79a5f2fa2557d342700e782
+passed the Linux real-weight gate (job 149248191205). The 32x32 epsilon
+prediction had max absolute error 5.551115123125783e-15; the four-step
+trajectory matched 12,288 values with max error 3.752553823233029e-14 and
+all 3,072 final RGB channels exactly. NEX hosted run took 120.948730901 s
+and 50,601,984 bytes RSS; the independent Diffusers FP64 reference took
+3.095944674 s and 801,787,904 bytes RSS. The PNG is archived in artifact
+16418882380. This result predates the new stride-two optimization. It is
+not a visual-quality score, native VM benchmark or Apple Silicon result.
+
+https://github.com/juanlop159/NEX/actions/runs/48573656711/job/149248191205
+
+The new paired benchmark holds the first learned downsample's original
+weights, the deterministic 32x32x128 input, process executable and
+output fixed. It compares all 32,768 activations to a PyTorch FP64
+stride-two convolution with explicit asymmetric padding; both NEX paths
+must also be exactly equal to each other. Three alternating pairs follow
+one warm-up per path. The report records wall time, RSS and hashes without
+a speed threshold. The native tensor GC fixture additionally requires an
+actual relocation during tensor_down2's result allocation, and checks the
+retained inputs and exact result. No new speedup is asserted before CI.
+
+## Native ARM64 real-weight gate
+
+The pretrained U-Net workflow now also builds the native seed fixed point
+and VM, self-compiles the full model program to NEXBC1 with the native
+compiler, and executes both native run (source compilation included) and
+exec (self-built bytecode) against the same original checkpoint and
+independent Diffusers FP64 oracle. All 192 epsilon activations and 36
+block-trace values for the 8x8 fixture must satisfy the original
+abs_tol=1e-9/rel_tol=1e-8 contract. Both native modes must match exactly,
+including block dimensions. The report includes seed, VM, core, bytecode
+and checkpoint hashes, bootstrap and self-compilation separately from
+inference time, per-process RSS and explicit QEMU labelling. Go is used
+for the initial bootstrap only, not either native inference command.
+The native gate defaults to 8x8 to bound emulation cost; 32x32 can be
+requested manually on physical Apple Silicon. No native result is claimed
+until the workflow completes.
+
+    sh build.sh
+    python3 tests/cifar_native_check.py --weights /tmp/ddpm-cifar10.safetensors \
+      --size 8 --report /tmp/cifar-native.json
+
+The earlier hosted 32x32 trajectory remains mandatory and unchanged.
+
+## Direct spatial convolution blocks
+
+The U-Net channel chunks formerly used halo tiling for calls exceeding the
+50-million product cap. tensor_crows(x,w,b,h,wid,ci,co,first,count) now
+returns only a contiguous interval of flattened spatial positions, using
+the full original HWC source. No halo crop or discarded border output is
+allocated. All retained accumulations preserve ky/kx/channel order, with
+ordered native f_dot2 and scalar tails. Dimensions, span, input types,
+finite bounds, output size and the existing 50-million product cap are
+checked before allocation; the higher-level ta_conv3_rows keeps the
+200-million layer-chunk bound and old halo fallback. The original
+stride-one and halo implementations remain unchanged. The fixture checks
+2,700 rational outputs over 180 shapes, unequal blocks including row
+crossings, eight refusals and a non-contraction cancellation witness.
+No measured speedup is claimed until paired real-weight execution.
+
+## Fused GroupNorm and SiLU
+
+The optional tensor_gsilu(x,gain,bias,h,w,c,groups,eps) primitive keeps
+one output array rather than a normalised tensor followed by a separate
+SiLU tensor. Global per-group mean and population variance are evaluated
+in exactly the former HWC order. The affine expression and stable SiLU
+branch use the same individual FP64 roundings. This is operator fusion,
+not fused multiply-add or a change in precision. Residual and final
+output stages use nu_norm_silu, with the original operations as fallback.
+Attention's GroupNorm remains unfused, because no SiLU follows it. The
+fixture compares 576 independent outputs in 12 configurations including
+constant groups, large input magnitude and saturated activation tails,
+and exact equality with the unfused route plus seven invalid cases. The
+GC fixture requires actual relocation inside both new kernels and checks
+source preservation and known outputs. No measured speedup yet.
+
+## Performance evidence and block profiling
+
+The 403d724a real-weight workflow passed on both platforms, including
+32x32 generation with exact RGB. Apple Silicon's hosted four-step process
+was 143.937504958 s, RSS 57,638,912 bytes and max error 2.3092638912203256e-14.
+At db660dd5 the Linux hosted generation passed in 117.721565630 s,
+RSS 51,060,736 bytes. The same binary's paired first downsample achieved
+median paired speedup 2.314749923 (1.19428 vs 0.51600 s medians), exact
+32,768 values. The native ARM64 full U-Net on 8x8 also passed under QEMU,
+run and self-built exec exactly equal, epsilon max error 3.9968028886505635e-15.
+Those results predate the spatial-block and fused GroupNorm optimisations.
+See https://github.com/juanlop159/NEX/actions/runs/48575949847/job/149256366173.
+
+The new operator-pair harness independently verifies the first 64 output
+channels of the original first residual convolution (65,536 values) and
+full first GroupNorm+SiLU (131,072 values). Each compares same-binary
+reference/direct variants to PyTorch FP64, requires exact old/new output
+and reports both internal operator duration (excluding weights and print)
+and fresh-process duration/RSS for three alternating pairs after warm-ups.
+No minimum acceleration threshold is imposed. The profile route additionally
+measures the 12 consecutive full-graph stages (time embedding, input,
+four down blocks, mid, four up blocks, output). It checks all 36 trace
+values and 3,072 epsilon values against the existing independent full
+reference. Stage times include weight loading and block orchestration;
+they are not isolated per-kernel timers. The original two-element predictor
+return and unprofiled inference remain unchanged. All measurements are
+archived with the source, checkpoint and binary hashes. No GPU performance
+claim, and no visual quality claim. The real-weight workflow retains all
+previous conformance gates.
+
+## Full native learned trajectory on physical Apple Silicon
+
+The macOS real-weight workflow now additionally bootstraps the ARM64 VM,
+self-compiles the existing full DDPM sample program to NEXBC1 inside the
+native VM, and runs all four 32x32 diffusion steps using native exec.
+It uses the same pinned original weights and explicitly shared noise as
+the established hosted gate, checks all 12,288 trajectory values at the
+unchanged tolerance and all 3,072 final RGB channels exactly against the
+independent Diffusers/Decimal oracle. It archives the actual native PNG,
+its hash, decoded RGB hash, noise/weights/core/compiler/VM/bytecode hashes,
+per-step error and RMSE, native process RSS/time, and separate bootstrap
+and self-build measurements. It refuses an emulator or non-ARM64 Darwin
+host; Linux retains the earlier 8x8 native gate under QEMU. Neither the
+hosted generation gate nor the 8x8 run/exec parity gate is removed.
+The native 32x32 trajectory is a new validation requirement, not a
+completed result or a quality benchmark.
+
+    sh build.sh
+    python3 tests/cifar_native_sample_check.py --weights /tmp/ddpm-cifar10.safetensors \
+      --report /tmp/cifar-native-sample.json

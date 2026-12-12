@@ -1,0 +1,51 @@
+# Experimental masked DDPM conditioning, using the existing unconditional
+# CIFAR10 denoiser. Fixed anchor noise gives the correct one-time forward
+# marginal; not a full conditional posterior or a RePaint implementation.
+use "creator_stream_sample.nex";
+
+# Keep=1 retains reference, keep=0 uses candidate. At alpha=1 use
+# reference exactly. Candidate/anchor arrays are not modified.
+fn nmi_anchor(candidate,reference,noise,keep,h,w,c,alpha) {
+  nt_dim(h); nt_dim(w); nt_dim(c); nt_shape(candidate,h*w*c);
+  nt_shape(reference,h*w*c); nt_shape(noise,h*w*c); nt_shape(keep,h*w);
+  assert(alpha>0 && alpha<=1); nt_finite(candidate); nt_finite(noise);
+  let a=sqrt(alpha); let b=sqrt(1-alpha); let out=array(len(candidate)); let i=0;
+  while i<h*w {
+    assert(keep[i]==0 || keep[i]==1); let j=0;
+    while j<c {
+      let at=i*c+j; assert(reference[at]>=0-1 && reference[at]<=1);
+      if keep[i] {
+        if alpha==1 { out[at]=reference[at]; }
+        else { out[at]=a*reference[at]+b*noise[at]; }
+      } else { out[at]=candidate[at]; }
+      j=j+1;
+    }
+    i=i+1;
+  }
+  return out;
+}
+# [normalized output, U-Net calls]. Keep all = no checkpoint access.
+# Unknown reference values are ignored. No unknown = no inference.
+# Every mixed-mask step still evaluates the full original U-Net.
+fn nmi_sample(path,reference,keep,seed,steps,spacing) {
+  nt_shape(reference,3072); nt_shape(keep,1024);
+  let times=ncs_times(steps,spacing); let init=ncs_noise_block(3072,seed);
+  let known=0; let i=0;
+  while i<1024 { assert(keep[i]==0 || keep[i]==1); known=known+keep[i]; i=i+1; }
+  i=0; while i<3072 { assert(reference[i]>=0-1 && reference[i]<=1); i=i+1; }
+  let result=list();
+  if known==1024 { push(result,nmi_anchor(init[0],reference,init[0],keep,32,32,3,1)); push(result,0); return result; }
+  if known==0 { push(result,ncs_stream_sample(path,seed,steps,spacing)); push(result,steps); return result; }
+  let a=nd_schedule(1000,0.0001,0.02); let anchor_noise=init[0]; let state=init[1];
+  let x=nmi_anchor(init[0],reference,anchor_noise,keep,32,32,3,a[times[0]]);
+  let s=ne_open(path); i=0;
+  while i<steps {
+    let z=ncs_noise_block(3072,state); state=z[1]; let prev=0-1;
+    if i+1<steps { prev=times[i+1]; }
+    let e=nu_cifar_predict_session(s,x,32,times[i])[0];
+    let next=nd_step(x,e,z[0],a,times[i],prev,1,1)[2]; let alpha=1;
+    if prev>=0 { alpha=a[prev]; }
+    x=nmi_anchor(next,reference,anchor_noise,keep,32,32,3,alpha); i=i+1;
+  }
+  push(result,x); push(result,steps); return result;
+}

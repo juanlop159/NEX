@@ -55,6 +55,78 @@ fn tg_conv(m) {
   if arr_at(m,sget(m,1),8)!=f_int(4) || arr_at(m,sget(m,2),0)!=f_int(1) { return 6; }
   return 0;
 }
+# The strided kernel must also survive a move during allocation.
+fn tg_down2(m) {
+  tg_reset(m);
+  tg_array(m,8); tg_array(m,18); tg_array(m,1);
+  arr_put(m,sget(m,0),0,f_int(2)); arr_put(m,sget(m,0),1,f_int(3));
+  arr_put(m,sget(m,1),0,f_int(4)); arr_put(m,sget(m,1),1,f_int(5));
+  arr_put(m,sget(m,2),0,f_int(1));
+  let old=vaddr(sget(m,1));
+  push(m,sget(m,0)); push(m,sget(m,1)); push(m,sget(m,2));
+  tg_num(m,2); tg_num(m,2); tg_num(m,2); tg_num(m,1);
+  let before=tg_force(m); bi_down2(m,3);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,1))==old { return 20; }
+  let r=sget(m,3);
+  if arr_len(m,r)!=1 || arr_at(m,r,0)!=f_int(24) { return 21; }
+  if arr_at(m,sget(m,1),0)!=f_int(4) || arr_at(m,sget(m,2),0)!=f_int(1) { return 22; }
+  return 0;
+}
+fn tg_crows(m) {
+  tg_reset(m);
+  tg_array(m,4); tg_array(m,9); tg_array(m,1);
+  arr_put(m,sget(m,0),2,f_int(3)); arr_put(m,sget(m,1),4,f_int(4));
+  arr_put(m,sget(m,2),0,f_int(1));
+  let old=vaddr(sget(m,0));
+  push(m,sget(m,0)); push(m,sget(m,1)); push(m,sget(m,2));
+  tg_num(m,2); tg_num(m,2); tg_num(m,1); tg_num(m,1); tg_num(m,2); tg_num(m,1);
+  let before=tg_force(m); bi_crows(m,3);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,0))==old { return 23; }
+  let r=sget(m,3);
+  if arr_len(m,r)!=1 || arr_at(m,r,0)!=f_int(13) || arr_at(m,sget(m,0),2)!=f_int(3) { return 24; }
+  return 0;
+}
+fn tg_csel(m) {
+  tg_reset(m);
+  tg_array(m,4); tg_array(m,9); tg_array(m,1); tg_array(m,2);
+  arr_put(m,sget(m,0),2,f_int(3)); arr_put(m,sget(m,1),4,f_int(4));
+  arr_put(m,sget(m,2),0,f_int(1)); arr_put(m,sget(m,3),0,f_int(2));
+  let old=vaddr(sget(m,3));
+  push(m,sget(m,0)); push(m,sget(m,1)); push(m,sget(m,2));
+  tg_num(m,2); tg_num(m,2); tg_num(m,1); tg_num(m,1); push(m,sget(m,3));
+  let before=tg_force(m); bi_csel(m,4);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,3))==old { return 27; }
+  let r=sget(m,4);
+  if arr_len(m,r)!=2 || arr_at(m,r,0)!=f_int(13) || arr_at(m,r,1)!=f_int(1) || arr_at(m,sget(m,3),0)!=f_int(2) { return 28; }
+  return 0;
+}
+fn tg_diff(m) {
+  tg_reset(m); tg_array(m,4); tg_array(m,4);
+  arr_put(m,sget(m,1),2,f_int(3));
+  let old=vaddr(sget(m,1));
+  push(m,sget(m,0)); push(m,sget(m,1)); tg_num(m,2);
+  let before=tg_force(m); bi_tdiff(m,2);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,1))==old { return 29; }
+  let r=sget(m,2);
+  if arr_len(m,r)!=2 || arr_at(m,r,0)!=0 || arr_at(m,r,1)!=f_int(1) || arr_at(m,sget(m,1),2)!=f_int(3) { return 30; }
+  return 0;
+}
+fn tg_gsilu(m) {
+  tg_reset(m);
+  tg_array(m,4); tg_array(m,2); tg_array(m,2);
+  arr_put(m,sget(m,0),0,f_int(7)); arr_put(m,sget(m,0),2,f_int(7));
+  arr_put(m,sget(m,1),0,f_int(1)); arr_put(m,sget(m,1),1,f_int(1));
+  arr_put(m,sget(m,2),0,f_int(2));
+  let old=vaddr(sget(m,2));
+  push(m,sget(m,0)); push(m,sget(m,1)); push(m,sget(m,2));
+  tg_num(m,1); tg_num(m,2); tg_num(m,2); tg_num(m,2); tg_num(m,1);
+  let before=tg_force(m); bi_gsilu(m,3);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,2))==old { return 25; }
+  let r=sget(m,3); let expected=f_div(f_int(2),f_add(f_int(1),m_exp(f_int(0-2))));
+  if arr_len(m,r)!=4 || arr_at(m,r,0)!=expected || arr_at(m,r,2)!=expected ||
+     arr_at(m,r,1)!=0 || arr_at(m,r,3)!=0 || arr_at(m,sget(m,2),0)!=f_int(2) { return 26; }
+  return 0;
+}
 fn tg_mha(m) {
   tg_reset(m);
   tg_array(m,2); tg_array(m,4); tg_array(m,4);
@@ -139,6 +211,11 @@ fn main() {
   let m=mem_new(); heap_setup(m);
   let status=tg_gemm(m); if status!=0 { return status; }
   status=tg_conv(m); if status!=0 { return status; }
+  status=tg_down2(m); if status!=0 { return status; }
+  status=tg_crows(m); if status!=0 { return status; }
+  status=tg_csel(m); if status!=0 { return status; }
+  status=tg_diff(m); if status!=0 { return status; }
+  status=tg_gsilu(m); if status!=0 { return status; }
   status=tg_mha(m); if status!=0 { return status; }
   status=tg_widen(m); if status!=0 { return status; }
   status=tg_ohwi(m); if status!=0 { return status; }

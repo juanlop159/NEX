@@ -1,0 +1,30 @@
+use "../lib/taesd.nex";
+fn main() {
+  let mode=arg(0); let x=array(18); let w=array(54); let b=array(3); let p=array(5);
+  p[0]=8; p[1]=0; p[2]=4; p[3]=8; p[4]=2;
+  if mode==1 { p[0]=0-1; tensor_csel(x,w,b,3,3,2,3,p); return 0; }
+  if mode==2 { p[0]=9; tensor_csel(x,w,b,3,3,2,3,p); return 0; }
+  if mode==3 { p[0]=0.5; tensor_csel(x,w,b,3,3,2,3,p); return 0; }
+  if mode==4 { tensor_csel(x,w,b,3,3,2,3,list()); return 0; }
+  if mode==5 { tensor_csel(x,w,b,3,3,2,2,p); return 0; }
+  if mode==6 { x[0]=1e101; tensor_csel(x,w,b,3,3,2,3,p); return 0; }
+  assert(arity("tensor_csel")==8);
+  let ci=1;
+  while ci<=3 {
+    let co=1;
+    while co<=3 {
+      x=array(9*ci); w=array(co*9*ci); b=array(co);
+      let i=0; while i<len(x) { x[i]=((i*7)%19-9)/16; i=i+1; }
+      i=0; while i<len(w) { w[i]=((i*11)%23-11)/32; i=i+1; }
+      i=0; while i<len(b) { b[i]=(i-1)/8; i=i+1; }
+      let full=ta_conv3(x,w,b,3,3,ci,co);
+      let out=tensor_csel(x,w,b,3,3,ci,co,p);
+      assert(len(out)==5*co);
+      i=0;
+      while i<len(out) { assert(out[i]==full[p[floor(i/co)]*co+i%co]); print(out[i]); i=i+1; }
+      co=co+1;
+    }
+    ci=ci+1;
+  }
+  print("PASS batched selected convolution");
+}

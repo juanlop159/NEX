@@ -1,0 +1,65 @@
+# Pinhole depth reprojection with explicit visibility and holes.
+# Input depth is camera-axis Z (not Euclidean distance or disparity).
+# Camera motion is a source-to-target rigid transform: yaw about Y,
+# then translation in target coordinates. No inferred geometry.
+use "motion_transport.nex";
+fn ndp_intrinsics(k) {
+  nt_shape(k,4); nt_finite(k);
+  assert(k[0]>0 && k[0]<=100000 && k[1]>0 && k[1]<=100000);
+  assert(abs(k[2])<=100000 && abs(k[3])<=100000); return 1;
+}
+# [flow(dy,dx), target Z, eligible confidence]. Target grid has same
+# h,w, but may use different intrinsics. Near-plane and fully offscreen
+# samples are discarded; placeholder depth 1 with confidence zero.
+fn ndp_project(depth,confidence,h,w,source,target,pose,near) {
+  nt_dim(h); nt_dim(w); nt_shape(depth,h*w); nt_shape(confidence,h*w);
+  ndp_intrinsics(source); ndp_intrinsics(target); nt_shape(pose,4); nt_finite(pose);
+  assert(near>0 && near<=1000 && abs(pose[0])<=6.283185307179586);
+  let i=1; while i<4 { assert(abs(pose[i])<=100000); i=i+1; }
+  let flow=array(h*w*2); let z=array(h*w); let valid=array(h*w);
+  let co=cos(pose[0]); let si=sin(pose[0]); i=0;
+  while i<h*w {
+    let d=depth[i]; let weight=confidence[i];
+    assert(d>0 && d<=100000 && weight>=0 && weight<=1);
+    z[i]=1;
+    if weight>0 {
+      let px=i%w; let py=floor(i/w);
+      let x=(px-source[2])*d/source[0]; let y=(py-source[3])*d/source[1];
+      let xx=co*x+si*d+pose[1]; let yy=y+pose[2]; let zz=0-si*x+co*d+pose[3];
+      if zz>=near && zz<=1000000 {
+        let u=target[0]*xx/zz+target[2]; let v=target[1]*yy/zz+target[3];
+        # A bilinear source splat can contribute from a one-pixel border.
+        if u>0-1 && u<w && v>0-1 && v<h {
+          flow[2*i]=v-py; flow[2*i+1]=u-px; z[i]=zz; valid[i]=weight;
+        }
+      }
+    }
+    i=i+1;
+  }
+  let r=list(); push(r,flow); push(r,z); push(r,valid); return r;
+}
+# [transported features, coverage mass, nearest target depth].
+# Multiple source points at a target are resolved in target-camera Z.
+fn ndp_warp(x,depth,confidence,h,w,c,source,target,pose,near,band) {
+  let p=ndp_project(depth,confidence,h,w,source,target,pose,near);
+  return nmt_splat(x,p[0],p[1],p[2],h,w,c,band);
+}
+# Compare optional known target geometry with the projected depth.
+# A source with insufficient coverage or mismatched target Z must not
+# be reused. Return [binary retain mask, retained pixels, rejected pixels].
+# target_depth=0 is explicitly unknown, never a valid match.
+fn ndp_certify(mass,projected,target_depth,h,w,min_mass,tolerance) {
+  nt_dim(h); nt_dim(w); let pixels=h*w;
+  nt_shape(mass,pixels); nt_shape(projected,pixels); nt_shape(target_depth,pixels);
+  assert(min_mass>0 && min_mass<=1 && tolerance>=0 && tolerance<=1000000);
+  let mask=array(pixels); let retained=0; let i=0;
+  while i<pixels {
+    assert(mass[i]>=0 && mass[i]<=pixels && projected[i]>=0 && projected[i]<=1000000);
+    assert(target_depth[i]>=0 && target_depth[i]<=1000000);
+    if mass[i]>=min_mass && projected[i]>0 && target_depth[i]>0 && abs(projected[i]-target_depth[i])<=tolerance {
+      mask[i]=1; retained=retained+1;
+    }
+    i=i+1;
+  }
+  let r=list(); push(r,mask); push(r,retained); push(r,pixels-retained); return r;
+}
