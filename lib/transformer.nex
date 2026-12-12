@@ -1,0 +1,101 @@
+# Transformer primitives in NEX. f64 reference, not a GPU implementation.
+use "tensor.nex";
+# Stable SiLU, no overflowing exp for large negative values.
+fn nx_silu(x) {
+  if x>=0 { return x/(1+exp(0-x)); }
+  let e=exp(x); return x*e/(1+e);
+}
+fn nx_linear(x,w,b,rows,di,dout) {
+  nt_shape(b,dout); nt_finite(b);
+  let y=nt_matmul_fast(x,w,rows,di,dout); let i=0;
+  while i<len(y) { y[i]=y[i]+b[i%dout]; i=i+1; }
+  return y;
+}
+# RMSNorm: one gain per feature, no mean subtraction or bias.
+fn nx_rms(x,g,rows,d,eps) {
+  nt_dim(rows); nt_dim(d); nt_shape(x,rows*d); nt_shape(g,d);
+  assert(eps>0 && eps<=1); nt_finite(x); nt_finite(g);
+  let y=array(len(x)); let r=0;
+  while r<rows {
+    let j=0; let ss=0;
+    while j<d { let v=x[r*d+j]; ss=ss+v*v; j=j+1; }
+    let den=sqrt(ss/d+eps); j=0;
+    while j<d { y[r*d+j]=x[r*d+j]/den*g[j]; j=j+1; }
+    r=r+1;
+  }
+  return y;
+}
+# Adjacent-pair rotary position embedding; positions supplied per token.
+# Each head has d even features; theta > 1. Model-specific conventions may differ.
+fn nx_rope(x,pos,rows,heads,d,theta) {
+  nt_dim(rows); nt_dim(heads); nt_dim(d); nt_shape(x,rows*heads*d);
+  nt_shape(pos,rows); nt_finite(x); nt_finite(pos);
+  assert(d%2==0 && theta>1 && theta<=1e12);
+  let out=array(len(x)); let r=0;
+  while r<rows {
+    assert(abs(pos[r])<=1000000);
+    let h=0; while h<heads {
+      let j=0; while j<d {
+        let angle=pos[r]*exp((0-j/d)*log(theta)); let cs=cos(angle); let sn=sin(angle);
+        let k=(r*heads+h)*d+j;
+        out[k]=x[k]*cs-x[k+1]*sn; out[k+1]=x[k]*sn+x[k+1]*cs; j=j+2;
+      } h=h+1;
+    } r=r+1;
+  }
+  return out;
+}
+# Packed heads [tokens,heads,d], output [queries,heads,dv].
+# Extract one head at a time, using the shifted softmax reference.
+fn nx_mha_reference(q,k,v,nq,nk,heads,d,dv) {
+  nt_dim(nq); nt_dim(nk); nt_dim(heads); nt_dim(d); nt_dim(dv);
+  nt_shape(q,nq*heads*d); nt_shape(k,nk*heads*d); nt_shape(v,nk*heads*dv);
+  nt_dim(nq*heads*dv); assert(nq*nk*heads*(d+dv)<=50000000);
+  let out=array(nq*heads*dv); let h=0;
+  while h<heads {
+    let qh=array(nq*d); let kh=array(nk*d); let vh=array(nk*dv);
+    let i=0;
+    while i<len(qh) { qh[i]=q[(floor(i/d)*heads+h)*d+i%d]; i=i+1; }
+    i=0; while i<len(kh) { kh[i]=k[(floor(i/d)*heads+h)*d+i%d]; i=i+1; }
+    i=0; while i<len(vh) { vh[i]=v[(floor(i/dv)*heads+h)*dv+i%dv]; i=i+1; }
+    let a=nt_cross_attention(qh,kh,vh,nq,nk,d,dv);
+    i=0; while i<len(a) { out[(floor(i/dv)*heads+h)*dv+i%dv]=a[i]; i=i+1; }
+    h=h+1;
+  }
+  return out;
+}
+# Packed fast path with an independent scalar fallback.
+fn nx_mha(q,k,v,nq,nk,heads,d,dv) {
+  if arity("tensor_mha")==8 {
+    let args=list(); push(args,q); push(args,k); push(args,v);
+    push(args,nq); push(args,nk); push(args,heads); push(args,d); push(args,dv);
+    return primitive("tensor_mha",args);
+  }
+  return nx_mha_reference(q,k,v,nq,nk,heads,d,dv);
+}
+fn nx_add(a,b) {
+  nt_shape(a,len(a)); nt_shape(b,len(a)); nt_finite(a); nt_finite(b);
+  let y=array(len(a)); let i=0; while i<len(y) { y[i]=a[i]+b[i]; i=i+1; }
+  return y;
+}
+# SwiGLU: down(SiLU(gate(x)) * up(x)). All matrices [input,output].
+fn nx_ff(x,wg,bg,wu,bu,wd,bd,rows,d,hidden) {
+  let g=nx_linear(x,wg,bg,rows,d,hidden);
+  let u=nx_linear(x,wu,bu,rows,d,hidden);
+  let i=0; while i<len(g) { g[i]=nx_silu(g[i])*u[i]; i=i+1; }
+  return nx_linear(g,wd,bd,rows,hidden,d);
+}
+# Pre-normalised self-attention residual block with RMSNorm, rotary Q/K and SwiGLU.
+# params order: norm1, Wq,bq,Wk,bk,Wv,bv,Wo,bo,norm2,Wgate,bgate,Wup,bup,Wdown,bdown.
+# This is a defined reference architecture, not a claim of compatibility with a named model.
+fn nx_block(x,pos,params,rows,heads,head_dim,hidden,eps,theta) {
+  nt_dim(heads); nt_dim(head_dim); nt_dim(hidden); let d=heads*head_dim;
+  nt_dim(d); assert(len(params)==16);
+  let a=nx_rms(x,params[0],rows,d,eps);
+  let q=nx_rope(nx_linear(a,params[1],params[2],rows,d,d),pos,rows,heads,head_dim,theta);
+  let k=nx_rope(nx_linear(a,params[3],params[4],rows,d,d),pos,rows,heads,head_dim,theta);
+  let v=nx_linear(a,params[5],params[6],rows,d,d);
+  let att=nx_mha(q,k,v,rows,rows,heads,head_dim,head_dim);
+  let r=nx_add(x,nx_linear(att,params[7],params[8],rows,d,d));
+  let f=nx_ff(nx_rms(r,params[9],rows,d,eps),params[10],params[11],params[12],params[13],params[14],params[15],rows,d,hidden);
+  return nx_add(r,f);
+}

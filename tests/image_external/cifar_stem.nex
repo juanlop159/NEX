@@ -1,0 +1,13 @@
+use "../../lib/unet_ops.nex";
+fn main() {
+  let x=array(8*8*3); let i=0;
+  while i<len(x) { x[i]=((i*13+7)%41-20)/16; i=i+1; }
+  let result=nu_cifar_stem("ddpm-cifar10.safetensors",x,8,8,317);
+  assert(len(result[0])==512 && len(result[1])==8192 && len(result[2])==8192);
+  let k=0;
+  while k<3 {
+    i=0; while i<len(result[k]) { print(result[k][i]); i=i+1; }
+    k=k+1;
+  }
+  print("PASS CIFAR10 U-Net first stages");
+}

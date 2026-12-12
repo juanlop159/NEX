@@ -1,0 +1,17 @@
+# Each nonzero selector must trap; zero proves this source compiles.
+use "../lib/image_model.nex";
+fn main() {
+  let c=arg(0); let a=array(2); let b=array(2);
+  if c==0 { print("PASS invalid-input fixture compiles"); return 0; }
+  if c==1 { nt_matmul(a,b,1,2,2); }
+  if c==2 { nt_matmul(a,b,1.5,2,1); }
+  if c==3 { nt_cross_attention(a,b,b,1,0,2,2); }
+  if c==4 { nt_conv2d(a,b,a,1,1,2,2,2,1); }
+  if c==5 { im_next(0); }
+  if c==6 { im_ddim(a,b,0.5,0.4); }
+  if c==7 { im_forward(a,b,0); }
+  if c==8 { im_fit_affine(a,b,2,1,0); }
+  if c==9 { im_guidance(a,b,101); }
+  print("INVALID INPUT WAS ACCEPTED");
+  return 0;
+}

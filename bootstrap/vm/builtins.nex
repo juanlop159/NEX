@@ -113,6 +113,12 @@ fn builtin(m, id, base, argc) {
   if id == 25 { return bi_parse_number(m, base, a0); }
   if id == 26 { return bi_unquote(m, base, a0); }
   if id == 27 { return bi_read(m, base, a0); }
+  if id == 40 || id == 41 { return bi_range(m, base, id); }
+  if id == 42 { return bi_gemm(m,base); }
+  if id == 43 { return bi_conv3(m,base); }
+  if id == 44 { return bi_mha(m,base); }
+  if id == 45 { return bi_tile(m,base); }
+  if id == 46 || id == 47 { return bi_widen(m,base,id); }
   if id == 35 { return bi_write_text(m, base); }
   if id == 30 {
     if !need_str(m, a0) { return 0; }
@@ -392,6 +398,348 @@ fn bi_read(m, base, v) {
   if n == 0 - 2 { vm_fail(m, "file too large for nexvm"); return 0; }
   if n < 0 { path_error(m, "open ", v); return 0; }
   return ret_bytes(m, base, A_FILE(), n);
+}
+# A separate bound avoids the old to_int() +/-1e9 limit.
+fn bi_range_int(m,v,cap) {
+  if kind(v)!=0 { vm_fail(m,"expected number"); return 0; }
+  if !f_le(0,v) || !f_le(v,f_int(cap)) || !f_eq(v,f_floor(v)) {
+    vm_fail(m,"range: invalid argument"); return 0;
+  }
+  return f_trunc(v);
+}
+# Read into fixed non-heap scratch, then copy only the requested bytes into
+# a GC-managed string. No descriptor survives a call or escapes into NEX.
+fn bi_range(m,base,id) {
+  let path=arg_at(m,base,0);
+  if !need_str(m,path) { return 0; }
+  let offset=0; let count=0;
+  if id==41 {
+    offset=bi_range_int(m,arg_at(m,base,1),274877906944);
+    count=bi_range_int(m,arg_at(m,base,2),8388608);
+    if failed(m) { return 0; }
+  }
+  if cpath(m,path,A_TMP()+2048)<=0 { vm_fail(m,"range: invalid path"); return 0; }
+  let fd=sys_open(m,A_TMP()+2048,0);
+  if fd<0 { vm_fail(m,"range: open failed"); return 0; }
+  let size=sys_seek(m,fd,0,2);
+  if size<0 || size>274877906944 {
+    sys_close(m,fd); vm_fail(m,"range: invalid file size"); return 0;
+  }
+  if id==40 { sys_close(m,fd); return ret(m,base,f_int(size)); }
+  if offset>size || count>size-offset {
+    sys_close(m,fd); vm_fail(m,"range: unexpected EOF"); return 0;
+  }
+  if sys_seek(m,fd,offset,0)!=offset {
+    sys_close(m,fd); vm_fail(m,"range: seek failed"); return 0;
+  }
+  let done=0;
+  while done<count {
+    let n=sys_read(m,fd,A_FILE()+done,count-done);
+    if n==0 { sys_close(m,fd); vm_fail(m,"range: unexpected EOF"); return 0; }
+    if n<0 {
+      if n!=0-4 { sys_close(m,fd); vm_fail(m,"range: read failed"); return 0; }
+    } else { done=done+n; }
+  }
+  sys_close(m,fd);
+  return ret_bytes(m,base,A_FILE(),count);
+}
+# Dense GEMM with explicit checked shapes, finite bounded numeric arrays and
+# ascending reduction order. Allocate once, then reload moving-GC roots.
+fn bi_tensor_dim(m,v,msg) {
+  if kind(v)!=0 || !f_le(f_int(1),v) || !f_le(v,f_int(1048576)) || !f_eq(v,f_floor(v)) {
+    vm_fail(m,msg); return 0;
+  }
+  return f_trunc(v);
+}
+fn bi_tensor_finite(m,v,msg) {
+  # Exact binary64 bit pattern of 1e100, same domain as nt_finite.
+  let cap=6103021453049119613;
+  let i=0; let n=arr_len(m,v);
+  while i<n {
+    if !f_le(f_abs(arr_at(m,v,i)),cap) { vm_fail(m,msg); return 0; }
+    i=i+1;
+  }
+  return 1;
+}
+fn bi_gemm(m,base) {
+  let a=arg_at(m,base,0); let b=arg_at(m,base,1);
+  if kind(a)!=1 || kind(b)!=1 { vm_fail(m,"tensor_gemm: expected arrays"); return 0; }
+  let rows=bi_tensor_dim(m,arg_at(m,base,2),"tensor_gemm: invalid dimensions");
+  let k=bi_tensor_dim(m,arg_at(m,base,3),"tensor_gemm: invalid dimensions");
+  let cols=bi_tensor_dim(m,arg_at(m,base,4),"tensor_gemm: invalid dimensions");
+  if failed(m) { return 0; }
+  if rows*k>1048576 || k*cols>1048576 || rows*cols>1048576 || rows*k*cols>50000000 ||
+     arr_len(m,a)!=rows*k || arr_len(m,b)!=k*cols {
+    vm_fail(m,"tensor_gemm: shape or work limit"); return 0;
+  }
+  if !bi_tensor_finite(m,a,"tensor_gemm: nonfinite or unbounded input") || !bi_tensor_finite(m,b,"tensor_gemm: nonfinite or unbounded input") { return 0; }
+  let out=alloc(m,4,2+rows*cols);
+  if failed(m) { return 0; }
+  st64(m,out+8,rows*cols);
+  # Allocation may move a/b. All input references were rooted on the stack.
+  a=arg_at(m,base,0); b=arg_at(m,base,1);
+  let pa=vaddr(a)+16; let pb=vaddr(b)+16; let pc=out+16;
+  # No allocations or calls into bytecode after obtaining raw addresses.
+  let i=0;
+  while i<rows {
+    let t=0;
+    while t<k {
+      let av=ld64(m,pa+8*(i*k+t));
+      let dst=pc+8*i*cols; let src=pb+8*t*cols;
+      let j=0;
+      while j+1<cols {
+        f_axpy2(m,dst+8*j,src+8*j,av);
+        j=j+2;
+      }
+      if j<cols {
+        let p=dst+8*j;
+        st64(m,p,f_add(ld64(m,p),f_mul(av,ld64(m,src+8*j))));
+      }
+      t=t+1;
+    }
+    i=i+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
+# Direct native convolution, identical HWC/OHWI and zero-padding semantics
+# to ta_conv3. The channels are reduced in their original order.
+fn bi_conv3(m,base) {
+  let x=arg_at(m,base,0); let weights=arg_at(m,base,1); let bias=arg_at(m,base,2);
+  if kind(x)!=1 || kind(weights)!=1 || kind(bias)!=1 { vm_fail(m,"tensor_conv3: expected arrays"); return 0; }
+  let h=bi_tensor_dim(m,arg_at(m,base,3),"tensor_conv3: invalid dimensions");
+  let w=bi_tensor_dim(m,arg_at(m,base,4),"tensor_conv3: invalid dimensions");
+  let ci=bi_tensor_dim(m,arg_at(m,base,5),"tensor_conv3: invalid dimensions");
+  let co=bi_tensor_dim(m,arg_at(m,base,6),"tensor_conv3: invalid dimensions");
+  if failed(m) { return 0; }
+  # Each product here fits signed i64. Check shape caps before total work.
+  if h*w*ci>1048576 || h*w*co>1048576 || co*9*ci>1048576 ||
+     arr_len(m,x)!=h*w*ci || arr_len(m,weights)!=co*9*ci || arr_len(m,bias)!=co {
+    vm_fail(m,"tensor_conv3: shape or work limit"); return 0;
+  }
+  if h*w*co*9*ci>50000000 { vm_fail(m,"tensor_conv3: shape or work limit"); return 0; }
+  let msg="tensor_conv3: nonfinite or unbounded input";
+  if !bi_tensor_finite(m,x,msg) || !bi_tensor_finite(m,weights,msg) || !bi_tensor_finite(m,bias,msg) { return 0; }
+  let out=alloc(m,4,2+h*w*co);
+  if failed(m) { return 0; }
+  st64(m,out+8,h*w*co);
+  # Reacquire roots following the only allocation. No later allocation.
+  let px=vaddr(arg_at(m,base,0))+16;
+  let pw=vaddr(arg_at(m,base,1))+16;
+  let pb=vaddr(arg_at(m,base,2))+16;
+  let y=0;
+  while y<h {
+    let xx=0;
+    while xx<w {
+      let c=0;
+      while c<co {
+        let sum=ld64(m,pb+8*c);
+        let ky=0;
+        while ky<3 {
+          let iy=y+ky-1; let kx=0;
+          while kx<3 {
+            let ix=xx+kx-1;
+            if iy>=0 && iy<h && ix>=0 && ix<w {
+              let ia=px+8*(iy*w+ix)*ci;
+              let ib=pw+8*(c*9+ky*3+kx)*ci;
+              let j=0;
+              while j+1<ci { sum=f_dot2(m,sum,ia+8*j,ib+8*j); j=j+2; }
+              if j<ci { sum=f_add(sum,f_mul(ld64(m,ia+8*j),ld64(m,ib+8*j))); }
+            }
+            kx=kx+1;
+          }
+          ky=ky+1;
+        }
+        st64(m,out+16+8*((y*w+xx)*co+c),sum);
+        c=c+1;
+      }
+      xx=xx+1;
+    }
+    y=y+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
+# Packed multihead attention, without materialising head-specific Q/K/V.
+# A_FILE is exclusive scratch for this non-reentrant builtin; no file I/O,
+# allocation or execution of user bytecode after raw addresses are acquired.
+# Softmax uses the same ordered three passes as nt_cross_attention.
+fn bi_mha(m,base) {
+  let q=arg_at(m,base,0); let k=arg_at(m,base,1); let v=arg_at(m,base,2);
+  if kind(q)!=1 || kind(k)!=1 || kind(v)!=1 { vm_fail(m,"tensor_mha: expected arrays"); return 0; }
+  let msg="tensor_mha: invalid dimensions";
+  let nq=bi_tensor_dim(m,arg_at(m,base,3),msg);
+  let nk=bi_tensor_dim(m,arg_at(m,base,4),msg);
+  let heads=bi_tensor_dim(m,arg_at(m,base,5),msg);
+  let d=bi_tensor_dim(m,arg_at(m,base,6),msg);
+  let dv=bi_tensor_dim(m,arg_at(m,base,7),msg);
+  if failed(m) { return 0; }
+  # These three-factor products fit i64; establish caps before work product.
+  if nq*heads*d>1048576 || nk*heads*d>1048576 || nk*heads*dv>1048576 ||
+     nq*heads*dv>1048576 || arr_len(m,q)!=nq*heads*d ||
+     arr_len(m,k)!=nk*heads*d || arr_len(m,v)!=nk*heads*dv {
+    vm_fail(m,"tensor_mha: shape or work limit"); return 0;
+  }
+  if nq*nk*heads*(d+dv)>50000000 || nk*8>FILE_MAX() {
+    vm_fail(m,"tensor_mha: shape or work limit"); return 0;
+  }
+  msg="tensor_mha: nonfinite or unbounded input";
+  if !bi_tensor_finite(m,q,msg) || !bi_tensor_finite(m,k,msg) || !bi_tensor_finite(m,v,msg) { return 0; }
+  let out=alloc(m,4,2+nq*heads*dv);
+  if failed(m) { return 0; }
+  st64(m,out+8,nq*heads*dv);
+  let pq=vaddr(arg_at(m,base,0))+16;
+  let pk=vaddr(arg_at(m,base,1))+16;
+  let pv=vaddr(arg_at(m,base,2))+16;
+  let po=out+16; let scores=A_FILE(); let scale=f_sqrt(f_int(d));
+  let h=0;
+  while h<heads {
+    let i=0;
+    while i<nq {
+      let qi=pq+8*(i*heads+h)*d; let dst=po+8*(i*heads+h)*dv;
+      let j=0; let high=0;
+      while j<nk {
+        let kj=pk+8*(j*heads+h)*d; let t=0; let z=0;
+        while t+1<d { z=f_dot2(m,z,qi+8*t,kj+8*t); t=t+2; }
+        if t<d { z=f_add(z,f_mul(ld64(m,qi+8*t),ld64(m,kj+8*t))); }
+        let s=f_div(z,scale); st64(m,scores+8*j,s);
+        if j==0 || f_lt(high,s) { high=s; }
+        j=j+1;
+      }
+      let sum=0; j=0;
+      while j<nk {
+        let p=m_exp(f_sub(ld64(m,scores+8*j),high));
+        st64(m,scores+8*j,p); sum=f_add(sum,p); j=j+1;
+      }
+      j=0;
+      while j<nk {
+        let probability=f_div(ld64(m,scores+8*j),sum);
+        let src=pv+8*(j*heads+h)*dv; let channel=0;
+        while channel+1<dv { f_axpy2(m,dst+8*channel,src+8*channel,probability); channel=channel+2; }
+        if channel<dv {
+          let addr=dst+8*channel;
+          st64(m,addr,f_add(ld64(m,addr),f_mul(probability,ld64(m,src+8*channel))));
+        }
+        j=j+1;
+      }
+      i=i+1;
+    }
+    h=h+1;
+  }
+  return ret(m,base,mkref(4,out));
+}
+# Add one contiguous K tile into an existing accumulator. Validate every
+# argument and input before mutation. No allocation/GC or user callbacks.
+fn bi_tile(m,base) {
+  let x=arg_at(m,base,0); let w=arg_at(m,base,1); let out=arg_at(m,base,2);
+  if kind(x)!=1 || kind(w)!=1 || kind(out)!=1 { vm_fail(m,"tensor_tile: expected arrays"); return 0; }
+  if out==x || out==w { vm_fail(m,"tensor_tile: aliased output"); return 0; }
+  let msg="tensor_tile: invalid dimensions";
+  let rows=bi_tensor_dim(m,arg_at(m,base,3),msg);
+  let k=bi_tensor_dim(m,arg_at(m,base,4),msg);
+  let cols=bi_tensor_dim(m,arg_at(m,base,5),msg);
+  let first=arg_at(m,base,6);
+  let count=bi_tensor_dim(m,arg_at(m,base,7),msg);
+  if failed(m) { return 0; }
+  if kind(first)!=0 || !f_le(0,first) || !f_le(first,f_int(k)) || !f_eq(first,f_floor(first)) {
+    vm_fail(m,msg); return 0;
+  }
+  first=f_trunc(first);
+  if count>k-first || rows*k>1048576 || count*cols>1048576 || rows*cols>1048576 ||
+     rows*k*cols>50000000 || arr_len(m,x)!=rows*k || arr_len(m,w)!=count*cols || arr_len(m,out)!=rows*cols {
+    vm_fail(m,"tensor_tile: shape or work limit"); return 0;
+  }
+  msg="tensor_tile: nonfinite or unbounded input";
+  if !bi_tensor_finite(m,x,msg) || !bi_tensor_finite(m,w,msg) { return 0; }
+  let i=0;
+  while i<rows*cols {
+    if !f_le(f_abs(arr_at(m,out,i)),7748537163665533883) { vm_fail(m,"tensor_tile: invalid accumulator"); return 0; }
+    i=i+1;
+  }
+  let px=vaddr(x)+16; let pw=vaddr(w)+16; let po=vaddr(out)+16;
+  i=0;
+  while i<rows {
+    let dst=po+8*i*cols; let t=0;
+    while t<count {
+      let a=ld64(m,px+8*(i*k+first+t)); let src=pw+8*t*cols; let j=0;
+      while j+1<cols { f_axpy2(m,dst+8*j,src+8*j,a); j=j+2; }
+      if j<cols {
+        let addr=dst+8*j;
+        st64(m,addr,f_add(ld64(m,addr),f_mul(a,ld64(m,src+8*j))));
+      }
+      t=t+1;
+    }
+    i=i+1;
+  }
+  return ret(m,base,0);
+}
+# Exact widening of finite IEEE binary32, binary16 and bfloat16.
+# All nonzero source subnormals become normal binary64 values.
+# Signed zero is canonicalised. Invalid exponent returns an error.
+fn bi_weight_bits(m,bits,fracbits,expbits,bias) {
+  let radix=shl(1,fracbits);
+  let expmask=shl(1,expbits)-1;
+  let exponent=band(shr(bits,fracbits),expmask);
+  let fraction=band(bits,radix-1);
+  if exponent==expmask { vm_fail(m,"weights: invalid or unsupported safetensors"); return 0; }
+  let value=0;
+  if exponent==0 {
+    if fraction!=0 {
+      let scale=shl(1024-bias-fracbits,52);
+      value=f_mul(f_int(fraction),scale);
+    }
+  } else {
+    value=shl(exponent+1023-bias,52)+shl(fraction,52-fracbits);
+  }
+  if value!=0 && band(shr(bits,fracbits+expbits),1)!=0 { value=f_neg(value); }
+  return value;
+}
+fn bi_weight_word(m,at,width) {
+  let bits=ld8(m,at)+shl(ld8(m,at+1),8);
+  if width==4 { bits=bits+shl(ld8(m,at+2),16)+shl(ld8(m,at+3),24); }
+  return bits;
+}
+# tensor_widen(bytes,offset,dtype,count) returns row-major finite f64.
+# tensor_ohwi(bytes,offset,ci,co) decodes F32 OIHW directly to OHWI.
+# Validate complete byte span before allocation and reload GC roots once.
+fn bi_widen(m,base,id) {
+  let raw=arg_at(m,base,0);
+  let msg="weights: invalid or unsupported safetensors";
+  if kind(raw)!=2 { vm_fail(m,msg); return 0; }
+  let start=arg_at(m,base,1);
+  if kind(start)!=0 || !f_le(0,start) || !f_le(start,f_int(slen_of(m,raw))) || !f_eq(start,f_floor(start)) {
+    vm_fail(m,msg); return 0;
+  }
+  start=f_trunc(start);
+  let ci=1; let co=1; let count=0;
+  let fracbits=23; let expbits=8; let bias=127; let width=4;
+  if id==46 {
+    let dtype=arg_at(m,base,2);
+    if kind(dtype)!=2 { vm_fail(m,msg); return 0; }
+    let at=sdata(m,dtype); let n=slen_of(m,dtype);
+    if span_eq(m,at,n,"F16") { fracbits=10; expbits=5; bias=15; width=2; }
+    else {
+      if span_eq(m,at,n,"BF16") { fracbits=7; width=2; }
+      else { if !span_eq(m,at,n,"F32") { vm_fail(m,msg); return 0; } }
+    }
+    count=bi_tensor_dim(m,arg_at(m,base,3),msg);
+  } else {
+    ci=bi_tensor_dim(m,arg_at(m,base,2),msg); co=bi_tensor_dim(m,arg_at(m,base,3),msg);
+    count=ci*co*9;
+  }
+  if failed(m) { return 0; }
+  if count>1048576 || count*width>slen_of(m,raw)-start { vm_fail(m,msg); return 0; }
+  let out=alloc(m,4,count+2);
+  if failed(m) { return 0; }
+  st64(m,out+8,count);
+  let src=sdata(m,arg_at(m,base,0))+start; let dst=out+16; let i=0;
+  while i<count {
+    let bits=bi_weight_word(m,src+i*width,width);
+    let value=bi_weight_bits(m,bits,fracbits,expbits,bias);
+    if failed(m) { return 0; }
+    let j=i;
+    if id==47 { j=(div(i,ci*9)*9+i%9)*ci+div(i,9)%ci; }
+    st64(m,dst+8*j,value); i=i+1;
+  }
+  return ret(m,base,mkref(4,out));
 }
 fn bi_write_text(m, base) {
   let p = arg_at(m, base, 0);

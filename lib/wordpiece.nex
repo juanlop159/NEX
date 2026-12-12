@@ -1,0 +1,91 @@
+# Bounded BERT WordPiece for printable ASCII and ASCII whitespace.
+# Vocabulary IDs are line numbers in the original LF-separated vocabulary.
+# No Unicode normalisation, CJK handling or special-token recognition in input.
+fn wp_hash(word) {
+  let h=0; let i=0;
+  while i<len(word) { h=(h*131+word[i])%65536; i=i+1; }
+  return h;
+}
+# Index [vocabulary list, open-addressed slots]; zero means empty.
+# Entries store ID+1. Exact string equality resolves hash collisions.
+fn wp_find(index,word) {
+  let words=index[0]; let slots=index[1]; let h=wp_hash(word); let n=0;
+  while n<1024 {
+    let slot=slots[h];
+    if slot==0 { return 0-1; }
+    if words[slot-1]==word { return slot-1; }
+    h=(h+1)%65536; n=n+1;
+  }
+  assert(0); return 0-1;
+}
+fn wp_index(data) {
+  assert(len(data)>0 && len(data)<=1048576);
+  let words=list(); let slots=array(65536); let p=0; let work=0;
+  while p<len(data) {
+    let end=p;
+    while end<len(data) && data[end]!=10 { end=end+1; }
+    let stop=end;
+    if stop>p && data[stop-1]==13 { stop=stop-1; }
+    assert(stop>p && stop-p<=256 && len(words)<32768);
+    let word=slice(data,p,stop); let h=wp_hash(word); let probe=0;
+    while slots[h]!=0 {
+      assert(words[slots[h]-1]!=word);
+      h=(h+1)%65536; probe=probe+1; work=work+1;
+      assert(probe<1024 && work<=4000000);
+    }
+    push(words,word); slots[h]=len(words); p=end+1;
+  }
+  let out=list(); push(out,words); push(out,slots);
+  assert(wp_find(out,"[UNK]")>=0 && wp_find(out,"[CLS]")>=0 && wp_find(out,"[SEP]")>=0);
+  return out;
+}
+fn wp_space(b) { return b==32 || b==9 || b==10 || b==13; }
+fn wp_punct(b) { return (b>=33 && b<=47) || (b>=58 && b<=64) || (b>=91 && b<=96) || (b>=123 && b<=126); }
+fn wp_lower(data) {
+  assert(len(data)<=256); let out=""; let i=0;
+  while i<len(data) {
+    let b=data[i]; assert(wp_space(b) || (b>=32 && b<=126));
+    if b>=65 && b<=90 { out=concat(out,slice("abcdefghijklmnopqrstuvwxyz",b-65,b-64)); }
+    else { out=concat(out,slice(data,i,i+1)); }
+    i=i+1;
+  }
+  return out;
+}
+# Greedy longest match with ## continuation; any unmatched suffix maps
+# the ENTIRE basic word to UNK, not just the remainder.
+fn wp_word(index,word) {
+  let unk=wp_find(index,"[UNK]"); let out=list();
+  if len(word)>100 { push(out,unk); return out; }
+  let start=0;
+  while start<len(word) {
+    let end=len(word); let id=0-1;
+    while end>start && id<0 {
+      let part=slice(word,start,end);
+      if start>0 { part=concat("##",part); }
+      id=wp_find(index,part);
+      if id<0 { end=end-1; }
+    }
+    if id<0 { out=list(); push(out,unk); return out; }
+    push(out,id); start=end;
+  }
+  return out;
+}
+# Returns [CLS] + pieces + [SEP], max 64 IDs for the current BERT adapter.
+# Literal bracketed special tokens are ordinary punctuation/text here.
+fn wp_bert(index,data) {
+  let text=wp_lower(data); let out=list(); push(out,wp_find(index,"[CLS]"));
+  let i=0;
+  while i<len(text) {
+    if wp_space(text[i]) { i=i+1; }
+    else {
+      let end=i+1;
+      if !wp_punct(text[i]) {
+        while end<len(text) && !wp_space(text[end]) && !wp_punct(text[end]) { end=end+1; }
+      }
+      let ids=wp_word(index,slice(text,i,end)); let j=0;
+      while j<len(ids) { assert(len(out)<63); push(out,ids[j]); j=j+1; }
+      i=end;
+    }
+  }
+  push(out,wp_find(index,"[SEP]")); return out;
+}

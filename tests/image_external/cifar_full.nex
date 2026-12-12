@@ -1,0 +1,12 @@
+use "../../lib/cifar_unet.nex";
+fn main() {
+  let n=arg(0); assert(n==8 || n==32);
+  let t=317; if n==32 { t=731; }
+  let x=array(n*n*3); let i=0;
+  while i<len(x) { x[i]=((i*13+7)%41-20)/16; i=i+1; }
+  let y=nu_cifar_predict("ddpm-cifar10.safetensors",x,n,t);
+  assert(len(y[0])==len(x) && len(y[1])==36);
+  i=0; while i<len(y[1]) { print(y[1][i]); i=i+1; }
+  i=0; while i<len(y[0]) { print(y[0][i]); i=i+1; }
+  print("PASS CIFAR10 full U-Net epsilon");
+}

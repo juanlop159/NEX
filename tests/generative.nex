@@ -1,0 +1,37 @@
+use "../lib/generative.nex";
+fn main() {
+  let cfg=array(13); cfg[0]=2; cfg[1]=1; cfg[2]=4; cfg[3]=2;
+  cfg[4]=1; cfg[5]=1; cfg[6]=2; cfg[7]=1;
+  cfg[8]=2; cfg[9]=2; cfg[10]=2; cfg[11]=3; cfg[12]=3;
+  let mode=arg(0); let data=read("generative-fixture.safetensors");
+  let p=ng_load(data,cfg);
+  let x=array(16); let ctx=array(6); let empty=array(3); let i=0;
+  while i<len(x) { x[i]=((i*7)%19-9)/8; i=i+1; }
+  i=0; while i<len(ctx) { ctx[i]=(i-2)/4; i=i+1; }
+  if mode==1 { ng_sample(x,ctx,2,empty,1,p,cfg,0,2,1); return 0; }
+  if mode==2 { ng_sample(x,ctx,2,empty,1,p,cfg,2,101,1); return 0; }
+  if mode==3 { ng_sample(x,ctx,2,empty,1,p,cfg,2,2,2); return 0; }
+  let a=ng_seed(cfg,123); let b=ng_seed(cfg,123); i=0;
+  while i<len(a) { assert(a[i]==b[i]); i=i+1; }
+  let z=ng_guided(x,ctx,2,empty,1,p,cfg,0.25,0);
+  let u=ng_velocity(x,empty,1,p,cfg,0.25);
+  let v=ng_velocity(x,ctx,2,p,cfg,0.25);
+  let c=ng_guided(x,ctx,2,empty,1,p,cfg,0.25,1);
+  i=0; while i<len(x) { assert(z[i]==u[i] && c[i]==v[i]); i=i+1; }
+  let result=ng_sample(x,ctx,2,empty,1,p,cfg,3,2,1);
+  let euler=ng_sample(x,ctx,2,empty,1,p,cfg,3,2,0);
+  let diff=0; i=0; while i<len(result) { diff=diff+abs(result[i]-euler[i]); print(result[i]); i=i+1; }
+  assert(diff>1e-9);
+  let dec=array(6); dec[0]=3; dec[1]=1; dec[2]=2; dec[3]=1; dec[4]=1; dec[5]=2;
+  let decoder=ng_load_decoder(data,cfg,dec);
+  let rgb=ng_decode_rgb(result,decoder,cfg,dec);
+  let direct=ng_render(x,ctx,2,empty,1,p,decoder,cfg,dec,3,2,1);
+  assert(len(rgb)==96 && len(direct)==96);
+  let frame0=array(48); let frame1=array(48); i=0;
+  while i<48 {
+    assert(rgb[i]==direct[i] && rgb[i+48]==direct[i+48]);
+    frame0[i]=rgb[i]; frame1[i]=rgb[i+48]; i=i+1;
+  }
+  png("flow-frame0.png",8,2,frame0); png("flow-frame1.png",8,2,frame1);
+  print("PASS conditioned flow pipeline");
+}

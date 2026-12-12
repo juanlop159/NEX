@@ -1,0 +1,87 @@
+name: IMAGE pretrained U-Net stages
+on:
+  push:
+    branches:
+      - intelligence/image-foundation
+    paths:
+      - 'lib/unet_ops.nex'
+      - 'lib/unet_spatial.nex'
+      - 'lib/cifar_unet.nex'
+      - 'lib/cifar_sample.nex'
+      - 'tests/cifar_sample_check.py'
+      - 'tests/image_external/cifar_sample.nex'
+      - 'tests/cifar_full_check.py'
+      - 'tests/image_external/cifar_full.nex'
+      - 'lib/ddpm.nex'
+      - 'lib/taesd.nex'
+      - 'lib/tensor.nex'
+      - 'lib/weights.nex'
+      - 'lib/range_weights.nex'
+      - 'lib/text_encoder.nex'
+      - 'lib/transformer.nex'
+      - 'cmd/nex/tensor_*.go'
+      - 'cmd/nex/main.go'
+      - 'tests/cifar_stem_check.py'
+      - 'tests/image_external/cifar_stem.nex'
+      - '.github/workflows/image-unet-pretrained.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: image-unet-pretrained-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  stem:
+    name: CIFAR10 U-Net partial weights (${{ matrix.target }})
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: macos-15
+            target: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sh build.sh
+      - name: Independent CPU reference
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.5.1
+          else
+            python -m pip install torch==2.5.1
+          fi
+          python -m pip install safetensors==0.4.5
+      - name: Pinned partial U-Net verification
+        run: |
+          python tests/cifar_stem_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --download --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-stem.json"
+      - name: Independent upstream full U-Net reference
+        run: python -m pip install diffusers==0.30.3 huggingface-hub==0.25.2
+      - name: Full graph epsilon prediction and block traces
+        run: |
+          python tests/cifar_full_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-full.json"
+      - name: Four-step learned image trajectory and exact RGB
+        run: |
+          python tests/cifar_sample_check.py --weights "${{ runner.temp }}/ddpm-cifar10.safetensors" --nex "bin/nex-${{ matrix.target }}" --report "${{ runner.temp }}/cifar-sample.json"
+      - name: Retain report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cifar-stem-${{ matrix.target }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/cifar-stem.json
+            ${{ runner.temp }}/cifar-full.json
+            ${{ runner.temp }}/cifar-sample.json
+            ${{ runner.temp }}/cifar-sample.png
+          if-no-files-found: ignore

@@ -729,6 +729,45 @@ def check_diagnostics(nexc, work):
     print(f"PASS {len(DIAGNOSTICS) + 4} diagnostics with file, line and no partial output; modules load once")
 
 
+def check_simd(nexc, work):
+    simd = work / "simd-axpy"
+    r = compile_program(nexc, HOST_TARGET, simd, [BOOT / "tests" / "simd_axpy.nex"])
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    r = run_native(simd)
+    assert r.returncode == 0 and b"FAIL" not in r.stdout and len(r.stdout.splitlines()) == 12, (r.stdout, r.stderr)
+    # Check that the independent assembler's exact vector opcodes are present.
+    image = simd.read_bytes()
+    for opcode in (0x4e080c62, 0x6e62dc21, 0x4e61d400, 0x5e180422, 0x1e622800):
+        assert struct.pack("<I", opcode) in image
+    for mode in range(1, 7):
+        r = run_native(simd, mode)
+        assert r.returncode in TRAP, (mode, r.returncode, r.stderr)
+    print("PASS native binary64 SIMD axpy/dot: exact lanes, ordered sums, aliasing, no contraction and 6 bounds traps")
+    gc_kernel = work / "tensor-gc"
+    r = compile_program(nexc, HOST_TARGET, gc_kernel, [BOOT / "tests" / "tensor_gc.nex"])
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    r = run_native(gc_kernel)
+    assert r.returncode == 0 and not r.stdout and not r.stderr, (r.returncode, r.stdout, r.stderr)
+    print("PASS GEMM, convolution, MHA and weight decoders: forced moving collection, preserved roots and exact outputs")
+    # Independent IEEE binary oracle. Never use NEX's scalar decoder to
+    # generate expected bits. Canonicalize signed zero by contract.
+    fixture = work / "weight-bits-oracle.bin"
+    def record(bits,tag,value):
+        expected = 0xffffffffffffffff if not math.isfinite(value) else struct.unpack("<Q",struct.pack("<d",0.0 if value==0 else value))[0]
+        return struct.pack("<IIQ",bits,tag,expected)
+    with fixture.open("wb") as f:
+        for bits in range(65536):
+            f.write(record(bits,0,struct.unpack("<e",struct.pack("<H",bits))[0]))
+            f.write(record(bits,1,struct.unpack("<f",struct.pack("<I",bits<<16))[0]))
+        rng=random.Random(4628)
+        for _ in range(100000):
+            bits=rng.getrandbits(32)
+            f.write(record(bits,2,struct.unpack("<f",struct.pack("<I",bits))[0]))
+    r=run_native(gc_kernel,fixture)
+    assert r.returncode==0 and not r.stdout and not r.stderr,(r.returncode,r.stdout,r.stderr)
+    print("PASS native bit-exact weight widening: 231072 IEEE patterns and nonfinite refusals")
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         work = pathlib.Path(tmp)
@@ -745,6 +784,10 @@ def main():
         check_heap_fuzz(nexc, work)
         check_traps(nexc, work)
         check_diagnostics(nexc, work)
+        import range_io_check
+        import sys
+        range_io_check.check(sys.modules[__name__], nexc, work)
+        check_simd(nexc, work)
 
 
 if __name__ == "__main__":

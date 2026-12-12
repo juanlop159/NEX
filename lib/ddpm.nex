@@ -1,0 +1,59 @@
+# Discrete epsilon-prediction DDPM, explicit noise for reproducibility.
+use "tensor.nex";
+# Cumulative alpha products of a linear beta schedule, in binary64.
+fn nd_schedule(n,lo,hi) {
+  nt_dim(n); assert(n>=2 && n<=10000 && lo>0 && hi>=lo && hi<1);
+  let out=array(n); let product=1; let i=0;
+  while i<n {
+    let beta=lo+(hi-lo)*i/(n-1);
+    product=product*(1-beta);
+    assert(product>0 && product<1); out[i]=product; i=i+1;
+  }
+  return out;
+}
+fn nd_validate(a) {
+  nt_dim(len(a)); assert(len(a)<=10000);
+  let prev=1; let i=0;
+  while i<len(a) {
+    assert(a[i]>0 && a[i]<prev); prev=a[i]; i=i+1;
+  }
+  return 1;
+}
+# Leading spacing: e.g. 1000 training steps, 4 inference steps -> 750,500,250,0.
+fn nd_timesteps(n,steps) {
+  nt_dim(n); nt_dim(steps); assert(n<=10000 && steps<=n);
+  let stride=floor(n/steps); let out=array(steps); let i=0;
+  while i<steps { out[i]=(steps-1-i)*stride; i=i+1; }
+  return out;
+}
+# Return [predicted clean sample, posterior mean, previous noisy sample].
+# previous=-1 is the terminal clean state. variance 0=fixed_small,
+# 1=fixed_large. clip=0 or 1 (to [-1,1]). No hidden RNG.
+fn nd_step(x,epsilon,noise,alphas,t,previous,variance,clip) {
+  nd_validate(alphas); nt_dim(len(x)); nt_shape(epsilon,len(x)); nt_shape(noise,len(x));
+  nt_finite(x); nt_finite(epsilon); nt_finite(noise);
+  assert(t>=0 && t<len(alphas) && floor(t)==t);
+  assert(previous>=0-1 && previous<t && floor(previous)==previous);
+  assert((variance==0 || variance==1) && (clip==0 || clip==1));
+  let a=alphas[t]; let ap=1;
+  if previous>=0 { ap=alphas[previous]; }
+  let alpha=a/ap; let beta=1-alpha;
+  let clean=array(len(x)); let mean=array(len(x)); let sample=array(len(x));
+  let c0=sqrt(ap)*beta/(1-a);
+  let ct=sqrt(alpha)*(1-ap)/(1-a);
+  let var=beta*(1-ap)/(1-a);
+  if variance==1 { var=beta; }
+  let sigma=0;
+  if previous>=0 { sigma=sqrt(var); }
+  let i=0;
+  while i<len(x) {
+    let z=(x[i]-sqrt(1-a)*epsilon[i])/sqrt(a);
+    if clip { z=max(0-1,min(1,z)); }
+    clean[i]=z;
+    if previous<0 { mean[i]=z; sample[i]=z; }
+    else { mean[i]=c0*z+ct*x[i]; sample[i]=mean[i]+sigma*noise[i]; }
+    i=i+1;
+  }
+  nt_finite(clean); nt_finite(mean); nt_finite(sample);
+  let result=list(); push(result,clean); push(result,mean); push(result,sample); return result;
+}

@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Focused IMAGE verification with provenance, independent of the full CI queue.
+
+Run from a checked-out revision after sh build.sh:
+  python3 tests/image_qa.py --build-native --require-clean --report /tmp/nex-image-qa.json
+
+A report is evidence of the selected tests, not of the whole compiler or
+frontier image quality. This script never edits source, goldens or git refs.
+"""
+import argparse
+import contextlib
+import datetime
+import hashlib
+import io
+import json
+import os
+import pathlib
+import platform
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+
+def git(*args):
+    r=subprocess.run(["git","-C",str(ROOT),*args],capture_output=True,text=True,check=True,timeout=30)
+    return r.stdout.strip()
+
+def snapshot():
+    return {"commit":git("rev-parse","HEAD"),
+            "tracked_changes":git("status","--porcelain","--untracked-files=no")}
+
+def sha256(path):
+    h=hashlib.sha256()
+    with open(path,"rb") as f:
+        for b in iter(lambda:f.read(1024*1024),b""):
+            h.update(b)
+    return h.hexdigest()
+
+def run_phase(label,fn):
+    start=time.monotonic()
+    buf=io.StringIO()
+    status="pass"
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        try:
+            fn()
+        except Exception:
+            status="fail"
+            traceback.print_exc()
+    log=buf.getvalue()
+    print(f"{label}: {status}",file=sys.stderr)
+    return {"name":label,"status":status,"elapsed_seconds":round(time.monotonic()-start,3),"log":log}
+
+def main():
+    if not __debug__:
+        raise SystemExit("QA requires Python assertions enabled; do not use -O")
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--host",type=pathlib.Path,help="Hosted executable built from this checkout")
+    p.add_argument("--build-native",action="store_true",help="Build the native VM via the existing self-host bootstrap")
+    p.add_argument("--require-clean",action="store_true",help="Refuse a checkout with tracked changes")
+    p.add_argument("--report",type=pathlib.Path,help="Write a new JSON report outside the checkout")
+    args=p.parse_args()
+    if args.report:
+        report_path=args.report.resolve()
+        if ROOT==report_path or ROOT in report_path.parents:
+            p.error("report must be outside the checkout")
+        if report_path.exists():
+            p.error("report already exists; use a new path")
+    before=snapshot()
+    if args.require_clean and before["tracked_changes"]:
+        p.error("tracked worktree is dirty")
+    os.environ["NEX_NO_UPDATE"]="1"
+    if args.host is not None:
+        os.environ["NEX"]=str(args.host.resolve())
+    import nexvm_native as nv
+    import image_native_check as image
+    host=pathlib.Path(nv.bn.NEX).resolve()
+    if not host.is_file():
+        p.error(f"host executable missing: {host}; build from this checkout first")
+    os.environ["NEX"]=str(host)
+    nv.bn.NEX=str(host)
+    version=subprocess.run([str(host),"version"],capture_output=True,text=True,check=True,timeout=30).stdout.strip()
+    report={"schema":"nex-image-qa/1","started_utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "source":before,"platform":{"system":platform.system(),"machine":platform.machine(),"release":platform.release()},
+            "host":{"path":str(host),"sha256":sha256(host),"version":version},
+            "native_requested":args.build_native,"native":None,"phases":[]}
+    for mode in ("run","interpret"):
+        report["phases"].append(run_phase("host_"+mode,lambda mode=mode:image.check([str(host),mode],nv.png_pixels)))
+    if args.build_native:
+        with tempfile.TemporaryDirectory(prefix="nex-image-qa-") as tmp:
+            def native():
+                work=pathlib.Path(os.path.realpath(tmp))
+                nexc,vm=nv.build(work)
+                report["native"]={"sha256":sha256(vm),"bytes":vm.stat().st_size,
+                                  "target":nv.bn.HOST_TARGET,"launcher":nv.bn.EXEC}
+                # Run the actual seed-level SIMD and sparse range tests too;
+                # the full-language suite alone cannot certify raw bounds traps.
+                nv.bn.check_simd(nexc,work)
+                import range_io_check
+                range_io_check.check(nv.bn,nexc,work)
+                image.check(nv.nexvm_cmd(vm,"run",nv.CORE),nv.png_pixels)
+            report["phases"].append(run_phase("native_build_and_image",native))
+    else:
+        report["phases"].append({"name":"native_build_and_image","status":"not_run","log":"Use --build-native to verify native execution."})
+    after=snapshot()
+    report["source_after"]=after
+    report["source_unchanged"]=before==after
+    report["host_binary_unchanged"]=report["host"]["sha256"]==sha256(host)
+    report["finished_utc"]=datetime.datetime.now(datetime.timezone.utc).isoformat()
+    report["selected_tests_pass"]=report["source_unchanged"] and report["host_binary_unchanged"] and all(x["status"]!="fail" for x in report["phases"])
+    report["all_three_paths_pass"]=report["selected_tests_pass"] and all(x["status"]=="pass" for x in report["phases"])
+    result=json.dumps(report,indent=2,sort_keys=True)+"\n"
+    if args.report:
+        with report_path.open("x",encoding="utf-8") as f:
+            f.write(result)
+    print(result,end="")
+    return 0 if report["selected_tests_pass"] else 1
+
+if __name__=="__main__":
+    sys.exit(main())

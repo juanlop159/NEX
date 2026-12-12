@@ -1,0 +1,132 @@
+# Shared image/video latent decoder reference. Layout [T,H,W,C].
+use "transformer.nex";
+
+# Group normalisation across H,W and channels within each group, independently
+# for every frame. This explicit choice prevents future-frame statistics leaking
+# into a causal decoder. It is not a named pretrained VAE's normalisation.
+fn nl_groupnorm(x,gain,bias,f,h,w,c,groups,eps) {
+  nt_dim(f); nt_dim(h); nt_dim(w); nt_dim(c); nt_dim(groups);
+  assert(c%groups==0 && eps>0 && eps<=1);
+  nt_shape(x,f*h*w*c); nt_shape(gain,c); nt_shape(bias,c);
+  nt_finite(x); nt_finite(gain); nt_finite(bias);
+  let out=array(len(x)); let cg=c/groups; let pixels=h*w; let count=pixels*cg;
+  let t=0;
+  while t<f {
+    let g=0;
+    while g<groups {
+      let sum=0; let p=0;
+      while p<pixels {
+        let j=0; while j<cg { sum=sum+x[(t*pixels+p)*c+g*cg+j]; j=j+1; }
+        p=p+1;
+      }
+      let mean=sum/count; let ss=0; p=0;
+      while p<pixels {
+        let j=0; while j<cg { let z=x[(t*pixels+p)*c+g*cg+j]-mean; ss=ss+z*z; j=j+1; }
+        p=p+1;
+      }
+      let den=sqrt(ss/count+eps); p=0;
+      while p<pixels {
+        let j=0; while j<cg {
+          let ch=g*cg+j; let i=(t*pixels+p)*c+ch;
+          out[i]=(x[i]-mean)/den*gain[ch]+bias[ch]; j=j+1;
+        }
+        p=p+1;
+      }
+      g=g+1;
+    }
+    t=t+1;
+  }
+  return out;
+}
+# Same-size causal cross-correlation; zero pad before t=0 and at spatial edges.
+# Weight layout [co,kt,kh,kw,ci]; kernel time index kt-1 sees current frame.
+fn nl_conv3d(x,weight,bias,f,h,w,ci,co,kt,kh,kw) {
+  nt_dim(f); nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co); nt_dim(kt); nt_dim(kh); nt_dim(kw);
+  assert(kh%2==1 && kw%2==1);
+  nt_shape(x,f*h*w*ci); nt_shape(weight,co*kt*kh*kw*ci); nt_shape(bias,co);
+  nt_dim(f*h*w*co); assert(f*h*w*co*kt*kh*kw*ci<=50000000);
+  nt_finite(x); nt_finite(weight); nt_finite(bias);
+  let out=array(f*h*w*co); let t=0;
+  while t<f {
+    let y=0;
+    while y<h {
+      let xx=0;
+      while xx<w {
+        let c=0;
+        while c<co {
+          let sum=bias[c]; let a=0;
+          while a<kt {
+            let tt=t+a-(kt-1);
+            if tt>=0 {
+              let b=0;
+              while b<kh {
+                let yy=y+b-floor(kh/2); let kx=0;
+                while kx<kw {
+                  let px=xx+kx-floor(kw/2);
+                  if yy>=0 && yy<h && px>=0 && px<w {
+                    let j=0;
+                    while j<ci {
+                      let src=((tt*h+yy)*w+px)*ci+j;
+                      let wi=(((c*kt+a)*kh+b)*kw+kx)*ci+j;
+                      sum=sum+x[src]*weight[wi]; j=j+1;
+                    }
+                  }
+                  kx=kx+1;
+                }
+                b=b+1;
+              }
+            }
+            a=a+1;
+          }
+          out[((t*h+y)*w+xx)*co+c]=sum; c=c+1;
+        }
+        xx=xx+1;
+      }
+      y=y+1;
+    }
+    t=t+1;
+  }
+  return out;
+}
+# Spatial subpixel shuffle. Input channels ordered [dy,dx,c] per pixel.
+# Output [T,H*scale,W*scale,C]. No temporal interpolation or invented frames.
+fn nl_shuffle(x,f,h,w,c,scale) {
+  nt_dim(f); nt_dim(h); nt_dim(w); nt_dim(c); nt_dim(scale); assert(scale<=16);
+  let ci=c*scale*scale; nt_shape(x,f*h*w*ci); nt_finite(x);
+  let out=array(len(x)); let t=0;
+  while t<f {
+    let y=0; while y<h {
+      let xx=0; while xx<w {
+        let dy=0; while dy<scale {
+          let dx=0; while dx<scale {
+            let j=0; while j<c {
+              let src=((t*h+y)*w+xx)*ci+(dy*scale+dx)*c+j;
+              let dst=((t*h*scale+y*scale+dy)*w*scale+xx*scale+dx)*c+j;
+              out[dst]=x[src]; j=j+1;
+            } dx=dx+1;
+          } dy=dy+1;
+        } xx=xx+1;
+      } y=y+1;
+    } t=t+1;
+  }
+  return out;
+}
+# Defined experimental learned decoder: per-frame norm -> causal conv ->
+# SiLU -> pointwise RGB subpixel projection -> spatial shuffle.
+# Weights come from caller; output is a real-valued RGB tensor, not a VAE claim.
+# Params [norm_gain,norm_bias,conv_weight,conv_bias,proj_weight,proj_bias].
+fn nl_decode(x,p,f,h,w,ci,hidden,groups,kt,kh,kw,scale,eps) {
+  assert(len(p)==6); nt_dim(hidden); nt_dim(scale); assert(scale<=16);
+  let a=nl_groupnorm(x,p[0],p[1],f,h,w,ci,groups,eps);
+  let b=nl_conv3d(a,p[2],p[3],f,h,w,ci,hidden,kt,kh,kw);
+  let i=0; while i<len(b) { b[i]=nx_silu(b[i]); i=i+1; }
+  let rgb=nx_linear(b,p[4],p[5],f*h*w,hidden,3*scale*scale);
+  return nl_shuffle(rgb,f,h,w,3,scale);
+}
+# Final conversion to packed RGB values. The decoder's real-valued output
+# convention is [-1,1]; clipping/rounding is explicit, outside the network.
+fn nl_rgb8(x) {
+  nt_shape(x,len(x)); nt_finite(x); let out=array(len(x)); let i=0;
+  while i<len(x) { out[i]=floor(127.5*(1+max(0-1,min(1,x[i])))+0.5); i=i+1; }
+  return out;
+}

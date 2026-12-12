@@ -84,6 +84,7 @@ hosted VM and natively.
 | `sys_argc(m)` `sys_arg(m,i,dst,max)` | command line, copied NUL-terminated into the arena |
 | `sys_open(m,path,kind)` | `kind` 0 reads; otherwise create/truncate with mode 0755 |
 | `sys_read` `sys_write` `sys_close` | `(m, fd, addr, count)`; results are a count or `-errno` |
+| `sys_seek(m,fd,offset,whence)` | native-only signed 64-bit seek; whence 0/1/2 (start/current/end); result is new offset or `-errno` |
 | `f_int f_trunc` | i64 → binary64 (round to nearest even); binary64 → i64 truncating, trapping on NaN or out of range |
 | `f_add f_sub f_mul f_div f_sqrt` | IEEE-754 binary64 on bit patterns, round to nearest even; Inf and NaN propagate |
 | `f_floor f_neg f_abs f_lt f_le f_eq` | floor (keeps −0), sign operations, ordered comparisons (false for NaN) |

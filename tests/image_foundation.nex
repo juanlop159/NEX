@@ -1,0 +1,60 @@
+use "../lib/image_model.nex";
+
+fn it_near(a,b,t) { assert(abs(a-b)<=t); return 1; }
+fn it_same(a,b,t) {
+  assert(len(a)==len(b)); let i=0;
+  while i<len(a) { it_near(a[i],b[i],t); i=i+1; }
+  return 1;
+}
+fn it_seq(n) { let a=array(n); let i=0; while i<n { a[i]=i+1; i=i+1; } return a; }
+fn main() {
+  let a=it_seq(6); let b=it_seq(6);
+  let m=nt_matmul(a,b,2,3,2);
+  assert(m[0]==22 && m[1]==28 && m[2]==49 && m[3]==64);
+  assert(a[0]==1 && b[5]==6);
+  let g=array(3); let bias=array(3); let i=0;
+  while i<3 {g[i]=1; bias[i]=2; i=i+1;}
+  let l=nt_layernorm(a,g,bias,2,3,0.00001);
+  it_near(l[0],2-1/sqrt(2/3+0.00001),1e-10);
+  it_near(l[1],2,1e-10); it_near(l[2],2+1/sqrt(2/3+0.00001),1e-10);
+  it_near(l[3],l[0],1e-10); it_near(l[4],l[1],1e-10); it_near(l[5],l[2],1e-10);
+  let c=array(3); c[0]=8; c[1]=8; c[2]=8; it_same(nt_layernorm(c,g,bias,1,3,0.00001),bias,1e-12);
+  # Rectangular cross attention: distinct query/key counts, and value dimension.
+  let q=array(2); q[0]=1000; q[1]=0-1000;
+  let k=array(3); k[0]=1; k[1]=0; k[2]=0-1;
+  let v=it_seq(6); let att=nt_cross_attention(q,k,v,2,3,1,2);
+  assert(att[0]==1 && att[1]==2 && att[2]==5 && att[3]==6);
+  q[0]=0; q[1]=1; att=nt_cross_attention(q,k,v,2,3,1,2);
+  it_near(att[0],3,1e-12); it_near(att[1],4,1e-12);
+  it_near(att[2],(exp(1)+3+5*exp(0-1))/(exp(1)+1+exp(0-1)),1e-12);
+  it_near(att[3],(2*exp(1)+4+6*exp(0-1))/(exp(1)+1+exp(0-1)),1e-12);
+  # Convolution: asymmetric kernel orientation, edge zero padding, two channels.
+  let x=it_seq(12); let wt=array(18); let cb=array(1); cb[0]=3;
+  wt[8]=2; wt[9]=3; wt[10]=1;
+  let conv=nt_conv2d(x,wt,cb,2,3,2,1,3,3);
+  assert(conv[0]==2*1+3*2+3+3 && conv[1]==2*3+3*4+5+3);
+  assert(conv[2]==2*5+3*6+3 && conv[5]==2*11+3*12+3);
+  assert(im_next(1)==16807 && im_next(16807)==282475249);
+  let noise=im_noise(101,123); it_same(noise,im_noise(101,123),0);
+  assert(noise[0]!=im_noise(101,124)[0]);
+  let u=array(3); u[0]=0-1; u[1]=0.2; u[2]=1;
+  let e=array(3); e[0]=0.7; e[1]=0-1.2; e[2]=0.1;
+  let noisy=im_forward(u,e,0.2);
+  it_same(im_forward(u,e,1),u,0);
+  it_same(im_ddim(noisy,u,0.2,0.7),im_forward(u,e,0.7),1e-12);
+  it_same(im_ddim(noisy,u,0.2,1),u,0);
+  it_same(im_guidance(u,e,0),u,0); it_same(im_guidance(u,e,1),e,1e-12);
+  it_near(im_guidance(u,e,2)[0],2*e[0]-u[0],1e-12);
+  # For each coordinate: y = 2*x+1 and y = -x+3, independently.
+  let fx=it_seq(8); let fy=array(8); i=0;
+  while i<8 { fy[i]=2*fx[i]+1; fy[i+1]=3-fx[i+1]; i=i+2; }
+  let fitted=im_fit_affine(fx,fy,4,2,0.000000001);
+  it_near(fitted[0],2,1e-8); it_near(fitted[1],0-1,1e-8);
+  it_near(fitted[2],1,1e-8); it_near(fitted[3],3,1e-8);
+  let held=array(2); held[0]=11; held[1]=12;
+  let pred=im_predict_affine(fitted,held);
+  it_near(pred[0],23,1e-8); it_near(pred[1],0-9,1e-8);
+  let constx=array(4); let consty=it_seq(4); fitted=im_fit_affine(constx,consty,4,1,0.1);
+  assert(fitted[0]==0 && fitted[1]==2.5);
+  print("PASS tensor and diffusion reference");
+}

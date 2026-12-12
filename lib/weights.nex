@@ -1,0 +1,236 @@
+# Bounded, strict subset of safetensors: F32/F16/BF16, printable ASCII strings
+# without escapes, nonempty tensors (rank zero scalar allowed), optional string metadata.
+# Deliberately not a general JSON parser. Reject unknown fields, duplicate names,
+# malformed syntax, overlapping/gapped buffers and nonfinite weights.
+fn nw_fail() { error("weights: invalid or unsupported safetensors"); return 0; }
+fn nw_need(ok) { if !ok { nw_fail(); } return 1; }
+fn nw_skip(s,p) {
+  while p[0]<len(s) && (s[p[0]]==32 || s[p[0]]==9 || s[p[0]]==10 || s[p[0]]==13) { p[0]=p[0]+1; }
+  return 0;
+}
+fn nw_take(s,p,c) { nw_skip(s,p); nw_need(p[0]<len(s) && s[p[0]]==c); p[0]=p[0]+1; return 0; }
+fn nw_peek(s,p) { nw_skip(s,p); nw_need(p[0]<len(s)); return s[p[0]]; }
+fn nw_string(s,p) {
+  nw_take(s,p,34); let start=p[0];
+  while p[0]<len(s) && s[p[0]]!=34 {
+    let c=s[p[0]]; nw_need(c>=32 && c<=126 && c!=92); p[0]=p[0]+1;
+  }
+  nw_need(p[0]<len(s)); let result=slice(s,start,p[0]); p[0]=p[0]+1; return result;
+}
+fn nw_uint(s,p) {
+  nw_skip(s,p); nw_need(p[0]<len(s)); let c=s[p[0]];
+  nw_need(c>=48 && c<=57);
+  if c==48 { p[0]=p[0]+1; return 0; }
+  let n=0;
+  while p[0]<len(s) && s[p[0]]>=48 && s[p[0]]<=57 {
+    n=n*10+s[p[0]]-48; nw_need(n<=274877906944); p[0]=p[0]+1;
+  }
+  return n;
+}
+fn nw_numbers(s,p,maxlen) {
+  nw_take(s,p,91); let a=list();
+  if nw_peek(s,p)!=93 {
+    push(a,nw_uint(s,p));
+    while nw_peek(s,p)==44 { nw_take(s,p,44); nw_need(len(a)<maxlen); push(a,nw_uint(s,p)); }
+  }
+  nw_take(s,p,93); return a;
+}
+fn nw_seen(names,key) {
+  let i=0; while i<len(names) { if names[i]==key { return 1; } i=i+1; } return 0;
+}
+fn nw_metadata(s,p) {
+  nw_take(s,p,123); let names=list();
+  if nw_peek(s,p)!=125 {
+    let more=1;
+    while more {
+      let key=nw_string(s,p); nw_need(!nw_seen(names,key) && len(names)<1024); push(names,key);
+      nw_take(s,p,58); nw_string(s,p);
+      more=0; if nw_peek(s,p)==44 { nw_take(s,p,44); more=1; }
+    }
+  }
+  nw_take(s,p,125); return 0;
+}
+fn nw_width(dtype) {
+  if dtype=="F32" { return 4; }
+  if dtype=="F16" || dtype=="BF16" { return 2; }
+  return nw_fail();
+}
+# Entry: [name,dtype,shape,begin,end,count], offsets relative to data.
+fn nw_entry(s,p,name,max_count) {
+  nw_take(s,p,123); let keys=list(); let dtype=""; let shape=list(); let offsets=list();
+  let more=1;
+  while more {
+    let key=nw_string(s,p); nw_need(!nw_seen(keys,key)); push(keys,key); nw_take(s,p,58);
+    if key=="dtype" { dtype=nw_string(s,p); }
+    else { if key=="shape" { shape=nw_numbers(s,p,8); }
+      else { if key=="data_offsets" { offsets=nw_numbers(s,p,2); } else { nw_fail(); } }
+    }
+    more=0; if nw_peek(s,p)==44 { nw_take(s,p,44); more=1; }
+  }
+  nw_take(s,p,125); nw_need(len(keys)==3 && len(offsets)==2);
+  let width=nw_width(dtype); let count=1; let i=0;
+  while i<len(shape) {
+    let d=shape[i]; nw_need(d>=1 && d<=max_count && count<=floor(max_count/d));
+    count=count*d; i=i+1;
+  }
+  nw_need(offsets[1]>=offsets[0] && offsets[1]-offsets[0]==count*width);
+  let e=list(); push(e,name); push(e,dtype); push(e,shape); push(e,offsets[0]); push(e,offsets[1]); push(e,count);
+  return e;
+}
+fn nw_le(s,at,width) {
+  nw_need(at>=0 && floor(at)==at && at+width<=len(s));
+  let n=0; let i=width;
+  while i>0 { i=i-1; n=n*256+s[at+i]; }
+  return n;
+}
+# Parse only the first eight bytes, before requesting the header itself.
+fn nw_header_size(prefix) {
+  nw_need(len(prefix)==8 && nw_le(prefix,4,4)==0);
+  let n=nw_le(prefix,0,4); nw_need(n>=2 && n<=65536);
+  return n;
+}
+# Common strict parser: payload length is supplied by the caller.
+# No payload bytes are touched while validating the descriptor table.
+fn nw_parse_header(s,payload,max_count) {
+  nw_need(len(s)>=2 && len(s)<=65536 && s[0]==123);
+  nw_need(payload>=0 && payload<=274877906944 && floor(payload)==payload);
+  let p=array(1); nw_take(s,p,123); let names=list(); let entries=list();
+  if nw_peek(s,p)!=125 {
+    let more=1;
+    while more {
+      let name=nw_string(s,p); nw_need(len(name)>0 && !nw_seen(names,name) && len(names)<1024);
+      push(names,name); nw_take(s,p,58);
+      if name=="__metadata__" { nw_metadata(s,p); } else { push(entries,nw_entry(s,p,name,max_count)); }
+      more=0; if nw_peek(s,p)==44 { nw_take(s,p,44); more=1; }
+    }
+  }
+  nw_take(s,p,125);
+  while p[0]<len(s) { nw_need(s[p[0]]==32); p[0]=p[0]+1; }
+  # Validate complete contiguous coverage independent of JSON field order.
+  # Bounded O(tensors^2) reference; nonempty tensors guarantee progress.
+  let pos=0; let done=0;
+  while done<len(entries) {
+    let i=0; let match_count=0; let next=0;
+    while i<len(entries) {
+      let e=entries[i]; nw_need(e[4]<=payload);
+      if e[3]==pos { match_count=match_count+1; next=e[4]; }
+      i=i+1;
+    }
+    nw_need(match_count==1 && next>pos); pos=next; done=done+1;
+  }
+  nw_need(pos==payload);
+  let result=list(); push(result,8+len(s)); push(result,entries); return result;
+}
+# Original API retains its 16 MiB file and one-million-element tensor caps.
+fn nw_index(data) {
+  nw_need(len(data)>=10 && len(data)<=16777216);
+  let n=nw_header_size(slice(data,0,8)); nw_need(8+n<=len(data));
+  return nw_parse_header(slice(data,8,8+n),len(data)-8-n,1048576);
+}
+# Header-only path: exact 8-byte prefix plus the complete declared header.
+# Caller supplies the size of the same immutable regular file.
+# Arithmetic is exact binary64 integer arithmetic within the 256 GiB cap.
+fn nw_header_index(header,file_size) {
+  nw_need(len(header)>=10 && len(header)<=65544);
+  let n=nw_header_size(slice(header,0,8));
+  nw_need(len(header)==8+n && file_size>=len(header) && file_size<=274877906944 && floor(file_size)==file_size);
+  return nw_parse_header(slice(header,8,len(header)),file_size-len(header),137438953472);
+}
+# Exactly representable finite values are widened to f64, including subnormals.
+# Nonfinite bit patterns are refused; zero sign is not part of this numerical API.
+fn nw_pow2(e) {
+  let v=1; let i=abs(e); let base=2;
+  if e<0 { base=0.5; }
+  while i>0 { if i%2==1 { v=v*base; } i=floor(i/2); if i>0 { base=base*base; } }
+  return v;
+}
+fn nw_float(bits,dtype) {
+  let fracbase=8388608; let expbase=256; let bias=127;
+  if dtype=="F16" { fracbase=1024; expbase=32; bias=15; }
+  else { if dtype=="BF16" { fracbase=128; } else { nw_need(dtype=="F32"); } }
+  nw_need(bits>=0 && bits<2*fracbase*expbase && floor(bits)==bits);
+  let sign=1; if bits>=fracbase*expbase { sign=0-1; }
+  let ex=floor(bits/fracbase)%expbase; let fraction=bits%fracbase;
+  nw_need(ex!=expbase-1);
+  if ex==0 { return sign*(fraction/fracbase)*nw_pow2(1-bias); }
+  return sign*(1+fraction/fracbase)*nw_pow2(ex-bias);
+}
+fn nw_find(index,name) {
+  let entries=index[1]; let i=0;
+  while i<len(entries) { if entries[i][0]==name { return entries[i]; } i=i+1; }
+  nw_fail(); return list();
+}
+# Validate the original byte string before decoding; no caller-supplied offsets.
+fn nw_load(data,name) {
+  let index=nw_index(data); let e=nw_find(index,name);
+  let values=nw_decode_span(data,index[0]+e[3],e[1],e[5]);
+  let result=list(); push(result,e[2]); push(result,values); return result;
+}
+
+# One validated index per batch, exact rank and dimensions, not just element count.
+# names and shapes describe the caller's expected model schema. Result is ordered.
+fn nw_load_many(data,names,shapes) {
+  nw_need(len(names)>0 && len(names)<=1024 && len(names)==len(shapes));
+  let index=nw_index(data); let result=list(); let seen=list(); let j=0;
+  let total=0;
+  while j<len(names) {
+    nw_need(!nw_seen(seen,names[j])); push(seen,names[j]);
+    let e=nw_find(index,names[j]); let shape=shapes[j];
+    nw_need(len(shape)==len(e[2])); let i=0;
+    while i<len(shape) { nw_need(shape[i]==e[2][i]); i=i+1; }
+    total=total+e[5]; nw_need(total<=1048576);
+    let values=nw_decode_span(data,index[0]+e[3],e[1],e[5]);
+    push(result,values); j=j+1;
+  }
+  return result;
+}
+
+# Plan a contiguous element chunk within one tensor. The plan is
+# [absolute_byte_offset,byte_count,dtype,full_shape]. Never allocate the
+# declared full tensor: a single decoded chunk is limited to 1M elements.
+# Internal helper for an index validated from the same immutable file.
+# Never accept a caller-forged index from untrusted model data.
+fn nw_plan_index(idx,file_size,name,first,count) {
+  nw_need(first>=0 && floor(first)==first && count>=1 && count<=1048576 && floor(count)==count);
+  let e=nw_find(idx,name);
+  nw_need(first<=e[5] && count<=e[5]-first);
+  let width=nw_width(e[1]); let start=idx[0]+e[3]+first*width;
+  nw_need(start<=file_size && count*width<=file_size-start);
+  let p=list(); push(p,start); push(p,count*width); push(p,e[1]); push(p,e[2]); return p;
+}
+# Public header-only API retains full validation on every independent call.
+fn nw_plan_chunk(header,file_size,name,first,count) {
+  nw_need(first>=0 && floor(first)==first && count>=1 && count<=1048576 && floor(count)==count);
+  return nw_plan_index(nw_header_index(header,file_size),file_size,name,first,count);
+}
+# Shared finite byte decoder. This does not assert that bytes came from a
+# particular file; that check is the responsibility of the validated reader.
+fn nw_decode_bytes_reference(data,dtype,count) {
+  nw_need(count>=1 && count<=1048576 && floor(count)==count);
+  let width=nw_width(dtype); nw_need(len(data)==count*width);
+  let out=array(count); let i=0;
+  while i<count { out[i]=nw_float(nw_le(data,i*width,width),dtype); i=i+1; }
+  return out;
+}
+# Exact span decode; the old scalar implementation remains an oracle.
+fn nw_decode_span(data,start,dtype,count) {
+  nw_need(count>=1 && count<=1048576 && floor(count)==count);
+  let width=nw_width(dtype);
+  nw_need(start>=0 && floor(start)==start && start+count*width<=len(data));
+  if arity("tensor_widen")==4 {
+    let args=list(); push(args,data); push(args,start); push(args,dtype); push(args,count);
+    return primitive("tensor_widen",args);
+  }
+  return nw_decode_bytes_reference(slice(data,start,start+count*width),dtype,count);
+}
+fn nw_decode_bytes(data,dtype,count) {
+  let width=nw_width(dtype); nw_need(len(data)==count*width);
+  return nw_decode_span(data,0,dtype,count);
+}
+# Validate the header again rather than trusting a mutable caller plan.
+# The supplied range must come from the same immutable file at the planned
+# offset; exact length and finite encodings are checked, provenance is external.
+fn nw_decode_chunk(header,file_size,name,first,count,data) {
+  let p=nw_plan_chunk(header,file_size,name,first,count);
+  nw_need(len(data)==p[1]); return nw_decode_bytes(data,p[2],count);
+}

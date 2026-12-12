@@ -1,0 +1,24 @@
+# Same decoder graph, two reconstructions with and without encoded retention.
+use "../../lib/taesd.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0 || mode==1);
+  let budget=0; if mode==1 { budget=8388608; }
+  let cache=nrc_open("taesd_decoder.safetensors",budget,128);
+  let x=array(4); x[0]=0.25; x[1]=0-0.5; x[2]=1; x[3]=0-1.5;
+  let a=ta_decode_cached(cache,x,1,1,0); let first=nrc_stats(cache);
+  assert(first[1]==0 && first[2]==67 && first[3]==0 && first[4]>0);
+  let b=ta_decode_cached(cache,x,1,1,0); let second=nrc_stats(cache);
+  assert(second[3]==0);
+  if mode==0 {
+    assert(first[0]==0 && first[5]==67 && second[0]==0 && second[1]==0);
+    assert(second[2]==134 && second[5]==134 && second[4]==2*first[4]);
+  } else {
+    assert(first[0]==first[4] && first[5]==0);
+    assert(second[0]==first[0] && second[1]==67 && second[2]==67 && second[5]==0 && second[4]==first[4]);
+  }
+  assert(len(a)==192 && len(b)==192);
+  let i=0; while i<len(a) { assert(a[i]==b[i]); print(b[i]); i=i+1; }
+  png("taesd-preview.png",8,8,ta_rgb8(b));
+  i=0; while i<6 { print(second[i]); i=i+1; }
+  print("PASS TAESD cache paired decoder");
+}

@@ -1,0 +1,25 @@
+use "../lib/weights.nex";
+fn main() {
+  let header=read("range-header.bin"); let data=read("range-payload.bin");
+  let mode=arg(0); let size=len(header)+4294967308;
+  if mode==1 { nw_header_index(header,size+1); return 0; }
+  if mode==2 { nw_header_index(header,size-1); return 0; }
+  if mode==3 { nw_plan_chunk(header,size,"tail",3,2); return 0; }
+  if mode==4 { nw_plan_chunk(header,size,"bulk",0,1048577); return 0; }
+  if mode==5 { nw_plan_chunk(header,size,"bulk",0-1,1); return 0; }
+  if mode==6 { nw_decode_chunk(header,size,"tail",1,2,slice(data,0,3)); return 0; }
+  if mode==7 { nw_header_index(concat(header," "),size+1); return 0; }
+  if mode==8 { nw_plan_chunk(header,size,"missing",0,1); return 0; }
+  if mode==9 { nw_plan_chunk(header,size,"tail",0.5,1); return 0; }
+  if mode==10 { nw_decode_chunk(header,size,"tail",1,2,data); return 0; }
+  if mode==11 { nw_index(header); return 0; }
+  if mode==12 { nw_header_index(header,size); return 0; }
+  let p=nw_plan_chunk(header,size,"tail",1,2);
+  assert(p[0]==len(header)+4294967302 && p[1]==4 && p[2]=="BF16");
+  assert(len(p[3])==1 && p[3][0]==4);
+  let q=nw_plan_chunk(header,size,"bulk",1073741824,1);
+  assert(q[0]==len(header)+4294967296 && q[1]==4 && q[2]=="F32");
+  let x=nw_decode_chunk(header,size,"tail",1,2,data);
+  assert(x[0]==0-2 && x[1]==nw_pow2(0-133));
+  print("PASS large checkpoint range planning and finite chunk decoding");
+}

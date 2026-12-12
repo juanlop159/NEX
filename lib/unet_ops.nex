@@ -1,0 +1,119 @@
+# Range-backed U-Net building blocks in HWC layout.
+# CIFAR10 adapter uses original OIHW and [out,in] weights.
+use "text_encoder.nex";
+use "taesd.nex";
+
+fn nu_shape4(a,b,c,d) {
+  let s=array(4); s[0]=a; s[1]=b; s[2]=c; s[3]=d; return s;
+}
+fn nu_groupnorm(x,gain,bias,h,w,c,groups,eps) {
+  nt_dim(h); nt_dim(w); nt_dim(c); nt_dim(groups);
+  assert(c%groups==0 && eps>0 && eps<=1);
+  nt_shape(x,h*w*c); nt_shape(gain,c); nt_shape(bias,c);
+  nt_finite(x); nt_finite(gain); nt_finite(bias);
+  let out=array(len(x)); let width=c/groups; let g=0;
+  while g<groups {
+    let mean=0; let i=0;
+    while i<h*w {
+      let j=0; while j<width { mean=mean+x[i*c+g*width+j]; j=j+1; }
+      i=i+1;
+    }
+    let count=h*w*width; mean=mean/count; let var=0; i=0;
+    while i<h*w {
+      let j=0;
+      while j<width { let z=x[i*c+g*width+j]-mean; var=var+z*z; j=j+1; }
+      i=i+1;
+    }
+    let den=sqrt(var/count+eps); i=0;
+    while i<h*w {
+      let j=0;
+      while j<width {
+        let ch=g*width+j; let at=i*c+ch;
+        out[at]=(x[at]-mean)/den*gain[ch]+bias[ch]; j=j+1;
+      }
+      i=i+1;
+    }
+    g=g+1;
+  }
+  return out;
+}
+fn nu_silu(x) {
+  let out=array(len(x)); let i=0;
+  while i<len(x) { out[i]=nx_silu(x[i]); i=i+1; }
+  return out;
+}
+# Diffusers positional timestep embedding: sine half then cosine half,
+# frequency shift one, no learned weights, no timestep scaling.
+fn nu_time(t,d) {
+  nt_dim(d); assert(d%2==0 && d>=4 && t>=0 && t<=999 && floor(t)==t);
+  let half=d/2; let out=array(d); let i=0;
+  while i<half {
+    let a=t*exp(0-log(10000)*i/(half-1));
+    out[i]=sin(a); out[half+i]=cos(a); i=i+1;
+  }
+  return out;
+}
+fn nu_linear(s,x,name,rows,di,dout) {
+  let raw=ne_param(s,concat(name,".weight"),ne_shape2(dout,di));
+  let w=array(di*dout); let i=0;
+  while i<di {
+    let j=0; while j<dout { w[i*dout+j]=raw[j*di+i]; j=j+1; }
+    i=i+1;
+  }
+  return nx_linear(x,w,ne_param(s,concat(name,".bias"),ne_shape1(dout)),rows,di,dout);
+}
+# F32 convolution, split along output channels to bound resident weights.
+# Each output is independent; no reduction order changes between chunks.
+fn nu_conv3(s,x,name,h,w,ci,co) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co);
+  nt_shape(x,h*w*ci); nt_dim(h*w*co);
+  assert(ci*9<=1048576 && h*w*ci*co*9<=640000000);
+  let e=ne_entry(s,concat(name,".weight"),nu_shape4(co,ci,3,3));
+  nw_need(e[1]=="F32");
+  let bias=ne_param(s,concat(name,".bias"),ne_shape1(co));
+  let chunk=min(64,floor(1048576/(ci*9)));
+  # Keep per-chunk layer work under the existing tiled convolution limit.
+  chunk=min(chunk,floor(200000000/(h*w*ci*9)));
+  assert(chunk>=1);
+  let out=array(h*w*co); let first=0;
+  while first<co {
+    let count=min(chunk,co-first); let at=s[2][0]+e[3]+4*first*ci*9;
+    let bytes=read_range(s[0],at,4*count*ci*9);
+    nw_need(file_size(s[0])==s[1] && len(bytes)==4*count*ci*9);
+    let weight=ta_decode_ohwi(bytes,0,ci,count); let b=array(count); let j=0;
+    while j<count { b[j]=bias[first+j]; j=j+1; }
+    let y=array(1);
+    if h*w*ci*count*9<=50000000 { y=ta_conv3_fast(x,weight,b,h,w,ci,count); }
+    else { y=ta_conv3_tiled(x,weight,b,h,w,ci,count,8,8,0); }
+    let i=0;
+    while i<h*w {
+      j=0; while j<count { out[i*co+first+j]=y[i*count+j]; j=j+1; }
+      i=i+1;
+    }
+    first=first+count;
+  }
+  return out;
+}
+fn nu_norm(s,x,name,h,w,c,groups,eps) {
+  let g=ne_param(s,concat(name,".weight"),ne_shape1(c));
+  let b=ne_param(s,concat(name,".bias"),ne_shape1(c));
+  return nu_groupnorm(x,g,b,h,w,c,groups,eps);
+}
+# Same-width residual block, additive time conditioning, no dropout in
+# inference. Different-width shortcut, down/up blocks and attention remain.
+fn nu_resnet_same(s,x,temb,name,h,w,c,groups,td,eps) {
+  nt_shape(temb,td);
+  let y=nu_conv3(s,nu_silu(nu_norm(s,x,concat(name,".norm1"),h,w,c,groups,eps)),concat(name,".conv1"),h,w,c,c);
+  let time=nu_linear(s,nu_silu(temb),concat(name,".time_emb_proj"),1,td,c);
+  let i=0; while i<len(y) { y[i]=y[i]+time[i%c]; i=i+1; }
+  y=nu_conv3(s,nu_silu(nu_norm(s,y,concat(name,".norm2"),h,w,c,groups,eps)),concat(name,".conv2"),h,w,c,c);
+  return nx_add(x,y);
+}
+# Initial CIFAR10 stages using explicit dimensions. No full denoiser yet.
+fn nu_cifar_stem(path,x,h,w,t) {
+  let s=ne_open(path);
+  let temb=nu_linear(s,nu_silu(nu_linear(s,nu_time(t,128),"time_embedding.linear_1",1,128,512)),"time_embedding.linear_2",1,512,512);
+  let image=nu_conv3(s,x,"conv_in",h,w,3,128);
+  let residual=nu_resnet_same(s,image,temb,"down_blocks.0.resnets.0",h,w,128,32,512,0.000001);
+  let out=list(); push(out,temb); push(out,image); push(out,residual); return out;
+}

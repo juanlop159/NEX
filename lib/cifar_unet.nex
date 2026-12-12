@@ -1,0 +1,70 @@
+# Original google/ddpm-cifar10-32 UNet2DModel topology.
+# A single immutable range-backed session for each caller. All learned
+# parameters remain in original checkpoint layout; no external conversion.
+use "unet_spatial.nex";
+
+fn nu_cifar_time(s,t) {
+  return nu_linear(s,nu_silu(nu_linear(s,nu_time(t,128),"time_embedding.linear_1",1,128,512)),"time_embedding.linear_2",1,512,512);
+}
+fn nu_cifar_name(prefix,i,suffix) {
+  return concat(concat(prefix,text(i)),suffix);
+}
+# Return [epsilon, trace], where trace holds a small, deterministic sample
+# from each full block: first and last value, with its tensor element count.
+fn nu_cifar_trace(trace,x) {
+  push(trace,len(x)); push(trace,x[0]); push(trace,x[len(x)-1]); return 0;
+}
+fn nu_cifar_predict_session(s,x,n,t) {
+  assert(n==8 || n==16 || n==32); nt_shape(x,n*n*3); nt_finite(x);
+  let temb=nu_cifar_time(s,t);
+  let trace=list(); nu_cifar_trace(trace,temb);
+  let skips=list(); let skip_channels=list();
+  let y=nu_conv3(s,x,"conv_in",n,n,3,128); let c=128; let h=n;
+  nu_cifar_trace(trace,y);
+  push(skips,y); push(skip_channels,c);
+  let level=0;
+  while level<4 {
+    let co=256; if level==0 { co=128; }
+    let prefix=nu_cifar_name("down_blocks.",level,".");
+    let j=0;
+    while j<2 {
+      y=nu_resnet(s,y,temb,nu_cifar_name(concat(prefix,"resnets."),j,""),h,h,c,co,32,512,0.000001);
+      c=co;
+      if level==1 { y=nu_attn(s,y,nu_cifar_name(concat(prefix,"attentions."),j,""),h,h,c,32,0.000001); }
+      push(skips,y); push(skip_channels,c); j=j+1;
+    }
+    if level<3 {
+      y=nu_down2(s,y,concat(prefix,"downsamplers.0.conv"),h,h,c); h=h/2;
+      push(skips,y); push(skip_channels,c);
+    }
+    nu_cifar_trace(trace,y); level=level+1;
+  }
+  assert(len(skips)==12 && len(skip_channels)==12 && h==n/8 && c==256);
+  y=nu_resnet_same(s,y,temb,"mid_block.resnets.0",h,h,c,32,512,0.000001);
+  y=nu_attn(s,y,"mid_block.attentions.0",h,h,c,32,0.000001);
+  y=nu_resnet_same(s,y,temb,"mid_block.resnets.1",h,h,c,32,512,0.000001);
+  nu_cifar_trace(trace,y);
+  level=0;
+  while level<4 {
+    let co=256; if level==3 { co=128; }
+    let prefix=nu_cifar_name("up_blocks.",level,"."); let j=0;
+    while j<3 {
+      let skip=pop(skips); let sc=pop(skip_channels);
+      nt_shape(skip,h*h*sc);
+      y=nu_resnet(s,nu_concat(y,skip,h,h,c,sc),temb,nu_cifar_name(concat(prefix,"resnets."),j,""),h,h,c+sc,co,32,512,0.000001);
+      c=co;
+      if level==2 { y=nu_attn(s,y,nu_cifar_name(concat(prefix,"attentions."),j,""),h,h,c,32,0.000001); }
+      j=j+1;
+    }
+    if level<3 {
+      y=nu_up2(y,h,h,c); h=h*2;
+      y=nu_conv3(s,y,concat(prefix,"upsamplers.0.conv"),h,h,c,c);
+    }
+    nu_cifar_trace(trace,y); level=level+1;
+  }
+  assert(len(skips)==0 && len(skip_channels)==0 && h==n && c==128);
+  let eps=nu_conv3(s,nu_silu(nu_norm(s,y,"conv_norm_out",h,h,c,32,0.000001)),"conv_out",h,h,c,3);
+  nt_finite(eps); nu_cifar_trace(trace,eps);
+  let result=list(); push(result,eps); push(result,trace); return result;
+}
+fn nu_cifar_predict(path,x,n,t) { return nu_cifar_predict_session(ne_open(path),x,n,t); }

@@ -1,0 +1,24 @@
+use "../lib/unet_ops.nex";
+fn main() {
+  let mode=arg(0); let x=array(24); let g=array(4); let b=array(4); let i=0;
+  while i<len(x) { x[i]=((i*7)%19-9)/8; i=i+1; }
+  i=0; while i<4 { g[i]=1+i/8; b[i]=(i-2)/16; i=i+1; }
+  if mode==1 { nu_groupnorm(x,g,b,2,3,4,3,0.000001); return 0; }
+  if mode==2 { nu_groupnorm(x,g,b,2,3,4,2,0); return 0; }
+  if mode==3 { nu_time(1000,128); return 0; }
+  if mode==4 { nu_time(1,3); return 0; }
+  let groups=1;
+  while groups<=4 {
+    let y=nu_groupnorm(x,g,b,2,3,4,groups,0.000001);
+    i=0; while i<len(y) { print(y[i]); i=i+1; }
+    groups=groups*2;
+  }
+  let t=array(3); t[0]=0; t[1]=17; t[2]=999;
+  let j=0;
+  while j<3 {
+    let y=nu_time(t[j],128);
+    i=0; while i<len(y) { print(y[i]); i=i+1; }
+    j=j+1;
+  }
+  print("PASS U-Net normalisation and time embedding");
+}

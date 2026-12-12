@@ -1,0 +1,27 @@
+# Full-language bounded file-range checkpoint adapter.
+# No Go dependencies in native nexvm; host compatibility uses identical
+# file_size/read_range primitives. No persistent descriptor or file mapping.
+use "weights.nex";
+
+# Validate the header against the observed size of a local immutable file.
+# Internal validated session [file_size,header,index].
+fn nrw_open_index(path) {
+  let size=file_size(path);
+  let n=nw_header_size(read_range(path,0,8));
+  let header=read_range(path,0,8+n);
+  let index=nw_header_index(header,size);
+  nw_need(file_size(path)==size);
+  let out=list(); push(out,size); push(out,header); push(out,index); return out;
+}
+# Retain the existing public pair shape for callers.
+fn nrw_open(path) {
+  let source=nrw_open_index(path); let out=list();
+  push(out,source[0]); push(out,source[1]); return out;
+}
+fn nrw_load(path,name,first,count) {
+  let source=nrw_open_index(path);
+  let p=nw_plan_index(source[2],source[0],name,first,count);
+  let bytes=read_range(path,p[0],p[1]);
+  nw_need(file_size(path)==source[0] && len(bytes)==p[1]);
+  return nw_decode_bytes(bytes,p[2],count);
+}

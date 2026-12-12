@@ -1,0 +1,294 @@
+# TAESD 1.3 SD1/SD2 decoder adapter. Independent NEX implementation of the
+# documented MIT-licensed architecture by Ollin Boer Bohan. See docs/TAESD.md.
+# HWC activations, checkpoint weights OIHW, original latent convention.
+use "tensor.nex";
+use "tensor_cache.nex";
+fn ta_relu(x) {
+  let a=array(len(x)); let i=0; while i<len(x) { a[i]=max(0,x[i]); i=i+1; } return a;
+}
+# Stable tanh(x/3)*3, expressed without an overflowing exponential.
+fn ta_clamp(x) {
+  nt_shape(x,len(x)); nt_finite(x); let out=array(len(x)); let i=0;
+  while i<len(x) {
+    let e=exp(0-2*abs(x[i])/3); let z=3*(1-e)/(1+e);
+    if x[i]<0 { z=0-z; } out[i]=z; i=i+1;
+  }
+  return out;
+}
+fn ta_up(x,h,w,c) {
+  nt_shape(x,h*w*c); nt_dim(4*h*w*c); let out=array(4*h*w*c);
+  let y=0; while y<2*h {
+    let xx=0; while xx<2*w {
+      let j=0; while j<c {
+        out[(y*2*w+xx)*c+j]=x[(floor(y/2)*w+floor(xx/2))*c+j]; j=j+1;
+      } xx=xx+1;
+    } y=y+1;
+  }
+  return out;
+}
+# OIHW -> OHWI. Kept separate so the layout can be tested independently.
+fn ta_layout(w,ci,co) {
+  nt_shape(w,co*ci*9); let out=array(len(w)); let o=0;
+  while o<co {
+    let c=0; while c<ci {
+      let k=0; while k<9 {
+        out[(o*9+k)*ci+c]=w[(o*ci+c)*9+k]; k=k+1;
+      } c=c+1;
+    } o=o+1;
+  }
+  return out;
+}
+# Private-by-convention helper: index was generated from these exact bytes
+# inside ta_decode, never accept an index from an external model file.
+fn ta_tensor(data,index,name,shape) {
+  let e=nw_find(index,name); nw_need(len(shape)==len(e[2]));
+  let i=0; while i<len(shape) { nw_need(shape[i]==e[2][i]); i=i+1; }
+  nw_need(e[1]=="F32");
+  let out=array(e[5]); i=0;
+  while i<len(out) {
+    out[i]=nw_float(nw_le(data,index[0]+e[3]+4*i,4),"F32"); i=i+1;
+  }
+  return out;
+}
+# Decode directly into OHWI, without an intermediate full OIHW f64 array.
+# The index is generated from these exact immutable bytes by the caller.
+# The binary32 exponent table is exact in binary64, including the
+# exponent shared by subnormals and the smallest normal numbers.
+# Table entry 255 is unused: nonfinite patterns are always refused.
+fn ta_f32_powers() {
+  let p=array(255); p[0]=nw_pow2(0-126); p[1]=p[0]; let i=2;
+  while i<255 { p[i]=p[i-1]*2; i=i+1; }
+  return p;
+}
+# Internal fast decoder: caller proves that [at,at+4) is inside the
+# validated F32 tensor and supplies the immutable exponent table.
+fn ta_f32_at(data,at,powers) {
+  let b0=data[at]; let b1=data[at+1]; let b2=data[at+2]; let b3=data[at+3];
+  let ex=(b3%128)*2+floor(b2/128);
+  nw_need(ex!=255);
+  let frac=(b2%128)*65536+b1*256+b0;
+  let v=frac/8388608;
+  if ex>0 { v=1+v; }
+  v=v*powers[ex];
+  if b3>=128 { v=0-v; }
+  return v;
+}
+fn ta_weight_ohwi(data,index,name,ci,co) {
+  nt_dim(ci); nt_dim(co); nt_dim(ci*co*9);
+  let e=nw_find(index,name); let s=e[2];
+  nw_need(e[1]=="F32" && len(s)==4 && s[0]==co && s[1]==ci && s[2]==3 && s[3]==3);
+  nw_need(e[5]==ci*co*9);
+  return ta_decode_ohwi(data,index[0]+e[3],ci,co);
+}
+# Shared exact conversion: whole-file and individual tensor byte buffers.
+fn ta_decode_ohwi_reference(data,start,ci,co) {
+  let out=array(ci*co*9); let o=0; let powers=ta_f32_powers();
+  nw_need(start>=0 && start+4*len(out)<=len(data));
+  while o<co {
+    let c=0; while c<ci {
+      let k=0; while k<9 {
+        let src=(o*ci+c)*9+k;
+        out[(o*9+k)*ci+c]=ta_f32_at(data,start+4*src,powers);
+        k=k+1;
+      } c=c+1;
+    } o=o+1;
+  }
+  return out;
+}
+# Direct native layout conversion, preserving the scalar fallback.
+fn ta_decode_ohwi(data,start,ci,co) {
+  nt_dim(ci); nt_dim(co); nt_dim(ci*co*9);
+  nw_need(start>=0 && floor(start)==start && start+4*ci*co*9<=len(data));
+  if arity("tensor_ohwi")==4 {
+    let args=list(); push(args,data); push(args,start); push(args,ci); push(args,co);
+    return primitive("tensor_ohwi",args);
+  }
+  return ta_decode_ohwi_reference(data,start,ci,co);
+}
+# Fixed 3x3 HWC correlation. Reuse the nine valid input offsets for all
+# output channels of a pixel; preserve the reference reduction order.
+# This changes address arithmetic, not floating-point association or padding.
+fn ta_conv3(x,weight,bias,h,w,ci,co) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co);
+  nt_shape(x,h*w*ci); nt_shape(weight,co*9*ci); nt_shape(bias,co);
+  nt_dim(h*w*co); assert(h*w*co*9*ci<=50000000);
+  nt_finite(x); nt_finite(weight); nt_finite(bias);
+  let out=array(h*w*co); let offsets=array(9); let starts=array(9);
+  let y=0;
+  while y<h {
+    let xx=0;
+    while xx<w {
+      let count=0; let ky=0;
+      while ky<3 {
+        let iy=y+ky-1; let kx=0;
+        while kx<3 {
+          let ix=xx+kx-1;
+          if iy>=0 && iy<h && ix>=0 && ix<w {
+            offsets[count]=(iy*w+ix)*ci;
+            starts[count]=(ky*3+kx)*ci; count=count+1;
+          }
+          kx=kx+1;
+        }
+        ky=ky+1;
+      }
+      let c=0; let dst=(y*w+xx)*co;
+      while c<co {
+        let sum=bias[c]; let p=0; let base=c*9*ci;
+        while p<count {
+          let at=offsets[p]; let wi=base+starts[p]; let j=0;
+          while j<ci { sum=sum+x[at+j]*weight[wi+j]; j=j+1; }
+          p=p+1;
+        }
+        out[dst+c]=sum; c=c+1;
+      }
+      xx=xx+1;
+    }
+    y=y+1;
+  }
+  return out;
+}
+# Internal source: [kind, bytes-or-path, validated index, file size, scalar_only].
+# For range mode, every tensor is read on demand from the immutable source.
+# Keep the whole-file entrypoint as a separate baseline.
+fn ta_source_range(source,e) {
+  if source[0]==2 { return nrc_bytes(source[5],e[0],0,e[5]); }
+  let bytes=read_range(source[1],source[2][0]+e[3],e[4]-e[3]);
+  nw_need(len(bytes)==e[4]-e[3] && file_size(source[1])==source[3]);
+  return bytes;
+}
+fn ta_source_weight(source,name,ci,co) {
+  if source[0]==0 { return ta_weight_ohwi(source[1],source[2],name,ci,co); }
+  nt_dim(ci); nt_dim(co); nt_dim(ci*co*9);
+  let e=nw_find(source[2],name); let s=e[2];
+  nw_need(e[1]=="F32" && len(s)==4 && s[0]==co && s[1]==ci && s[2]==3 && s[3]==3 && e[5]==ci*co*9);
+  let data=ta_source_range(source,e);
+  return ta_decode_ohwi(data,0,ci,co);
+}
+fn ta_source_bias(source,name,co) {
+  let shape=array(1); shape[0]=co;
+  if source[0]==0 { return ta_tensor(source[1],source[2],name,shape); }
+  let e=nw_find(source[2],name); let s=e[2];
+  nw_need(e[1]=="F32" && len(s)==1 && s[0]==co && e[5]==co);
+  return nw_decode_bytes(ta_source_range(source,e),"F32",co);
+}
+# Opt-in fast kernel. Dynamic dispatch preserves older runtime compatibility.
+fn ta_conv3_fast(x,w,b,h,width,ci,co) {
+  if arity("tensor_conv3")==7 {
+    let args=list(); push(args,x); push(args,w); push(args,b); push(args,h); push(args,width); push(args,ci); push(args,co);
+    return primitive("tensor_conv3",args);
+  }
+  return ta_conv3(x,w,b,h,width,ci,co);
+}
+# Exact spatial tiling for one stride-one 3x3 convolution.
+# A clipped one-pixel halo includes every input required by the interior.
+# Padding outside the image is still handled by the existing kernel.
+fn ta_conv3_tiled(x,weights,bias,h,w,ci,co,th,tw,scalar_only) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co); nt_dim(th); nt_dim(tw);
+  assert(scalar_only==0 || scalar_only==1);
+  nt_shape(x,h*w*ci); nt_shape(weights,co*9*ci); nt_shape(bias,co);
+  nt_dim(h*w*co);
+  # Explicit total and per-call work limits, including conservative halo cost.
+  assert(h*w*co*9*ci<=200000000);
+  let hh=min(h,th+2); let ww=min(w,tw+2);
+  assert(hh*ww*co*9*ci<=50000000);
+  nt_dim(hh*ww*ci); nt_dim(hh*ww*co);
+  assert((floor((h-1)/th)+1)*(floor((w-1)/tw)+1)*hh*ww*co*9*ci<=500000000);
+  nt_finite(x); nt_finite(weights); nt_finite(bias);
+  let out=array(h*w*co); let top=0;
+  while top<h {
+    let bottom=min(top+th,h); let left=0;
+    while left<w {
+      let right=min(left+tw,w);
+      let y0=max(0,top-1); let y1=min(h,bottom+1);
+      let x0=max(0,left-1); let x1=min(w,right+1);
+      let ch=y1-y0; let cw=x1-x0;
+      let crop=array(ch*cw*ci); let y=0;
+      while y<ch {
+        let j=0;
+        while j<cw*ci {
+          crop[y*cw*ci+j]=x[((y0+y)*w+x0)*ci+j]; j=j+1;
+        }
+        y=y+1;
+      }
+      let result=array(1);
+      if scalar_only { result=ta_conv3(crop,weights,bias,ch,cw,ci,co); }
+      else { result=ta_conv3_fast(crop,weights,bias,ch,cw,ci,co); }
+      y=top;
+      while y<bottom {
+        let j=0;
+        while j<(right-left)*co {
+          out[(y*w+left)*co+j]=result[((y-y0)*cw+left-x0)*co+j]; j=j+1;
+        }
+        y=y+1;
+      }
+      left=right;
+    }
+    top=bottom;
+  }
+  return out;
+}
+fn ta_conv_source(x,source,name,h,w,ci,co,has_bias) {
+  let raw=ta_source_weight(source,concat(name,".weight"),ci,co);
+  let bias=array(co);
+  if has_bias { bias=ta_source_bias(source,concat(name,".bias"),co); }
+  if h*w*co*9*ci>50000000 { return ta_conv3_tiled(x,raw,bias,h,w,ci,co,16,16,source[4]); }
+  if source[4] { return ta_conv3(x,raw,bias,h,w,ci,co); }
+  return ta_conv3_fast(x,raw,bias,h,w,ci,co);
+}
+fn ta_block_source(x,source,name,h,w) {
+  let prefix=concat(name,".conv.");
+  let a=ta_relu(ta_conv_source(x,source,concat(prefix,"0"),h,w,64,64,1));
+  let b=ta_relu(ta_conv_source(a,source,concat(prefix,"2"),h,w,64,64,1));
+  let c=ta_conv_source(b,source,concat(prefix,"4"),h,w,64,64,1);
+  let i=0; while i<len(c) { c[i]=max(0,c[i]+x[i]); i=i+1; } return c;
+}
+# The same network graph executes both loading policies.
+fn ta_decode_source(source,x,h,w) {
+  nt_dim(h); nt_dim(w); assert(h*w<=64); nt_shape(x,h*w*4);
+  assert(len(source[2][1])==67);
+  let a=ta_relu(ta_conv_source(ta_clamp(x),source,"1",h,w,4,64,1));
+  a=ta_block_source(a,source,"3",h,w);
+  a=ta_block_source(a,source,"4",h,w);
+  a=ta_block_source(a,source,"5",h,w);
+  a=ta_up(a,h,w,64); h=h*2; w=w*2;
+  a=ta_conv_source(a,source,"7",h,w,64,64,0);
+  a=ta_block_source(a,source,"8",h,w);
+  a=ta_block_source(a,source,"9",h,w);
+  a=ta_block_source(a,source,"10",h,w);
+  a=ta_up(a,h,w,64); h=h*2; w=w*2;
+  a=ta_conv_source(a,source,"12",h,w,64,64,0);
+  a=ta_block_source(a,source,"13",h,w);
+  a=ta_block_source(a,source,"14",h,w);
+  a=ta_block_source(a,source,"15",h,w);
+  a=ta_up(a,h,w,64); h=h*2; w=w*2;
+  a=ta_conv_source(a,source,"17",h,w,64,64,0);
+  a=ta_block_source(a,source,"18",h,w);
+  return ta_conv_source(a,source,"19",h,w,64,3,1);
+}
+
+fn ta_decode(data,x,h,w) {
+  let source=list(); push(source,0); push(source,data); push(source,nw_index(data)); push(source,len(data)); push(source,0);
+  return ta_decode_source(source,x,h,w);
+}
+fn ta_decode_file_mode(path,x,h,w,scalar_only) {
+  assert(scalar_only==0 || scalar_only==1);
+  let info=nrw_open_index(path); let index=info[2];
+  let source=list(); push(source,1); push(source,path); push(source,index); push(source,info[0]); push(source,scalar_only);
+  return ta_decode_source(source,x,h,w);
+}
+fn ta_decode_file(path,x,h,w) { return ta_decode_file_mode(path,x,h,w,0); }
+# Explicit opt-in session: cache encoded bytes across repeated decodes.
+# No default policy change; a zero-byte budget retains nothing.
+fn ta_decode_cached(cache,x,h,w,scalar_only) {
+  assert(scalar_only==0 || scalar_only==1);
+  nw_need(file_size(cache[0])==cache[1]);
+  let index=cache[7];
+  let source=list(); push(source,2); push(source,cache[0]); push(source,index);
+  push(source,cache[1]); push(source,scalar_only); push(source,cache);
+  return ta_decode_source(source,x,h,w);
+}
+# Keep model correctness on unclipped f64 output; this is preview only.
+fn ta_rgb8(x) {
+  nt_shape(x,len(x)); nt_finite(x); let out=array(len(x)); let i=0;
+  while i<len(x) { out[i]=floor(255*max(0,min(1,x[i]))+0.5); i=i+1; } return out;
+}

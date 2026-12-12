@@ -242,6 +242,9 @@ fn intrinsic(m, a, n) {
   if span_is(m, a, n, "sys_unmap") { return 44; }
   if span_is(m, a, n, "sys_limit") { return 45; }
   if span_is(m, a, n, "sys_cap") { return 46; }
+  if span_is(m, a, n, "sys_seek") { return 47; }
+  if span_is(m, a, n, "f_axpy2") { return 48; }
+  if span_is(m, a, n, "f_dot2") { return 49; }
   if sbyte("f", 0) == ld8(m, A_SRC() + a) { return float_intrinsic(m, a, n); }
   return 0;
 }
@@ -267,7 +270,7 @@ fn iarity(k) {
   if k == 13 || k == 14 || k == 20 || k == 21 || (k >= 26 && k <= 29) || k == 40 || k == 41 || k == 45 { return 1; }
   if k == 3 || k == 5 || k == 16 || k == 33 || k == 42 || k == 44 { return 3; }
   if k == 39 { return 1; }
-  if k == 15 || k == 17 || k == 18 { return 4; }
+  if k == 15 || k == 17 || k == 18 || k == 47 || k == 48 || k == 49 { return 4; }
   return 2;
 }
 fn reserved(m, a, n) { return keyword(m, a, n) || intrinsic(m, a, n) > 0; }
@@ -673,6 +676,51 @@ fn builtin(m, k) {
   if k == 44 { unmap_op(m); return 0; }
   if k == 45 { emit(m, 2853897184); return 0; }      # sys_limit: mov x0, x27
   if k == 46 { cap_op(m); return 0; }
+  # sys_seek(m,fd,offset,whence): signed 64-bit file offset; no arena pointer.
+  # Kernel validates fd, offset and whence; normalise Darwin errno as usual.
+  if k == 47 {
+    emit(m, 2852193248);             # mov x0, x1
+    emit(m, 2852258785);             # mov x1, x2
+    emit(m, 2852324322);             # mov x2, x3
+    syscall(m, 62, 199);             # lseek: Linux AArch64 / Darwin ARM64
+    return 0;
+  }
+  # f_axpy2(m,dst,src,scalar_bits): two binary64 lanes, independent
+  # multiply and add, never fused. Both spans checked before any load.
+  # Conservatively preserve the last 8 reserved bytes of the arena.
+  if k == 48 {
+    emit(m, 3506447076);             # sub x4,x23,#8
+    emit(m, 3942907967); guard(m,9,3); # cmp x1,x4; b.ls
+    emit(m, 3942907999); guard(m,9,3); # cmp x2,x4; b.ls
+    emit(m, 2332099457);             # add x1,x28,x1
+    emit(m, 2332164994);             # add x2,x28,x2
+    emit(m, 1035993120);             # ldr q0,[x1]
+    emit(m, 1035993153);             # ldr q1,[x2]
+    emit(m, 1309150306);             # dup v2.2d,x3
+    emit(m, 1851972641);             # fmul v1.2d,v1.2d,v2.2d
+    emit(m, 1315034112);             # fadd v0.2d,v0.2d,v1.2d
+    emit(m, 1031798816);             # str q0,[x1]
+    movz(m,0,0,0);
+    return 0;
+  }
+  # f_dot2(m,acc_bits,a,b): vector multiply, then sequential scalar adds.
+  # No horizontal reduction or FMA; preserve the two original roundings.
+  if k == 49 {
+    emit(m,3506447076);             # sub x4,x23,#8
+    emit(m,3942907999); guard(m,9,3);
+    emit(m,3942908031); guard(m,9,3);
+    emit(m,2332164994);             # add x2,x28,x2
+    emit(m,2332230531);             # add x3,x28,x3
+    emit(m,2657550368);             # fmov d0,x1
+    emit(m,1035993153);             # ldr q1,[x2]
+    emit(m,1035993186);             # ldr q2,[x3]
+    emit(m,1851972641);             # fmul v1.2d,v1.2d,v2.2d
+    emit(m,509683712);             # fadd d0,d0,d1
+    emit(m,1578632226);             # dup d2,v1.d[1]
+    emit(m,509749248);             # fadd d0,d0,d2
+    emit(m,2657484800);             # fmov x0,d0
+    return 0;
+  }
   if k >= 20 { float_op(m, k); }
   return 0;
 }

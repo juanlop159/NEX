@@ -52,13 +52,24 @@ fn builtin_id(m, a, n) {
   if span_eq(m, a, n, "i64") { return 37; }
   if span_eq(m, a, n, "f64") { return 38; }
   if span_eq(m, a, n, "is_i64") { return 39; }
+  if span_eq(m, a, n, "file_size") { return 40; }
+  if span_eq(m, a, n, "read_range") { return 41; }
+  if span_eq(m, a, n, "tensor_gemm") { return 42; }
+  if span_eq(m, a, n, "tensor_conv3") { return 43; }
+  if span_eq(m, a, n, "tensor_mha") { return 44; }
+  if span_eq(m, a, n, "tensor_tile") { return 45; }
+  if span_eq(m, a, n, "tensor_widen") { return 46; }
+  if span_eq(m, a, n, "tensor_ohwi") { return 47; }
   return 0;
 }
 fn builtin_arity(id) {
   if id == 16 || id == 18 { return 0; }
   if id == 10 || id == 11 || id == 19 || id == 28 || id == 33 || id == 35 { return 2; }
-  if id == 21 || id == 22 || id == 34 { return 3; }
-  if id == 13 || id == 14 { return 4; }
+  if id == 21 || id == 22 || id == 34 || id == 41 { return 3; }
+  if id == 13 || id == 14 || id == 46 || id == 47 { return 4; }
+  if id == 42 { return 5; }
+  if id == 43 { return 7; }
+  if id == 44 || id == 45 { return 8; }
   if id == 23 { return 2; }
   return 1;
 }

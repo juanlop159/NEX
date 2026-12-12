@@ -1,0 +1,111 @@
+# Additional U-Net operators. HWC throughout, no learned weight conversion
+# outside NEX. GroupNorm is global over each spatial channel group.
+use "unet_ops.nex";
+
+fn nu_has(s,name) {
+  let entries=s[2][1]; let i=0;
+  while i<len(entries) { if entries[i][0]==name { return 1; } i=i+1; }
+  return 0;
+}
+fn nu_concat(a,b,h,w,ca,cb) {
+  nt_dim(h); nt_dim(w); nt_dim(ca); nt_dim(cb);
+  nt_shape(a,h*w*ca); nt_shape(b,h*w*cb); nt_dim(h*w*(ca+cb));
+  let out=array(h*w*(ca+cb)); let i=0;
+  while i<h*w {
+    let j=0;
+    while j<ca { out[i*(ca+cb)+j]=a[i*ca+j]; j=j+1; }
+    j=0; while j<cb { out[i*(ca+cb)+ca+j]=b[i*cb+j]; j=j+1; }
+    i=i+1;
+  }
+  return out;
+}
+fn nu_up2(x,h,w,c) {
+  nt_dim(h); nt_dim(w); nt_dim(c); nt_shape(x,h*w*c); nt_dim(4*h*w*c);
+  let out=array(4*h*w*c); let y=0;
+  while y<2*h {
+    let xx=0;
+    while xx<2*w {
+      let j=0;
+      while j<c {
+        out[(y*2*w+xx)*c+j]=x[(floor(y/2)*w+floor(xx/2))*c+j]; j=j+1;
+      }
+      xx=xx+1;
+    }
+    y=y+1;
+  }
+  return out;
+}
+# Diffusers padding=0: append one zero row/column at bottom/right,
+# valid stride-two 3x3 correlation. The retained stride-one centers are
+# (1,1),(1,3),... in that padded tensor.
+fn nu_down2(s,x,name,h,w,c) {
+  nt_dim(h); nt_dim(w); nt_dim(c); assert(h%2==0 && w%2==0);
+  nt_shape(x,h*w*c); nt_dim((h+1)*(w+1)*c);
+  let pad=array((h+1)*(w+1)*c); let y=0;
+  while y<h {
+    let j=0; while j<w*c { pad[y*(w+1)*c+j]=x[y*w*c+j]; j=j+1; }
+    y=y+1;
+  }
+  let full=nu_conv3(s,pad,name,h+1,w+1,c,c);
+  let out=array(h*w*c/4); y=0;
+  while y<h/2 {
+    let xx=0;
+    while xx<w/2 {
+      let j=0;
+      while j<c {
+        out[(y*(w/2)+xx)*c+j]=full[((2*y+1)*(w+1)+2*xx+1)*c+j]; j=j+1;
+      }
+      xx=xx+1;
+    }
+    y=y+1;
+  }
+  return out;
+}
+# 1x1 original OIHW convolution. Tile spatial rows to retain GEMM cap.
+fn nu_shortcut(s,x,name,h,w,ci,co) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co);
+  nt_shape(x,h*w*ci); nt_dim(h*w*co); nt_dim(ci*co);
+  let raw=ne_param(s,concat(name,".weight"),nu_shape4(co,ci,1,1));
+  let weight=array(ci*co); let i=0;
+  while i<ci {
+    let j=0; while j<co { weight[i*co+j]=raw[j*ci+i]; j=j+1; }
+    i=i+1;
+  }
+  let bias=ne_param(s,concat(name,".bias"),ne_shape1(co));
+  let rows=h*w; let tile=min(rows,floor(50000000/(ci*co)));
+  assert(tile>=1 && rows*ci*co<=600000000);
+  let out=array(rows*co); let first=0;
+  while first<rows {
+    let count=min(tile,rows-first); let part=array(count*ci); i=0;
+    while i<len(part) { part[i]=x[first*ci+i]; i=i+1; }
+    let result=nx_linear(part,weight,bias,count,ci,co); i=0;
+    while i<len(result) { out[first*co+i]=result[i]; i=i+1; }
+    first=first+count;
+  }
+  return out;
+}
+fn nu_resnet(s,x,temb,name,h,w,ci,co,groups,td,eps) {
+  if ci==co { return nu_resnet_same(s,x,temb,name,h,w,ci,groups,td,eps); }
+  nt_shape(temb,td);
+  let y=nu_conv3(s,nu_silu(nu_norm(s,x,concat(name,".norm1"),h,w,ci,groups,eps)),concat(name,".conv1"),h,w,ci,co);
+  let time=nu_linear(s,nu_silu(temb),concat(name,".time_emb_proj"),1,td,co);
+  let i=0; while i<len(y) { y[i]=y[i]+time[i%co]; i=i+1; }
+  y=nu_conv3(s,nu_silu(nu_norm(s,y,concat(name,".norm2"),h,w,co,groups,eps)),concat(name,".conv2"),h,w,co,co);
+  return nx_add(nu_shortcut(s,x,concat(name,".conv_shortcut"),h,w,ci,co),y);
+}
+# Old checkpoint names or modern names; reject mixed/ambiguous schemas.
+# attention_head_dim=null in the pinned CIFAR configuration means one head.
+fn nu_attn(s,x,name,h,w,c,groups,eps) {
+  let rows=h*w; nt_shape(x,rows*c);
+  let a=nu_norm(s,x,concat(name,".group_norm"),h,w,c,groups,eps);
+  let old=nu_has(s,concat(name,".query.weight"));
+  let modern=nu_has(s,concat(name,".to_q.weight"));
+  nw_need(old+modern==1);
+  let qn=".query"; let kn=".key"; let vn=".value"; let on=".proj_attn";
+  if modern { qn=".to_q"; kn=".to_k"; vn=".to_v"; on=".to_out.0"; }
+  let q=nu_linear(s,a,concat(name,qn),rows,c,c);
+  let k=nu_linear(s,a,concat(name,kn),rows,c,c);
+  let v=nu_linear(s,a,concat(name,vn),rows,c,c);
+  let y=nx_mha(q,k,v,rows,rows,1,c,c);
+  return nx_add(x,nu_linear(s,y,concat(name,on),rows,c,c));
+}

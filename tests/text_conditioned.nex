@@ -1,0 +1,27 @@
+use "../lib/text_conditioned.nex";
+fn main() {
+  let mode=arg(0); let cfg=array(13); cfg[0]=2; cfg[1]=1; cfg[2]=4; cfg[3]=2;
+  cfg[4]=1; cfg[5]=1; cfg[6]=2; cfg[7]=1; cfg[8]=2; cfg[9]=2; cfg[10]=2; cfg[11]=3; cfg[12]=4;
+  let dec=array(6); dec[0]=3; dec[1]=1; dec[2]=2; dec[3]=1; dec[4]=1; dec[5]=2;
+  let textcfg=array(5); textcfg[0]=258; textcfg[1]=8; textcfg[2]=2; textcfg[3]=2; textcfg[4]=6;
+  let merges=array(4); merges[0]=97; merges[1]=98; merges[2]=256; merges[3]=97;
+  let raw=read("flow-text.safetensors"); let p=ng_load(raw,cfg); let decoder=ng_load_decoder(raw,cfg,dec);
+  let x=array(16); let i=0; while i<len(x) { x[i]=((i*7)%19-9)/8; i=i+1; }
+  let path="text-fixture.safetensors";
+  if mode==1 { textcfg[3]=3; ng_render_text(x,path,"ababa","a",merges,textcfg,p,decoder,cfg,dec,3,2,1); return 0; }
+  if mode==2 { ng_render_text(x,path,"","a",merges,textcfg,p,decoder,cfg,dec,3,2,1); return 0; }
+  let a=ng_render_text(x,path,"ababa","a",merges,textcfg,p,decoder,cfg,dec,3,2,1);
+  # "abab" is a degenerate stimulus for this periodic synthetic checkpoint.
+  # "abb" has IDs [256,98] and independently distinguishable context.
+  let b=ng_render_text(x,path,"abb","a",merges,textcfg,p,decoder,cfg,dec,3,2,1);
+  let diff=0; i=0;
+  while i<len(x) { diff=diff+abs(a[0][i]-b[0][i]); print(a[0][i]); i=i+1; }
+  assert(diff>1e-9);
+  i=0; while i<len(x) { print(b[0][i]); i=i+1; }
+  let z=array(48); let w=array(48); i=0;
+  while i<48 { z[i]=a[1][i]; w[i]=a[1][48+i]; i=i+1; }
+  png("text-a0.png",8,2,z); png("text-a1.png",8,2,w);
+  i=0; while i<48 { z[i]=b[1][i]; w[i]=b[1][48+i]; i=i+1; }
+  png("text-b0.png",8,2,z); png("text-b1.png",8,2,w);
+  print("PASS text-conditioned reference pipeline");
+}

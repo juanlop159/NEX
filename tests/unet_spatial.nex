@@ -1,0 +1,15 @@
+use "../lib/unet_spatial.nex";
+fn main() {
+  let mode=arg(0); let x=array(24); let i=0;
+  while i<24 { x[i]=(i-12)/8; i=i+1; }
+  let s=ne_open("unet-spatial.safetensors");
+  if mode==1 { nu_down2(s,x,"down",3,4,2); return 0; }
+  if mode==2 { nu_concat(x,x,2,3,2,2); return 0; }
+  if mode==3 { nu_up2(x,2,3,2); return 0; }
+  let y=nu_down2(s,x,"down",2,6,2);
+  i=0; while i<len(y) { print(y[i]); i=i+1; }
+  let z=nu_up2(y,1,3,2); i=0; while i<len(z) { print(z[i]); i=i+1; }
+  let cat=nu_concat(x,z,2,6,2,2); i=0; while i<len(cat) { print(cat[i]); i=i+1; }
+  let a=nu_shortcut(s,x,"short",2,6,2,3); i=0; while i<len(a) { print(a[i]); i=i+1; }
+  print("PASS U-Net spatial operators");
+}

@@ -1,0 +1,10 @@
+use "../../lib/bert_tiny.nex";
+fn main() {
+  let ids=array(4); let seg=array(4);
+  ids[0]=101; ids[1]=7592; ids[2]=2088; ids[3]=102;
+  let a=nbt_encode("bert-tiny.safetensors",ids,seg);
+  let b=nbt_encode_text("bert-tiny.safetensors",read("vocab.txt"),"Hello world");
+  assert(len(a)==512 && len(b)==512);
+  let i=0; while i<len(a) { assert(a[i]==b[i]); i=i+1; }
+  print("PASS BERT ASCII text-to-hidden-state parity");
+}

@@ -1,0 +1,25 @@
+use "../lib/range_weights.nex";
+fn main() {
+  let mode=arg(0);
+  if mode==1 { read_range("sparse.safetensors",0-1,1); return 0; }
+  if mode==2 { read_range("sparse.safetensors",0.5,1); return 0; }
+  if mode==3 { read_range("sparse.safetensors",0,8388609); return 0; }
+  if mode==4 { read_range("sparse.safetensors",file_size("sparse.safetensors"),1); return 0; }
+  if mode==5 { read_range("absent.safetensors",0,0); return 0; }
+  if mode==6 { read_range("sparse.safetensors",274877906945,0); return 0; }
+  if mode==7 { read_range("",0,0); return 0; }
+  if mode==8 { read_range("sparse.safetensors",0,0-1); return 0; }
+  if mode==9 { nrw_load("sparse.safetensors","tail",3,2); return 0; }
+  if mode==10 { nrw_load("sparse.safetensors","tail",1,2); return 0; }
+  assert(arity("file_size")==1 && arity("read_range")==3);
+  let size=file_size("sparse.safetensors");
+  assert(size>4294967296);
+  assert(len(read_range("sparse.safetensors",size,0))==0);
+  let vals=nrw_load("sparse.safetensors","tail",1,2);
+  assert(vals[0]==0-2 && vals[1]==nw_pow2(0-133));
+  let zero=nrw_load("sparse.safetensors","bulk",1073741824,1);
+  assert(zero[0]==0);
+  let full=read_range("sparse.safetensors",size-8,8);
+  assert(full[0]==128 && full[1]==63 && full[2]==0 && full[3]==192 && full[4]==1);
+  print("PASS direct VM checkpoint ranges beyond 4 GiB");
+}

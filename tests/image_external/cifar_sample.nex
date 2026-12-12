@@ -1,0 +1,14 @@
+use "../../lib/cifar_sample.nex";
+fn main() {
+  let data=read("cifar-noise.bin"); let count=32*32*3; let steps=4;
+  assert(len(data)==4*count*(steps+1));
+  let initial=nw_decode_span(data,0,"F32",count); let noise=list(); let i=0;
+  while i<steps { push(noise,nw_decode_span(data,4*count*(i+1),"F32",count)); i=i+1; }
+  let trace=nu_cifar_sample("ddpm-cifar10.safetensors",initial,noise,32,steps);
+  assert(len(trace)==steps); i=0;
+  while i<steps {
+    let j=0; while j<count { print(trace[i][j]); j=j+1; } i=i+1;
+  }
+  png("cifar-sample.png",32,32,nu_cifar_rgb(trace[steps-1],32));
+  print("PASS CIFAR10 four-step sample");
+}

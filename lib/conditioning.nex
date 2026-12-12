@@ -1,0 +1,100 @@
+# Conditioning primitives for shared image/video transformer architectures.
+# No pretrained model or model-specific interoperability is claimed.
+use "transformer.nex";
+
+# Sinusoidal time embedding, adjacent sin/cos pairs, no trainable parameters.
+fn nc_time(t,d,theta) {
+  nt_dim(d); assert(d%2==0 && t>=0 && t<=1 && theta>1 && theta<=1e12);
+  let out=array(d); let j=0;
+  while j<d {
+    let a=t*exp((0-j/d)*log(theta));
+    out[j]=sin(a); out[j+1]=cos(a); j=j+2;
+  }
+  return out;
+}
+# 3-axis positions matching nv_patch order (time, y, x).
+# Returns flat [tokens,3] patch-grid coordinates, not pixel coordinates.
+fn nc_grid(f,h,w,pt,ph,pw) {
+  nt_dim(f); nt_dim(h); nt_dim(w); nt_dim(pt); nt_dim(ph); nt_dim(pw);
+  assert(f%pt==0 && h%ph==0 && w%pw==0);
+  let ft=f/pt; let hh=h/ph; let ww=w/pw;
+  nt_dim(ft*hh*ww*3); let out=array(ft*hh*ww*3); let i=0;
+  let t=0; while t<ft {
+    let y=0; while y<hh {
+      let x=0; while x<ww {
+        out[i]=t; out[i+1]=y; out[i+2]=x; i=i+3; x=x+1;
+      } y=y+1;
+    } t=t+1;
+  }
+  return out;
+}
+# Separate rotary frequency bands per axis. Features of each head are
+# [time band, y band, x band], each band has an even, positive dimension.
+# Frequency restarts for each axis; not a named model's RoPE convention.
+fn nc_rope3(x,pos,rows,heads,dt,dy,dx,theta) {
+  nt_dim(rows); nt_dim(heads); nt_dim(dt); nt_dim(dy); nt_dim(dx);
+  assert(dt%2==0 && dy%2==0 && dx%2==0 && theta>1 && theta<=1e12);
+  let d=dt+dy+dx; nt_shape(x,rows*heads*d); nt_shape(pos,rows*3);
+  nt_finite(x); nt_finite(pos); let out=array(len(x)); let r=0;
+  while r<rows {
+    let h=0;
+    while h<heads {
+      let axis=0; let offset=0;
+      while axis<3 {
+        let width=dt; if axis==1 { width=dy; } if axis==2 { width=dx; }
+        let p=pos[r*3+axis]; assert(abs(p)<=1000000); let j=0;
+        while j<width {
+          let a=p*exp((0-j/width)*log(theta)); let cs=cos(a); let sn=sin(a);
+          let at=(r*heads+h)*d+offset+j;
+          out[at]=x[at]*cs-x[at+1]*sn; out[at+1]=x[at]*sn+x[at+1]*cs; j=j+2;
+        }
+        offset=offset+width; axis=axis+1;
+      }
+      h=h+1;
+    }
+    r=r+1;
+  }
+  return out;
+}
+# Adaptive layer norm with per-feature shift/scale from an external conditioner:
+# normalise over features, then multiply by (1+scale) and add shift.
+fn nc_adaln(x,shift,scale,rows,d,eps) {
+  nt_dim(rows); nt_dim(d); nt_shape(x,rows*d); nt_shape(shift,d); nt_shape(scale,d);
+  nt_finite(shift); nt_finite(scale);
+  let gain=array(d); let j=0;
+  while j<d { gain[j]=1+scale[j]; j=j+1; }
+  return nt_layernorm(x,gain,shift,rows,d,eps);
+}
+# Residual gating per feature; a zero gate is exact identity.
+fn nc_residual(x,branch,gate,rows,d) {
+  nt_dim(rows); nt_dim(d); nt_shape(x,rows*d); nt_shape(branch,rows*d); nt_shape(gate,d);
+  nt_finite(x); nt_finite(branch); nt_finite(gate); let out=array(len(x)); let i=0;
+  while i<len(x) { out[i]=x[i]+gate[i%d]*branch[i]; i=i+1; }
+  return out;
+}
+# Conditioned cross-attention branch. Queries are latent tokens and keys/values
+# are context embeddings. params: Wq,bq,Wk,bk,Wv,bv,Wo,bo.
+# Matrices are [input, output]; latent width is heads*head_dim.
+fn nc_cross(x,context,params,nq,nk,heads,head_dim,context_dim) {
+  nt_dim(heads); nt_dim(head_dim); nt_dim(context_dim); let d=heads*head_dim;
+  nt_dim(d); assert(len(params)==8);
+  let q=nx_linear(x,params[0],params[1],nq,d,d);
+  let k=nx_linear(context,params[2],params[3],nk,context_dim,d);
+  let v=nx_linear(context,params[4],params[5],nk,context_dim,d);
+  let a=nx_mha(q,k,v,nq,nk,heads,head_dim,head_dim);
+  return nx_linear(a,params[6],params[7],nq,d,d);
+}
+# Adaptive conditioner vectors are [shift,scale,gate] from a separate network.
+# Cross-attention conditions image/video latent tokens without embedding text
+# directly in the latent tensor. This is one residual branch, not a full DiT.
+fn nc_condition(x,context,modulation,params,nq,nk,heads,head_dim,context_dim,eps) {
+  nt_dim(heads); nt_dim(head_dim); let d=heads*head_dim; nt_dim(d);
+  nt_shape(modulation,3*d); nt_finite(modulation);
+  let shift=array(d); let scale=array(d); let gate=array(d); let j=0;
+  while j<d {
+    shift[j]=modulation[j]; scale[j]=modulation[d+j]; gate[j]=modulation[2*d+j]; j=j+1;
+  }
+  let a=nc_adaln(x,shift,scale,nq,d,eps);
+  let b=nc_cross(a,context,params,nq,nk,heads,head_dim,context_dim);
+  return nc_residual(x,b,gate,nq,d);
+}

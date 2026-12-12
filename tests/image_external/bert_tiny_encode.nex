@@ -1,0 +1,11 @@
+use "../../lib/bert_tiny.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0 || mode==1);
+  let ids=array(4); let types=array(4);
+  ids[0]=101; ids[1]=7592; ids[2]=2088; ids[3]=102;
+  if mode==1 { ids[2]=102; types[2]=1; types[3]=1; }
+  let y=nbt_encode("bert-tiny.safetensors",ids,types);
+  assert(len(y)==512); let i=0;
+  while i<len(y) { print(y[i]); i=i+1; }
+  print("PASS BERT-Tiny hidden states");
+}

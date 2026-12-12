@@ -1,0 +1,147 @@
+# Native VM unit fixture: force an actual moving collection inside every
+# accelerated builtin, just before it acquires raw input addresses.
+use "../vm/core.nex";
+use "../vm/numfmt.nex";
+use "../vm/loader.nex";
+use "../vm/interp.nex";
+use "../vm/builtins.nex";
+use "../vm/mathlib.nex";
+use "../heap.nex";
+use "../rt_native.nex";
+
+fn tg_array(m,n) {
+  let a=alloc(m,4,n+2);
+  if failed(m) { return 0; }
+  st64(m,a+8,n);
+  push(m,mkref(4,a));
+  return 0;
+}
+fn tg_num(m,n) { push(m,f_int(n)); return 0; }
+fn tg_force(m) {
+  gs(m,12,g(m,11)-g(m,9));
+  return g(m,14);
+}
+fn tg_reset(m) {
+  gs(m,6,0);
+  gs(m,12,div(g(m,13),4));
+  return 0;
+}
+fn tg_gemm(m) {
+  tg_array(m,2); tg_array(m,4);
+  arr_put(m,sget(m,0),0,f_int(2)); arr_put(m,sget(m,0),1,f_int(3));
+  let j=0; while j<4 { arr_put(m,sget(m,1),j,f_int(j+1)); j=j+1; }
+  let old=vaddr(sget(m,0));
+  push(m,sget(m,0)); push(m,sget(m,1)); tg_num(m,1); tg_num(m,2); tg_num(m,2);
+  let before=tg_force(m); bi_gemm(m,2);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,0))==old { return 1; }
+  let r=sget(m,2);
+  if arr_len(m,r)!=2 || arr_at(m,r,0)!=f_int(11) || arr_at(m,r,1)!=f_int(16) { return 2; }
+  if arr_at(m,sget(m,0),0)!=f_int(2) || arr_at(m,sget(m,1),3)!=f_int(4) { return 3; }
+  return 0;
+}
+fn tg_conv(m) {
+  tg_reset(m);
+  tg_array(m,2); tg_array(m,18); tg_array(m,1);
+  arr_put(m,sget(m,0),0,f_int(2)); arr_put(m,sget(m,0),1,f_int(3));
+  arr_put(m,sget(m,1),8,f_int(4)); arr_put(m,sget(m,1),9,f_int(5));
+  arr_put(m,sget(m,2),0,f_int(1));
+  let old=vaddr(sget(m,1));
+  push(m,sget(m,0)); push(m,sget(m,1)); push(m,sget(m,2));
+  tg_num(m,1); tg_num(m,1); tg_num(m,2); tg_num(m,1);
+  let before=tg_force(m); bi_conv3(m,3);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,1))==old { return 4; }
+  let r=sget(m,3);
+  if arr_len(m,r)!=1 || arr_at(m,r,0)!=f_int(24) { return 5; }
+  if arr_at(m,sget(m,1),8)!=f_int(4) || arr_at(m,sget(m,2),0)!=f_int(1) { return 6; }
+  return 0;
+}
+fn tg_mha(m) {
+  tg_reset(m);
+  tg_array(m,2); tg_array(m,4); tg_array(m,4);
+  let j=0; while j<4 { arr_put(m,sget(m,2),j,f_int(2*(j+1))); j=j+1; }
+  let old=vaddr(sget(m,2));
+  push(m,sget(m,0)); push(m,sget(m,1)); push(m,sget(m,2));
+  tg_num(m,1); tg_num(m,2); tg_num(m,1); tg_num(m,2); tg_num(m,2);
+  let before=tg_force(m); bi_mha(m,3);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,2))==old { return 7; }
+  let r=sget(m,3);
+  if arr_len(m,r)!=2 || arr_at(m,r,0)!=f_int(4) || arr_at(m,r,1)!=f_int(6) { return 8; }
+  if arr_at(m,sget(m,2),3)!=f_int(8) { return 9; }
+  return 0;
+}
+# Force the source byte string to move inside both widening builtins.
+fn tg_widen(m) {
+  tg_reset(m);
+  let at=A_TMP();
+  st8(m,at,42); st8(m,at+1,0); st8(m,at+2,60);
+  st8(m,at+3,0); st8(m,at+4,192); st8(m,at+5,1); st8(m,at+6,0);
+  push(m,new_string(m,at,7));
+  st8(m,at,70); st8(m,at+1,49); st8(m,at+2,54);
+  push(m,new_string(m,at,3));
+  let old=vaddr(sget(m,0));
+  push(m,sget(m,0)); tg_num(m,1); push(m,sget(m,1)); tg_num(m,3);
+  let before=tg_force(m); bi_widen(m,2,46);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,0))==old { return 10; }
+  let r=sget(m,2);
+  if arr_len(m,r)!=3 || arr_at(m,r,0)!=f_int(1) || arr_at(m,r,1)!=f_int(0-2) ||
+     arr_at(m,r,2)!=shl(999,52) || sbyte_of(m,sget(m,0),0)!=42 { return 11; }
+  return 0;
+}
+fn tg_ohwi(m) {
+  tg_reset(m);
+  let at=A_TMP(); let i=0;
+  while i<73 { st8(m,at+i,0); i=i+1; }
+  st8(m,at,42); st8(m,at+3,128); st8(m,at+4,63);
+  st8(m,at+40,64);
+  push(m,new_string(m,at,73));
+  let old=vaddr(sget(m,0));
+  push(m,sget(m,0)); tg_num(m,1); tg_num(m,2); tg_num(m,1);
+  let before=tg_force(m); bi_widen(m,1,47);
+  if failed(m) || g(m,14)!=before+1 || vaddr(sget(m,0))==old { return 12; }
+  let r=sget(m,1);
+  if arr_len(m,r)!=18 || arr_at(m,r,0)!=f_int(1) || arr_at(m,r,1)!=f_int(2) ||
+     sbyte_of(m,sget(m,0),0)!=42 { return 13; }
+  i=2; while i<18 { if arr_at(m,r,i)!=0 { return 14; } i=i+1; }
+  return 0;
+}
+# The independent Python fixture contains fixed 16-byte records:
+# little endian [u32 input bits][u32 format tag][u64 expected f64 bits].
+# All-ones expected bits indicate a nonfinite encoding that must fail.
+fn tg_exhaustive(m) {
+  let path=A_TMP()+2048;
+  if sys_arg(m,1,path,4096)<=0 { return 15; }
+  let n=fs_read(m,path,A_FILE(),FILE_MAX());
+  if n!=231072*16 { return 16; }
+  let i=0;
+  while i<n {
+    let at=A_FILE()+i;
+    let bits=bi_weight_word(m,at,4); let tag=bi_weight_word(m,at+4,4);
+    let expected=ld64(m,at+8); let result=0;
+    if tag==0 { result=bi_weight_bits(m,bits,10,5,15); }
+    else {
+      if tag==1 { result=bi_weight_bits(m,bits,7,8,127); }
+      else {
+        if tag!=2 { return 17; }
+        result=bi_weight_bits(m,bits,23,8,127);
+      }
+    }
+    if expected==0-1 {
+      if !failed(m) || result!=0 { return 18; }
+      gs(m,1,0); gs(m,18,0);
+    } else {
+      if failed(m) || result!=expected { return 19; }
+    }
+    i=i+16;
+  }
+  return 0;
+}
+fn main() {
+  let m=mem_new(); heap_setup(m);
+  let status=tg_gemm(m); if status!=0 { return status; }
+  status=tg_conv(m); if status!=0 { return status; }
+  status=tg_mha(m); if status!=0 { return status; }
+  status=tg_widen(m); if status!=0 { return status; }
+  status=tg_ohwi(m); if status!=0 { return status; }
+  if sys_argc(m)>1 { return tg_exhaustive(m); }
+  return 0;
+}

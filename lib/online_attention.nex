@@ -1,0 +1,68 @@
+# Packed multihead online attention, bounded reference implementation.
+use "tensor.nex";
+# Q/K [token,head,d], V/output [token,head,dv].
+# A distinct half-open interval per query/head; an empty interval yields zero.
+# Scratch is block_size score values; the output row doubles as accumulator.
+fn no_mha(q,k,v,lo,hi,nq,nk,heads,d,dv,block_size) {
+  nt_dim(nq); nt_dim(nk); nt_dim(heads); nt_dim(d); nt_dim(dv); nt_dim(block_size);
+  assert(block_size<=4096);
+  nt_shape(q,nq*heads*d); nt_shape(k,nk*heads*d); nt_shape(v,nk*heads*dv);
+  nt_shape(lo,nq*heads); nt_shape(hi,nq*heads); nt_dim(nq*heads*dv);
+  nt_finite(q); nt_finite(k); nt_finite(v);
+  let work=0; let row=0;
+  while row<nq*heads {
+    assert(lo[row]>=0 && lo[row]<=hi[row] && hi[row]<=nk);
+    assert(floor(lo[row])==lo[row] && floor(hi[row])==hi[row]);
+    work=work+(hi[row]-lo[row])*(d+dv);
+    assert(work<=50000000); row=row+1;
+  }
+  let out=array(nq*heads*dv); let scores=array(block_size); let scale=sqrt(d);
+  row=0;
+  while row<nq*heads {
+    let head=row%heads; let dst=row*dv; let start=lo[row];
+    let peak=0-1e300; let sum=0;
+    while start<hi[row] {
+      let count=min(block_size,hi[row]-start); let top=0-1e300;
+      let j=0;
+      while j<count {
+        let src=((start+j)*heads+head)*d;
+        let z=0; let t=0;
+        while t<d { z=z+q[row*d+t]*k[src+t]; t=t+1; }
+        scores[j]=z/scale; top=max(top,scores[j]); j=j+1;
+      }
+      let next=max(peak,top); let shrink=0;
+      if sum>0 { shrink=exp(peak-next); }
+      sum=sum*shrink; let t=0;
+      while t<dv { out[dst+t]=out[dst+t]*shrink; t=t+1; }
+      j=0;
+      while j<count {
+        let p=exp(scores[j]-next); sum=sum+p;
+        let src=((start+j)*heads+head)*dv; t=0;
+        while t<dv { out[dst+t]=out[dst+t]+p*v[src+t]; t=t+1; }
+        j=j+1;
+      }
+      peak=next; start=start+count;
+    }
+    if sum>0 {
+      let t=0; while t<dv { out[dst+t]=out[dst+t]/sum; t=t+1; }
+    }
+    row=row+1;
+  }
+  return out;
+}
+# Inclusive causal diagonal, with a bounded preceding-token window.
+# The query position is first_query+i, expressed in the key coordinate space.
+# A window of nk covers all preceding keys. No future keys are admitted.
+fn no_causal(nq,nk,heads,first_query,window) {
+  nt_dim(nq); nt_dim(nk); nt_dim(heads); nt_dim(nq*heads); nt_dim(window);
+  assert(first_query>=0 && floor(first_query)==first_query && first_query+nq<=nk && window<=nk);
+  let lo=array(nq*heads); let hi=array(nq*heads); let i=0;
+  while i<nq {
+    let end=first_query+i+1; let h=0;
+    while h<heads {
+      lo[i*heads+h]=max(0,end-window); hi[i*heads+h]=end; h=h+1;
+    }
+    i=i+1;
+  }
+  let out=list(); push(out,lo); push(out,hi); return out;
+}

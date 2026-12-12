@@ -1,0 +1,132 @@
+# IMAGE reference pipeline: patch projection -> time conditioning -> 3D self
+# attention -> context cross attention -> SwiGLU -> velocity -> Heun -> RGB.
+# Artificial-checkpoint architecture, not a pretrained DiT or production backend.
+use "conditioning.nex";
+use "video_model.nex";
+use "image_model.nex";
+use "latent_decoder.nex";
+use "weights.nex";
+
+# config [T,H,W,C,pt,ph,pw,heads,dt,dy,dx,hidden,context_dim].
+# dt/dy/dx are even per-head rotary band widths; hidden is feedforward width.
+fn ng_dims(cfg) {
+  assert(len(cfg)==13); let i=0;
+  while i<len(cfg) { nt_dim(cfg[i]); i=i+1; }
+  assert(cfg[0]%cfg[4]==0 && cfg[1]%cfg[5]==0 && cfg[2]%cfg[6]==0);
+  assert(cfg[8]%2==0 && cfg[9]%2==0 && cfg[10]%2==0);
+  let patch=cfg[3]*cfg[4]*cfg[5]*cfg[6];
+  let rows=cfg[0]/cfg[4]*cfg[1]/cfg[5]*cfg[2]/cfg[6];
+  let hd=cfg[8]+cfg[9]+cfg[10]; let d=cfg[7]*hd;
+  nt_dim(patch); nt_dim(rows); nt_dim(d); nt_dim(rows*d); nt_dim(rows*patch);
+  nt_dim(d*d); nt_dim(d*cfg[11]); nt_dim(cfg[12]*d); nt_dim(d*patch); nt_dim(3*d*d);
+  let out=array(4); out[0]=patch; out[1]=rows; out[2]=hd; out[3]=d; return out;
+}
+fn ng_s1(a) { let s=array(1); s[0]=a; return s; }
+fn ng_s2(a,b) { let s=array(2); s[0]=a; s[1]=b; return s; }
+fn ng_spec(names,shapes,name,shape) { push(names,name); push(shapes,shape); return 0; }
+# Checkpoint schema has 28 tensors. Dense weights are [input,output].
+fn ng_load(data,cfg) {
+  let dims=ng_dims(cfg); let p=dims[0]; let d=dims[3]; let h=cfg[11]; let c=cfg[12];
+  let n=list(); let s=list();
+  ng_spec(n,s,"in.w",ng_s2(p,d)); ng_spec(n,s,"in.b",ng_s1(d));
+  ng_spec(n,s,"time.w",ng_s2(d,3*d)); ng_spec(n,s,"time.b",ng_s1(3*d));
+  ng_spec(n,s,"self.qw",ng_s2(d,d)); ng_spec(n,s,"self.qb",ng_s1(d));
+  ng_spec(n,s,"self.kw",ng_s2(d,d)); ng_spec(n,s,"self.kb",ng_s1(d));
+  ng_spec(n,s,"self.vw",ng_s2(d,d)); ng_spec(n,s,"self.vb",ng_s1(d));
+  ng_spec(n,s,"self.ow",ng_s2(d,d)); ng_spec(n,s,"self.ob",ng_s1(d));
+  ng_spec(n,s,"cross.qw",ng_s2(d,d)); ng_spec(n,s,"cross.qb",ng_s1(d));
+  ng_spec(n,s,"cross.kw",ng_s2(c,d)); ng_spec(n,s,"cross.kb",ng_s1(d));
+  ng_spec(n,s,"cross.vw",ng_s2(c,d)); ng_spec(n,s,"cross.vb",ng_s1(d));
+  ng_spec(n,s,"cross.ow",ng_s2(d,d)); ng_spec(n,s,"cross.ob",ng_s1(d));
+  ng_spec(n,s,"ff.gw",ng_s2(d,h)); ng_spec(n,s,"ff.gb",ng_s1(h));
+  ng_spec(n,s,"ff.uw",ng_s2(d,h)); ng_spec(n,s,"ff.ub",ng_s1(h));
+  ng_spec(n,s,"ff.dw",ng_s2(h,d)); ng_spec(n,s,"ff.db",ng_s1(d));
+  ng_spec(n,s,"out.w",ng_s2(d,p)); ng_spec(n,s,"out.b",ng_s1(p));
+  return nw_load_many(data,n,s);
+}
+fn ng_velocity(x,ctx,nctx,p,cfg,t) {
+  let dm=ng_dims(cfg); let pd=dm[0]; let rows=dm[1]; let hd=dm[2]; let d=dm[3];
+  assert(len(p)==28 && t>=0 && t<=1); nt_dim(nctx); nt_shape(ctx,nctx*cfg[12]);
+  let patches=nv_patch(x,cfg[0],cfg[1],cfg[2],cfg[3],cfg[4],cfg[5],cfg[6]);
+  let a=nx_linear(patches,p[0],p[1],rows,pd,d);
+  let time=nc_time(t,d,10000);
+  let mod=nx_linear(time,p[2],p[3],1,d,3*d);
+  let pos=nc_grid(cfg[0],cfg[1],cfg[2],cfg[4],cfg[5],cfg[6]);
+  let gain=array(d); let bias=array(d); let i=0;
+  while i<d { gain[i]=1; i=i+1; }
+  let norm=nt_layernorm(a,gain,bias,rows,d,0.00001);
+  let q=nc_rope3(nx_linear(norm,p[4],p[5],rows,d,d),pos,rows,cfg[7],cfg[8],cfg[9],cfg[10],10000);
+  let k=nc_rope3(nx_linear(norm,p[6],p[7],rows,d,d),pos,rows,cfg[7],cfg[8],cfg[9],cfg[10],10000);
+  let v=nx_linear(norm,p[8],p[9],rows,d,d);
+  let self=nx_mha(q,k,v,rows,rows,cfg[7],hd,hd);
+  let r=nx_add(a,nx_linear(self,p[10],p[11],rows,d,d));
+  let cross=list(); i=12; while i<20 { push(cross,p[i]); i=i+1; }
+  r=nc_condition(r,ctx,mod,cross,rows,nctx,cfg[7],hd,cfg[12],0.00001);
+  let ff=nx_ff(nt_layernorm(r,gain,bias,rows,d,0.00001),p[20],p[21],p[22],p[23],p[24],p[25],rows,d,cfg[11]);
+  let vel=nx_linear(nx_add(r,ff),p[26],p[27],rows,d,pd);
+  return nv_unpatch(vel,cfg[0],cfg[1],cfg[2],cfg[3],cfg[4],cfg[5],cfg[6]);
+}
+# Conditional and unconditional contexts must already be encoded.
+# Same token count is not required. Exact endpoints avoid unnecessary branches.
+fn ng_guided(x,ctx,nctx,empty,nempty,p,cfg,t,scale) {
+  assert(scale>=0 && scale<=100);
+  if scale==0 { return ng_velocity(x,empty,nempty,p,cfg,t); }
+  if scale==1 { return ng_velocity(x,ctx,nctx,p,cfg,t); }
+  return im_guidance(ng_velocity(x,empty,nempty,p,cfg,t),ng_velocity(x,ctx,nctx,p,cfg,t),scale);
+}
+# Explicit initial latent enables reproducibility without sharing RNGs.
+# Bounded uniform grid: no adaptive step claims. method 0 Euler, 1 Heun.
+fn ng_sample(initial,ctx,nctx,empty,nempty,p,cfg,steps,scale,method) {
+  let dm=ng_dims(cfg); nt_shape(initial,dm[0]*dm[1]); nt_finite(initial);
+  nt_dim(steps); assert(steps<=64 && (method==0 || method==1));
+  let x=initial; let i=0;
+  while i<steps {
+    let t=i/steps; let next=(i+1)/steps;
+    let v=ng_guided(x,ctx,nctx,empty,nempty,p,cfg,t,scale);
+    if method==0 { x=nv_flow_euler(x,v,t,next); }
+    else {
+      let e=nv_flow_euler(x,v,t,next);
+      let v1=ng_guided(e,ctx,nctx,empty,nempty,p,cfg,next,scale);
+      x=nv_flow_heun(x,v,v1,t,next);
+    }
+    nt_finite(x); i=i+1;
+  }
+  return x;
+}
+fn ng_seed(cfg,seed) {
+  let dm=ng_dims(cfg); return im_noise(dm[0]*dm[1],seed);
+}
+
+# Decoder configuration [hidden,groups,kt,kh,kw,scale].
+# It shares the latent shape with the generative model, not its model width.
+fn ng_decoder_dims(cfg,dec) {
+  ng_dims(cfg); assert(len(dec)==6); let i=0;
+  while i<len(dec) { nt_dim(dec[i]); i=i+1; }
+  assert(cfg[3]%dec[1]==0 && dec[3]%2==1 && dec[4]%2==1 && dec[5]<=16);
+  let rgb=3*dec[5]*dec[5];
+  nt_dim(dec[0]*dec[2]*dec[3]*dec[4]*cfg[3]);
+  nt_dim(dec[0]*rgb); nt_dim(cfg[0]*cfg[1]*cfg[2]*rgb);
+  return rgb;
+}
+fn ng_s5(a,b,c,d,e) {
+  let s=array(5); s[0]=a; s[1]=b; s[2]=c; s[3]=d; s[4]=e; return s;
+}
+fn ng_load_decoder(data,cfg,dec) {
+  let rgb=ng_decoder_dims(cfg,dec); let n=list(); let s=list(); let ci=cfg[3]; let h=dec[0];
+  ng_spec(n,s,"decoder.gain",ng_s1(ci)); ng_spec(n,s,"decoder.bias",ng_s1(ci));
+  ng_spec(n,s,"decoder.conv",ng_s5(h,dec[2],dec[3],dec[4],ci));
+  ng_spec(n,s,"decoder.cb",ng_s1(h));
+  ng_spec(n,s,"decoder.proj",ng_s2(h,rgb)); ng_spec(n,s,"decoder.pb",ng_s1(rgb));
+  return nw_load_many(data,n,s);
+}
+# Output is contiguous RGB8 [T,H*scale,W*scale,3].
+fn ng_decode_rgb(latent,p,cfg,dec) {
+  ng_decoder_dims(cfg,dec);
+  return nl_rgb8(nl_decode(latent,p,cfg[0],cfg[1],cfg[2],cfg[3],dec[0],dec[1],dec[2],dec[3],dec[4],dec[5],0.00001));
+}
+# Full numerical inference route with encoded contexts, loaded denoiser and decoder.
+fn ng_render(initial,ctx,nctx,empty,nempty,p,decoder,cfg,dec,steps,scale,method) {
+  ng_decoder_dims(cfg,dec);
+  let latent=ng_sample(initial,ctx,nctx,empty,nempty,p,cfg,steps,scale,method);
+  return ng_decode_rgb(latent,decoder,cfg,dec);
+}

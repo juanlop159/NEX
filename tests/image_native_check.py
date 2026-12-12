@@ -1,0 +1,84 @@
+"""IMAGE-specific native NEX VM conformance; independent numerical oracles.
+
+No automatic golden updates. Historical corpus remains exact. Unlike the
+generic no-argument corpus, these tests must provide real binary fixtures and
+selectors and require successful inference, not merely equal error messages.
+"""
+import math
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+import image_foundation_check as lab
+import weights_check
+import transformer_check
+import memory_compute_check
+import conditioning_check
+import latent_decoder_check
+import generative_check
+import taesd_kernels_check
+import weight_ranges_check
+import range_weights_check
+import range_matmul_check
+import tensor_gemm_check
+import tensor_conv3_check
+import tensor_mha_check
+import tensor_cache_check
+import online_attention_check
+import tensor_widen_check
+import conv_tiles_check
+import byte_bpe_check
+import text_encoder_check
+import text_conditioned_check
+import bert_gelu_check
+import wordpiece_check
+import ddpm_check
+import unet_ops_check
+import unet_spatial_check
+
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+PROGRAMS={
+    "examples/image_lab.nex", "tests/image_foundation.nex", "tests/image_invalid.nex",
+    "tests/video_model.nex", "tests/weights.nex", "tests/transformer.nex",
+    "tests/memory_compute.nex", "tests/conditioning.nex", "tests/latent_decoder.nex", "tests/generative.nex", "tests/taesd_primitives.nex", "tests/taesd_kernels.nex", "tests/weight_ranges.nex", "tests/range_weights.nex", "tests/range_matmul.nex", "tests/tensor_gemm.nex", "tests/tensor_conv3.nex", "tests/tensor_mha.nex", "tests/tensor_cache.nex", "tests/online_attention.nex", "tests/tensor_widen.nex", "tests/conv_tiles.nex", "tests/byte_bpe.nex", "tests/text_encoder.nex", "tests/text_conditioned.nex", "tests/bert_gelu.nex", "tests/wordpiece.nex", "tests/ddpm.nex", "tests/unet_ops.nex", "tests/unet_spatial.nex",
+}
+
+def check(command, png_pixels):
+    command=list(map(str,command))
+    with tempfile.TemporaryDirectory() as tmp:
+        work=pathlib.Path(tmp)
+        def invoke(rel,*args):
+            return subprocess.run(command+[str(ROOT/rel),*map(str,args)],cwd=work,
+                                  capture_output=True,text=True,timeout=300)
+        for name,marker in (
+            ("image_foundation","PASS tensor and diffusion reference"),
+            ("video_model","PASS spatiotemporal patch layout and flow integration"),
+            ("taesd_primitives","PASS TAESD layout and activation contracts"),
+            ("image_invalid","PASS invalid-input fixture compiles"),
+        ):
+            r=invoke("tests/"+name+".nex",*([0] if name=="image_invalid" else []))
+            assert r.returncode==0 and r.stdout.strip()==marker,(name,r.returncode,r.stdout,r.stderr)
+        for i in range(1,10):
+            r=invoke("tests/image_invalid.nex",i)
+            assert r.returncode==1 and "assert" in r.stderr.lower(),(i,r.returncode,r.stdout,r.stderr)
+        r=invoke("examples/image_lab.nex")
+        assert r.returncode==0 and "PASS learned synthetic image experiment" in r.stdout,(r.returncode,r.stdout,r.stderr)
+        lines=r.stdout.splitlines()
+        got=[float(lines[lines.index(k)+1]) for k in ("held-out class 0 MSE","held-out class 1 MSE","wrong-class MSE")]
+        assert all(math.isclose(a,b,rel_tol=1e-6,abs_tol=1e-8) for a,b in zip(got,lab.expected())),got
+        w,h,rgb=png_pixels((work/"image-lab.png").read_bytes())
+        assert (w,h)==(256,128)
+        samples=[lab.sample(lab.model(k),2026) for k in range(2)]
+        expected=bytearray()
+        for y in range(h):
+            for x in range(w):
+                value=samples[x//128][(y//16)*8+(x//16)%8]
+                pixel=math.floor(127.5*(1+value)+.5)
+                expected.extend((pixel,pixel,pixel))
+        assert rgb==expected,"native learned-image pixels differ from independent oracle"
+    # The fixture generators and numerical oracles are the same independent
+    # references used against the hosted fast and reference paths.
+    for module in (weights_check,transformer_check,memory_compute_check,conditioning_check,latent_decoder_check,generative_check,taesd_kernels_check,weight_ranges_check,range_weights_check,range_matmul_check,tensor_gemm_check,tensor_conv3_check,tensor_mha_check,tensor_cache_check,online_attention_check,tensor_widen_check,conv_tiles_check,byte_bpe_check,text_encoder_check,text_conditioned_check,bert_gelu_check,wordpiece_check,ddpm_check,unet_ops_check,unet_spatial_check):
+        module.main(command=command)
+    print("PASS IMAGE suite: real checkpoint fixtures, learned image pixels and numerical contracts")
