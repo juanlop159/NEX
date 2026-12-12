@@ -6,7 +6,7 @@ import pathlib
 import random
 import subprocess
 import tempfile
-from sd15_camera_path import plan,job_coords,evaluated_indices
+from sd15_camera_path import plan,job_coords,evaluated_indices,reuse_sources
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 TOOL=ROOT/"tools/creator_sd15_transition.nex"
@@ -55,6 +55,13 @@ def main():
     assert evaluated_indices(job)==[0,1,2,5,6]
     assert evaluated_indices(dict(job,hold_frame=2))==[0]
     assert job_coords(dict(job,hold_frame=2))==[(-3,1)]*7
+    loop=[[0,0,0],[1,2,0],[2,0,0],[3,2,0],[4,0,0]]
+    loop_job=dict(frames=5,camera_path=loop)
+    assert reuse_sources(dict(loop_job,reuse_identical=0))==list(range(5))
+    assert reuse_sources(dict(loop_job,reuse_identical=1))==list(range(5))
+    assert reuse_sources(dict(loop_job,reuse_identical=2))==[0,1,0,1,0]
+    assert reuse_sources(dict(loop_job,reuse_identical=2,hold_frame=1))==[0]*5
+    refused(lambda:reuse_sources(dict(frames=3,pan=[0,1],reuse_identical=2)))
     rng=random.Random(1729)
     for _ in range(128):
         frames=rng.randint(2,120)
@@ -72,7 +79,7 @@ def main():
     refused(lambda:job_coords(dict(job,pan=[0,0])))
     refused(lambda:job_coords(dict(job,hold_frame=7)))
     refused(lambda:evaluated_indices(dict(job,reuse_identical=True)))
-    print(f"PASS camera path host oracle: {legacy} legacy paths, 128 random paths, 13 refusals",flush=True)
+    print(f"PASS camera path host oracle: {legacy} legacy paths, 128 random paths, 4 reuse ledgers, 14 refusals",flush=True)
     assert not a.module_only or a.nex is not None
     if a.nex is None: return
     exe=a.nex.resolve(strict=True)
@@ -95,7 +102,17 @@ def main():
                         assert len(got)==len(want)
                         assert all(math.isclose(x,y,abs_tol=1e-12,rel_tol=1e-12) for x,y in zip(got,want))
                         actual_cases+=1
-            print(f"PASS focused camera module: {actual_cases} crops; transition not exercised")
+            for backend in ("run","interpret"):
+                for mode in (0,1,2):
+                    for hold in (-1,1):
+                        fixture=dict(side=8,frames=5,seed=17,keys=loop,reuse=mode,hold=hold)
+                        (d/"camera-fixture.json").write_text(json.dumps(fixture))
+                        result=subprocess.run([str(exe),backend,str(ROOT/"tests/camera_path_probe.nex"),"-1"],cwd=d,capture_output=True,text=True,timeout=60)
+                        assert result.returncode==0,(backend,result.stderr)
+                        j=dict(loop_job,reuse_identical=mode)
+                        if hold>=0: j["hold_frame"]=hold
+                        assert list(map(int,result.stdout.splitlines()))==reuse_sources(j)
+            print(f"PASS focused camera module: {actual_cases} crops and 12 source ledgers; transition not exercised")
             return
         for side in (8,16):
             j=dict(seed=17,end_seed=17,frames=7,steps=2,guidance=1,latent_side=side,
