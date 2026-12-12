@@ -63,9 +63,12 @@ atomic rename and fsync. The first report is created exclusively before
 the first phase, then atomically replaced at phase and oracle boundaries.
 Inspect state, active_phase, active_oracle, completed_oracles and phases
 while the run is active or after interruption. A partial report always
-has both pass booleans false. Completed oracle names are diagnostic
-evidence only: the current phase's captured log is committed when that
-phase returns. A failed phase retains the failing oracle name where
+has both pass booleans false. The current phase's captured log is committed when that phase returns.
+The runner checks the ordered oracle list against the registered plan at
+each phase boundary and again before publishing a terminal verdict.
+Missing, repeated, reordered or unexpected entries and conflicting
+failed_oracle markers cannot certify a pass. Hosted-only runs must omit
+native entries. The list checks coverage, not report authenticity. A failed phase retains the failing oracle name where
 available. A signal or runner loss does not convert incomplete work
 into a pass. This is progress persistence, not resumable QA execution.
 
