@@ -199,6 +199,7 @@ fn main() {
       if motion[0]==3 { manifest=concat(manifest,",\"noise_mode\":\"world-keyframes-q8\""); }
       else { manifest=concat(manifest,",\"noise_mode\":\"world-keyframes\""); }
       manifest=concat(manifest,concat(",\"camera_keys\":",text(motion[1][2])));
+      manifest=concat(manifest,concat(",\"camera_source_frames\":",ncp_sources_json(motion[4])));
       manifest=concat(manifest,concat(",\"world_height\":",text(motion[1][1][2])));
       manifest=concat(manifest,concat(",\"world_width\":",text(motion[1][1][3])));
       let origin=ncp_origin(motion[1],st_effective_frame(frame,motion));
