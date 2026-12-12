@@ -20,7 +20,7 @@ def frequencies(event):
     f=event[2]/1000
     b=event[5]/1_000_000
     return [hz for k in range(1,event[7]+1)
-            if (hz=f*k*math.sqrt((1+b*k*k)/(1+b)))<21600]
+            if (hz:=f*k*math.sqrt((1+b*k*k)/(1+b)))<21600]
 
 def validate_event(e,count):
     assert isinstance(e,list) and len(e)==10 and all(type(v) is int for v in e)
