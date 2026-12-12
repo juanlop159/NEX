@@ -50,12 +50,11 @@ def verify_prefix(out,state,w,h,n):
         assert inspect_png(frame_path(out,i),w,h)==r["sha256"],f"frame {i} changed"
 
 def crop(job,i):
-    i=job.get("hold_frame",i)
-    den=job["frames"]-1
-    return tuple((1 if d>=0 else -1)*((2*abs(d)*i+den)//(2*den)) for d in job["pan"])
+    from sd15_camera_path import job_coords
+    return job_coords(job)[i]
 
 def reusable(job,i):
-    return i>0 and job.get("reuse_identical")==1 and "pan" in job and crop(job,i)==crop(job,i-1)
+    return i>0 and job.get("reuse_identical")==1 and ("pan" in job or "camera_path" in job) and crop(job,i)==crop(job,i-1)
 
 def advance(out,identity,n,w,h,produce,limit=0):
     """Injectable producer for tests; never trust uncommitted media on resume."""
