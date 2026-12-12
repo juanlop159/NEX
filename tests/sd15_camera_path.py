@@ -116,3 +116,18 @@ def verify_camera_manifest(job,manifest,frame=0):
         value=manifest[key]
         assert type(value) is type(expected) and value==expected,key
         if isinstance(value,list): assert all(type(v) is int for v in value)
+
+def authoring_manifest(job):
+    side=job["side"]; frames=job["frames"]; units=job["units"]; ease=job["ease"]
+    hold=job["hold"]; reuse=job["reuse"]
+    assert type(hold) is int and -1<=hold<frames
+    p=plan(side,frames,job["keys"],units,ease)
+    j=dict(frames=frames,latent_side=side,camera_ease=ease,reuse_identical=reuse)
+    j["camera_path_q8" if units==256 else "camera_path"]=job["keys"]
+    if hold>=0: j["hold_frame"]=hold
+    coords=job_coords(j); sources=reuse_sources(j)
+    my,mx=p["origin"]; h,w=p["shape"]
+    rows=[[i,y-units*my,x-units*mx,sources[i]] for i,(y,x) in enumerate(coords)]
+    count=sum(i==v for i,v in enumerate(sources))
+    return dict(schema="nex-camera-plan/1",units=units,ease=ease,world_height=h,world_width=w,
+                frames=rows,evaluated_frames=count,reused_frames=frames-count)
