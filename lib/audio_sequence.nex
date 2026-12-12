@@ -1,0 +1,44 @@
+# Physical soundtrack scheduling at exact sample indices, no model or recordings.
+use "audio_modal.nex";
+fn nas_samples(frames,fps) {
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(fps>=4 && fps<=60 && floor(fps)==fps && 48000%fps==0);
+  assert(frames<=10*fps);
+  return frames*(48000/fps);
+}
+# Validate every event before allocating PCM or opening checkpoints.
+# [samples, active modes sum, mode-sample work, event count]
+fn nas_plan(frames,fps,events) {
+  let count=nas_samples(frames,fps);
+  assert(len(events)<=32);
+  let modes=0; let work=0; let i=0;
+  while i<len(events) {
+    let e=events[i]; let k=nam_event(e);
+    assert(e[0]+e[1]<=count);
+    modes=modes+k; work=work+k*e[1]; i=i+1;
+  }
+  assert(work<=2000000);
+  let p=array(4); p[0]=count; p[1]=modes; p[2]=work; p[3]=len(events); return p;
+}
+fn nas_job(job,frames) {
+  let seen=0; let es=0; let fps=0; let events=list(); let i=0;
+  while i+1<len(job) {
+    if job[i]=="audio_events" { assert(!seen); seen=1; events=job[i+1]; }
+    if job[i]=="audio_fps" { assert(!es); es=1; fps=job[i+1]; }
+    i=i+2;
+  }
+  assert(seen==es);
+  let out=list(); push(out,seen); push(out,fps); push(out,events);
+  if seen { push(out,nas_plan(frames,fps,events)); }
+  else { push(out,array(1)); }
+  return out;
+}
+fn nas_manifest(s,a) {
+  if !a[0] { return s; }
+  s=concat(s,",\"audio_mode\":\"modal-strike/1\"");
+  s=concat(s,concat(",\"audio_fps\":",text(a[1])));
+  s=concat(s,concat(",\"audio_events\":",text(a[3][3])));
+  s=concat(s,concat(",\"audio_modes\":",text(a[3][1])));
+  s=concat(s,concat(",\"audio_mode_samples\":",text(a[3][2])));
+  return s;
+}
