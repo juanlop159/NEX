@@ -105,8 +105,42 @@ def main():
                   dict(job,end_seed=job["seed"],pan=[0,.5]),dict(job,end_seed=job["seed"],pan=[9,0])):
             r=run(-1,0,j)
             assert r.returncode!=0 and not r.stdout,(r.stdout,r.stderr)
+        # A matched stationary control retains the SAME world geometry.
+        # In particular, pan=[0,0] is not an equivalent control for [0,2].
+        for side in (8,16):
+            for dy,dx in ((0,2),(-3,1),(0,0)):
+                j=dict(job,latent_side=side,end_seed=job["seed"],pan=[dy,dx])
+                for hold in (0,2,4):
+                    anchor=run(1,hold,j); assert anchor.returncode==0,anchor.stderr
+                    control=dict(j,hold_frame=hold,reuse_identical=1)
+                    for frame in (0,2,4):
+                        r=run(1,frame,control)
+                        assert r.returncode==0 and r.stdout==anchor.stdout,(r.stderr,side,dy,dx,hold,frame)
+                    r=run(-2,12,control); assert r.returncode==0,r.stderr
+                    m=json.loads(r.stdout)
+                    assert (m["hold_frame"],m["evaluated_frames"],m["reused_frames"],m["sequence_unet_calls"])==(hold,1,4,2)
+                # Independently count runs of adjacent equal crop coordinates.
+                coords=[(math.floor(abs(dy)*i/4+.5),math.floor(abs(dx)*i/4+.5)) for i in range(5)]
+                evaluated=1+sum(a!=b for a,b in zip(coords,coords[1:]))
+                for scale in (0,1,7.5):
+                    r=run(-2,12,dict(j,reuse_identical=1,guidance=scale))
+                    assert r.returncode==0,r.stderr
+                    m=json.loads(r.stdout)
+                    assert (m["evaluated_frames"],m["reused_frames"],m["sequence_unet_calls"])==(evaluated,5-evaluated,evaluated*(4 if scale==7.5 else 2))
+                # Reuse is opt-in; the matched control can also evaluate every frame.
+                r=run(-2,12,dict(j,hold_frame=0,reuse_identical=0))
+                assert r.returncode==0,r.stderr
+                m=json.loads(r.stdout)
+                assert m["sequence_unet_calls"]==10 and "reused_frames" not in m
+        pan=dict(job,end_seed=job["seed"],pan=[0,2])
+        for j,frame in ((dict(job,hold_frame=0),0),(dict(job,reuse_identical=0),0),
+                        (dict(pan,hold_frame=-1),0),(dict(pan,hold_frame=5),0),
+                        (dict(pan,hold_frame=.5),0),(dict(pan,reuse_identical=2),0),
+                        (dict(pan,hold_frame=0),-1),(dict(pan,hold_frame=0),5)):
+            r=run(1,frame,j)
+            assert r.returncode!=0 and not r.stdout,(r.stdout,r.stderr)
         assert not list(d.glob("*.png")) and not list(d.glob("*.wav"))
-    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals; no weights accessed")
+    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals, 54 matched crops, 42 reuse/control manifests, 8 additional refusals; no weights accessed")
 
 if __name__ == "__main__":
     main()
