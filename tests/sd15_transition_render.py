@@ -50,7 +50,11 @@ def main():
                     help="stationary control on the same world canvas")
     ap.add_argument("--reuse-identical",action="store_true",
                     help="skip only consecutive identical world crops")
+    ap.add_argument("--kv-across-frames",action="store_true",help="retain immutable projected text within batch")
+    ap.add_argument("--kv-cache-bytes",type=int,default=0)
     a = ap.parse_args()
+    assert 0<=a.kv_cache_bytes<=67108864
+    assert not a.kv_across_frames or (a.kv_cache_bytes>0 and a.phase!="first")
     assert a.pan is not None or (a.hold_frame is None and not a.reuse_identical)
     if a.pan is not None:
         assert all(abs(x)<=a.latent_side for x in a.pan)
@@ -71,6 +75,9 @@ def main():
             job["hold_frame"]=a.hold_frame
         if a.reuse_identical:
             job["reuse_identical"]=1
+    if a.kv_cache_bytes:
+        job.update(kv_cache_bytes=a.kv_cache_bytes,kv_cache_policy=1)
+    if a.kv_across_frames: job["kv_across_frames"]=1
     size=a.latent_side*8
     def setup(name):
         d=out/name
@@ -141,6 +148,9 @@ def main():
         count=1+sum(x!=y for x,y in zip(positions,positions[1:]))
         assert planned["evaluated_frames"]==count and planned["reused_frames"]==3-count
         assert planned["sequence_unet_calls"]==count*planned["unet_calls"]
+    if a.kv_across_frames:
+        evaluated=planned.get("evaluated_frames",3)
+        assert planned["planned_extra_avoided_kv_pairs"]==planned["planned_kv_pairs"]*(evaluated-1)
     with wave.open(str(d/"resonance.wav"),"rb") as f:
         assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(2,2,48000,12000)
         assert f.readframes(12000)==bytes(48000)
