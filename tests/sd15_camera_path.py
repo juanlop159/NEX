@@ -1,0 +1,58 @@
+"""Independent integer camera path oracle for NEX sequence tooling.
+
+No inference, no external assets. Coordinates are signed latent pixels.
+The NEX renderer is the producer; this module validates crop identity.
+"""
+from fractions import Fraction
+
+def signed_round(value):
+    magnitude=abs(value)
+    rounded=(2*magnitude.numerator+magnitude.denominator)//(2*magnitude.denominator)
+    return -rounded if value<0 else rounded
+
+def plan(side,frames,keys):
+    assert type(side) is int and side in (8,16)
+    assert type(frames) is int and 2<=frames<=120
+    assert isinstance(keys,list) and 2<=len(keys)<=frames
+    for k in keys:
+        assert isinstance(k,list) and len(k)==3 and all(type(v) is int for v in k)
+        assert 0<=k[0]<frames and all(abs(v)<=side for v in k[1:])
+    assert keys[0]==[0,0,0] and keys[-1][0]==frames-1
+    assert all(a[0]<b[0] for a,b in zip(keys,keys[1:]))
+    coords=[]
+    for a,b in zip(keys,keys[1:]):
+        span=b[0]-a[0]
+        for j in range(span):
+            coords.append(tuple(a[i]+signed_round(Fraction((b[i]-a[i])*j,span)) for i in (1,2)))
+    coords.append(tuple(keys[-1][1:]))
+    assert len(coords)==frames
+    min_y=min(y for y,x in coords); min_x=min(x for y,x in coords)
+    height=side+max(y for y,x in coords)-min_y
+    width=side+max(x for y,x in coords)-min_x
+    return dict(coords=coords,origin=(min_y,min_x),shape=(height,width))
+
+def job_coords(job):
+    frames=job["frames"]
+    assert type(frames) is int and 2<=frames<=120
+    assert ("pan" in job)!=("camera_path" in job)
+    side=job.get("latent_side",8)
+    if "camera_path" in job:
+        keys=job["camera_path"]
+    else:
+        pan=job["pan"]
+        assert isinstance(pan,list) and len(pan)==2
+        keys=[[0,0,0],[frames-1,*pan]]
+    result=plan(side,frames,keys)
+    if "hold_frame" in job:
+        i=job["hold_frame"]; assert type(i) is int and 0<=i<frames
+        return [result["coords"][i]]*frames
+    return result["coords"]
+
+def evaluated_indices(job):
+    frames=job["frames"]
+    assert type(frames) is int and 2<=frames<=120
+    reuse=job.get("reuse_identical",0)
+    assert type(reuse) is int and reuse in (0,1)
+    if not reuse: return list(range(frames))
+    coords=job_coords(job)
+    return [i for i in range(frames) if i==0 or coords[i]!=coords[i-1]]
