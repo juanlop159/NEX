@@ -44,6 +44,7 @@ def parse(lines,job,manifest):
         ddim.append(timing("DDIM"))
     result.update(decode_seconds=timing("DECODE"),png_seconds=timing("PNG"))
     assert at==len(lines)-1 and json.loads(lines[at])==manifest
+    assert manifest["unet_calls"]==len(stages)//32==job["steps"]*passes
     sums=collections.defaultdict(float)
     for s in stages: sums[s["stage"]]+=s["seconds"]
     total=sum(sums.values())
