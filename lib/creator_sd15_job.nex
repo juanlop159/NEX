@@ -39,6 +39,7 @@ fn sg_side(job) {
 fn sg_rescale(job,scale) {
   let strength=0; let seen=0; let i=0;
   while i+1<len(job) {
+    assert(job[i]!="guidance_rescale_keys_q8" && job[i]!="guidance_rescale_ease");
     if job[i]=="guidance_rescale" { assert(!seen); seen=1; strength=job[i+1]; }
     i=i+2;
   }
