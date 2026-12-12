@@ -607,3 +607,49 @@ bytes, wall time or measured memory. The existing 16MiB byte guard is
 reported separately and remains enforced; no claim the full job fits.
 This supports decisions about segment granularity before model access.
 The independent oracle checks 12 cases and five refusals.
+
+## Durable recovery directory (host diagnostic)
+
+Optional --state-dir points to an existing dedicated local directory
+on a filesystem that actually survives the executor lifetime (for
+example a mounted SSD or persistent volume). The trajectory and its
+lock live there; --work keeps logs and the final PNG/report. No
+network uploads, automatic mirror or fallback. Both directories are
+locked, and a conflicting local trajectory is rejected. Resume with
+the same --state-dir and exact job identity even if a new --work is
+needed after executor loss. The parity command accepts --state-dir
+too. A lost executor cannot be recovered if the volume itself was
+lost; verify persistence independently before long runs. Never create
+an empty replacement mount and assume it holds the old trajectory.
+Older jobs continue to use --work as before. No snapshot migration
+across source/binary identities. Final render report is atomically
+written; output PNG and report are separate commits. Python remains
+host orchestration; all neural computation is unchanged.
+
+Use --resume-only when a committed job must already exist. This refuses
+an empty replacement state directory instead of silently initializing a
+new job. The synthetic two-step oracle now deletes its first disposable
+workspace and resumes against the same authoritative trajectory, then
+checks all 128 independent final latent values. This does not simulate
+loss of the durable filesystem itself.
+
+## Adaptive checkpoint planning (offline)
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_cut_plan.nex" 16 77 0 8 4000000000 4194304
+```
+
+Arguments: latent side (8 or 16), context positions, completed stage
+(0..32), maximum stages per segment (1..8), maximum dense MAC upper
+bound per segment, maximum numeric fields per stage snapshot.
+The exact dynamic program minimizes the number of committed cuts,
+then the total numeric fields written. Each result record contains
+target stage, segment MAC upper bound and snapshot numeric fields.
+A feasible=0 result means no path under those budgets; no implicit
+relaxation. A completed stage 32 has a feasible empty plan.
+Positive/negative contexts can be planned independently. The planner
+uses at most 256 candidate transitions; an independent forward search
+checks optimality and infeasibility. Estimates are not disk bytes,
+RSS, wall time or measured savings. The 16MiB actual snapshot byte
+guard still applies. The existing fixed-segment executor is unchanged;
+this is an offline planning capability, not automatic dispatch yet.

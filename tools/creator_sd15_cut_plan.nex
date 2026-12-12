@@ -1,0 +1,20 @@
+# Offline exact checkpoint cut schedule for one U-Net prediction.
+use "../lib/sd_cut_schedule.nex";
+fn main() {
+  let n=arg(0); let nk=arg(1); let start=arg(2); let max_stages=arg(3);
+  let max_mac=arg(4); let max_values=arg(5);
+  let r=nsp_sd_cuts(n,nk,start,max_stages,max_mac,max_values);
+  let s=concat("{\"schema\":\"nex-sd-cut-plan/1\",\"feasible\":",text(r[0]));
+  s=concat(s,concat(",\"commits\":",text(len(r[1]))));
+  s=concat(s,concat(",\"total_snapshot_values\":",text(r[2])));
+  s=concat(s,concat(",\"total_mac_upper\":",text(r[3])));
+  s=concat(s,",\"segments\":["); let i=0;
+  while i<len(r[1]) {
+    if i>0 { s=concat(s,","); }
+    let a=r[1][i];
+    s=concat(s,concat("[",text(a[0])));
+    s=concat(s,concat(",",text(a[1])));
+    s=concat(s,concat(",",text(a[2]))); s=concat(s,"]"); i=i+1;
+  }
+  print(concat(s,"]}"));
+}

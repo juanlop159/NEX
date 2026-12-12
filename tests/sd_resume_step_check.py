@@ -4,6 +4,8 @@ from sd_unet_check import fixture
 from sd_sampler_check import expected
 from sd15_creator_resume import drive
 from sd15_journey_resume import hash_state
+from sd15_state_location import locked_job
+import shutil
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 def main():
     if not __debug__: raise SystemExit("assertions must be enabled")
@@ -14,14 +16,20 @@ def main():
         (cwd/"fixture-job.json").write_text('{"side":8}')
         prefix=[str(exe),"run",str(ROOT/"tests/sd_resume_step.nex")]
         identity=dict(schema="synthetic-resume/1",steps=2)
-        # One segment, exit drive, then reload persistent state repeatedly.
-        state=drive(prefix,cwd,work,identity,2,128,15,8,300,1)
+        durable=d/"durable"; durable.mkdir()
+        # Commit a segment, destroy the disposable workspace, then resume.
+        with locked_job(work,durable):
+            state=drive(prefix,cwd,work,identity,2,128,15,8,300,1,state_dir=durable)
         assert state["step"]==0 and state["unet"][0]==8
         del state
-        state=drive(prefix,cwd,work,identity,2,128,15,8,300,4)
+        assert (durable/"trajectory.json").exists() and not (work/"trajectory.json").exists()
+        shutil.rmtree(work); work=d/"second-executor"; work.mkdir()
+        with locked_job(work,durable):
+            state=drive(prefix,cwd,work,identity,2,128,15,8,300,4,state_dir=durable)
         assert state["step"]==1 and state["unet"] is None
         del state
-        state=drive(prefix,cwd,work,identity,2,128,15,8,300,0)
+        with locked_job(work,durable):
+            state=drive(prefix,cwd,work,identity,2,128,15,8,300,0,state_dir=durable)
         assert state["step"]==2 and state["unet"] is None
         assert len(state["initial_latent"])==128
         assert len(state["history"])==2 and all(len(h["stage_trace"])==96 and len(h["epsilon"])==len(h["latent"])==128 for h in state["history"])
@@ -30,7 +38,7 @@ def main():
         assert len(state["latent"])==len(want)==128
         assert all(math.isclose(a,b,abs_tol=1e-8,rel_tol=1e-8) for a,b in zip(state["latent"],want))
         # A different job identity cannot consume the persisted trajectory.
-        try: drive(prefix,cwd,work,dict(schema="other"),2,128,15,8,300,0)
+        try: drive(prefix,cwd,work,dict(schema="other"),2,128,15,8,300,0,state_dir=durable)
         except AssertionError: pass
         else: raise AssertionError("different job accepted")
     print("PASS resumed SD trajectory: two DDIM steps, 128 independent latent values, cross-process job isolation")

@@ -31,6 +31,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     for name in ("clip","unet","decoder","work","report"):
         ap.add_argument("--"+name,type=pathlib.Path,required=True)
+    ap.add_argument("--state-dir",type=pathlib.Path)
     a=ap.parse_args(); clip,unet,decoder,work=(getattr(a,n).resolve() for n in ("clip","unet","decoder","work"))
     assert digest(clip)==CLIP_SHA and digest(unet)==UNET_SHA and digest(decoder)==DECODER_SHA and not a.report.exists()
     render=json.loads((work/"render-report.json").read_bytes()); identity=render["identity"]
@@ -40,7 +41,8 @@ def main():
     assert 1<=identity["guidance"]<=30 and identity["latent_side"] in (8,16) and 2<=identity["steps"]<=32
     scale=identity["guidance"]
     side=identity["latent_side"]
-    state=load_state(work/"trajectory.json",identity); steps=identity["steps"]
+    state_dir=work if a.state_dir is None else a.state_dir.resolve(strict=True)
+    state=load_state(state_dir/"trajectory.json",identity); steps=identity["steps"]
     assert state["step"]==steps and len(state["history"])==steps and state["unet"] is None
     assert render["state_sha256"]==hash_state(state) and render["latent_sha256"]==hash_state(state["latent"])
     assert digest(work/"sd15.png")==render["image_sha256"]
