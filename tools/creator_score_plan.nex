@@ -5,8 +5,8 @@ use "../lib/json.nex";
 fn main() {
   let job=json_parse(read("score-plan.json"));
   let frames=json_get(job,"frames"); let fps=json_get(job,"audio_fps");
-  let s=json_get(job,"audio_score"); assert(len(s)==5);
-  let plan=nasm_compile(frames,fps,s[0],s[1],s[2],s[3],s[4]);
+  let s=json_get(job,"audio_score");
+  let plan=nasm_job(frames,fps,s);
   let result="{\"schema\":\"nex-score-plan/1\"";
   result=concat(result,concat(",\"audio_resolved_events\":",nasd_events_json(plan[0])));
   result=concat(result,concat(",\"audio_samples_per_channel\":",text(i64(plan[1][0]))));
