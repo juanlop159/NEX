@@ -46,7 +46,12 @@ def main():
     ap.add_argument("--guidance", type=float, default=1)
     ap.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
                     help="opt-in integer world-space latent crop motion")
+    ap.add_argument("--hold-frame",type=int,choices=range(3),
+                    help="stationary control on the same world canvas")
+    ap.add_argument("--reuse-identical",action="store_true",
+                    help="skip only consecutive identical world crops")
     a = ap.parse_args()
+    assert a.pan is not None or (a.hold_frame is None and not a.reuse_identical)
     if a.pan is not None:
         assert all(abs(x)<=a.latent_side for x in a.pan)
     assert a.timeout > 0 and math.isfinite(a.guidance) and 0<=a.guidance<=30
@@ -62,6 +67,10 @@ def main():
                positive_ids=[49406,3306,1002,49407],negative_ids=[49406,49407])
     if a.pan is not None:
         job.update(pan=a.pan,end_seed=job["seed"])
+        if a.hold_frame is not None:
+            job["hold_frame"]=a.hold_frame
+        if a.reuse_identical:
+            job["reuse_identical"]=1
     size=a.latent_side*8
     def setup(name):
         d=out/name
@@ -103,6 +112,10 @@ def main():
     assert [p.name for p in frames]==["frame_000.png","frame_001.png","frame_002.png"]
     # One matched single-frame render for each position, including the bridge.
     hashes=[]; deltas=[]; previous=None
+    def coords(i):
+        i=i if a.hold_frame is None else a.hold_frame
+        return tuple((1 if d>=0 else -1)*math.floor(abs(d)*i/2+.5) for d in a.pan)
+    previous_coords=None
     for i,p in enumerate(frames):
         got=png_pixels(p.read_bytes())
         assert got[:2]==(size,size)
@@ -116,8 +129,18 @@ def main():
             delta=[abs(x-y) for x,y in zip(previous,rgb)]
             deltas.append(dict(from_frame=i-1,to_frame=i,mean_absolute_rgb_byte_delta=sum(delta)/len(delta),
                                identical_rgb_bytes=sum(x==0 for x in delta),total_rgb_bytes=len(delta)))
+        if a.pan is not None:
+            position=coords(i)
+            if previous_coords==position:
+                assert rgb==previous,"equal crop must have identical decoded RGB"
+            previous_coords=position
         previous=rgb
         hashes.append(sha(p))
+    if a.reuse_identical:
+        positions=[coords(i) for i in range(3)]
+        count=1+sum(x!=y for x,y in zip(positions,positions[1:]))
+        assert planned["evaluated_frames"]==count and planned["reused_frames"]==3-count
+        assert planned["sequence_unet_calls"]==count*planned["unet_calls"]
     with wave.open(str(d/"resonance.wav"),"rb") as f:
         assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(2,2,48000,12000)
         assert f.readframes(12000)==bytes(48000)
