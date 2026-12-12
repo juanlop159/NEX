@@ -8,6 +8,7 @@ import math
 import pathlib
 from sd15_transition_render import sha
 from render_process import RSS_SCOPE
+from sd15_batch_audit import evaluated_indices
 
 def compare(a,b):
     for key in ("source_commit","binary_sha256","weights","platform","phase"):
@@ -16,24 +17,43 @@ def compare(a,b):
     for r in (a,b):
         assert r["status"]=="pass" and r["tracked_worktree_clean"] is True
     x=dict(a["job"]); y=dict(b["job"])
-    assert x.pop("kv_across_frames",0)==0 and y.pop("kv_across_frames",0)==1
-    assert x==y and x["kv_cache_bytes"]>0
+    off=x.pop("kv_across_frames",0); on=y.pop("kv_across_frames",0)
+    assert type(off) is type(on) is int and off==0 and on==1
+    assert x==y and type(x["kv_cache_bytes"]) is int and 0<x["kv_cache_bytes"]<=67108864
+    indices=evaluated_indices(x)
     ma=dict(a["manifest"]); mb=dict(b["manifest"])
-    assert mb.pop("kv_across_frames")==1
+    flag=mb.pop("kv_across_frames")
+    assert type(flag) is int and flag==1
     planned=mb.pop("planned_kv_pairs")
-    mb.pop("planned_kv_bytes")
+    retained=mb.pop("planned_kv_bytes")
+    assert type(retained) is int and 0<retained<=x["kv_cache_bytes"] and retained%8==0
     extra=mb.pop("planned_extra_avoided_kv_pairs")
     assert ma==mb
+    for m in (ma,mb):
+        assert type(m["frames"]) is int and m["frames"]==x["frames"]
+        calls=m["unet_calls"]
+        assert type(calls) is int and 2<=calls<=64
+        assert type(m["sequence_unet_calls"]) is int and m["sequence_unet_calls"]==calls*len(indices)
+        assert type(m.get("evaluated_frames",m["frames"])) is int
+        assert m.get("evaluated_frames",m["frames"])==len(indices)
+    assert type(planned) is int and 1<=planned<=32
+    assert type(extra) is int
     aa=a["batch_audit"]; bb=b["batch_audit"]
+    for audit in (aa,bb):
+        for key in ("evaluated_frames","retained_pairs_per_frame","extra_avoided_kv_pairs"):
+            assert type(audit[key]) is int,key
     n=aa["evaluated_frames"]
-    assert n==bb["evaluated_frames"] and n>1
+    assert n==bb["evaluated_frames"]==len(indices) and n>1
     assert aa["retained_pairs_per_frame"]==bb["retained_pairs_per_frame"]==planned and planned>0
     assert aa["extra_avoided_kv_pairs"]==0 and bb["extra_avoided_kv_pairs"]==extra==planned*(n-1)
     evaluated=0
     for i,(f,g) in enumerate(zip(aa["frames"],bb["frames"])):
         assert f["frame"]==g["frame"]==i and f["evaluated"]==g["evaluated"]
-        assert type(f["evaluated"]) is bool
+        for entry in (f,g):
+            assert type(entry["evaluated"]) is bool
+            assert all(type(entry[k]) is int for k in ("frame","prior_pairs","filled_pairs"))
         ran=f["evaluated"]
+        assert ran==(i in indices)
         assert f["prior_pairs"]==0 and f["filled_pairs"]==planned*ran
         assert g["prior_pairs"]==(planned if ran and evaluated else 0)
         assert g["filled_pairs"]==planned*ran
@@ -44,8 +64,9 @@ def compare(a,b):
         found=[m for m in r["timings"] if m.get("kind")=="audited_batch"]
         assert len(found)==1
         m=found[0]
-        assert m["status"]=="completed" and m["returncode"]==0 and m["peak_rss_scope"]==RSS_SCOPE
+        assert m["status"]=="completed" and type(m["returncode"]) is int and m["returncode"]==0 and m["peak_rss_scope"]==RSS_SCOPE
         assert type(m["peak_rss_bytes"]) is int and m["peak_rss_bytes"]>0
+        assert type(m["wall_seconds"]) in (int,float)
         assert math.isfinite(m["wall_seconds"]) and m["wall_seconds"]>0
         return m
     a0=metric(a); b0=metric(b)
