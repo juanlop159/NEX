@@ -193,7 +193,11 @@ def main():
         assert got[:2]==(size,size)
         if a.phase=="full":
             single=setup("single-"+str(i))
-            run(single,"run",TOOL,0,i)
+            single_plan=json.loads(run(single,"run",TOOL,-1,i))
+            verify_camera_manifest(job,single_plan,i)
+            rendered=json.loads(run(single,"run",TOOL,0,i))
+            verify_camera_manifest(job,rendered,i)
+            assert rendered==single_plan
             assert got==png_pixels((single/"transition.png").read_bytes())
         rgb=got[2]
         assert len(rgb)==size*size*3
