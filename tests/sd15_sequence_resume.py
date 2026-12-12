@@ -118,6 +118,9 @@ def main():
     job=json.loads(a.job.read_bytes(),object_pairs_hook=unique)
     assert isinstance(job,dict)
     assert job.get("kv_across_frames",0)==0,"cross-frame KV reuse is in-process only; use the batch renderer"
+    strength=job.get("guidance_rescale",0)
+    assert type(strength) in (int,float) and 0<=strength<=1
+    assert not strength or job["guidance"]>1
     raw=canonical(job)
     assert len(raw)<=65536
     fps=a.fps
