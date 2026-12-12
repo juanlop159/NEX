@@ -12,6 +12,7 @@ fn main() {
   if mode==7 { nss_open_policy("sd-unet-fixture.safetensors",2); return 0; }
   let s=nss_open("sd-unet-fixture.safetensors"); let f=0;
   if mode==6 { s=nss_open_policy("sd-unet-fixture.safetensors",1); }
+  if mode==8 || mode==9 { s=nss_open_cached("sd-unet-fixture.safetensors",mode-8,1048576); }
   while f<2 {
     if f==1 { ctx[4]=ctx[4]+1; }
     let a=list();
@@ -19,6 +20,12 @@ fn main() {
     else { a=nsu_predict_session(s,x,ctx,8,3,21,cfg); } i=0;
     while i<len(a[1]) { print(a[1][i]); i=i+1; }
     i=0; while i<len(a[0]) { print(a[0][i]); i=i+1; }
+    if mode==8 || mode==9 {
+      let cache=s[4]; let stats=cache[1];
+      assert(stats[0]>0 && stats[0]<=1048576 && len(cache[2])<=512);
+      if f==0 { assert(stats[2]>0); }
+      else { assert(stats[1]>0 && stats[3]>0); }
+    }
     f=f+1;
   }
   print("PASS SD complete bounded topology");
