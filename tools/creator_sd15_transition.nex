@@ -327,7 +327,7 @@ fn main() {
       nt_shape(img[2],n*n*64*3);
       i=i+1;
     }
-    wav("resonance.wav",48000,array(2*frames*48000/fps));
+    nas_write(audio,frames,fps);
     print(manifest); return 0;
   }
   let profile=mode==5; let clock=0;
