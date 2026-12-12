@@ -50,6 +50,7 @@ def main():
     motion.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
                     help="opt-in integer world-space latent crop motion")
     motion.add_argument("--camera-path",type=pathlib.Path,help="JSON list of three-frame keyframes")
+    motion.add_argument("--camera-path-q8",type=pathlib.Path,help="JSON keyframes in 1/256 latent pixels")
     ap.add_argument("--hold-frame",type=int,choices=range(3),
                     help="stationary control on the same world canvas")
     reuse_mode=ap.add_mutually_exclusive_group()
@@ -63,15 +64,16 @@ def main():
     assert not a.audit_batch or a.phase!="first"
     assert 0<=a.kv_cache_bytes<=67108864
     assert not a.kv_across_frames or (a.kv_cache_bytes>0 and a.phase!="first")
-    moving=a.pan is not None or a.camera_path is not None
-    assert not a.reuse_returned or a.camera_path is not None
+    moving=any(v is not None for v in (a.pan,a.camera_path,a.camera_path_q8))
+    assert not a.reuse_returned or a.camera_path is not None or a.camera_path_q8 is not None
     assert moving or (a.hold_frame is None and not a.reuse_identical)
     keys=None
-    if a.camera_path is not None:
-        assert a.camera_path.stat().st_size<=65536
-        keys=json.loads(a.camera_path.read_text())
+    keyfile=a.camera_path or a.camera_path_q8
+    if keyfile is not None:
+        assert keyfile.stat().st_size<=65536
+        keys=json.loads(keyfile.read_text())
         from sd15_camera_path import plan
-        plan(a.latent_side,3,keys)
+        plan(a.latent_side,3,keys,256 if a.camera_path_q8 else 1)
     if a.pan is not None:
         assert all(abs(x)<=a.latent_side for x in a.pan)
     assert a.timeout > 0 and math.isfinite(a.guidance) and 0<=a.guidance<=30
@@ -88,7 +90,7 @@ def main():
     if moving:
         job["end_seed"]=job["seed"]
         if keys is None: job["pan"]=a.pan
-        else: job["camera_path"]=keys
+        else: job["camera_path_q8" if a.camera_path_q8 else "camera_path"]=keys
         if a.hold_frame is not None:
             job["hold_frame"]=a.hold_frame
         if a.reuse_identical: job["reuse_identical"]=1
