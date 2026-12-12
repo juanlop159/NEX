@@ -392,7 +392,7 @@ fn main() {
     let expected_extra=0;
     if kv_reuse { expected_extra=(plans[0][2]+plans[1][2])*(actual-1); }
     assert(extra_pairs==expected_extra);
-    wav("resonance.wav",48000,array(2*frames*48000/fps));
+    nas_write(audio,frames,fps);
     if audit { print(concat(concat(concat("TOTAL ",text(actual))," "),text(extra_pairs))); }
   } else {
     let rgb=st_render(source,latent,p,len(pos),u,len(neg),n,cfg,steps,scale,calls,plans,profile,rescale);
