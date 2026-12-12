@@ -12,10 +12,10 @@ fn main() {
     while i<4 { b[i]=i-1; a[i]=2*b[i]-3; i=i+1; }
     if mode==16 { a=array(4); b=array(4); }
     if mode==17 { i=0; while i<4 { a[i]=i; b[i]=2; i=i+1; } }
-    let scale=2; let strength=1;
-    if mode==18 { strength=1.1; }
-    if mode==19 { scale=1; }
-    let z=ngs_guidance(a,b,scale,strength);
+    let edge_scale=2; let edge_strength=1;
+    if mode==18 { edge_strength=1.1; }
+    if mode==19 { edge_scale=1; }
+    let z=ngs_guidance(a,b,edge_scale,edge_strength);
     i=0; while i<len(z) { print(z[i]); i=i+1; }
     return 0;
   }
