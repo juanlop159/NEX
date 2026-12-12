@@ -15,8 +15,13 @@ fn main() {
   if mode==7 { scale=2; } if mode==8 { scale=0; }
   if mode>=9 && mode<=11 { scale=mode-9; s=nss_open_policy("sd-unet-fixture.safetensors",1); }
   let r=list();
-  if profile { r=nsg_sample_profile(s,x,p,3,u,2,8,cfg,2,scale,0,0,1); }
-  else { r=nsg_sample(s,x,p,3,u,2,8,cfg,2,scale); }
+  if mode>=12 && mode<=14 {
+    let strength=(mode-12)/2;
+    r=nsg_sample_rescaled(s,x,p,3,u,2,8,cfg,2,2,0,0,strength);
+  } else {
+    if profile { r=nsg_sample_profile(s,x,p,3,u,2,8,cfg,2,scale,0,0,1); }
+    else { r=nsg_sample(s,x,p,3,u,2,8,cfg,2,scale); }
+  }
   print(r[1]); i=0; while i<len(r[2]) { print(r[2][i]); i=i+1; }
   i=0; while i<len(r[0]) { print(r[0][i]); i=i+1; }
   print("PASS SD latent trajectory");
