@@ -86,3 +86,24 @@ def validate_motion_job(job):
         assert job["seed"]!=job["end_seed"]
         assert "hold_frame" not in job and "reuse_identical" not in job
     return True
+
+def camera_manifest(job,frame):
+    mode="camera_path_q8" if "camera_path_q8" in job else "camera_path"
+    keys=job[mode]
+    units=256 if mode=="camera_path_q8" else 1
+    p=plan(job.get("latent_side",8),job["frames"],keys,units)
+    y,x=job_coords(job)[frame]
+    my,mx=p["origin"]
+    suffix="_q8" if units==256 else ""
+    return {"noise_mode":"world-keyframes-q8" if units==256 else "world-keyframes",
+            "camera_keys":len(keys),"camera_source_frames":reuse_sources(job),
+            "world_height":p["shape"][0],"world_width":p["shape"][1],
+            "crop_y"+suffix:y-units*my,"crop_x"+suffix:x-units*mx}
+
+def verify_camera_manifest(job,manifest,frame=0):
+    if "camera_path" not in job and "camera_path_q8" not in job:
+        return
+    for key,expected in camera_manifest(job,frame).items():
+        value=manifest[key]
+        assert type(value) is type(expected) and value==expected,key
+        if isinstance(value,list): assert all(type(v) is int for v in value)
