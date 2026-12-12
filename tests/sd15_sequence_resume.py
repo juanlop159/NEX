@@ -137,6 +137,8 @@ def main():
     assert a.job.stat().st_size<=65536
     job=json.loads(a.job.read_bytes(),object_pairs_hook=unique)
     assert isinstance(job,dict)
+    from sd15_camera_path import validate_motion_job
+    validate_motion_job(job)
     assert job.get("kv_across_frames",0)==0,"cross-frame KV reuse is in-process only; use the batch renderer"
     from sd15_sequence_prompt import resolve_job
     job,prompt_identity=resolve_job(job,exe,a.prompt_file,a.negative_file,a.vocab,a.merges,a.timeout)
