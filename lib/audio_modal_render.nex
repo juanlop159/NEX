@@ -1,0 +1,50 @@
+# Modal recurrence and bounded stereo mix. No hidden normalization per voice.
+use "audio_sequence.nex";
+fn nam_envelope(i,count) {
+  # Zero at both ends; short events compress the fades without a discontinuity.
+  let attack=min(96,max(1,floor((count-1)/2)));
+  let release=min(480,max(1,floor((count-1)/2)));
+  return min(1,min(i/attack,(count-1-i)/release));
+}
+fn nam_mix(out,e) {
+  let modes=nam_event(e); assert(e[0]+e[1]<=len(out)/2);
+  let f=e[2]/1000; let amp=e[3]/32767; let pan=e[4]/256;
+  let b=e[5]/1000000; let damping=e[6]/1000;
+  let position=e[8]/256; let contact=e[9]/1000000;
+  let left=sqrt((1-pan)/2); let right=sqrt((1+pan)/2); let k=1;
+  while k<=modes {
+    let hz=nam_frequency(f,k,b);
+    let theta=6.283185307179586*hz/48000;
+    let radius=exp(0-(damping+0.16*(k-1)+0.0007*(hz-f))/48000);
+    let a=0; let v=amp*nam_weight(k,position,contact,hz)*radius*sin(theta);
+    let c=2*radius*cos(theta); let d=radius*radius; let i=0;
+    while i<e[1] {
+      let sample=a*nam_envelope(i,e[1]); let at=2*(e[0]+i);
+      out[at]=out[at]+sample*left; out[at+1]=out[at+1]+sample*right;
+      let next=c*v-d*a; a=v; v=next; i=i+1;
+    }
+    k=k+1;
+  }
+  return 1;
+}
+fn nas_limit(out) {
+  let peak=0; let i=0;
+  while i<len(out) { assert(abs(out[i])<=1e100); peak=max(peak,abs(out[i])); i=i+1; }
+  let gain=0.95/max(0.95,peak);
+  if gain<1 {
+    i=0; while i<len(out) { out[i]=out[i]*gain; i=i+1; }
+  }
+  return out;
+}
+fn nas_render(frames,fps,events) {
+  let p=nas_plan(frames,fps,events); let out=array(2*p[0]); let i=0;
+  while i<len(events) { nam_mix(out,events[i]); i=i+1; }
+  return nas_limit(out);
+}
+fn nas_write(a,frames,fps) {
+  if a[0] {
+    assert(a[1]==fps);
+    wav("resonance.wav",48000,nas_render(frames,fps,a[2]));
+  } else { wav("resonance.wav",48000,array(2*nas_samples(frames,fps))); }
+  return 1;
+}
