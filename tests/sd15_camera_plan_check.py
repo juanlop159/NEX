@@ -32,13 +32,21 @@ def main():
                          hold=rng.choice((-1,frames//2)),reuse=rng.randrange(3),keys=keys))
     invalid=[dict(fixed,ease=2),dict(fixed,units=2),dict(fixed,hold=5),
              dict(fixed,reuse=3),dict(fixed,keys=[[0,0,0],[3,0,0]])]
+    curve=dict(fixed,keys=[[0,0,0],[1,0,128],[2,0,0],[3,0,128],[4,0,0]],
+               guidance=7.5,steps=2,guidance_rescale_keys_q8=[[0,0],[1,128],[2,256],[3,128],[4,0]])
+    cm=authoring_manifest(curve)
+    assert [row[3:] for row in cm["frames"]]==[[0,0],[1,128],[2,256],[1,128],[0,0]]
+    assert cm["sequence_unet_calls"]==12
+    jobs.extend([curve,dict(curve,hold=0),dict(curve,reuse=1),dict(curve,guidance_rescale_ease=1)])
+    invalid.extend([dict(curve,guidance=1),dict(curve,steps=1),dict(curve,guidance_rescale=0),
+                    dict(curve,guidance_rescale_keys_q8=[[0,0],[4,257]])])
     for j in invalid: refused(lambda:authoring_manifest(j))
     for j in jobs:
         p=plan(j["side"],j["frames"],j["keys"],j["units"],j["ease"])
         assert all(p["coords"][f]==(y,x) for f,y,x in j["keys"])
         m=authoring_manifest(j)
         assert m["evaluated_frames"]+m["reused_frames"]==j["frames"]
-    print("PASS camera authoring oracle: 20 plans, five refusals",flush=True)
+    print("PASS camera authoring oracle: 24 plans, nine refusals",flush=True)
     if a.exe is None: return
     exe=a.exe.resolve(strict=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -55,5 +63,5 @@ def main():
                 r=run(backend,j)
                 assert r.returncode!=0 and not r.stdout
         assert list(d.iterdir())==[d/"camera-plan.json"]
-    print("PASS NEX camera authoring: 40 exact manifests, ten refusals; no model access")
+    print("PASS NEX camera authoring: 48 exact manifests, eighteen refusals; no model access")
 if __name__=="__main__": main()
