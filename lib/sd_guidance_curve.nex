@@ -1,6 +1,5 @@
 # Time-varying CFG rescale strength, Q8 units (0..256), fixed CFG scale.
 # A curve changes only the variance adjustment, never CLIP or U-Net call routing.
-use "creator_sd15_job.nex";
 use "camera_path.nex";
 
 fn ngc_plan(frames,keys,ease) {
@@ -24,25 +23,6 @@ fn ngc_plan(frames,keys,ease) {
       j=j+1;
     }
     segment=segment+1;
-  }
-  return out;
-}
-# [curve active, constant strength, sampled Q8 values, easing mode]
-fn ngc_job(job,frames,scale) {
-  let seen=0; let keys=list(); let ease=0; let seen_ease=0; let constant=0; let i=0;
-  while i+1<len(job) {
-    if job[i]=="guidance_rescale_keys_q8" { assert(!seen); seen=1; keys=job[i+1]; }
-    if job[i]=="guidance_rescale_ease" { assert(!seen_ease); seen_ease=1; ease=job[i+1]; }
-    if job[i]=="guidance_rescale" { assert(!constant); constant=1; }
-    i=i+2;
-  }
-  let out=list(); push(out,seen);
-  if seen {
-    assert(!constant && scale>1); ngs_validate(scale,0);
-    push(out,0); push(out,ngc_plan(frames,keys,ease)); push(out,ease);
-  } else {
-    assert(!seen_ease);
-    push(out,sg_rescale(job,scale)); push(out,array(1)); push(out,0);
   }
   return out;
 }
