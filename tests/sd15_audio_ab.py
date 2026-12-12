@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import pathlib
+import re
 import statistics
 import subprocess
 import tempfile
@@ -29,10 +30,10 @@ def summarize(records,pairs):
     sides={"reference":[],"candidate":[]}; wavs=set()
     for i,r in enumerate(records):
         pair=i//2; expected=("reference","candidate") if pair%2==0 else ("candidate","reference")
-        assert r["pair"]==pair and r["side"]==expected[i%2]
+        assert type(r["pair"]) is int and r["pair"]==pair and r["side"]==expected[i%2]
         assert type(r["seconds"]) in (float,int) and 0<r["seconds"]<3600
-        assert isinstance(r["wav_sha256"],str) and len(r["wav_sha256"])==64
-        int(r["wav_sha256"],16); wavs.add(r["wav_sha256"])
+        assert isinstance(r["wav_sha256"],str) and re.fullmatch(r"[0-9a-f]{64}",r["wav_sha256"])
+        wavs.add(r["wav_sha256"])
         sides[r["side"]].append(r["seconds"])
     assert len(wavs)==1,"WAV drift between sources or repeats"
     ref=statistics.median(sides["reference"]); cand=statistics.median(sides["candidate"])
