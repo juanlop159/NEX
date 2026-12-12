@@ -1,6 +1,7 @@
 """No-weight independent audit grammar regression."""
 import json
 from sd15_batch_audit import parse_batch_audit,evaluated_indices
+from sd15_camera_path import camera_manifest
 
 def main():
     for pan,hold,expected in (([0,1],None,[0,1]),([0,-1],None,[0,1]),
@@ -30,5 +31,15 @@ def main():
                 try: parse_batch_audit("\n".join(bad),job,manifest,16)
                 except (AssertionError,ValueError,KeyError): pass
                 else: raise AssertionError("bad audit accepted")
-    print("PASS batch audit: 5 crop plans, 4 valid ledgers, 24 invalid records")
+    job=dict(frames=5,camera_path_q8=[[0,0,0],[1,128,64],[2,0,0],[3,128,64],[4,0,0]],reuse_identical=2,kv_across_frames=1)
+    manifest=dict(camera_manifest(job,0),evaluated_frames=2,unet_calls=2,sequence_unet_calls=4,
+                  planned_kv_pairs=16,planned_extra_avoided_kv_pairs=16)
+    lines=["NEX-BATCH-AUDIT/1","FRAME 0 1 0 16","FRAME 1 1 16 16","FRAME 2 0 0 0",
+           "FRAME 3 0 0 0","FRAME 4 0 0 0","TOTAL 2 16",json.dumps(manifest)]
+    assert parse_batch_audit("\n".join(lines),job,manifest)["extra_avoided_kv_pairs"]==16
+    for bad in (dict(manifest,camera_source_frames=[0,1,2,1,0]),dict(manifest,world_width=99)):
+        try: parse_batch_audit("\n".join(lines[:-1]+[json.dumps(bad)]),job,bad)
+        except AssertionError: pass
+        else: raise AssertionError("false camera evidence accepted")
+    print("PASS batch audit: 5 legacy crop plans, 5 valid ledgers, 26 invalid records")
 if __name__=="__main__": main()
