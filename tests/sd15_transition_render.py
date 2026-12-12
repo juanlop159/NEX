@@ -55,7 +55,9 @@ def main():
     ap.add_argument("--conditioning-ease",type=int,choices=(0,1),default=None)
     ap.add_argument("--frames",type=int,choices=range(2,121),default=3)
     ap.add_argument("--fps",type=int,default=12)
-    ap.add_argument("--audio-events",type=pathlib.Path,help="JSON list of physical modal events")
+    sound=ap.add_mutually_exclusive_group()
+    sound.add_argument("--audio-events",type=pathlib.Path,help="JSON list of physical modal events")
+    sound.add_argument("--audio-string-designs",type=pathlib.Path,help="JSON list of material-derived string designs")
     motion=ap.add_mutually_exclusive_group()
     motion.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
                     help="opt-in integer world-space latent crop motion")
@@ -114,9 +116,11 @@ def main():
     if a.kv_across_frames: context_job["kv_across_frames"]=1
     from sd15_conditioning_path import validate as validate_context,signature
     context_plans=validate_context(context_job)
-    if a.audio_events is not None:
-        assert a.audio_events.stat().st_size<=65536
-        context_job.update(audio_fps=a.fps,audio_events=json.loads(a.audio_events.read_text()))
+    for key,path in (("audio_events",a.audio_events),("audio_string_designs",a.audio_string_designs)):
+        if path is not None:
+            assert path.stat().st_size<=65536
+            context_job["audio_fps"]=a.fps
+            context_job[key]=json.loads(path.read_text())
     from sd15_sequence_audio import plan as audio_plan,verify_manifest as verify_audio
     audio_plan(context_job,a.fps)
     exe = a.nex.resolve(strict=True)
