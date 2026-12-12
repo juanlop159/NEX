@@ -1,0 +1,28 @@
+# No-weight context interpolation and source-ledger probe.
+use "../lib/conditioning_path.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("conditioning-fixture.json"));
+  let frames=json_get(job,"frames"); let scale=json_get(job,"guidance");
+  let p=nctx_job(job,frames,json_get(job,"positive_ids"),json_get(job,"negative_ids"),0);
+  let base=json_get(job,"base"); nt_shape(base,frames);
+  let sources=nctx_sources(base,p[1],p[2],scale,json_get(job,"reuse"));
+  let out=nctx_manifest("{\"schema\":\"nex-conditioning-probe/1\"",p,scale,0,sources);
+  out=concat(out,concat(",\"sources\":",ncp_sources_json(sources)));
+  out=concat(out,concat(",\"clip_calls\":",text(nctx_bank_calls(p[1],p[2],scale))));
+  print(concat(out,"}"));
+  # Synthetic banks use each token ID's scaled value and coordinate;
+  # this is a tensor arithmetic fixture, not CLIP inference.
+  let bank=list(); let i=0;
+  while i<len(p[1][0]) {
+    let token=p[1][0][i]; let v=array(2*len(token)); let j=0;
+    while j<len(token) { v[2*j]=token[j]/32; v[2*j+1]=(j+1)*token[j]/64; j=j+1; }
+    push(bank,v); i=i+1;
+  }
+  i=0;
+  while i<frames {
+    let row=nctx_apply(bank,p[1],i,2); let k=0;
+    while k<len(row) { print(row[k]); k=k+1; }
+    i=i+1;
+  }
+}

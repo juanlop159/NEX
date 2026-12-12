@@ -1,0 +1,194 @@
+# Bounded explicit CLIP context keyframes. No weights or token interpolation.
+# Descriptor [left unique context, right unique context, alpha Q8].
+# Blend actual encoded contexts later; endpoints and duplicate IDs canonical.
+use "camera_path.nex";
+
+fn nctx_ids(ids) {
+  nt_dim(len(ids)); assert(len(ids)<=77);
+  let i=0;
+  while i<len(ids) {
+    assert(ids[i]>=0 && ids[i]<49408 && floor(ids[i])==ids[i]); i=i+1;
+  }
+  return 1;
+}
+fn nctx_ids_equal(a,b) {
+  if len(a)!=len(b) { return 0; }
+  let i=0;
+  while i<len(a) { if a[i]!=b[i] { return 0; } i=i+1; }
+  return 1;
+}
+# Return [unique ID sequences, flat descriptor table, original key count].
+# Maximum eight keyframes per branch bounds the resident encoded bank.
+fn nctx_plan(frames,base,keys,ease) {
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(ease==0 || ease==1); nctx_ids(base);
+  assert(len(keys)>=2 && len(keys)<=min(8,frames));
+  let unique=list(); let ids_at=array(len(keys)); let previous=0-1; let i=0;
+  while i<len(keys) {
+    let key=keys[i]; nt_shape(key,2);
+    assert(key[0]>previous && key[0]<frames && floor(key[0])==key[0]);
+    nctx_ids(key[1]); assert(len(key[1])==len(base));
+    let j=0; let found=0-1;
+    while j<len(unique) && found<0 {
+      if nctx_ids_equal(key[1],unique[j]) { found=j; }
+      j=j+1;
+    }
+    if found<0 { found=len(unique); push(unique,key[1]); }
+    ids_at[i]=found; previous=key[0]; i=i+1;
+  }
+  assert(keys[0][0]==0 && previous==frames-1 && nctx_ids_equal(keys[0][1],base));
+  let desc=array(3*frames); let segment=0;
+  while segment+1<len(keys) {
+    let a=keys[segment][0]; let length=keys[segment+1][0]-a+1;
+    let left=ids_at[segment]; let right=ids_at[segment+1]; let k=0;
+    while k<length {
+      let t=ncp_offset_ease(256,k,length,ease);
+      let l=left; let rr=right;
+      if t==256 { l=right; }
+      if t==0 || t==256 || l==rr { rr=l; t=0; }
+      let at=3*(a+k); desc[at]=l; desc[at+1]=rr; desc[at+2]=t;
+      k=k+1;
+    }
+    segment=segment+1;
+  }
+  let out=list(); push(out,unique); push(out,desc); push(out,len(keys)); return out;
+}
+fn nctx_fixed(frames,ids) {
+  assert(frames>=2 && frames<=120 && floor(frames)==frames); nctx_ids(ids);
+  let unique=list(); push(unique,ids);
+  let out=list(); push(out,unique); push(out,array(3*frames)); push(out,1); return out;
+}
+fn nctx_at(plan,frame) {
+  assert(frame>=0 && floor(frame)==frame && 3*frame+2<len(plan[1]));
+  let r=array(3); let i=0;
+  while i<3 { r[i]=plan[1][3*frame+i]; i=i+1; }
+  return r;
+}
+fn nctx_same(plan,a,b) {
+  let x=nctx_at(plan,a); let y=nctx_at(plan,b);
+  return x[0]==y[0] && x[1]==y[1] && x[2]==y[2];
+}
+fn nctx_cold_calls(plan,frame) {
+  let at=nctx_at(plan,frame);
+  if at[0]==at[1] { return 1; } return 2;
+}
+
+# Interpolate already encoded CLIP vectors; never interpolate token IDs.
+# Exact endpoints avoid arithmetic drift. Shape/finite contracts unchanged.
+fn nctx_blend(a,b,alpha) {
+  assert(alpha>=0 && alpha<=256 && floor(alpha)==alpha);
+  nt_shape(a,len(a)); nt_shape(b,len(a)); nt_finite(a); nt_finite(b);
+  if alpha==0 { return a; } if alpha==256 { return b; }
+  let t=alpha/256; let out=array(len(a)); let i=0;
+  while i<len(out) { out[i]=(1-t)*a[i]+t*b[i]; i=i+1; }
+  nt_finite(out); return out;
+}
+fn nctx_apply(bank,plan,frame,width) {
+  nt_dim(width); assert(len(bank)==len(plan[0]));
+  let at=nctx_at(plan,frame);
+  let a=bank[at[0]]; let b=bank[at[1]];
+  let size=len(plan[0][0])*width;
+  nt_shape(a,size); nt_shape(b,size);
+  return nctx_blend(a,b,at[2]);
+}
+
+# Refine a canonical render ledger by active CLIP descriptor identity.
+# Context descriptors are conservative: reversed blends need not compare equal.
+fn nctx_frame_equal(positive,negative,a,b,scale) {
+  assert(scale>=0 && scale<=30);
+  if scale!=0 && !nctx_same(positive,a,b) { return 0; }
+  if scale!=1 && !nctx_same(negative,a,b) { return 0; }
+  return 1;
+}
+fn nctx_sources(base,positive,negative,scale,mode) {
+  assert(mode==0 || mode==1 || mode==2);
+  let frames=len(base); assert(frames>=2 && frames<=120);
+  nt_shape(positive[1],3*frames); nt_shape(negative[1],3*frames);
+  let out=array(frames); let i=0;
+  while i<frames {
+    let source=base[i]; assert(source>=0 && source<=i && floor(source)==source && base[source]==source);
+    out[i]=i;
+    if mode>0 && source!=i {
+      let start=i-1; if mode==2 { start=0; }
+      let j=start; let found=0;
+      while j<i && !found {
+        if base[j]==source && nctx_frame_equal(positive,negative,j,i,scale) {
+          out[i]=out[j]; found=1;
+        }
+        j=j+1;
+      }
+    }
+    i=i+1;
+  }
+  return out;
+}
+
+# Distinguish in-process encoded bank calls from cold frame recovery.
+fn nctx_bank_calls(p,n,scale) {
+  assert(scale>=0 && scale<=30);
+  let calls=0;
+  if scale!=0 { calls=calls+len(p[0]); }
+  if scale!=1 { calls=calls+len(n[0]); }
+  return calls;
+}
+fn nctx_frame_calls(p,n,scale,frame) {
+  assert(scale>=0 && scale<=30);
+  let calls=0;
+  if scale!=0 { calls=calls+nctx_cold_calls(p,frame); }
+  if scale!=1 { calls=calls+nctx_cold_calls(n,frame); }
+  return calls;
+}
+fn nctx_sequence_calls(p,n,scale,sources) {
+  let calls=0; let i=0;
+  while i<len(sources) {
+    if sources[i]==i { calls=calls+nctx_frame_calls(p,n,scale,i); }
+    i=i+1;
+  }
+  return calls;
+}
+fn nctx_descriptor_json(plan) {
+  let s="["; let frames=len(plan[1])/3; let i=0;
+  while i<frames {
+    if i>0 { s=concat(s,","); }
+    let at=nctx_at(plan,i);
+    s=concat(s,concat("[",text(at[0])));
+    s=concat(s,concat(",",text(at[1])));
+    s=concat(s,concat(",",text(at[2]))); s=concat(s,"]");
+    i=i+1;
+  }
+  return concat(s,"]");
+}
+
+
+# Optional per-branch keyframes require explicit initial IDs. Fixed branch
+# lengths keep the denoiser shape constant; a text-file job is not mixed.
+fn nctx_job(job,frames,pos,neg,prompt_files) {
+  let ps=0; let ns=0; let pe=list(); let ne=list();
+  let ease=0; let es=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="positive_context_keys" { assert(!ps); ps=1; pe=job[i+1]; }
+    if job[i]=="negative_context_keys" { assert(!ns); ns=1; ne=job[i+1]; }
+    if job[i]=="conditioning_ease" { assert(!es); es=1; ease=job[i+1]; }
+    i=i+2;
+  }
+  assert(ease==0 || ease==1);
+  let active=ps || ns;
+  assert(active || !es);
+  if active { assert(!prompt_files); }
+  let p=nctx_fixed(frames,pos); let n=nctx_fixed(frames,neg);
+  if ps { p=nctx_plan(frames,pos,pe,ease); }
+  if ns { n=nctx_plan(frames,neg,ne,ease); }
+  let out=list(); push(out,active); push(out,p); push(out,n); push(out,ease); return out;
+}
+fn nctx_manifest(s,contexts,scale,frame,sources) {
+  if !contexts[0] { return s; }
+  let p=contexts[1]; let n=contexts[2];
+  s=concat(s,concat(",\"positive_context_descriptors\":",nctx_descriptor_json(p)));
+  s=concat(s,concat(",\"negative_context_descriptors\":",nctx_descriptor_json(n)));
+  s=concat(s,concat(",\"positive_unique_contexts\":",text(len(p[0]))));
+  s=concat(s,concat(",\"negative_unique_contexts\":",text(len(n[0]))));
+  if contexts[3] { s=concat(s,",\"conditioning_ease\":1"); }
+  s=concat(s,concat(",\"frame_clip_calls\":",text(nctx_frame_calls(p,n,scale,frame))));
+  s=concat(s,concat(",\"sequence_cold_clip_calls\":",text(nctx_sequence_calls(p,n,scale,sources))));
+  return s;
+}
