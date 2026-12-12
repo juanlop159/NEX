@@ -693,3 +693,11 @@ The test checks eight cuts, exact canonical state against full
 input and continuous execution, and malformed aliases. It measures
 synthetic input and output bytes elided against the unchanged v1 wire
 encoder; wall/RSS improvement not claimed.
+
+The official hosted suite also executes paired fixed/adaptive synthetic
+trajectories at guidance 1 and 7.5, including unequal context lengths.
+The internal test runner receives explicit context width 5; actual SD
+CLI remains fixed at 768. The planner uses original-width cost estimates
+to select valid stage cuts even in this reduced-width fixture. Compare
+all arrays, traces and numerical hashes, excluding only log filenames.
+This is an invariant test, not an original-weight performance benchmark.

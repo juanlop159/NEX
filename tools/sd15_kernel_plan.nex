@@ -1,0 +1,12 @@
+# No-weight static candidate ledger. Numeric output JSON.
+use "../lib/sd_kernel_ledger.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0 || mode==1);
+  let r=array(8);
+  if mode==0 { r=nsk_linear_ledger(arg(1),arg(2),arg(3),arg(4)); }
+  else { r=nsk_conv_ledger(arg(1),arg(2),arg(3),arg(4),arg(5),arg(6)); }
+  let s=concat("{\"schema\":\"nex-sd-kernel-ledger/1\",\"route\":",text(mode));
+  s=concat(s,",\"values\":["); let i=0;
+  while i<len(r) { if i>0 { s=concat(s,","); } s=concat(s,text(r[i])); i=i+1; }
+  print(concat(s,"]}"));
+}

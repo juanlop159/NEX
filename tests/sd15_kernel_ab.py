@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Paired real-weight kernel timing, exact output and independent FP64 oracle."""
-import argparse,hashlib,json,math,pathlib,statistics,subprocess,tempfile
+import argparse,hashlib,json,math,pathlib,statistics,subprocess,tempfile,platform,os
 from taesd_check import ROOT,measured
 from sd15_spatial_check import digest,SHA as UNET_SHA
 from clip_sd15_check import SHA as CLIP_SHA
@@ -16,10 +16,19 @@ def reference(path,route):
             n="text_model.encoder.layers.0.mlp.fc1"
             x=torch.tensor([(i*13%61-30)/32 for i in range(77*768)],dtype=torch.float64).reshape(77,768)
             return F.linear(x,w(n+".weight"),w(n+".bias")).reshape(-1).tolist()
-        if route==1:
+        if route in (1,6):
             n="down_blocks.0.attentions.0.transformer_blocks.0.attn2.to_k"
             x=torch.tensor([(i*11%61-30)/32 for i in range(77*768)],dtype=torch.float64).reshape(77,768)
             return F.linear(x,w(n+".weight")).reshape(-1).tolist()
+        if route in (3,4):
+            side=8 if route==3 else 16
+            n="down_blocks.0.resnets.0.conv1"
+            x=torch.tensor([(i*7%53-26)/32 for i in range(side*side*320)],dtype=torch.float64).reshape(1,side,side,320).permute(0,3,1,2)
+            return F.conv2d(x,w(n+".weight"),w(n+".bias"),padding=1).permute(0,2,3,1).reshape(-1).tolist()
+        if route==5:
+            n="down_blocks.0.attentions.0.proj_in"
+            x=torch.tensor([(i*11%61-30)/32 for i in range(256*320)],dtype=torch.float64).reshape(256,320)
+            return F.linear(x,w(n+".weight").reshape(320,320),w(n+".bias")).reshape(-1).tolist()
         n="down_blocks.0.downsamplers.0.conv"
         x=torch.tensor([(i*7%53-26)/32 for i in range(8*8*320)],dtype=torch.float64).reshape(1,8,8,320).permute(0,3,1,2)
         return F.conv2d(x,w(n+".weight"),w(n+".bias"),stride=2,padding=1).permute(0,2,3,1).reshape(-1).tolist()
@@ -29,7 +38,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--clip",type=pathlib.Path,required=True); ap.add_argument("--unet",type=pathlib.Path,required=True)
     ap.add_argument("--nex",type=pathlib.Path,required=True); ap.add_argument("--report",type=pathlib.Path,required=True)
-    ap.add_argument("--route",type=int,choices=(0,1,2)); ap.add_argument("--pairs",type=int,choices=range(1,6),default=3)
+    ap.add_argument("--route",type=int,choices=range(7)); ap.add_argument("--pairs",type=int,choices=range(1,6),default=3)
     ap.add_argument("--timeout",type=int,default=600); a=ap.parse_args()
     clip=a.clip.resolve(); unet=a.unet.resolve(); exe=a.nex.resolve()
     assert digest(clip)==CLIP_SHA and digest(unet)==UNET_SHA and not a.report.exists()
@@ -57,7 +66,7 @@ def main():
                 pair["wall_ratio"]=pair["reference"]["wall_seconds"]/pair["candidate"]["wall_seconds"]; pairs.append(pair)
             cases.append(dict(route=route,values=len(want),max_abs_error=err,exact_output_sha256=hashlib.sha256(gold.encode()).hexdigest(),
                               paired_median_ratio=statistics.median(p["wall_ratio"] for p in pairs),pairs=pairs))
-    report=dict(schema="nex-sd15-kernels-ab/1",source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
+    report=dict(schema="nex-sd15-kernels-ab/1",platform=platform.platform(),machine=platform.machine(),logical_cpus=os.cpu_count(),source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
                 binary_sha256=digest(exe),clip_sha256=CLIP_SHA,unet_sha256=UNET_SHA,cases=cases,
                 scope="individual original-weight kernels, warmup then alternating fresh processes; includes output serialization, not whole-network performance")
     with a.report.open("x") as f: json.dump(report,f,indent=2)

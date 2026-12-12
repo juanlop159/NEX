@@ -32,8 +32,11 @@ def pair(raw):
     assert next(lines)=="END NEX-SD-PAIR/1" and next(lines,None) is None
     return x,ctx
 
-def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stages,timeout,max_segments,state_dir=None,cuts=None):
+def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stages,timeout,max_segments,state_dir=None,cuts=None,context_width=768):
     """Commit initialization and each stage/step separately. No neural arithmetic."""
+    if cuts is not None:
+        assert context_width>0 and context_count%context_width==0
+        assert 1<=context_count//context_width<=77
     checkpoint=(state_dir if state_dir is not None else work)/"trajectory.json"
     state=load_state(checkpoint,identity)
     if state is None:
@@ -50,7 +53,7 @@ def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stag
         (cwd/"context.json").write_bytes(canonical(state["context"]))
         done=current[0] if current is not None else 0
         if done<32:
-            target=next_target(cuts,context_count//768,done,segment_stages)
+            target=next_target(cuts,context_count//context_width,done,segment_stages)
             new,stats=segment([*prefix,"1",str(step),str(steps)],cwd,target,current,work,timeout,compact=True)
             state["unet"]=new
             event=dict(status="stage_complete",step=step,**stats)
@@ -66,10 +69,13 @@ def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stag
         print(json.dumps(dict(event,state_sha256=hash_state(state))),flush=True)
     return state
 
-def drive_guided(prefix,cwd,work,identity,steps,latent_count,positive_count,negative_count,segment_stages,timeout,max_segments,state_dir=None,cuts=None):
+def drive_guided(prefix,cwd,work,identity,steps,latent_count,positive_count,negative_count,segment_stages,timeout,max_segments,state_dir=None,cuts=None,context_width=768):
     """Two branches, negative first, then positive. Persist each cut and update.
     No CFG arithmetic in Python; mode 6 performs guidance and DDIM in NEX."""
     assert 1<identity["guidance"]<=30 and 2<=steps<=32
+    if cuts is not None:
+        assert context_width>0 and positive_count%context_width==negative_count%context_width==0
+        assert 1<=positive_count//context_width<=77 and 1<=negative_count//context_width<=77
     checkpoint=(state_dir if state_dir is not None else work)/"trajectory.json"; state=load_state(checkpoint,identity)
     if state is None:
         raw,log=command(prefix,[0],cwd,work,timeout,"init-positive")
@@ -93,7 +99,7 @@ def drive_guided(prefix,cwd,work,identity,steps,latent_count,positive_count,nega
         (cwd/"context.json").write_bytes(canonical(state["negative_context"] if negative else state["context"]))
         done=current[0] if current is not None else 0
         if done<32:
-            positions=(negative_count if negative else positive_count)//768
+            positions=(negative_count if negative else positive_count)//context_width
             target=next_target(cuts,positions,done,segment_stages)
             mode=5 if negative else 1
             new,stats=segment([*prefix,str(mode),str(step),str(steps)],cwd,target,current,work,timeout,compact=True)
