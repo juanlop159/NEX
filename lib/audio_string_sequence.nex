@@ -19,11 +19,20 @@ fn nasd_vector_json(a) {
   }
   return concat(s,"]");
 }
+fn nasd_integer_json(a) {
+  let s="["; let i=0;
+  while i<len(a) {
+    assert(abs(a[i])<=48000000 && floor(a[i])==a[i]);
+    if i>0 { s=concat(s,","); }
+    s=concat(s,text(i64(a[i]))); i=i+1;
+  }
+  return concat(s,"]");
+}
 fn nasd_events_json(events) {
   let s="["; let i=0;
   while i<len(events) {
     if i>0 { s=concat(s,","); }
-    s=concat(s,nasd_vector_json(events[i])); i=i+1;
+    s=concat(s,nasd_integer_json(events[i])); i=i+1;
   }
   return concat(s,"]");
 }
@@ -32,7 +41,7 @@ fn nasd_report_json(reports) {
   while i<len(reports) {
     if i>0 { s=concat(s,","); }
     let r=reports[i];
-    s=concat(s,concat("{\"tension_mn\":",text(r[1])));
+    s=concat(s,concat("{\"tension_mn\":",text(i64(r[1]))));
     s=concat(s,concat(",\"fundamental_hz\":",text(r[2][0])));
     s=concat(s,concat(",\"stiffness_b\":",text(r[2][1])));
     s=concat(s,concat(",\"stress_pa\":",text(r[2][2]))); s=concat(s,"}");
