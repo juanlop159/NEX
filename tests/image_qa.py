@@ -86,7 +86,7 @@ def main():
     os.environ["NEX"]=str(host)
     nv.bn.NEX=str(host)
     version=subprocess.run([str(host),"version"],capture_output=True,text=True,check=True,timeout=30).stdout.strip()
-    report={"schema":"nex-image-qa/2","state":"running","active_phase":None,
+    report={"schema":"nex-image-qa/2","state":"running","active_phase":None,"active_oracle":None,"completed_oracles":[],
             "selected_tests_pass":False,"all_three_paths_pass":False,"started_utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "source":before,"platform":{"system":platform.system(),"machine":platform.machine(),"release":platform.release()},
             "host":{"path":str(host),"sha256":sha256(host),"version":version},
@@ -94,33 +94,56 @@ def main():
     if report_path: publish(report_path,report,first=True)
     def save():
         if report_path: publish(report_path,report)
+    def progress(name,done):
+        assert report["active_phase"] in PHASES
+        if done:
+            assert report["active_oracle"]==name
+            report["completed_oracles"].append({"phase":report["active_phase"],"oracle":name})
+            report["active_oracle"]=None
+        else:
+            assert report["active_oracle"] is None
+            report["active_oracle"]=name
+        save()
     def phase(label,fn):
         report["active_phase"]=label
         save()
-        report["phases"].append(run_phase(label,fn))
+        outcome=run_phase(label,fn)
+        if report["active_oracle"] is not None:
+            assert outcome["status"]=="fail"
+            outcome["failed_oracle"]=report["active_oracle"]
+            report["active_oracle"]=None
+        report["phases"].append(outcome)
         report["active_phase"]=None
         save()
     for mode in ("run","interpret"):
-        phase("host_"+mode,lambda mode=mode:image.check([str(host),mode],nv.png_pixels))
+        phase("host_"+mode,lambda mode=mode:image.check([str(host),mode],nv.png_pixels,progress=progress))
     def hosted():
         import image_hosted_check
         programs=[str(p.relative_to(ROOT)) for d in ("tests","examples") for p in (ROOT/d).glob("*.nex")]
+        progress("hosted_registration",False)
         image_hosted_check.check_registration(image.PROGRAMS,programs)
-        image_hosted_check.check(host)
+        progress("hosted_registration",True)
+        image_hosted_check.check(host,progress=progress)
     phase("hosted_process_oracles",hosted)
     if args.build_native:
         with tempfile.TemporaryDirectory(prefix="nex-image-qa-") as tmp:
             def native():
                 work=pathlib.Path(os.path.realpath(tmp))
+                progress("native_bootstrap",False)
                 nexc,vm=nv.build(work)
                 report["native"]={"sha256":sha256(vm),"bytes":vm.stat().st_size,
                                   "target":nv.bn.HOST_TARGET,"launcher":nv.bn.EXEC}
                 # Run the actual seed-level SIMD and sparse range tests too;
                 # the full-language suite alone cannot certify raw bounds traps.
+                progress("native_bootstrap",True)
+                progress("native_simd",False)
                 nv.bn.check_simd(nexc,work)
+                progress("native_simd",True)
                 import range_io_check
+                progress("native_range_io",False)
                 range_io_check.check(nv.bn,nexc,work)
-                image.check(nv.nexvm_cmd(vm,"run",nv.CORE),nv.png_pixels)
+                progress("native_range_io",True)
+                image.check(nv.nexvm_cmd(vm,"run",nv.CORE),nv.png_pixels,progress=progress)
             phase("native_build_and_image",native)
     else:
         report["phases"].append({"name":"native_build_and_image","status":"not_run","log":"Use --build-native to verify native execution."})
