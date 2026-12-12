@@ -8,6 +8,7 @@ ORACLES={
     "sd_extended_check.py": ("tests/sd_extended.nex",),
     "sd_journey_resume_check.py": ("tests/sd_journey_snapshot.nex",),
     "sd_resume_step_check.py": ("tests/sd_resume_step.nex",),
+    "sd15_camera_path_check.py": ("tests/camera_path_probe.nex",),
 }
 PROGRAMS={path for fixtures in ORACLES.values() for path in fixtures}
 ADDITIONAL_ORACLES=("sd_resume_16_check.py","sd_resume_cfg_check.py","sd15_prompt_input_check.py","sd_resume_plan_check.py","sd15_state_location_check.py","sd_cut_schedule_check.py","sd15_adaptive_cuts_check.py","sd_snapshot_compact_check.py","sd_adaptive_trajectory_check.py","sd_kernel_ledger_check.py","sd_kernel_timing_check.py")
