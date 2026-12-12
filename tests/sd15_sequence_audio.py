@@ -54,6 +54,7 @@ def verify_manifest(job,manifest):
         got=manifest[key]
         assert type(got) is type(value) and got==value,key
     if "fps" in manifest:
+        assert type(manifest["audio_samples_per_channel"]) is int
         assert manifest["audio_samples_per_channel"]==sample_count(job["frames"],manifest["fps"])
     return expected
 
