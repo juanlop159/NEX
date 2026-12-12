@@ -75,8 +75,11 @@ def main(command=None):
                 for i,(a,b) in enumerate(zip(got,want)):
                     if i in (0,1,2,3,6,7,8): assert a==b,(mode,n,i,a,b)
                     else: assert math.isclose(a,b,abs_tol=1e-8,rel_tol=1e-8),(mode,n,i,a,b)
-            for n in (1,2,3):
+            for n,want in ((15,[3.0]*4),(16,[0.0]*4),(17,[0.0]*4)):
+                r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
+                assert r.returncode==0 and list(map(float,r.stdout.splitlines()))==want,(mode,n,r.stderr)
+            for n in (1,2,3,18,19):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
-    print("PASS SD sampler: 417 independent values, CFG 0/1/2, unequal context lengths, three refusals; exact shared-backend trajectory equality; hosted profile equality and stage timing order; 278 additional rescaled values and exact zero-strength compatibility")
+    print("PASS SD sampler: 417 independent values, CFG 0/1/2, unequal context lengths, three refusals; exact shared-backend trajectory equality; hosted profile equality and stage timing order; 278 additional rescaled values, exact zero-strength compatibility, three degenerate cases and two rescale refusals")
 if __name__=="__main__": main()
