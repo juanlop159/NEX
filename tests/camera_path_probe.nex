@@ -1,0 +1,10 @@
+use "../lib/camera_path.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("camera-fixture.json"));
+  let n=json_get(job,"side"); let frames=json_get(job,"frames");
+  let seed=json_get(job,"seed"); let frame=arg(0);
+  let plan=ncp_plan(n,frames,json_get(job,"keys"));
+  let p=ncp_frame(seed,n,plan,frame);
+  let i=0; while i<len(p) { print(p[i]); i=i+1; }
+}
