@@ -106,6 +106,17 @@ fn st_linear_policy(job) {
   }
   return policy;
 }
+fn st_weight_budget(job) {
+  let budget=0; let seen=0; let i=0;
+  while i+1<len(job) {
+    if job[i]=="weight_cache_bytes" {
+      assert(!seen); seen=1; budget=job[i+1];
+      assert(budget>=0 && budget<=268435456 && floor(budget)==budget);
+    }
+    i=i+2;
+  }
+  return budget;
+}
 fn main() {
   let mode=arg(0); let frame=arg(1);
   assert(mode==0-2 || mode==0-1 || mode==0 || mode==1 || mode==3 || mode==4 || mode==5);
@@ -120,6 +131,7 @@ fn main() {
   let budget=sg_cache_budget(job); let policy=sg_cache_policy(job);
   let kv_reuse=st_kv_reuse(job,budget);
   let linear_policy=st_linear_policy(job);
+  let weight_budget=st_weight_budget(job);
   sg_ids(pos); sg_ids(neg);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
   if batch {
@@ -168,6 +180,7 @@ fn main() {
     manifest=concat(manifest,concat(",\"audio_samples_per_channel\":",text(frames*48000/fps)));
   }
   if linear_policy==1 { manifest=concat(manifest,",\"linear_policy\":1"); }
+  if weight_budget>0 { manifest=concat(manifest,concat(",\"weight_cache_bytes\":",text(weight_budget))); }
   manifest=concat(manifest,"}");
   if mode==0-1 || mode==0-2 { print(manifest); return 0; }
   if mode==1 {
@@ -193,7 +206,7 @@ fn main() {
   if scale!=0 { p=ncl_encode("clip-sd15.safetensors",pos,cc); }
   if scale!=1 { u=ncl_encode("clip-sd15.safetensors",neg,cc); }
   if profile { print(concat("CLIP ",text(seconds()-clock))); clock=seconds(); }
-  let source=nss_open_policy("sd15-unet.safetensors",linear_policy);
+  let source=nss_open_cached("sd15-unet.safetensors",linear_policy,weight_budget);
   if profile { print(concat("OPEN ",text(seconds()-clock))); }
   if batch {
     let i=0; let actual=0; let rgb=array(1);
@@ -217,6 +230,13 @@ fn main() {
     if profile { clock=seconds(); }
     png("transition.png",n*8,n*8,rgb);
     if profile { print(concat("PNG ",text(seconds()-clock))); }
+    if profile && weight_budget>0 {
+      let cache=source[4]; let stats=cache[1];
+      assert(stats[0]<=weight_budget && len(cache[2])<=512);
+      let line=concat("WEIGHT_CACHE ",text(len(cache[2]))); let k=0;
+      while k<4 { line=concat(line,concat(" ",text(stats[k]))); k=k+1; }
+      print(line);
+    }
   }
   print(manifest);
   return 0;
