@@ -65,9 +65,12 @@ def reuse_sources(job):
     assert reuse!=2 or "camera_path" in job or "camera_path_q8" in job
     from sd15_guidance_curve import schedule
     strengths=schedule(job)
+    from sd15_conditioning_path import validate,signature
+    contexts=validate(job)
     if not reuse: return list(range(frames))
     coords=job_coords(job)
     if strengths is not None: coords=[(xy,strengths[i]) for i,xy in enumerate(coords)]
+    if contexts is not None: coords=[(xy,signature(contexts,job["guidance"],i)) for i,xy in enumerate(coords)]
     sources=[]
     first={}
     for i,xy in enumerate(coords):
@@ -113,6 +116,8 @@ def camera_manifest(job,frame):
 def verify_camera_manifest(job,manifest,frame=0):
     from sd15_guidance_curve import verify_manifest
     verify_manifest(job,manifest,frame)
+    from sd15_conditioning_path import active,verify_manifest as verify_context
+    verify_context(job,manifest,reuse_sources(job) if active(job) else [],frame)
     if "camera_path" not in job and "camera_path_q8" not in job:
         return
     assert manifest.get("camera_ease",0)==job.get("camera_ease",0)
