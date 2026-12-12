@@ -1,0 +1,40 @@
+{
+  "seed": 17,
+  "end_seed": 17,
+  "frames": 7,
+  "steps": 2,
+  "guidance": 1,
+  "latent_side": 8,
+  "positive_ids": [
+    49406,
+    3306,
+    49407
+  ],
+  "negative_ids": [
+    49406,
+    49407
+  ],
+  "camera_path": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      2,
+      -3,
+      1
+    ],
+    [
+      4,
+      -3,
+      1
+    ],
+    [
+      6,
+      2,
+      -2
+    ]
+  ],
+  "reuse_identical": 1
+}
