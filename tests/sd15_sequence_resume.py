@@ -168,11 +168,14 @@ def main():
         with tempfile.TemporaryDirectory(prefix="preflight-",dir=out) as tmp:
             d=pathlib.Path(tmp); (d/"sd15-transition.json").write_bytes(raw)
             plan=json.loads(run(d,"run",TOOL,-2,fps)[0])
+            from sd15_camera_path import verify_camera_manifest
+            verify_camera_manifest(job,plan)
         n,w,h=plan["frames"],plan["width"],plan["height"]
         def produce(i,d):
             (d/"sd15-transition.json").write_bytes(raw)
             for p,_,target in paths: (d/target).symlink_to(p)
             expect=json.loads(run(d,"run",TOOL,-1,i)[0])
+            verify_camera_manifest(job,expect,i)
             stdout,metrics=run(d,"run",TOOL,0,i)
             assert json.loads(stdout)==expect
             return d/"transition.png",metrics
