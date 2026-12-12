@@ -58,7 +58,17 @@ def main():
     sound=ap.add_mutually_exclusive_group()
     sound.add_argument("--audio-events",type=pathlib.Path,help="JSON list of physical modal events")
     sound.add_argument("--audio-string-designs",type=pathlib.Path,help="JSON list of material-derived string designs")
+    sound.add_argument("--audio-score",type=pathlib.Path,help="JSON list of note rows")
+    sound.add_argument("--audio-string-score",type=pathlib.Path,help="JSON list of material-derived note rows")
+    tempo=ap.add_mutually_exclusive_group()
+    tempo.add_argument("--audio-tempo-milli",type=int)
+    tempo.add_argument("--audio-tempo-map",type=pathlib.Path)
+    ap.add_argument("--audio-ticks-per-beat",type=int)
+    ap.add_argument("--audio-tuning-mhz",type=int)
     ap.add_argument("--audio-room-taps",type=pathlib.Path,help="JSON list of stereo reflection taps")
+    body=ap.add_mutually_exclusive_group()
+    body.add_argument("--audio-body-modes",type=pathlib.Path)
+    body.add_argument("--audio-plate-modes",type=pathlib.Path)
     motion=ap.add_mutually_exclusive_group()
     motion.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
                     help="opt-in integer world-space latent crop motion")
@@ -117,14 +127,23 @@ def main():
     if a.kv_across_frames: context_job["kv_across_frames"]=1
     from sd15_conditioning_path import validate as validate_context,signature
     context_plans=validate_context(context_job)
-    for key,path in (("audio_events",a.audio_events),("audio_string_designs",a.audio_string_designs)):
+    for key,path in (("audio_events",a.audio_events),("audio_string_designs",a.audio_string_designs),("audio_score",a.audio_score),("audio_string_score",a.audio_string_score)):
         if path is not None:
             assert path.stat().st_size<=65536
             context_job["audio_fps"]=a.fps
             context_job[key]=json.loads(path.read_text())
+    for key,value in (("audio_tempo_milli",a.audio_tempo_milli),("audio_ticks_per_beat",a.audio_ticks_per_beat),("audio_tuning_mhz",a.audio_tuning_mhz)):
+        if value is not None: context_job[key]=value
+    if a.audio_tempo_map is not None:
+        assert a.audio_tempo_map.stat().st_size<=65536
+        context_job["audio_tempo_map"]=json.loads(a.audio_tempo_map.read_text())
     if a.audio_room_taps is not None:
         assert a.audio_room_taps.stat().st_size<=65536
         context_job["audio_room_taps"]=json.loads(a.audio_room_taps.read_text())
+    for key,path in (("audio_body_modes",a.audio_body_modes),("audio_plate_modes",a.audio_plate_modes)):
+        if path is not None:
+            assert path.stat().st_size<=65536
+            context_job[key]=json.loads(path.read_text())
     from sd15_sequence_audio import plan as audio_plan,verify_manifest as verify_audio
     audio_plan(context_job,a.fps)
     exe = a.nex.resolve(strict=True)

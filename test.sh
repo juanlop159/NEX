@@ -221,4 +221,5 @@ for expression in 'i64("9223372036854775807")+i64(1)' 'i64("-9223372036854775808
 done
 echo 'PASS integer traps native/reference'
 if command -v python3 >/dev/null 2>&1; then python3 "$ROOT/tests/sd15_sequence_prompt_check.py" --nex "$BIN"; fi
+if command -v python3 >/dev/null 2>&1; then python3 "$ROOT/tests/sd15_audio_ab_check.py"; fi
 echo 'PASS all tests'  

@@ -1,0 +1,26 @@
+# Parallel modal body response. Every mode is excited by the same dry
+# input; there is no feedback between modes or between stereo channels.
+use "audio_body.nex";
+fn nab_apply(dry,modes) {
+  assert(len(dry)%2==0);
+  let count=len(dry)/2; nab_plan(count,modes);
+  let out=array(len(dry)); let i=0;
+  while i<len(dry) { out[i]=dry[i]; i=i+1; }
+  let j=0;
+  while j<len(modes) {
+    let mode=modes[j]; let c=nab_coefficients(mode);
+    let a=c[0]; let b=c[1]; let inject=c[2]; let gain=c[3];
+    let lr=0; let li=0; let rr=0; let ri=0; i=0;
+    while i<count {
+      let at=2*i;
+      let lnext=a*lr-b*li+inject*dry[at+mode[3]];
+      let rnext=a*rr-b*ri+inject*dry[at+1-mode[3]];
+      li=b*lr+a*li; ri=b*rr+a*ri;
+      lr=lnext; rr=rnext;
+      out[at]=out[at]+gain*lr; out[at+1]=out[at+1]+gain*rr;
+      i=i+1;
+    }
+    j=j+1;
+  }
+  return out;
+}

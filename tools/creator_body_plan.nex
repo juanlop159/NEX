@@ -1,0 +1,12 @@
+# Material-derived plate mode design or explicit acoustic body admission.
+# No audio allocations or image checkpoints.
+use "../lib/audio_body_job.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("body-plan.json"));
+  let count=nas_samples(json_get(job,"frames"),json_get(job,"audio_fps"));
+  let body=nab_job(job,count); assert(body[0]);
+  let s=concat("{\"schema\":\"nex-body-plan/1\",\"audio_samples_per_channel\":",text(count));
+  s=nab_manifest(s,body);
+  print(concat(s,"}"));
+}

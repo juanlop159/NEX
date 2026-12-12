@@ -68,9 +68,11 @@ def main():
             r=run(bad); assert r.returncode!=0 and not r.stdout
         for bad in (dict(job,positive_context_keys=[[0,job["positive_ids"]],[1,job["positive_ids"]]]),dict(job,negative_context_keys=[]),dict(job,conditioning_ease=1)):
             r=run(bad); assert r.returncode!=0 and not r.stdout
-        for bad in (dict(job,audio_fps=12),dict(job,audio_events=[]),dict(job,audio_string_designs=[]),dict(job,audio_room_taps=[])):
+        for bad in (dict(job,audio_fps=12),dict(job,audio_events=[]),dict(job,audio_string_designs=[]),dict(job,audio_room_taps=[]),dict(job,audio_body_modes=[]),dict(job,audio_plate_modes=[]),dict(job,audio_score=[]),dict(job,audio_string_score=[]),
+                    dict(job,audio_tempo_milli=120000),dict(job,audio_tempo_map=[[0,500000]]),
+                    dict(job,audio_ticks_per_beat=480),dict(job,audio_tuning_mhz=440000)):
             r=run(bad); assert r.returncode!=0 and not r.stdout
         r=run(job,1); assert r.returncode==1 and not r.stdout and "assert" in r.stderr,r.stderr
         assert not (d/"sd15.png").exists()
-    print("PASS Creator SD15 preflight: three guidance routes, seventeen cache plans, three 128px plans, sixteen legacy refusals, seven rescale plans, six rescale refusals, nine temporal/audio-only refusals, no checkpoint access")
+    print("PASS Creator SD15 preflight: three guidance routes, seventeen cache plans, three 128px plans, sixteen legacy refusals, seven rescale plans, six rescale refusals, seventeen temporal/audio-only refusals, no checkpoint access")
 if __name__=="__main__": main()

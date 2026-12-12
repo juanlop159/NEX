@@ -1,0 +1,29 @@
+# Stable feed-forward modal body coloration at 48 kHz.
+# [frequency_mhz, amplitude_decay_milli_per_second, gain_q15, stereo_exchange]
+# The complex pole radius is strictly below one; its normalized impulse
+# response is (1-r)*r^n*cos(n*theta). No inter-mode feedback.
+fn nab_plan(count,modes) {
+  assert(count>=2 && count<=480000 && floor(count)==count);
+  assert(len(modes)>=1 && len(modes)<=8);
+  let gains=0; let i=0;
+  while i<len(modes) {
+    let m=modes[i]; assert(len(m)==4);
+    assert(m[0]>=20000 && m[0]<=12000000 && floor(m[0])==m[0]);
+    assert(m[1]>=100 && m[1]<=100000 && floor(m[1])==m[1]);
+    assert(abs(m[2])<=16384 && m[2]!=0 && floor(m[2])==m[2]);
+    assert(m[3]==0 || m[3]==1);
+    gains=gains+abs(m[2]); i=i+1;
+  }
+  assert(gains<=32767 && len(modes)*count<=2000000);
+  let out=array(2); out[0]=len(modes); out[1]=len(modes)*count;
+  return out;
+}
+fn nab_coefficients(mode) {
+  let theta=6.283185307179586*(mode[0]/1000)/48000;
+  let radius=exp(0-(mode[1]/1000)/48000);
+  assert(radius>0 && radius<1);
+  let out=array(4);
+  out[0]=radius*cos(theta); out[1]=radius*sin(theta);
+  out[2]=1-radius; out[3]=mode[2]/32767;
+  return out;
+}

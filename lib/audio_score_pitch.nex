@@ -1,0 +1,9 @@
+# Equal-tempered pitch with explicit reference A4 and signed cents.
+fn nasc_pitch(note,cents,tuning_mhz) {
+  assert(note>=0 && note<=127 && floor(note)==note);
+  assert(abs(cents)<=100 && floor(cents)==cents);
+  assert(tuning_mhz>=400000 && tuning_mhz<=480000 && floor(tuning_mhz)==tuning_mhz);
+  let pitch=floor(tuning_mhz*exp(log(2)*((note-69)*100+cents)/1200)+0.5);
+  assert(pitch>=20000 && pitch<=12000000);
+  return pitch;
+}

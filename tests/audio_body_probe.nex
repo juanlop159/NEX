@@ -1,0 +1,7 @@
+use "../lib/audio_body_render.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("body-probe.json"));
+  let out=nab_apply(json_get(job,"dry"),json_get(job,"modes"));
+  let i=0; while i<len(out) { print(out[i]); i=i+1; }
+}
