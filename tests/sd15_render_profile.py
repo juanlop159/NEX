@@ -43,6 +43,20 @@ def parse(lines,job,manifest):
                                    stage=i,values=int(count),seconds=elapsed))
         ddim.append(timing("DDIM"))
     result.update(decode_seconds=timing("DECODE"),png_seconds=timing("PNG"))
+    budget=job.get("weight_cache_bytes",0)
+    assert type(budget) is int and 0<=budget<=268435456
+    assert manifest.get("weight_cache_bytes",0)==budget
+    if budget:
+        tag,entries,used,hits,misses,avoided=lines[at].split(); at+=1
+        entries,used,hits,misses,avoided=map(int,(entries,used,hits,misses,avoided))
+        assert tag=="WEIGHT_CACHE" and 0<=entries<=512 and 0<=used<=budget
+        assert used%8==0 and 8*entries<=used and (entries==0)==(used==0)
+        assert hits>=0 and misses>=entries and misses>0 and avoided>=0
+        assert (hits==0)==(avoided==0)
+        assert hits==0 or entries>0
+        assert 2*hits<=avoided<=4*1048576*hits
+        result["weight_cache"]=dict(entries=entries,logical_bytes=used,hits=hits,misses=misses,
+                                    avoided_source_bytes=avoided)
     assert at==len(lines)-1 and json.loads(lines[at])==manifest
     assert manifest["unet_calls"]==len(stages)//32==job["steps"]*passes
     sums=collections.defaultdict(float)
