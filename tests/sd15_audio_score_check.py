@@ -23,13 +23,17 @@ def main():
         tempo=rng.randrange(300000,600000)
         notes=[[i*3,i*3+2,rng.randrange(48,90),rng.randrange(1,128),0] for i in range(5)]
         cases.append([480,tempo,442000,[modal],notes,[[0,tempo],[7,400000]]])
+    # A7 = 3520 Hz: the resolved millihertz field must remain a JSON integer.
+    high=[480,500000,440000,[modal],[[0,20,105,100,0]]]
+    assert compile_score(high,3,60)[0][2]==3520000
+    cases.append(high)
     invalid=[]
     for i,value in ((0,23),(1,99999),(2,399999),(3,[]),(4,[[0,0,69,90,0]]),
                     (4,[[0,2,69,0,0]]),(4,[[0,2,69,90,2]]),(4,[[0,10000,69,90,0]])):
         bad=copy.deepcopy(score); bad[i]=value; invalid.append(bad)
     invalid.extend([score+[[[1,500000]]],score+[[[0,400000]]],score+[[[0,500000],[0,400000]]]])
     for j in invalid: refuse(lambda:compile_score(j,3,60))
-    print("PASS score oracle: 23 plans, 11 refusals",flush=True)
+    print("PASS score oracle: 24 plans, 11 refusals",flush=True)
     if not a.nex: return
     exe=a.nex.resolve(strict=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -47,5 +51,5 @@ def main():
                 (d/"score-plan.json").write_text(json.dumps(dict(frames=3,audio_fps=60,audio_score=j)))
                 p=subprocess.run([str(exe),backend,str(TOOL)],cwd=d,capture_output=True,text=True,timeout=60)
                 assert p.returncode!=0 and not p.stdout
-    print("PASS score runtime: 46 exact event plans, 22 refusals")
+    print("PASS score runtime: 48 exact event plans, 22 refusals")
 if __name__=="__main__": main()
