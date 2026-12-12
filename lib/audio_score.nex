@@ -24,9 +24,9 @@ fn nasc_string(row,grid,tuning) {
   let resolved=nad_event(spec);
   return resolved[0];
 }
-fn nasc_compile(frames,fps,bpm,tpq,tuning,notes,physical) {
+fn nasc_compile_grid(frames,fps,grid,tuning,notes,physical) {
   assert(len(notes)<=32 && (physical==0 || physical==1));
-  let grid=nasc_grid(bpm,tpq); nasc_pitch(69,0,tuning);
+  nasc_pitch(69,0,tuning);
   let events=list(); let i=0;
   while i<len(notes) {
     if physical { push(events,nasc_string(notes[i],grid,tuning)); }
@@ -35,4 +35,8 @@ fn nasc_compile(frames,fps,bpm,tpq,tuning,notes,physical) {
   }
   nas_plan(frames,fps,events);
   return events;
+}
+
+fn nasc_compile(frames,fps,bpm,tpq,tuning,notes,physical) {
+  return nasc_compile_grid(frames,fps,nasc_grid(bpm,tpq),tuning,notes,physical);
 }
