@@ -48,11 +48,22 @@ def job_coords(job):
         return [result["coords"][i]]*frames
     return result["coords"]
 
-def evaluated_indices(job):
+def reuse_sources(job):
     frames=job["frames"]
     assert type(frames) is int and 2<=frames<=120
     reuse=job.get("reuse_identical",0)
-    assert type(reuse) is int and reuse in (0,1)
+    assert type(reuse) is int and reuse in (0,1,2)
+    assert reuse!=2 or "camera_path" in job
     if not reuse: return list(range(frames))
     coords=job_coords(job)
-    return [i for i in range(frames) if i==0 or coords[i]!=coords[i-1]]
+    sources=[]
+    first={}
+    for i,xy in enumerate(coords):
+        if reuse==2:
+            sources.append(first.setdefault(xy,i))
+        else:
+            sources.append(sources[-1] if i and coords[i-1]==xy else i)
+    return sources
+
+def evaluated_indices(job):
+    return [i for i,source in enumerate(reuse_sources(job)) if i==source]
