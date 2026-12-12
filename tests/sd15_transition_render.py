@@ -186,6 +186,7 @@ def main():
     report=dict(status="pass",scope=scope+"; no perceptual quality claim",**identity,
                 timings=timings,manifest=planned,frame_sha256=hashes,adjacent_rgb_deltas=deltas,avi_sha256=sha(d/"sequence.avi"))
     if observed is not None:
+        report["evidence_schema"]="nex-batch-evidence/1"
         report["batch_audit"]=observed
         report["wav_sha256"]=sha(d/"resonance.wav")
         from sd15_batch_evidence import verify
