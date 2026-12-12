@@ -65,5 +65,13 @@ def main():
         try: parse(lines[:-1]+[json.dumps(emitted)],invalid_job,invalid_plan)
         except (AssertionError,ValueError,IndexError): pass
         else: raise AssertionError("invalid rescale evidence accepted")
-    print("PASS profile grammar: 7 valid cases, 48 refusals")
+    curve=dict(job,frames=3,guidance_rescale_keys_q8=[[0,0],[2,256]])
+    curve_plan=dict(plan,frame=1,guidance_rescale_curve_q8=[0,128,256],guidance_rescale=.5)
+    assert parse(lines[:-1]+[json.dumps(curve_plan)],curve,curve_plan)["guidance_rescale"]==.5
+    for bad in (dict(curve_plan,guidance_rescale=1),dict(curve_plan,guidance_rescale_curve_q8=[False,128,256]),
+                dict(curve_plan,frame=2),dict(curve_plan,guidance_rescale_ease=1)):
+        try: parse(lines[:-1]+[json.dumps(bad)],curve,curve_plan)
+        except (AssertionError,ValueError,IndexError): pass
+        else: raise AssertionError("invalid curve profile accepted")
+    print("PASS profile grammar: 8 valid cases, 52 refusals")
 if __name__=="__main__": main()
