@@ -1,5 +1,6 @@
 # Modal recurrence and bounded stereo mix. No hidden normalization per voice.
 use "audio_job.nex";
+use "audio_body_render.nex";
 fn nam_envelope(i,count) {
   # Zero at both ends; short events compress the fades without a discontinuity.
   let attack=min(96,max(1,floor((count-1)/2)));
@@ -52,6 +53,7 @@ fn nas_write(a,frames,fps) {
   if a[0] {
     assert(a[1]==fps);
     let dry=nas_render_dry(frames,fps,a[2]);
+    if a[7][0] { dry=nab_apply(dry,a[7][1]); }
     if a[4] { dry=nar_apply(dry,a[5]); }
     wav("resonance.wav",48000,nas_limit(dry));
   } else { wav("resonance.wav",48000,array(2*nas_samples(frames,fps))); }
