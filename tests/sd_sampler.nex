@@ -6,6 +6,19 @@ fn main() {
   while i<len(x) { x[i]=(i*7%31-15)/16; i=i+1; }
   i=0; while i<len(p) { p[i]=(i*11%23-11)/16; i=i+1; }
   i=0; while i<len(u) { u[i]=(i*3%17-8)/16; i=i+1; }
+  if mode>=15 && mode<=19 {
+    let a=array(4); let b=array(4); let i=0;
+    # mode 15: distinct inputs with exactly constant CFG=2 result.
+    while i<4 { b[i]=i-1; a[i]=2*b[i]-3; i=i+1; }
+    if mode==16 { a=array(4); b=array(4); }
+    if mode==17 { i=0; while i<4 { a[i]=i; b[i]=2; i=i+1; } }
+    let scale=2; let strength=1;
+    if mode==18 { strength=1.1; }
+    if mode==19 { scale=1; }
+    let z=ngs_guidance(a,b,scale,strength);
+    i=0; while i<len(z) { print(z[i]); i=i+1; }
+    return 0;
+  }
   let s=nss_open("sd-unet-fixture.safetensors");
   if mode==1 { nsg_sample(s,x,p,3,u,2,8,cfg,1,1); return 0; }
   if mode==2 { nsg_sample(s,x,p,3,u,2,8,cfg,2,31); return 0; }
