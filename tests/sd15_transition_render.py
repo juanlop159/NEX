@@ -58,6 +58,7 @@ def main():
     sound=ap.add_mutually_exclusive_group()
     sound.add_argument("--audio-events",type=pathlib.Path,help="JSON list of physical modal events")
     sound.add_argument("--audio-string-designs",type=pathlib.Path,help="JSON list of material-derived string designs")
+    sound.add_argument("--audio-score",type=pathlib.Path,help="JSON beat-tick score")
     ap.add_argument("--audio-room-taps",type=pathlib.Path,help="JSON list of stereo reflection taps")
     body=ap.add_mutually_exclusive_group()
     body.add_argument("--audio-body-modes",type=pathlib.Path,help="JSON list of damped resonant body modes")
@@ -120,7 +121,7 @@ def main():
     if a.kv_across_frames: context_job["kv_across_frames"]=1
     from sd15_conditioning_path import validate as validate_context,signature
     context_plans=validate_context(context_job)
-    for key,path in (("audio_events",a.audio_events),("audio_string_designs",a.audio_string_designs)):
+    for key,path in (("audio_events",a.audio_events),("audio_string_designs",a.audio_string_designs),("audio_score",a.audio_score)):
         if path is not None:
             assert path.stat().st_size<=65536
             context_job["audio_fps"]=a.fps
