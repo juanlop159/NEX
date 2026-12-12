@@ -1,0 +1,17 @@
+# Synthetic RGB fixtures for testing the real NEX AVI mux. No neural model.
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("audio-plan.json"));
+  let frames=json_get(job,"frames"); let side=arg(0);
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(side==8 || side==64);
+  let i=0;
+  while i<frames {
+    let rgb=array(side*side*3); let j=0;
+    while j<len(rgb) { rgb[j]=(j+17*i)%256; j=j+1; }
+    let suffix=text(i);
+    if i<10 { suffix=concat("00",suffix); }
+    else { if i<100 { suffix=concat("0",suffix); } }
+    png(concat(concat("frame_",suffix),".png"),side,side,rgb); i=i+1;
+  }
+}

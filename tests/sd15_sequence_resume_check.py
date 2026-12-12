@@ -164,6 +164,37 @@ def main():
         r=subprocess.run([str(exe),"movie",".","12","5","sequence.avi"],cwd=d,capture_output=True,text=True,timeout=300)
         assert r.returncode==0,r.stderr
         check_video(d,5,12)
-    print("PASS sequence checkpoint recovery, exact reuse, identity/tamper refusal, no-weight AVI finish, Q8 nonadjacent recovery, strength-aware and context-aware recovery")
+    with tempfile.TemporaryDirectory() as tmp:
+        d=pathlib.Path(tmp)
+        job=dict(seed=17,end_seed=17,frames=3,steps=2,guidance=1,latent_side=8,pan=[0,0],
+                 reuse_identical=1,positive_ids=[49406,3306,49407],negative_ids=[49406,49407],
+                 audio_fps=60,audio_events=[[0,1200,440000,15000,0,100,3000,4,64,800]],
+                 audio_room_taps=[[40,8192,1]])
+        identity=dict(job=job,source_commit="synthetic physical soundtrack")
+        calls=[]
+        def produce_audio(i,p):
+            calls.append(i); image=p/"transition.png"
+            image.write_bytes(rgba_png(64,64,bytes([20,40,60,255])*4096))
+            return image,dict(wall_seconds=0,peak_rss_bytes=0)
+        first=advance(d,identity,3,64,64,produce_audio,1)
+        assert calls==[0] and len(first)==1
+        changed=dict(identity,job=dict(job,audio_room_taps=[[41,8192,1]]))
+        try: advance(d,changed,3,64,64,produce_audio)
+        except AssertionError: pass
+        else: raise AssertionError("changed soundtrack accepted")
+        state=advance(d,identity,3,64,64,produce_audio)
+        assert len(state)==3 and calls==[0]
+        (d/"sd15-transition.json").write_text(json.dumps(job))
+        r=subprocess.run([str(exe),"run",str(TOOL),"-2","60"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert r.returncode==0,r.stderr
+        m=json.loads(r.stdout); assert m["audio_samples_per_channel"]==2400
+        r=subprocess.run([str(exe),"run",str(TOOL),"4","60"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert r.returncode==0 and json.loads(r.stdout)==m
+        assert any((d/"resonance.wav").read_bytes()[44:])
+        r=subprocess.run([str(exe),"movie",".","60","3","sequence.avi"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert r.returncode==0,r.stderr
+        check_video(d,3,60,job)
+        assert advance(d,identity,3,64,64,produce_audio)==state and calls==[0]
+    print("PASS sequence checkpoint recovery, exact reuse, identity/tamper refusal, no-weight AVI finish, Q8 nonadjacent recovery, strength-aware, context-aware and soundtrack-aware recovery")
 
 if __name__=="__main__": main()

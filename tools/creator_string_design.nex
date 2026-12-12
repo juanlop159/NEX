@@ -1,0 +1,15 @@
+# Physical wire design to an auditable, explicit sample-event score.
+use "../lib/audio_string_sequence.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("string-design.json"));
+  let frames=json_get(job,"frames"); let fps=json_get(job,"audio_fps");
+  let result=nasd_compile(frames,fps,json_get(job,"audio_string_designs"));
+  let s=concat("{\"schema\":\"nex-string-design/1\",\"frames\":",text(frames));
+  s=concat(s,concat(",\"audio_fps\":",text(fps)));
+  s=concat(s,concat(",\"audio_events\":",nasd_events_json(result[0])));
+  s=concat(s,concat(",\"physical\":",nasd_report_json(result[1])));
+  s=concat(s,concat(",\"audio_samples_per_channel\":",text(result[2][0])));
+  s=concat(s,concat(",\"audio_mode_samples\":",text(result[2][2])));
+  print(concat(s,"}"));
+}

@@ -1,0 +1,22 @@
+# Physical soundtrack scheduling at exact sample indices, no model or recordings.
+use "audio_modal.nex";
+fn nas_samples(frames,fps) {
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(fps>=4 && fps<=60 && floor(fps)==fps && 48000%fps==0);
+  assert(frames<=10*fps);
+  return frames*(48000/fps);
+}
+# Validate every event before allocating PCM or opening checkpoints.
+# [samples, active modes sum, mode-sample work, event count]
+fn nas_plan(frames,fps,events) {
+  let count=nas_samples(frames,fps);
+  assert(len(events)<=32);
+  let modes=0; let work=0; let i=0;
+  while i<len(events) {
+    let e=events[i]; let k=nam_event(e);
+    assert(e[0]+e[1]<=count);
+    modes=modes+k; work=work+k*e[1]; i=i+1;
+  }
+  assert(work<=2000000);
+  let p=array(4); p[0]=count; p[1]=modes; p[2]=work; p[3]=len(events); return p;
+}

@@ -1,0 +1,64 @@
+# SI string design: uniform circular wire, small deflection, fixed ends.
+# All public dimensions are integer engineering units; reports retain
+# unrounded derived values alongside the quantized modal event.
+use "audio_modal.nex";
+fn nad_geometry(length_um,diameter_um,density,young_mpa) {
+  assert(length_um>=10000 && length_um<=3000000 && floor(length_um)==length_um);
+  assert(diameter_um>=50 && diameter_um<=5000 && floor(diameter_um)==diameter_um);
+  assert(density>=500 && density<=22000 && floor(density)==density);
+  assert(young_mpa>=100 && young_mpa<=500000 && floor(young_mpa)==young_mpa);
+  let length=length_um/1000000; let d=diameter_um/1000000;
+  let area=3.141592653589793*d*d/4; let inertia=area*d*d/16;
+  let out=array(5);
+  out[0]=length; out[1]=area; out[2]=density*area;
+  out[3]=young_mpa*1000000; out[4]=inertia;
+  return out;
+}
+fn nad_bending(g) {
+  let pi=3.141592653589793;
+  return pi*pi*g[3]*g[4]/(g[0]*g[0]);
+}
+fn nad_state(g,tension_mn) {
+  assert(tension_mn>=1000 && tension_mn<=2000000 && floor(tension_mn)==tension_mn);
+  let t=tension_mn/1000; let bend=nad_bending(g);
+  let b=bend/t;
+  let f=sqrt((t+bend)/g[2])/(2*g[0]);
+  let out=array(3); out[0]=f; out[1]=b; out[2]=t/g[1]; return out;
+}
+# Solve f1 exactly in the ideal model, then quantize to millinewtons.
+fn nad_tune(g,target_mhz) {
+  assert(target_mhz>=20000 && target_mhz<=12000000 && floor(target_mhz)==target_mhz);
+  let f=target_mhz/1000;
+  let t=4*g[2]*g[0]*g[0]*f*f-nad_bending(g);
+  let mn=floor(t*1000+0.5);
+  assert(mn>=1000 && mn<=2000000); return mn;
+}
+fn nad_contact(mass_mg,stiffness) {
+  assert(mass_mg>=1 && mass_mg<=100000 && floor(mass_mg)==mass_mg);
+  assert(stiffness>=100 && stiffness<=10000000 && floor(stiffness)==stiffness);
+  let us=floor(3.141592653589793*sqrt((mass_mg/1000000)/stiffness)*1000000+0.5);
+  assert(us>=50 && us<=10000); return us;
+}
+
+
+# [start,duration,length_um,diameter_um,density,young_mpa,tension_mn,
+# target_mhz,hammer_mass_mg,contact_stiffness,amp_q15,pan_q8,damping_milli,
+# mode_limit,position_q8]. Exactly one of tension and target is positive.
+fn nad_event(spec) {
+  assert(len(spec)==15);
+  let i=0;
+  while i<len(spec) { assert(abs(spec[i])<=48000000 && floor(spec[i])==spec[i]); i=i+1; }
+  assert((spec[6]>0 && spec[7]==0) || (spec[6]==0 && spec[7]>0));
+  let g=nad_geometry(spec[2],spec[3],spec[4],spec[5]);
+  let tension=spec[6]; if tension==0 { tension=nad_tune(g,spec[7]); }
+  let state=nad_state(g,tension);
+  let event=array(10);
+  event[0]=spec[0]; event[1]=spec[1];
+  event[2]=floor(1000*state[0]+0.5);
+  event[3]=spec[10]; event[4]=spec[11];
+  event[5]=floor(1000000*state[1]+0.5);
+  event[6]=spec[12]; event[7]=spec[13]; event[8]=spec[14];
+  event[9]=nad_contact(spec[8],spec[9]);
+  nam_event(event);
+  let report=list(); push(report,event); push(report,tension); push(report,state); return report;
+}

@@ -98,19 +98,13 @@ def advance(out,identity,n,w,h,produce,limit=0):
         print(f"Committed frame {i+1}/{n}",flush=True)
     return state
 
-def check_video(out,n,fps):
-    with wave.open(str(out/"resonance.wav"),"rb") as f:
-        count=n*48000//fps
-        assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(2,2,48000,count)
-        assert f.readframes(count)==bytes(count*4)
-    avi=(out/"sequence.avi").read_bytes()
-    assert avi[:4]==b"RIFF" and avi[8:12]==b"AVI " and int.from_bytes(avi[4:8],"little")==len(avi)-8
-    movi=[(b,s) for t,b,s in chunks(avi,12,len(avi)) if t==b"LIST" and avi[b:b+4]==b"movi"]
-    assert len(movi)==1
-    b,s=movi[0]; packets=list(chunks(avi,b+4,b+s))
-    assert [t for t,_,_ in packets]==[b"00dc",b"01wb"]*n
-    assert all(s==4*48000//fps and avi[b:b+s]==bytes(s) for t,b,s in packets if t==b"01wb")
-    assert all(avi[b:b+2]==b"\xff\xd8" and avi[b+s-2:b+s]==b"\xff\xd9" for t,b,s in packets if t==b"00dc")
+def check_video(out,n,fps,job=None):
+    from sd15_sequence_audio import verify_pcm
+    from sd15_batch_evidence import check_avi
+    job=dict(frames=n) if job is None else job
+    assert job["frames"]==n
+    pcm=verify_pcm(out/"resonance.wav",job,fps)
+    check_avi(out/"sequence.avi",n,fps,pcm)
 
 def main():
     if not __debug__: raise SystemExit("assertions must be enabled")
@@ -149,6 +143,8 @@ def main():
     raw=canonical(job)
     assert len(raw)<=65536
     fps=a.fps
+    from sd15_sequence_audio import plan as audio_plan,verify_manifest as verify_audio
+    audio_plan(job,fps)
     paths=[(a.clip.resolve(strict=True),CLIP_SHA,"clip-sd15.safetensors"),
            (a.unet.resolve(strict=True),UNET_SHA,"sd15-unet.safetensors"),
            (a.decoder.resolve(strict=True),DECODER_SHA,"taesd_decoder.safetensors")]
@@ -174,12 +170,14 @@ def main():
             plan=json.loads(run(d,"run",TOOL,-2,fps)[0])
             from sd15_camera_path import verify_camera_manifest
             verify_camera_manifest(job,plan)
+            verify_audio(job,plan)
         n,w,h=plan["frames"],plan["width"],plan["height"]
         def produce(i,d):
             (d/"sd15-transition.json").write_bytes(raw)
             for p,_,target in paths: (d/target).symlink_to(p)
             expect=json.loads(run(d,"run",TOOL,-1,i)[0])
             verify_camera_manifest(job,expect,i)
+            verify_audio(job,expect)
             stdout,metrics=run(d,"run",TOOL,0,i)
             assert json.loads(stdout)==expect
             return d/"transition.png",metrics
@@ -189,7 +187,7 @@ def main():
             verify_prefix(out,committed,w,h,n,job)
             assert len(committed)==n and previous["frames"]==committed and previous["manifest"]==plan
             assert sha(out/"sequence.avi")==previous["avi_sha256"] and sha(out/"resonance.wav")==previous["wav_sha256"]
-            check_video(out,n,fps)
+            check_video(out,n,fps,job)
             print(json.dumps(previous,indent=2))
             return
         state=advance(out,identity,n,w,h,produce,a.max_frames)
@@ -200,7 +198,7 @@ def main():
             for i in range(n): shutil.copyfile(frame_path(out,i),frame_path(d,i))
             assert json.loads(run(d,"run",TOOL,4,fps)[0])==plan
             run(d,"movie",".",fps,n,"sequence.avi")
-            check_video(d,n,fps)
+            check_video(d,n,fps,job)
             for name in ("resonance.wav","sequence.avi"): commit_file(d/name,out/name)
         evaluated=sum("reused_from" not in r["metrics"] for r in state)
         assert evaluated==plan.get("evaluated_frames",n)

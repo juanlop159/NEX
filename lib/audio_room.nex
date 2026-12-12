@@ -1,0 +1,35 @@
+# Feed-forward stereo early reflections with bounded work and exact delays.
+# Tap [delay_samples, signed gain Q15, exchange stereo channels (0/1)].
+# No feedback, convolution with external IR, or inferred room geometry.
+fn nar_plan(count,taps) {
+  assert(count>=2 && count<=480000 && floor(count)==count);
+  assert(len(taps)>=1 && len(taps)<=8);
+  let previous=0; let total=0; let work=0; let i=0;
+  while i<len(taps) {
+    let t=taps[i]; assert(len(t)==3);
+    assert(t[0]>previous && t[0]<count && t[0]<=24000 && floor(t[0])==t[0]);
+    assert(abs(t[1])<=16384 && t[1]!=0 && floor(t[1])==t[1]);
+    assert(t[2]==0 || t[2]==1);
+    total=total+abs(t[1]); work=work+count-t[0]; previous=t[0]; i=i+1;
+  }
+  assert(total<=32767 && work<=2000000);
+  let out=array(3); out[0]=len(taps); out[1]=previous; out[2]=work; return out;
+}
+fn nar_apply(dry,taps) {
+  assert(len(dry)%2==0);
+  let count=len(dry)/2; nar_plan(count,taps);
+  let out=array(len(dry)); let i=0;
+  while i<len(dry) { out[i]=dry[i]; i=i+1; }
+  let j=0;
+  while j<len(taps) {
+    let t=taps[j]; let gain=t[1]/32767; i=t[0];
+    while i<count {
+      let src=2*(i-t[0]); let dst=2*i;
+      out[dst]=out[dst]+gain*dry[src+t[2]];
+      out[dst+1]=out[dst+1]+gain*dry[src+1-t[2]];
+      i=i+1;
+    }
+    j=j+1;
+  }
+  return out;
+}

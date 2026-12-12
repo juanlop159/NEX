@@ -69,5 +69,29 @@ def main():
         refuse(lambda:read_json(duplicate))
         duplicate.write_text('{"x":NaN}')
         refuse(lambda:read_json(duplicate))
-    print("PASS batch evidence: one structural fixture, fourteen inconsistent-evidence refusals")
+        # Synthetic analytical audio fixture, not a model render.
+        from sd15_sequence_audio import plan as audio_plan,reference
+        job=dict(job,audio_fps=12,audio_events=[[0,2000,440000,14000,0,0,2000,4,64,500]])
+        plan=dict(plan,**audio_plan(job)); identity=dict(identity,job=job)
+        save(root/"identity.json",identity); save(d/"sd15-transition.json",job)
+        log.write_text("NEX-BATCH-AUDIT/1\nFRAME 0 1 0 1\nFRAME 1 1 1 1\nFRAME 2 1 1 1\nTOTAL 3 2\n"+json.dumps(plan)+"\n")
+        timings[0]["log_sha256"]=digest(log); save(root/"timings.json",timings)
+        raw=b"".join(struct.pack("<h",round(v*32767)) for v in reference(job))
+        def write_audio(pcm):
+            with wave.open(str(audio),"wb") as w:
+                w.setparams((2,2,48000,0,"NONE","not compressed")); w.writeframes(pcm)
+        def write_avi(pcm):
+            movi=b"movi"+b"".join(chunk(b"00dc",b"\xff\xd8\xff\xd9")+chunk(b"01wb",pcm[i:i+16000]) for i in range(0,len(pcm),16000))
+            avi.write_bytes(chunk(b"RIFF",b"AVI "+chunk(b"LIST",movi)))
+        write_audio(raw); write_avi(raw)
+        report=dict(**identity,evidence_schema="nex-batch-evidence/1",manifest=plan,timings=timings,
+                    batch_audit=parse_batch_audit(log.read_text(),job,plan),
+                    avi_sha256=digest(avi),wav_sha256=digest(audio))
+        verify(root,report)
+        changed=bytearray(raw); changed[100:102]=struct.pack("<h",30000)
+        write_avi(changed); bad=dict(report,avi_sha256=digest(avi))
+        refuse(lambda:verify(root,bad))
+        write_audio(changed); bad=dict(bad,wav_sha256=digest(audio))
+        refuse(lambda:verify(root,bad))
+    print("PASS batch evidence: two structural fixtures, sixteen inconsistent-evidence refusals")
 if __name__=="__main__": main()
