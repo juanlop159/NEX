@@ -1,0 +1,13 @@
+# Resolve a timed score into explicit sample-exact modal events.
+use "../lib/audio_score_job.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("score-plan.json"));
+  let frames=json_get(job,"frames"); let fps=json_get(job,"audio_fps");
+  let score=nasc_job(job,frames,fps); assert(score[0]);
+  let plan=nas_plan(frames,fps,score[4]);
+  let out=concat("{\"schema\":\"nex-score-plan/1\",\"audio_samples_per_channel\":",text(plan[0]));
+  out=concat(out,concat(",\"audio_mode_samples\":",text(plan[2])));
+  out=nasc_manifest(out,score);
+  print(concat(out,"}"));
+}
