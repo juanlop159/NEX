@@ -2,13 +2,14 @@
 import json
 import math
 
-from sd15_camera_path import evaluated_indices
+from sd15_camera_path import evaluated_indices,verify_camera_manifest
 
 def parse_batch_audit(stdout,job,manifest,expected_pairs=None):
     lines=stdout.splitlines()
     frames=job["frames"]
     assert len(lines)==frames+3 and lines[0]=="NEX-BATCH-AUDIT/1"
     assert json.loads(lines[-1])==manifest
+    verify_camera_manifest(job,manifest)
     evaluated=evaluated_indices(job)
     reuse=job.get("kv_across_frames",0)==1
     if reuse:
