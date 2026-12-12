@@ -71,3 +71,18 @@ def reuse_sources(job):
 
 def evaluated_indices(job):
     return [i for i,source in enumerate(reuse_sources(job)) if i==source]
+
+def validate_motion_job(job):
+    """Validate host-side motion flags even when reuse is disabled."""
+    modes=[key for key in ("pan","camera_path","camera_path_q8") if key in job]
+    assert len(modes)<=1
+    reuse=job.get("reuse_identical",0)
+    assert type(reuse) is int and reuse in (0,1,2)
+    if modes:
+        assert job["seed"]==job["end_seed"]
+        job_coords(job)
+        assert reuse!=2 or modes[0]!="pan"
+    else:
+        assert job["seed"]!=job["end_seed"]
+        assert "hold_frame" not in job and "reuse_identical" not in job
+    return True
