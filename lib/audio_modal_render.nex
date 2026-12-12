@@ -6,11 +6,17 @@ fn nam_envelope(i,count) {
   let release=min(480,max(1,floor((count-1)/2)));
   return min(1,min(i/attack,(count-1-i)/release));
 }
+fn nam_envelopes(count) {
+  let out=array(count); let i=0;
+  while i<count { out[i]=nam_envelope(i,count); i=i+1; }
+  return out;
+}
 fn nam_mix(out,e) {
   let modes=nam_event(e); assert(e[0]+e[1]<=len(out)/2);
   let f=e[2]/1000; let amp=e[3]/32767; let pan=e[4]/256;
   let b=e[5]/1000000; let damping=e[6]/1000;
   let position=e[8]/256; let contact=e[9]/1000000;
+  let envelope=nam_envelopes(e[1]);
   let left=sqrt((1-pan)/2); let right=sqrt((1+pan)/2); let k=1;
   while k<=modes {
     let hz=nam_frequency(f,k,b);
@@ -19,7 +25,7 @@ fn nam_mix(out,e) {
     let a=0; let v=amp*nam_weight(k,position,contact,hz)*radius*sin(theta);
     let c=2*radius*cos(theta); let d=radius*radius; let i=0;
     while i<e[1] {
-      let sample=a*nam_envelope(i,e[1]); let at=2*(e[0]+i);
+      let sample=a*envelope[i]; let at=2*(e[0]+i);
       out[at]=out[at]+sample*left; out[at+1]=out[at+1]+sample*right;
       let next=c*v-d*a; a=v; v=next; i=i+1;
     }
