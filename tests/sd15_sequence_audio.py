@@ -77,7 +77,7 @@ def verify_manifest(job,manifest):
     for key,value in expected.items():
         got=manifest[key]
         assert type(got) is type(value) and got==value,key
-        if key in ("audio_resolved_events","audio_body_resolved_modes"):
+        if key in ("audio_resolved_events","audio_body_resolved_modes","audio_tempo_map"):
             assert all(isinstance(e,list) and all(type(v) is int for v in e) for e in got)
     if "fps" in manifest:
         assert type(manifest["audio_samples_per_channel"]) is int
