@@ -108,7 +108,15 @@ def main():
     a=ap.parse_args()
     assert a.max_frames>=0 and a.timeout>0
     exe=a.nex.resolve(strict=True)
-    job=json.loads(a.job.read_bytes())
+    def unique(pairs):
+        result={}
+        for k,v in pairs:
+            assert k not in result,"duplicate job key"
+            result[k]=v
+        return result
+    assert a.job.stat().st_size<=65536
+    job=json.loads(a.job.read_bytes(),object_pairs_hook=unique)
+    assert isinstance(job,dict)
     raw=canonical(job)
     assert len(raw)<=65536
     fps=a.fps
@@ -142,6 +150,15 @@ def main():
             stdout,metrics=run(d,"run",TOOL,0,i)
             assert json.loads(stdout)==expect
             return d/"transition.png",metrics
+        previous=load_state(out/"report-state.json",identity)
+        if previous is not None:
+            committed=load_state(out/"frames-state.json",identity)
+            verify_prefix(out,committed,w,h,n)
+            assert len(committed)==n and previous["frames"]==committed and previous["manifest"]==plan
+            assert sha(out/"sequence.avi")==previous["avi_sha256"] and sha(out/"resonance.wav")==previous["wav_sha256"]
+            check_video(out,n,fps)
+            print(json.dumps(previous,indent=2))
+            return
         state=advance(out,identity,n,w,h,produce,a.max_frames)
         if len(state)<n: return
         # Isolated finalization: existing committed frames are read-only inputs.
