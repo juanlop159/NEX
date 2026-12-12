@@ -55,8 +55,10 @@ def chunks(data,start,end):
     assert start==end
 
 def check_avi(path,count,fps,pcm=None):
-    if pcm is None: pcm=bytes(count*48000//fps*4)
-    assert len(pcm)==count*48000//fps*4
+    from sd15_sequence_audio import sample_count
+    samples=sample_count(count,fps)
+    if pcm is None: pcm=bytes(samples*4)
+    assert len(pcm)==samples*4
     cursor=0
     data=path.read_bytes()
     assert len(data)>=12 and data[:4]==b"RIFF" and data[8:12]==b"AVI "
