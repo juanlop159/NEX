@@ -1,0 +1,39 @@
+# Static comparison of reference and experimental kernel data movement.
+# Values and MAC counts only; no weight access, time or allocator estimate.
+use "sd_conv_gemm.nex";
+use "sd_linear_shared.nex";
+fn nsk_linear_ledger(rows,di,dout,block) {
+  let p=nsl_plan(rows,di,dout,block); let cap=p[0]; let rc=p[1];
+  let blocks=floor((dout-1)/cap)+1;
+  let tiles=floor((rows-1)/rc)+1;
+  let baseline=blocks*rows*di; let candidate=0;
+  if rc<rows { candidate=rows*di; }
+  let baseline_calls=0; let first=0;
+  while first<dout {
+    let count=min(cap,dout-first);
+    let refcap=min(rows,floor(50000000/(di*count)));
+    baseline_calls=baseline_calls+floor((rows-1)/refcap)+1;
+    first=first+count;
+  }
+  let r=array(8); r[0]=rows*di*dout; r[1]=blocks; r[2]=tiles;
+  r[3]=baseline; r[4]=candidate; r[5]=baseline-candidate;
+  r[6]=baseline_calls; r[7]=blocks*tiles; return r;
+}
+# Count valid original padding positions analytically (separable axes).
+fn nsk_axis_valid(n,stride) {
+  nt_dim(n); assert(stride==1 || stride==2); assert(n%stride==0);
+  let centers=n/stride; let total=3*centers-1;
+  if stride==1 { total=total-1; }
+  return total;
+}
+fn nsk_conv_ledger(h,w,ci,co,block,stride) {
+  let p=nsc_patch_plan(h,w,ci,co,block,stride); let rows=p[0];
+  let k=p[1]; let cap=p[2]; let rc=p[3];
+  let blocks=floor((co-1)/cap)+1;
+  let tiles=floor((rows-1)/rc)+1;
+  let valid=nsk_axis_valid(h,stride)*nsk_axis_valid(w,stride)*ci;
+  let padded=rows*k*co; let useful=valid*co;
+  let r=array(8); r[0]=useful; r[1]=padded;
+  r[2]=padded-useful; r[3]=rows*k; r[4]=valid;
+  r[5]=blocks; r[6]=tiles; r[7]=blocks*tiles; return r;
+}

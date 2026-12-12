@@ -66,16 +66,9 @@ fn nsr_conv_stride_limit(s,x,name,h,w,ci,co,block,stride,limit) {
   cap=min(cap,floor(200000000/(rows*ci*9))); assert(cap>=1);
   let out=array(rows*co); let first=0;
   while first<co {
-    let count=min(cap,co-first); let raw=ne_slice(s,e,first*ci*9,count*ci*9);
-    let weight=array(len(raw)); let b=array(count); let j=0;
-    while j<count {
-      b[j]=bias[first+j]; let k=0;
-      while k<9 {
-        let i=0;
-        while i<ci { weight[(j*9+k)*ci+i]=raw[(j*ci+i)*9+k]; i=i+1; } k=k+1;
-      }
-      j=j+1;
-    }
+    let count=min(cap,co-first); let weight=ne_packed_weight(s,e,first*ci*9,count,ci,1);
+    let b=array(count); let j=0;
+    while j<count { b[j]=bias[first+j]; j=j+1; }
     let a=array(1);
     if stride==1 {
       if h*w*ci*count*9<=50000000 { a=ta_conv3_fast(x,weight,b,h,w,ci,count); }

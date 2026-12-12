@@ -1,0 +1,173 @@
+"""Opt-in real-weight sequence gate: actual NEX PNGs and AVI, no external generation.
+The independent PyTorch image oracle is separate. This tests batch/single-frame
+identity and muxing, not semantic quality or a learned temporal architecture.
+"""
+import argparse
+import hashlib
+import json
+import math
+import pathlib
+import platform
+import struct
+import subprocess
+import wave
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+TOOL = ROOT / "tools/creator_sd15_transition.nex"
+
+def sha(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+def chunks(data, start, end):
+    while start < end:
+        tag, size = struct.unpack_from("<4sI", data, start)
+        body = start + 8
+        assert body + size <= end
+        yield tag, body, size
+        start = body + size + size % 2
+    assert start == end
+
+def main():
+    if not __debug__:
+        raise SystemExit("assertions must be enabled")
+    from clip_sd15_check import SHA as CLIP_SHA
+    from sd15_spatial_check import SHA as UNET_SHA
+    from taesd_check import SHA as DECODER_SHA, measured
+    from nexvm_native import png_pixels
+    ap = argparse.ArgumentParser(description=__doc__)
+    for key in ("nex","clip","unet","decoder","out"):
+        ap.add_argument("--"+key, type=pathlib.Path, required=True)
+    ap.add_argument("--timeout", type=int, default=14400)
+    ap.add_argument("--phase", choices=("first","batch","full"), default="full",
+                    help="first: one image; batch: three frames and AVI; full: also independent invocations")
+    ap.add_argument("--latent-side", type=int, choices=(8,16), default=8)
+    ap.add_argument("--steps", type=int, choices=range(2,33), default=2)
+    ap.add_argument("--guidance", type=float, default=1)
+    ap.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
+                    help="opt-in integer world-space latent crop motion")
+    ap.add_argument("--hold-frame",type=int,choices=range(3),
+                    help="stationary control on the same world canvas")
+    ap.add_argument("--reuse-identical",action="store_true",
+                    help="skip only consecutive identical world crops")
+    ap.add_argument("--kv-across-frames",action="store_true",help="retain immutable projected text within batch")
+    ap.add_argument("--kv-cache-bytes",type=int,default=0)
+    a = ap.parse_args()
+    assert 0<=a.kv_cache_bytes<=67108864
+    assert not a.kv_across_frames or (a.kv_cache_bytes>0 and a.phase!="first")
+    assert a.pan is not None or (a.hold_frame is None and not a.reuse_identical)
+    if a.pan is not None:
+        assert all(abs(x)<=a.latent_side for x in a.pan)
+    assert a.timeout > 0 and math.isfinite(a.guidance) and 0<=a.guidance<=30
+    exe = a.nex.resolve(strict=True)
+    paths = [(a.clip.resolve(strict=True), CLIP_SHA, "clip-sd15.safetensors"),
+             (a.unet.resolve(strict=True), UNET_SHA, "sd15-unet.safetensors"),
+             (a.decoder.resolve(strict=True), DECODER_SHA, "taesd_decoder.safetensors")]
+    for p, h, _ in paths:
+        assert sha(p)==h, p
+    out = a.out.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    job = dict(seed=17,end_seed=73,frames=3,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side,
+               positive_ids=[49406,3306,1002,49407],negative_ids=[49406,49407])
+    if a.pan is not None:
+        job.update(pan=a.pan,end_seed=job["seed"])
+        if a.hold_frame is not None:
+            job["hold_frame"]=a.hold_frame
+        if a.reuse_identical:
+            job["reuse_identical"]=1
+    if a.kv_cache_bytes:
+        job.update(kv_cache_bytes=a.kv_cache_bytes,kv_cache_policy=1)
+    if a.kv_across_frames: job["kv_across_frames"]=1
+    size=a.latent_side*8
+    def setup(name):
+        d=out/name
+        d.mkdir()
+        for p,_,target in paths:
+            (d/target).symlink_to(p)
+        (d/"sd15-transition.json").write_text(json.dumps(job))
+        return d
+    timings=[]
+    def run(d, *args):
+        label=f"{d.name}-{len(timings):02d}"
+        print("Running "+label, flush=True)
+        stdout,metrics=measured([str(exe),*map(str,args)],d,a.timeout)
+        timings.append(dict(label=label,**metrics))
+        (out/(label+".stdout")).write_text(stdout)
+        (out/"timings.json").write_text(json.dumps(timings,indent=2))
+        return stdout
+    # Do not claim that a dirty tracked checkout corresponds exactly to HEAD.
+    dirty=subprocess.check_output(["git","-C",str(ROOT),"status","--porcelain","--untracked-files=no"],text=True)
+    identity=dict(tracked_worktree_clean=not bool(dirty),source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
+                  binary_sha256=sha(exe),weights={target:h for _,h,target in paths},job=job,
+                  platform=platform.platform(),phase=a.phase)
+    (out/"identity.json").write_text(json.dumps(identity,indent=2))
+    if a.phase=="first":
+        d=setup("first")
+        planned=json.loads(run(d,"run",TOOL,-1,0))
+        assert json.loads(run(d,"run",TOOL,0,0))==planned
+        image=d/"transition.png"
+        assert png_pixels(image.read_bytes())[:2]==(size,size)
+        report=dict(status="rendered_unverified",scope="single real-weight image; no independent pixel oracle",
+                    **identity,manifest=planned,image_sha256=sha(image),timings=timings)
+        (out/"report.json").write_text(json.dumps(report,indent=2))
+        print(json.dumps(report,indent=2))
+        return
+    d=setup("sequence")
+    planned=json.loads(run(d,"run",TOOL,-2,12))
+    assert json.loads(run(d,"run",TOOL,3,12))==planned
+    frames=sorted(d.glob("frame_*.png"))
+    assert [p.name for p in frames]==["frame_000.png","frame_001.png","frame_002.png"]
+    # One matched single-frame render for each position, including the bridge.
+    hashes=[]; deltas=[]; previous=None
+    def coords(i):
+        i=i if a.hold_frame is None else a.hold_frame
+        return tuple((1 if d>=0 else -1)*math.floor(abs(d)*i/2+.5) for d in a.pan)
+    previous_coords=None
+    for i,p in enumerate(frames):
+        got=png_pixels(p.read_bytes())
+        assert got[:2]==(size,size)
+        if a.phase=="full":
+            single=setup("single-"+str(i))
+            run(single,"run",TOOL,0,i)
+            assert got==png_pixels((single/"transition.png").read_bytes())
+        rgb=got[2]
+        assert len(rgb)==size*size*3
+        if previous is not None:
+            delta=[abs(x-y) for x,y in zip(previous,rgb)]
+            deltas.append(dict(from_frame=i-1,to_frame=i,mean_absolute_rgb_byte_delta=sum(delta)/len(delta),
+                               identical_rgb_bytes=sum(x==0 for x in delta),total_rgb_bytes=len(delta)))
+        if a.pan is not None:
+            position=coords(i)
+            if previous_coords==position:
+                assert rgb==previous,"equal crop must have identical decoded RGB"
+            previous_coords=position
+        previous=rgb
+        hashes.append(sha(p))
+    if a.reuse_identical:
+        positions=[coords(i) for i in range(3)]
+        count=1+sum(x!=y for x,y in zip(positions,positions[1:]))
+        assert planned["evaluated_frames"]==count and planned["reused_frames"]==3-count
+        assert planned["sequence_unet_calls"]==count*planned["unet_calls"]
+    if a.kv_across_frames:
+        evaluated=planned.get("evaluated_frames",3)
+        assert planned["planned_extra_avoided_kv_pairs"]==planned["planned_kv_pairs"]*(evaluated-1)
+    with wave.open(str(d/"resonance.wav"),"rb") as f:
+        assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(2,2,48000,12000)
+        assert f.readframes(12000)==bytes(48000)
+    run(d,"movie",".",12,3,"sequence.avi")
+    avi=(d/"sequence.avi").read_bytes()
+    assert avi[:4]==b"RIFF" and avi[8:12]==b"AVI " and struct.unpack_from("<I",avi,4)[0]==len(avi)-8
+    movi=[(b,s) for t,b,s in chunks(avi,12,len(avi)) if t==b"LIST" and avi[b:b+4]==b"movi"]
+    assert len(movi)==1
+    b,s=movi[0]
+    packets=list(chunks(avi,b+4,b+s))
+    assert [t for t,_,_ in packets]==[b"00dc",b"01wb"]*3
+    assert all(s==16000 and avi[b:b+s]==bytes(s) for t,b,s in packets if t==b"01wb")
+    scope="batch/single RGB identity and synchronized AVI" if a.phase=="full" else "batch PNG dimensions and synchronized AVI only"
+    report=dict(status="pass",scope=scope+"; no perceptual quality claim",**identity,
+                timings=timings,manifest=planned,frame_sha256=hashes,adjacent_rgb_deltas=deltas,avi_sha256=sha(d/"sequence.avi"))
+    (out/"report.json").write_text(json.dumps(report,indent=2))
+    print(json.dumps(report,indent=2))
+
+if __name__=="__main__":
+    main()

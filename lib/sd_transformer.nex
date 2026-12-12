@@ -2,6 +2,7 @@
 # tokens. Bounded reference; not a complete UNet or a full-resolution claim.
 use "bert_tiny.nex";
 use "online_attention.nex";
+use "sd_linear_shared.nex";
 # Original Linear [out,in] or Conv2d [out,in,1,1]. Bias is explicit.
 # Read output blocks, split query rows to stay within existing GEMM cap.
 fn nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv) {
@@ -16,12 +17,9 @@ fn nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv) {
   let cap=min(block,floor(1048576/di)); assert(cap>=1);
   let out=array(rows*dout); let first=0;
   while first<dout {
-    let count=min(cap,dout-first); let raw=ne_slice(s,e,first*di,count*di);
-    let w=array(di*count); let b=array(count); let j=0;
-    while j<count {
-      b[j]=bias[first+j]; let i=0;
-      while i<di { w[i*count+j]=raw[j*di+i]; i=i+1; } j=j+1;
-    }
+    let count=min(cap,dout-first); let w=ne_packed_weight(s,e,first*di,count,di,0);
+    let b=array(count); let j=0;
+    while j<count { b[j]=bias[first+j]; j=j+1; }
     let rowcap=min(rows,floor(50000000/(di*count))); assert(rowcap>=1);
     let row=0;
     while row<rows {
@@ -49,6 +47,11 @@ fn nsx_linear_oi(s,x,name,rows,di,dout,block,bias_on,conv) {
 # Keep established SD route as default until isolated paired timings
 # justify dispatch. The OI candidate remains independently callable.
 fn nsx_linear(s,x,name,rows,di,dout,block,bias_on,conv) {
+  # A private U-Net session can explicitly select the experimental route.
+  # No process-global dispatch state; the reference session stays unchanged.
+  if len(s)>=4 && s[3]==1 {
+    return nsl_project(s,x,name,rows,di,dout,block,bias_on,conv);
+  }
   return nsx_linear_reference(s,x,name,rows,di,dout,block,bias_on,conv);
 }
 fn nsx_norm(s,x,name,rows,d) {

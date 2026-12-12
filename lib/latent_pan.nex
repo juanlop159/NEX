@@ -1,0 +1,26 @@
+# Addressable motion-conditioned initial Gaussian noise.
+# A fixed world-space field is sampled by a translated crop. Integer
+# movement preserves overlapping latent values exactly, with no wrap,
+# interpolation variance loss, or accumulated resampling. Not optical
+# flow estimation, a learned temporal denoiser, or a physical camera.
+use "address_noise.nex";
+
+fn nlp_offset(total,frame,frames) {
+  assert(abs(total)<=1048576 && floor(total)==total);
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(frame>=0 && frame<frames && floor(frame)==frame);
+  let d=floor(abs(total)*frame/(frames-1)+0.5);
+  if total<0 { return 0-d; } return d;
+}
+
+# pan is total signed (dy,dx) crop movement in latent pixels.
+# The virtual canvas has enough room for every crop; new border values
+# come from the same addressable Gaussian field, never from a matte.
+# Only the requested crop is allocated.
+fn nlp_frame(seed,h,w,c,dy,dx,frame,frames) {
+  nt_dim(h); nt_dim(w); nt_dim(c); nt_dim(h*w*c);
+  assert(abs(dy)<=h && floor(dy)==dy && abs(dx)<=w && floor(dx)==dx);
+  let y=max(0,0-dy)+nlp_offset(dy,frame,frames);
+  let x=max(0,0-dx)+nlp_offset(dx,frame,frames);
+  return nra_region(seed,1,h+abs(dy),w+abs(dx),c,0,y,x,h,w);
+}

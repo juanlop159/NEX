@@ -1,0 +1,48 @@
+use "../lib/sd_linear_shared.nex";
+use "../lib/sd_spatial.nex";
+fn main() {
+  let mode=arg(0); let x=array(15); let i=0;
+  while i<len(x) { x[i]=(i*7%19-9)/16; i=i+1; }
+  if mode==1 { nsl_plan(0,5,4,3); return 0; }
+  if mode==2 { nsl_plan(1024,1024,4096,256); return 0; }
+  if mode==3 { nsl_tiles(x,3,5,0); return 0; }
+  if mode==4 { nsl_tiles(x,3,5,4); return 0; }
+  if mode==5 {
+    # One 3x5 block fits exactly; the 1x5 tail cannot be admitted.
+    let s=nss_open_cached("sd-unet-fixture.safetensors",1,120);
+    let e=ne_entry(s,"down_blocks.0.attentions.0.transformer_blocks.0.attn2.to_k.weight",ne_shape2(4,5));
+    let raw=ne_slice(s,e,0,20);
+    let a=ne_packed_weight(s,e,0,3,5,0);
+    let b=ne_packed_weight(s,e,15,1,5,0);
+    let c=ne_packed_weight(s,e,0,3,5,0);
+    let d=ne_packed_weight(s,e,15,1,5,0);
+    i=0; while i<15 { assert(a[i]==raw[(i%3)*5+floor(i/3)] && c[i]==a[i]); i=i+1; }
+    i=0; while i<5 { assert(b[i]==raw[15+i] && d[i]==b[i]); i=i+1; }
+    let stats=s[4][1];
+    assert(len(s[4][2])==1 && stats[0]==120 && stats[1]==1 && stats[2]==3 && stats[3]==30);
+    let fresh=nss_open_cached("sd-unet-fixture.safetensors",0,120);
+    let other=ne_packed_weight(fresh,e,0,3,5,0);
+    assert(fresh[4][1][1]==0 && fresh[4][1][2]==1);
+    print("PASS packed weight cache budget and session isolation"); return 0;
+  }
+  if mode==6 { ne_pack_cache(268435457); return 0; }
+  if mode==7 { ne_pack_cache(0-1); return 0; }
+  let a=nsl_tiles(x,3,5,2); assert(len(a)==2 && len(a[0])==10 && len(a[1])==5);
+  i=0; while i<15 { assert(a[floor(i/10)][i%10]==x[i]); i=i+1; }
+  let b=nsl_tiles(x,3,5,3); assert(len(b)==1 && len(b[0])==15);
+  let s=nss_open("sd-unet-fixture.safetensors");
+  # The first spatial block has context width 5 and output width 4.
+  let name="down_blocks.0.attentions.0.transformer_blocks.0.attn2.to_k";
+  let r=nsx_linear_reference(s,x,name,3,5,4,3,0,0);
+  let y=nsl_project(s,x,name,3,5,4,3,0,0);
+  let z=nsl_project(s,x,name,3,5,4,1,0,0);
+  i=0; while i<len(r) { assert(r[i]==y[i] && r[i]==z[i]); print(y[i]); i=i+1; }
+  # Bias-bearing 1x1 projection, input and output width 4.
+  let q=array(24); i=0; while i<len(q) { q[i]=(i*13%31-15)/32; i=i+1; }
+  # Use a known original-format 1x1 spatial projection of width 4.
+  let p="down_blocks.0.attentions.0.proj_in";
+  let u=nsx_linear_reference(s,q,p,6,4,4,3,1,1);
+  let v=nsl_project(s,q,p,6,4,4,3,1,1);
+  i=0; while i<len(u) { assert(u[i]==v[i]); print(v[i]); i=i+1; }
+  print("PASS SD shared linear tiles");
+}

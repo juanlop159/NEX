@@ -34,7 +34,7 @@ for t in studio studio2 studio3 studio_lib studio_text studio_audio studio_analy
   "$BIN" run "$ROOT/tests/$t.nex"
 done
 echo 'PASS studio kernels and library agree with their NEX references'
-if command -v python3 >/dev/null 2>&1; then python3 "$ROOT/tests/creator_check.py" "$BIN"; python3 "$ROOT/tests/creator_camera_check.py" "$BIN"; python3 "$ROOT/tests/creator_depth_check.py" "$BIN"; python3 "$ROOT/tests/creator_inpaint_check.py" "$BIN"; python3 "$ROOT/tests/creator_sd15_check.py" "$BIN"; fi
+if command -v python3 >/dev/null 2>&1; then python3 "$ROOT/tests/creator_check.py" "$BIN"; python3 "$ROOT/tests/creator_camera_check.py" "$BIN"; python3 "$ROOT/tests/creator_depth_check.py" "$BIN"; python3 "$ROOT/tests/creator_inpaint_check.py" "$BIN"; python3 "$ROOT/tests/creator_sd15_check.py" "$BIN"; python3 "$ROOT/tests/creator_sd15_transition_check.py" "$BIN"; python3 "$ROOT/tests/sd15_sequence_resume_check.py" "$BIN"; python3 "$ROOT/tests/sd15_render_profile_check.py"; python3 "$ROOT/tests/sd15_linear_render_ab_check.py"; python3 "$ROOT/tests/render_process_check.py"; python3 "$ROOT/tests/qa_progress_check.py"; fi
 "$BIN" run "$ROOT/tests/image_foundation.nex" > image-fast.txt
 "$BIN" interpret "$ROOT/tests/image_foundation.nex" > image-ref.txt
 cmp image-fast.txt image-ref.txt
@@ -120,6 +120,8 @@ if command -v python3 >/dev/null 2>&1; then
   python3 "$ROOT/tests/sd_schedule_check.py" "$BIN"
   python3 "$ROOT/tests/sd_transformer_check.py" "$BIN"
   python3 "$ROOT/tests/sd_resnet_check.py" "$BIN"
+  python3 "$ROOT/tests/sd_conv_gemm_check.py" "$BIN"
+  python3 "$ROOT/tests/sd_linear_shared_check.py" "$BIN"
   python3 "$ROOT/tests/sd_unet_check.py" "$BIN"
   python3 "$ROOT/tests/sd_sampler_check.py" "$BIN"
   python3 "$ROOT/tests/clip_tokenizer_check.py" "$BIN"

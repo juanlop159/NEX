@@ -6,16 +6,19 @@ use "image_model.nex";
 
 # Return [epsilon, calls]. Exact endpoint routing avoids redundant model
 # passes. The negative and positive context lengths may differ.
-fn nsg_epsilon_impl(s,x,positive,np,negative,nn,n,t,cfg,scale,pc,nc) {
+fn nsg_epsilon_profile(s,x,positive,np,negative,nn,n,t,cfg,scale,pc,nc,profile) {
   assert(scale>=0 && scale<=30);
   nsu_config(cfg,n,np); nsu_config(cfg,n,nn);
   nt_shape(positive,np*cfg[7]); nt_shape(negative,nn*cfg[7]);
   let r=list();
-  if scale==0 { push(r,nsu_predict_impl(s,x,negative,n,nn,t,cfg,nc)[0]); push(r,1); return r; }
-  if scale==1 { push(r,nsu_predict_impl(s,x,positive,n,np,t,cfg,pc)[0]); push(r,1); return r; }
-  let u=nsu_predict_impl(s,x,negative,n,nn,t,cfg,nc)[0];
-  let v=nsu_predict_impl(s,x,positive,n,np,t,cfg,pc)[0];
+  if scale==0 { push(r,nsu_predict_profile_impl(s,x,negative,n,nn,t,cfg,nc,profile)[0]); push(r,1); return r; }
+  if scale==1 { push(r,nsu_predict_profile_impl(s,x,positive,n,np,t,cfg,pc,profile)[0]); push(r,1); return r; }
+  let u=nsu_predict_profile_impl(s,x,negative,n,nn,t,cfg,nc,profile)[0];
+  let v=nsu_predict_profile_impl(s,x,positive,n,np,t,cfg,pc,profile)[0];
   push(r,im_guidance(u,v,scale)); push(r,2); return r;
+}
+fn nsg_epsilon_impl(s,x,positive,np,negative,nn,n,t,cfg,scale,pc,nc) {
+  return nsg_epsilon_profile(s,x,positive,np,negative,nn,n,t,cfg,scale,pc,nc,0);
 }
 fn nsg_epsilon(s,x,positive,np,negative,nn,n,t,cfg,scale) {
   return nsg_epsilon_impl(s,x,positive,np,negative,nn,n,t,cfg,scale,nsu_cache_plan(cfg,n,np,0),nsu_cache_plan(cfg,n,nn,0));
@@ -58,20 +61,39 @@ fn nsg_plans(cfg,n,np,nn,scale,budget,policy) {
   if policy==1 { return nsg_cache_plans_opt(cfg,n,np,nn,scale,budget); }
   return nsg_cache_plans(cfg,n,np,nn,scale,budget);
 }
-fn nsg_sample_policy(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,policy) {
-  assert(budget>=0 && budget<=67108864 && floor(budget)==budget);
+# Private plans are owned by one immutable checkpoint/context/config job.
+# No latent-dependent self-attention is retained between trajectories.
+fn nsg_filled(plans) {
+  let count=0; let b=0;
+  while b<2 {
+    let p=plans[b]; let i=0;
+    while i<16 {
+      let size=len(p[3][i]);
+      assert(size==0 || (p[0][i]==1 && size==2));
+      if size==2 { count=count+1; }
+      i=i+1;
+    }
+    b=b+1;
+  }
+  return count;
+}
+fn nsg_sample_plans(s,initial,positive,np,negative,nn,n,cfg,steps,scale,plans,profile) {
+  assert(profile==0 || profile==1);
   assert(steps>=2 && steps<=32 && floor(steps)==steps && scale>=0 && scale<=30);
   nsu_config(cfg,n,np); nsu_config(cfg,n,nn);
   nt_shape(initial,n*n*cfg[0]); nt_finite(initial);
   nt_shape(positive,np*cfg[7]); nt_shape(negative,nn*cfg[7]);
   nt_finite(positive); nt_finite(negative);
-  let plans=nsg_plans(cfg,n,np,nn,scale,budget,policy); let pc=plans[0]; let nc=plans[1];
+  let pc=plans[0]; let nc=plans[1]; let prior=nsg_filled(plans);
   let times=nsd_times(1000,steps,1); let a=nsd_sd15_alphas();
   let x=initial; let trace=list(); let total=0; let i=0;
   while i<steps {
     let prev=0-1; if i+1<steps { prev=times[i+1]; }
-    let e=nsg_epsilon_impl(s,x,positive,np,negative,nn,n,times[i],cfg,scale,pc,nc);
+    if profile { print(concat("STEP ",text(i))); }
+    let e=nsg_epsilon_profile(s,x,positive,np,negative,nn,n,times[i],cfg,scale,pc,nc,profile);
+    let clock=0; if profile { clock=seconds(); }
     x=nsd_ddim(x,e[0],a,times[i],prev,0)[1]; total=total+e[1];
+    if profile { print(concat("DDIM ",text(seconds()-clock))); }
     push(trace,times[i]); push(trace,prev); push(trace,e[1]); push(trace,x[0]); push(trace,x[len(x)-1]); i=i+1;
   }
   # Check every selected slot actually populated, not a planned-only hit count.
@@ -82,8 +104,15 @@ fn nsg_sample_policy(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,
   }
   assert(filled==pc[2]+nc[2]);
   # [retained logical bytes, projected layer pairs retained, avoided K/V pairs].
-  let stats=array(3); stats[0]=pc[1]+nc[1]; stats[1]=filled; stats[2]=filled*(steps-1);
+  let stats=array(3); stats[0]=pc[1]+nc[1]; stats[1]=filled; stats[2]=filled*(steps-1)+prior;
   let r=list(); push(r,x); push(r,total); push(r,trace); push(r,stats); return r;
+}
+
+fn nsg_sample_profile(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,policy,profile) {
+  return nsg_sample_plans(s,initial,positive,np,negative,nn,n,cfg,steps,scale,nsg_plans(cfg,n,np,nn,scale,budget,policy),profile);
+}
+fn nsg_sample_policy(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,policy) {
+  return nsg_sample_profile(s,initial,positive,np,negative,nn,n,cfg,steps,scale,budget,policy,0);
 }
 
 # Preserve existing equal-split policy and cached public contract.

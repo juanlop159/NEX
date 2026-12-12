@@ -21,16 +21,19 @@ fn nsr_emit_pair(x,ctx) {
 # Shared fresh-process entry for a stage segment or a completed DDIM update.
 fn nsr_step_job(s,mode,step,steps,n,nk,cfg) {
   assert(mode==1 || mode==2); let times=nsr_step_times(step,steps);
-  let x=nsj_copy_numbers(json_parse(read("latent.json")),n*n*cfg[0]);
-  let ctx=nsj_copy_numbers(json_parse(read("context.json")),nk*cfg[7]);
-  let state=nsj_start(x,n,nk,cfg);
   if mode==2 {
-    state=nsj_restore(read("unet-state.json"),n,nk,cfg);
+    let x=nsj_copy_numbers(json_parse(read("latent.json")),n*n*cfg[0]);
+    let state=nsj_restore(read("unet-state.json"),n,nk,cfg);
     nsr_emit_pair(nsr_step_update(x,state,n,nk,cfg,step,steps),list()); return 0;
   }
   let target=arg(3); let resume=arg(4); assert(resume==0 || resume==1);
+  let ctx=nsj_copy_numbers(json_parse(read("context.json")),nk*cfg[7]);
+  let state=list();
   if resume { state=nsj_restore(read("unet-state.json"),n,nk,cfg); }
+  else { state=nsj_start(nsj_copy_numbers(json_parse(read("latent.json")),n*n*cfg[0]),n,nk,cfg); }
+  let start=state[0];
   nsj_advance(s,state,ctx,n,nk,times[0],cfg,target);
+  if target>start { return nsj_emit_advanced(state,n,nk,cfg); }
   return nsj_emit(state,n,nk,cfg);
 }
 

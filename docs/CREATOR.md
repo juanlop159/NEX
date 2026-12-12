@@ -607,3 +607,552 @@ bytes, wall time or measured memory. The existing 16MiB byte guard is
 reported separately and remains enforced; no claim the full job fits.
 This supports decisions about segment granularity before model access.
 The independent oracle checks 12 cases and five refusals.
+
+## Durable recovery directory (host diagnostic)
+
+Optional --state-dir points to an existing dedicated local directory
+on a filesystem that actually survives the executor lifetime (for
+example a mounted SSD or persistent volume). The trajectory and its
+lock live there; --work keeps logs and the final PNG/report. No
+network uploads, automatic mirror or fallback. Both directories are
+locked, and a conflicting local trajectory is rejected. Resume with
+the same --state-dir and exact job identity even if a new --work is
+needed after executor loss. The parity command accepts --state-dir
+too. A lost executor cannot be recovered if the volume itself was
+lost; verify persistence independently before long runs. Never create
+an empty replacement mount and assume it holds the old trajectory.
+Older jobs continue to use --work as before. No snapshot migration
+across source/binary identities. Final render report is atomically
+written; output PNG and report are separate commits. Python remains
+host orchestration; all neural computation is unchanged.
+
+Use --resume-only when a committed job must already exist. This refuses
+an empty replacement state directory instead of silently initializing a
+new job. The synthetic two-step oracle now deletes its first disposable
+workspace and resumes against the same authoritative trajectory, then
+checks all 128 independent final latent values. This does not simulate
+loss of the durable filesystem itself.
+
+## Adaptive checkpoint planning (offline)
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_cut_plan.nex" 16 77 0 8 4000000000 4194304
+```
+
+Arguments: latent side (8 or 16), context positions, completed stage
+(0..32), maximum stages per segment (1..8), maximum dense MAC upper
+bound per segment, maximum numeric fields per stage snapshot.
+The exact dynamic program minimizes the number of committed cuts,
+then the total numeric fields written. Each result record contains
+target stage, segment MAC upper bound and snapshot numeric fields.
+A feasible=0 result means no path under those budgets; no implicit
+relaxation. A completed stage 32 has a feasible empty plan.
+Positive/negative contexts can be planned independently. The planner
+uses at most 256 candidate transitions; an independent forward search
+checks optimality and infeasibility. Estimates are not disk bytes,
+RSS, wall time or measured savings. The 16MiB actual snapshot byte
+guard still applies. The existing fixed-segment executor is unchanged;
+this is an offline planning capability, not automatic dispatch yet.
+
+### Optional adaptive executor dispatch
+
+The recovered original-weight runner accepts both
+--segment-mac-limit and --snapshot-values-limit together with
+--segment-stages (now the maximum gap when adaptive mode is on).
+It calls the NEX planner before inference and independently checks
+the returned boundaries and logical budgets. Positive and negative
+contexts use separate plans, reused across diffusion steps. A partial
+job can replan from its committed stage under new budgets, without
+changing neural inputs or checkpoint identity. Impossible budgets
+fail closed; no automatic relaxation. Both flags omitted retains the
+previous fixed-step behavior. Example addition to the existing command:
+
+```sh
+--segment-stages 8 --segment-mac-limit 4000000000 --snapshot-values-limit 4194304
+```
+
+The planner's logical field limit is not the serialized byte limit;
+the existing 16MiB runtime guard still applies. This dispatch uses
+the original SD widths only. No real-weight adaptive run or measured
+speedup is claimed. Hosted orchestration remains Python.
+
+## Lossless compact stage exchange
+
+For freshly advanced down-path stages 2..13 the current activation
+is also the last retained skip. The Creator process protocol emits
+it only once (NEX-SD-STATE/2, final skip length -1), reconstructing
+the duplicate on the host. The next ephemeral input may omit that
+same proven duplicate using an explicit last-skip-alias/1 marker.
+The NEX restore validates the stage and expected shapes; v1 remains
+supported. Persisted trajectory JSON, hash and neural arithmetic
+are unchanged. Resumed stages no longer parse the initial latent
+or allocate a start state before restoring, and a single-branch
+DDIM update no longer parses the unused context. This is not a new
+snapshot storage format or permission to exceed the 16MiB guard.
+The test checks eight cuts, exact canonical state against full
+input and continuous execution, and malformed aliases. It measures
+synthetic input and output bytes elided against the unchanged v1 wire
+encoder; wall/RSS improvement not claimed.
+
+The official hosted suite also executes paired fixed/adaptive synthetic
+trajectories at guidance 1 and 7.5, including unequal context lengths.
+The internal test runner receives explicit context width 5; actual SD
+CLI remains fixed at 768. The planner uses original-width cost estimates
+to select valid stage cuts even in this reduced-width fixture. Compare
+all arrays, traces and numerical hashes, excluding only log filenames.
+This is an invariant test, not an original-weight performance benchmark.
+
+
+## Correlated latent sequence experiment (SD1.5)
+
+`tools/creator_sd15_transition.nex` renders one independent image per
+frame using a shared pair of seeded Gaussian initial latents. The frame
+coordinate is zero-based. For t=frame/(frames-1), the intermediate
+noise is ((1-t)*a+t*b)/sqrt((1-t)^2+t^2). The endpoints are the original
+seeded noise exactly. The normalization maintains unit marginal variance
+under the ideal independent standard-normal assumption; the deterministic
+Park–Miller streams are not certified independent. This does not guarantee
+semantic continuity, physical motion, or temporal consistency after
+denoising. It is not a trained video model.
+
+Use a fresh job directory and copy the existing explicit-ID SD15 example
+to sd15-transition.json, then add end_seed (different from seed) and frames
+(integer 2..120). Example:
+
+```json
+{
+  "seed": 17, "end_seed": 73, "frames": 5,
+  "steps": 2, "guidance": 1, "latent_side": 8,
+  "positive_ids": [49406,3306,1002,49407],
+  "negative_ids": [49406,49407]
+}
+```
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_transition.nex" -1 2
+"$NEX" run "$ROOT/tools/creator_sd15_transition.nex" 1 2
+"$NEX" run "$ROOT/tools/creator_sd15_transition.nex" 0 2
+```
+
+Modes -1 (preflight) and 1 (initial latent inspection) require no
+checkpoints and write no images. Mode 0 requires the same three pinned,
+separately verified checkpoints as the explicit-ID job; it writes
+transition.png (64x64, or experimental 128x128 with latent_side=16).
+Use separate directories for different frames to avoid overwriting.
+Single-frame mode repeats CLIP and U-Net work for each invocation.
+The full-sequence mode below reuses CLIP contexts and a validated U-Net
+source descriptor. The U-Net still executes for every denoising step of
+every frame, and its K/V cache remains per frame. Neither counter is a
+wall-clock prediction.
+
+`tests/creator_sd15_transition_check.py` is an independent scalar oracle
+for the ten frame latents at both resolutions, preflight cost accounting
+and invalid input refusals. It runs in hosted conformance, without model
+downloads. A passing result validates only these numerical contracts.
+Real-weight endpoint identity and measured image/temporal quality remain
+separate required gates.
+
+
+### Full sequence export (experimental)
+
+In a fresh job directory containing the same verified immutable weights
+and sd15-transition.json, preflight the complete sequence at 12 fps:
+
+```sh
+"$NEX" run "$ROOT/tools/creator_sd15_transition.nex" -2 12
+"$NEX" run "$ROOT/tools/creator_sd15_transition.nex" 3 12
+"$NEX" movie . 12 5 transition.avi
+```
+
+The second argument in modes -2 and 3 is the frame rate (integer 4..60,
+must divide 48000). Maximum duration is ten seconds, up to 120 frames.
+Mode -2 does not access weights or write media. Mode 3 writes frame_000.png
+onward and a stereo silent resonance.wav at 48 kHz. The manifest includes
+the total U-Net calls, active CLIP encodings (one or two per sequence),
+and samples per audio channel. Use the actual manifest count in the movie
+command (5 is the example), and do not mux if rendering fails or if any
+frame is missing. Partial renders are not resumable in this route;
+do not reuse a directory containing previous output. Muxing uses the
+existing hosted MJPEG/PCM AVI encoder, not a learned video model.
+
+The no-weight CI oracle covers both resolutions, all three guidance
+routes and multiple frame rates. The separate real-weight integration
+gate is deliberately opt-in because it runs six full 64px image trajectories:
+
+```sh
+python3 "$ROOT/tests/sd15_transition_render.py" --nex "$NEX" \
+  --clip /path/clip-sd15.safetensors --unet /path/sd15-unet.safetensors \
+  --decoder /path/taesd_decoder.safetensors --out /path/new-sequence-evidence
+```
+
+It verifies all three checkpoint hashes before creating the output
+directory, compares batch and individual RGB pixels at each position,
+checks silent audio and AVI packet structure, and retains actual media
+and SHA-256 evidence. It is a same-engine integration gate, not an
+independent neural oracle or perceptual evaluation. No speed or video
+quality claim until measured. A three-frame 64px result is an experiment,
+not a competitor to a trained text-to-video model.
+
+
+### Physical Apple Silicon validation (staged)
+
+The real-weight integration gate supports three phases, each in a new
+output directory, so a device can be tested without immediately running
+six trajectories:
+
+- `--phase first`: one endpoint image, manifest and PNG size checked.
+  Status is rendered_unverified, not numerical parity.
+- `--phase batch`: three frames, silent audio and AVI structure checked.
+- `--phase full`: batch plus three fresh single-frame invocations with
+  exact decoded RGB equality (default).
+
+Every successful invocation records isolated process wall time and peak
+RSS (macOS bytes, Linux KiB converted to bytes), with the source commit,
+binary hash, platform, weights and job. RSS does not measure GPU use
+or all system memory. Adjacent RGB-byte differences are diagnostics,
+not a temporal quality metric. The optional `--latent-side 16`,
+`--steps 4` and `--guidance 7.5` change the workload; do not compare
+their timing directly with the default 64px two-step route.
+
+Use an exact reviewed source checkout and build its binary with
+`sh build.sh`. Run `python3 tests/creator_sd15_transition_check.py
+bin/nex-darwin-arm64` first (no weights). Python 3.11+ is needed for
+the evidence harness. Existing local weights can be passed directly;
+the harness verifies their pinned hashes, never downloads or modifies
+them, and uses symlinks rather than duplicating the files. Run the
+first phase before the batch or full phase on constrained machines.
+Keep report.json, timings.json, identity.json and actual PNG/AVI files.
+A failed gate is a blocker; retain errors rather than widening
+tolerances or making a quality claim. See docs/DIRECTION.md for
+independent 128px image parity and performance gates.
+
+
+### World-addressed motion-conditioned initial noise (experimental)
+
+The optional pan field is [dy,dx], total signed integer crop displacement
+in latent pixels, bounded by the latent side (8 or 16) on each axis.
+With pan present, end_seed must equal seed. Without pan, the original
+different-seed bridge remains unchanged. The world field has dimensions
+(side+abs(dy)) by (side+abs(dx)) by four channels; no full world tensor is
+allocated. Integer crop offsets follow a signed nearest-integer ramp
+(half steps away from zero). New borders are sampled from the same
+addressable Gaussian stream; overlapping world coordinates keep their
+exact values across frames, without wraparound, interpolation-induced
+variance reduction, or accumulation of resampling error. Positive dx
+moves the crop right, not the depicted content right. A zero pan gives
+the original seed's noise at every frame.
+
+Copy examples/creator/sd15-transition-pan.json to sd15-transition.json
+in a fresh directory. Use mode 1 to inspect a frame's initial latent,
+mode -2 to preflight a sequence, and mode 3 to render it as above.
+Manifest noise_mode is world-pan and includes both signed offsets.
+
+The hosted no-weight test compares 40 crops with an independently
+generated full world field, verifies overlapping channels exactly,
+and checks eight manifests plus four invalid configurations.
+For a real-weight comparison add --pan 0 2 to the existing staged
+tests/sd15_transition_render.py command; preserve resolution, steps,
+guidance and seed across matched comparisons. The absence of jitter
+in the initial noise does NOT prove stable decoded images or camera
+motion. An image U-Net may transform shared latent regions differently
+depending on context, and integer motion can cause visible steps.
+This is a controllable hypothesis for subsequent evaluation, not
+a trained temporal model or a quality benchmark against video services.
+
+
+### Matched world controls and exact render reuse (experimental)
+
+Independent audit of 6973719 found that changing pan also changes the
+world stride: the initial crop for pan [0,2] and pan [0,0] shared only
+32 of 256 values in the 8x8 fixture. Therefore zero-pan is not a matched
+stationary control. Keep pan, seed, geometry and all other inputs fixed
+and set hold_frame to an integer in [0,frames). This freezes the crop
+at that exact sequence position without changing the world dimensions.
+
+For pan jobs only, optional reuse_identical=1 skips neural inference and
+decoder work when successive integer crop coordinates are equal. This
+is exact input identity, not an approximate image cache. CLIP context,
+weights, scheduler, guidance and all other settings are invariant within
+a job; source checkpoints must remain immutable. Only the preceding
+decoded RGB is retained. The same frame count and silent PCM length are
+written even if some images reuse RGB. With reuse absent or zero, every
+frame is evaluated, including a held control. Single-frame mode always
+renders its requested crop; the manifest sequence cost is a hypothetical
+complete batch. unet_calls is per evaluated frame, sequence_unet_calls
+is the planned total for the batch, evaluated_frames/reused_frames count
+logical frame evaluations and reuse. Batch checks the actual evaluation
+count. This does not accelerate distinct crops or prove GPU performance.
+
+Example: five frames, pan [0,2], two denoising steps and guidance 1:
+offsets 0,1,1,2,2; 3 evaluations instead of 5, 6 instead of 10 U-Net
+calls. A matched hold_frame=0 control with reuse evaluates once.
+These are exact planned counts, not measured wall-time speedups.
+Integer steps may visibly freeze; don't confuse repeat-frame elimination
+with generation of smooth motion.
+
+The existing no-weight oracle adds 54 matched-control crops, 42
+manifests and eight refusals; the staged real-weight harness accepts
+--hold-frame 0 and --reuse-identical with --pan. Compare identical
+jobs with and without reuse for performance (full mode independently
+renders all three frames and checks exact RGB). Compare moving vs
+held crop without reuse for the matched motion experiment. For the
+three-frame harness, pan [0,1] gives a repeated adjacent crop.
+Retain timings, PNGs and AVI, and verify the same source/binary/weights.
+No semantic or real-time generation claim is made.
+
+
+### Durable frame-level sequence execution
+
+For long jobs use the separate developer driver tests/sd15_sequence_resume.py.
+It keeps an atomic, SHA-256 checked prefix of committed PNGs in the output
+directory. A restart on the same local filesystem verifies source commit,
+binary, pinned weight hashes, job, fps, platform and every committed PNG.
+An interrupted, uncommitted frame is recomputed; previously committed
+frames are not. A completed report is checked rather than regenerated.
+The driver requires Python 3.11+, a clean tracked checkout, trusted local
+immutable weights and exclusive use of the output directory. The advisory
+lock prevents two concurrent cooperating drivers from writing the same job.
+No remote model downloads or inference calls.
+
+Example (use actual paths to existing weights and a new output directory):
+
+```sh
+python3 tests/sd15_sequence_resume.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job examples/creator/sd15-transition-pan.json \
+  --out "$OUT" --fps 12 --max-frames 1
+```
+
+To continue, rerun the same command with --resume and omit --max-frames
+(or set it to 1 again to advance a single frame). Do not change the source,
+binary, model, job or platform mid-sequence. Use a new directory for a
+different experiment. Store OUT on persistent local storage, not an
+ephemeral cloud executor. A power loss before the current frame's state
+commit can require re-rendering that frame. This does NOT yet checkpoint
+inside a single frame's U-Net; it is complementary to the existing
+single-image segmented trajectory driver.
+
+Mode 4 of creator_sd15_transition.nex checks all numbered PNG dimensions
+and writes silent synchronized WAV without loading any neural weights.
+The driver runs this and the existing NEX movie command in a temporary
+directory, validates the RIFF packet order, PCM and JPEG markers, then
+commits the WAV, AVI and report. Report-state.json contains the identity,
+frame hashes, measured per-process time/RSS for evaluated frames, and
+actual evaluation counts (CLIP is re-encoded for each independent frame;
+unlike in-process batch mode). Hashes are integrity checks, not signatures.
+No claims of semantic quality, cross-machine reproducibility or speedup
+until measured.
+
+Offline gate: python3 tests/sd15_sequence_resume_check.py bin/nex-darwin-arm64
+(simulated renderer failure, unchanged prefix, retry, exact reuse,
+changed identity, altered committed PNG, missing/wrong-sized frame,
+and no-weight AVI finalization). Synthetic test PNGs do not constitute
+neural-render evidence.
+
+
+### Profile an actual frame before changing the compute backend
+
+Physical M4 recovery was reported at 77d9994: 757 and 798 seconds per
+completed 64px render, 98.9 and 115.7 MiB peak process RSS. Raw artifacts
+were not attached; see the owner-reported PR comment 7642920401.
+Do not infer system-wide memory or compute/I/O fractions from RSS.
+
+Mode 5 of creator_sd15_transition.nex renders the same single frame
+as mode 0, with an opt-in timing stream preceding the unchanged manifest.
+It measures CLIP encoding, U-Net source open, 32 stage intervals per
+denoiser pass, DDIM updates, TAESD decode and PNG export. The U-Net stage
+intervals include range reads, activation work, validation and timing/
+trace overhead. They are not pure kernel timings. CFG evaluates negative
+then positive; guidance 0/1 evaluates only one context. Cached paths
+retain their existing cache semantics. No default dispatch changes.
+
+Run the weight-free sampler and profile grammar checks, then collect a
+real profile on the same hardware and job as the baseline:
+
+```sh
+python3 tests/sd_sampler_check.py bin/nex-darwin-arm64
+python3 tests/sd15_render_profile_check.py
+python3 tests/sd15_render_profile.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job "$JOB" --out "$PROFILE_OUT" --frame 0
+```
+
+Use a new output directory and trusted immutable local weights. The
+driver retains the live log, source/binary/weight identities, stage
+ranking, PNG and report. On timeout it preserves a partial log and
+failure status, never a passing result. Optional --baseline-png checks
+decoded RGB equality to a caller-supplied matching unprofiled output;
+the caller must establish that image's provenance. The profile
+instrumentation changes elapsed time; compare candidates with the same
+instrumentation, job, hardware and repeated isolated A/B runs.
+Focus subsequent optimizations on measured dominant stages, then run
+full trajectory and RGB parity. No GPU acceleration or speedup claimed.
+
+
+### Persistent cross-attention context within a batch (experimental)
+
+Optional job field kv_across_frames=1 requires a positive kv_cache_bytes
+budget (maximum 64 MiB logical FP64 K/V payload). The context cache
+previously survived individual DDIM steps but was rebuilt for each
+distinct frame. This route retains those immutable text projections
+through the complete in-process batch (mode 3), without retaining
+latent-dependent self-attention, altering attention math, or skipping
+any required U-Net denoising call. Context, source, configuration and
+weights must remain fixed for the batch; the plans are private to that
+invocation and must never be passed between unrelated jobs.
+
+Manifest fields planned_kv_bytes and planned_kv_pairs are the retained
+logical payload and selected layer/context pairs. For E evaluated frames
+and P selected pairs, the additional avoided K/V projections compared
+with per-frame caching are (E-1)*P pairs, independent of DDIM step
+count. The sampler checks real populated slots and the batch checks
+the expected occupancy before each evaluated frame. With 77 positive
+tokens and guidance 1, all 16 layers fit in 15,375,360 bytes; a five
+distinct-frame batch avoids 64 additional pairs (128 K or V projection
+operations), not 64 U-Net calls. These are exact planned counts, not
+wall-time or RSS predictions. A full dual-context cache with two 77-token
+contexts requires 30,750,720 logical bytes. Default behavior unchanged.
+
+The existing real-weight batch harness accepts --kv-cache-bytes 67108864
+and --kv-across-frames; use --phase full to compare every decoded RGB
+against fresh independent single-frame runs. Compare otherwise identical
+jobs with the same nonzero budget, with and without --kv-across-frames,
+to isolate the effect; use multiple fresh-process alternating pairs.
+The durable independent-frame driver rejects the flag because it does
+not persist K/V projections across process boundaries. Single-frame
+mode only reports the hypothetical complete-batch count. No GPU
+speedup or quality claim. Offline fixtures cover 3 context routes,
+two distinct latents, exact equality and ledger counts plus 18
+preflight manifests and 3 refusals.
+
+The profiler audit found matching preflight/final manifests could both
+misstate the number of U-Net calls. The parser now reconciles the count
+with the measured 32-stage records and requested step/CFG route.
+
+
+### Session-local shared linear backend (experimental)
+
+Set linear_policy=1 in sd15-transition.json to select the NEX shared
+activation-tile projection kernel for all SD U-Net linear and 1x1
+operators, including timestep/residual projections, self/cross attention
+and GEGLU. The convolution, CLIP, attention reduction, scheduler and
+decoder routes remain unchanged. Default or explicit zero selects the
+established reference. The policy is bound to the private validated
+model session, not global mutable state. No precision or tolerance
+change; the same per-output ascending reduction and bias placement
+are retained. The selected row partition may differ for tail blocks.
+The policy is in the manifest and durable job identity, so a resume
+cannot silently change it. Single frames, batch and profiler all use
+the same route.
+
+Earlier original-weight Linux operator measurements at 0d6e987 reported
+1.9374x and 1.3909x median operator interval ratios for two shared
+projection shapes; process wall ratios were only 1.0770x and 1.0500x.
+Other kernel candidates were slower. These measurements motivate the
+experiment, not a whole-U-Net or M4 acceleration claim.
+
+New synthetic gates compare full U-Net traces and final epsilon
+against the original reference and complete DDIM trajectories at
+CFG 0/1/2, with exact serialized output. Existing independent numerical
+tolerances remain unchanged. Transition preflight validates the policy
+for both supported sides and rejects unknown policy values.
+
+For actual M4 performance, run the matched end-to-end harness on a
+clean exact checkout with the same previously verified weights and job:
+
+```sh
+python3 tests/sd_unet_check.py bin/nex-darwin-arm64
+python3 tests/sd_sampler_check.py bin/nex-darwin-arm64
+python3 tests/sd15_linear_render_ab_check.py
+python3 tests/sd15_linear_render_ab.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job "$JOB" --out "$AB_OUT" --frame 0 --pairs 1
+```
+
+The harness changes only linear_policy, runs both actual frame
+profiles, verifies exact decoded RGB, compares source/binary/weight/
+platform/job identity, and stores stage breakdowns and paired wall/
+U-Net ratios. One pair is exploratory, no separate warmup; use three
+or more alternating pairs under isolated load before deciding whether
+to promote the route. Do not claim full original-weight independent
+FP64 parity from a two-backend comparison. Retain existing original
+oracle gates, and do not change default dispatch until parity and
+performance are measured. This is CPU/reference-kernel work, not
+Metal integration.
+
+
+### Bounded packed-weight residency (experimental)
+
+The optional transition job field `weight_cache_bytes` (integer
+0..268435456) controls an in-process cache of immutable packed FP64
+U-Net weight blocks. Zero/absent retains the no-residency route.
+Linear OI blocks are packed as IO, and 3x3 OIHW convolution blocks as
+OHWI, using the same indexing and arithmetic as the reference. Cache
+hits avoid checkpoint range reads, dtype decoding and layout conversion
+for the retained blocks. They do not skip denoising or change precision.
+
+The cache belongs to one immutable validated checkpoint session and
+works with either linear policy. Admission is deterministic first-fit,
+up to 512 blocks and the configured logical payload budget. Nonfitting
+blocks are read and packed normally; there is no eviction or preloading.
+Keys include tensor name, element offset, block dimensions and packing
+kind. This is not a complete model cache or an optimal replacement
+policy. Treat the checkpoint as immutable throughout the run; file-size
+checks are not cryptographic verification of modifications. Cache
+metadata, VM overhead, temporary allocations and OS file cache are
+outside the FP64 payload budget. The option is compatible with the
+durable frame driver but each new process starts cold.
+
+In profiled single-frame mode the `WEIGHT_CACHE` record contains:
+entry count, logical retained bytes, actual hits, actual misses, and
+source bytes avoided (based on checkpoint dtype). The last value is
+application-level range reads avoided, NOT measured physical SSD
+traffic. A 256 MiB logical FP64 cache can hold at most 64 MiB of FP16
+payload (before metadata, fragmentation and the block-count cap).
+No RAM, wall-time, or GPU acceleration claim is made without benchmarks.
+
+The existing A/B harness also supports isolating this option:
+```sh
+python3 tests/sd15_linear_render_ab.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job "$JOB" --out "$CACHE_AB_OUT" --frame 0 --pairs 1 \
+  --weight-cache-bytes 268435456
+```
+The original job must disable the weight cache; the linear policy and
+every other setting remain fixed. Both routes must produce exactly
+equal decoded RGB. The candidate report contains actual cache counters,
+plus stage and wall timings. One pair is exploratory. Compare repeated
+isolated alternating pairs, peak memory separately, and zero/low/high
+budgets before promoting any default. Start with the existing 64px
+fixture. The focused synthetic tests verify exact block packing,
+budget rejection, session isolation, full U-Net output equality for both
+linear routes, and profiler accounting; they do not establish performance
+or original-weight parity.
+
+
+### Per-render resident-memory evidence
+
+The profile report schema is now nex-render-profile/2. In addition to
+the existing NEX timing trace and logical cache counters, the Python
+test driver uses POSIX wait4 for the direct NEX subprocess, including
+timeout and nonzero exit results. Linux ru_maxrss is converted from KiB
+to bytes; Darwin already reports bytes. The report includes
+peak_rss_bytes and peak_rss_scope=direct-render-process/wait4.
+This is neither system-wide unified-memory usage nor a measurement of
+descendant processes, Metal allocations, Python memory or physical SSD
+traffic. The OS high-water measure may include inherited resident pages.
+
+The paired benchmark requires v2 reports on both sides, exact job and
+source provenance and equal decoded RGB. Wall and U-Net ratios are
+reference/candidate (higher favors candidate); RSS ratio is
+candidate/reference (lower favors candidate); RSS delta is candidate
+minus reference in bytes. The logical residency cap remains distinct
+from process RSS. Do not compare v1 reports as if missing RSS were zero.
+The subprocess test exercises real allocation with touched pages,
+nonzero exit, timeout, log preservation and unit conversion without
+model checkpoints. No inference math or default dispatch is changed.
+
+Stage 1 has been merged through #56. Stage 2 remains pinned to
+77d9994 on stabilization/image-foundation-02 while conformance finishes.
+The profile changes are confined to the research branch, not that
+frozen integration candidate.

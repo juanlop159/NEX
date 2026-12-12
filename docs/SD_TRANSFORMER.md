@@ -310,3 +310,77 @@ quality claim. Hosted test compares a complete reduced-width
 32-side graph to a scalar independent oracle and the original
 width admission ledger to the independent static reference.
 Full native 32-side execution is not a gate yet.
+
+## Experimental reusable patch-matrix convolution
+
+lib/sd_conv_gemm.nex packs each HWC spatial neighborhood once, with
+bias as the first GEMM product and the original ky/kx/ci reduction
+order. It reuses packed row tiles across output weight blocks.
+The original range-backed checkpoint loader and existing GEMM/blit
+primitives are reused; no new backend or precision mode. The dense
+patch matrix is limited to 1,048,576 values in total, each primitive
+to 50M MACs and the whole padded layer to 2B MACs. Stride 1/2 with
+padding 1 only. Unsupported shapes refuse; existing convolution
+and default inference are unchanged. The oracle requires exact
+kernel parity, exact dyadic outputs and independent non-dyadic
+reference values. No speed or memory benefit claimed yet.
+
+The separate lib/sd_linear_shared.nex candidate keeps the same original
+projection math and output-channel blocking, but builds immutable query
+row tiles once per layer and reuses them across weight blocks. If all
+rows fit the primitive budget it uses the input array directly. Uses
+existing bounded blit/GEMM and retains the reference default. Extra
+packed activation values are bounded by the original input shape; no
+new array or work cap. Tests cover tail tiles, bias-free linear and
+bias-bearing 1x1 layouts. Performance is not measured yet.
+
+### Original-weight paired timing gates
+
+The existing sd15_kernel_ab.py now accepts additional explicit routes:
+3 = original 8-side residual conv1, 4 = 16-side residual conv1,
+5 = 16-side spatial proj_in, 6 = 77-position cross K projection.
+The historical default sweep (0/1/2) is unchanged. New routes compare
+reference against patch GEMM (3/4) or shared activation tiles (5/6).
+Each requires exact serialized values before alternating paired fresh
+process timings; independent FP64 tolerance remains unchanged. Record
+peak RSS, wall times, platform and exact source/binary/checkpoint hashes.
+
+```sh
+python3 tests/sd15_kernel_ab.py --clip /tmp/clip-sd15.safetensors \
+  --unet /tmp/sd15-unet.safetensors --nex bin/nex-linux-amd64 \
+  --route 4 --pairs 3 --report /tmp/sd-patch-16-ab.json
+```
+
+Repeat for 3, 5 and 6 with unique report paths. Use isolated runs;
+output serialization and process startup are included. No default
+switch until exact parity and repeatable benefit are demonstrated.
+
+### Static candidate work ledger
+
+```sh
+"$NEX" run "$ROOT/tools/sd15_kernel_plan.nex" 0 256 320 320 128
+"$NEX" run "$ROOT/tools/sd15_kernel_plan.nex" 1 16 16 320 320 128 1
+```
+
+Route 0 takes rows, input/output width and output block. The eight
+values are MACs, weight blocks, shared row tiles, reference explicit
+input-copy elements, candidate explicit input-copy elements, their
+difference, reference primitive calls and candidate primitive calls.
+The reference counts use its actual tail block sizes. Route 1 takes
+height, width, input/output channels, block and stride. Its eight
+values are original valid-input MACs (excluding bias), padded GEMM
+MACs (including bias), difference, total packed input elements,
+valid input elements copied into patches, output blocks, patch row
+tiles and GEMM calls. This exposes extra padded computation and
+explicit data movement, not physical traffic, wall time or RSS.
+No automatic dispatch. Candidate shape limits are enforced. A separate
+independent enumerative oracle checks 13 ledgers and five refusals.
+
+The benchmark accepts --kernel-timing. An optional NEX timing header
+records elapsed seconds around the selected operator, including weight
+range reads, conversion and output assembly but excluding checkpoint
+index opening, input construction and result printing. Numerical stdout
+is extracted unchanged before the exact hash check. Wall time and peak
+RSS are still captured independently per child process. Alternating
+pairs report both ratios; do not interpret either as network throughput.
+Untimed probe selectors 0/1 preserve their original output protocol.

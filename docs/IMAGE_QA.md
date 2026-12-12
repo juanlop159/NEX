@@ -54,3 +54,29 @@ repository conformance job is a separate required gate.
 For physical Mac measurements, report chip, RAM, OS, thermal/load conditions,
 model/precision, input shape, seeds, warm-up and repeated runs. The current
 scalar kernels are correctness references; no speed target is certified.
+
+
+## Incremental evidence (research QA schema v2)
+
+Use a new report path on a local filesystem that supports hard links,
+atomic rename and fsync. The first report is created exclusively before
+the first phase, then atomically replaced at phase and oracle boundaries.
+Inspect state, active_phase, active_oracle, completed_oracles and phases
+while the run is active or after interruption. A partial report always
+has both pass booleans false. Completed oracle names are diagnostic
+evidence only: the current phase's captured log is committed when that
+phase returns. A failed phase retains the failing oracle name where
+available. A signal or runner loss does not convert incomplete work
+into a pass. This is progress persistence, not resumable QA execution.
+
+Only a terminal report with the full ordered phase set, valid phase
+statuses and unchanged source/binary identity may certify the selected
+IMAGE paths. A native phase explicitly not run cannot certify all
+three paths. The standalone Python regression exercises atomic writes,
+invalid terminal claims and SIGTERM recovery of the prior snapshot,
+without downloading weights or executing the NEX VM.
+
+Stage 1 was merged through #56; stage 2 remains frozen at 77d9994.
+These diagnostic changes live in the research branch only and do not
+retroactively validate the frozen candidate. Full repository CI on the
+exact candidate remains required before its integration.

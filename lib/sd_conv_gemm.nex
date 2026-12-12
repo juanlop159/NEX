@@ -1,0 +1,79 @@
+# Experimental exact patch-matrix convolution. No default dispatch.
+# Reuse packed input neighborhoods across output-channel weight blocks.
+# Bias is the first product (1*b), then ky,kx,ci in original order.
+# Padded products are zero. Decoder canonicalizes zero bias to +0.
+# No reassociation, no reduced precision, no new backend primitive.
+use "sd_resnet.nex";
+use "tensor_memory.nex";
+fn nsc_patch_plan(h,w,ci,co,block,stride) {
+  nt_dim(h); nt_dim(w); nt_dim(ci); nt_dim(co);
+  assert(stride==1 || stride==2); assert(h%stride==0 && w%stride==0);
+  assert(block>=1 && block<=256 && floor(block)==block);
+  nt_dim(h*w*ci); let rows=h/stride*(w/stride); nt_dim(rows*co);
+  let k=1+9*ci; nt_dim(rows*k);
+  assert(rows*k*co<=2000000000);
+  let cap=min(co,min(block,floor(1048576/k)));
+  assert(cap>=1);
+  let rowcap=min(rows,floor(50000000/(k*cap))); assert(rowcap>=1);
+  let r=array(4); r[0]=rows; r[1]=k; r[2]=cap; r[3]=rowcap; return r;
+}
+fn nsc_patches(x,h,w,ci,stride,plan) {
+  nt_shape(x,h*w*ci); nt_finite(x);
+  let rows=plan[0]; let k=plan[1]; let rowcap=plan[3]; let ow=w/stride;
+  let tiles=list(); let first=0;
+  while first<rows {
+    let take=min(rowcap,rows-first); let a=array(take*k); let r=0;
+    while r<take {
+      let p=first+r; let y=stride*floor(p/ow); let xx=stride*(p%ow);
+      a[r*k]=1; let ky=0;
+      while ky<3 {
+        let iy=y+ky-1; let kx=0;
+        while kx<3 {
+          let ix=xx+kx-1;
+          if iy>=0 && iy<h && ix>=0 && ix<w {
+            ndm_blit(a,x,r*k+1+(ky*3+kx)*ci,(iy*w+ix)*ci,ci,1);
+          }
+          kx=kx+1;
+        }
+        ky=ky+1;
+      }
+      r=r+1;
+    }
+    push(tiles,a); first=first+take;
+  }
+  return tiles;
+}
+fn nsc_conv_gemm(s,x,name,h,w,ci,co,block,stride) {
+  let plan=nsc_patch_plan(h,w,ci,co,block,stride);
+  let rows=plan[0]; let k=plan[1]; let cap=plan[2]; let rowcap=plan[3];
+  let e=ne_entry(s,concat(name,".weight"),nu_shape4(co,ci,3,3));
+  let bias=ne_param(s,concat(name,".bias"),ne_shape1(co));
+  let tiles=nsc_patches(x,h,w,ci,stride,plan);
+  let out=array(rows*co); let first=0;
+  while first<co {
+    let count=min(cap,co-first); let raw=ne_slice(s,e,first*ci*9,count*ci*9);
+    let mat=array(k*count); let j=0;
+    while j<count {
+      # Canonicalized checkpoint zero, so adding bias to +0 is exact.
+      mat[j]=bias[first+j]; if mat[j]==0 { mat[j]=0; }
+      let p=0;
+      while p<9 {
+        let i=0;
+        while i<ci { mat[(1+p*ci+i)*count+j]=raw[(j*ci+i)*9+p]; i=i+1; }
+        p=p+1;
+      }
+      j=j+1;
+    }
+    let r=0; let tile=0;
+    while r<rows {
+      let take=min(rowcap,rows-r);
+      let y=nt_matmul_fast(tiles[tile],mat,take,k,count); let i=0;
+      while i<take {
+        ndm_blit(out,y,(r+i)*co+first,i*count,count,1); i=i+1;
+      }
+      r=r+take; tile=tile+1;
+    }
+    assert(tile==len(tiles)); first=first+count;
+  }
+  return out;
+}

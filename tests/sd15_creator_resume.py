@@ -8,6 +8,7 @@ from sd15_spatial_check import digest,SHA as UNET_SHA
 from clip_sd15_check import SHA as CLIP_SHA
 from taesd_check import ROOT,SHA as DECODER_SHA
 from sd15_prompt_input import tokenize_prompt
+from sd15_adaptive_cuts import AdaptiveCuts,next_target
 
 def command(prefix,args,cwd,work,timeout,label):
     fd,name=tempfile.mkstemp(dir=work,prefix=label+"-",suffix=".log")
@@ -31,9 +32,12 @@ def pair(raw):
     assert next(lines)=="END NEX-SD-PAIR/1" and next(lines,None) is None
     return x,ctx
 
-def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stages,timeout,max_segments):
+def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stages,timeout,max_segments,state_dir=None,cuts=None,context_width=768):
     """Commit initialization and each stage/step separately. No neural arithmetic."""
-    checkpoint=work/"trajectory.json"
+    if cuts is not None:
+        assert context_width>0 and context_count%context_width==0
+        assert 1<=context_count//context_width<=77
+    checkpoint=(state_dir if state_dir is not None else work)/"trajectory.json"
     state=load_state(checkpoint,identity)
     if state is None:
         raw,log=command(prefix,[0],cwd,work,timeout,"init")
@@ -49,8 +53,8 @@ def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stag
         (cwd/"context.json").write_bytes(canonical(state["context"]))
         done=current[0] if current is not None else 0
         if done<32:
-            target=min(done+segment_stages,32)
-            new,stats=segment([*prefix,"1",str(step),str(steps)],cwd,target,current,work,timeout)
+            target=next_target(cuts,context_count//context_width,done,segment_stages)
+            new,stats=segment([*prefix,"1",str(step),str(steps)],cwd,target,current,work,timeout,compact=True)
             state["unet"]=new
             event=dict(status="stage_complete",step=step,**stats)
         else:
@@ -65,11 +69,14 @@ def drive(prefix,cwd,work,identity,steps,latent_count,context_count,segment_stag
         print(json.dumps(dict(event,state_sha256=hash_state(state))),flush=True)
     return state
 
-def drive_guided(prefix,cwd,work,identity,steps,latent_count,positive_count,negative_count,segment_stages,timeout,max_segments):
+def drive_guided(prefix,cwd,work,identity,steps,latent_count,positive_count,negative_count,segment_stages,timeout,max_segments,state_dir=None,cuts=None,context_width=768):
     """Two branches, negative first, then positive. Persist each cut and update.
     No CFG arithmetic in Python; mode 6 performs guidance and DDIM in NEX."""
     assert 1<identity["guidance"]<=30 and 2<=steps<=32
-    checkpoint=work/"trajectory.json"; state=load_state(checkpoint,identity)
+    if cuts is not None:
+        assert context_width>0 and positive_count%context_width==negative_count%context_width==0
+        assert 1<=positive_count//context_width<=77 and 1<=negative_count//context_width<=77
+    checkpoint=(state_dir if state_dir is not None else work)/"trajectory.json"; state=load_state(checkpoint,identity)
     if state is None:
         raw,log=command(prefix,[0],cwd,work,timeout,"init-positive")
         x,ctx=pair(raw); assert len(x)==latent_count and len(ctx)==positive_count
@@ -92,9 +99,10 @@ def drive_guided(prefix,cwd,work,identity,steps,latent_count,positive_count,nega
         (cwd/"context.json").write_bytes(canonical(state["negative_context"] if negative else state["context"]))
         done=current[0] if current is not None else 0
         if done<32:
-            target=min(done+segment_stages,32)
+            positions=(negative_count if negative else positive_count)//context_width
+            target=next_target(cuts,positions,done,segment_stages)
             mode=5 if negative else 1
-            new,stats=segment([*prefix,str(mode),str(step),str(steps)],cwd,target,current,work,timeout)
+            new,stats=segment([*prefix,str(mode),str(step),str(steps)],cwd,target,current,work,timeout,compact=True)
             state["unet"]=new
             if negative and target==32:
                 assert len(new[3])==latent_count and len(new[7])==96 and not new[5]
@@ -122,6 +130,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("clip","unet","decoder","nex","work"):
         p.add_argument("--"+name,type=pathlib.Path,required=True)
+    p.add_argument("--state-dir",type=pathlib.Path,help="existing dedicated durable directory for authoritative trajectory and lock")
+    p.add_argument("--resume-only",action="store_true",help="refuse if no committed trajectory is present")
     p.add_argument("--seed",type=int,default=17); p.add_argument("--steps",type=int,choices=range(2,33),default=2)
     inputs=p.add_mutually_exclusive_group()
     inputs.add_argument("--ids",type=int,nargs="+")
@@ -133,10 +143,16 @@ def main():
     p.add_argument("--guidance",type=float,default=1)
     p.add_argument("--negative-ids",type=int,nargs="+")
     p.add_argument("--segment-stages",type=int,choices=range(1,9),default=1)
+    p.add_argument("--segment-mac-limit",type=int,help="opt-in adaptive cut MAC upper bound")
+    p.add_argument("--snapshot-values-limit",type=int,help="opt-in adaptive cut logical numeric field bound")
     p.add_argument("--max-segments",type=int,default=0,help="0 = run remaining; positive = stop after committed segments")
     p.add_argument("--timeout",type=int,default=1800)
     a=p.parse_args(); assert a.timeout>0 and a.max_segments>=0 and 1<=a.seed<2147483647
     assert 1<=a.guidance<=30
+    if (a.segment_mac_limit is None)!=(a.snapshot_values_limit is None):
+        p.error("adaptive cuts require both budget flags")
+    if a.segment_mac_limit is not None:
+        assert 1<=a.segment_mac_limit<=100000000000 and 1<=a.snapshot_values_limit<=4194304
     clip,unet,decoder,exe,work=(getattr(a,n).resolve() for n in ("clip","unet","decoder","nex","work"))
     prompt_proof=None
     if a.prompt_file is not None:
@@ -156,10 +172,35 @@ def main():
                   seed=a.seed,ids=a.ids,steps=a.steps,guidance=a.guidance,latent_side=a.latent_side)
     if a.guidance!=1 or prompt_proof is not None: identity["negative_ids"]=a.negative_ids
     if prompt_proof is not None: identity["prompt_provenance"]=prompt_proof
+    state_dir=work if a.state_dir is None else a.state_dir.resolve(strict=True)
+    assert a.state_dir is None or state_dir.is_dir(),"durable directory must already exist"
     work.mkdir(parents=True,exist_ok=True)
-    import fcntl
-    with (work/"trajectory.lock").open("a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    from sd15_state_location import locked_job
+    with locked_job(work,state_dir):
+        previous=load_state(state_dir/"trajectory.json",identity)
+        if a.resume_only:
+            assert previous is not None,"no committed trajectory; refusing to restart"
+        cuts=None
+        if a.segment_mac_limit is not None:
+            cuts=AdaptiveCuts(exe,ROOT,a.latent_side,a.segment_stages,a.segment_mac_limit,a.snapshot_values_limit,a.timeout)
+            # Refuse impossible plans before CLIP or U-Net inference. Future
+            # predictions need a full path; an active partial path must fit too.
+            if previous is None:
+                cuts.plan(len(a.ids),0)
+                if a.guidance!=1: cuts.plan(len(a.negative_ids),0)
+            elif previous["step"]<a.steps:
+                # Full paths for future steps only; allow a tighter budget
+                # on the final partial prediction if its suffix fits.
+                if previous["step"]+1<a.steps:
+                    cuts.plan(len(a.ids),0)
+                    if a.guidance!=1: cuts.plan(len(a.negative_ids),0)
+                current=previous["unet"]; start=current[0] if current is not None else 0
+                if a.guidance!=1 and previous["negative_epsilon"] is None:
+                    cuts.plan(len(a.negative_ids),start)
+                    cuts.plan(len(a.ids),0)
+                else:
+                    cuts.plan(len(a.ids),start)
+        del previous
         with tempfile.TemporaryDirectory(prefix="nex-sd15-creator-") as tmp:
             d=pathlib.Path(tmp)
             for path,name in ((clip,"clip-sd15.safetensors"),(unet,"sd15-unet.safetensors"),(decoder,"taesd_decoder.safetensors")):
@@ -168,9 +209,9 @@ def main():
             prefix=[str(exe),"run",str(ROOT/"tests/image_external/sd15_creator_resume.nex")]
             count=a.latent_side*a.latent_side*4
             if a.guidance==1:
-                state=drive(prefix,d,work,identity,a.steps,count,len(a.ids)*768,a.segment_stages,a.timeout,a.max_segments)
+                state=drive(prefix,d,work,identity,a.steps,count,len(a.ids)*768,a.segment_stages,a.timeout,a.max_segments,state_dir=state_dir,cuts=cuts)
             else:
-                state=drive_guided(prefix,d,work,identity,a.steps,count,len(a.ids)*768,len(a.negative_ids)*768,a.segment_stages,a.timeout,a.max_segments)
+                state=drive_guided(prefix,d,work,identity,a.steps,count,len(a.ids)*768,len(a.negative_ids)*768,a.segment_stages,a.timeout,a.max_segments,state_dir=state_dir,cuts=cuts)
             if state["step"]!=a.steps:
                 partial=dict(status="partial",completed_steps=state["step"],completed_stages=state["unet"][0] if state["unet"] else 0)
                 if a.guidance!=1: partial["branch"]="negative" if state["negative_epsilon"] is None else "positive"
@@ -196,6 +237,7 @@ def main():
             report=dict(status="rendered_unverified",identity=identity,completed_steps=a.steps,
                         image_sha256=digest(work/"sd15.png"),latent_sha256=hash_state(state["latent"]),state_sha256=hash_state(state),
                         decode_log=log,scope=f"actual {a.latent_side*8}x{a.latent_side*8} PNG; independent end-to-end parity and semantic quality not established")
-            with (work/"render-report.json").open("x") as f: json.dump(report,f,indent=2)
+            from sd15_state_location import atomic_bytes
+            atomic_bytes(work/"render-report.json",canonical(report))
             print(json.dumps(report,indent=2),flush=True)
 if __name__=="__main__": main()
