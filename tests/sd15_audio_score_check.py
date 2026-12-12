@@ -48,11 +48,15 @@ def main():
              dict(job,audio_score=[[80,32,*note[2:]]]),
              dict(job,audio_score=[[0,32,0,*note[3:]]]),
              dict(base,audio_events=[]),dict(job,audio_score=[[0,32,True,*note[3:]]])]
+    mapped=dict(job); del mapped["audio_tempo_milli"]; mapped["audio_tempo_map"]=[[0,500000],[16,250000]]
+    assert [e[:2] for e in score_fields(mapped)["audio_resolved_events"]]==[[0,1200],[1200,800]]
+    invalid.extend([dict(mapped,audio_tempo_milli=120000),dict(mapped,audio_tempo_map=[[1,500000]]),
+                    dict(mapped,audio_tempo_map=[[0,500000],[0,250000]]),dict(mapped,audio_tempo_map=[[0,True]])])
     for bad in invalid: refuse(lambda:plan(bad))
     jobs=[job,physical,dict(job,audio_tuning_mhz=442000),
           dict(base,audio_score=[]),dict(job,audio_tempo_milli=123457),
-          dict(job,audio_score=[[0,64,69,-50,*note[4:]]])]
-    print("PASS score oracle: 256 exact rational timing grids, 6 score cases, 13 refusals",flush=True)
+          dict(job,audio_score=[[0,64,69,-50,*note[4:]]]),mapped]
+    print("PASS score oracle: 256 exact rational timing grids, 7 score cases, 17 refusals",flush=True)
     if a.nex is None: return
     exe=a.nex.resolve(strict=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -75,10 +79,11 @@ def main():
                 raw=verify_pcm(d/"resonance.wav",j,60); pcm+=len(raw)//2
                 if i in prior: assert raw==prior[i]
                 else: prior[i]=raw
-            for bad in invalid[:-1]:
+            for index,bad in enumerate(invalid):
+                if index==12: continue
                 (d/"audio-plan.json").write_text(json.dumps(bad))
                 (d/"resonance.wav").unlink(missing_ok=True)
                 q=run(backend,AUDIO,-1)
                 assert q.returncode!=0 and not q.stdout and not (d/"resonance.wav").exists()
-        print(f"PASS NEX score: 12 exact resolved plans, {pcm} PCM values, 24 refusals")
+        print(f"PASS NEX score: 14 exact resolved plans, {pcm} PCM values, 32 refusals")
 if __name__=="__main__": main()
