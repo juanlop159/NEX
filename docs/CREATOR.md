@@ -899,3 +899,52 @@ held crop without reuse for the matched motion experiment. For the
 three-frame harness, pan [0,1] gives a repeated adjacent crop.
 Retain timings, PNGs and AVI, and verify the same source/binary/weights.
 No semantic or real-time generation claim is made.
+
+
+### Durable frame-level sequence execution
+
+For long jobs use the separate developer driver tests/sd15_sequence_resume.py.
+It keeps an atomic, SHA-256 checked prefix of committed PNGs in the output
+directory. A restart on the same local filesystem verifies source commit,
+binary, pinned weight hashes, job, fps, platform and every committed PNG.
+An interrupted, uncommitted frame is recomputed; previously committed
+frames are not. A completed report is checked rather than regenerated.
+The driver requires Python 3.11+, a clean tracked checkout, trusted local
+immutable weights and exclusive use of the output directory. The advisory
+lock prevents two concurrent cooperating drivers from writing the same job.
+No remote model downloads or inference calls.
+
+Example (use actual paths to existing weights and a new output directory):
+
+```sh
+python3 tests/sd15_sequence_resume.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job examples/creator/sd15-transition-pan.json \
+  --out "$OUT" --fps 12 --max-frames 1
+```
+
+To continue, rerun the same command with --resume and omit --max-frames
+(or set it to 1 again to advance a single frame). Do not change the source,
+binary, model, job or platform mid-sequence. Use a new directory for a
+different experiment. Store OUT on persistent local storage, not an
+ephemeral cloud executor. A power loss before the current frame's state
+commit can require re-rendering that frame. This does NOT yet checkpoint
+inside a single frame's U-Net; it is complementary to the existing
+single-image segmented trajectory driver.
+
+Mode 4 of creator_sd15_transition.nex checks all numbered PNG dimensions
+and writes silent synchronized WAV without loading any neural weights.
+The driver runs this and the existing NEX movie command in a temporary
+directory, validates the RIFF packet order, PCM and JPEG markers, then
+commits the WAV, AVI and report. Report-state.json contains the identity,
+frame hashes, measured per-process time/RSS for evaluated frames, and
+actual evaluation counts (CLIP is re-encoded for each independent frame;
+unlike in-process batch mode). Hashes are integrity checks, not signatures.
+No claims of semantic quality, cross-machine reproducibility or speedup
+until measured.
+
+Offline gate: python3 tests/sd15_sequence_resume_check.py bin/nex-darwin-arm64
+(simulated renderer failure, unchanged prefix, retry, exact reuse,
+changed identity, altered committed PNG, missing/wrong-sized frame,
+and no-weight AVI finalization). Synthetic test PNGs do not constitute
+neural-render evidence.
