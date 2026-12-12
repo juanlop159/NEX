@@ -3,25 +3,31 @@ use "audio_score.nex";
 fn nasc_job(job,frames,fps) {
   let kind=0; let notes=list(); let bpm=0; let tpq=0; let tuning=440000;
   let bs=0; let ts=0; let as=0; let i=0;
+  let mapped=0; let tempos=list();
   while i+1<len(job) {
     if job[i]=="audio_score" { assert(!kind); kind=1; notes=job[i+1]; }
     if job[i]=="audio_string_score" { assert(!kind); kind=2; notes=job[i+1]; }
     if job[i]=="audio_tempo_milli" { assert(!bs); bs=1; bpm=job[i+1]; }
+    if job[i]=="audio_tempo_map" { assert(!bs); bs=1; mapped=1; tempos=job[i+1]; }
     if job[i]=="audio_ticks_per_beat" { assert(!ts); ts=1; tpq=job[i+1]; }
     if job[i]=="audio_tuning_mhz" { assert(!as); as=1; tuning=job[i+1]; }
     i=i+2;
   }
   assert((kind>0)==bs && bs==ts && (!as || kind>0));
   let out=list(); push(out,kind); push(out,bpm); push(out,tpq); push(out,tuning);
-  if kind { push(out,nasc_compile(frames,fps,bpm,tpq,tuning,notes,kind-1)); }
-  else { push(out,list()); }
+  if kind {
+    if mapped { push(out,nasc_compile_grid(frames,fps,nasc_tempo_map(tpq,tempos),tuning,notes,kind-1)); }
+    else { push(out,nasc_compile(frames,fps,bpm,tpq,tuning,notes,kind-1)); }
+  } else { push(out,list()); }
+  push(out,mapped); push(out,tempos);
   return out;
 }
 fn nasc_manifest(s,score) {
   if !score[0] { return s; }
   let source="note-score/1"; if score[0]==2 { source="physical-string-score/1"; }
   s=concat(s,concat(",\"audio_source\":\"",concat(source,"\"")));
-  s=concat(s,concat(",\"audio_tempo_milli\":",text(score[1])));
+  if score[5] { s=concat(s,concat(",\"audio_tempo_map\":",nasd_events_json(score[6]))); }
+  else { s=concat(s,concat(",\"audio_tempo_milli\":",text(score[1]))); }
   s=concat(s,concat(",\"audio_ticks_per_beat\":",text(score[2])));
   s=concat(s,concat(",\"audio_tuning_mhz\":",text(score[3])));
   s=concat(s,concat(",\"audio_resolved_events\":",nasd_events_json(score[4])));
