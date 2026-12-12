@@ -1156,3 +1156,51 @@ Stage 1 has been merged through #56. Stage 2 remains pinned to
 77d9994 on stabilization/image-foundation-02 while conformance finishes.
 The profile changes are confined to the research branch, not that
 frozen integration candidate.
+
+
+### Audited real-weight video batches and matched cross-frame KV A/B
+
+Mode 6 runs the same batch renderer as mode 3 and emits
+NEX-BATCH-AUDIT/1, a FRAME record after every written PNG (index,
+evaluated flag, actual preexisting occupied K/V pairs, actual filled
+pairs after evaluation), TOTAL evaluated count and extra avoided pairs,
+then the unchanged preflight manifest. Skipped identical crops emit
+zero counters. The runtime checks the observed prior occupancy and
+total against the selected cache plans. These counts describe reused
+projection pairs, not skipped denoising calls. Mode 3 retains its
+manifest-only output. No new temporal model or output-quality claim.
+
+From a clean exact checkout, use the pinned local weights. Compare
+identical three-frame jobs with the same positive per-frame cache
+budget; vary only cross-frame reuse. The following uses distinct
+Gaussian bridge latents and default 64px, two-step guidance 1:
+
+```sh
+python3 tests/sd15_transition_render.py --nex "$NEX" --clip "$CLIP" \
+  --unet "$UNET" --decoder "$DECODER" --out "$REF_OUT" \
+  --phase batch --audit-batch --kv-cache-bytes 67108864
+python3 tests/sd15_transition_render.py --nex "$NEX" --clip "$CLIP" \
+  --unet "$UNET" --decoder "$DECODER" --out "$OPT_OUT" \
+  --phase batch --audit-batch --kv-cache-bytes 67108864 --kv-across-frames
+python3 tests/sd15_batch_kv_ab.py --reference "$REF_OUT" \
+  --candidate "$OPT_OUT" --report "$PAIR_REPORT"
+```
+
+The audited process log is kept even on timeout or runtime failure,
+with per-process RSS and wall time. Partial log visibility depends
+on runtime stdout buffering; incomplete logs are not certified.
+The A/B comparator requires matched source, executable, weights,
+job and platform; validates observed per-frame pair counters,
+requires exact decoded RGB across all frames, verifies stored PNG
+and AVI hashes, and reports wall ratio and RSS ratio/delta. The
+existing sequence harness validates WAV and AVI packet layout.
+One pair is exploratory; repeat on an isolated machine with
+alternating order. Use phase full on both sides for independent
+fresh single-frame RGB comparisons as well. Neither comparison
+replaces the independent pretrained model numerical oracle.
+No new benchmark results are claimed until actual media exist.
+
+Offline tests: sd15_batch_audit_check.py (5 crop plans, 4 valid
+ledgers, 24 invalid records) and sd15_batch_kv_ab_check.py (one
+valid matched report and twelve refusals). The frozen integration
+candidate 77d9994 is unchanged; this is research-only instrumentation.
