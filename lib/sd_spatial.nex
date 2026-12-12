@@ -15,6 +15,16 @@ fn nss_open_policy(path,policy) {
   assert(policy==0 || policy==1);
   let s=nss_open(path); if policy==1 { push(s,policy); } return s;
 }
+fn nss_open_cached(path,policy,budget) {
+  assert(policy==0 || policy==1);
+  let cache=ne_pack_cache(budget);
+  let s=nss_open_policy(path,policy);
+  if budget>0 {
+    if len(s)==3 { push(s,0); }
+    push(s,cache);
+  }
+  return s;
+}
 fn nss_spatial_impl(s,x,ctx,h,w,c,nk,cd,heads,groups,name,block,qblock,slot,retain) {
   nt_dim(h); nt_dim(w); nt_dim(c); nt_dim(heads); nt_dim(groups);
   assert(c%heads==0 && c%groups==0); nt_shape(x,h*w*c); nt_shape(ctx,nk*cd);
