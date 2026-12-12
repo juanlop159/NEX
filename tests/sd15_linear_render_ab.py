@@ -12,10 +12,15 @@ import subprocess
 import sys
 from sd15_transition_render import sha
 from nexvm_native import png_pixels
+from render_process import RSS_SCOPE
 
 PROFILE=pathlib.Path(__file__).with_name("sd15_render_profile.py").resolve()
 
 def compare(reference,candidate,cache_bytes=0):
+    for r in (reference,candidate):
+        assert r.get("schema")=="nex-render-profile/2"
+        assert r.get("peak_rss_scope")==RSS_SCOPE
+        assert type(r.get("peak_rss_bytes")) is int and r["peak_rss_bytes"]>0
     for field in ("source_commit","binary_sha256","weights","platform","frame"):
         assert reference[field]==candidate[field],field
     assert reference["status"]==candidate["status"]=="profiled"
@@ -31,7 +36,9 @@ def compare(reference,candidate,cache_bytes=0):
     for field in ("wall_seconds","unet_seconds"):
         assert all(math.isfinite(r[field]) and r[field]>0 for r in (reference,candidate))
     return dict(wall_ratio=reference["wall_seconds"]/candidate["wall_seconds"],
-                unet_ratio=reference["unet_seconds"]/candidate["unet_seconds"])
+                unet_ratio=reference["unet_seconds"]/candidate["unet_seconds"],
+                rss_ratio=candidate["peak_rss_bytes"]/reference["peak_rss_bytes"],
+                rss_delta_bytes=candidate["peak_rss_bytes"]-reference["peak_rss_bytes"])
 
 def main():
     if not __debug__: raise SystemExit("assertions required")
@@ -96,7 +103,9 @@ def main():
     report=dict(status="pass",experiment="packed-weight-cache" if a.weight_cache_bytes else "linear-policy",weight_cache_bytes=a.weight_cache_bytes,scope="profiled whole-frame A/B, exact decoded RGB, no external FP64 or semantic quality claim",
                 pairs=pairs,paired_median_wall_ratio=statistics.median(p["wall_ratio"] for p in pairs),
                 paired_median_unet_ratio=statistics.median(p["unet_ratio"] for p in pairs),
-                note="No separate warmup; alternating process order; one pair is exploratory, not a dependable performance result.")
+                paired_median_rss_ratio=statistics.median(p["rss_ratio"] for p in pairs),
+                paired_median_rss_delta_bytes=statistics.median(p["rss_delta_bytes"] for p in pairs),
+                note="RSS ratio is candidate/reference; less than 1 favors candidate. No separate warmup; alternating process order; one pair is exploratory, not a dependable performance result.")
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps({k:v for k,v in report.items() if k!="pairs"},indent=2))
 
