@@ -1,0 +1,88 @@
+# SD 1.5 graph on the optional HWC host, with global normalization and
+# full spatial attention. No window approximation or prompt truncation.
+use "vision_ops.nex";
+
+fn nv_res(s,x,time,name,h,w,ci,co) {
+  let y=nv_norm(s,x,concat(name,".norm1"),ci,32,0.00001,1);
+  y=nv_conv(s,y,concat(name,".conv1"),h,w,ci,co);
+  y=nv_add(y,nv_linear(s,time,concat(name,".time_emb_proj"),1,1280,co,1));
+  y=nv_norm(s,y,concat(name,".norm2"),co,32,0.00001,1);
+  y=nv_conv(s,y,concat(name,".conv2"),h,w,co,co);
+  let skip=x;
+  if ci!=co { skip=nv_point(s,x,concat(name,".conv_shortcut"),h,w,ci,co); }
+  return nv_add(skip,y);
+}
+
+fn nv_attend(s,x,source,name,rows,nk,ci,c) {
+  let q=nv_linear(s,x,concat(name,".to_q"),rows,c,c,0);
+  let k=nv_linear(s,source,concat(name,".to_k"),nk,ci,c,0);
+  let v=nv_linear(s,source,concat(name,".to_v"),nk,ci,c,0);
+  let y=nv_attention(q,k,v,8,c/8,0);
+  return nv_linear(s,y,concat(name,".to_out.0"),rows,c,c,1);
+}
+fn nv_spatial(s,x,ctx,name,h,w,c) {
+  let base=concat(name,".transformer_blocks.0."); let n=h*w;
+  let y=nv_norm(s,x,concat(name,".norm"),c,32,0.000001,0);
+  y=nv_point(s,y,concat(name,".proj_in"),h,w,c,c);
+  let z=nv_layer(s,y,concat(base,"norm1"),c);
+  y=nv_add(y,nv_attend(s,z,z,concat(base,"attn1"),n,n,c,c));
+  z=nv_layer(s,y,concat(base,"norm2"),c);
+  y=nv_add(y,nv_attend(s,z,ctx,concat(base,"attn2"),n,77,768,c));
+  z=nv_layer(s,y,concat(base,"norm3"),c);
+  z=nv_linear(s,z,concat(base,"ff.net.0.proj"),n,c,8*c,1);
+  z=nv_act(z,"geglu",8*c);
+  y=nv_add(y,nv_linear(s,z,concat(base,"ff.net.2"),n,4*c,c,1));
+  return nv_add(x,nv_point(s,y,concat(name,".proj_out"),h,w,c,c));
+}
+fn nv_shape(h,w) {
+  assert(h>=8 && h<=64 && w>=8 && w<=64 && h%8==0 && w%8==0);
+  assert(floor(h)==h && floor(w)==w); return 1;
+}
+fn nv_predict(s,x,ctx,height,width,t,trace) {
+  nv_shape(height,width); assert(len(x)==height*width*4 && len(ctx)==77*768);
+  assert(len(trace)==0);
+  let h=height; let w=width; let c=320;
+  let cfg=nsu_sd15(128,16);
+  let time=nv_linear(s,nsr_time(t,320),"time_embedding.linear_1",1,320,1280,1);
+  time=nv_linear(s,nv_act(time,"silu",1280),"time_embedding.linear_2",1,1280,1280,1);
+  nsu_trace(trace,time); time=nv_act(time,"silu",1280);
+  let y=nv_conv(s,x,"conv_in",h,w,4,c); nsu_trace(trace,y);
+  let skips=list(); let channels=list(); push(skips,y); push(channels,c);
+  let level=0;
+  while level<4 {
+    let co=cfg[level+1]; let prefix=nsu_name("down_blocks.",level,"."); let j=0;
+    while j<2 {
+      y=nv_res(s,y,time,nsu_name(concat(prefix,"resnets."),j,""),h,w,c,co); c=co;
+      if level<3 { y=nv_spatial(s,y,ctx,nsu_name(concat(prefix,"attentions."),j,""),h,w,c); }
+      push(skips,y); push(channels,c); nsu_trace(trace,y); j=j+1;
+    }
+    if level<3 {
+      y=nv_project(s,y,concat(prefix,"downsamplers.0.conv"),h,w,c,c,3,2,1);
+      h=h/2; w=w/2; push(skips,y); push(channels,c); nsu_trace(trace,y);
+    }
+    level=level+1;
+  }
+  assert(len(skips)==12 && h==height/8 && w==width/8 && c==1280);
+  y=nv_res(s,y,time,"mid_block.resnets.0",h,w,c,c); nsu_trace(trace,y);
+  y=nv_spatial(s,y,ctx,"mid_block.attentions.0",h,w,c); nsu_trace(trace,y);
+  y=nv_res(s,y,time,"mid_block.resnets.1",h,w,c,c); nsu_trace(trace,y);
+  level=0;
+  while level<4 {
+    let co=cfg[4-level]; let prefix=nsu_name("up_blocks.",level,"."); let j=0;
+    while j<3 {
+      let sc=pop(channels); let skip=pop(skips); assert(len(skip)==h*w*sc);
+      y=nv_res(s,nv_join(y,skip,c,sc),time,nsu_name(concat(prefix,"resnets."),j,""),h,w,c+sc,co); c=co;
+      if level>0 { y=nv_spatial(s,y,ctx,nsu_name(concat(prefix,"attentions."),j,""),h,w,c); }
+      nsu_trace(trace,y); j=j+1;
+    }
+    if level<3 {
+      y=nv_up(y,h,w,c,0,h); h=h*2; w=w*2;
+      y=nv_conv(s,y,concat(prefix,"upsamplers.0.conv"),h,w,c,c); nsu_trace(trace,y);
+    }
+    level=level+1;
+  }
+  assert(len(skips)==0 && len(channels)==0 && h==height && w==width && c==320);
+  y=nv_norm(s,y,"conv_norm_out",c,32,0.00001,1);
+  y=nv_conv(s,y,"conv_out",h,w,c,4); nsu_trace(trace,y);
+  assert(len(trace)==96); return y;
+}
