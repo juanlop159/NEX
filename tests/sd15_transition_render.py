@@ -52,8 +52,10 @@ def main():
     motion.add_argument("--camera-path",type=pathlib.Path,help="JSON list of three-frame keyframes")
     ap.add_argument("--hold-frame",type=int,choices=range(3),
                     help="stationary control on the same world canvas")
-    ap.add_argument("--reuse-identical",action="store_true",
+    reuse_mode=ap.add_mutually_exclusive_group()
+    reuse_mode.add_argument("--reuse-identical",action="store_true",
                     help="skip only consecutive identical world crops")
+    reuse_mode.add_argument("--reuse-returned",action="store_true",help="reuse any earlier matching camera-path crop")
     ap.add_argument("--kv-across-frames",action="store_true",help="retain immutable projected text within batch")
     ap.add_argument("--kv-cache-bytes",type=int,default=0)
     ap.add_argument("--audit-batch",action="store_true",help="retain actual per-frame occupancy, not just planned totals")
@@ -62,6 +64,7 @@ def main():
     assert 0<=a.kv_cache_bytes<=67108864
     assert not a.kv_across_frames or (a.kv_cache_bytes>0 and a.phase!="first")
     moving=a.pan is not None or a.camera_path is not None
+    assert not a.reuse_returned or a.camera_path is not None
     assert moving or (a.hold_frame is None and not a.reuse_identical)
     keys=None
     if a.camera_path is not None:
@@ -88,8 +91,8 @@ def main():
         else: job["camera_path"]=keys
         if a.hold_frame is not None:
             job["hold_frame"]=a.hold_frame
-        if a.reuse_identical:
-            job["reuse_identical"]=1
+        if a.reuse_identical: job["reuse_identical"]=1
+        if a.reuse_returned: job["reuse_identical"]=2
     if a.kv_cache_bytes:
         job.update(kv_cache_bytes=a.kv_cache_bytes,kv_cache_policy=1)
     if a.kv_across_frames: job["kv_across_frames"]=1
@@ -153,6 +156,7 @@ def main():
     positions=job_coords(job) if moving else None
     def coords(i): return positions[i]
     previous_coords=None
+    seen_rgb={}
     for i,p in enumerate(frames):
         got=png_pixels(p.read_bytes())
         assert got[:2]==(size,size)
@@ -170,12 +174,14 @@ def main():
             position=coords(i)
             if previous_coords==position:
                 assert rgb==previous,"equal crop must have identical decoded RGB"
+            if position in seen_rgb: assert rgb==seen_rgb[position],"revisited crop must match earlier RGB"
+            seen_rgb[position]=rgb
             previous_coords=position
         previous=rgb
         hashes.append(sha(p))
-    if a.reuse_identical:
-        positions=[coords(i) for i in range(3)]
-        count=1+sum(x!=y for x,y in zip(positions,positions[1:]))
+    if a.reuse_identical or a.reuse_returned:
+        from sd15_camera_path import evaluated_indices
+        count=len(evaluated_indices(job))
         assert planned["evaluated_frames"]==count and planned["reused_frames"]==3-count
         assert planned["sequence_unet_calls"]==count*planned["unet_calls"]
     if a.kv_across_frames:
