@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import pathlib
 import platform
 import struct
@@ -35,6 +36,7 @@ def main():
     from sd15_spatial_check import SHA as UNET_SHA
     from taesd_check import SHA as DECODER_SHA, measured
     from nexvm_native import png_pixels
+    from render_process import measure_render
     ap = argparse.ArgumentParser(description=__doc__)
     for key in ("nex","clip","unet","decoder","out"):
         ap.add_argument("--"+key, type=pathlib.Path, required=True)
@@ -92,13 +94,22 @@ def main():
     def run(d, *args):
         label=f"{d.name}-{len(timings):02d}"
         print("Running "+label, flush=True)
-        stdout,metrics=measured([str(exe),*map(str,args)],d,a.timeout)
+        cmd=[str(exe),*map(str,args)]
+        if a.audit_batch and len(args)>2 and args[0]=="run" and args[2]==6:
+            log=out/(label+".stdout")
+            metrics=measure_render(cmd,d,dict(os.environ,NEX_NO_UPDATE="1"),log,a.timeout)
+            timings.append(dict(label=label,kind="audited_batch",**metrics))
+            (out/"timings.json").write_text(json.dumps(timings,indent=2))
+            assert metrics["status"]=="completed",f"batch {metrics['status']}; inspect {log}"
+            return log.read_text()
+        stdout,metrics=measured(cmd,d,a.timeout)
         timings.append(dict(label=label,**metrics))
         (out/(label+".stdout")).write_text(stdout)
         (out/"timings.json").write_text(json.dumps(timings,indent=2))
         return stdout
     # Do not claim that a dirty tracked checkout corresponds exactly to HEAD.
     dirty=subprocess.check_output(["git","-C",str(ROOT),"status","--porcelain","--untracked-files=no"],text=True)
+    if a.audit_batch: assert not dirty,"audited batch requires clean tracked source"
     identity=dict(tracked_worktree_clean=not bool(dirty),source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
                   binary_sha256=sha(exe),weights={target:h for _,h,target in paths},job=job,
                   platform=platform.platform(),phase=a.phase)
