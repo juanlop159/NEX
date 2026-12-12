@@ -7,6 +7,7 @@ use "../lib/camera_path.nex";
 use "../lib/camera_subpixel.nex";
 use "../lib/sd_guidance_curve.nex";
 use "../lib/clip_conditioning_path.nex";
+use "../lib/audio_modal_render.nex";
 use "../lib/clip_tokenizer.nex";
 
 fn st_seed(seed) { assert(seed>=1 && seed<2147483647 && floor(seed)==seed); return seed; }
@@ -214,6 +215,8 @@ fn main() {
   let a=st_seed(json_get(job,"seed"));
   let b=st_seed(json_get(job,"end_seed"));
   let frames=json_get(job,"frames"); let n=sg_side(job);
+  let audio=nas_job(job,frames);
+  if batch && audio[0] { assert(audio[1]==fps); }
   let steps=json_get(job,"steps"); let scale=json_get(job,"guidance");
   let context_ids=st_contexts(job);
   let pos=context_ids[1]; let neg=context_ids[2];
@@ -302,6 +305,7 @@ fn main() {
   }
   if rescale>0 { manifest=concat(manifest,concat(",\"guidance_rescale\":",text(rescale))); }
   manifest=nctx_manifest(manifest,conditioning,scale,frame,sources);
+  manifest=nas_manifest(manifest,audio);
   manifest=concat(manifest,"}");
   if mode==0-1 || mode==0-2 { print(manifest); return 0; }
   if mode==1 {
