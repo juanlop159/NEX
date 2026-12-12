@@ -54,7 +54,10 @@ def chunks(data,start,end):
         start=body+size+size%2
     assert start==end
 
-def check_avi(path,count,fps):
+def check_avi(path,count,fps,pcm=None):
+    if pcm is None: pcm=bytes(count*48000//fps*4)
+    assert len(pcm)==count*48000//fps*4
+    cursor=0
     data=path.read_bytes()
     assert len(data)>=12 and data[:4]==b"RIFF" and data[8:12]==b"AVI "
     assert struct.unpack_from("<I",data,4)[0]==len(data)-8
@@ -67,7 +70,9 @@ def check_avi(path,count,fps):
         if t==b"00dc":
             assert s>=4 and data[b:b+2]==b"\xff\xd8" and data[b+s-2:b+s]==b"\xff\xd9"
         else:
-            assert s==4*48000//fps and data[b:b+s]==bytes(s)
+            assert s==4*48000//fps and data[b:b+s]==pcm[cursor:cursor+s]
+            cursor+=s
+    assert cursor==len(pcm)
 
 def verify(root,report):
     root=pathlib.Path(root)
@@ -90,7 +95,10 @@ def verify(root,report):
     count=report["job"]["frames"]; fps=report["manifest"]["fps"]
     audio=root/"sequence/resonance.wav"
     avi=root/"sequence/sequence.avi"
-    check_audio(audio,count,fps); check_avi(avi,count,fps)
+    from sd15_sequence_audio import verify_manifest,verify_pcm
+    verify_manifest(report["job"],report["manifest"])
+    pcm=verify_pcm(audio,report["job"],fps)
+    check_avi(avi,count,fps,pcm)
     assert type(report["manifest"]["audio_samples_per_channel"]) is int
     assert report["manifest"]["audio_samples_per_channel"]==count*48000//fps
     assert digest(avi)==report["avi_sha256"]
