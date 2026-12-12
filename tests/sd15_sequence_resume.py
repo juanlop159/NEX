@@ -143,6 +143,8 @@ def main():
     raw=canonical(job)
     assert len(raw)<=65536
     fps=a.fps
+    from sd15_sequence_audio import plan as audio_plan,verify_manifest as verify_audio
+    audio_plan(job,fps)
     paths=[(a.clip.resolve(strict=True),CLIP_SHA,"clip-sd15.safetensors"),
            (a.unet.resolve(strict=True),UNET_SHA,"sd15-unet.safetensors"),
            (a.decoder.resolve(strict=True),DECODER_SHA,"taesd_decoder.safetensors")]
@@ -168,12 +170,14 @@ def main():
             plan=json.loads(run(d,"run",TOOL,-2,fps)[0])
             from sd15_camera_path import verify_camera_manifest
             verify_camera_manifest(job,plan)
+            verify_audio(job,plan)
         n,w,h=plan["frames"],plan["width"],plan["height"]
         def produce(i,d):
             (d/"sd15-transition.json").write_bytes(raw)
             for p,_,target in paths: (d/target).symlink_to(p)
             expect=json.loads(run(d,"run",TOOL,-1,i)[0])
             verify_camera_manifest(job,expect,i)
+            verify_audio(job,expect)
             stdout,metrics=run(d,"run",TOOL,0,i)
             assert json.loads(stdout)==expect
             return d/"transition.png",metrics
@@ -183,7 +187,7 @@ def main():
             verify_prefix(out,committed,w,h,n,job)
             assert len(committed)==n and previous["frames"]==committed and previous["manifest"]==plan
             assert sha(out/"sequence.avi")==previous["avi_sha256"] and sha(out/"resonance.wav")==previous["wav_sha256"]
-            check_video(out,n,fps)
+            check_video(out,n,fps,job)
             print(json.dumps(previous,indent=2))
             return
         state=advance(out,identity,n,w,h,produce,a.max_frames)
@@ -194,7 +198,7 @@ def main():
             for i in range(n): shutil.copyfile(frame_path(out,i),frame_path(d,i))
             assert json.loads(run(d,"run",TOOL,4,fps)[0])==plan
             run(d,"movie",".",fps,n,"sequence.avi")
-            check_video(d,n,fps)
+            check_video(d,n,fps,job)
             for name in ("resonance.wav","sequence.avi"): commit_file(d/name,out/name)
         evaluated=sum("reused_from" not in r["metrics"] for r in state)
         assert evaluated==plan.get("evaluated_frames",n)
