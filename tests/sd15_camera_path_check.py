@@ -34,9 +34,12 @@ def refused(fn):
 def main():
     if not __debug__: raise SystemExit("assertions required")
     ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("exe",nargs="?",type=pathlib.Path)
     ap.add_argument("--nex",type=pathlib.Path)
     ap.add_argument("--module-only",action="store_true",help="check exact camera module using an existing runtime")
     a=ap.parse_args()
+    assert a.exe is None or a.nex is None
+    a.nex=a.nex or a.exe
     legacy=0
     for frames in (2,3,4,5,16,120):
         for dy in range(-8,9):
