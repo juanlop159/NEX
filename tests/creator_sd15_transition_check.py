@@ -139,8 +139,31 @@ def main():
                         (dict(pan,hold_frame=0),-1),(dict(pan,hold_frame=0),5)):
             r=run(1,frame,j)
             assert r.returncode!=0 and not r.stdout,(r.stdout,r.stderr)
+        # Exact full-cache payload from the 16 cross-attention widths.
+        # The cached projection is independent of the latent and timestep.
+        for side in (8,16):
+            for scale in (0,1,7.5):
+                j=dict(job,latent_side=side,guidance=scale,kv_cache_bytes=67108864,
+                       kv_cache_policy=1,kv_across_frames=1)
+                contexts=1 if scale in (0,1) else 2
+                tokens=(len(j["negative_ids"]) if scale==0 else len(j["positive_ids"]))
+                if contexts==2: tokens+=len(j["negative_ids"])
+                for mode,frame in ((-1,0),(-2,12)):
+                    r=run(mode,frame,j); assert r.returncode==0,r.stderr
+                    m=json.loads(r.stdout)
+                    assert m["planned_kv_bytes"]==199680*tokens
+                    assert m["planned_kv_pairs"]==16*contexts
+                    assert m["planned_extra_avoided_kv_pairs"]==64*contexts
+                    assert m["sequence_unet_calls"]==10*contexts
+                hold=dict(j,pan=[0,1],hold_frame=0,reuse_identical=1,end_seed=j["seed"])
+                r=run(-2,12,hold); assert r.returncode==0,r.stderr
+                m=json.loads(r.stdout)
+                assert m["planned_extra_avoided_kv_pairs"]==0 and m["evaluated_frames"]==1
+        for j in (dict(job,kv_across_frames=1),dict(job,kv_across_frames=2),
+                  dict(job,kv_across_frames=.5,kv_cache_bytes=65536)):
+            r=run(-2,12,j); assert r.returncode!=0 and not r.stdout
         assert not list(d.glob("*.png")) and not list(d.glob("*.wav"))
-    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals, 54 matched crops, 42 reuse/control manifests, 8 additional refusals; no weights accessed")
+    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals, 54 matched crops, 42 reuse/control manifests, 8 additional refusals, 18 cross-frame KV manifests, 3 KV refusals; no weights accessed")
 
 if __name__ == "__main__":
     main()
