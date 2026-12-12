@@ -90,3 +90,14 @@ fn ncp_sources(plan,hold,mode) {
   }
   return out;
 }
+
+# Stable serialized source ledger for the exact camera manifest.
+fn ncp_sources_json(sources) {
+  let out="["; let i=0;
+  while i<len(sources) {
+    if i>0 { out=concat(out,","); }
+    assert(sources[i]>=0 && sources[i]<=i && floor(sources[i])==sources[i]);
+    out=concat(out,text(sources[i])); i=i+1;
+  }
+  return concat(out,"]");
+}
