@@ -1,0 +1,7 @@
+use "../lib/rc_train.nex";
+fn main() {
+  let updates=nstg_int(arg(0),1,128); let train=nrc_dataset(0); let held=nrc_dataset(1); let w=nrc_train(train,updates);
+  print(len(train)); print(len(held)); let i=0;
+  while i<5 { print(nrc_loss(train,w,i)); print(nrc_loss(held,w,i)); i=i+1; }
+  i=0; while i<8 { print(w[i]); i=i+1; }
+}
