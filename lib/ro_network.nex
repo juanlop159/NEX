@@ -1,0 +1,33 @@
+# Joint RGB velocity: two 4->2 convolutions (noise/time and geometry), shared hidden, 2->3 output.
+use "ro_context.nex";
+use "st_conv_backward.nex";
+fn nro_rng(s) { return (s*16807)%2147483647; }
+fn nro_init(seed) {
+  nstg_int(seed,1,2147483646); let w=list(); let k=0;
+  while k<7 { let n=6; if k<2 { n=58; } if k==2 { n=45; } let a=array(n); let i=0;
+    while i<len(a) { seed=nro_rng(seed); a[i]=(2*seed/2147483647-1)*0.15; i=i+1; } push(w,a); k=k+1;
+  } return w;
+}
+fn nro_state(p,z,t) {
+  assert(len(z)==3*p[3] && t>=0 && t<=1); let x=array(4*p[3]); let i=0;
+  while i<p[3] { let c=0; while c<3 { x[4*i+c]=z[3*i+c]; c=c+1; } x[4*i+3]=t; i=i+1; } return x;
+}
+fn nro_forward(p,x,geometry,w,mode) {
+  let pre=nstc_forward(p,x,w[0],4,2); let a=nstc_forward(p,geometry,w[1],4,2); let h=array(len(pre)); let i=0;
+  while i<len(h) { pre[i]=pre[i]+a[i]; h[i]=pre[i]/(1+abs(pre[i])); i=i+1; }
+  let ctx=nro_context(p,h,w,mode); let y=nstc_forward(p,ctx[0],w[2],2,3); i=0;
+  while i<len(y) { y[i]=y[i]-x[4*floor(i/3)+i%3]; i=i+1; }
+  let r=list(); push(r,pre); push(r,ctx); push(r,y); return r;
+}
+fn nro_backward(p,x,geo,w,r,dy,mode) {
+  assert(len(dy)==3*p[3]); let i=0;
+  let b=nstc_backward(p,r[1][0],w[2],2,3,dy); let a=nro_context_back(p,w,r[1],b[0],mode); let dh=a[0]; i=0;
+  while i<len(dh) { let d=1+abs(r[0][i]); dh[i]=dh[i]/(d*d); i=i+1; }
+  let g=nstc_backward(p,x,w[0],4,2,dh); let j=nstc_backward(p,geo,w[1],4,2,dh);
+  let out=list(); push(out,g[1]); push(out,j[1]); push(out,b[1]); i=1; while i<5 { push(out,a[i]); i=i+1; } return out;
+}
+fn nro_gradient(p,x,geo,w,target,mode) {
+  let r=nro_forward(p,x,geo,w,mode); assert(len(target)==3*p[3]); let dy=array(len(target)); let i=0;
+  while i<len(dy) { dy[i]=2*(r[2][i]-target[i])/len(dy); i=i+1; }
+  return nro_backward(p,x,geo,w,r,dy,mode);
+}
