@@ -1,0 +1,27 @@
+# Unilateral elastic contact: V(d)=k*max(d,0)^3/3.
+# d in metres, k in N/m^2, potential in joules, force in newtons.
+fn nah_potential(k,d) {
+  let z=max(0,d); return k*z*z*z/3;
+}
+# Stable discrete gradient, including contact onset and release.
+fn nah_gradient(k,a,b) {
+  if a<=0 && b<=0 { return 0; }
+  if a>=0 && b>=0 { return k*(a*a+a*b+b*b)/3; }
+  if a>0 { return k*a*a*a/(3*(a-b)); }
+  return k*b*b*b/(3*(b-a));
+}
+# Solve F = discrete_gradient(k,d0,d_free-compliance*F).
+# Convex potential => nondecreasing gradient in endpoint, unique root.
+fn nah_force(k,d0,free,compliance) {
+  assert(k>0 && compliance>0);
+  let hi=nah_gradient(k,d0,free);
+  if hi==0 { return 0; }
+  let lo=0; let i=0;
+  while i<52 {
+    let mid=(lo+hi)/2;
+    let predicted=nah_gradient(k,d0,free-compliance*mid);
+    if mid<predicted { lo=mid; } else { hi=mid; }
+    i=i+1;
+  }
+  return (lo+hi)/2;
+}
