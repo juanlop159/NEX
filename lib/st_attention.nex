@@ -1,0 +1,32 @@
+# Bounded scaled dot-product attention; explicit allowed keys per query.
+use "st_grid.nex";
+fn nsta_validate(q,k,v,mask,n,m,d,dv) {
+  nstg_int(n,1,32); nstg_int(m,1,32); nstg_int(d,1,8); nstg_int(dv,1,8);
+  assert(len(q)==n*d && len(k)==m*d && len(v)==m*dv && len(mask)==n*m);
+  let i=0; while i<len(q) { assert(abs(q[i])<=100); i=i+1; }
+  i=0; while i<len(k) { assert(abs(k[i])<=100); i=i+1; }
+  i=0; while i<len(v) { assert(abs(v[i])<=100); i=i+1; }
+  i=0; while i<n { let count=0; let j=0;
+    while j<m { let a=mask[i*m+j]; assert(a==0 || a==1); count=count+a; j=j+1; }
+    assert(count>0); i=i+1;
+  } return 1;
+}
+fn nsta_forward(q,k,v,mask,n,m,d,dv) {
+  nsta_validate(q,k,v,mask,n,m,d,dv); let p=array(n*m); let y=array(n*dv); let scale=1/sqrt(d); let i=0;
+  while i<n {
+    let peak=0-1000000; let j=0;
+    while j<m {
+      if mask[i*m+j] { let score=0; let c=0;
+        while c<d { score=score+q[i*d+c]*k[j*d+c]; c=c+1; }
+        score=score*scale; p[i*m+j]=score; peak=max(peak,score);
+      } j=j+1;
+    }
+    let sum=0; j=0;
+    while j<m { if mask[i*m+j] { let a=exp(p[i*m+j]-peak); p[i*m+j]=a; sum=sum+a; } j=j+1; }
+    j=0; while j<m {
+      let a=p[i*m+j]/sum; p[i*m+j]=a; let c=0;
+      while c<dv { y[i*dv+c]=y[i*dv+c]+a*v[j*dv+c]; c=c+1; } j=j+1;
+    } i=i+1;
+  }
+  let r=list(); push(r,y); push(r,p); return r;
+}
