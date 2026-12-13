@@ -1,0 +1,19 @@
+# Adam beta1=.9, beta2=.999, epsilon=1e-8. Constant caller-selected learning rate.
+use "ca_grad_clip.nex";
+use "ca_checkpoint.nex";
+fn nca_zero_groups(w) {
+  let r=list(); let k=0; while k<len(w) { push(r,array(len(w[k]))); k=k+1; } return r;
+}
+fn nca_adam_step(w,m,v,g,step,rate,limit) {
+  nca_weights(w); assert(len(m)==6 && len(v)==6 && len(g)==6); nstg_int(step,1,256);
+  assert(rate>0 && rate<=0.1); let clipped=nca_grad_clip(g,limit);
+  let b1=1; let b2=1; let i=0; while i<step { b1=b1*0.9; b2=b2*0.999; i=i+1; }
+  let k=0; while k<6 {
+    assert(len(m[k])==len(w[k]) && len(v[k])==len(w[k]) && len(clipped[k])==len(w[k])); i=0;
+    while i<len(w[k]) {
+      let x=clipped[k][i]; assert(v[k][i]>=0 && abs(m[k][i])<=10 && v[k][i]<=100);
+      m[k][i]=0.9*m[k][i]+0.1*x; v[k][i]=0.999*v[k][i]+0.001*x*x;
+      w[k][i]=w[k][i]-rate*(m[k][i]/(1-b1))/(sqrt(v[k][i]/(1-b2))+0.00000001); i=i+1;
+    } k=k+1;
+  } return nca_weights(w);
+}
