@@ -1,0 +1,16 @@
+# MODE WIDTH HEIGHT ADAPTIVE. Dimensions describe frame.png.
+use "../lib/vision_detail.nex";
+fn main() {
+  let mode=nvd_int(arg(0),0-1,0);
+  let w=nvd_int(arg(1),1,512); let h=nvd_int(arg(2),1,512);
+  let adaptive=nvd_int(arg(3),0,1);
+  if mode==0 {
+    let model=nvd_load(read("detail.json"));
+    let a=nfr_read("frame.png",w,h);
+    png("detail.png",2*w,2*h,nvd_render(a,w,h,model,adaptive));
+  }
+  let s=concat("{\"schema\":\"nex-detail-render/1\",\"mode\":",text(mode));
+  s=concat(s,concat(",\"adaptive\":",text(adaptive)));
+  s=concat(s,concat(",\"width\":",text(2*w)));
+  print(concat(s,concat(",\"height\":",concat(text(2*h),"}"))));
+}

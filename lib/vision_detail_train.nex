@@ -1,0 +1,99 @@
+use "vision_detail.nex";
+
+fn nvd_reduce(a,w,h) {
+  let low=array(3*w*h); let i=0;
+  while i<w*h {
+    let k=6*(i+floor(i/w)*w); let c=0;
+    while c<3 {
+      let j=k+c;
+      low[3*i+c]=floor((a[j]+a[j+3]+a[j+6*w]+a[j+6*w+3]+2)/4); c=c+1;
+    }
+    i=i+1;
+  }
+  return low;
+}
+
+# Six rows of [X'X | X'Y]. Fit horizontal and vertical differences
+# jointly from odd features, diagonal contrast from even features.
+fn nvd_add(stats,f,offset,a,b) {
+  let i=0; while i<6 {
+    let v=f[offset+i]; let j=0;
+    while j<6 {
+      stats[8*i+j]=stats[8*i+j]+v*f[offset+j]; j=j+1;
+    }
+    stats[8*i+6]=stats[8*i+6]+v*a;
+    stats[8*i+7]=stats[8*i+7]+v*b; i=i+1;
+  }
+  return 0;
+}
+fn nvd_solve(m,lambda,model,base,prior,outputs) {
+  # Positive ridge makes the normal matrix positive definite.
+  let i=0; while i<6 {
+    m[8*i+i]=m[8*i+i]+lambda;
+    let o=0; while o<outputs {
+      m[8*i+6+o]=m[8*i+6+o]+lambda*model[prior+6*o+i]/4096;
+      o=o+1;
+    }
+    i=i+1;
+  }
+  i=0; while i<6 {
+    let pivot=m[8*i+i]; assert(pivot>0);
+    let j=i; while j<8 { m[8*i+j]=m[8*i+j]/pivot; j=j+1; }
+    let row=0; while row<6 {
+      if row!=i {
+        let v=m[8*row+i]; j=i;
+        while j<8 {
+          m[8*row+j]=m[8*row+j]-v*m[8*i+j]; j=j+1;
+        }
+      }
+      row=row+1;
+    }
+    i=i+1;
+  }
+  i=0; while i<6 {
+    let o=0; while o<outputs {
+      model[base+6*o+i]=floor(m[8*i+6+o]*4096+0.5); o=o+1;
+    }
+    i=i+1;
+  }
+  return 0;
+}
+
+fn nvd_fit(a,w,h,samples) {
+  let low=nvd_reduce(a,w,h); let matrices=list(); let i=0;
+  while i<12 { push(matrices,array(48)); i=i+1; }
+  let seed=17; i=0;
+  while i<samples {
+    # Sample one channel per stratum. Stratify in raster order.
+    seed=(16807*seed)%2147483647;
+    let start=floor(i*w*h/samples); let end=floor((i+1)*w*h/samples);
+    let t=start+seed%(end-start); let c=i%3;
+    let p=nvd_neighbors(w,h,t%w,floor(t/w));
+    let f=nvd_features(low,p,c,low[3*t+c]); let group=nvd_bank(low,p);
+    let k=6*(t+floor(t/w)*w)+c;
+    let left=a[k]; let right=a[k+3];
+    let below=a[k+6*w]; let last=a[k+6*w+3];
+    nvd_add(matrices[2*group],f,0,right+last-left-below,below+last-left-right);
+    nvd_add(matrices[2*group+1],f,6,left+last-right-below,0);
+    i=i+1;
+  }
+  # Pool sufficient statistics before fitting the directional banks.
+  i=2; while i<12 {
+    let j=0; while j<48 {
+      matrices[i%2][j]=matrices[i%2][j]+matrices[i][j]; j=j+1;
+    }
+    i=i+1;
+  }
+  let model=array(108);
+  # Global prior is a centered derivative on each axis and a mixed derivative.
+  model[0]=2048; model[7]=2048; model[14]=256; model[15]=0-256;
+  let group=0;
+  while group<6 {
+    let lambda=4*samples;
+    if group>0 { lambda=8*samples; }
+    nvd_solve(matrices[2*group],lambda,model,18*group,0,2);
+    nvd_solve(matrices[2*group+1],lambda,model,18*group+12,12,1);
+    group=group+1;
+  }
+  return model;
+}
