@@ -1,0 +1,21 @@
+# Stiff-string stereo observations with the same force and energy contract.
+use "audio_string_stiff_energy.nex";
+use "audio_string_pulse.nex";
+use "audio_string_observe.nex";
+fn nst_render(plan,s,count,weights,events) {
+  let p=plan[0]; let obs=nsg_observe_plan(p,count,weights); let pulses=nsg_pulse_plan(p,count,events);
+  assert(count*p[0]*3<=3000000);
+  let initial=nst_energy(plan,s); assert(initial>=0 && initial<=0.05);
+  let out=array(2*count); let peak=0; let work=0; let loss=0; let i=0;
+  let ramp=max(1,floor((count-1)/2)); let attack=min(96,ramp); let release=min(480,ramp);
+  while i<count {
+    let a=nsg_observe(s,obs); let fade=min(1,min(i/attack,(count-1-i)/release));
+    out[2*i]=a[0]*fade; out[2*i+1]=a[1]*fade; peak=max(peak,max(abs(out[2*i]),abs(out[2*i+1])));
+    let f=nsg_pulse_force(p,pulses,i); let t=nst_step(plan,s,f); let r=nsg_ledger(p,s,t,f);
+    work=work+r[0]; loss=loss+r[1]; s=t; i=i+1;
+  }
+  let scale=0.95/max(0.95,peak); i=0;
+  if scale<1 { while i<len(out) { out[i]=out[i]*scale; i=i+1; } }
+  let report=array(4); report[0]=initial; report[1]=nst_energy(plan,s); report[2]=work; report[3]=loss;
+  let result=list(); push(result,out); push(result,report); return result;
+}
