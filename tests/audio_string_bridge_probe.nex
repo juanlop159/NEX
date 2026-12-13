@@ -1,0 +1,18 @@
+use "../lib/audio_string_bridge_initial.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("string-bridge-probe.json"));
+  let p=nsg_plan(json_get(job,"string")); let bp=nsb_plan(json_get(job,"body"));
+  let plan=nsb_bridge_plan(p,bp,json_get(job,"bridge"));
+  let init=nsb_bridge_initial(p,bp,plan,json_get(job,"source"),json_get(job,"body_nm"));
+  let s=init[0]; let b=init[1]; let count=json_get(job,"steps");
+  assert(count>=1 && count<=1024 && floor(count)==count && count*p[0]<=65536);
+  let e=nsb_bridge_energy(p,bp,plan,s,b); assert(e>=0 && e<=0.05);
+  print(e); let i=0;
+  while i<count {
+    let r=nsb_bridge_step(p,bp,plan,s,b); let t=r[0]; let next=r[1];
+    let j=0; while j<=p[0] { print(t[1][j]); j=j+1; }
+    print(next[1]); print(r[2]); print(nsb_bridge_energy(p,bp,plan,t,next));
+    print(nsb_bridge_loss(p,bp,s,b,t,next)); s=t; b=next; i=i+1;
+  }
+}
