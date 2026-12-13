@@ -1,0 +1,22 @@
+# Modes 0 no context, 1 uniform frame attention, 2 learned frame attention.
+use "ca_pool.nex";
+use "ca_projection.nex";
+use "st_attention_backward.nex";
+use "st_attention_mask.nex";
+fn nro_context(p,h,w,mode) {
+  nstg_int(mode,0,2); let a=nca_pool(p,h); let q=array(len(a)); let k=array(len(a));
+  if mode==2 { q=nca_project(a,w[3]); k=nca_project(a,w[4]); }
+  let v=nca_project(a,w[5]); let mask=nsta_temporal_mask(p[0],1,p[0]-1,0);
+  let f=nsta_forward(q,k,v,mask,p[0],p[0],2,2); let y=h;
+  if mode>0 { y=nca_broadcast(p,h,nca_project(f[0],w[6])); }
+  let r=list(); push(r,y); push(r,a); push(r,q); push(r,k); push(r,v); push(r,mask); push(r,f[0]); return r;
+}
+fn nro_context_back(p,w,r,dy,mode) {
+  let out=list(); if mode==0 { push(out,dy); let i=0; while i<4 { push(out,array(6)); i=i+1; } return out; }
+  let o=nca_project_back(r[6],w[6],nca_broadcast_back(p,dy));
+  let g=nsta_backward(r[2],r[3],r[4],r[5],p[0],p[0],2,2,o[0]);
+  let q=nca_project_back(r[1],w[3],g[0]); let k=nca_project_back(r[1],w[4],g[1]); let v=nca_project_back(r[1],w[5],g[2]);
+  let a=v[0]; let i=0; if mode==2 { while i<len(a) { a[i]=a[i]+q[0][i]+k[0][i]; i=i+1; } }
+  let dh=nca_pool_back(p,a); i=0; while i<len(dh) { dh[i]=dh[i]+dy[i]; i=i+1; }
+  push(out,dh); push(out,q[1]); push(out,k[1]); push(out,v[1]); push(out,o[1]); return out;
+}
