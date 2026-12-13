@@ -1,0 +1,15 @@
+use "../lib/flow_job.nex";
+fn nfc_name(i) { let s=text(i); if i<10 { s=concat("0",s); } return concat(concat("frame_0",s),".png"); }
+fn main() {
+  let mode=arg(0); let p=nfc_plan(json_parse(read("flow-scene.json")));
+  assert(mode>=0-1 && mode<=p[5] && floor(mode)==mode);
+  if mode>=0 {
+    let w=nfc_train(p[0],p[1]);
+    if mode==0 {
+      let i=0; while i<p[5] { png(nfc_name(i),p[3],p[3],nfc_job_frame(w,p,i)); i=i+1; }
+    } else { png(nfc_name(mode-1),p[3],p[3],nfc_job_frame(w,p,mode-1)); }
+  }
+  let s=concat("{\"schema\":\"nex-original-flow-scene/1\",\"frames\":",text(p[5]));
+  s=concat(s,concat(",\"side\":",text(p[3]))); s=concat(s,concat(",\"fps\":",text(p[6])));
+  print(concat(s,",\"parameters\":147,\"external_weights\":0}"));
+}
