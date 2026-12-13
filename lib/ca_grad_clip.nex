@@ -1,0 +1,13 @@
+# Global L2 norm and nonmutating clipping across parameter groups.
+fn nca_grad_norm(g) {
+  let s=0; let k=0; while k<len(g) { let i=0;
+    while i<len(g[k]) { assert(abs(g[k][i])<=1000000); s=s+g[k][i]*g[k][i]; i=i+1; } k=k+1;
+  } return sqrt(s);
+}
+fn nca_grad_clip(g,limit) {
+  assert(limit>0 && limit<=10); let norm=nca_grad_norm(g); let scale=1;
+  if norm>limit { scale=limit/norm; }
+  let out=list(); let k=0;
+  while k<len(g) { let a=array(len(g[k])); let i=0; while i<len(a) { a[i]=g[k][i]*scale; i=i+1; } push(out,a); k=k+1; }
+  return out;
+}
