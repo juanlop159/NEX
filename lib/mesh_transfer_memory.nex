@@ -1,0 +1,49 @@
+# Transfer-aware historical RGB8 reconstruction. No target albedo or target image inputs.
+use "mesh_transfer_curve.nex";
+fn nxt_int(x,lo,hi) { assert(x>=lo && x<=hi && floor(x)==x); return x; }
+fn nxt_validate(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure) {
+  nxt_int(w,2,16); nxt_int(h,2,16); nxt_int(t,1,8); let n=w*h*t; assert(n<=1024);
+  assert(len(ids)==n && len(faces)==n && len(chart)==3*n && len(curves)==9*n && len(rgb)==3*n && len(obs)==n && len(eligible)==n);
+  assert(exposure>=0.1 && exposure<=8); let i=0;
+  while i<n { nxt_int(ids[i],0,254); nxt_int(faces[i],0,128); assert((ids[i]==0 && faces[i]==0) || (ids[i]>0 && faces[i]>0));
+    assert((obs[i]==0 || obs[i]==1) && (eligible[i]==0 || eligible[i]==1) && obs[i]+eligible[i]<=1);
+    let c=0; while c<3 { assert(abs(chart[3*i+c])<=1); nxt_int(rgb[3*i+c],0,255); c=c+1; }
+    c=0; while c<9 { assert(abs(curves[9*i+c])<=100000); c=c+1; } i=i+1;
+  } return n;
+}
+fn nxt_curve(curves,i) { let k=array(9); let c=0; while c<9 { k[c]=curves[9*i+c]; c=c+1; } return k; }
+fn nxt_bank(n,ids,curves,rgb,obs,exposure) {
+  let col=array(3*n); let valid=array(n); let i=0;
+  while i<n { if obs[i] && ids[i]>0 { let k=nxt_curve(curves,i); let ok=1; let c=0;
+    while c<3 { let r=nxc_inverse(k,c,rgb[3*i+c],exposure); col[3*i+c]=r[0]; if r[1]==0 { ok=0; } c=c+1; } valid[i]=ok;
+  } i=i+1; } let r=list(); push(r,col); push(r,valid); return r;
+}
+fn nxt_query(area,ids,faces,chart,bank,i,radius,horizon) {
+  let frame=floor(i/area); let j=max(0,frame-horizon)*area; let end=frame*area; let r2=radius*radius;
+  let sum=0; let count=0; let best=r2; let source=0; let color=array(3);
+  while j<end { if bank[1][j] && ids[i]==ids[j] && faces[i]==faces[j] {
+    let d=0; let c=0; while c<3 { let a=chart[3*i+c]-chart[3*j+c]; d=d+a*a; c=c+1; }
+    if d<r2 { let weight=(1-d/r2)/(frame-floor(j/area)); sum=sum+weight; count=count+1;
+      c=0; while c<3 { color[c]=color[c]+weight*bank[0][3*j+c]; c=c+1; }
+      if d<=best { best=d; source=j+1; }
+    }
+  } j=j+1; }
+  if count>0 { let c=0; while c<3 { color[c]=color[c]/sum; c=c+1; } }
+  let out=list(); push(out,color); push(out,source); push(out,count); return out;
+}
+# Blend in linear HDR, then apply the established display mapping. At zero blend preserve exact bytes.
+fn nxt_restore(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure,radius,horizon,blend) {
+  let n=nxt_validate(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure);
+  assert(radius>=0.01 && radius<=2); nxt_int(horizon,1,7); nxt_int(blend,0,1000);
+  let bank=nxt_bank(n,ids,curves,rgb,obs,exposure); let out=array(3*n); let source=array(n); let support=array(n); let i=0;
+  while i<n { let c=0; while c<3 { out[3*i+c]=rgb[3*i+c]; c=c+1; }
+    if eligible[i] && ids[i]>0 && blend>0 {
+      let r=nxt_query(w*h,ids,faces,chart,bank,i,radius,horizon); let ok=1; c=0;
+      while c<3 { if rgb[3*i+c]==255 && blend<1000 { ok=0; } c=c+1; }
+      if r[1]>0 && ok { let k=nxt_curve(curves,i); source[i]=r[1]; support[i]=r[2]; c=0;
+        while c<3 { let v=nxc_eval(k,c,r[0][c]); if blend<1000 { let q=rgb[3*i+c]/255; q=q*q; let base=q/((1-q)*exposure); v=base+blend*(v-base)/1000; }
+          out[3*i+c]=nxc_display(v,exposure); c=c+1; }
+      }
+    } i=i+1;
+  } let r=list(); push(r,out); push(r,source); push(r,support); return r;
+}
