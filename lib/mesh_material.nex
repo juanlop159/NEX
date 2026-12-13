@@ -1,13 +1,15 @@
 # Material row [linear RGB_q1000, roughness_q1000, metalness_q1000].
 use "scene_vec3.nex";
+use "mesh_texture.nex";
 fn nmm_plan(rows) {
   assert(len(rows)>=1 && len(rows)<=16);
   let out=list(); let i=0;
   while i<len(rows) {
-    let r=rows[i]; assert(len(r)==5);
+    let r=rows[i]; assert(len(r)==5 || len(r)==10);
     let j=0; while j<5 { assert(r[j]>=0 && r[j]<=1000 && floor(r[j])==r[j]); j=j+1; }
     assert(r[3]>=80);
     let p=list(); push(p,nsv_read(r,0,1000)); push(p,r[3]/1000); push(p,r[4]/1000);
+    if len(r)==10 { push(p,nmtx_plan(r)); }
     push(out,p); i=i+1;
   }
   return out;
@@ -17,3 +19,8 @@ fn nmm_fresnel(f0,cosine) {
   return nsv_add(f0,nsv_scale(nsv_sub(nsv(1,1,1),f0),x));
 }
 fn nmm_f0(material) { return nsv_mix(nsv(0.04,0.04,0.04),material[0],material[2]); }
+# Sample in object-local coordinates so patterns follow rigid motion.
+fn nmm_sample(mat,local) {
+  if len(mat)==3 { return mat; }
+  let p=list(); push(p,nmtx_color(mat[0],mat[3],local)); push(p,mat[1]); push(p,mat[2]); return p;
+}
