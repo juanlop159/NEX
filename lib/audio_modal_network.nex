@@ -17,7 +17,7 @@ fn nan_plan(nodes,edges) {
     k0[i]=m[i]*w*w; c0[i]=row[2]/1000000;
     k[i*n+i]=k0[i]; c[i*n+i]=c0[i]; i=i+1;
   }
-  let e=0;
+  let frozen_edges=list(); let e=0;
   while e<len(edges) {
     let row=edges[e]; assert(len(row)==4);
     let a=row[0]; let b=row[1];
@@ -31,7 +31,9 @@ fn nan_plan(nodes,edges) {
     k[a*n+b]=0-stiffness; k[b*n+a]=0-stiffness;
     c[a*n+a]=c[a*n+a]+damping; c[b*n+b]=c[b*n+b]+damping;
     c[a*n+b]=0-damping; c[b*n+a]=0-damping;
-    e=e+1;
+    let saved=array(4); let z=0;
+    while z<4 { saved[z]=row[z]; z=z+1; }
+    push(frozen_edges,saved); e=e+1;
   }
   let a=array(n*n); let h=1/48000; let limit=6.283185307179586*12000;
   i=0;
@@ -46,7 +48,7 @@ fn nan_plan(nodes,edges) {
     assert(bound/m[i]<=limit*limit); i=i+1;
   }
   let p=list(); push(p,n); push(p,m); push(p,k); push(p,c);
-  push(p,nan_factor(a,n)); push(p,k0); push(p,c0); push(p,edges);
+  push(p,nan_factor(a,n)); push(p,k0); push(p,c0); push(p,frozen_edges);
   return p;
 }
 fn nan_initial(p,raw) {
