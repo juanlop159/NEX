@@ -29,10 +29,10 @@ def restore(j,base,obs,elig,policy):
 
 def main():
     if not __debug__:raise SystemExit('assertions required')
-    ap=argparse.ArgumentParser();ap.add_argument('nex',type=pathlib.Path);ap.add_argument('--route',choices=('run','interpret'));a=ap.parse_args();exe=a.nex.resolve(strict=True)
+    ap=argparse.ArgumentParser();ap.add_argument('nex',type=pathlib.Path);ap.add_argument('--route',choices=('run','interpret'));args=ap.parse_args();exe=args.nex.resolve(strict=True)
     job=json.loads((ROOT/'examples/creator/mesh-transfer.json').read_text());policy=json.loads((ROOT/'examples/creator/transfer-policy.json').read_text());w=h=8;area=64;t=3;n=192;routes=[];total=0
     with tempfile.TemporaryDirectory() as tmp:
-        for backend in ((a.route,) if a.route else ('run','interpret')):
+        for backend in ((args.route,) if args.route else ('run','interpret')):
             d=pathlib.Path(tmp)/backend;d.mkdir();mesh=d/'mesh.json';mesh.write_text(json.dumps(job));desc=d/'mesh-transfer.json';pol=d/'transfer-policy.json';pol.write_text(json.dumps(policy))
             p=run(exe,backend,'creator_mesh_transfer.nex',d,-1);assert p.returncode==0 and not desc.exists() and not list(d.glob('*.png')),p.stderr
             p=run(exe,backend,'creator_mesh_transfer.nex',d,0);assert p.returncode==0,p.stderr;error=float(p.stdout);assert error<1e-12
@@ -68,6 +68,6 @@ def main():
                 pol.write_text(json.dumps(bad));p=run(exe,backend,'creator_mesh_transfer_restore.nex',d,0);assert p.returncode!=0 and not any((d/k).exists() for k in outnames)
             pol.write_text(json.dumps(policy));write(d/'eligible_000.png',w,h,gray([255]*area));p=run(exe,backend,'creator_mesh_transfer_restore.nex',d,0);assert p.returncode!=0 and not any((d/k).exists() for k in outnames)
             routes.append((raw,original,files,meta));sse=lambda rgb:sum((a-b)**2 for i,(a,b) in enumerate(zip(rgb,truth)) if elig[i//3]);print(backend,meta,'HDR residual',error,'selected RGB8 SSE',sse(candidate),'->',sse(want),flush=True)
-        if not a.route:assert routes[0]==routes[1]
+        if not args.route:assert routes[0]==routes[1]
     print(f'PASS actual mesh bridge: {total} exact channel values, descriptor independent of albedo, renderer and reconstruction oracles, per-route 3 refusals')
 if __name__=='__main__':main()
