@@ -44,6 +44,7 @@ def main():
     hz = math.pi/2 * h*1e-6 * math.sqrt(e*1e6/(12*rho*(1-(v/10000)**2))) * ((m/(a*1e-6))**2+(n/(b*1e-6))**2)
     assert resolve(iso)[0] == math.floor(hz*1000+.5)
     wood = [600000,400000,5000,450,12000,800,700,3000,2,1,20000,8192,0]
+    assert resolve(wood)==[141381,20000,8192,0]
     low = wood.copy(); low[4] = 6000
     assert resolve(wood)[0] > resolve(low)[0]
     thick = wood.copy(); thick[2] *= 2
