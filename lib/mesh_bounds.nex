@@ -1,0 +1,25 @@
+# Local-space axis-aligned bounding boxes.
+use "scene_vec3.nex";
+fn nmb_bounds(vertices) {
+  assert(len(vertices)>=3); let lo=nsv(vertices[0][0],vertices[0][1],vertices[0][2]);
+  let hi=nsv(lo[0],lo[1],lo[2]); let i=1;
+  while i<len(vertices) {
+    let j=0; while j<3 { lo[j]=min(lo[j],vertices[i][j]); hi[j]=max(hi[j],vertices[i][j]); j=j+1; }
+    i=i+1;
+  }
+  let out=list(); push(out,lo); push(out,hi); return out;
+}
+fn nmb_hit(bounds,origin,dir,limit) {
+  let near=0.00001; let far=limit; let j=0;
+  while j<3 {
+    if abs(dir[j])<=0.000000000001 {
+      if origin[j]<bounds[0][j] || origin[j]>bounds[1][j] { return 0; }
+    } else {
+      let a=(bounds[0][j]-origin[j])/dir[j]; let b=(bounds[1][j]-origin[j])/dir[j];
+      near=max(near,min(a,b)); far=min(far,max(a,b));
+      if far<near { return 0; }
+    }
+    j=j+1;
+  }
+  return 1;
+}
