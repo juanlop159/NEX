@@ -1,0 +1,28 @@
+# Spatial hammer strike stereo observations and physical ledger.
+use "audio_string_hammer_step.nex";
+use "audio_string_observe.nex";
+fn nsh_render_plan(p,count,weights) {
+  let obs=nsg_observe_plan(p,count,weights);
+  assert(count*(p[0]+52)<=3000000); return obs;
+}
+fn nsh_render(p,plan,s,a,count,weights) {
+  let obs=nsh_render_plan(p,count,weights);
+  let initial=nsh_energy(p,plan,s,a); assert(initial>=0 && initial<=0.05);
+  let out=array(2*count); let peak=0; let loss=0; let heat=0; let force_peak=0; let i=0;
+  let impulse=0; let active=0;
+  let ramp=max(1,floor((count-1)/2)); let attack=min(96,ramp); let release=min(480,ramp);
+  while i<count {
+    let v=nsg_observe(s,obs); let fade=min(1,min(i/attack,(count-1-i)/release));
+    out[2*i]=v[0]*fade; out[2*i+1]=v[1]*fade; peak=max(peak,max(abs(out[2*i]),abs(out[2*i+1])));
+    let r=nsh_step(p,plan,s,a);
+    force_peak=max(force_peak,r[2]); loss=loss+r[3]; heat=heat+r[4]; impulse=impulse+r[2]/48000;
+    if r[2]>0 { active=active+1; }
+    s=r[0]; a=r[1]; i=i+1;
+  }
+  let scale=0.95/max(0.95,peak); i=0;
+  if scale<1 { while i<len(out) { out[i]=out[i]*scale; i=i+1; } }
+  let report=array(8); report[0]=initial; report[1]=nsh_energy(p,plan,s,a);
+  report[2]=loss; report[3]=heat; report[4]=force_peak; report[5]=impulse;
+  report[6]=active; report[7]=(a[1]-a[0])*48000;
+  let result=list(); push(result,out); push(result,report); return result;
+}
