@@ -1,0 +1,12 @@
+# Frame-token temporal attention masks; causal or bidirectional local window.
+use "st_grid.nex";
+fn nsta_temporal_mask(frames,tokens,radius,causal) {
+  nstg_int(frames,1,8); nstg_int(tokens,1,8); nstg_int(radius,0,7);
+  assert(causal==0 || causal==1); let n=frames*tokens; assert(n<=32);
+  let out=array(n*n); let i=0; while i<n {
+    let t=floor(i/tokens); let j=0;
+    while j<n { let s=floor(j/tokens);
+      if abs(s-t)<=radius && (causal==0 || s<=t) { out[i*n+j]=1; } j=j+1;
+    } i=i+1;
+  } return out;
+}
