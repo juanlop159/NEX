@@ -1,0 +1,28 @@
+# Forced graph diagnostic audio, with separate physical energy accounting.
+use "audio_network_pulse.nex";
+use "audio_network_render.nex";
+fn nan_forced_render(p,s,count,weights,events) {
+  nan_observe_plan(p,count,weights);
+  let pulses=nan_pulses(p,count,events);
+  assert(count*len(pulses)<=8000000);
+  let n=p[0]; let out=array(2*count); let peak=0; let i=0;
+  let ramp=max(1,floor((count-1)/2)); let attack=min(96,ramp); let release=min(480,ramp);
+  let initial=nan_energy(p,s); let work=0; let loss=0;
+  while i<count {
+    let fade=min(1,min(i/attack,(count-1-i)/release)); let ch=0;
+    while ch<2 {
+      let value=0; let j=0;
+      while j<n { value=value+s[n+j]*weights[ch][j]/32767; j=j+1; }
+      out[2*i+ch]=value*fade; peak=max(peak,abs(out[2*i+ch])); ch=ch+1;
+    }
+    let force=nan_pulse_force(p,pulses,i);
+    let t=nan_forced_step(p,s,force);
+    work=work+nan_work(p,s,t,force); loss=loss+nan_loss(p,s,t);
+    s=t; i=i+1;
+  }
+  let scale=0.95/max(0.95,peak); i=0;
+  if scale<1 { while i<len(out) { out[i]=out[i]*scale; i=i+1; } }
+  let report=array(4);
+  report[0]=initial; report[1]=nan_energy(p,s); report[2]=work; report[3]=loss;
+  let result=list(); push(result,out); push(result,report); return result;
+}

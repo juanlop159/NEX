@@ -62,8 +62,12 @@ def model(job):
     def energy(s):
         return (sum(m[i]*s[n+i]**2+k0[i]*s[i]**2 for i in range(n))+
                 sum(k*(s[i]-s[j])**2 for i,j,k,d in edges))/2
-    def step(s):
-        t=solve(a,[s[i]+H*sum(v*x for v,x in zip(row,s))/2 for i,row in enumerate(f)])
+    def step(s,force=None):
+        if force is None: force=[0.]*n
+        assert len(force)==n
+        t=solve(a,[s[i]+H*sum(v*x for v,x in zip(row,s))/2+
+                   (H*force[i-n]/m[i-n] if i>=n else 0.)
+                   for i,row in enumerate(f)])
         u=[(s[n+i]+t[n+i])/2 for i in range(n)]
         loss=H*(sum(c0[i]*u[i]**2 for i in range(n))+
                 sum(d*1e-6*(u[i]-u[j])**2 for i,j,k,d in edges))

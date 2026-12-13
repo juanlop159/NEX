@@ -1,0 +1,33 @@
+# Prescribed half-sine force pulse with exactly normalized sampled impulse.
+# Event [start_sample, duration_samples, node, signed_impulse_micro_Ns].
+use "audio_network_force.nex";
+fn nan_pulses(p,count,events) {
+  let n=p[0]; assert(count>=2 && count<=480000 && floor(count)==count);
+  assert(len(events)<=32);
+  let out=list(); let work=0; let peak_bound=0; let i=0;
+  while i<len(events) {
+    let e=events[i]; assert(len(e)==4);
+    let j=0;
+    while j<4 { assert(abs(e[j])<=1000000 && floor(e[j])==e[j]); j=j+1; }
+    assert(e[0]>=0 && e[1]>=2 && e[1]<=4800 && e[0]+e[1]<=count);
+    assert(e[2]>=0 && e[2]<n && abs(e[3])<=10000 && e[3]!=0);
+    let peak=e[3]*48000/1000000*sin(3.141592653589793/(2*e[1]));
+    peak_bound=peak_bound+abs(peak); work=work+e[1];
+    let row=array(5); j=0;
+    while j<4 { row[j]=e[j]; j=j+1; }
+    row[4]=peak; push(out,row); i=i+1;
+  }
+  assert(peak_bound<=1000 && work<=150000);
+  return out;
+}
+fn nan_pulse_force(p,events,at) {
+  let f=array(p[0]); let i=0;
+  while i<len(events) {
+    let e=events[i]; let j=at-e[0];
+    if j>=0 && j<e[1] {
+      f[e[2]]=f[e[2]]+e[4]*sin(3.141592653589793*(j+0.5)/e[1]);
+    }
+    i=i+1;
+  }
+  return f;
+}
