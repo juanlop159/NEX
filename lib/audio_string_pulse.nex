@@ -1,0 +1,31 @@
+# Sample-synchronous signed half-sine impulses with exact discrete normalization.
+use "audio_string_force.nex";
+fn nsg_pulse_plan(p,count,rows) {
+  assert(count>=2 && count<=96000 && floor(count)==count && len(rows)<=32);
+  let out=list(); let total=0; let bound=0; let i=0;
+  while i<len(rows) {
+    let r=rows[i]; assert(len(r)==4);
+    let j=0; while j<4 { assert(floor(r[j])==r[j]); j=j+1; }
+    assert(r[0]>=0 && r[1]>=2 && r[1]<=4800 && r[0]+r[1]<=count);
+    assert(abs(r[3])<=10000 && r[3]!=0);
+    let pickup=nsg_force_plan(p,r[2]);
+    let amplitude=r[3]*48000/1000000*sin(3.141592653589793/(2*r[1]));
+    bound=bound+abs(amplitude); total=total+r[1];
+    let row=list(); push(row,r[0]); push(row,r[1]); push(row,pickup); push(row,amplitude);
+    push(out,row); i=i+1;
+  }
+  assert(bound<=100 && total<=150000 && count*len(rows)<=3000000); return out;
+}
+fn nsg_pulse_force(p,rows,at) {
+  let out=array(p[0]+1); let i=0;
+  while i<len(rows) {
+    let row=rows[i]; let j=at-row[0];
+    if j>=0 && j<row[1] {
+      let amplitude=row[3]*sin(3.141592653589793*(j+0.5)/row[1]);
+      let pick=row[2]; let k=pick[0]; let w=pick[1];
+      out[k]=out[k]+amplitude*(1-w); out[k+1]=out[k+1]+amplitude*w;
+    }
+    i=i+1;
+  }
+  return out;
+}
