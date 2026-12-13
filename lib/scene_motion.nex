@@ -1,0 +1,24 @@
+# Backward correspondence by rigid translation; reject previous occlusions.
+use "scene_camera.nex";
+use "scene_visibility.nex";
+fn nsm_previous_point(point,hit,objects,previous) {
+  if hit[2]<0 { return point; }
+  let i=hit[2]; assert(objects[i][0]==previous[i][0]);
+  return nsv_add(point,nsv_sub(previous[i][1],objects[i][1]));
+}
+# [dx,dy,valid] in pixel units; current pixel minus previous projected pixel.
+fn nsm_flow(point,hit,objects,previous,prev_cam,ground,w,h,x,y) {
+  if hit[0]==0 { return nsv(0,0,0); }
+  let prev=nsm_previous_point(point,hit,objects,previous);
+  let q=nscam_project(prev_cam,w,h,prev);
+  if q[2]<=0 || q[0]<0 || q[0]>=w || q[1]<0 || q[1]>=h { return nsv(0,0,0); }
+  let delta=nsv_sub(prev,prev_cam[0]); let dist=sqrt(nsv_dot(delta,delta));
+  let old=nss_visible(prev_cam[0],nsv_scale(delta,1/dist),previous,ground);
+  if old[0]!=hit[0] || abs(old[1]-dist)>0.00001*max(1,dist) { return nsv(0,0,0); }
+  return nsv(x-q[0],y-q[1],1);
+}
+# 1/4 pixel signed encoding; invalid or out of range -> neutral, B=0.
+fn nsm_encode(v) {
+  if v[2]==0 || abs(v[0])>31.75 || abs(v[1])>31.75 { return nsv(128,128,0); }
+  return nsv(floor(128+4*v[0]+0.5),floor(128+4*v[1]+0.5),255);
+}
