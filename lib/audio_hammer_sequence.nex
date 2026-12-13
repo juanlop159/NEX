@@ -1,0 +1,8 @@
+# Exact video/audio duration admission for independent Creator jobs.
+use "audio_hammer_visco_render.nex";
+fn nah_sequence_samples(frames,fps) {
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(fps>=4 && fps<=60 && floor(fps)==fps && 48000%fps==0);
+  let count=frames*(48000/fps);
+  assert(count<=96000); return count;
+}

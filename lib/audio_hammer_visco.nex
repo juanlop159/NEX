@@ -1,0 +1,31 @@
+# Damped free hammer: same network and elastic contact potential.
+use "audio_hammer_contact.nex";
+use "audio_hammer_visco_law.nex";
+fn nah_visco_coefficient(raw) {
+  assert(raw>=0 && raw<=100000000 && floor(raw)==raw);
+  return raw/1000000;
+}
+fn nah_visco_step(p,plan,s,a,c) {
+  let n=p[0]; assert(len(s)==2*n && len(a)==2 && c>=0 && c<=100);
+  if c==0 {
+    let r=nah_step(p,plan,s,a); push(r,0); return r;
+  }
+  let h=1/48000; let node=plan[0]; let mass=plan[1];
+  let t=nan_step(p,s); let free_x=a[0]+h*a[1];
+  let d0=a[0]-s[node]-plan[3];
+  let free=free_x-t[node]-plan[3];
+  let f=nah_visco_force(plan[2],c,d0,free,plan[5],h);
+  assert(f>=0 && f<=10000);
+  let i=0;
+  while i<n {
+    let dv=h*plan[4][i]*f;
+    t[i]=t[i]+h*dv/2; t[n+i]=t[n+i]+dv; i=i+1;
+  }
+  let b=array(2);
+  b[0]=free_x-h*h*f/(2*mass); b[1]=a[1]-h*f/mass;
+  let d1=b[0]-t[node]-plan[3];
+  let loss=nah_visco_loss(plan[2],c,d0,d1,h);
+  assert(loss>=0);
+  let out=list(); push(out,t); push(out,b); push(out,f); push(out,loss);
+  return out;
+}
