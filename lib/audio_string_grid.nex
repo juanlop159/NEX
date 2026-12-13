@@ -1,0 +1,35 @@
+# Uniform ideal transverse string, fixed ends; SI internally.
+# [length_um, linear_density_mg_per_m, tension_mN, segments, damping_milli_per_s]
+fn nsg_plan(spec) {
+  assert(len(spec)==5);
+  let i=0; while i<5 { assert(floor(spec[i])==spec[i]); i=i+1; }
+  assert(spec[0]>=50000 && spec[0]<=10000000);
+  assert(spec[1]>=10 && spec[1]<=1000000);
+  assert(spec[2]>=100 && spec[2]<=1000000);
+  assert(spec[3]>=4 && spec[3]<=128);
+  assert(spec[4]>=0 && spec[4]<=100000);
+  let h=1/48000; let dx=spec[0]/1000000/spec[3];
+  let density=spec[1]/1000000; let tension=spec[2]/1000;
+  let mass=density*dx; let l2=tension/density*h*h/(dx*dx);
+  assert(l2<=0.81);
+  let p=array(7);
+  p[0]=spec[3]; p[1]=dx; p[2]=mass; p[3]=tension;
+  p[4]=l2; p[5]=spec[4]/1000; p[6]=sqrt(tension/density);
+  return p;
+}
+fn nsg_state(p,prev,q) {
+  let n=p[0]; assert(len(prev)==n+1 && len(q)==n+1);
+  assert(prev[0]==0 && prev[n]==0 && q[0]==0 && q[n]==0);
+  let s=list(); push(s,prev); push(s,q); return s;
+}
+fn nsg_rest(p) { return nsg_state(p,array(p[0]+1),array(p[0]+1)); }
+# Start from a displacement field and zero centered velocity.
+fn nsg_displacement(p,q) {
+  let n=p[0]; assert(len(q)==n+1 && q[0]==0 && q[n]==0);
+  let prev=array(n+1); let i=1;
+  while i<n {
+    assert(abs(q[i])<=0.01);
+    prev[i]=q[i]+p[4]*(q[i-1]-2*q[i]+q[i+1])/2; i=i+1;
+  }
+  return nsg_state(p,prev,q);
+}
