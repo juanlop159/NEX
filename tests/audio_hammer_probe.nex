@@ -1,0 +1,20 @@
+use "../lib/audio_hammer_contact.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("hammer-probe.json"));
+  let p=nan_plan(json_get(job,"nodes"),json_get(job,"edges"));
+  let plan=nah_plan(p,json_get(job,"hammer"));
+  let s=nan_initial(p,json_get(job,"initial"));
+  let a=nah_initial(json_get(job,"hammer_initial"));
+  let count=json_get(job,"steps");
+  assert(count>=1 && count<=1024 && floor(count)==count);
+  assert(nah_energy(p,plan,s,a)<=0.05);
+  let i=0;
+  while i<count {
+    let r=nah_step(p,plan,s,a); let t=r[0]; let b=r[1]; let j=0;
+    while j<len(t) { print(t[j]); j=j+1; }
+    print(b[0]); print(b[1]); print(r[2]);
+    print(nah_energy(p,plan,t,b)); print(nan_loss(p,s,t));
+    s=t; a=b; i=i+1;
+  }
+}
