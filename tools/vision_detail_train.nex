@@ -1,0 +1,14 @@
+# MODE WIDTH HEIGHT SAMPLES. Dimensions describe train.png.
+use "../lib/vision_detail_train.nex";
+fn main() {
+  let mode=nvd_int(arg(0),0-1,0);
+  let w=nvd_int(arg(1),8,512); let h=nvd_int(arg(2),8,512);
+  assert(w%2==0 && h%2==0);
+  let count=nvd_int(arg(3),16,min(65536,w*h/4));
+  if mode==0 {
+    let a=nfr_read("train.png",w,h);
+    write_text("detail.json",nvd_pack(nvd_fit(a,w/2,h/2,count)));
+  }
+  let s=concat("{\"schema\":\"nex-detail-fit/1\",\"mode\":",text(mode));
+  print(concat(s,concat(",\"samples\":",concat(text(count),"}"))));
+}

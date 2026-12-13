@@ -1,0 +1,8 @@
+# Create a matched 2x2 box input for evaluation in a fresh directory.
+use "../lib/vision_detail_train.nex";
+fn main() {
+  let w=nvd_int(arg(0),2,512); let h=nvd_int(arg(1),2,512);
+  assert(w%2==0 && h%2==0);
+  let a=nfr_read("target.png",w,h);
+  png("frame.png",w/2,h/2,nvd_reduce(a,w/2,h/2));
+}

@@ -1,0 +1,39 @@
+# Optional, deterministic 256x256 training chart. A smooth window avoids
+# adding hard block edges to the varying ramps, ridges and gratings.
+use "../lib/vision_detail_train.nex";
+fn main() {
+  let mode=nvd_int(arg(0),0-1,0);
+  if mode==0 {
+    let rgb=array(256*256*3);
+    let tile=0; while tile<64 {
+      let angle=tile*2.399963229728653;
+      let a=cos(angle); let b=sin(angle);
+      let freq=0.25+0.95*((tile*23)%64)/63;
+      let width=0.55+2.4*((tile*37)%64)/63;
+      let y=0; while y<32 {
+        let x=0; while x<32 {
+          let u=x-15.5; let v=y-15.5;
+          let edge=u*a+v*b+0.5*(tile%5-2); let across=v*a-u*b;
+          let ramp=max(0,min(1,(15.5-max(abs(u),abs(v)))/5));
+          let window=ramp*ramp*(3-2*ramp);
+          let at=3*((32*floor(tile/8)+y)*256+32*(tile%8)+x);
+          let c=0; while c<3 {
+            let t=edge+0.6*(c-1)+0.9*sin(0.26*across);
+            let z=t/width;
+            let wave=sin(freq*t)+0.25*sin(1.63*freq*across);
+            let value=72*z/sqrt(1+z*z)+14*wave;
+            if tile%3==1 { value=115/(1+z*z)-38+12*wave; }
+            if tile%3==2 { value=42*wave+26*sin(0.31*across+0.12*t); }
+            rgb[at+c]=floor(128.5+window*value); c=c+1;
+          }
+          x=x+1;
+        }
+        y=y+1;
+      }
+      tile=tile+1;
+    }
+    png("train.png",256,256,rgb);
+    write_text("detail.json",nvd_pack(nvd_fit(rgb,128,128,16384)));
+  }
+  print("nex-detail-study/1");
+}
