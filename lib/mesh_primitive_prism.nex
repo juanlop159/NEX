@@ -1,0 +1,17 @@
+# Closed regular polygon prism, standing on y=0; capped using center vertices.
+use "mesh_primitive_base.nex";
+fn nmpg_prism(radius,height,sides) {
+  nmpg_dimension(radius); nmpg_dimension(height);
+  assert(sides>=3 && sides<=32 && floor(sides)==sides);
+  let v=list(); let f=list(); let i=0;
+  while i<2*sides {
+    let a=6.283185307179586*(i%sides)/sides;
+    nmpg_vertex(v,radius*cos(a),height*floor(i/sides),radius*sin(a)); i=i+1;
+  }
+  let bottom=nmpg_vertex(v,0,0,0); let top=nmpg_vertex(v,0,height,0); i=0;
+  while i<sides {
+    let j=(i+1)%sides; nmpg_quad(f,i,i+sides,j+sides,j);
+    nmpg_triangle(f,bottom,i,j); nmpg_triangle(f,top,j+sides,i+sides); i=i+1;
+  }
+  return nmpg_result(v,f);
+}
