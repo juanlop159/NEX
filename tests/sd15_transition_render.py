@@ -69,6 +69,7 @@ def main():
     body=ap.add_mutually_exclusive_group()
     body.add_argument("--audio-body-modes",type=pathlib.Path)
     body.add_argument("--audio-plate-modes",type=pathlib.Path)
+    body.add_argument("--audio-orthotropic-modes",type=pathlib.Path)
     motion=ap.add_mutually_exclusive_group()
     motion.add_argument("--pan", type=int, nargs=2, metavar=("DY","DX"),
                     help="opt-in integer world-space latent crop motion")
@@ -140,7 +141,7 @@ def main():
     if a.audio_room_taps is not None:
         assert a.audio_room_taps.stat().st_size<=65536
         context_job["audio_room_taps"]=json.loads(a.audio_room_taps.read_text())
-    for key,path in (("audio_body_modes",a.audio_body_modes),("audio_plate_modes",a.audio_plate_modes)):
+    for key,path in (("audio_body_modes",a.audio_body_modes),("audio_plate_modes",a.audio_plate_modes),("audio_orthotropic_modes",a.audio_orthotropic_modes)):
         if path is not None:
             assert path.stat().st_size<=65536
             context_job[key]=json.loads(path.read_text())
