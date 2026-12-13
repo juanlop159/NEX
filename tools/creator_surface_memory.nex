@@ -1,0 +1,10 @@
+use "../lib/rm_io.nex";
+fn main() {
+  let job=nrm_job(json_parse(read("surface-memory.json"))); let p=job[0]; let mode=nstg_int(arg(0),0-1,p[0]); let inputs=nrm_inputs(job);
+  let r=nrm_restore(p,job[1],job[2],inputs[0],inputs[1],inputs[0],inputs[2],job[3],job[4],job[5],job[6]);
+  let selected=0; let recovered=0; let older=0; let fits=0; let i=0;
+  while i<p[3] { selected=selected+inputs[2][i]; if r[1][i]>0 { recovered=recovered+1; } if r[3][i]>1 { older=older+1; } if r[2][i]==2 { fits=fits+1; } i=i+1; }
+  if mode>=0 { nrm_export(p,r,mode); }
+  let s=concat("{\"schema\":\"nex-surface-memory/1\",\"selected\":",text(selected)); s=concat(s,concat(",\"recovered\":",text(recovered)));
+  s=concat(s,concat(",\"older\":",text(older))); print(concat(s,concat(",\"fitted\":",concat(text(fits),"}"))));
+}

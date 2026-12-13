@@ -1,0 +1,14 @@
+# Query raw observations in strictly earlier frames. Never write predictions into memory.
+use "rm_surface.nex";
+fn nrm_lookup(p,ids,uv,observed,i,radius,horizon) {
+  assert(radius>=0 && radius<=2); nstg_int(horizon,1,7); nstg_int(i,0,p[3]-1);
+  let area=p[1]*p[2]; let f=floor(i/area); let start=max(0,f-horizon)*area; let end=f*area;
+  let best=radius*radius; let source=0; let j=start;
+  while j<end {
+    if observed[j] && ids[j]==ids[i] { let d=nrm_dist(uv,i,j);
+      if d<=best { best=d; source=j+1; }
+    } j=j+1;
+  }
+  let r=array(3); r[0]=source;
+  if source>0 { r[1]=best; r[2]=f-floor((source-1)/area); } return r;
+}

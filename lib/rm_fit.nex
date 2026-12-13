@@ -1,0 +1,25 @@
+# Fit local affine RGB appearance from strictly earlier observed samples.
+# Center the normal equations; ridge on slopes; intercept unpenalized.
+use "rm_lookup.nex";
+fn nrm_fit(p,ids,uv,rgb,observed,i,horizon) {
+  let area=p[1]*p[2]; let frame=floor(i/area); let j=max(0,frame-horizon)*area;
+  let end=frame*area; let n=0; let su=0; let sv=0; let uu=0; let vv=0; let uvsum=0;
+  let col=array(3); let uc=array(3); let vc=array(3);
+  let loU=2; let hiU=0-2; let loV=2; let hiV=0-2;
+  while j<end { if observed[j] && ids[j]==ids[i] {
+    let u=uv[2*j]; let v=uv[2*j+1]; n=n+1; su=su+u; sv=sv+v; uu=uu+u*u; vv=vv+v*v; uvsum=uvsum+u*v;
+    loU=min(loU,u); hiU=max(hiU,u); loV=min(loV,v); hiV=max(hiV,v); let c=0;
+    while c<3 { let z=rgb[3*j+c]; col[c]=col[c]+z; uc[c]=uc[c]+u*z; vc[c]=vc[c]+v*z; c=c+1; }
+  } j=j+1; }
+  let out=array(4); let u=uv[2*i]; let v=uv[2*i+1];
+  if n<6 || u<loU || u>hiU || v<loV || v>hiV { return out; }
+  let a=uu-su*su/n; let b=uvsum-su*sv/n; let d=vv-sv*sv/n;
+  # Reject nearly collinear observations BEFORE regularization.
+  if a*d-b*b<=0.000001 { return out; }
+  a=a+0.000001; d=d+0.000001; let det=a*d-b*b; let c=0;
+  while c<3 {
+    let x=uc[c]-su*col[c]/n; let y=vc[c]-sv*col[c]/n;
+    let slopeU=(d*x-b*y)/det; let slopeV=(a*y-b*x)/det;
+    out[c]=max(0,min(1,col[c]/n+slopeU*(u-su/n)+slopeV*(v-sv/n))); c=c+1;
+  } out[3]=n; return out;
+}

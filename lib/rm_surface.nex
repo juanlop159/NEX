@@ -1,0 +1,17 @@
+# Surface-local address: [u,v], stable identity separate from screen coordinates.
+use "st_grid.nex";
+fn nrm_validate(p,ids,uv,rgb,observed) {
+  let n=p[3]; assert(len(ids)==n && len(uv)==2*n && len(rgb)==3*n && len(observed)==n);
+  let i=0; while i<n {
+    nstg_int(ids[i],0,254); assert(abs(uv[2*i])<=1 && abs(uv[2*i+1])<=1);
+    assert(observed[i]==0 || observed[i]==1); let c=0;
+    while c<3 { assert(rgb[3*i+c]>=0 && rgb[3*i+c]<=1); c=c+1; } i=i+1;
+  } return 1;
+}
+fn nrm_uv(p,scene) {
+  let uv=array(2*p[3]); let i=0;
+  while i<p[3] { uv[2*i]=scene[1][4*i+1]; uv[2*i+1]=scene[1][4*i+2]; i=i+1; } return uv;
+}
+fn nrm_dist(uv,i,j) {
+  let a=uv[2*i]-uv[2*j]; let b=uv[2*i+1]-uv[2*j+1]; return a*a+b*b;
+}
