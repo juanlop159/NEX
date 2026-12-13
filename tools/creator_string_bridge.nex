@@ -1,0 +1,24 @@
+use "../lib/audio_string_bridge_render.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("string-bridge.json"));
+  let p=nsg_plan(json_get(job,"string")); let bp=nsb_plan(json_get(job,"body"));
+  let plan=nsb_bridge_plan(p,bp,json_get(job,"bridge"));
+  let init=nsb_bridge_initial(p,bp,plan,json_get(job,"source"),json_get(job,"body_nm"));
+  let s=init[0]; let b=init[1]; let count=json_get(job,"samples"); let weights=json_get(job,"pickups");
+  nsb_observe_plan(p,count,weights); let initial=nsb_bridge_energy(p,bp,plan,s,b);
+  assert(initial>=0 && initial<=0.05);
+  let manifest=concat("{\"schema\":\"nex-string-bridge/1\",\"sample_rate\":48000,\"samples_per_channel\":",text(count));
+  manifest=concat(manifest,concat(",\"segments\":",concat(text(p[0]),"}")));
+  if mode==0 {
+    let result=nsb_render(p,bp,plan,s,b,count,weights); let r=result[1];
+    wav("string-bridge.wav",48000,result[0]);
+    let line=concat("{\"initial_j\":",text(r[0]));
+    line=concat(line,concat(",\"final_j\":",text(r[1])));
+    line=concat(line,concat(",\"loss_j\":",text(r[2])));
+    line=concat(line,concat(",\"peak_bridge_n\":",text(r[3])));
+    print(concat(line,concat(",\"body_energy_j\":",concat(text(r[4]),"}"))));
+  }
+  print(manifest);
+}
