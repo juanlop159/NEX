@@ -1,0 +1,20 @@
+# Analytic synthetic training signal: a smooth moving colored spot.
+# No file, image reference, downloaded data or external checkpoint.
+fn nof_target(x,y,t) {
+  let dx=x-0.55*t; let dy=y+0.18*t; let s=1/(1+5*(dx*dx+dy*dy));
+  let a=array(3); a[0]=0.08+0.78*s; a[1]=0.16+0.4*s+0.06*y; a[2]=0.46-0.3*s+0.08*x; return a;
+}
+fn nof_loss(w,held) {
+  let sum=0; let n=0; let frame=0;
+  while frame<3-held {
+    let t=frame-1; if held { t=frame-0.5; }
+    let j=0; while j<6 {
+      let i=0; while i<6 {
+        let x=(2*i+1)/6-1; let y=(2*j+1)/6-1;
+        let p=nof_forward(w,nof_features(x,y,t))[2]; let a=nof_target(x,y,t); let c=0;
+        while c<3 { let e=p[c]-a[c]; sum=sum+e*e; n=n+1; c=c+1; } i=i+1;
+      } j=j+1;
+    } frame=frame+1;
+  }
+  return sum/n;
+}
