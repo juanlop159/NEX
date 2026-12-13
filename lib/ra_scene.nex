@@ -1,0 +1,34 @@
+# Perspective rays through two rotating, crossing textured spheres. Camera and light move.
+use "ra_vec.nex";
+use "st_grid.nex";
+fn nra_pose(t,id,variant) {
+  let k=1; if id==2 { k=0-1; }
+  let center=nra_v(k*0.72*t+0.08*variant,k*(0.12+0.13*t*t),3.6+k*0.42*t);
+  let r=list(); push(r,center); push(r,0.85-0.08*k); push(r,k*(1.15*t+0.17*variant)); return r;
+}
+fn nra_hit(eye,dir,pose) {
+  let oc=nra_sub(eye,pose[0]); let b=nra_dot(oc,dir); let d=b*b-nra_dot(oc,oc)+pose[1]*pose[1];
+  if d<0 { return 100; } let s=0-b-sqrt(d); if s<=0.00001 { return 100; } return s;
+}
+fn nra_scene(p,variant) {
+  assert(abs(variant)<=1); let n=p[3]; let ids=array(n); let chart=array(3*n); let gain=array(n); let spec=array(n); let rgb=array(3*n); let overlap=array(n); let i=0;
+  while i<n {
+    let t=2*floor(i/(p[1]*p[2]))/max(1,p[0]-1)-1;
+    let x=(2*(i%p[2])+1)/p[2]-1; let y=(2*(floor(i/p[2])%p[1])+1)/p[1]-1;
+    let eye=nra_v(0.25*t,0.1*t,0); let dir=nra_unit(nra_v(x*0.56,y*0.56,1));
+    let a=nra_pose(t,1,variant); let b=nra_pose(t,2,variant); let da=nra_hit(eye,dir,a); let db=nra_hit(eye,dir,b);
+    let id=0; let pose=a; let d=da; if db<da { d=db; pose=b; } if d<100 { id=1; if db<da { id=2; } }
+    if da<100 && db<100 { overlap[i]=1; } ids[i]=id;
+    let q=nra_v(x,y,0); let color=nra_v(0.12+0.04*x,0.18+0.03*y,0.26); gain[i]=1;
+    if id>0 {
+      let point=nra_add(eye,nra_scale(dir,d)); let normal=nra_unit(nra_sub(point,pose[0])); q=nra_yaw(normal,0-pose[2]);
+      let light=nra_unit(nra_v(0.8*t+0.25,0.7,0-1)); let view=nra_scale(dir,0-1); let half=nra_unit(nra_add(light,view));
+      gain[i]=0.22+0.68*max(0,nra_dot(normal,light)); let h=max(0,nra_dot(normal,half)); let h2=h*h; let h4=h2*h2; spec[i]=0.10*h4*h4;
+      let stripe=0.5+0.5*sin(5*q[0]+3*q[1]);
+      if id==1 { color=nra_v(0.52+0.26*stripe,0.19+0.1*q[1],0.10+0.04*q[2]); }
+      else { color=nra_v(0.09+0.04*q[1],0.35+0.22*stripe,0.62+0.12*q[2]); }
+    }
+    let c=0; while c<3 { chart[3*i+c]=max(0-1,min(1,q[c])); rgb[3*i+c]=gain[i]*color[c]+spec[i]; c=c+1; } i=i+1;
+  }
+  let r=list(); push(r,ids); push(r,chart); push(r,gain); push(r,spec); push(r,rgb); push(r,overlap); return r;
+}
