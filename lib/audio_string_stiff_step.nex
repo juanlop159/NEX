@@ -1,0 +1,18 @@
+# Stiff-string centered update with the same external-force and damping terms.
+use "audio_string_stiff_operator.nex";
+use "audio_string_step.nex";
+use "audio_string_source.nex";
+fn nst_source(plan,source) {
+  let p=plan[0]; let s=nsg_source(p,source); let n=p[0];
+  if plan[2]==0 { return s; }
+  let bi=nst_bilap(s[1],n); let i=1;
+  while i<n { s[0][i]=s[0][i]-plan[2]*bi[i]/2; i=i+1; }
+  return s;
+}
+fn nst_step(plan,s,force) {
+  let p=plan[0]; let t=nsg_step(p,s,force);
+  if plan[2]==0 { return t; }
+  let n=p[0]; let bi=nst_bilap(s[1],n); let d=p[5]/96000; let i=1;
+  while i<n { t[1][i]=t[1][i]-plan[2]*bi[i]/(1+d); i=i+1; }
+  return t;
+}
