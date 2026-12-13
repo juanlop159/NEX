@@ -1,0 +1,19 @@
+# Trusted local parameters for the 31-parameter denoiser.
+use "st_train.nex";
+use "json.nex";
+fn nstn_weights(w) {
+  assert(len(w)==2 && len(w[0])==16 && len(w[1])==15); let k=0;
+  while k<2 { let j=0; while j<len(w[k]) { assert(abs(w[k][j])<=100); j=j+1; } k=k+1; } return w;
+}
+fn nstn_checkpoint(w) {
+  nstn_weights(w); let s="{\"schema\":\"nex-st-denoiser/1\",\"weights\":["; let k=0;
+  while k<2 { if k>0 { s=concat(s,","); } s=concat(s,"["); let j=0;
+    while j<len(w[k]) { if j>0 { s=concat(s,","); } s=concat(s,text(w[k][j])); j=j+1; }
+    s=concat(s,"]"); k=k+1;
+  } return concat(s,"]}");
+}
+fn nstn_load(raw) {
+  assert(len(raw)<=4096); let j=json_parse(raw);
+  assert(len(j)==4 && json_get(j,"schema")=="nex-st-denoiser/1");
+  return nstn_weights(json_get(j,"weights"));
+}

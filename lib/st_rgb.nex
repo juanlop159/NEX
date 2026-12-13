@@ -1,0 +1,33 @@
+# RGB8 sequence, each channel processed by the same grayscale model.
+use "st_checkpoint.nex";
+fn nstr_name(prefix,i) { return concat(concat(prefix,text(i)),".png"); }
+fn nstr_load(p) {
+  let out=array(3*p[3]); let frame=0;
+  while frame<p[0] {
+    let img=image_read(nstr_name("noisy_00",frame));
+    assert(img[0]==p[2] && img[1]==p[1] && len(img[2])==3*p[1]*p[2]);
+    let j=0; while j<len(img[2]) {
+      let v=img[2][j]; assert(v>=0 && v<=255 && floor(v)==v);
+      out[frame*len(img[2])+j]=v/255; j=j+1;
+    } frame=frame+1;
+  } return out;
+}
+fn nstr_filter(p,rgb,w,blend) {
+  assert(len(rgb)==3*p[3]); nstg_int(blend,0,1000); nstn_weights(w);
+  let out=array(len(rgb)); let c=0;
+  while c<3 {
+    let x=array(p[3]); let i=0; while i<len(x) { x[i]=rgb[3*i+c]; i=i+1; }
+    let y=x; if blend>0 { y=nstn_forward(p,x,w)[2]; }
+    i=0; while i<len(x) {
+      let v=x[i]+blend*(y[i]-x[i])/1000;
+      out[3*i+c]=floor(255*max(0,min(1,v))+0.5); i=i+1;
+    } c=c+1;
+  } return out;
+}
+fn nstr_save(p,rgb) {
+  let n=3*p[1]*p[2]; let frame=0;
+  while frame<p[0] { let a=array(n); let j=0;
+    while j<n { a[j]=rgb[frame*n+j]; j=j+1; }
+    png(nstr_name("frame_00",frame),p[2],p[1],a); frame=frame+1;
+  } return 0;
+}

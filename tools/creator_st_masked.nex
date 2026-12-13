@@ -1,0 +1,11 @@
+# Refine only explicit white repair masks; context may include retained pixels.
+use "../lib/st_mask.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let p=nstg_plan(arg(1),arg(2),arg(3)); let blend=nstg_int(arg(4),0,1000);
+  let w=nstn_load(read("st-weights.json")); let rgb=nstr_load(p); let mask=nstr_masks(p);
+  let selected=0; let i=0; while i<len(mask) { selected=selected+mask[i]; i=i+1; }
+  if mode==0 { nstr_save(p,nstr_masked(p,rgb,w,blend,mask)[0]); }
+  let s=concat("{\"schema\":\"nex-st-masked/1\",\"selected_pixels\":",text(selected));
+  print(concat(s,concat(",\"preserved_pixels\":",concat(text(p[3]-selected),"}"))));
+}

@@ -1,0 +1,7 @@
+use "../lib/st_checkpoint.nex";
+fn main() {
+  let mode=arg(0); let seed=arg(1); let updates=arg(2);
+  assert(mode==0-1 || mode==0); nstg_int(seed,1,2147483646); nstg_int(updates,1,256);
+  if mode==0 { write_text("st-weights.json",nstn_checkpoint(nstn_train(seed,updates))); }
+  print("nex-st-denoiser/1");
+}

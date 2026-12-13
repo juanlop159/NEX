@@ -1,0 +1,14 @@
+# Analytic moving spot sequences and seeded additive noise; no assets or checkpoints.
+use "st_network.nex";
+fn nstd_sample(p,seed,shift,speed) {
+  nstg_int(seed,1,2147483646); assert(abs(shift)<=1 && abs(speed)<=1);
+  let x=array(p[3]); let target=array(p[3]); let i=0;
+  while i<p[3] {
+    let u=(2*(i%p[2])+1)/p[2]-1; let v=(2*(floor(i/p[2])%p[1])+1)/p[1]-1;
+    let t=2*floor(i/(p[1]*p[2]))/max(1,p[0]-1)-1;
+    let dx=u-shift*0.3-speed*t*0.4; let dy=v+0.15*t;
+    let clean=0.15+0.7/(1+5*(dx*dx+dy*dy)); target[i]=clean;
+    seed=nstn_rng(seed); x[i]=clean+0.30*(2*seed/2147483647-1); i=i+1;
+  }
+  let r=list(); push(r,x); push(r,target); return r;
+}

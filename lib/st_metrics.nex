@@ -1,0 +1,11 @@
+# Error against trusted aligned target, plus frame-difference error.
+use "st_grid.nex";
+fn nstm_metrics(p,a,b) {
+  assert(len(a)==3*p[3] && len(b)==len(a)); let e=0; let te=0; let n=3*p[1]*p[2]; let i=0;
+  while i<len(a) {
+    let d=a[i]-b[i]; e=e+d*d;
+    if i>=n { let q=d-(a[i-n]-b[i-n]); te=te+q*q; }
+    i=i+1;
+  }
+  let r=array(2); r[0]=e/len(a); r[1]=te/max(1,len(a)-n); return r;
+}
