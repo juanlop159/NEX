@@ -1,0 +1,22 @@
+# Mean pool each frame; exact transpose broadcasts and divides by area.
+use "st_grid.nex";
+fn nca_pool(p,h) {
+  assert(len(h)==2*p[3]); let area=p[1]*p[2]; let y=array(2*p[0]); let i=0;
+  while i<p[3] { let f=floor(i/area); let c=0;
+    while c<2 { y[2*f+c]=y[2*f+c]+h[2*i+c]/area; c=c+1; } i=i+1;
+  } return y;
+}
+fn nca_pool_back(p,g) {
+  assert(len(g)==2*p[0]); let area=p[1]*p[2]; let y=array(2*p[3]); let i=0;
+  while i<p[3] { let f=floor(i/area); let c=0;
+    while c<2 { y[2*i+c]=g[2*f+c]/area; c=c+1; } i=i+1;
+  } return y;
+}
+fn nca_broadcast(p,h,g) {
+  assert(len(h)==2*p[3] && len(g)==2*p[0]); let y=array(len(h)); let i=0; let area=p[1]*p[2];
+  while i<p[3] { let c=0; while c<2 { y[2*i+c]=h[2*i+c]+g[2*floor(i/area)+c]; c=c+1; } i=i+1; } return y;
+}
+fn nca_broadcast_back(p,dy) {
+  assert(len(dy)==2*p[3]); let y=array(2*p[0]); let area=p[1]*p[2]; let i=0;
+  while i<p[3] { let c=0; while c<2 { let j=2*floor(i/area)+c; y[j]=y[j]+dy[2*i+c]; c=c+1; } i=i+1; } return y;
+}
