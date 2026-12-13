@@ -77,8 +77,9 @@ def main():
     conservative=base.copy(); conservative[5:]=[0,0,0]
     coupled=trace(make(base))
     assert max(abs(coupled[i]) for i in range(3,len(coupled),6))>0
-    assert all(trace(make(isolated))[i]==0 for i in range(3,1536,6))
-    assert all(trace(make(conservative))[i]==0 for i in range(5,1536,6))
+    independent=trace(make(isolated)); lossless=trace(make(conservative))
+    assert all(independent[i]==0 for i in range(3,len(independent),6))
+    assert all(lossless[i]==0 for i in range(5,len(lossless),6))
     rng=random.Random(8634)
     good=[make(base),make(isolated),make(conservative)]
     for _ in range(24):
