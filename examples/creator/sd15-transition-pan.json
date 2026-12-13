@@ -1,0 +1,22 @@
+{
+  "seed": 17,
+  "end_seed": 17,
+  "frames": 5,
+  "steps": 2,
+  "guidance": 1,
+  "latent_side": 8,
+  "pan": [
+    0,
+    2
+  ],
+  "positive_ids": [
+    49406,
+    3306,
+    1002,
+    49407
+  ],
+  "negative_ids": [
+    49406,
+    49407
+  ]
+}
