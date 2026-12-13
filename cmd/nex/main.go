@@ -475,6 +475,10 @@ func compile(path string) *Program {
 	return p
 }
 
+// Additional hosted kernels are registered only in explicitly tagged builds.
+// The ordinary host and the standalone VM retain their own capability sets.
+var extraKernels = map[string]func([]Val) Val{}
+
 type Val struct {
 	N float64
 	I int64
@@ -877,6 +881,9 @@ func (v *VM) builtin(s string, a []Val) Val {
 	case "max":
 		return number(math.Max(a[0].num(), a[1].num()))
 	default:
+		if f := extraKernels[s]; f != nil {
+			return f(a)
+		}
 		if _, ok := studioArities[s]; ok {
 			return studioBuiltin(s, a)
 		}

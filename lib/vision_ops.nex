@@ -1,0 +1,95 @@
+# Optional Apple Silicon host. Keep the scalar definitions and their
+# portable shape contracts untouched. Only domain-free array operations
+# cross this boundary. No filename or checkpoint parser lives in C.
+use "sd_unet.nex";
+use "clip_text.nex";
+
+fn nv_host() {
+  assert(arity("vision_affine")==10 && arity("vision_norm")==6);
+  assert(arity("vision_attention")==6 && arity("vision_up")==6);
+  assert(arity("vision_join")==4 && arity("vision_add")==2);
+  assert(arity("vision_activate")==3);
+  return 1;
+}
+fn nv_act(x,op,c) {
+  let a=list(); push(a,x); push(a,op); push(a,c);
+  return primitive("vision_activate",a);
+}
+fn nv_add(x,y) {
+  let a=list(); push(a,x); push(a,y); return primitive("vision_add",a);
+}
+fn nv_join(x,y,c,d) {
+  let a=list(); push(a,x); push(a,y); push(a,c); push(a,d);
+  return primitive("vision_join",a);
+}
+fn nv_up(x,h,w,c,first,count) {
+  let a=list(); push(a,x); push(a,h); push(a,w); push(a,c); push(a,first); push(a,count);
+  return primitive("vision_up",a);
+}
+fn nv_attention(q,k,v,heads,d,causal) {
+  let a=list(); push(a,q); push(a,k); push(a,v); push(a,heads); push(a,d); push(a,causal);
+  return primitive("vision_attention",a);
+}
+fn nv_norm(s,x,name,c,groups,eps,silu) {
+  let a=list(); push(a,x);
+  push(a,ne_param(s,concat(name,".weight"),ne_shape1(c)));
+  push(a,ne_param(s,concat(name,".bias"),ne_shape1(c)));
+  push(a,groups); push(a,eps); push(a,silu);
+  return primitive("vision_norm",a);
+}
+fn nv_layer(s,x,name,c) { return nv_norm(s,x,name,c,0,0.00001,0); }
+
+# kind 0 = OI, 1 = OI11, 3 = OI33. Keep each output channel
+# contiguous and each read at most 1 Mi elements, including the tail.
+fn nv_project(s,x,name,h,w,ci,co,kind,stride,bias_on) {
+  let shape=ne_shape2(co,ci); let k=1;
+  if kind!=0 {
+    assert(kind==1 || kind==3); k=kind; shape=nu_shape4(co,ci,k,k);
+  }
+  let e=ne_entry(s,concat(name,".weight"),shape);
+  let bias=array(co);
+  if bias_on { bias=ne_param(s,concat(name,".bias"),ne_shape1(co)); }
+  let row=ci*k*k; let width=nw_width(e[1]);
+  let block=floor(1048576/row); assert(block>=1 && e[5]==co*row);
+  let banks=list(); let first=0;
+  while first<co {
+    let take=min(block,co-first);
+    let at=s[2][0]+e[3]+first*row*width;
+    push(banks,read_range(s[0],at,take*row*width));
+    first=first+take;
+  }
+  assert(file_size(s[0])==s[1]);
+  let a=list(); push(a,x); push(a,banks); push(a,e[1]); push(a,bias);
+  push(a,h); push(a,w); push(a,ci); push(a,co); push(a,k); push(a,stride);
+  return primitive("vision_affine",a);
+}
+fn nv_linear(s,x,name,rows,ci,co,bias) {
+  return nv_project(s,x,name,rows,1,ci,co,0,1,bias);
+}
+fn nv_conv(s,x,name,h,w,ci,co) {
+  return nv_project(s,x,name,h,w,ci,co,3,1,1);
+}
+fn nv_point(s,x,name,h,w,ci,co) {
+  return nv_project(s,x,name,h,w,ci,co,1,1,1);
+}
+
+# CLIP-L/14 text side, all 77 positions, including EOS padding.
+fn nv_clip_layer(s,x,i) {
+  let base=nsu_name("text_model.encoder.layers.",i,".");
+  let att=concat(base,"self_attn.");
+  let a=nv_layer(s,x,concat(base,"layer_norm1"),768);
+  let q=nv_linear(s,a,concat(att,"q_proj"),77,768,768,1);
+  let k=nv_linear(s,a,concat(att,"k_proj"),77,768,768,1);
+  let v=nv_linear(s,a,concat(att,"v_proj"),77,768,768,1);
+  let y=nv_attention(q,k,v,12,64,1);
+  let r=nv_add(x,nv_linear(s,y,concat(att,"out_proj"),77,768,768,1));
+  let b=nv_layer(s,r,concat(base,"layer_norm2"),768);
+  let ff=nv_linear(s,b,concat(base,"mlp.fc1"),77,768,3072,1);
+  return nv_add(r,nv_linear(s,nv_act(ff,"quickgelu",3072),concat(base,"mlp.fc2"),77,3072,768,1));
+}
+fn nv_clip(s,ids) {
+  assert(len(ids)==77);
+  let x=ncl_embed(s,ids,ncl_sd15_config(128)); let i=0;
+  while i<12 { x=nv_clip_layer(s,x,i); i=i+1; }
+  return nv_layer(s,x,"text_model.final_layer_norm",768);
+}

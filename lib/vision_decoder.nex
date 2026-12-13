@@ -1,0 +1,44 @@
+# TAESD 1.3 decoder. See docs/TAESD.md for attribution.
+use "vision_ops.nex";
+use "taesd.nex";
+use "tensor_memory.nex";
+
+fn nv_block(s,x,id,h,w) {
+  let base=concat(text(id),".conv.");
+  let y=nv_act(nv_conv(s,x,concat(base,"0"),h,w,64,64),"relu",64);
+  y=nv_act(nv_conv(s,y,concat(base,"2"),h,w,64,64),"relu",64);
+  y=nv_conv(s,y,concat(base,"4"),h,w,64,64);
+  return nv_act(nv_add(x,y),"relu",64);
+}
+fn nv_decode_band(s,x,h,w,first,last) {
+  # At output size: layer 17, three convolutions in block 18, layer
+  # 19. Radius five pixels. Three input rows cover six output rows.
+  let lo=max(0,first-3); let hi=min(h,last+3); let rows=2*(hi-lo);
+  let y=nv_up(x,h,w,64,lo,hi-lo);
+  y=nv_project(s,y,"17",rows,2*w,64,64,3,1,0);
+  y=nv_block(s,y,18,rows,2*w);
+  return nv_act(nv_conv(s,y,"19",rows,2*w,64,3),"rgb8",3);
+}
+fn nv_decode(s,x,h,w,strip) {
+  assert(len(s[2][1])==67 && len(x)==h*w*4);
+  assert(h>=8 && h<=64 && w>=8 && w<=64 && strip>=1 && strip<=64 && floor(strip)==strip);
+  let y=nv_act(nv_conv(s,ta_clamp(x),"1",h,w,4,64),"relu",64);
+  let level=0;
+  while level<3 {
+    let i=0;
+    while i<3 { y=nv_block(s,y,3+level*5+i,h,w); i=i+1; }
+    if level<2 {
+      y=nv_up(y,h,w,64,0,h); h=h*2; w=w*2;
+      y=nv_project(s,y,text(7+level*5),h,w,64,64,3,1,0);
+    }
+    level=level+1;
+  }
+  let out=array(4*h*w*3); let first=0;
+  while first<h {
+    let last=min(first+strip,h);
+    let rgb=nv_decode_band(s,y,h,w,first,last);
+    ndm_blit(out,rgb,first*4*w*3,min(first,3)*4*w*3,(last-first)*4*w*3,1);
+    first=last;
+  }
+  return out;
+}

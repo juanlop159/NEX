@@ -1,0 +1,88 @@
+# Program a right-handed 3D scene. Camera looks down -Z, +Y is up.
+# Distances are world units. Lens angles are degrees. Surface colors are
+# packed RGB, returned images use the STUDIO three-channel layout.
+use "studio.nex";
+use "json.nex";
+fn v3(x,y,z) {
+  let p=array(3); p[0]=x; p[1]=y; p[2]=z; return p;
+}
+fn v3_set(a,i,p) {
+  assert(len(p)==3); a[i]=p[0]; a[i+1]=p[1]; a[i+2]=p[2]; return 0;
+}
+fn v3_plus(a,b) { return v3(a[0]+b[0],a[1]+b[1],a[2]+b[2]); }
+fn v3_times(a,k) { return v3(k*a[0],k*a[1],k*a[2]); }
+fn v3_dot(a,b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+fn v3_unit(a) { let l=sqrt(v3_dot(a,a)); assert(l>0.000001); return v3_times(a,1/l); }
+fn v3_cross(a,b) { return v3(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]); }
+fn v3_spin(p,axis,radians) {
+  let a=v3_unit(axis); let c=cos(radians);
+  let y=v3_plus(v3_times(p,c),v3_times(v3_cross(a,p),sin(radians)));
+  return v3_plus(y,v3_times(a,v3_dot(a,p)*(1-c)));
+}
+fn v3_material(color,metal,rough,emission,ior,waves) {
+  let a=array(6); a[0]=color; a[1]=metal; a[2]=rough;
+  a[3]=emission; a[4]=ior; a[5]=waves; return a;
+}
+fn v3_shape(world,kind,key,p,axis,r,inner,half,m) {
+  let a=array(17); a[0]=kind; v3_set(a,1,p); v3_set(a,4,axis);
+  a[7]=r; a[8]=inner; a[9]=half;
+  let i=0; while i<6 { a[10+i]=m[i]; i=i+1; }
+  a[16]=key; push(world,a); return 0;
+}
+fn v3_sphere(world,key,p,r,m) { return v3_shape(world,0,key,p,v3(0,1,0),r,0,0,m); }
+fn v3_ring(world,key,p,axis,outer,inner,half,m) { return v3_shape(world,1,key,p,axis,outer,inner,half,m); }
+fn v3_plane(world,key,p,axis,m) { return v3_shape(world,2,key,p,axis,0,0,0,m); }
+fn v3_light(lights,p,rgb,power,radius,halo) {
+  let a=array(7); v3_set(a,0,p); a[3]=rgb; a[4]=power; a[5]=radius; a[6]=halo;
+  push(lights,a); return 0;
+}
+fn v3_lens(eye,aim,fov,roll,focus,aperture) {
+  let c=array(20);
+  v3_set(c,0,eye); v3_set(c,3,aim); c[6]=fov; c[7]=roll;
+  c[8]=95; c[9]=0.5; c[10]=0.5; c[11]=1;
+  c[12]=focus; c[13]=aperture; c[14]=1; c[15]=2; c[18]=1;
+  return c;
+}
+fn v3_sky(c,horizontal,u,horizon,exposure,fog,ambient) {
+  c[8]=horizontal; c[9]=u; c[10]=horizon; c[11]=exposure;
+  c[17]=fog; c[18]=ambient; return 0;
+}
+fn v3_sample(c,time,samples,bounces,aux) {
+  c[14]=samples; c[15]=bounces; c[16]=time; c[19]=aux; return 0;
+}
+fn v3_hit(o,d,world) {
+  let a=list(); push(a,o); push(a,d); push(a,world);
+  return primitive("vision_hit",a);
+}
+# Return [rgb, highlights, distance, object IDs]. Distance and ID are
+# available for the first camera sample when aux=1, empty otherwise.
+fn v3_render(width,height,plate,c,world,lights) {
+  assert(arity("vision_trace")==8);
+  let a=list(); push(a,width); push(a,height); push(a,plate[2]); push(a,plate[0]); push(a,plate[1]);
+  push(a,c); push(a,world); push(a,lights);
+  return primitive("vision_trace",a);
+}
+fn v3_glow(layers,w,h,strength) {
+  let near=img_blur(layers[1],w,h,max(1,floor(h/110)));
+  let far=img_blur(layers[1],w,h,max(1,floor(h/23)));
+  let x=img_blend(layers[0],near,3,strength);
+  return img_blend(x,far,3,strength*0.65);
+}
+fn v3_frame(index) {
+  let s=text(index); while len(s)<3 { s=concat("0",s); }
+  return concat(concat("frame_",s),".png");
+}
+# Attach a latitude-longitude map to the last sphere. Yaw in turns.
+fn v3_map(world,width,height,texture,yaw) {
+  let shell=pop(world); let a=list(); push(a,shell);
+  push(a,width); push(a,height); push(a,texture); push(a,yaw);
+  push(world,a); return 0;
+}
+fn v3_point(points,p,r,color,gain) {
+  let a=array(6); v3_set(a,0,p); a[3]=r; a[4]=color; a[5]=gain;
+  push(points,a); return 0;
+}
+fn v3_points(width,height,rgb,distance,c,points) {
+  let a=list(); push(a,width); push(a,height); push(a,rgb); push(a,distance); push(a,c); push(a,points);
+  return primitive("vision_points",a);
+}

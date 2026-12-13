@@ -1,0 +1,21 @@
+{
+  "schema": "nex-vision-film/1",
+  "width": 1280,
+  "height": 720,
+  "frames": 144,
+  "fps": 24,
+  "samples": 4,
+  "bounces": 4,
+  "shutter_samples": 3,
+  "seed": 1763,
+  "controls": {
+    "orbit": 1.0,
+    "push": 1.0,
+    "horizon": 0.493,
+    "sky_angle": 91,
+    "exposure": 0.92,
+    "waves": 0.0055,
+    "aperture": 0.014,
+    "light": 1.0
+  }
+}
