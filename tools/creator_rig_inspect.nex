@@ -1,0 +1,9 @@
+use "../lib/rig_scene.nex";
+fn main() {
+  let p=nrg_job(json_parse(read("rig-scene.json"))); let i=0;
+  while i<p[2] {
+    let j=0; while j<len(p[8][i]) {
+      let k=0; while k<4 { print(p[8][i][j][k]); k=k+1; } j=j+1;
+    } i=i+1;
+  }
+}
