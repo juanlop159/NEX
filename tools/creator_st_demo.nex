@@ -1,0 +1,13 @@
+# Create independent synthetic held-condition fixture as PNGs, with explicit noise.
+use "../lib/st_rgb.nex";
+fn main() {
+  let p=nstg_plan(3,arg(0),arg(0)); let d=nstd_sample(p,71,0.35,0-0.45);
+  let frame=0; let n=p[1]*p[2];
+  while frame<3 {
+    let noisy=array(3*n); let clean=array(3*n); let j=0;
+    while j<n { let i=frame*n+j; let a=floor(255*max(0,min(1,d[0][i]))+0.5); let b=floor(255*d[1][i]+0.5);
+      let c=0; while c<3 { noisy[3*j+c]=a; clean[3*j+c]=b; c=c+1; } j=j+1;
+    }
+    png(nstr_name("noisy_00",frame),p[2],p[1],noisy); png(nstr_name("target_00",frame),p[2],p[1],clean); frame=frame+1;
+  }
+}
