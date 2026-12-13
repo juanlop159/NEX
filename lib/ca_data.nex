@@ -1,0 +1,27 @@
+# Synthetic coordinate-conditioned flow: no external data, noise or weights.
+use "ca_network.nex";
+fn nca_conditions(p,shift,speed) {
+  assert(abs(shift)<=1 && abs(speed)<=1); let coords=array(2*p[3]); let i=0;
+  while i<p[3] { let u=(2*(i%p[2])+1)/p[2]-1; let v=(2*(floor(i/p[2])%p[1])+1)/p[1]-1;
+    let t=2*floor(i/(p[1]*p[2]))/max(1,p[0]-1)-1;
+    coords[2*i]=u-0.3*shift-0.4*speed*t; coords[2*i+1]=v+0.15*t; i=i+1;
+  } return coords;
+}
+fn nca_target(p,coords) {
+  assert(len(coords)==2*p[3]); let y=array(p[3]); let i=0;
+  while i<len(y) { let a=coords[2*i]; let b=coords[2*i+1]; y[i]=0.12+0.75/(1+5*(a*a+b*b)); i=i+1; } return y;
+}
+fn nca_noise(p,seed) {
+  nstg_int(seed,1,2147483646); let x=array(p[3]); let i=0;
+  while i<len(x) { seed=nca_rng(seed); x[i]=seed/2147483647; i=i+1; } return x;
+}
+fn nca_features(p,z,coords,t) {
+  assert(len(z)==p[3] && len(coords)==2*p[3] && t>=0 && t<=1); let x=array(4*p[3]); let i=0;
+  while i<p[3] { x[4*i]=z[i]; x[4*i+1]=t; x[4*i+2]=coords[2*i]; x[4*i+3]=coords[2*i+1]; i=i+1; } return x;
+}
+fn nca_sample(p,seed,shift,speed,t) {
+  let coords=nca_conditions(p,shift,speed); let y=nca_target(p,coords); let u=nca_noise(p,seed);
+  let z=array(p[3]); let v=array(p[3]); let i=0;
+  while i<p[3] { z[i]=(1-t)*u[i]+t*y[i]; v[i]=y[i]-u[i]; i=i+1; }
+  let r=list(); push(r,nca_features(p,z,coords,t)); push(r,v); return r;
+}
