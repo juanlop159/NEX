@@ -42,7 +42,10 @@ def run_native(exe, *args, **kw):
 
 def bootstrap(work):
     env = dict(os.environ, NEX=NEX, NEX_EXEC=" ".join(EXEC))
-    r = subprocess.run(["sh", str(BOOT / "bootstrap.sh"), HOST_TARGET, str(work)], env=env,
+    # Exercise actual native self-compilation through a spaced source path.
+    alias = work.parent / "source with space"
+    alias.symlink_to(ROOT, target_is_directory=True)
+    r = subprocess.run(["sh", str(alias / "bootstrap" / "bootstrap.sh"), HOST_TARGET, str(work)], env=env,
                        capture_output=True, text=True, timeout=1800)
     assert r.returncode == 0, r.stdout + r.stderr
     images = [(work / n).read_bytes() for n in ("nexc1", "nexc2", "nexc3")]
