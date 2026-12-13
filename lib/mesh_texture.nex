@@ -1,0 +1,30 @@
+# Object-local procedural albedo. Existing five-field material is unchanged.
+# Texture suffix [kind,period_mm,alternate RGB_q1000]; kind 1 checker, 2 bands, 3 rings.
+use "scene_vec3.nex";
+use "mesh_texture_tile.nex";
+fn nmtx_plan(row) {
+  if len(row)==12 { return nmtx_tile_plan(row); }
+  assert(len(row)==10);
+  let kind=row[5]; let period=row[6];
+  assert(kind>=1 && kind<=6 && floor(kind)==kind);
+  assert(period>=1 && period<=20000 && floor(period)==period);
+  let j=7; while j<10 { assert(row[j]>=0 && row[j]<=1000 && floor(row[j])==row[j]); j=j+1; }
+  let p=list(); push(p,kind); push(p,period/1000); push(p,nsv_read(row,7,1000)); return p;
+}
+fn nmtx_parity(x) { return x-2*floor(x/2); }
+fn nmtx_color(base,texture,point) {
+  let kind=texture[0]; let period=texture[1]; let k=0;
+  if kind==7 { return nmtx_tile(texture,point); }
+  if kind>=4 {
+    let p=nsv_scale(point,1/period); let noise=nmtx_fbm(p); let blend=noise;
+    if kind==5 { blend=0.5+0.5*sin(6.283185307179586*(p[0]+0.65*noise)); }
+    if kind==6 { blend=0.5+0.5*sin(6.283185307179586*(sqrt(p[0]*p[0]+p[2]*p[2])+0.25*noise)); }
+    return nsv_mix(base,texture[2],blend);
+  }
+  if kind==1 { k=floor(point[0]/period)+floor(point[1]/period)+floor(point[2]/period); }
+  else { if kind==2 { k=floor(point[0]/period); }
+    else { k=floor(sqrt(point[0]*point[0]+point[2]*point[2])/period); }
+  }
+  if nmtx_parity(k)==1 { return texture[2]; }
+  return base;
+}

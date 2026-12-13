@@ -1,0 +1,12 @@
+# Read frame.png, id.png, depth.png and finish.json; write only finished.png.
+use "../lib/film_pipeline.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let img=image_read("frame.png"); let w=img[0]; let h=img[1];
+  let rgb=nfr_validate(img[2],w,h); let ids=nfd_ids(nfr_read("id.png",w,h),w,h);
+  let depth=nfd_depth(nfr_read("depth.png",w,h),w,h); nfd_pair(ids,depth,w,h);
+  let p=nfp_plan(json_parse(read("finish.json")),w,h);
+  if mode==0 { png("finished.png",w,h,nfp_finish(rgb,ids,depth,w,h,p)); }
+  let s=concat("{\"schema\":\"nex-film-finish/1\",\"width\":",text(w));
+  print(concat(s,concat(",\"height\":",concat(text(h),"}"))));
+}

@@ -1,0 +1,16 @@
+# Closed regular cone with one apex and bottom cap.
+use "mesh_primitive_base.nex";
+fn nmpg_cone(radius,height,sides) {
+  nmpg_dimension(radius); nmpg_dimension(height);
+  assert(sides>=3 && sides<=48 && floor(sides)==sides);
+  let v=list(); let f=list(); let i=0;
+  while i<sides {
+    let a=6.283185307179586*i/sides;
+    nmpg_vertex(v,radius*cos(a),0,radius*sin(a)); i=i+1;
+  }
+  let base=nmpg_vertex(v,0,0,0); let apex=nmpg_vertex(v,0,height,0); i=0;
+  while i<sides {
+    let j=(i+1)%sides; nmpg_triangle(f,i,apex,j); nmpg_triangle(f,base,i,j); i=i+1;
+  }
+  return nmpg_result(v,f);
+}

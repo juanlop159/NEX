@@ -1,0 +1,28 @@
+# Separable square-neighborhood mask morphology; exterior is unselected.
+use "film_mask.nex";
+fn nfm_axis(a,w,h,radius,vertical,dilate) {
+  assert(len(a)==nfr_dims(w,h) && radius>=0 && radius<=8 && floor(radius)==radius);
+  assert((vertical==0 || vertical==1) && (dilate==0 || dilate==1));
+  let out=array(w*h); let y=0;
+  while y<h {
+    let x=0;
+    while x<w {
+      let v=1-dilate; let j=0-radius;
+      while j<=radius {
+        let xx=x; let yy=y;
+        if vertical { yy=yy+j; } else { xx=xx+j; }
+        let sample=0;
+        if xx>=0 && xx<w && yy>=0 && yy<h {
+          sample=a[yy*w+xx]; assert(sample==0 || sample==1);
+        }
+        if dilate { v=max(v,sample); } else { v=min(v,sample); } j=j+1;
+      }
+      out[y*w+x]=v; x=x+1;
+    }
+    y=y+1;
+  }
+  return out;
+}
+fn nfm_morph(a,w,h,radius,dilate) {
+  return nfm_axis(nfm_axis(a,w,h,radius,0,dilate),w,h,radius,1,dilate);
+}

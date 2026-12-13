@@ -1,0 +1,28 @@
+# Explicit ordered finishing pipeline: focus, grade, bloom, vignette, grain.
+use "film_depth_focus.nex";
+use "film_grade.nex";
+use "film_bloom.nex";
+use "film_vignette.nex";
+use "film_grain.nex";
+use "json.nex";
+fn nfp_plan(job,w,h) {
+  nfr_dims(w,h); let grade=nfg_plan(json_get(job,"grade"));
+  let focus=json_get(job,"focus"); let bloom=json_get(job,"bloom"); let grain=json_get(job,"grain");
+  let vignette=json_get(job,"vignette");
+  assert(len(focus)==3 && len(bloom)==3 && len(grain)==2);
+  let i=0; while i<3 { assert(floor(focus[i])==focus[i] && floor(bloom[i])==bloom[i]); i=i+1; }
+  assert(focus[0]>=1 && focus[0]<=16777215 && focus[1]>=1 && focus[1]<=16777215 && focus[2]>=0 && focus[2]<=4);
+  assert(bloom[0]>=0 && bloom[0]<=1000 && bloom[1]>=0 && bloom[1]<=8 && bloom[2]>=0 && bloom[2]<=2000);
+  assert(vignette>=0 && vignette<=1000 && floor(vignette)==vignette);
+  assert(grain[0]>=0 && grain[0]<=32 && floor(grain[0])==grain[0] && grain[1]>=0 && grain[1]<=65520 && floor(grain[1])==grain[1]);
+  assert(w*h*(2*focus[2]+1)*(2*focus[2]+1)<=3000000);
+  let p=list(); push(p,grade); push(p,focus); push(p,bloom); push(p,vignette); push(p,grain); return p;
+}
+fn nfp_finish(rgb,ids,depth,w,h,p) {
+  let linear=nfr_decode(rgb,w,h); let f=p[1]; let b=p[2];
+  linear=nff_focus(linear,ids,depth,w,h,f[0],f[1],f[2]);
+  linear=nfg_apply(linear,w,h,p[0]);
+  linear=nfb_bloom(linear,w,h,b[0],b[1],b[2]);
+  linear=nfv_apply(linear,w,h,p[3]);
+  return nfn_grain(nfr_encode(linear,w,h),w,h,p[4][0],p[4][1]);
+}

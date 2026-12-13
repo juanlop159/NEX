@@ -1,0 +1,20 @@
+# Nonmutating integer millimetre geometry transformations.
+use "mesh_primitive_validate.nex";
+use "mesh_pose.nex";
+fn nmpg_transform(g,scale,offset,yaw) {
+  nmpg_validate(g); assert(len(scale)==3 && len(offset)==3);
+  let j=0; while j<3 {
+    assert(scale[j]>=100 && scale[j]<=4000 && floor(scale[j])==scale[j]);
+    assert(abs(offset[j])<=20000 && floor(offset[j])==offset[j]); j=j+1;
+  }
+  assert(abs(yaw)<=6284 && floor(yaw)==yaw);
+  let v=list(); let f=list(); let i=0;
+  while i<len(g[0]) {
+    let q=nsv(g[0][i]*scale[0]/1000,g[0][i+1]*scale[1]/1000,g[0][i+2]*scale[2]/1000);
+    q=nsv_add(nmp_yaw(q,yaw/1000),offset); j=0;
+    while j<3 { assert(abs(q[j])<=20000); push(v,floor(q[j]+0.5)); j=j+1; }
+    i=i+3;
+  }
+  i=0; while i<len(g[1]) { push(f,g[1][i]); i=i+1; }
+  let out=list(); push(out,v); push(out,f); return nmpg_validate(out);
+}

@@ -1,0 +1,18 @@
+# Structural geometry validation after quantization.
+use "scene_vec3.nex";
+fn nmpg_validate(geometry) {
+  assert(len(geometry)==2); let v=geometry[0]; let f=geometry[1];
+  assert(len(v)>=9 && len(v)<=384 && len(v)%3==0);
+  assert(len(f)>=3 && len(f)<=384 && len(f)%3==0);
+  let i=0;
+  while i<len(v) { assert(abs(v[i])<=20000 && floor(v[i])==v[i]); i=i+1; }
+  i=0;
+  while i<len(f) {
+    let a=f[i]; let b=f[i+1]; let c=f[i+2];
+    assert(a>=0 && a<len(v)/3 && floor(a)==a && b>=0 && b<len(v)/3 && floor(b)==b);
+    assert(c>=0 && c<len(v)/3 && floor(c)==c && a!=b && a!=c && b!=c);
+    let p=nsv_read(v,3*a,1); let e=nsv_sub(nsv_read(v,3*b,1),p); let g=nsv_sub(nsv_read(v,3*c,1),p);
+    let n=nsv_cross(e,g); assert(nsv_dot(n,n)>1); i=i+3;
+  }
+  return geometry;
+}

@@ -1,0 +1,30 @@
+# Binary RGB8 masks; 255 selects, 0 preserves.
+use "film_rgb.nex";
+fn nfm_decode(rgb,w,h) {
+  nfr_validate(rgb,w,h); let a=array(w*h); let i=0;
+  while i<len(a) {
+    let v=rgb[3*i]; assert((v==0 || v==255) && rgb[3*i+1]==v && rgb[3*i+2]==v);
+    a[i]=v/255; i=i+1;
+  }
+  return a;
+}
+fn nfm_encode(a,w,h) {
+  assert(len(a)==nfr_dims(w,h)); let rgb=array(3*len(a)); let i=0;
+  while i<len(a) {
+    assert(a[i]==0 || a[i]==1); let v=255*a[i];
+    rgb[3*i]=v; rgb[3*i+1]=v; rgb[3*i+2]=v; i=i+1;
+  }
+  return rgb;
+}
+fn nfm_combine(a,b,w,h,mode) {
+  assert(len(a)==nfr_dims(w,h) && len(b)==len(a) && mode>=0 && mode<=2 && floor(mode)==mode);
+  let out=array(len(a)); let i=0;
+  while i<len(a) {
+    assert((a[i]==0 || a[i]==1) && (b[i]==0 || b[i]==1));
+    if mode==0 { out[i]=max(a[i],b[i]); }
+    if mode==1 { out[i]=min(a[i],b[i]); }
+    if mode==2 { out[i]=a[i]*(1-b[i]); }
+    i=i+1;
+  }
+  return out;
+}

@@ -1,0 +1,22 @@
+# Composite two aligned sets of five semantic passes by a single Z selection.
+use "../lib/film_z_composite.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let a=image_read("a-frame.png"); let w=a[0]; let h=a[1];
+  let a_rgb=nfr_validate(a[2],w,h); let b_rgb=nfr_read("b-frame.png",w,h);
+  let a_id=nfr_read("a-id.png",w,h); let b_id=nfr_read("b-id.png",w,h);
+  let a_z=nfr_read("a-depth.png",w,h); let b_z=nfr_read("b-depth.png",w,h);
+  let a_n=nfr_read("a-normal.png",w,h); let b_n=nfr_read("b-normal.png",w,h);
+  let a_m=nfr_read("a-motion.png",w,h); let b_m=nfr_read("b-motion.png",w,h);
+  let select=nfz_select(nfd_ids(a_id,w,h),nfd_depth(a_z,w,h),nfd_ids(b_id,w,h),nfd_depth(b_z,w,h),w,h);
+  let count=0; let i=0; while i<len(select) { count=count+select[i]; i=i+1; }
+  if mode==0 {
+    png("composite.png",w,h,nfz_apply(a_rgb,b_rgb,select,w,h));
+    png("composite-id.png",w,h,nfz_apply(a_id,b_id,select,w,h));
+    png("composite-depth.png",w,h,nfz_apply(a_z,b_z,select,w,h));
+    png("composite-normal.png",w,h,nfz_apply(a_n,b_n,select,w,h));
+    png("composite-motion.png",w,h,nfz_apply(a_m,b_m,select,w,h));
+  }
+  let s=concat("{\"schema\":\"nex-film-composite/1\",\"a_pixels\":",text(w*h-count));
+  print(concat(s,concat(",\"b_pixels\":",concat(text(count),"}"))));
+}

@@ -1,0 +1,36 @@
+# Artistic depth-dependent blur. Samples never cross identity boundaries.
+use "film_id_depth.nex";
+fn nff_focus(rgb,ids,depth,w,h,focus,band,max_radius) {
+  assert(len(rgb)==3*nfr_dims(w,h)); nfd_pair(ids,depth,w,h);
+  assert(focus>=1 && focus<=16777215 && floor(focus)==focus && band>=1 && band<=16777215 && floor(band)==band);
+  assert(max_radius>=0 && max_radius<=4 && floor(max_radius)==max_radius);
+  assert(w*h*(2*max_radius+1)*(2*max_radius+1)<=3000000);
+  if max_radius==0 { return rgb; }
+  let out=array(len(rgb)); let y=0;
+  while y<h {
+    let x=0;
+    while x<w {
+      let i=y*w+x; let radius=max_radius;
+      if depth[i]>0 { radius=floor(max_radius*min(1,abs(depth[i]-focus)/band)+0.5); }
+      let dy=0-radius; let total=0;
+      while dy<=radius {
+        let dx=0-radius;
+        while dx<=radius {
+          let xx=x+dx; let yy=y+dy;
+          if xx>=0 && xx<w && yy>=0 && yy<h {
+            let src=yy*w+xx;
+            if ids[src]==ids[i] {
+              let weight=(radius+1-abs(dx))*(radius+1-abs(dy)); total=total+weight;
+              let c=0; while c<3 { out[3*i+c]=out[3*i+c]+weight*rgb[3*src+c]; c=c+1; }
+            }
+          }
+          dx=dx+1;
+        }
+        dy=dy+1;
+      }
+      let c=0; while c<3 { out[3*i+c]=out[3*i+c]/total; c=c+1; } x=x+1;
+    }
+    y=y+1;
+  }
+  return out;
+}

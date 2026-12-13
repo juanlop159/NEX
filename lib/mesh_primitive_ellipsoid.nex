@@ -1,0 +1,28 @@
+# Closed ellipsoid with shared polar vertices and no degenerate pole quads.
+use "mesh_primitive_base.nex";
+fn nmpg_ellipsoid(rx,ry,rz,rings,sides) {
+  nmpg_dimension(rx); nmpg_dimension(ry); nmpg_dimension(rz);
+  assert(ry<=10000 && rings>=2 && sides>=3 && floor(rings)==rings && floor(sides)==sides);
+  assert(2*(rings-1)*sides<=128);
+  let v=list(); let f=list(); let bottom=nmpg_vertex(v,0,0,0); let i=1;
+  while i<rings {
+    let a=3.141592653589793*i/rings; let j=0;
+    while j<sides {
+      let b=6.283185307179586*j/sides;
+      nmpg_vertex(v,rx*sin(a)*cos(b),ry*(1-cos(a)),rz*sin(a)*sin(b)); j=j+1;
+    }
+    i=i+1;
+  }
+  let top=nmpg_vertex(v,0,2*ry,0); let j=0;
+  while j<sides {
+    let k=(j+1)%sides; nmpg_triangle(f,bottom,1+j,1+k);
+    i=0;
+    while i<rings-2 {
+      let a=1+i*sides; let b=a+sides;
+      nmpg_quad(f,a+j,b+j,b+k,a+k); i=i+1;
+    }
+    let last=1+(rings-2)*sides; nmpg_triangle(f,last+j,top,last+k);
+    j=j+1;
+  }
+  return nmpg_result(v,f);
+}
