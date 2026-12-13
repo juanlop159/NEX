@@ -1,0 +1,14 @@
+# Fractional pickup position in q1000000 of the string length.
+use "audio_string_grid.nex";
+fn nsg_pickup_plan(p,pos) {
+  assert(pos>=0 && pos<=1000000 && floor(pos)==pos);
+  let at=pos*p[0]/1000000; let i=min(p[0]-1,floor(at));
+  let a=array(2); a[0]=i; a[1]=at-i; return a;
+}
+fn nsg_sample(q,pickup) {
+  let i=pickup[0]; let w=pickup[1];
+  return q[i]*(1-w)+q[i+1]*w;
+}
+fn nsg_pickup_velocity(s,pickup) {
+  return (nsg_sample(s[1],pickup)-nsg_sample(s[0],pickup))*48000;
+}

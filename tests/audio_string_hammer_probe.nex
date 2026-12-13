@@ -1,0 +1,17 @@
+use "../lib/audio_string_hammer_step.nex";
+use "../lib/audio_string_source.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("string-hammer-probe.json"));
+  let p=nsg_plan(json_get(job,"string")); let plan=nsh_plan(p,json_get(job,"hammer"));
+  let s=nsg_source(p,json_get(job,"source")); let a=nsh_initial(p,plan,s,json_get(job,"hammer_initial"));
+  let count=json_get(job,"steps");
+  assert(count>=1 && count<=1024 && floor(count)==count && count*p[0]<=65536);
+  print(nsh_energy(p,plan,s,a)); let i=0;
+  while i<count {
+    let r=nsh_step(p,plan,s,a); let t=r[0]; let b=r[1];
+    let j=0; while j<=p[0] { print(t[1][j]); j=j+1; }
+    print(b[1]); print(r[2]); print(nsh_energy(p,plan,t,b)); print(r[3]); print(r[4]);
+    s=t; a=b; i=i+1;
+  }
+}

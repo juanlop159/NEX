@@ -1,0 +1,12 @@
+# Bounded prescribed point forces distributed to adjacent interior nodes.
+use "audio_string_pickup.nex";
+fn nsg_force_plan(p,pos) {
+  let a=nsg_pickup_plan(p,pos);
+  assert(a[0]>=1 && a[0]+1<p[0]); return a;
+}
+fn nsg_point_force(p,pickup,newtons) {
+  assert(abs(newtons)<=100);
+  let f=array(p[0]+1); let i=pickup[0]; let w=pickup[1];
+  assert(i>=1 && i+1<p[0] && w>=0 && w<=1);
+  f[i]=newtons*(1-w); f[i+1]=newtons*w; return f;
+}

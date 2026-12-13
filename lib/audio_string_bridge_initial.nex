@@ -1,0 +1,14 @@
+# Consistent zero-centered-velocity initial state with the bridge engaged.
+use "audio_string_bridge_step.nex";
+use "audio_string_source.nex";
+fn nsb_bridge_initial(p,bp,plan,source,body_nm) {
+  assert(abs(body_nm)<=10000000 && floor(body_nm)==body_nm);
+  let s=nsg_source(p,source); let b=array(2);
+  b[1]=body_nm/1000000000;
+  let f=nsb_bridge_force(plan,s,b); assert(abs(f)<=100);
+  let distribution=nsg_point_force(p,plan[0],f);
+  let i=1;
+  while i<p[0] { s[0][i]=s[0][i]+distribution[i]/(2*48000*48000*p[2]); i=i+1; }
+  b[0]=b[1]+(0-f-bp[1]*b[1])/(2*48000*48000*bp[0]);
+  let r=list(); push(r,s); push(r,b); return r;
+}

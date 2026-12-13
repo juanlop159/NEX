@@ -1,0 +1,10 @@
+# Discrete bending cross-energy at the same half-step as the base string.
+use "audio_string_stiff_step.nex";
+fn nst_energy(plan,s) {
+  let p=plan[0]; let out=nsg_energy(p,s);
+  if plan[1]==0 { return out; }
+  let n=p[0]; let a=nst_lap(s[0],n); let b=nst_lap(s[1],n); let i=1; let sum=0;
+  while i<n { sum=sum+a[i]*b[i]; i=i+1; }
+  let dx=p[1];
+  return out+plan[1]*sum/(2*dx*dx*dx);
+}

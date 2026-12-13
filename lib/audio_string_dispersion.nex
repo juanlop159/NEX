@@ -1,0 +1,13 @@
+# Discrete fixed-end modal frequency for the undamped centered scheme.
+use "audio_string_grid.nex";
+fn nsg_discrete_frequency(p,mode) {
+  let n=p[0]; assert(mode>=1 && mode<n && floor(mode)==mode);
+  let target=sqrt(p[4])*sin(3.141592653589793*mode/(2*n));
+  let lo=0; let hi=1.5707963267948966; let i=0;
+  while i<52 {
+    let mid=(lo+hi)/2;
+    if sin(mid)<target { lo=mid; } else { hi=mid; }
+    i=i+1;
+  }
+  return (lo+hi)*24000/3.141592653589793;
+}

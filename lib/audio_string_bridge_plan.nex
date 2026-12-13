@@ -1,0 +1,14 @@
+# Reciprocal spring link between an interior string pickup and one body mode.
+# [position_q1000000, stiffness_N_m]
+use "audio_string_force.nex";
+use "audio_string_body.nex";
+fn nsb_bridge_plan(p,b,spec) {
+  assert(len(spec)==2);
+  let pick=nsg_force_plan(p,spec[0]); let k=spec[1];
+  assert(k>=0 && k<=1000000 && floor(k)==k);
+  let h=1/48000;
+  let bound=4*p[4]+2*h*h*k*max(pick[1],1-pick[1])/p[2];
+  assert(bound<=3.24);
+  assert(h*h*(b[1]+2*k)/b[0]<=3.24);
+  let plan=list(); push(plan,pick); push(plan,k); return plan;
+}

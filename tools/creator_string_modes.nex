@@ -1,0 +1,12 @@
+# Inspect theoretical and lattice tuning without rendering audio.
+use "../lib/audio_string_dispersion.nex";
+use "../lib/audio_string_initial.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("string-modes.json")); let p=nsg_plan(json_get(job,"string"));
+  let modes=json_get(job,"modes"); assert(len(modes)>=1 && len(modes)<=32);
+  let i=0; print(p[6]); print(sqrt(p[4]));
+  while i<len(modes) {
+    let m=modes[i]; print(m); print(nsg_frequency(p,m)); print(nsg_discrete_frequency(p,m)); i=i+1;
+  }
+}

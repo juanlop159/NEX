@@ -1,0 +1,20 @@
+# Fractional point compliance for the centered string step.
+use "audio_string_step.nex";
+use "audio_string_force.nex";
+fn nsc_plan(p,pos) {
+  let pick=nsg_force_plan(p,pos); let h=1/48000; let w=pick[1];
+  let coefficient=h*h/(p[2]*(1+h*p[5]/2));
+  let compliance=coefficient*((1-w)*(1-w)+w*w);
+  assert(compliance>0);
+  let plan=list(); push(plan,pick); push(plan,coefficient); push(plan,compliance); return plan;
+}
+fn nsc_apply(p,plan,free,f) {
+  assert(abs(f)<=100);
+  let pick=plan[0]; let i=pick[0]; let w=pick[1]; let q=array(p[0]+1); let j=1;
+  while j<p[0] { q[j]=free[1][j]; j=j+1; }
+  q[i]=q[i]+plan[1]*(1-w)*f; q[i+1]=q[i+1]+plan[1]*w*f;
+  return nsg_state(p,free[0],q);
+}
+fn nsc_centered_velocity(s,t,plan) {
+  return (nsg_sample(t[1],plan[0])-nsg_sample(s[0],plan[0]))*24000;
+}

@@ -1,0 +1,17 @@
+# Centered discrete-gradient contact across the two-step penetration interval.
+use "audio_string_hammer_energy.nex";
+fn nsh_step(p,plan,s,a) {
+  let h=1/48000; let free=nsg_free(p,s); let xfree=2*a[1]-a[0];
+  let d0=nsh_penetration(plan,s[0],a[0]);
+  let d_free=nsh_penetration(plan,free[1],xfree);
+  let f=nah_visco_force(plan[2],plan[4],d0,d_free,plan[5],2*h);
+  assert(f>=0 && f<=100);
+  let t=nsc_apply(p,plan[0],free,f);
+  let b=array(2); b[0]=a[1]; b[1]=xfree-h*h*f/plan[1];
+  let d1=nsh_penetration(plan,t[1],b[1]);
+  let contact_loss=nah_visco_loss(plan[2],plan[4],d0,d1,2*h)/2;
+  assert(contact_loss>=0);
+  let network_loss=nsg_ledger(p,s,t,array(p[0]+1))[1];
+  let out=list(); push(out,t); push(out,b); push(out,f);
+  push(out,network_loss); push(out,contact_loss); return out;
+}

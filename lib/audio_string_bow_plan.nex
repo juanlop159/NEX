@@ -1,0 +1,8 @@
+# Fractional spatial bow contact with existing bounded control schedule.
+use "audio_string_contact_response.nex";
+use "audio_bow_schedule.nex";
+fn nsw_plan(p,pos) {
+  let contact=nsc_plan(p,pos); let alpha=contact[2]*24000;
+  assert(alpha>0);
+  let r=list(); push(r,contact); push(r,alpha); return r;
+}

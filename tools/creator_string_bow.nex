@@ -1,0 +1,24 @@
+use "../lib/audio_string_bowed_render.nex";
+use "../lib/audio_string_source.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("string-bow.json"));
+  let p=nsg_plan(json_get(job,"string")); let plan=nsw_plan(p,json_get(job,"position"));
+  let s=nsg_source(p,json_get(job,"source")); let count=json_get(job,"samples");
+  let weights=json_get(job,"pickups"); let rows=json_get(job,"bow"); let k=json_get(job,"bristle_N_m");
+  nsg_observe_plan(p,count,weights); naw_schedule(count,rows);
+  assert(k==0 || naw_bristle_stiffness(k)==k);
+  let initial=nsg_energy(p,s); assert(initial>=0 && initial<=0.05);
+  let manifest=concat("{\"schema\":\"nex-string-bow/1\",\"sample_rate\":48000,\"samples_per_channel\":",text(count));
+  manifest=concat(manifest,concat(",\"bristle_N_m\":",concat(text(k),"}")));
+  if mode==0 {
+    let result=nsw_render(p,plan,s,count,weights,rows,k); let r=result[1]; wav("string-bow.wav",48000,result[0]);
+    let line=concat("{\"initial_j\":",text(r[0])); line=concat(line,concat(",\"final_j\":",text(r[1])));
+    line=concat(line,concat(",\"work_j\":",text(r[2]))); line=concat(line,concat(",\"network_loss_j\":",text(r[3])));
+    line=concat(line,concat(",\"friction_loss_j\":",text(r[4]))); line=concat(line,concat(",\"numerical_loss_j\":",text(r[5])));
+    line=concat(line,concat(",\"stick_steps\":",text(r[6]))); line=concat(line,concat(",\"peak_force_n\":",text(r[7])));
+    print(concat(line,concat(",\"stored_contact_j\":",concat(text(r[8]),"}"))));
+  }
+  print(manifest);
+}

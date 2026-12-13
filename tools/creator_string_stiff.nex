@@ -1,0 +1,20 @@
+use "../lib/audio_string_stiff_render.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("string-stiff.json"));
+  let raw=json_get(job,"rigidity_nano_Nm2"); let plan=nst_plan(json_get(job,"string"),raw); let p=plan[0];
+  let s=nst_source(plan,json_get(job,"source")); let count=json_get(job,"samples");
+  let weights=json_get(job,"pickups"); let events=json_get(job,"pulses");
+  nsg_observe_plan(p,count,weights); nsg_pulse_plan(p,count,events); assert(count*p[0]*3<=3000000);
+  let initial=nst_energy(plan,s); assert(initial>=0 && initial<=0.05);
+  let manifest=concat("{\"schema\":\"nex-string-stiff/1\",\"sample_rate\":48000,\"samples_per_channel\":",text(count));
+  manifest=concat(manifest,concat(",\"rigidity_nano_Nm2\":",concat(text(raw),"}")));
+  if mode==0 {
+    let result=nst_render(plan,s,count,weights,events); let r=result[1]; wav("string-stiff.wav",48000,result[0]);
+    let line=concat("{\"initial_j\":",text(r[0])); line=concat(line,concat(",\"final_j\":",text(r[1])));
+    line=concat(line,concat(",\"work_j\":",text(r[2])));
+    print(concat(line,concat(",\"loss_j\":",concat(text(r[3]),"}"))));
+  }
+  print(manifest);
+}

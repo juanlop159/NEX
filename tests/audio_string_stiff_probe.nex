@@ -1,0 +1,15 @@
+use "../lib/audio_string_stiff_energy.nex";
+use "../lib/audio_string_stiff_modes.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("string-stiff-probe.json"));
+  let plan=nst_plan(json_get(job,"string"),json_get(job,"rigidity_nano_Nm2")); let p=plan[0];
+  let s=nst_source(plan,json_get(job,"source")); let count=json_get(job,"steps");
+  assert(count>=1 && count<=1024 && floor(count)==count && count*p[0]<=65536);
+  let mode=json_get(job,"mode"); let f=nst_modes(plan,mode); print(f[0]); print(f[1]);
+  let zero=array(p[0]+1); print(nst_energy(plan,s)); let i=0;
+  while i<count {
+    let t=nst_step(plan,s,zero); let j=0; while j<=p[0] { print(t[1][j]); j=j+1; }
+    print(nst_energy(plan,t)); print(nsg_ledger(p,s,t,zero)[1]); s=t; i=i+1;
+  }
+}

@@ -1,0 +1,21 @@
+# Opt-in coupled physical string/body stereo rendering.
+use "audio_string_bridge_initial.nex";
+use "audio_string_bridge_observe.nex";
+fn nsb_render(p,bp,plan,s,b,count,weights) {
+  let obs=nsb_observe_plan(p,count,weights);
+  let initial=nsb_bridge_energy(p,bp,plan,s,b); assert(initial>=0 && initial<=0.05);
+  let out=array(2*count); let peak=0; let loss=0; let force_peak=0; let i=0;
+  let ramp=max(1,floor((count-1)/2)); let attack=min(96,ramp); let release=min(480,ramp);
+  while i<count {
+    let a=nsb_observe(s,b,obs); let fade=min(1,min(i/attack,(count-1-i)/release));
+    out[2*i]=a[0]*fade; out[2*i+1]=a[1]*fade; peak=max(peak,max(abs(out[2*i]),abs(out[2*i+1])));
+    let r=nsb_bridge_step(p,bp,plan,s,b); let t=r[0]; let next=r[1];
+    force_peak=max(force_peak,abs(r[2])); loss=loss+nsb_bridge_loss(p,bp,s,b,t,next);
+    s=t; b=next; i=i+1;
+  }
+  let scale=0.95/max(0.95,peak); i=0;
+  if scale<1 { while i<len(out) { out[i]=out[i]*scale; i=i+1; } }
+  let report=array(5); report[0]=initial; report[1]=nsb_bridge_energy(p,bp,plan,s,b);
+  report[2]=loss; report[3]=force_peak; report[4]=nsb_energy(bp,b);
+  let result=list(); push(result,out); push(result,report); return result;
+}

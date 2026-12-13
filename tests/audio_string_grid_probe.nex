@@ -1,0 +1,21 @@
+use "../lib/audio_string_step.nex";
+use "../lib/audio_string_initial.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("string-grid-probe.json"));
+  let p=nsg_plan(json_get(job,"string"));
+  let source=json_get(job,"source"); assert(len(source)==3);
+  let s=nsg_rest(p);
+  if source[0]==0 { s=nsg_pluck(p,source[1],source[2]); }
+  else { assert(source[0]==1); s=nsg_mode(p,source[1],source[2]); }
+  let steps=json_get(job,"steps");
+  assert(steps>=1 && steps<=1024 && floor(steps)==steps && steps*p[0]<=65536);
+  let force=array(p[0]+1); let i=0;
+  print(nsg_energy(p,s));
+  while i<steps {
+    let t=nsg_step(p,s,force); let j=0;
+    while j<=p[0] { print(t[1][j]); j=j+1; }
+    let ledger=nsg_ledger(p,s,t,force);
+    print(nsg_energy(p,t)); print(ledger[1]); s=t; i=i+1;
+  }
+}

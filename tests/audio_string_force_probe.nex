@@ -1,0 +1,17 @@
+use "../lib/audio_string_step.nex";
+use "../lib/audio_string_source.nex";
+use "../lib/audio_string_pulse.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("string-force-probe.json")); let p=nsg_plan(json_get(job,"string"));
+  let s=nsg_source(p,json_get(job,"source")); let count=json_get(job,"steps");
+  assert(count>=2 && count<=1024 && count*p[0]<=65536);
+  let rows=nsg_pulse_plan(p,count,json_get(job,"pulses")); let i=0;
+  print(nsg_energy(p,s));
+  while i<count {
+    let f=nsg_pulse_force(p,rows,i); let t=nsg_step(p,s,f); let r=nsg_ledger(p,s,t,f);
+    let j=0; while j<=p[0] { print(f[j]); j=j+1; }
+    j=0; while j<=p[0] { print(t[1][j]); j=j+1; }
+    print(nsg_energy(p,t)); print(r[0]); print(r[1]); s=t; i=i+1;
+  }
+}

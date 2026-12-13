@@ -1,0 +1,22 @@
+use "../lib/audio_string_hammer_render.nex";
+use "../lib/audio_string_source.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("string-hammer.json"));
+  let p=nsg_plan(json_get(job,"string")); let plan=nsh_plan(p,json_get(job,"hammer"));
+  let s=nsg_source(p,json_get(job,"source")); let a=nsh_initial(p,plan,s,json_get(job,"hammer_initial"));
+  let count=json_get(job,"samples"); let weights=json_get(job,"pickups");
+  nsh_render_plan(p,count,weights);
+  let manifest=concat("{\"schema\":\"nex-string-hammer/1\",\"sample_rate\":48000,\"samples_per_channel\":",text(count));
+  manifest=concat(manifest,concat(",\"segments\":",concat(text(p[0]),"}")));
+  if mode==0 {
+    let result=nsh_render(p,plan,s,a,count,weights); let r=result[1]; wav("string-hammer.wav",48000,result[0]);
+    let line=concat("{\"initial_j\":",text(r[0])); line=concat(line,concat(",\"final_j\":",text(r[1])));
+    line=concat(line,concat(",\"network_loss_j\":",text(r[2]))); line=concat(line,concat(",\"contact_loss_j\":",text(r[3])));
+    line=concat(line,concat(",\"peak_force_n\":",text(r[4]))); line=concat(line,concat(",\"impulse_ns\":",text(r[5])));
+    line=concat(line,concat(",\"active_steps\":",text(r[6])));
+    print(concat(line,concat(",\"hammer_final_velocity_m_s\":",concat(text(r[7]),"}"))));
+  }
+  print(manifest);
+}

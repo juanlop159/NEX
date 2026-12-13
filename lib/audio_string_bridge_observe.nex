@@ -1,0 +1,16 @@
+# Add a signed body velocity observation to each spatial string pickup.
+use "audio_string_observe.nex";
+fn nsb_observe_plan(p,count,rows) {
+  assert(len(rows)==2); let reduced=list(); let gains=array(2); let i=0;
+  while i<2 {
+    let row=rows[i]; assert(len(row)==3);
+    assert(floor(row[2])==row[2] && abs(row[1])+abs(row[2])<=32767);
+    let a=array(2); a[0]=row[0]; a[1]=row[1]; push(reduced,a);
+    gains[i]=row[2]/32767; i=i+1;
+  }
+  let r=list(); push(r,nsg_observe_plan(p,count,reduced)); push(r,gains); return r;
+}
+fn nsb_observe(s,b,plan) {
+  let a=nsg_observe(s,plan[0]); let v=(b[1]-b[0])*48000;
+  a[0]=a[0]+plan[1][0]*v; a[1]=a[1]+plan[1][1]*v; return a;
+}

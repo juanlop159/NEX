@@ -1,0 +1,22 @@
+# Symmetric bridge force at the current grid time.
+use "audio_string_bridge_plan.nex";
+use "audio_string_step.nex";
+fn nsb_bridge_force(plan,s,b) {
+  return plan[1]*(b[1]-nsg_sample(s[1],plan[0]));
+}
+fn nsb_bridge_step(p,bp,plan,s,b) {
+  let f=nsb_bridge_force(plan,s,b);
+  assert(abs(f)<=100);
+  let t=nsg_step(p,s,nsg_point_force(p,plan[0],f));
+  let next=nsb_step(bp,b,0-f);
+  let r=list(); push(r,t); push(r,next); push(r,f); return r;
+}
+fn nsb_bridge_energy(p,bp,plan,s,b) {
+  let a=nsg_sample(s[0],plan[0])-b[0];
+  let q=nsg_sample(s[1],plan[0])-b[1];
+  return nsg_energy(p,s)+nsb_energy(bp,b)+plan[1]*a*q/2;
+}
+fn nsb_bridge_loss(p,bp,s,b,t,next) {
+  let zero=array(p[0]+1);
+  return nsg_ledger(p,s,t,zero)[1]+nsb_loss(bp,b,next);
+}
