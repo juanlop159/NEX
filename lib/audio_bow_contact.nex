@@ -1,0 +1,34 @@
+# Prescribed moving bow, ideal Coulomb contact against a network coordinate.
+# Static and kinetic coefficients are equal; no velocity weakening.
+use "audio_network_energy.nex";
+fn naw_plan(p,node) {
+  let n=p[0]; assert(node>=0 && node<n && floor(node)==node);
+  let unit=array(n); unit[node]=1;
+  let response=nan_solve(p[4],unit,n);
+  let alpha=response[node]/96000; assert(alpha>0);
+  let plan=list(); push(plan,node); push(plan,response); push(plan,alpha);
+  return plan;
+}
+# Parameters in SI: bow velocity (m/s), Coulomb force limit (N).
+fn naw_step(p,plan,s,bow,limit) {
+  assert(abs(bow)<=5 && limit>=0 && limit<=100);
+  let n=p[0]; let node=plan[0]; let h=1/48000;
+  let t=nan_step(p,s);
+  let free=(s[n+node]+t[n+node])/2;
+  let demand=(bow-free)/plan[2];
+  let f=max(0-limit,min(limit,demand));
+  let stick=0; if limit>0 && abs(demand)<=limit { stick=1; }
+  let i=0;
+  while i<n {
+    let dv=h*plan[1][i]*f;
+    t[i]=t[i]+h*dv/2; t[n+i]=t[n+i]+dv; i=i+1;
+  }
+  let u=(s[n+node]+t[n+node])/2;
+  let work=h*f*bow;
+  # Evaluate slip from the projected solution, with exact zero in stick.
+  let heat=0;
+  if !stick { heat=h*abs(f)*max(0,abs(bow-free)-plan[2]*abs(f)); }
+  let out=list(); push(out,t); push(out,f); push(out,stick);
+  push(out,work); push(out,heat); push(out,bow-u);
+  return out;
+}

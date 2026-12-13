@@ -1,0 +1,20 @@
+use "../lib/audio_bow_schedule.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("bow-probe.json"));
+  let p=nan_plan(json_get(job,"nodes"),json_get(job,"edges"));
+  let plan=naw_plan(p,json_get(job,"node"));
+  let s=nan_initial(p,json_get(job,"initial")); let count=json_get(job,"steps");
+  assert(count>=2 && count<=1024 && floor(count)==count);
+  let schedule=naw_schedule(count,json_get(job,"bow"));
+  let i=0; let seg=0;
+  while i<count {
+    if i>=schedule[seg][0] { seg=seg+1; }
+    let r=naw_step(p,plan,s,schedule[seg][1],schedule[seg][2]);
+    let t=r[0]; let j=0;
+    while j<len(t) { print(t[j]); j=j+1; }
+    print(r[1]); print(r[2]); print(r[3]); print(r[4]); print(r[5]);
+    print(nan_energy(p,t)); print(nan_loss(p,s,t));
+    s=t; i=i+1;
+  }
+}

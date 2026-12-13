@@ -1,0 +1,33 @@
+# Elastoplastic tangential contact, endpoint spring force and midpoint mechanics.
+# One bristle displacement z in metres, stiffness k in N/m.
+use "audio_bow_contact.nex";
+fn naw_bristle_stiffness(raw) {
+  assert(raw>=100 && raw<=10000000 && floor(raw)==raw); return raw;
+}
+fn naw_bristle_step(p,plan,s,z,k,bow,limit) {
+  assert(abs(bow)<=5 && limit>=0 && limit<=100 && k>=100 && k<=10000000);
+  assert(abs(z)<=1);
+  let n=p[0]; let node=plan[0]; let h=1/48000;
+  let t=nan_step(p,s); let free=(s[n+node]+t[n+node])/2;
+  let demand=k*(z+h*(bow-free))/(1+k*h*plan[2]);
+  let f=max(0-limit,min(limit,demand));
+  let next_z=f/k;
+  let stick=0; if limit>0 && abs(demand)<=limit { stick=1; }
+  let i=0;
+  while i<n {
+    let dv=h*plan[1][i]*f;
+    t[i]=t[i]+h*dv/2; t[n+i]=t[n+i]+dv; i=i+1;
+  }
+  let dz=next_z-z;
+  let work=h*f*bow;
+  let plastic=0;
+  if !stick {
+    plastic=abs(f)*max(0,abs(z+h*(bow-free))-(1+k*h*plan[2])*abs(f)/k);
+  }
+  # Endpoint update contributes nonnegative algorithmic energy loss.
+  let numerical=k*dz*dz/2;
+  let out=list(); push(out,t); push(out,next_z); push(out,f); push(out,stick);
+  push(out,work); push(out,plastic); push(out,numerical);
+  return out;
+}
+fn naw_bristle_energy(p,s,z,k) { return nan_energy(p,s)+k*z*z/2; }

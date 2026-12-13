@@ -1,0 +1,22 @@
+use "../lib/audio_bow_schedule.nex";
+use "../lib/audio_bow_bristle.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("bow-bristle-probe.json"));
+  let p=nan_plan(json_get(job,"nodes"),json_get(job,"edges"));
+  let plan=naw_plan(p,json_get(job,"node")); let s=nan_initial(p,json_get(job,"initial"));
+  let count=json_get(job,"steps"); assert(count>=2 && count<=1024 && floor(count)==count);
+  let k=naw_bristle_stiffness(json_get(job,"bristle_N_m"));
+  let schedule=naw_schedule(count,json_get(job,"bow"));
+  let z=0; let i=0; let seg=0;
+  assert(nan_energy(p,s)<=0.05);
+  while i<count {
+    if i>=schedule[seg][0] { seg=seg+1; }
+    let r=naw_bristle_step(p,plan,s,z,k,schedule[seg][1],schedule[seg][2]);
+    let t=r[0]; let j=0;
+    while j<len(t) { print(t[j]); j=j+1; }
+    print(r[1]); print(r[2]); print(r[3]); print(r[4]); print(r[5]); print(r[6]);
+    print(naw_bristle_energy(p,t,r[1],k)); print(nan_loss(p,s,t));
+    s=t; z=r[1]; i=i+1;
+  }
+}
