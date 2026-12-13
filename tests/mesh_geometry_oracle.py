@@ -2,6 +2,10 @@
 import math
 from semantic_scene_oracle import add,sub,mul,dot,cross,unit,mix,project,ray,rnd,clamp
 
+def yaw(v,a):
+    c,s=math.cos(a),math.sin(a)
+    return (c*v[0]+s*v[2],v[1],-s*v[0]+c*v[2])
+
 def state(job,i):
     t=i/max(1,job["frames"]-1);c=job["camera"]
     eye=mul(mix(c[:3],c[3:6],t),.001)
@@ -9,8 +13,9 @@ def state(job,i):
     cam=(eye,forward,right,cross(right,forward),c[9]*.001)
     triangles=[];positions={}
     for row in job["objects"]:
-        identity=row[0];p=mul(mix(row[1:4],row[4:7],t),.001);positions[identity]=p
-        vertices=[add(p,mul(row[8][j:j+3],.001)) for j in range(0,len(row[8]),3)]
+        identity=row[0];p=mul(mix(row[1:4],row[4:7],t),.001);angle=(row[10]+t*(row[11]-row[10]))*.001 if len(row)==12 else 0.
+        positions[identity]=(p,angle)
+        vertices=[add(p,yaw(mul(row[8][j:j+3],.001),angle)) for j in range(0,len(row[8]),3)]
         faces=row[9]
         for j in range(0,len(faces),3):
             a,b,c=(vertices[k] for k in faces[j:j+3])
@@ -43,7 +48,9 @@ def passes(job,cam,triangles,positions,prior,x,y):
     depth=(z>>16,(z>>8)&255,z&255);normals=tuple(rnd(127.5*(1+clamp(v,-1,1))) for v in normal)
     motion=(128,128,0)
     if prior:
-        pc,pt,pp=prior;old=add(point,sub(pp[identity],positions[identity]))
+        pc,pt,pp=prior
+        current,angle=positions[identity];prev,oldangle=pp[identity]
+        old=add(prev,yaw(yaw(sub(point,current),-angle),oldangle))
         px,py,pz=project(pc,w,h,old)
         if pz>0 and 0<=px<w and 0<=py<h:
             delta=sub(old,pc[0]);d=math.sqrt(dot(delta,delta));previous=hit(pc[0],unit(delta),pt,d+1e-4*max(1,d))
