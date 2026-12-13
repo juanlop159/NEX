@@ -1,0 +1,53 @@
+# Resume a fork on the original DDIM grid with new text conditioning.
+# The driver stages only the required parent arrays, in absolute order.
+use "../lib/vision.nex";
+use "../lib/vision_mask.nex";
+
+fn nve_parent(step) {
+  let s=text(step); while len(s)<3 { s=concat("0",s); }
+  let name=concat(concat("parent-",s),".json");
+  return nv_array(json_parse(read(name)));
+}
+fn nve_read(name,w,h) {
+  let image=image_read(name);
+  assert(image[0]==8*w && image[1]==8*h);
+  return image[2];
+}
+fn main() {
+  nv_host();
+  let job=json_parse(read("vision.json"));
+  let ids=json_parse(read("tokens.json"));
+  let h=json_get(job,"height")/8; let w=json_get(job,"width")/8; nv_shape(h,w);
+  let steps=json_get(job,"steps"); let scale=json_get(job,"guidance");
+  let first=arg(0); let end=arg(1);
+  assert(arg(2)==1 && first>=1 && first<=end && end<=steps);
+  assert(floor(first)==first && floor(end)==end && steps<=32 && scale>=1 && scale<=30);
+  let mask=nve_read("mask.png",w,h);
+  let cells=nve_cells(mask,w,h);
+  let x=nv_array(json_parse(read("resume.json")));
+  assert(len(x)==h*w*4);
+  print("NEX-VISION/1"); nv_log("START",x);
+  if first<end {
+    let ts=nsd_times(1000,steps,1); let alphas=nsd_sd15_alphas();
+    let clip=ncl_open("clip-sd15.safetensors",77);
+    let pos=nv_clip(clip,json_get(ids,"positive")); let neg=array(0);
+    nv_log("POS_CONTEXT",pos);
+    if scale!=1 {
+      neg=nv_clip(clip,json_get(ids,"negative")); nv_log("NEG_CONTEXT",neg);
+    }
+    let s=nss_open("sd15-unet.safetensors"); let i=first;
+    while i<end {
+      print(concat("STEP ",text(i)));
+      let proposal=nv_step(s,x,pos,neg,h,w,ts,i,alphas,scale,1);
+      x=nve_anchor(nve_parent(i+1),proposal,cells);
+      nv_log("LATENT",x); print("COMMIT"); i=i+1;
+    }
+  }
+  if end==steps {
+    let decoder=ne_open("taesd_decoder.safetensors");
+    let pixels=nv_decode(decoder,x,h,w,32);
+    png("sd15.png",w*8,h*8,nve_rgb(nve_read("parent.png",w,h),pixels,mask));
+    print("IMAGE");
+  }
+  print("END NEX-VISION/1"); return 0;
+}
