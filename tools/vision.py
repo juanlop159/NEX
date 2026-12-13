@@ -4,12 +4,11 @@ import argparse
 import math
 from pathlib import Path
 import signal
-import struct
 import subprocess
 import sys
 import tempfile
 
-from vision_io import (HOST, TOKENIZER, WEIGHTS, attempt, canonical, digest, emit, exclusive,
+from vision_io import (HOST, ROOT, TOKENIZER, WEIGHTS, attempt, canonical, check_image, emit, exclusive,
                        execute, identity, parse, publish, read, require, save, sha, stage,
                        unchanged, verified)
 from vision_plan import schedule
@@ -95,20 +94,28 @@ def prefix(root, key, steps, count):
     return len(names), key, latent
 
 
-def check_image(data, job):
-    require(data.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR") and len(data) >= 45,
-            "missing PNG header")
-    require(struct.unpack(">II", data[16:24]) == (job["width"], job["height"])
-            and data[24:26] == b"\x08\x02" and data.endswith(b"IEND\xaeB\x60\x82"), "invalid RGB PNG")
-    return sha(data)
+def stamp(path):
+    """Detect replacement and in-place writes, even with a restored mtime."""
+    s = path.stat()
+    return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
 
 
-def receive(stream, root, job, audit, first, end, key):
+def watched_assets(directory, expected, watched):
+    # Start watching before hashing. Track the resolved files that stage() links.
+    before = {name: stamp(directory / name) for name in expected}
+    paths = verified(directory, expected)
+    watched.update({path: before[name] for name, path in paths.items()})
+    return paths
+
+
+def receive(stream, root, job, audit, first, end, key, *, resume=None, guard=None):
     count = job["height"]*job["width"]//16
     dual = job["guidance"] != 1
     stream.expect("NEX-VISION/1")
     if audit:
-        vector(stream, "START", count)
+        start = vector(stream, "START", count)
+        if first:
+            require(canonical(start) == canonical(resume), "START differs from committed latent")
         if first < end:
             vector(stream, "POS_CONTEXT", 77*768)
             if dual:
@@ -123,6 +130,8 @@ def receive(stream, root, job, audit, first, end, key):
         z = vector(stream, "LATENT", count)
         stream.expect("COMMIT")
         checkpoint = record(key, i+1, z)
+        if guard is not None:
+            guard()
         save(root / f"step-{i+1:03}.json", checkpoint)
         key = checkpoint["sha256"]
         emit("step", completed=i+1, total=job["steps"], sha256=key)
@@ -141,11 +150,23 @@ def finish(root, job, key, final_hash, image):
 
 def render(a, raw, job, budget):
     root, binary = a.out.absolute(), a.nex.resolve(strict=True)
-    inputs = verified(a.tokenizer, TOKENIZER)
-    weights = verified(a.weights, WEIGHTS)
+    watched = {binary: stamp(binary)}
+    inputs = watched_assets(a.tokenizer, TOKENIZER, watched)
+    weights = watched_assets(a.weights, WEIGHTS, watched)
     numeric = {k: job[k] for k in NUMERIC}
     base = dict(schema="nex-vision-input/1", job_sha256=sha(raw), audit=a.audit,
                 runtime=identity(binary, ENTRIES), weights=WEIGHTS, tokenizer=TOKENIZER)
+    for source in base["runtime"]["sources"]:
+        watched[ROOT / source] = stamp(ROOT / source)
+
+    def guard():
+        # A SIGTERM can leave any published step as the next resume point.
+        # Check the inputs before publication without rehashing GB of weights.
+        for path, original in watched.items():
+            require(stamp(path) == original, f"{path.name} changed during render")
+        require(identity(binary, ENTRIES) == base["runtime"], "runtime changed during render")
+
+    guard()
     with exclusive(root, a.resume), tempfile.TemporaryDirectory(prefix="nex-vision-") as tmp:
         work = Path(tmp)
         if a.resume:
@@ -159,6 +180,7 @@ def render(a, raw, job, budget):
         logs = attempt(root)
         emit("start", directory=root.name, attempt=logs.name)
         ids, token_metrics = tokenize(binary, job, inputs, work, logs)
+        guard()
         if a.resume and (root/"tokens.json").exists():
             unchanged(root/"tokens.json", ids)
         else:
@@ -184,9 +206,11 @@ def render(a, raw, job, budget):
             save(work/"resume.json", latent)
         final_hash, metrics = execute(
             binary, "tools/vision_render.nex", [first, end, int(a.audit)], work, logs, "render",
-            lambda stream: receive(stream, root, job, a.audit, first, end, key))
-        require(identity(binary, ENTRIES) == base["runtime"], "runtime changed during render")
+            lambda stream: receive(stream, root, job, a.audit, first, end, key,
+                                   resume=latent, guard=guard))
+        verified(a.tokenizer, TOKENIZER)
         verified(a.weights, WEIGHTS)
+        guard()
         report = dict(attempt=logs.name, first=first, end=end, tokens=token_metrics,
                       render=metrics, unet_calls=(end-first)*budget["clip_calls"],
                       clip_calls=budget["clip_calls"] if end > first else 0)

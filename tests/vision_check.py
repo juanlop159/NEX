@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Portable, network-free shape, parser, identity and recovery tests."""
 import io
+import os
 from pathlib import Path
+import struct
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+import vision
 from vision import (KEYS, WEIGHTS, TOKENIZER, canonical, exclusive, parse, plan,
                     prefix, publish, receive, record, save, schedule, sha, tokens, verified)
 from vision_io import Stream
@@ -24,6 +30,78 @@ def refused(fn, *args):
 
 def stream(text):
     return Stream(io.BytesIO(text.encode()), io.BytesIO())
+
+
+def check_png():
+    def chunk(tag, body):
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag+body))
+
+    job = dict(width=64, height=64)
+    header = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 64, 64, 8, 2, 0, 0, 0))
+    end = chunk(b"IEND", b"")
+    rows = bytes(64*(64*3+1))
+    body = zlib.compress(rows)
+    first, last = chunk(b"IDAT", body[:4]), chunk(b"IDAT", body[4:])
+    good = header + first + last + end
+    assert vision.check_image(good, job) == sha(good)
+    for bad in (header+end, good[:-1], good+b"x", header+first+chunk(b"tEXt", b"X\0a")+last+end,
+                header+first[:-1]+bytes([first[-1]^1])+last+end):
+        refused(vision.check_image, bad, job)
+    for bad in (body[:-1], body+b"x", zlib.compress(rows[:-1]), zlib.compress(rows*2),
+                zlib.compress(b"\x05"+rows[1:]), b"not zlib"):
+        refused(vision.check_image, header+chunk(b"IDAT", bad)+end, job)
+    print("PASS RGB PNG checksums, complete bounded raster and row filters")
+
+
+def check_resume_guards(tmp, job):
+    # Use the real launcher and checkpoints, with tiny assets and a synthetic host.
+    binary, weight, vocab = tmp/"host", tmp/"weight", tmp/"vocab"
+    for path in (binary, weight, vocab):
+        path.write_bytes(b"a")
+    args = SimpleNamespace(nex=binary, out=tmp/"guard", tokenizer=tmp, weights=tmp,
+                           max_steps=1, audit=True, resume=False)
+    raw = canonical(dict(job, width=64, height=64, guidance=1, steps=3))
+    spec = plan(raw)
+    z = "["+" ".join(["0"]*256)+"]\n"
+    expected = "NEX-VISION/1\nSTART\n"+z
+    context = "POS_CONTEXT\n["+" ".join(["0"]*(77*768))+"]\n"
+    trace = "POS_TRACE\n["+" ".join(["0"]*96)+"]\nPOS_EPSILON\n"+z+"EPSILON\n"+z
+    ids = "49406\n10\n"+"49407\n"*75
+    change = None
+
+    def execute(host, tool, argv, work, logs, label, consume):
+        if label == "tokens":
+            return consume(stream(ids*2)), {}
+        start = expected
+        if change == "latent":
+            start = expected.replace("[0", "[1", 1)
+        elif change is not None:
+            # Replace a live input with one of the same size and mtime.
+            before = change.stat()
+            replacement = tmp/"new"
+            replacement.write_bytes(b"b")
+            os.utime(replacement, ns=(before.st_atime_ns, before.st_mtime_ns))
+            replacement.replace(change)
+        records = start + context + f"STEP {argv[0]}\n" + trace + "LATENT\n" + z
+        return consume(stream(records+"COMMIT\nEND NEX-VISION/1\n")), {}
+
+    with (patch.object(vision, "WEIGHTS", {"weight": sha(b"a")}),
+          patch.object(vision, "TOKENIZER", {"vocab": sha(b"a")}),
+          patch.object(vision, "execute", execute), patch.object(vision, "emit")):
+        vision.render(args, raw, *spec)
+        args.resume = True
+        first = args.out/"step-001.json"
+        frozen = first.read_bytes(), first.stat().st_ino, first.stat().st_mtime_ns
+        for change in ("latent", weight, vocab, binary):
+            refused(vision.render, args, raw, *spec)
+            assert not (args.out/"step-002.json").exists()
+            if change != "latent":
+                change.write_bytes(b"a")
+        change = None
+        vision.render(args, raw, *spec)
+        assert (args.out/"step-002.json").exists()
+        assert frozen == (first.read_bytes(), first.stat().st_ino, first.stat().st_mtime_ns)
+    print("PASS rejected START and live input changes preserve only the valid prefix")
 
 
 def main():
@@ -63,7 +141,9 @@ def main():
                     ids.replace("49407", "3")+ids, ids[:-6]+"12\n"+ids):
         refused(tokens, stream(invalid))
     print("PASS strict JSON, bounds, ASCII and token failures")
+    check_png()
     with TemporaryDirectory() as tmp:
+        check_resume_guards(Path(tmp), job)
         root = Path(tmp)/"job"
         with exclusive(root, False):
             refused(lambda: exclusive(root, True).__enter__())

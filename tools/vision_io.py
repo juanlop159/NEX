@@ -7,10 +7,12 @@ import os
 from pathlib import Path
 import platform
 import re
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / "bin/nex-vision-darwin-arm64"
@@ -36,6 +38,47 @@ def canonical(value):
 
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
+
+
+def check_image(data, job):
+    """Check the host's non-interlaced RGB8 PNG, including the bounded raster."""
+    w, h = job["width"], job["height"]
+    require(0 < w <= 4000 and 0 < h <= 4000, "invalid PNG dimensions")
+    require(data.startswith(b"\x89PNG\r\n\x1a\n"), "missing PNG header")
+    offset = 8
+    compressed = bytearray()
+    after_data = False
+    while True:
+        require(offset + 12 <= len(data), "truncated PNG chunk")
+        size, kind = struct.unpack_from(">I4s", data, offset)
+        end = offset + 8 + size
+        require(end + 4 <= len(data), "truncated PNG payload")
+        crc, = struct.unpack_from(">I", data, end)
+        require(zlib.crc32(data[offset+4:end]) == crc, "invalid PNG checksum")
+        payload = data[offset+8:end]
+        if offset == 8:
+            require(kind == b"IHDR" and payload == struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0),
+                    "invalid RGB PNG")
+        elif kind == b"IDAT":
+            require(not after_data, "non-contiguous PNG data")
+            compressed.extend(payload)
+        elif kind == b"IEND":
+            require(not size and end + 4 == len(data) and compressed, "invalid PNG end or missing data")
+            break
+        else:
+            require(kind.isalpha() and kind[0:1].islower(), "unexpected critical PNG chunk")
+            after_data = bool(compressed)
+        offset = end + 4
+    stride = 1 + 3*w
+    decoder = zlib.decompressobj()
+    try:
+        rows = decoder.decompress(compressed, stride*h + 1)
+    except zlib.error as exc:
+        raise ValueError("invalid compressed PNG data") from exc
+    require(decoder.eof and not decoder.unused_data and len(rows) == stride*h,
+            "invalid PNG raster length")
+    require(all(f <= 4 for f in rows[::stride]), "invalid PNG filter")
+    return sha(data)
 
 
 def digest(path):
