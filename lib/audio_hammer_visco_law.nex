@@ -1,0 +1,28 @@
+# Compression-dependent unilateral viscous contact.
+# The positive penetration increment is monotone in d1; clamping the
+# total force to zero prevents tension and preserves dissipation.
+use "audio_hammer_potential.nex";
+fn nah_visco_law(k,c,d0,d1,h) {
+  let elastic=nah_gradient(k,d0,d1);
+  let viscous=c*(max(0,d1)-max(0,d0))/h;
+  return max(0,elastic+viscous);
+}
+fn nah_visco_force(k,c,d0,free,compliance,h) {
+  assert(k>0 && c>=0 && compliance>0 && h>0);
+  if c==0 { return nah_force(k,d0,free,compliance); }
+  let lo=0; let hi=nah_visco_law(k,c,d0,free,h);
+  if hi==0 { return 0; }
+  let i=0;
+  while i<52 {
+    let mid=(lo+hi)/2;
+    let predicted=nah_visco_law(k,c,d0,free-compliance*mid,h);
+    if mid<predicted { lo=mid; } else { hi=mid; }
+    i=i+1;
+  }
+  return (lo+hi)/2;
+}
+fn nah_visco_loss(k,c,d0,d1,h) {
+  let elastic=nah_gradient(k,d0,d1);
+  let force=nah_visco_law(k,c,d0,d1,h);
+  return (force-elastic)*(d1-d0);
+}
