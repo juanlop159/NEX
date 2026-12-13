@@ -1,0 +1,37 @@
+# Descriptor contains geometry and response coefficients, not original material color.
+use "mesh_transfer_memory.nex";
+use "json.nex";
+fn nxt_text(a) { let s="["; let i=0; while i<len(a) { if i>0 { s=concat(s,","); } s=concat(s,text(a[i])); i=i+1; } return concat(s,"]"); }
+fn nxt_descriptor(w,h,t,exposure,r) {
+  let s=concat("{\"schema\":\"nex-mesh-transfer/1\",\"width\":",text(w)); s=concat(s,concat(",\"height\":",text(h)));
+  s=concat(s,concat(",\"frames\":",text(t))); s=concat(s,concat(",\"exposure\":",text(exposure)));
+  s=concat(s,concat(",\"ids\":",nxt_text(r[0]))); s=concat(s,concat(",\"faces\":",nxt_text(r[1])));
+  s=concat(s,concat(",\"chart\":",nxt_text(r[2]))); s=concat(s,concat(",\"curves\":",nxt_text(r[3]))); return concat(s,"}");
+}
+fn nxt_read_descriptor(raw) {
+  assert(len(raw)<=524288); let j=json_parse(raw); assert(len(j)==18 && json_get(j,"schema")=="nex-mesh-transfer/1");
+  let w=nxt_int(json_get(j,"width"),2,16); let h=nxt_int(json_get(j,"height"),2,16); let t=nxt_int(json_get(j,"frames"),1,8); let n=w*h*t; assert(n<=1024);
+  let e=json_get(j,"exposure"); let ids=json_get(j,"ids"); let faces=json_get(j,"faces"); let chart=json_get(j,"chart"); let curves=json_get(j,"curves");
+  nxt_validate(w,h,t,ids,faces,chart,curves,array(3*n),array(n),array(n),e);
+  let r=list(); push(r,w); push(r,h); push(r,t); push(r,e); push(r,ids); push(r,faces); push(r,chart); push(r,curves); return r;
+}
+fn nxt_name(prefix,f) { return concat(concat(concat(prefix,"00"),text(f)),".png"); }
+fn nxt_save_rgb(prefix,w,h,t,rgb,mode) {
+  let n=3*w*h; let f=0; while f<t { if mode==0 || mode==f+1 { let a=array(n); let i=0; while i<n { a[i]=rgb[f*n+i]; i=i+1; } png(nxt_name(prefix,f),w,h,a); } f=f+1; } return 0;
+}
+fn nxt_read_mask(prefix,f,w,h) {
+  let img=image_read(nxt_name(prefix,f)); assert(img[0]==w && img[1]==h && len(img[2])==3*w*h); let a=array(w*h); let i=0;
+  while i<w*h { let v=img[2][3*i]; assert((v==0 || v==255) && img[2][3*i+1]==v && img[2][3*i+2]==v); a[i]=v/255; i=i+1; } return a;
+}
+fn nxt_inputs(j) {
+  let w=j[0]; let h=j[1]; let t=j[2]; let area=w*h; let n=area*t; let rgb=array(3*n); let obs=array(n); let eligible=array(n); let f=0;
+  while f<t { let a=image_read(nxt_name("candidate_",f)); assert(a[0]==w && a[1]==h && len(a[2])==3*area);
+    let b=nxt_read_mask("observed_",f,w,h); let c=nxt_read_mask("eligible_",f,w,h); let i=0;
+    while i<area { let k=f*area+i; obs[k]=b[i]; eligible[k]=c[i]; let ch=0;
+      while ch<3 { rgb[3*k+ch]=nxt_int(a[2][3*i+ch],0,255); ch=ch+1; } i=i+1; } f=f+1;
+  } let r=list(); push(r,rgb); push(r,obs); push(r,eligible); return r;
+}
+fn nxt_save_int(prefix,w,h,t,values,mode) {
+  let rgb=array(3*len(values)); let i=0; while i<len(values) { let v=values[i]; rgb[3*i]=floor(v/65536); rgb[3*i+1]=floor(v/256)%256; rgb[3*i+2]=v%256; i=i+1; }
+  return nxt_save_rgb(prefix,w,h,t,rgb,mode);
+}
