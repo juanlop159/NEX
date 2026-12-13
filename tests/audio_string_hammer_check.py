@@ -3,7 +3,7 @@ from audio_string_test_driver import run_cases
 def cases():
     base=dict(string=[650000,400,80000,16,1500],source=[2,0,0],
               hammer=[340000,5000,1000000000,0,500000],hammer_initial=[-10000,500000],steps=64)
-    good=[base,dict(base,hammer_initial=[-10000,-500000]),dict(base,hammer_initial=[0,0]),
+    good=[base,dict(base,hammer_initial=[-20000,-500000]),dict(base,hammer_initial=[0,0]),
           dict(base,hammer=[340000,5000,1000000000,0,0],string=[650000,400,80000,16,0]),
           dict(base,hammer=[340000,5000,1000000000,100000,500000]),
           dict(base,string=[650000,400,80000,32,100000],hammer=[260000,2000,100000000,0,1000000])]
