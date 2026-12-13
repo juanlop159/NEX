@@ -1,0 +1,28 @@
+# Conditional flow: 4->2 cross convolution, softsign, learned attention, 2->1 output.
+use "ca_context.nex";
+use "st_conv_backward.nex";
+fn nca_rng(s) { return (s*16807)%2147483647; }
+fn nca_init(seed) {
+  nstg_int(seed,1,2147483646); let w=list(); let k=0;
+  while k<6 { let n=6; if k==0 { n=58; } if k==1 { n=15; } let a=array(n); let i=0;
+    while i<n { seed=nca_rng(seed); a[i]=(2*seed/2147483647-1)*0.15; i=i+1; } push(w,a); k=k+1;
+  } return w;
+}
+fn nca_forward(p,x,w) {
+  let pre=nstc_forward(p,x,w[0],4,2); let h=array(len(pre)); let i=0;
+  while i<len(h) { h[i]=pre[i]/(1+abs(pre[i])); i=i+1; }
+  let context=nca_context(p,h,w); let y=nstc_forward(p,context[0],w[1],2,1); i=0;
+  while i<len(y) { y[i]=y[i]-x[4*i]; i=i+1; }
+  let r=list(); push(r,pre); push(r,context); push(r,y); return r;
+}
+fn nca_mse(a,b) {
+  assert(len(a)==len(b) && len(a)>0); let s=0; let i=0; while i<len(a) { let d=a[i]-b[i]; s=s+d*d; i=i+1; } return s/len(a);
+}
+fn nca_gradient(p,x,w,target) {
+  let r=nca_forward(p,x,w); assert(len(target)==p[3]); let dy=array(len(target)); let i=0;
+  while i<len(dy) { dy[i]=2*(r[2][i]-target[i])/len(dy); i=i+1; }
+  let b=nstc_backward(p,r[1][0],w[1],2,1,dy); let a=nca_context_back(p,w,r[1],b[0]); let dh=a[0]; i=0;
+  while i<len(dh) { let den=1+abs(r[0][i]); dh[i]=dh[i]/(den*den); i=i+1; }
+  let g=nstc_backward(p,x,w[0],4,2,dh); let out=list(); push(out,g[1]); push(out,b[1]); i=1;
+  while i<5 { push(out,a[i]); i=i+1; } return out;
+}
