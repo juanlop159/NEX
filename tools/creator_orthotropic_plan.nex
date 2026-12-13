@@ -1,0 +1,10 @@
+# Standalone material mode planner; emits an explicit acoustic body mode.
+use "../lib/audio_orthotropic_plate.nex";
+use "../lib/json.nex";
+fn main() {
+  let spec=json_parse(read("orthotropic-plan.json"));
+  let mode=nao_mode(spec);
+  let s=concat("{\"schema\":\"nex-orthotropic-plan/1\",\"audio_body_modes\":[[",text(mode[0]));
+  let i=1; while i<len(mode) { s=concat(s,concat(",",text(mode[i]))); i=i+1; }
+  print(concat(s,"]]}"));
+}
