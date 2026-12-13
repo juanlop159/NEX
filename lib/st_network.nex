@@ -1,0 +1,27 @@
+# Residual two-layer spatiotemporal denoiser, 1->2->1 channels, 31 parameters.
+use "st_conv_backward.nex";
+fn nstn_rng(s) { return (s*16807)%2147483647; }
+fn nstn_init(seed) {
+  nstg_int(seed,1,2147483646); let a=array(16); let b=array(15); let i=0;
+  while i<16 { seed=nstn_rng(seed); a[i]=(2*seed/2147483647-1)*0.1; i=i+1; }
+  i=0; while i<15 { seed=nstn_rng(seed); b[i]=(2*seed/2147483647-1)*0.1; i=i+1; }
+  let r=list(); push(r,a); push(r,b); return r;
+}
+fn nstn_forward(p,x,w) {
+  let pre=nstc_forward(p,x,w[0],1,2); let h=array(len(pre)); let i=0;
+  while i<len(h) { h[i]=pre[i]/(1+abs(pre[i])); i=i+1; }
+  let y=nstc_forward(p,h,w[1],2,1); i=0;
+  while i<len(y) { y[i]=x[i]+y[i]; i=i+1; }
+  let r=list(); push(r,pre); push(r,h); push(r,y); return r;
+}
+fn nstn_loss(y,target) {
+  assert(len(y)==len(target) && len(y)>0); let s=0; let i=0;
+  while i<len(y) { let e=y[i]-target[i]; s=s+e*e; i=i+1; } return s/len(y);
+}
+fn nstn_gradient(p,x,w,target) {
+  let r=nstn_forward(p,x,w); let dy=array(len(target)); assert(len(dy)==p[3]); let i=0;
+  while i<len(dy) { dy[i]=2*(r[2][i]-target[i])/len(dy); i=i+1; }
+  let b=nstc_backward(p,r[1],w[1],2,1,dy); let dh=b[0]; i=0;
+  while i<len(dh) { let d=1+abs(r[0][i]); dh[i]=dh[i]/(d*d); i=i+1; }
+  let a=nstc_backward(p,x,w[0],1,2,dh); let out=list(); push(out,a[1]); push(out,b[1]); return out;
+}
