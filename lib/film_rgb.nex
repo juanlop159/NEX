@@ -1,0 +1,23 @@
+# Bounded display RGB8 images and explicit gamma-2 linear conversion.
+fn nfr_dims(w,h) {
+  assert(w>=1 && w<=512 && floor(w)==w && h>=1 && h<=512 && floor(h)==h);
+  return w*h;
+}
+fn nfr_byte(x) { return floor(255*max(0,min(1,x))+0.5); }
+fn nfr_validate(rgb,w,h) {
+  assert(len(rgb)==3*nfr_dims(w,h)); let i=0;
+  while i<len(rgb) { assert(rgb[i]>=0 && rgb[i]<=255 && floor(rgb[i])==rgb[i]); i=i+1; }
+  return rgb;
+}
+fn nfr_decode(rgb,w,h) {
+  nfr_validate(rgb,w,h); let a=array(len(rgb)); let i=0;
+  while i<len(rgb) { let x=rgb[i]/255; a[i]=x*x; i=i+1; } return a;
+}
+fn nfr_encode(rgb,w,h) {
+  assert(len(rgb)==3*nfr_dims(w,h)); let a=array(len(rgb)); let i=0;
+  while i<len(rgb) { a[i]=nfr_byte(sqrt(max(0,min(1,rgb[i])))); i=i+1; }
+  return a;
+}
+fn nfr_read(name,w,h) {
+  let a=image_read(name); assert(a[0]==w && a[1]==h); return nfr_validate(a[2],w,h);
+}
