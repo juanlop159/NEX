@@ -1,0 +1,24 @@
+# MODE T H W BLEND CUT MASKED. Use a fresh job directory per render.
+use "../lib/vision_temporal_tiles.nex";
+fn main() {
+  let mode=nstg_int(arg(0),0-1,0);
+  let p=nvt_shape(arg(1),arg(2),arg(3));
+  let blend=nstg_int(arg(4),0,1000);
+  let cut=nstg_int(arg(5),0,p[0]-1);
+  let masked=nstg_int(arg(6),0,1);
+  let s=concat("{\"schema\":\"nex-vision-temporal-tiles/1\",\"pixels\":",text(p[3]));
+  s=concat(s,concat(",\"cut\":",text(cut)));
+  if mode==0 {
+    let w=nstn_load(read("st-weights.json")); let rgb=nstr_load(p);
+    let mask=array(p[3]);
+    if masked==1 { mask=nstr_masks(p); }
+    if masked==0 { let i=0; while i<p[3] { mask[i]=1; i=i+1; } }
+    let r=nvt_process(p,cut,rgb,w,blend,mask);
+    nstr_save(p,r[0]);
+    s=concat(s,concat(",\"tiles\":",text(r[1])));
+    s=concat(s,concat(",\"active_tiles\":",text(r[2])));
+    s=concat(s,concat(",\"evaluated_pixels_including_halos\":",text(r[3])));
+    s=concat(s,concat(",\"selected_pixels\":",text(r[4])));
+  }
+  print(concat(s,"}"));
+}

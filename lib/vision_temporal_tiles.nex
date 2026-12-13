@@ -1,0 +1,89 @@
+# Bounded RGB8 refinement for the two-layer nex-st-denoiser/1 network.
+use "st_mask.nex";
+
+fn nvt_shape(t,h,w) {
+  nstg_int(t,1,10); nstg_int(h,2,128); nstg_int(w,2,128);
+  assert(t*h*w<=65536);
+  let p=list(); push(p,t); push(p,h); push(p,w); push(p,t*h*w);
+  return p;
+}
+
+# [core start, exclusive end, expanded start, expanded length].
+# Each convolution reaches one neighbor. Clip both halos at real edges
+# so the second layer never sees biased activations outside the shot.
+fn nvt_axis(start,size,lo,hi) {
+  let a=array(4);
+  a[0]=start; a[1]=min(start+size,hi);
+  a[2]=max(lo,start-2); a[3]=min(hi,a[1]+2)-a[2];
+  return a;
+}
+
+fn nvt_tile(p,z,y,x,rgb,w,blend,mask,out) {
+  # Map requested core pixels to the expanded local grid. An empty
+  # core needs no network, even if another core selects its neighbors.
+  let dst=list(); let src=list();
+  let f=z[0]; while f<z[1] {
+    let row=y[0]; while row<y[1] {
+      let i=(f*p[1]+row)*p[2]+x[0];
+      let j=((f-z[2])*y[3]+row-y[2])*x[3]+x[0]-x[2];
+      let col=x[0]; while col<x[1] {
+        if mask[i]==1 { push(dst,3*i); push(src,3*j); }
+        col=col+1; i=i+1; j=j+1;
+      }
+      row=row+1;
+    }
+    f=f+1;
+  }
+  if len(dst)==0 || blend==0 { return 0; }
+  let q=nstg_plan(z[3],y[3],x[3]);
+  let data=array(3*q[3]); let at=0;
+  while at<len(data) {
+    let r=at/(3*x[3]);
+    let offset=((floor(r/y[3])+z[2])*p[1]+r%y[3]+y[2])*p[2]+x[2];
+    let k=0; while k<3*x[3] {
+      data[at]=rgb[3*offset+k]; at=at+1; k=k+1;
+    }
+  }
+  let values=nstr_filter(q,data,w,blend);
+  let n=0; while n<len(dst) {
+    let c=0; while c<3 { out[dst[n]+c]=values[src[n]+c]; c=c+1; }
+    n=n+1;
+  }
+  return q[3];
+}
+
+# A cut of zero means one continuous shot. Both sides of an explicit
+# cut are independent, including when the cut falls inside a time tile.
+fn nvt_process(p,cut,rgb,w,blend,mask) {
+  nstg_int(cut,0,p[0]-1); nstg_int(blend,0,1000); nstn_weights(w);
+  assert(len(rgb)==3*p[3] && len(mask)==p[3]);
+  let out=array(len(rgb)); let i=0; let selected=0;
+  while i<p[3] {
+    assert(mask[i]==0 || mask[i]==1); selected=selected+mask[i];
+    let c=0; while c<3 {
+      let k=3*i+c; out[k]=floor(255*rgb[k]+0.5); c=c+1;
+    }
+    i=i+1;
+  }
+  let total=0; let active=0; let work=0;
+  let f=0; while f<p[0] {
+    let lo=cut; let hi=p[0];
+    if f<cut { lo=0; hi=cut; }
+    let z=nvt_axis(f,4,lo,hi);
+    let row=0; while row<p[1] {
+      let y=nvt_axis(row,7,0,p[1]);
+      let col=0; while col<p[2] {
+        let x=nvt_axis(col,7,0,p[2]);
+        let count=nvt_tile(p,z,y,x,rgb,w,blend,mask,out);
+        total=total+1;
+        if count>0 { active=active+1; work=work+count; }
+        col=x[1];
+      }
+      row=y[1];
+    }
+    f=z[1];
+  }
+  let result=list(); push(result,out); push(result,total);
+  push(result,active); push(result,work); push(result,selected);
+  return result;
+}
