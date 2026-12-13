@@ -1,0 +1,15 @@
+# Weight-free diagnostic coupled-mode audio. Use a fresh directory.
+use "../lib/audio_coupled_render.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("coupled-audio.json"));
+  let p=nac_plan(json_get(job,"spec"));
+  let s=nac_initial(json_get(job,"initial"));
+  let count=json_get(job,"samples"); let gain=json_get(job,"gain_q15");
+  assert(count>=2 && count<=480000 && floor(count)==count);
+  assert(gain>=1 && gain<=32767 && floor(gain)==gain);
+  if mode==0 { wav("coupled.wav",48000,nac_render(p,s,count,gain)); }
+  let manifest=concat("{\"schema\":\"nex-coupled-audio/1\",\"sample_rate\":48000,\"samples_per_channel\":",text(count));
+  print(concat(manifest,concat(",\"gain_q15\":",concat(text(gain),"}"))));
+}
