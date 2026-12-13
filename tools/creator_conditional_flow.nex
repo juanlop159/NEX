@@ -1,0 +1,15 @@
+use "../lib/flow_training.nex";
+use "../lib/flow_sampling.nex";
+fn main() {
+  let mode=arg(0); let seed=arg(1); let updates=arg(2); let side=arg(3); let steps=arg(4);
+  assert(mode==0-1 || mode==0); assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
+  assert(updates>=1 && updates<=8192 && floor(updates)==updates);
+  assert(side>=8 && side<=32 && floor(side)==side && steps>=2 && steps<=16 && floor(steps)==steps);
+  assert(side*side*steps<=8192);
+  if mode==0-1 { print("nex-conditional-flow/1"); return 0; }
+  let before=nfc_error(nfc_init(seed),steps); let w=nfc_train(seed,updates);
+  print(before); print(nfc_error(w,steps)); let i=0; while i<len(w) { print(w[i]); i=i+1; }
+  png("frame_000.png",side,side,nfc_frame(w,side,0-0.5,0.35,0-0.45,71,steps));
+  png("frame_001.png",side,side,nfc_frame(w,side,0,0.35,0-0.45,71,steps));
+  png("frame_002.png",side,side,nfc_frame(w,side,0.5,0.35,0-0.45,71,steps));
+}
