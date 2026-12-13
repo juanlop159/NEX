@@ -1,0 +1,19 @@
+# Export a complete synthetic 3D appearance job, with exact analytic targets kept separate.
+use "../lib/ra_scene.nex";
+use "../lib/ra_io.nex";
+fn nra_array_text(a) { let s="["; let i=0; while i<len(a) { if i>0 { s=concat(s,","); } s=concat(s,text(a[i])); i=i+1; } return concat(s,"]"); }
+fn main() {
+  let side=nstg_int(arg(0),4,14); let variant=nstg_int(arg(1),0-1,1); let p=nstg_plan(5,side,side); let area=side*side; let sc=nra_scene(p,variant);
+  let chart=array(3*p[3]); let gain=array(p[3]); let spec=array(p[3]); let i=0;
+  while i<p[3] { gain[i]=floor(1000*sc[2][i]+0.5); spec[i]=floor(1000*sc[3][i]+0.5); let c=0;
+    while c<3 { chart[3*i+c]=floor(1000*sc[1][3*i+c]+0.5); c=c+1; } i=i+1; }
+  let s=concat("{\"frames\":5,\"height\":",text(side)); s=concat(s,concat(",\"width\":",text(side))); s=concat(s,concat(",\"ids\":",nra_array_text(sc[0])));
+  s=concat(s,concat(",\"chart_q1000\":",nra_array_text(chart))); s=concat(s,concat(",\"gain_q1000\":",nra_array_text(gain))); s=concat(s,concat(",\"spec_q1000\":",nra_array_text(spec)));
+  write_text("appearance-memory.json",concat(s,",\"method\":2,\"radius_q1000\":800,\"horizon\":4,\"blend_q1000\":1000}"));
+  let f=0; while f<5 { let rgb=array(3*area); let target=array(3*area); let obs=array(3*area); let eligible=array(3*area); let ids=array(3*area); let seen=0;
+    if f==0 || f==2 { seen=1; } i=0; while i<area { let k=f*area+i; let repair=0; if f>0 && seen==0 && sc[0][k]>0 { repair=1; }
+      let c=0; while c<3 { let a=3*k+c; let v=sc[4][a]; target[3*i+c]=nra_byte(v); if repair { v=v+0.20*sin(7*k+3*c); }
+        rgb[3*i+c]=nra_byte(v); obs[3*i+c]=255*seen; eligible[3*i+c]=255*repair; ids[3*i+c]=sc[0][k]; c=c+1; } i=i+1; }
+    png(nrm_filename("candidate_",f),side,side,rgb); png(nrm_filename("target_",f),side,side,target); png(nrm_filename("observed_",f),side,side,obs);
+    png(nrm_filename("eligible_",f),side,side,eligible); png(nrm_filename("id_",f),side,side,ids); f=f+1; }
+}

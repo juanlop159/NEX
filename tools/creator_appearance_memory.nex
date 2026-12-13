@@ -1,0 +1,10 @@
+use "../lib/ra_io.nex";
+fn main() {
+  let j=nra_job(json_parse(read("appearance-memory.json"))); let p=j[0]; let mode=nstg_int(arg(0),0-1,p[0]); let a=nra_read(j);
+  let r=nra_restore(p,j[1],j[2],j[3],j[4],a[0],a[1],a[2],j[5],j[6],j[7],j[8]);
+  let selected=0; let recovered=0; let older=0; let i=0;
+  while i<p[3] { selected=selected+a[2][i]; if r[1][i]>0 { recovered=recovered+1; } if r[4][i]>1 { older=older+1; } i=i+1; }
+  if mode>=0 { nra_save(p,r,mode); }
+  let s=concat("{\"schema\":\"nex-appearance-memory/1\",\"selected\":",text(selected)); s=concat(s,concat(",\"recovered\":",text(recovered)));
+  print(concat(s,concat(",\"older\":",concat(text(older),"}"))));
+}

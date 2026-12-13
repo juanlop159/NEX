@@ -1,0 +1,21 @@
+# Caller-supplied linear radiance model C = gain * albedo + specular.
+# Observations with insufficient light or clipping cannot identify albedo reliably.
+use "st_grid.nex";
+fn nra_validate(p,ids,chart,gain,spec,rgb,observed,eligible) {
+  let n=p[3]; assert(len(ids)==n && len(chart)==3*n && len(gain)==n && len(spec)==n && len(rgb)==3*n && len(observed)==n && len(eligible)==n);
+  let i=0; while i<n {
+    nstg_int(ids[i],0,254); assert(gain[i]>=0.1 && gain[i]<=1 && spec[i]>=0 && spec[i]<=0.5);
+    assert((observed[i]==0 || observed[i]==1) && (eligible[i]==0 || eligible[i]==1) && observed[i]+eligible[i]<=1);
+    let c=0; while c<3 { assert(abs(chart[3*i+c])<=1 && rgb[3*i+c]>=0 && rgb[3*i+c]<=1); c=c+1; } i=i+1;
+  } return 1;
+}
+fn nra_dist(chart,i,j) {
+  let d=0; let c=0; while c<3 { let v=chart[3*i+c]-chart[3*j+c]; d=d+v*v; c=c+1; } return d;
+}
+fn nra_albedo(rgb,gain,spec,i) {
+  let a=array(4); if gain[i]<0.2 { return a; }
+  let c=0; while c<3 {
+    let v=rgb[3*i+c]; if v>=0.995 || v<spec[i]-0.002 || v>gain[i]+spec[i]+0.002 { return array(4); }
+    a[c]=max(0,min(1,(v-spec[i])/gain[i])); c=c+1;
+  } a[3]=1; return a;
+}

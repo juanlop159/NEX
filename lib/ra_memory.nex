@@ -1,0 +1,25 @@
+# Causal weighted material reconstruction. No reconstructed samples enter the bank.
+use "ra_appearance.nex";
+fn nra_query(p,ids,chart,gain,spec,rgb,observed,i,radius,horizon) {
+  let area=p[1]*p[2]; let f=floor(i/area); let j=max(0,f-horizon)*area; let end=f*area;
+  let r2=radius*radius; let best=r2; let source=0; let raw=array(3); let col=array(3); let sq=array(3); let sum=0; let count=0;
+  while j<end {
+    if observed[j] && ids[j]==ids[i] { let d=nra_dist(chart,i,j);
+      if d<=r2 { let a=nra_albedo(rgb,gain,spec,j);
+        if a[3] { let age=f-floor(j/area); let weight=(1-d/r2)*gain[j]/age;
+          if weight>0 { sum=sum+weight; count=count+1; let c=0;
+            while c<3 { col[c]=col[c]+weight*a[c]; sq[c]=sq[c]+weight*a[c]*a[c]; c=c+1; }
+            if d<=best { best=d; source=j+1; c=0; while c<3 { raw[c]=rgb[3*j+c]; c=c+1; } }
+          }
+        }
+      }
+    } j=j+1;
+  }
+  let variance=0; let confidence=0; let age=0;
+  if source>0 { let c=0; while c<3 { col[c]=col[c]/sum; variance=variance+max(0,sq[c]/sum-col[c]*col[c])/3; c=c+1; }
+    age=f-floor((source-1)/area);
+    # Heuristic, not a calibrated probability. Lower confidence with sparse, distant, old or inconsistent data.
+    confidence=min(1,sum/2)*(1-best/r2)/(1+20*variance);
+  }
+  let out=list(); push(out,source); push(out,raw); push(out,col); push(out,confidence); push(out,count); push(out,age); push(out,variance); return out;
+}
