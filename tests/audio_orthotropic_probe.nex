@@ -1,0 +1,7 @@
+use "../lib/audio_orthotropic_plate.nex";
+use "../lib/json.nex";
+fn main() {
+  let spec=json_parse(read("orthotropic-probe.json"));
+  let mode=nao_mode(spec); let i=0;
+  while i<len(mode) { print(mode[i]); i=i+1; }
+}
