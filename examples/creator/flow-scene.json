@@ -1,0 +1,13 @@
+{
+  "training_seed": 17,
+  "updates": 300,
+  "noise_seed": 71,
+  "side": 8,
+  "integration_steps": 2,
+  "frames": 3,
+  "fps": 24,
+  "time_start_q1000": -500,
+  "time_end_q1000": 500,
+  "shift_q1000": 350,
+  "palette_q1000": -450
+}
