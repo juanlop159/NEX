@@ -1,0 +1,20 @@
+# Controlled misspecification. Target is used only for fitting/evaluation.
+use "rc_gate.nex";
+use "ra_scene.nex";
+fn nrc_fixture(p,variant,seed,noise,bias,corrupt) {
+  assert(noise>=0 && noise<=0.3 && abs(bias)<=0.5 && corrupt>=0 && corrupt<=0.4);
+  let sc=nra_scene(p,variant); let rgb=array(3*p[3]); let obs=array(p[3]); let eligible=array(p[3]); let gain=array(p[3]); let spec=array(p[3]); let i=0; let area=p[1]*p[2];
+  while i<p[3] { let f=floor(i/area); if f==0 || f==2 { obs[i]=1; } if f>0 && obs[i]==0 && sc[0][i]>0 { eligible[i]=1; }
+    gain[i]=max(0.1,min(1,sc[2][i]*(1+bias*sin(seed+0.8*f)))); spec[i]=sc[3][i]; let c=0;
+    while c<3 { let a=3*i+c; let v=sc[4][a]; if obs[i] { v=v+corrupt*sin(seed+3*i+5*c); }
+      if eligible[i] { v=v+noise*sin(seed+7*i+3*c); } rgb[a]=max(0,min(1,v)); c=c+1; } i=i+1; }
+  return nrc_rows(p,sc,rgb,obs,eligible,gain,spec);
+}
+fn nrc_dataset(held) {
+  assert(held==0 || held==1); let p=nstg_plan(5,6,6); let out=list(); let i=0;
+  while i<6 { let seed=11+13*i+held*101; let variant=(i%3)-1; if held { variant=variant*0.7+0.15; }
+    let noise=0.035+0.035*(i%3)+0.012*held; let bias=(i%2)*0.38; if held { bias=bias*0.8+0.05; }
+    let corrupt=0.03+0.09*floor(i/2)+0.017*held;
+    let rows=nrc_fixture(p,variant,seed,noise,bias,corrupt); let k=0; while k<len(rows) { push(out,rows[k]); k=k+1; } i=i+1;
+  } return out;
+}
