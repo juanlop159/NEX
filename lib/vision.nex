@@ -1,0 +1,70 @@
+# A programmable SD1.5 still frame. The unmodified DDIM schedule,
+# Box-Muller initialization and CFG arithmetic live in NEX.
+use "vision_unet.nex";
+use "vision_decoder.nex";
+use "image_model.nex";
+use "sd_schedule.nex";
+use "json.nex";
+
+fn nv_array(xs) {
+  let v=array(len(xs)); let i=0;
+  while i<len(xs) { v[i]=xs[i]; i=i+1; }
+  nt_finite(v); return v;
+}
+fn nv_log(label,x) { print(label); print(x); return 0; }
+
+fn nv_branch(s,x,ctx,h,w,t,label,audit) {
+  let trace=list(); let eps=nv_predict(s,x,ctx,h,w,t,trace);
+  if audit {
+    nv_log(concat(label,"_TRACE"),nv_array(trace));
+    nv_log(concat(label,"_EPSILON"),eps);
+  }
+  return eps;
+}
+fn nv_step(s,x,pos,neg,h,w,ts,i,alphas,guidance,audit) {
+  let t=ts[i]; let prev=0-1;
+  if i+1<len(ts) { prev=ts[i+1]; }
+  let u=array(0);
+  if guidance!=1 { u=nv_branch(s,x,neg,h,w,t,"NEG",audit); }
+  let e=nv_branch(s,x,pos,h,w,t,"POS",audit);
+  if guidance!=1 { e=im_guidance(u,e,guidance); }
+  if audit { nv_log("EPSILON",e); }
+  return nsd_ddim(x,e,alphas,t,prev,0)[1];
+}
+fn nv_render(job,ids,first,end,audit) {
+  nv_host();
+  let h=json_get(job,"height")/8; let w=json_get(job,"width")/8; nv_shape(h,w);
+  let steps=json_get(job,"steps"); let seed=json_get(job,"seed");
+  let scale=json_get(job,"guidance");
+  assert(steps>=2 && steps<=32 && seed>0 && seed<2147483647 && floor(seed)==seed);
+  assert(scale>=1 && scale<=30 && (audit==0 || audit==1));
+  assert(first>=0 && floor(first)==first && first<=end && end<=steps && floor(end)==end);
+  let ts=nsd_times(1000,steps,1); let alphas=nsd_sd15_alphas();
+  let x=array(0); print("NEX-VISION/1");
+  if first==0 { x=im_noise(h*w*4,seed); }
+  else { x=nv_array(json_parse(read("resume.json"))); }
+  assert(len(x)==h*w*4);
+  if audit { nv_log("START",x); }
+  if first<end {
+    let clip=ncl_open("clip-sd15.safetensors",77);
+    let pos=nv_clip(clip,json_get(ids,"positive")); let neg=array(0);
+    if audit { nv_log("POS_CONTEXT",pos); }
+    if scale!=1 {
+      neg=nv_clip(clip,json_get(ids,"negative"));
+      if audit { nv_log("NEG_CONTEXT",neg); }
+    }
+    let s=nss_open("sd15-unet.safetensors"); let i=first;
+    while i<end {
+      print(concat("STEP ",text(i)));
+      x=nv_step(s,x,pos,neg,h,w,ts,i,alphas,scale,audit);
+      nv_log("LATENT",x); print("COMMIT"); i=i+1;
+    }
+  }
+  if end==steps {
+    let decoder=ne_open("taesd_decoder.safetensors");
+    let rgb=nv_decode(decoder,x,h,w,32);
+    png("sd15.png",w*8,h*8,rgb);
+    print("IMAGE");
+  }
+  print("END NEX-VISION/1"); return 0;
+}
