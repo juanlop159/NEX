@@ -1,0 +1,30 @@
+# Floor [height_mm, linear RGB_q1000]. ID 255 reserved; 0 is background.
+use "scene_spheres.nex";
+fn nss_floor(row) {
+  assert(len(row)==4 && abs(row[0])<=100000 && floor(row[0])==row[0]);
+  let i=1; while i<4 { assert(row[i]>=0 && row[i]<=1000 && floor(row[i])==row[i]); i=i+1; }
+  let p=list(); push(p,row[0]/1000); push(p,nsv_read(row,1,1000)); return p;
+}
+fn nss_visible(eye,dir,objects,ground) {
+  let best=1000000; let index=0-1; let id=0; let i=0;
+  while i<len(objects) {
+    let d=nss_hit(eye,dir,objects[i]);
+    if d>0 && (d<best || (d==best && objects[i][0]<id)) { best=d; index=i; id=objects[i][0]; }
+    i=i+1;
+  }
+  if abs(dir[1])>0.00000001 {
+    let d=(ground[0]-eye[1])/dir[1];
+    if d>0.00001 && d<best { best=d; id=255; index=0-2; }
+  }
+  if id==0 { best=0; }
+  let r=array(3); r[0]=id; r[1]=best; r[2]=index; return r;
+}
+fn nss_surface(eye,dir,objects,ground,hit) {
+  let point=nsv_add(eye,nsv_scale(dir,hit[1])); let normal=nsv(0,1,0);
+  let color=ground[1]; let gloss=0;
+  if hit[2]>=0 {
+    let obj=objects[hit[2]]; normal=nsv_scale(nsv_sub(point,obj[1]),1/obj[2]);
+    color=obj[3]; gloss=obj[4];
+  } else { if dir[1]>0 { normal=nsv(0,0-1,0); } }
+  let out=list(); push(out,point); push(out,normal); push(out,color); push(out,gloss); return out;
+}
