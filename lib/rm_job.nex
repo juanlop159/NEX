@@ -1,0 +1,12 @@
+# Bounded surface-memory job with explicit local coordinates and policy.
+use "rm_restore.nex";
+use "json.nex";
+fn nrm_job(j) {
+  let p=nstg_plan(json_get(j,"frames"),json_get(j,"height"),json_get(j,"width"));
+  let ids=json_get(j,"ids"); let raw=json_get(j,"uv_q1000"); assert(len(ids)==p[3] && len(raw)==2*p[3]);
+  let uv=array(len(raw)); let i=0; while i<len(ids) { nstg_int(ids[i],0,254); i=i+1; }
+  i=0; while i<len(raw) { uv[i]=nstg_int(raw[i],0-1000,1000)/1000; i=i+1; }
+  let mode=nstg_int(json_get(j,"method"),0,3); let radius=nstg_int(json_get(j,"radius_q1000"),0,2000)/1000;
+  let horizon=nstg_int(json_get(j,"horizon"),1,7); let blend=nstg_int(json_get(j,"blend_q1000"),0,1000);
+  let r=list(); push(r,p); push(r,ids); push(r,uv); push(r,mode); push(r,radius); push(r,horizon); push(r,blend); return r;
+}
