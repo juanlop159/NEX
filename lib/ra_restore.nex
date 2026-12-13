@@ -1,0 +1,15 @@
+# 0 preserve, 1 raw historical copy, 2 relit material estimate, 3 confidence-weighted relighting.
+use "ra_memory.nex";
+fn nra_restore(p,ids,chart,gain,spec,rgb,obs,eligible,mode,radius,horizon,blend) {
+  nra_validate(p,ids,chart,gain,spec,rgb,obs,eligible); nstg_int(mode,0,3); nstg_int(horizon,1,7); nstg_int(blend,0,1000);
+  assert(radius>=0.01 && radius<=2); let out=array(len(rgb)); let src=array(p[3]); let conf=array(p[3]); let support=array(p[3]); let age=array(p[3]); let i=0;
+  while i<p[3] { let c=0; while c<3 { out[3*i+c]=rgb[3*i+c]; c=c+1; }
+    if mode>0 && blend>0 && eligible[i] { let r=nra_query(p,ids,chart,gain,spec,rgb,obs,i,radius,horizon);
+      if r[0]>0 { src[i]=r[0]; conf[i]=r[3]; support[i]=r[4]; age[i]=r[5]; let b=blend/1000; if mode==3 { b=b*r[3]; }
+        c=0; while c<3 { let color=r[1][c]; if mode>=2 { color=max(0,min(1,gain[i]*r[2][c]+spec[i])); }
+          let at=3*i+c; out[at]=rgb[at]+b*(color-rgb[at]); c=c+1; }
+      }
+    } i=i+1;
+  }
+  let r=list(); push(r,out); push(r,src); push(r,conf); push(r,support); push(r,age); return r;
+}
