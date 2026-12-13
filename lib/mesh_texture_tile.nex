@@ -1,0 +1,29 @@
+# Inline periodic RGB8 texture in linear color; no filesystem paths or codecs.
+use "mesh_texture_noise.nex";
+fn nmtx_tile_plan(row) {
+  assert(len(row)==12 && row[5]==7);
+  let period=row[6]; let axis=row[7]; let w=row[8]; let h=row[9]; let pixels=row[10]; let filter=row[11];
+  assert(period>=1 && period<=20000 && floor(period)==period);
+  assert(axis>=0 && axis<=2 && floor(axis)==axis);
+  assert(w>=1 && w<=64 && floor(w)==w && h>=1 && h<=64 && floor(h)==h);
+  assert(len(pixels)==w*h*3 && (filter==0 || filter==1));
+  let out=array(len(pixels)); let i=0;
+  while i<len(pixels) { assert(pixels[i]>=0 && pixels[i]<=255 && floor(pixels[i])==pixels[i]); out[i]=pixels[i]/255; i=i+1; }
+  let p=list(); push(p,7); push(p,period/1000); push(p,axis);
+  push(p,w); push(p,h); push(p,out); push(p,filter); return p;
+}
+fn nmtx_texel(p,x,y) {
+  let at=(nmtx_mod(y,p[4])*p[3]+nmtx_mod(x,p[3]))*3;
+  return nsv_read(p[5],at,1);
+}
+fn nmtx_tile(p,point) {
+  let u=point[0]; let v=point[1];
+  if p[2]==1 { v=point[2]; }
+  if p[2]==2 { u=point[1]; v=point[2]; }
+  let x=nmtx_mod(u/p[1],1)*p[3]; let y=nmtx_mod(v/p[1],1)*p[4];
+  if p[6]==0 { return nmtx_texel(p,floor(x),floor(y)); }
+  x=x-0.5; y=y-0.5;
+  let i=floor(x); let j=floor(y);
+  return nsv_mix(nsv_mix(nmtx_texel(p,i,j),nmtx_texel(p,i+1,j),x-i),
+                 nsv_mix(nmtx_texel(p,i,j+1),nmtx_texel(p,i+1,j+1),x-i),y-j);
+}
