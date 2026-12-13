@@ -1,0 +1,18 @@
+# Direct GGX microfacet reference with Schlick-GGX masking.
+use "mesh_material.nex";
+fn nmb_component(a,b) { return nsv(a[0]*b[0],a[1]*b[1],a[2]*b[2]); }
+fn nmb_mask(c,k) { return c/(c*(1-k)+k); }
+fn nmb_brdf(mat,n,v,l) {
+  let nv=max(0,nsv_dot(n,v)); let nl=max(0,nsv_dot(n,l));
+  if nv<=0 || nl<=0 { return nsv(0,0,0); }
+  let half=nsv_add(v,l); if nsv_dot(half,half)<=0.000000000001 { return nsv(0,0,0); }
+  let h=nsv_unit(half); let nh=max(0,nsv_dot(n,h)); let vh=max(0,nsv_dot(v,h));
+  let a=mat[1]*mat[1]; let a2=a*a; let den=nh*nh*(a2-1)+1;
+  let distribution=a2/(3.141592653589793*den*den);
+  let k=(mat[1]+1)*(mat[1]+1)/8;
+  let geometry=nmb_mask(nv,k)*nmb_mask(nl,k);
+  let f=nmm_fresnel(nmm_f0(mat),vh);
+  let spec=nsv_scale(f,distribution*geometry/(4*nv*nl));
+  let diffuse=nsv_scale(nmb_component(nsv_sub(nsv(1,1,1),f),mat[0]),(1-mat[2])/3.141592653589793);
+  return nsv_scale(nsv_add(spec,diffuse),nl);
+}
