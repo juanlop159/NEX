@@ -1,0 +1,33 @@
+# Unified authoring for ideal Coulomb (k=0) or compliant (k>0) bow.
+use "audio_string_bow_step.nex";
+use "audio_string_bristle_step.nex";
+use "audio_string_observe.nex";
+fn nsw_render(p,plan,s,count,weights,rows,k) {
+  let obs=nsg_observe_plan(p,count,weights); let schedule=naw_schedule(count,rows);
+  assert(k==0 || naw_bristle_stiffness(k)==k);
+  let initial=nsg_energy(p,s); assert(initial>=0 && initial<=0.05);
+  let out=array(2*count); let peak=0; let work=0; let heat=0; let loss=0; let numerical=0;
+  let sticks=0; let force_peak=0; let z=0; let i=0; let seg=0;
+  let ramp=max(1,floor((count-1)/2)); let attack=min(96,ramp); let release=min(480,ramp);
+  while i<count {
+    if i>=schedule[seg][0] { seg=seg+1; }
+    let v=nsg_observe(s,obs); let fade=min(1,min(i/attack,(count-1-i)/release));
+    out[2*i]=v[0]*fade; out[2*i+1]=v[1]*fade; peak=max(peak,max(abs(out[2*i]),abs(out[2*i+1])));
+    if k==0 {
+      let r=nsw_step(p,plan,s,schedule[seg][1],schedule[seg][2]);
+      s=r[0]; force_peak=max(force_peak,abs(r[1])); sticks=sticks+r[2];
+      work=work+r[3]; heat=heat+r[4]; loss=loss+r[5];
+    } else {
+      let r=nsw_bristle_step(p,plan,s,z,k,schedule[seg][1],schedule[seg][2]);
+      s=r[0]; z=r[1]; force_peak=max(force_peak,abs(r[2])); sticks=sticks+r[3];
+      work=work+r[4]; heat=heat+r[5]; numerical=numerical+r[6]; loss=loss+r[7];
+    }
+    i=i+1;
+  }
+  let scale=0.95/max(0.95,peak); i=0;
+  if scale<1 { while i<len(out) { out[i]=out[i]*scale; i=i+1; } }
+  let report=array(9); report[0]=initial; report[1]=nsw_bristle_energy(p,s,z,k);
+  report[2]=work; report[3]=loss; report[4]=heat; report[5]=numerical;
+  report[6]=sticks; report[7]=force_peak; report[8]=k*z*z/2;
+  let result=list(); push(result,out); push(result,report); return result;
+}
