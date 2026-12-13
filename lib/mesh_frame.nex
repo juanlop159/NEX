@@ -1,0 +1,41 @@
+# Five center-sampled semantic passes; optional four-sample beauty antialiasing.
+use "mesh_shade.nex";
+use "mesh_motion.nex";
+use "scene_passes.nex";
+fn nmf_pixel(cam,w,h,x,y,objects,positions,materials,lights,ambient,ao_radius) {
+  let dir=nscam_ray(cam,w,h,x,y); let hit=nmv_hit(cam[0],dir,objects,positions,1000000);
+  return nmr_radiance(cam[0],dir,hit,objects,positions,materials,lights,ambient,ao_radius);
+}
+fn nmf_frame(plan,i) {
+  let w=plan[0]; let h=plan[1]; let objects=plan[4]; let materials=plan[5]; let lights=plan[6];
+  let cam=plan[7][i]; let positions=plan[8][i]; let oldcam=plan[7][max(0,i-1)]; let oldpos=plan[8][max(0,i-1)];
+  let ambient=plan[9]; let exposure=plan[10]; let samples=plan[11]; let ao=plan[12];
+  let beauty=array(w*h*3); let ids=array(w*h*3); let depth=array(w*h*3); let normals=array(w*h*3); let motion=array(w*h*3);
+  let y=0;
+  while y<h {
+    let x=0;
+    while x<w {
+      let at=(y*w+x)*3; let dir=nscam_ray(cam,w,h,x+0.5,y+0.5);
+      let hit=nmv_hit(cam[0],dir,objects,positions,1000000);
+      nsp_write(ids,at,nsv(hit[3],hit[3],hit[3])); nsp_write(motion,at,nsv(128,128,0));
+      if hit[3]!=0 {
+        let s=nmv_surface(cam[0],dir,objects,hit);
+        nsp_write(depth,at,nsp_depth(nsv_dot(nsv_sub(s[0],cam[0]),cam[1])));
+        nsp_write(normals,at,nsv(nsp_signed_byte(s[1][0]),nsp_signed_byte(s[1][1]),nsp_signed_byte(s[1][2])));
+        if i>0 { nsp_write(motion,at,nmmotion(s[0],hit,objects,positions,oldpos,oldcam,w,h,x+0.5,y+0.5)); }
+      }
+      let color=nsv(0,0,0);
+      if samples==1 { color=nmr_radiance(cam[0],dir,hit,objects,positions,materials,lights,ambient,ao); }
+      else {
+        let j=0; while j<4 {
+          color=nsv_add(color,nmf_pixel(cam,w,h,x+0.25+0.5*(j%2),y+0.25+0.5*floor(j/2),objects,positions,materials,lights,ambient,ao));
+          j=j+1;
+        }
+        color=nsv_scale(color,0.25);
+      }
+      nsp_write(beauty,at,nmd_rgb(color,exposure)); x=x+1;
+    }
+    y=y+1;
+  }
+  let out=list(); push(out,beauty); push(out,ids); push(out,depth); push(out,normals); push(out,motion); return out;
+}

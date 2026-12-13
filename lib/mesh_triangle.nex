@@ -1,0 +1,19 @@
+# Precompute nondegenerate triangle edges and geometric normal.
+use "scene_vec3.nex";
+fn nmt_tri(a,b,c) {
+  let e=nsv_sub(b,a); let f=nsv_sub(c,a); let n=nsv_cross(e,f);
+  assert(nsv_dot(n,n)>0.000000000001);
+  let out=list(); push(out,a); push(out,e); push(out,f); push(out,nsv_unit(n)); return out;
+}
+# Two-sided Moller-Trumbore intersection; zero denotes a miss.
+fn nmt_hit(tri,origin,dir) {
+  let p=nsv_cross(dir,tri[2]); let det=nsv_dot(tri[1],p);
+  if abs(det)<0.000000000001 { return 0; }
+  let v=nsv_sub(origin,tri[0]); let u=nsv_dot(v,p)/det;
+  if u<0 || u>1 { return 0; }
+  let q=nsv_cross(v,tri[1]); let w=nsv_dot(dir,q)/det;
+  if w<0 || u+w>1 { return 0; }
+  let t=nsv_dot(tri[2],q)/det;
+  if t<=0.00001 { return 0; }
+  return t;
+}

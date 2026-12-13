@@ -1,0 +1,18 @@
+# Input depth maps are RGB24 mm; tolerance explicitly selected by the caller.
+use "../lib/mesh_depth_transport.nex";
+fn main() {
+  let mode=arg(0); let tolerance=arg(1);
+  assert(mode==0-1 || mode==0);
+  let prev=image_read("previous.png"); let w=prev[0]; let h=prev[1];
+  assert(w>=1 && w<=512 && h>=1 && h<=512);
+  let old=nsc_ids(nsc_image_shape(image_read("previous-id.png"),w,h),w*h);
+  let now=nsc_ids(nsc_image_shape(image_read("current-id.png"),w,h),w*h);
+  let flow=nsc_image_shape(image_read("motion.png"),w,h);
+  let depth=nmdt_decode(nsc_image_shape(image_read("previous-depth.png"),w,h),w*h);
+  let expected=nmdt_decode(nsc_image_shape(image_read("history.png"),w,h),w*h);
+  let r=nmdt_transport(prev[2],old,now,flow,depth,expected,w,h,tolerance);
+  if mode==0 { png("transported.png",w,h,r[0]); png("repair.png",w,h,r[1]); }
+  let s=concat("{\"schema\":\"nex-mesh-transport/1\",\"known_pixels\":",text(r[2]));
+  s=concat(s,concat(",\"repair_pixels\":",text(w*h-r[2])));
+  print(concat(s,concat(",\"depth_rejected\":",concat(text(r[3]),"}"))));
+}

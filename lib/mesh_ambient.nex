@@ -1,0 +1,16 @@
+# Four fixed hemisphere visibility probes; only modulates approximate ambient fill.
+use "mesh_visibility.nex";
+fn nma_visibility(point,n,objects,positions,radius) {
+  if radius==0 { return 1; }
+  let axis=nsv(0,1,0); if abs(n[1])>0.9 { axis=nsv(1,0,0); }
+  let tangent=nsv_unit(nsv_cross(n,axis)); let bitangent=nsv_cross(n,tangent);
+  let start=nsv_add(point,nsv_scale(n,0.0001)); let visible=0; let i=0;
+  while i<4 {
+    let side=tangent; if i>=2 { side=bitangent; }
+    if i%2==1 { side=nsv_scale(side,0-1); }
+    let dir=nsv_unit(nsv_add(n,side));
+    if nmv_hit(start,dir,objects,positions,radius)[3]==0 { visible=visible+1; }
+    i=i+1;
+  }
+  return visible/4;
+}

@@ -1,0 +1,32 @@
+# Guard nearest-neighbor temporal reuse with object identity AND previous depth.
+use "scene_condition.nex";
+fn nmdt_decode(rgb,pixels) {
+  assert(len(rgb)==pixels*3); let out=array(pixels); let i=0;
+  while i<pixels {
+    let at=i*3; let j=0;
+    while j<3 { let v=rgb[at+j]; assert(v>=0 && v<=255 && floor(v)==v); j=j+1; }
+    out[i]=65536*rgb[at]+256*rgb[at+1]+rgb[at+2]; i=i+1;
+  }
+  return out;
+}
+fn nmdt_transport(previous,old_id,new_id,motion,old_depth,expected,w,h,tolerance) {
+  let pixels=w*h;
+  assert(tolerance>=0 && tolerance<=1000 && floor(tolerance)==tolerance);
+  assert(len(old_depth)==pixels && len(expected)==pixels);
+  let r=nsc_transport(previous,old_id,new_id,motion,w,h);
+  let rejected=0; let i=0;
+  while i<pixels {
+    let at=i*3;
+    if r[1][at]==0 {
+      let x=floor(i%w-(motion[at]-128)/4+0.5);
+      let y=floor(floor(i/w)-(motion[at+1]-128)/4+0.5);
+      let src=y*w+x;
+      if expected[i]==0 || old_depth[src]==0 || abs(expected[i]-old_depth[src])>tolerance {
+        let j=0; while j<3 { r[0][at+j]=0; r[1][at+j]=255; j=j+1; }
+        rejected=rejected+1;
+      }
+    }
+    i=i+1;
+  }
+  r[2]=r[2]-rejected; push(r,rejected); return r;
+}

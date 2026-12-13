@@ -1,0 +1,14 @@
+# Direct lighting plus approximate environment fill, no global illumination claim.
+use "mesh_lights.nex";
+use "mesh_ambient.nex";
+use "mesh_display.nex";
+fn nmr_radiance(eye,dir,hit,objects,positions,materials,lights,ambient,ao_radius) {
+  if hit[3]==0 { return nmd_sky(dir); }
+  let s=nmv_surface(eye,dir,objects,hit); let mat=materials[s[2]];
+  let direct=nml_direct(s[0],s[1],nsv_scale(dir,0-1),mat,objects,positions,lights);
+  let ao=nma_visibility(s[0],s[1],objects,positions,ao_radius);
+  let fill=nsv_scale(mat[0],ambient*ao*(1-mat[2]));
+  let reflection=nsv_sub(dir,nsv_scale(s[1],2*nsv_dot(dir,s[1])));
+  let spec=nsv_scale(nmb_component(nmm_f0(mat),nmd_sky(reflection)),ambient*ao);
+  return nsv_add(direct,nsv_add(fill,spec));
+}

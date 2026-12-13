@@ -1,0 +1,35 @@
+# Object [id,start_xyz_mm,end_xyz_mm,material_index,vertices,faces].
+use "mesh_bounds.nex";
+use "mesh_triangle.nex";
+use "mesh_pose.nex";
+fn nmg_plan(rows,materials) {
+  assert(len(rows)>=1 && len(rows)<=24);
+  let seen=array(255); let out=list(); let total=0; let i=0;
+  while i<len(rows) {
+    let r=rows[i]; assert(len(r)==10 || len(r)==12);
+    let yaw0=0; let yaw1=0;
+    if len(r)==12 {
+      assert(abs(r[10])<=6284 && abs(r[11])<=6284 && floor(r[10])==r[10] && floor(r[11])==r[11]);
+      yaw0=r[10]/1000; yaw1=r[11]/1000;
+    }
+    let j=0; while j<8 { assert(floor(r[j])==r[j]); j=j+1; }
+    assert(r[0]>=1 && r[0]<=254 && seen[r[0]]==0); seen[r[0]]=1;
+    j=1; while j<7 { assert(abs(r[j])<=100000); j=j+1; }
+    assert(r[7]>=0 && r[7]<len(materials));
+    let vertices=list(); let raw=r[8]; assert(len(raw)>=9 && len(raw)%3==0 && len(raw)<=384);
+    j=0; while j<len(raw) { assert(abs(raw[j])<=20000 && floor(raw[j])==raw[j]); j=j+1; }
+    j=0; while j<len(raw) { push(vertices,nsv_read(raw,j,1000)); j=j+3; }
+    let faces=list(); let ids=r[9]; assert(len(ids)>=3 && len(ids)%3==0);
+    total=total+len(ids)/3; assert(total<=128);
+    j=0; while j<len(ids) { assert(ids[j]>=0 && ids[j]<len(vertices) && floor(ids[j])==ids[j]); j=j+1; }
+    j=0; while j<len(ids) { push(faces,nmt_tri(vertices[ids[j]],vertices[ids[j+1]],vertices[ids[j+2]])); j=j+3; }
+    let p=list(); push(p,r[0]); push(p,nsv_read(r,1,1000)); push(p,nsv_read(r,4,1000));
+    push(p,r[7]); push(p,nmb_bounds(vertices)); push(p,faces); push(p,yaw0); push(p,yaw1); push(out,p); i=i+1;
+  }
+  let result=list(); push(result,out); push(result,total); return result;
+}
+fn nmg_positions(objects,t) {
+  let p=list(); let i=0;
+  while i<len(objects) { push(p,nmp_state(objects[i][1],objects[i][2],t,objects[i][6],objects[i][7])); i=i+1; }
+  return p;
+}

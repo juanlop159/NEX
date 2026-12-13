@@ -1,0 +1,11 @@
+# Simple bounded display mapping for linear HDR beauty.
+use "scene_vec3.nex";
+fn nmd_channel(v,exposure) {
+  let x=max(0,v)*exposure;
+  return floor(255*sqrt(x/(1+x))+0.5);
+}
+fn nmd_rgb(v,exposure) { return nsv(nmd_channel(v[0],exposure),nmd_channel(v[1],exposure),nmd_channel(v[2],exposure)); }
+fn nmd_sky(dir) {
+  let t=max(0,min(1,0.5+0.5*dir[1]));
+  return nsv_mix(nsv(0.26,0.28,0.32),nsv(0.055,0.12,0.25),t);
+}

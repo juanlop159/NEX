@@ -1,0 +1,35 @@
+# Optional secondary-light beauty; center semantic passes remain identical.
+use "mesh_bounce.nex";
+use "mesh_job.nex";
+fn nmb_bounce_plan(job) {
+  let p=nmj_plan(job); let raw=json_get(job,"bounce_q1000");
+  assert(raw>=0 && raw<=1000 && floor(raw)==raw);
+  if raw>0 { assert(p[13]*7<=30000000); }
+  let r=list(); push(r,p); push(r,raw/1000); return r;
+}
+fn nmb_bounce_pixel(p,i,x,y,strength) {
+  let cam=p[7][i]; let dir=nscam_ray(cam,p[0],p[1],x,y);
+  let hit=nmv_hit(cam[0],dir,p[4],p[8][i],1000000);
+  return nmb_bounce_radiance(cam[0],dir,hit,p[4],p[8][i],p[5],p[6],p[9],p[12],strength);
+}
+fn nmb_bounce_frame(plan,i) {
+  let p=plan[0]; let strength=plan[1]; let r=nmf_frame(p,i);
+  if strength==0 { return r; }
+  let y=0;
+  while y<p[1] {
+    let x=0;
+    while x<p[0] {
+      let color=nsv(0,0,0);
+      if p[11]==1 { color=nmb_bounce_pixel(p,i,x+0.5,y+0.5,strength); }
+      else {
+        let j=0; while j<4 {
+          color=nsv_add(color,nmb_bounce_pixel(p,i,x+0.25+0.5*(j%2),y+0.25+0.5*floor(j/2),strength)); j=j+1;
+        }
+        color=nsv_scale(color,0.25);
+      }
+      nsp_write(r[0],(y*p[0]+x)*3,nmd_rgb(color,p[10])); x=x+1;
+    }
+    y=y+1;
+  }
+  return r;
+}

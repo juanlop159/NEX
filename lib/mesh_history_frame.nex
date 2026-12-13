@@ -1,0 +1,29 @@
+# Sixth semantic pass: expected previous-camera depth for each valid motion.
+use "mesh_job.nex";
+fn nmh_plan(job) {
+  let p=nmj_plan(job); assert(p[13]*2<=30000000); return p;
+}
+fn nmh_frame(p,i) {
+  let r=nmf_frame(p,i); let w=p[0]; let h=p[1]; let out=array(w*h*3);
+  if i==0 { push(r,out); return r; }
+  let cam=p[7][i]; let prev=p[7][i-1]; let pos=p[8][i]; let old=p[8][i-1];
+  let y=0;
+  while y<h {
+    let x=0;
+    while x<w {
+      let at=(y*w+x)*3;
+      if r[4][at+2]==255 {
+        let dir=nscam_ray(cam,w,h,x+0.5,y+0.5);
+        let hit=nmv_hit(cam[0],dir,p[4],pos,1000000);
+        assert(hit[3]!=0);
+        let s=nmv_surface(cam[0],dir,p[4],hit);
+        let history=nmm_history(s[0],hit,p[4],pos,old,prev,w,h,x+0.5,y+0.5);
+        assert(history[0][0]==r[4][at] && history[0][1]==r[4][at+1] && history[0][2]==255);
+        nsp_write(out,at,nsp_depth(history[1]));
+      }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  push(r,out); return r;
+}

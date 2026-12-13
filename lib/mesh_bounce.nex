@@ -1,0 +1,30 @@
+# Bounded secondary reflection/diffuse quadrature. A reference preview,
+# not a Monte Carlo path tracer or calibrated global illumination.
+use "mesh_shade.nex";
+fn nmb_secondary(point,n,dir,mat,objects,positions,materials,lights,ambient,ao_radius) {
+  let origin=nsv_add(point,nsv_scale(n,0.0001));
+  let reflected=nsv_sub(dir,nsv_scale(n,2*nsv_dot(dir,n)));
+  let refl=nmv_hit(origin,reflected,objects,positions,1000000);
+  let mirror=nmr_radiance(origin,reflected,refl,objects,positions,materials,lights,ambient,ao_radius);
+  let fresnel=nmm_fresnel(nmm_f0(mat),max(0,nsv_dot(n,nsv_scale(dir,0-1))));
+  let result=nsv_scale(nmb_component(mirror,fresnel),(1-mat[1])*(1-mat[1]));
+  if mat[2]==1 { return result; }
+  let axis=nsv(0,1,0); if abs(n[1])>0.9 { axis=nsv(1,0,0); }
+  let tangent=nsv_unit(nsv_cross(n,axis)); let bitangent=nsv_cross(n,tangent);
+  let total=nsv(0,0,0); let i=0;
+  while i<4 {
+    let side=tangent; if i>=2 { side=bitangent; }
+    if i%2==1 { side=nsv_scale(side,0-1); }
+    let ray=nsv_unit(nsv_add(n,side));
+    let hit=nmv_hit(origin,ray,objects,positions,1000000);
+    total=nsv_add(total,nmr_radiance(origin,ray,hit,objects,positions,materials,lights,ambient,ao_radius));
+    i=i+1;
+  }
+  return nsv_add(result,nsv_scale(nmb_component(total,mat[0]),0.25*(1-mat[2])*(1-mat[1]*0.5)));
+}
+fn nmb_bounce_radiance(eye,dir,hit,objects,positions,materials,lights,ambient,ao_radius,strength) {
+  let primary=nmr_radiance(eye,dir,hit,objects,positions,materials,lights,ambient,ao_radius);
+  if hit[3]==0 || strength==0 { return primary; }
+  let s=nmv_surface(eye,dir,objects,hit); let mat=materials[s[2]];
+  return nsv_add(primary,nsv_scale(nmb_secondary(s[0],s[1],dir,mat,objects,positions,materials,lights,ambient,ao_radius),strength));
+}
