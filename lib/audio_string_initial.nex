@@ -1,0 +1,24 @@
+# Bounded pluck and standing-wave initial conditions.
+use "audio_string_grid.nex";
+fn nsg_pluck(p,node,height_nm) {
+  let n=p[0]; assert(node>=1 && node<n && floor(node)==node);
+  assert(abs(height_nm)<=10000000 && floor(height_nm)==height_nm);
+  let q=array(n+1); let i=1;
+  while i<n {
+    if i<=node { q[i]=height_nm/1000000000*i/node; }
+    else { q[i]=height_nm/1000000000*(n-i)/(n-node); }
+    i=i+1;
+  }
+  return nsg_displacement(p,q);
+}
+fn nsg_mode(p,mode,height_nm) {
+  let n=p[0]; assert(mode>=1 && mode<n && floor(mode)==mode);
+  assert(abs(height_nm)<=10000000 && floor(height_nm)==height_nm);
+  let q=array(n+1); let i=1;
+  while i<n { q[i]=height_nm/1000000000*sin(3.141592653589793*mode*i/n); i=i+1; }
+  return nsg_displacement(p,q);
+}
+fn nsg_frequency(p,mode) {
+  let n=p[0]; assert(mode>=1 && mode<n && floor(mode)==mode);
+  return p[6]*mode/(2*n*p[1]);
+}
