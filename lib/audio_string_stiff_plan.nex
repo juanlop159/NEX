@@ -1,0 +1,11 @@
+# Simply supported stiff string: Euler-Bernoulli bending plus tension.
+# rigidity_nano_Nm2 is EI in 1e-9 N m^2.
+use "audio_string_grid.nex";
+fn nst_plan(spec,rigidity) {
+  let p=nsg_plan(spec);
+  assert(rigidity>=0 && rigidity<=100000000 && floor(rigidity)==rigidity);
+  let ei=rigidity/1000000000; let dx=p[1]; let mu=p[2]/dx;
+  let beta=ei/(mu*dx*dx*dx*dx*48000*48000);
+  assert(4*p[4]+16*beta<=3.24);
+  let out=list(); push(out,p); push(out,ei); push(out,beta); return out;
+}
