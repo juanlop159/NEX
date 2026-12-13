@@ -1,16 +1,22 @@
 # Resolve optional acoustic body modes independently of strike and room.
 use "audio_plate_design.nex";
+use "audio_orthotropic_plate.nex";
 use "audio_string_sequence.nex";
 fn nab_job(job,count) {
   let seen=0; let modes=list(); let designs=list(); let i=0;
   while i+1<len(job) {
     if job[i]=="audio_body_modes" { assert(!seen); seen=1; modes=job[i+1]; }
     if job[i]=="audio_plate_modes" { assert(!seen); seen=2; designs=job[i+1]; }
+    if job[i]=="audio_orthotropic_modes" { assert(!seen); seen=3; designs=job[i+1]; }
     i=i+2;
   }
   if seen==2 {
     assert(len(designs)>=1 && len(designs)<=8);
     i=0; while i<len(designs) { push(modes,nap_mode(designs[i])); i=i+1; }
+  }
+  if seen==3 {
+    assert(len(designs)>=1 && len(designs)<=8);
+    i=0; while i<len(designs) { push(modes,nao_mode(designs[i])); i=i+1; }
   }
   let out=list(); push(out,seen); push(out,modes);
   if seen { push(out,nab_plan(count,modes)); }
@@ -24,6 +30,10 @@ fn nab_manifest(s,body) {
   s=concat(s,concat(",\"audio_body_sample_pairs\":",text(body[2][1])));
   if body[0]==2 {
     s=concat(s,",\"audio_body_source\":\"ideal-plate/1\"");
+    s=concat(s,concat(",\"audio_body_resolved_modes\":",nasd_events_json(body[1])));
+  }
+  if body[0]==3 {
+    s=concat(s,",\"audio_body_source\":\"ideal-orthotropic-plate/1\"");
     s=concat(s,concat(",\"audio_body_resolved_modes\":",nasd_events_json(body[1])));
   }
   return s;
