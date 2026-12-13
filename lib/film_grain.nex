@@ -1,0 +1,17 @@
+# Deterministic monochrome display-domain grain with a caller-selected seed.
+use "film_rgb.nex";
+use "mesh_texture_noise.nex";
+fn nfn_grain(rgb,w,h,amplitude,seed) {
+  nfr_validate(rgb,w,h);
+  assert(amplitude>=0 && amplitude<=32 && floor(amplitude)==amplitude);
+  assert(seed>=0 && seed<=65520 && floor(seed)==seed);
+  if amplitude==0 { return rgb; }
+  let out=array(len(rgb)); let i=0;
+  while i<w*h {
+    let delta=amplitude*(2*nmtx_hash(i%w,floor(i/w),seed)-1);
+    let j=0;
+    while j<3 { let at=3*i+j; out[at]=floor(max(0,min(255,rgb[at]+delta))+0.5); j=j+1; }
+    i=i+1;
+  }
+  return out;
+}
