@@ -4,7 +4,7 @@ use "mesh_visibility.nex";
 use "scene_motion.nex";
 fn nmmotion(point,hit,objects,positions,previous,cam,w,h,x,y) {
   if hit[3]==0 { return nsv(128,128,0); }
-  let i=hit[1]; let prior=nsv_add(point,nsv_sub(previous[i],positions[i]));
+  let i=hit[1]; let prior=nmp_previous(point,positions[i],previous[i]);
   let p=nscam_project(cam,w,h,prior);
   if p[2]<=0 || p[0]<0 || p[0]>=w || p[1]<0 || p[1]>=h { return nsv(128,128,0); }
   let delta=nsv_sub(prior,cam[0]); let d=sqrt(nsv_dot(delta,delta));
