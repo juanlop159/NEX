@@ -1,0 +1,22 @@
+# Historical samples are the model's own original RGB, not analytic target colors.
+use "../lib/rm_restore.nex";
+use "../lib/ro_correspondence.nex";
+fn main() {
+  let mode=nstg_int(arg(0),0,3); let blend=nstg_int(arg(1),0,1000); let p=nstg_plan(5,8,8);
+  let sc=nro_scene(p,0.35,0-0.45); let hist=nro_history(p,sc,0.35,0-0.45); let uv=nrm_uv(p,sc);
+  let obs=array(p[3]); let eligible=array(p[3]); let base=array(3*p[3]); let f=0;
+  while f<5 {
+    let img=image_read(concat(concat("frame_00",text(f)),".png")); assert(img[0]==8 && img[1]==8 && len(img[2])==192);
+    let i=0; while i<64 { let a=f*64+i;
+      if f==0 || f==2 { obs[a]=1; } if f>0 && obs[a]==0 && hist[a]==0 { eligible[a]=1; }
+      let c=0; while c<3 { base[3*a+c]=img[2][3*i+c]/255; c=c+1; } i=i+1;
+    } f=f+1;
+  }
+  let r=nrm_restore(p,sc[2],uv,base,obs,base,eligible,mode,0.45,4,blend);
+  let n=0; let a=0; let b=0; let reused=0; let old=0; let fits=0; let i=0;
+  while i<p[3] { if eligible[i] {
+    if r[1][i]>0 { reused=reused+1; } if r[3][i]>1 { old=old+1; } if r[2][i]==2 { fits=fits+1; }
+    let c=0; while c<3 { let k=3*i+c; let x=base[k]-sc[0][k]; let y=r[0][k]-sc[0][k]; a=a+x*x; b=b+y*y; n=n+1; c=c+1; }
+  } i=i+1; }
+  print(n); print(reused); print(old); print(fits); print(a/max(1,n)); print(b/max(1,n));
+}
