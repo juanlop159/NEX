@@ -1,0 +1,19 @@
+# Backward nearest-center correspondence. Zero means unavailable; index+1 otherwise.
+# Visibility of same material point checked analytically, then nearest visible ID.
+use "ro_scene.nex";
+fn nro_history(p,scene,shift,speed) {
+  let n=p[3]; let area=p[1]*p[2]; let out=array(n); let i=area;
+  while i<n {
+    let f=floor(i/area); let t=2*f/max(1,p[0]-1)-1; let oldt=2*(f-1)/max(1,p[0]-1)-1;
+    let id=scene[2][i]; let x=(2*(i%p[2])+1)/p[2]-1; let y=(2*(floor(i/p[2])%p[1])+1)/p[1]-1;
+    let px=x; let py=y; let depth=4;
+    if id>0 { let a=nro_pose(t,shift,speed,id); let b=nro_pose(oldt,shift,speed,id); px=x-a[0]+b[0]; py=y-a[1]+b[1]; depth=b[3]; }
+    let a=nro_pose(oldt,shift,speed,1); let b=nro_pose(oldt,shift,speed,2); let visible=1;
+    if id!=1 && a[3]<=depth && (px-a[0])*(px-a[0])+(py-a[1])*(py-a[1])<=a[2]*a[2] { visible=0; }
+    if id!=2 && b[3]<depth && (px-b[0])*(px-b[0])+(py-b[1])*(py-b[1])<=b[2]*b[2] { visible=0; }
+    let u=floor((px+1)*p[2]/2); let v=floor((py+1)*p[1]/2);
+    if visible && u>=0 && u<p[2] && v>=0 && v<p[1] {
+      let j=(f-1)*area+v*p[2]+u; if scene[2][j]==id { out[i]=j+1; }
+    } i=i+1;
+  } return out;
+}
