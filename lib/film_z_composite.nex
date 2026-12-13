@@ -1,0 +1,20 @@
+# Two same-camera layers; nearer valid depth wins, ties use lower ID then A.
+use "film_id_depth.nex";
+fn nfz_select(aid,az,bid,bz,w,h) {
+  nfd_pair(aid,az,w,h); nfd_pair(bid,bz,w,h);
+  let out=array(w*h); let i=0;
+  while i<len(out) {
+    if bid[i]!=0 && (aid[i]==0 || bz[i]<az[i] || (bz[i]==az[i] && bid[i]<aid[i])) { out[i]=1; }
+    i=i+1;
+  }
+  return out;
+}
+fn nfz_apply(a,b,select,w,h) {
+  nfr_validate(a,w,h); nfr_validate(b,w,h); assert(len(select)==w*h);
+  let out=array(len(a)); let i=0;
+  while i<len(select) {
+    assert(select[i]==0 || select[i]==1); let src=a; if select[i] { src=b; }
+    let j=0; while j<3 { out[i*3+j]=src[i*3+j]; j=j+1; } i=i+1;
+  }
+  return out;
+}
