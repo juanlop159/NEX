@@ -3,11 +3,12 @@ use "mesh_geometry.nex";
 fn nmv_hit(eye,dir,objects,positions,limit) {
   let best=limit; let oi=0-1; let fi=0-1; let id=0; let i=0;
   while i<len(objects) {
-    let obj=objects[i]; let origin=nsv_sub(eye,positions[i]);
-    if nmb_hit(obj[4],origin,dir,best) {
+    let obj=objects[i]; let origin=nmp_local(eye,positions[i]);
+    let local_dir=nmp_yaw(dir,0-positions[i][3]);
+    if nmb_hit(obj[4],origin,local_dir,best) {
       let j=0;
       while j<len(obj[5]) {
-        let d=nmt_hit(obj[5][j],origin,dir);
+        let d=nmt_hit(obj[5][j],origin,local_dir);
         if d>0 && (d<best || (d==best && id!=0 && obj[0]<id)) { best=d; oi=i; fi=j; id=obj[0]; }
         j=j+1;
       }
@@ -15,10 +16,12 @@ fn nmv_hit(eye,dir,objects,positions,limit) {
     i=i+1;
   }
   if id==0 { best=0; }
-  let r=array(4); r[0]=best; r[1]=oi; r[2]=fi; r[3]=id; return r;
+  let r=array(5); r[0]=best; r[1]=oi; r[2]=fi; r[3]=id;
+  if oi>=0 { r[4]=positions[oi][3]; }
+  return r;
 }
 fn nmv_surface(eye,dir,objects,hit) {
-  let obj=objects[hit[1]]; let n=obj[5][hit[2]][3];
+  let obj=objects[hit[1]]; let n=nmp_yaw(obj[5][hit[2]][3],hit[4]);
   if nsv_dot(n,dir)>0 { n=nsv_scale(n,0-1); }
   let p=list(); push(p,nsv_add(eye,nsv_scale(dir,hit[0]))); push(p,n); push(p,obj[3]); return p;
 }
