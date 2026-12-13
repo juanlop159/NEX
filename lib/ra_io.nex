@@ -1,0 +1,22 @@
+use "ra_job.nex";
+use "rm_io.nex";
+fn nra_read(j) {
+  let p=j[0]; let area=p[1]*p[2]; let rgb=array(3*p[3]); let obs=array(p[3]); let eligible=array(p[3]); let f=0;
+  while f<p[0] { let img=image_read(nrm_filename("candidate_",f)); assert(img[0]==p[2] && img[1]==p[1] && len(img[2])==3*area);
+    let a=nrm_read_mask(nrm_filename("observed_",f),p); let b=nrm_read_mask(nrm_filename("eligible_",f),p); let i=0;
+    while i<area { let k=f*area+i; obs[k]=a[i]; eligible[k]=b[i]; let c=0;
+      while c<3 { let v=nstg_int(img[2][3*i+c],0,255)/255; rgb[3*k+c]=v*v; c=c+1; } i=i+1; } f=f+1;
+  } let r=list(); push(r,rgb); push(r,obs); push(r,eligible); return r;
+}
+fn nra_byte(v) { return floor(255*sqrt(max(0,min(1,v)))+0.5); }
+fn nra_save(p,r,mode) {
+  let area=p[1]*p[2]; let f=0; while f<p[0] { if mode==0 || mode==f+1 {
+    let rgb=array(3*area); let source=array(3*area); let confidence=array(3*area); let support=array(3*area); let age=array(3*area); let i=0;
+    while i<area { let k=f*area+i; let s=r[1][k]; let n=r[3][k]; let c=0;
+      while c<3 { rgb[3*i+c]=nra_byte(r[0][3*k+c]); confidence[3*i+c]=floor(255*r[2][k]+0.5); age[3*i+c]=r[4][k]; c=c+1; }
+      source[3*i]=floor(s/65536); source[3*i+1]=floor(s/256)%256; source[3*i+2]=s%256;
+      support[3*i]=floor(n/65536); support[3*i+1]=floor(n/256)%256; support[3*i+2]=n%256;
+    } png(nrm_filename("frame_",f),p[2],p[1],rgb); png(nrm_filename("source_",f),p[2],p[1],source);
+    png(nrm_filename("confidence_",f),p[2],p[1],confidence); png(nrm_filename("support_",f),p[2],p[1],support); png(nrm_filename("age_",f),p[2],p[1],age);
+  } f=f+1; } return 0;
+}
