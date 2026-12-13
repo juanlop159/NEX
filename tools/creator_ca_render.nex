@@ -1,0 +1,8 @@
+use "../lib/ca_render.nex";
+fn main() {
+  let mode=arg(0); let job=nca_job(json_parse(read("ca-scene.json"))); let p=job[0]; nstg_int(mode,0-1,p[0]);
+  let w=nca_load(read("ca-weights.json"));
+  if mode>=0 { let z=nca_generate(p,w,job[2],job[3],job[4],job[1]); nca_save(job,z,mode); }
+  let s=concat("{\"schema\":\"nex-ca-scene/1\",\"frames\":",text(p[0])); s=concat(s,concat(",\"width\":",text(p[2])));
+  s=concat(s,concat(",\"height\":",text(p[1]))); s=concat(s,concat(",\"fps\":",text(job[5]))); print(concat(s,",\"parameters\":97,\"external_weights\":0}"));
+}
