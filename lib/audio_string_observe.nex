@@ -1,0 +1,17 @@
+# Two signed-gain fractional velocity pickups; observation is not pressure.
+use "audio_string_pickup.nex";
+fn nsg_observe_plan(p,count,rows) {
+  assert(count>=2 && count<=96000 && floor(count)==count && count*p[0]<=3000000);
+  assert(len(rows)==2); let out=list(); let i=0;
+  while i<2 {
+    let row=rows[i]; assert(len(row)==2);
+    assert(abs(row[1])<=32767 && floor(row[1])==row[1]);
+    let a=list(); push(a,nsg_pickup_plan(p,row[0])); push(a,row[1]/32767); push(out,a); i=i+1;
+  }
+  return out;
+}
+fn nsg_observe(s,plan) {
+  let a=array(2); let i=0;
+  while i<2 { a[i]=nsg_pickup_velocity(s,plan[i][0])*plan[i][1]; i=i+1; }
+  return a;
+}
