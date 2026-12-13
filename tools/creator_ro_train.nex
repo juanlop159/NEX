@@ -1,0 +1,5 @@
+use "../lib/ro_checkpoint.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0); let j=nro_job(json_parse(read("ro-job.json")));
+  if mode==0 { write_text("ro-weights.json",nro_pack(nro_job_train(j),j)); } print("nex-ro-flow/1");
+}
