@@ -1,0 +1,13 @@
+# Explicit bounded conditional sequence job, with artistic color mapping after inference.
+use "ca_sample.nex";
+use "json.nex";
+fn nca_job(j) {
+  let frames=nstg_int(json_get(j,"frames"),1,8); let h=nstg_int(json_get(j,"height"),2,16); let w=nstg_int(json_get(j,"width"),2,16);
+  let p=nstg_plan(frames,h,w); let steps=nstg_int(json_get(j,"steps"),2,16); assert(p[3]*steps<=2048);
+  let seed=nstg_int(json_get(j,"noise_seed"),1,2147483646);
+  let shift=nstg_int(json_get(j,"shift_q1000"),0-1000,1000); let speed=nstg_int(json_get(j,"speed_q1000"),0-1000,1000);
+  let fps=nstg_int(json_get(j,"fps"),1,60); assert(48000%fps==0);
+  let colors=json_get(j,"colors"); assert(len(colors)==6); let i=0;
+  while i<6 { nstg_int(colors[i],0,255); i=i+1; }
+  let out=list(); push(out,p); push(out,steps); push(out,seed); push(out,shift/1000); push(out,speed/1000); push(out,fps); push(out,colors); return out;
+}
