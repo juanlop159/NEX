@@ -1,0 +1,9 @@
+# Horizontal rectangular surface centered on XZ.
+use "mesh_primitive_base.nex";
+fn nmpg_plane(x,z) {
+  nmpg_dimension(x); nmpg_dimension(z);
+  let v=list(); let f=list(); let a=x/2; let b=z/2;
+  nmpg_vertex(v,0-a,0,0-b); nmpg_vertex(v,0-a,0,b);
+  nmpg_vertex(v,a,0,b); nmpg_vertex(v,a,0,0-b);
+  nmpg_quad(f,0,1,2,3); return nmpg_result(v,f);
+}
