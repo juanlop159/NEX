@@ -1,0 +1,37 @@
+# Bridge analytic RGB-occlusion geometry to the general surface-memory input contract.
+use "rm_io.nex";
+use "ro_correspondence.nex";
+fn nrm_ro_prepare(scenejob,policy) {
+  let p=nstg_plan(json_get(scenejob,"frames"),json_get(scenejob,"height"),json_get(scenejob,"width"));
+  let shift=nstg_int(json_get(scenejob,"shift_q1000"),0-1000,1000)/1000;
+  let speed=nstg_int(json_get(scenejob,"speed_q1000"),0-1000,1000)/1000;
+  let selected=json_get(policy,"observed_frames"); assert(len(selected)>=1 && len(selected)<=p[0]);
+  let frames=array(p[0]); let i=0; while i<len(selected) { let f=nstg_int(selected[i],0,p[0]-1); assert(frames[f]==0); frames[f]=1; i=i+1; }
+  let sc=nro_scene(p,shift,speed); let history=nro_history(p,sc,shift,speed); let uv=nrm_uv(p,sc); let coords=array(len(uv));
+  i=0; while i<len(uv) { coords[i]=floor(1000*uv[i]+0.5); i=i+1; }
+  let j=list(); push(j,"frames"); push(j,p[0]); push(j,"height"); push(j,p[1]); push(j,"width"); push(j,p[2]);
+  push(j,"ids"); push(j,sc[2]); push(j,"uv_q1000"); push(j,coords);
+  push(j,"method"); push(j,json_get(policy,"method")); push(j,"radius_q1000"); push(j,json_get(policy,"radius_q1000"));
+  push(j,"horizon"); push(j,json_get(policy,"horizon")); push(j,"blend_q1000"); push(j,json_get(policy,"blend_q1000"));
+  let plan=nrm_job(j); let area=p[1]*p[2]; let obs=array(p[3]); let eligible=array(p[3]); let rgb=array(3*p[3]); let f=0;
+  while f<p[0] {
+    let img=image_read(nrm_filename("frame_",f)); assert(img[0]==p[2] && img[1]==p[1] && len(img[2])==3*area); i=0;
+    while i<area { let a=f*area+i; obs[a]=frames[f]; if f>0 && frames[f]==0 && history[a]==0 { eligible[a]=1; }
+      let c=0; while c<3 { rgb[3*a+c]=nstg_int(img[2][3*i+c],0,255); c=c+1; } i=i+1; } f=f+1;
+  }
+  let r=list(); push(r,plan); push(r,coords); push(r,rgb); push(r,obs); push(r,eligible); return r;
+}
+fn nrm_ro_array(a) {
+  let s="["; let i=0; while i<len(a) { if i>0 { s=concat(s,","); } s=concat(s,text(a[i])); i=i+1; } return concat(s,"]");
+}
+fn nrm_ro_write(r) {
+  let j=r[0]; let p=j[0]; let area=p[1]*p[2]; let f=0;
+  let s=concat("{\"frames\":",text(p[0])); s=concat(s,concat(",\"height\":",text(p[1]))); s=concat(s,concat(",\"width\":",text(p[2])));
+  s=concat(s,concat(",\"ids\":",nrm_ro_array(j[1]))); s=concat(s,concat(",\"uv_q1000\":",nrm_ro_array(r[1])));
+  s=concat(s,concat(",\"method\":",text(j[3]))); s=concat(s,concat(",\"radius_q1000\":",text(floor(j[4]*1000+0.5))));
+  s=concat(s,concat(",\"horizon\":",text(j[5]))); s=concat(s,concat(",\"blend_q1000\":",text(j[6]))); write_text("surface-memory.json",concat(s,"}"));
+  while f<p[0] { let rgb=array(3*area); let obs=array(3*area); let eligible=array(3*area); let i=0;
+    while i<area { let a=f*area+i; let c=0; while c<3 { rgb[3*i+c]=r[2][3*a+c]; obs[3*i+c]=255*r[3][a]; eligible[3*i+c]=255*r[4][a]; c=c+1; } i=i+1; }
+    png(nrm_filename("candidate_",f),p[2],p[1],rgb); png(nrm_filename("observed_",f),p[2],p[1],obs); png(nrm_filename("eligible_",f),p[2],p[1],eligible); f=f+1;
+  } return 0;
+}
