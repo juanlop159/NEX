@@ -9,6 +9,7 @@ fn nra_read(j) {
   } let r=list(); push(r,rgb); push(r,obs); push(r,eligible); return r;
 }
 fn nra_byte(v) { return floor(255*sqrt(max(0,min(1,v)))+0.5); }
+# Source and support use RGB24 integers; confidence and age use replicated bytes.
 fn nra_save(p,r,mode) {
   let area=p[1]*p[2]; let f=0; while f<p[0] { if mode==0 || mode==f+1 {
     let rgb=array(3*area); let source=array(3*area); let confidence=array(3*area); let support=array(3*area); let age=array(3*area); let i=0;
