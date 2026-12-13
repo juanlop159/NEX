@@ -1,0 +1,24 @@
+# Checkpointable full optimizer state and random stream, no hidden global RNG.
+use "ca_adam.nex";
+fn nca_resume_init(seed,rate_q1000,clip_q1000) {
+  nstg_int(seed,1,2147483646); nstg_int(rate_q1000,1,100); nstg_int(clip_q1000,1,10000);
+  let w=nca_init(seed); let r=list(); push(r,w); push(r,nca_zero_groups(w)); push(r,nca_zero_groups(w));
+  push(r,seed); push(r,seed); push(r,0); push(r,rate_q1000); push(r,clip_q1000); return r;
+}
+fn nca_resume_validate(s) {
+  assert(len(s)==8); nca_weights(s[0]); assert(len(s[1])==6 && len(s[2])==6);
+  nstg_int(s[3],1,2147483646); nstg_int(s[4],1,2147483646); nstg_int(s[5],0,256);
+  nstg_int(s[6],1,100); nstg_int(s[7],1,10000);
+  let k=0; while k<6 { assert(len(s[1][k])==len(s[0][k]) && len(s[2][k])==len(s[0][k])); let i=0;
+    while i<len(s[0][k]) { assert(abs(s[1][k][i])<=10 && s[2][k][i]>=0 && s[2][k][i]<=100); i=i+1; } k=k+1;
+  } return s;
+}
+fn nca_resume_train(s,updates) {
+  nca_resume_validate(s); nstg_int(updates,1,256-s[5]); let p=nstg_plan(3,3,3); let i=0; let seed=s[4];
+  while i<updates {
+    seed=nca_rng(seed); let shift=seed%3-1; seed=nca_rng(seed); let speed=seed%3-1;
+    seed=nca_rng(seed); let t=seed/2147483647; seed=nca_rng(seed);
+    let d=nca_sample(p,seed,shift,speed,t); let g=nca_gradient(p,d[0],s[0],d[1]);
+    s[5]=s[5]+1; nca_adam_step(s[0],s[1],s[2],g,s[5],s[6]/1000,s[7]/1000); i=i+1;
+  } s[4]=seed; return nca_resume_validate(s);
+}
