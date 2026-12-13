@@ -17,11 +17,19 @@ def validate(count,modes):
     assert sum(abs(m[2]) for m in modes)<=32767
 
 def modes_for(job):
-    if "audio_plate_modes" in job:
-        assert "audio_body_modes" not in job
+    sources = [k for k in ("audio_body_modes","audio_plate_modes","audio_orthotropic_modes") if k in job]
+    assert len(sources)<=1
+    if not sources: return None
+    key=sources[0]
+    values=job[key]
+    assert isinstance(values,list) and 1<=len(values)<=8
+    if key=="audio_plate_modes":
         from sd15_audio_plate import resolve_modes
-        return resolve_modes(job["audio_plate_modes"])
-    return job.get("audio_body_modes")
+        return resolve_modes(values)
+    if key=="audio_orthotropic_modes":
+        from audio_orthotropic_check import resolve
+        return [resolve(s) for s in values]
+    return values
 
 def plan(count,job):
     modes=modes_for(job)
@@ -33,6 +41,8 @@ def plan(count,job):
                 audio_body_sample_pairs=len(modes)*count)
     if "audio_plate_modes" in job:
         result.update(audio_body_source="ideal-plate/1",audio_body_resolved_modes=modes)
+    if "audio_orthotropic_modes" in job:
+        result.update(audio_body_source="ideal-orthotropic-plate/1",audio_body_resolved_modes=modes)
     return result
 
 def impulse(mode,count):
