@@ -1,0 +1,38 @@
+# Small coordinate MLP, initialized locally. No pretrained weights.
+fn nof_rng(state) { return (state*16807)%2147483647; }
+fn nof_features(x,y,t) {
+  let a=array(9); a[0]=1; a[1]=x; a[2]=y; a[3]=t;
+  a[4]=x*y; a[5]=x*t; a[6]=y*t; a[7]=x*x; a[8]=y*y; return a;
+}
+fn nof_init(seed) {
+  assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
+  let w=array(75); let i=0;
+  while i<len(w) { seed=nof_rng(seed); w[i]=(2*seed/2147483647-1)*0.2; i=i+1; }
+  return w;
+}
+fn nof_forward(w,x) {
+  assert(len(w)==75 && len(x)==9); let h=array(6); let d=array(6); let j=0;
+  while j<6 {
+    let z=0; let i=0;
+    while i<9 { z=z+w[j*9+i]*x[i]; i=i+1; }
+    let den=1+abs(z); h[j]=z/den; d[j]=1/(den*den); j=j+1;
+  }
+  let o=array(3); let c=0;
+  while c<3 {
+    let z=w[54+c*7]; j=0;
+    while j<6 { z=z+w[55+c*7+j]*h[j]; j=j+1; }
+    o[c]=z; c=c+1;
+  }
+  let r=list(); push(r,h); push(r,d); push(r,o); return r;
+}
+fn nof_gradient(w,x,target) {
+  let r=nof_forward(w,x); let g=array(75); let dh=array(6); let c=0;
+  while c<3 {
+    let e=2*(r[2][c]-target[c])/3; g[54+c*7]=e; let j=0;
+    while j<6 { g[55+c*7+j]=e*r[0][j]; dh[j]=dh[j]+e*w[55+c*7+j]; j=j+1; }
+    c=c+1;
+  }
+  let j=0;
+  while j<6 { let i=0; while i<9 { g[j*9+i]=dh[j]*r[1][j]*x[i]; i=i+1; } j=j+1; }
+  return g;
+}

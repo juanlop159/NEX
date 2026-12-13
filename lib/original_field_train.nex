@@ -1,0 +1,23 @@
+use "original_field.nex";
+use "original_scene_data.nex";
+fn nof_train(seed,steps) {
+  assert(steps>=1 && steps<=4096 && floor(steps)==steps);
+  let w=nof_init(seed); let before=nof_loss(w,1); let i=0;
+  while i<steps {
+    seed=nof_rng(seed); let x=(2*(seed%8)+1)/8-1;
+    seed=nof_rng(seed); let y=(2*(seed%8)+1)/8-1;
+    seed=nof_rng(seed); let t=seed%3-1;
+    let g=nof_gradient(w,nof_features(x,y,t),nof_target(x,y,t)); let j=0;
+    let rate=0.08/(1+i/steps);
+    while j<len(w) { w[j]=w[j]-rate*g[j]; j=j+1; } i=i+1;
+  }
+  let r=list(); push(r,w); push(r,before); push(r,nof_loss(w,1)); push(r,nof_loss(w,0)); return r;
+}
+fn nof_frame(w,side,t) {
+  assert(side>=8 && side<=64 && floor(side)==side && t>=0-1 && t<=1);
+  let rgb=array(side*side*3); let y=0;
+  while y<side { let x=0; while x<side {
+    let p=nof_forward(w,nof_features((2*x+1)/side-1,(2*y+1)/side-1,t))[2]; let c=0;
+    while c<3 { rgb[(y*side+x)*3+c]=floor(255*max(0,min(1,p[c]))+0.5); c=c+1; } x=x+1;
+  } y=y+1; } return rgb;
+}

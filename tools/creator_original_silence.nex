@@ -1,0 +1,8 @@
+# Explicit silent soundtrack for the existing NEX movie muxer.
+fn main() {
+  let frames=arg(0); let fps=arg(1);
+  assert(frames>=1 && frames<=120 && floor(frames)==frames);
+  assert(fps>=1 && fps<=60 && floor(fps)==fps && 48000%fps==0);
+  let count=frames*(48000/fps); assert(count<=480000);
+  wav("resonance.wav",48000,array(count*2)); print(count);
+}

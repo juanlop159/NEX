@@ -1,0 +1,7 @@
+use "../lib/original_field.nex";
+use "../lib/original_scene_data.nex";
+fn main() {
+  let w=nof_init(17); let x=nof_features(0.23,0-0.41,0.5);
+  let target=nof_target(0.23,0-0.41,0.5); let g=nof_gradient(w,x,target);
+  let i=0; while i<len(g) { print(g[i]); i=i+1; }
+}
