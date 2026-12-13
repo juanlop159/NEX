@@ -1,0 +1,17 @@
+# [position_q1000000, mass_mg, stiffness_N_m2, gap_nm, damping_micro_Ns_m]
+use "audio_string_contact_response.nex";
+use "audio_hammer_visco_law.nex";
+fn nsh_plan(p,spec) {
+  assert(len(spec)==5); let i=0;
+  while i<5 { assert(floor(spec[i])==spec[i]); i=i+1; }
+  let contact=nsc_plan(p,spec[0]);
+  assert(spec[1]>=100 && spec[1]<=100000);
+  assert(spec[2]>=1000000 && spec[2]<=10000000000);
+  assert(spec[3]>=0 && spec[3]<=1000000);
+  assert(spec[4]>=0 && spec[4]<=100000000);
+  let mass=spec[1]/1000000; let compliance=contact[2]+1/(48000*48000*mass);
+  let plan=list(); push(plan,contact); push(plan,mass); push(plan,spec[2]);
+  push(plan,spec[3]/1000000000); push(plan,spec[4]/1000000); push(plan,compliance);
+  return plan;
+}
+fn nsh_penetration(plan,q,x) { return x-nsg_sample(q,plan[0][0])-plan[3]; }
