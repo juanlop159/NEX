@@ -1,0 +1,25 @@
+# Stable identity and metric RGB24 depth, with strict background contract.
+use "film_rgb.nex";
+fn nfd_ids(rgb,w,h) {
+  nfr_validate(rgb,w,h); let out=array(w*h); let i=0;
+  while i<len(out) {
+    let v=rgb[3*i]; assert(rgb[3*i+1]==v && rgb[3*i+2]==v); out[i]=v; i=i+1;
+  }
+  return out;
+}
+fn nfd_depth(rgb,w,h) {
+  nfr_validate(rgb,w,h); let out=array(w*h); let i=0;
+  while i<len(out) {
+    out[i]=65536*rgb[3*i]+256*rgb[3*i+1]+rgb[3*i+2]; i=i+1;
+  }
+  return out;
+}
+fn nfd_pair(ids,depth,w,h) {
+  assert(len(ids)==nfr_dims(w,h) && len(depth)==len(ids)); let i=0;
+  while i<len(ids) {
+    assert(ids[i]>=0 && ids[i]<=255 && floor(ids[i])==ids[i]);
+    assert(depth[i]>=0 && depth[i]<=16777215 && floor(depth[i])==depth[i]);
+    assert((ids[i]==0 && depth[i]==0) || (ids[i]>0 && depth[i]>0)); i=i+1;
+  }
+  return 1;
+}
