@@ -1,0 +1,18 @@
+# Rigid yaw transforms around world Y. State [x,y,z,angle_rad].
+use "scene_vec3.nex";
+fn nmp_yaw(v,angle) {
+  if angle==0 { return nsv(v[0],v[1],v[2]); }
+  let c=cos(angle); let s=sin(angle);
+  return nsv(c*v[0]+s*v[2],v[1],0-s*v[0]+c*v[2]);
+}
+fn nmp_state(a,b,t,yaw0,yaw1) {
+  let p=nsv_mix(a,b,t); let out=array(4);
+  out[0]=p[0]; out[1]=p[1]; out[2]=p[2]; out[3]=yaw0+(yaw1-yaw0)*t;
+  return out;
+}
+fn nmp_local(point,pose) { return nmp_yaw(nsv_sub(point,pose),0-pose[3]); }
+fn nmp_world(point,pose) { return nsv_add(nmp_yaw(point,pose[3]),pose); }
+fn nmp_previous(point,current,previous) {
+  if current[3]==0 && previous[3]==0 { return nsv_add(point,nsv_sub(previous,current)); }
+  return nmp_world(nmp_local(point,current),previous);
+}
