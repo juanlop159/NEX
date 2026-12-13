@@ -1,0 +1,16 @@
+use "../lib/audio_coupled_modes.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("coupled-probe.json"));
+  let p=nac_plan(json_get(job,"spec"));
+  let s=nac_initial(json_get(job,"initial"));
+  let count=json_get(job,"steps");
+  assert(count>=1 && count<=4096 && floor(count)==count);
+  let i=0;
+  while i<count {
+    let t=nac_step(p,s);
+    print(t[0]); print(t[1]); print(t[2]); print(t[3]);
+    print(nac_energy(p,t)); print(nac_loss(p,s,t));
+    s=t; i=i+1;
+  }
+}
