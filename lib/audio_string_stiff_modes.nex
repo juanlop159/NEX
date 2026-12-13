@@ -1,0 +1,15 @@
+# Continuum and undamped lattice frequencies for a simply supported stiff string.
+use "audio_string_stiff_plan.nex";
+fn nst_modes(plan,mode) {
+  let p=plan[0]; let n=p[0]; assert(mode>=1 && mode<n && floor(mode)==mode);
+  let wave=3.141592653589793*mode/(n*p[1]); let mu=p[2]/p[1];
+  let exact=sqrt((p[3]*wave*wave+plan[1]*wave*wave*wave*wave)/mu)/6.283185307179586;
+  let z=sin(3.141592653589793*mode/(2*n)); let z2=z*z;
+  let target=sqrt(p[4]*z2+4*plan[2]*z2*z2);
+  let lo=0; let hi=1.5707963267948966; let i=0;
+  while i<52 {
+    let mid=(lo+hi)/2; if sin(mid)<target { lo=mid; } else { hi=mid; }
+    i=i+1;
+  }
+  let r=array(2); r[0]=exact; r[1]=(lo+hi)*24000/3.141592653589793; return r;
+}
