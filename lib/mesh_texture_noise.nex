@@ -1,0 +1,24 @@
+# Deterministic periodic lattice value noise with bounded integer arithmetic.
+use "scene_vec3.nex";
+fn nmtx_mod(x,n) { return x-n*floor(x/n); }
+fn nmtx_hash(x,y,z) {
+  let h=nmtx_mod(92821*x+68917*y+2833*z+137,65521);
+  h=nmtx_mod(h*h+31*h+17,65521);
+  return h/65520;
+}
+fn nmtx_smooth(x) { return x*x*(3-2*x); }
+fn nmtx_noise(point) {
+  let x=floor(point[0]); let y=floor(point[1]); let z=floor(point[2]);
+  let a=nmtx_smooth(point[0]-x); let b=nmtx_smooth(point[1]-y); let c=nmtx_smooth(point[2]-z);
+  let out=0; let i=0;
+  while i<8 {
+    let dx=i%2; let dy=floor(i/2)%2; let dz=floor(i/4);
+    let wx=1-a; let wy=1-b; let wz=1-c;
+    if dx==1 { wx=a; } if dy==1 { wy=b; } if dz==1 { wz=c; }
+    out=out+wx*wy*wz*nmtx_hash(x+dx,y+dy,z+dz); i=i+1;
+  }
+  return max(0,min(1,out));
+}
+fn nmtx_fbm(point) {
+  return (4*nmtx_noise(point)+2*nmtx_noise(nsv_scale(point,2))+nmtx_noise(nsv_scale(point,4)))/7;
+}
