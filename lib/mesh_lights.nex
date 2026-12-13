@@ -1,0 +1,45 @@
+# Square area light quadrature: [xyz_mm,RGB_q1000,power_milli,radius_mm].
+use "mesh_visibility.nex";
+use "mesh_brdf.nex";
+fn nml_plan(rows) {
+  assert(len(rows)>=1 && len(rows)<=4); let out=list(); let i=0;
+  while i<len(rows) {
+    let r=rows[i]; assert(len(r)==8); let j=0;
+    while j<8 { assert(floor(r[j])==r[j]); j=j+1; }
+    j=0; while j<3 { assert(abs(r[j])<=100000); j=j+1; }
+    j=3; while j<6 { assert(r[j]>=0 && r[j]<=1000); j=j+1; }
+    assert(r[6]>=0 && r[6]<=100000 && r[7]>=0 && r[7]<=10000);
+    let p=list(); push(p,nsv_read(r,0,1000)); push(p,nsv_read(r,3,1000));
+    push(p,r[6]/1000); push(p,r[7]/1000); push(out,p); i=i+1;
+  }
+  return out;
+}
+fn nml_sample(light,i) {
+  let dx=0-0.5; let dz=0-0.5;
+  if i%2==1 { dx=0.5; } if i>=2 { dz=0.5; }
+  return nsv_add(light[0],nsv(dx*light[3],0,dz*light[3]));
+}
+fn nml_direct(point,n,v,mat,objects,positions,lights) {
+  let color=nsv(0,0,0); let i=0;
+  while i<len(lights) {
+    let light=lights[i]; let count=4; if light[3]==0 { count=1; }
+    let j=0;
+    while j<count {
+      let target=nml_sample(light,j); let delta=nsv_sub(target,point); let d2=nsv_dot(delta,delta);
+      if d2>0.000001 {
+        let d=sqrt(d2); let l=nsv_scale(delta,1/d);
+        if nsv_dot(n,l)>0 {
+          let start=nsv_add(point,nsv_scale(n,0.0001));
+          let shadow_delta=nsv_sub(target,start); let distance=sqrt(nsv_dot(shadow_delta,shadow_delta));
+          if distance>0.00001 && nmv_hit(start,nsv_scale(shadow_delta,1/distance),objects,positions,distance)[3]==0 {
+            let incoming=nsv_scale(light[1],light[2]/(max(0.01,d2)*count));
+            color=nsv_add(color,nmb_component(incoming,nmb_brdf(mat,n,v,l)));
+          }
+        }
+      }
+      j=j+1;
+    }
+    i=i+1;
+  }
+  return color;
+}
