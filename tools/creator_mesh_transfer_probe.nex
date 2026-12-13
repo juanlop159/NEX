@@ -1,0 +1,14 @@
+use "../lib/mesh_transfer_curve.nex";
+fn main() {
+  let kind=arg(0); assert(kind>=0 && kind<=5 && floor(kind)==kind); let exposure=arg(1); assert(exposure>=0.1 && exposure<=8);
+  let k=array(9); let c=0; while c<3 {
+    k[3*c]=0.02*(c+1); k[3*c+1]=0.4+0.12*c; k[3*c+2]=0-0.08*c;
+    if kind==1 { k[3*c+2]=0.17; } if kind==2 { k[3*c+1]=0.01; k[3*c+2]=0; }
+    if kind==3 { k[3*c+1]=0.4; k[3*c+2]=0-0.4; } if kind==4 { k[3*c]=10000; } if kind==5 { k[3*c]=0.6; }
+    c=c+1;
+  }
+  let z=array(3); let h=array(3); let o=array(3); c=0; while c<3 { z[c]=nxc_eval(k,c,0); h[c]=nxc_eval(k,c,0.5); o[c]=nxc_eval(k,c,1); c=c+1; }
+  let a=nxc_fit(z,h,o); let i=0; while i<9 { print(a[i]); i=i+1; }
+  c=0; while c<3 { i=0; while i<=10 { let v=i/10; let byte=nxc_display(nxc_eval(k,c,v),exposure); let r=nxc_inverse(a,c,byte,exposure);
+    print(byte); print(r[0]); print(r[1]); i=i+1; } c=c+1; }
+}
