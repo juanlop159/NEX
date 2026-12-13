@@ -1,0 +1,27 @@
+# Agent-authored conditional flow jobs, entirely local, no model files.
+use "flow_training.nex";
+use "flow_sampling.nex";
+use "json.nex";
+fn nfc_int(v,lo,hi) { assert(v>=lo && v<=hi && floor(v)==v); return v; }
+fn nfc_plan(job) {
+  let seed=nfc_int(json_get(job,"training_seed"),1,2147483646);
+  let steps=nfc_int(json_get(job,"updates"),1,8192);
+  let noise=nfc_int(json_get(job,"noise_seed"),1,2147483646);
+  let side=nfc_int(json_get(job,"side"),8,32);
+  let integrate=nfc_int(json_get(job,"integration_steps"),2,16);
+  let frames=nfc_int(json_get(job,"frames"),1,12);
+  let fps=nfc_int(json_get(job,"fps"),1,60); assert(48000%fps==0);
+  let start=nfc_int(json_get(job,"time_start_q1000"),0-1000,1000);
+  let end=nfc_int(json_get(job,"time_end_q1000"),0-1000,1000);
+  let shift=nfc_int(json_get(job,"shift_q1000"),0-1000,1000);
+  let palette=nfc_int(json_get(job,"palette_q1000"),0-1000,1000);
+  assert(side*side*integrate*frames<=24576);
+  let p=array(11); p[0]=seed; p[1]=steps; p[2]=noise; p[3]=side;
+  p[4]=integrate; p[5]=frames; p[6]=fps; p[7]=start/1000; p[8]=end/1000;
+  p[9]=shift/1000; p[10]=palette/1000; return p;
+}
+fn nfc_job_frame(w,p,i) {
+  assert(i>=0 && i<p[5] && floor(i)==i);
+  let t=p[7]+(p[8]-p[7])*i/max(1,p[5]-1);
+  return nfc_frame(w,p[3],t,p[9],p[10],p[2],p[4]);
+}
