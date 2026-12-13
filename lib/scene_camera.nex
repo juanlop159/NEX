@@ -1,0 +1,22 @@
+# Camera row [eye0 xyz_mm, eye1 xyz_mm, target xyz_mm, focal_q1000].
+use "scene_vec3.nex";
+fn nscam_pose(row,t) {
+  assert(len(row)==10 && t>=0 && t<=1);
+  let i=0; while i<9 { assert(abs(row[i])<=100000 && floor(row[i])==row[i]); i=i+1; }
+  assert(row[9]>=300 && row[9]<=5000 && floor(row[9])==row[9]);
+  let eye=nsv_mix(nsv_read(row,0,1000),nsv_read(row,3,1000),t);
+  let forward=nsv_unit(nsv_sub(nsv_read(row,6,1000),eye));
+  let right=nsv_unit(nsv_cross(forward,nsv(0,1,0)));
+  let up=nsv_cross(right,forward);
+  let p=list(); push(p,eye); push(p,forward); push(p,right); push(p,up); push(p,row[9]/1000); return p;
+}
+fn nscam_ray(p,w,h,x,y) {
+  let a=(2*x-w)/h; let b=(h-2*y)/h;
+  return nsv_unit(nsv_add(nsv_scale(p[1],p[4]),nsv_add(nsv_scale(p[2],a),nsv_scale(p[3],b))));
+}
+# Projection returns [pixel_x,pixel_y,positive camera depth]; zero depth means behind.
+fn nscam_project(p,w,h,point) {
+  let d=nsv_sub(point,p[0]); let z=nsv_dot(d,p[1]);
+  if z<=0.000001 { return nsv(0,0,0); }
+  return nsv((w+h*p[4]*nsv_dot(d,p[2])/z)/2,(h-h*p[4]*nsv_dot(d,p[3])/z)/2,z);
+}
