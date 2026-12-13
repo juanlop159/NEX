@@ -1,0 +1,8 @@
+# Small local 3D vector operations for the independent appearance fixture.
+fn nra_v(x,y,z) { let a=array(3); a[0]=x; a[1]=y; a[2]=z; return a; }
+fn nra_add(a,b) { return nra_v(a[0]+b[0],a[1]+b[1],a[2]+b[2]); }
+fn nra_sub(a,b) { return nra_v(a[0]-b[0],a[1]-b[1],a[2]-b[2]); }
+fn nra_scale(a,s) { return nra_v(a[0]*s,a[1]*s,a[2]*s); }
+fn nra_dot(a,b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+fn nra_unit(a) { let d=sqrt(nra_dot(a,a)); assert(d>0.000001); return nra_scale(a,1/d); }
+fn nra_yaw(a,t) { return nra_v(cos(t)*a[0]+sin(t)*a[2],a[1],0-sin(t)*a[0]+cos(t)*a[2]); }
