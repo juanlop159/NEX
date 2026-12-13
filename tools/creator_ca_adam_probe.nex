@@ -1,0 +1,10 @@
+# Known deterministic gradients exercise clipping and moment bias correction.
+use "../lib/ca_adam.nex";
+fn main() {
+  let w=nca_init(17); let m=nca_zero_groups(w); let v=nca_zero_groups(w); let g=nca_zero_groups(w); let s=1;
+  while s<=3 { let k=0; let at=0; while k<6 { let i=0;
+    while i<len(g[k]) { g[k][i]=((at+3*s)%11-5)/8; at=at+1; i=i+1; } k=k+1;
+  } print(nca_grad_norm(g)); nca_adam_step(w,m,v,g,s,0.02,0.7); s=s+1; }
+  let a=list(); push(a,w); push(a,m); push(a,v); let j=0;
+  while j<3 { let k=0; while k<6 { let i=0; while i<len(a[j][k]) { print(a[j][k][i]); i=i+1; } k=k+1; } j=j+1; }
+}
