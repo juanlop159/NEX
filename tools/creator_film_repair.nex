@@ -1,0 +1,14 @@
+# Expand a repair mask and resolve generated content against retained history.
+use "../lib/film_resolve.nex";
+use "../lib/film_morphology.nex";
+fn main() {
+  let mode=arg(0); let radius=arg(1); let retain=arg(2); assert(mode==0-1 || mode==0);
+  let img=image_read("transported.png"); let w=img[0]; let h=img[1];
+  let previous=nfr_validate(img[2],w,h); let fresh=nfr_read("fresh.png",w,h);
+  let repair=nfm_decode(nfr_read("repair.png",w,h),w,h);
+  let expanded=nfm_morph(repair,w,h,radius,1);
+  let r=nfr_resolve(previous,fresh,expanded,w,h,retain);
+  if mode==0 { png("resolved.png",w,h,r[0]); png("expanded-repair.png",w,h,nfm_encode(expanded,w,h)); }
+  let s=concat("{\"schema\":\"nex-film-repair/1\",\"retained_pixels\":",text(r[1]));
+  print(concat(s,concat(",\"repair_pixels\":",concat(text(w*h-r[1]),"}"))));
+}
