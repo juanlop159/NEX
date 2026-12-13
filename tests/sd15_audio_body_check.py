@@ -10,6 +10,7 @@ import tempfile
 
 from sd15_audio_body import apply,impulse,plan
 from sd15_audio_plate import resolve
+from audio_orthotropic_check import resolve as resolve_ortho
 from sd15_sequence_audio import verify_manifest,verify_pcm,reference
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
@@ -46,6 +47,11 @@ def main():
                audio_plate_modes=[plate,plate2],audio_room_taps=[[40,4096,1]])
     direct=dict(fixed); del direct["audio_plate_modes"]; direct["audio_body_modes"]=modes
     assert reference(fixed)==reference(direct)
+    wood=[600000,400000,5000,450,12000,800,700,3000,2,1,20000,8192,0]
+    ortho=dict(direct); del ortho['audio_body_modes']; ortho['audio_orthotropic_modes']=[wood]
+    ortho_direct=dict(direct,audio_body_modes=[resolve_ortho(wood)])
+    assert reference(ortho)==reference(ortho_direct)
+    assert plan(2400,ortho)['audio_body_source']=='ideal-orthotropic-plate/1'
     rng=random.Random(541)
     probes=[dict(dry=[1.,0.,0.,0.,0.,0.,0.,0.],modes=[[440000,10000,8192,1]])]
     for _ in range(24):
@@ -65,9 +71,12 @@ def main():
              dict(audio_plate_modes=[plate],audio_body_modes=modes),
              dict(audio_plate_modes=[[600000,400000,5000,600,10000,5000,2,1,20000,8192,0]]),
              dict(audio_plate_modes=[[600000,400000,50000,600,10000,3000,2,1,20000,8192,0]]),
+             dict(audio_orthotropic_modes=[]),dict(audio_orthotropic_modes=[wood],audio_plate_modes=[plate]),
+             dict(audio_orthotropic_modes=[wood],audio_body_modes=modes),
+             dict(audio_orthotropic_modes=[wood[:6]+[0]+wood[7:]]),
              dict(audio_body_modes=[[440000,1000,True,0]])]
     for j in invalid: refuse(lambda:plan(2400,j))
-    print("PASS acoustic body oracle: 25 convolution probes, 2 plate modes, 10 refusals",flush=True)
+    print(f"PASS acoustic body oracle: 25 convolution probes, 2 plate modes, 1 orthotropic mode, {len(invalid)} refusals",flush=True)
     if a.nex is None: return
     exe=a.nex.resolve(strict=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -75,7 +84,7 @@ def main():
         def run(backend,src,*args):
             return subprocess.run([str(exe),backend,str(src),*map(str,args)],cwd=d,
                                   capture_output=True,text=True,timeout=300)
-        values=0; wavs=[]; pcm_count=0
+        values=0; wavs=[]; ortho_wavs=[]; pcm_count=0
         for backend in ("run","interpret"):
             for p in probes:
                 (d/"body-probe.json").write_text(json.dumps(p))
@@ -87,7 +96,7 @@ def main():
             for j in invalid[:-1]:
                 (d/"body-plan.json").write_text(json.dumps(dict(j,frames=3,audio_fps=60)))
                 q=run(backend,BODY); assert q.returncode!=0 and not q.stdout
-            for j in (fixed,direct):
+            for j in (fixed,direct,ortho,ortho_direct):
                 (d/"body-plan.json").write_text(json.dumps(j))
                 q=run(backend,BODY); assert q.returncode==0,q.stderr
                 assert json.loads(q.stdout)==dict(schema="nex-body-plan/1",audio_samples_per_channel=2400,**plan(2400,j))
@@ -96,8 +105,11 @@ def main():
                 m=json.loads(q.stdout); verify_manifest(j,m)
                 q=run(backend,AUDIO,0); assert q.returncode==0,q.stderr
                 assert json.loads(q.stdout)==m
-                raw=verify_pcm(d/"resonance.wav",j,60); wavs.append(raw)
+                raw=verify_pcm(d/"resonance.wav",j,60)
+                (ortho_wavs if j in (ortho,ortho_direct) else wavs).append(raw)
                 pcm_count+=len(raw)//2
+        assert len(wavs)==len(ortho_wavs)==4
         assert all(raw==wavs[0] for raw in wavs)
-        print(f"PASS NEX acoustic body: {values} impulse/convolution values, {pcm_count} PCM values, exact plate/direct/route equality, 18 refusals")
+        assert all(raw==ortho_wavs[0] for raw in ortho_wavs)
+        print(f"PASS NEX acoustic body: {values} impulse/convolution values, {pcm_count} PCM values, exact plate/direct and orthotropic/direct route equality, {2*(len(invalid)-1)} refusals")
 if __name__=="__main__": main()
