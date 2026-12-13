@@ -1,0 +1,15 @@
+# Synthetic conditional scene data. Values are computed, not loaded from assets.
+fn nfc_rng(s) { return (s*16807)%2147483647; }
+fn nfc_target(x,y,time,shift,palette) {
+  let dx=x-0.4*time-0.32*shift; let dy=y+0.22*time;
+  let spot=1/(1+6*(dx*dx+dy*dy)); let a=array(3);
+  a[0]=0.08+spot*(0.48+0.27*palette);
+  a[1]=0.12+spot*(0.48-0.16*palette);
+  a[2]=0.55-spot*(0.24+0.12*palette)+0.05*x; return a;
+}
+fn nfc_features(x,y,time,shift,palette,t,z) {
+  let f=array(15); f[0]=1; f[1]=x; f[2]=y; f[3]=time;
+  f[4]=shift; f[5]=palette; f[6]=x*x; f[7]=y*y;
+  f[8]=x*time; f[9]=y*time; f[10]=x*shift; f[11]=t;
+  f[12]=z[0]; f[13]=z[1]; f[14]=z[2]; return f;
+}
