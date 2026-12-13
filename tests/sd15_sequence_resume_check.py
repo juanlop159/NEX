@@ -228,6 +228,41 @@ def main():
         assert r.returncode==0,r.stderr
         check_video(d,3,60,job)
         assert advance(d,identity,3,64,64,produce_scored)==state and calls==[0]
-    print("PASS sequence checkpoint recovery, exact reuse, identity/tamper refusal, no-weight AVI finish, Q8 nonadjacent recovery, strength-aware, context-aware, soundtrack-aware and scored-body recovery")
+    with tempfile.TemporaryDirectory() as tmp:
+        d=pathlib.Path(tmp)
+        job=dict(seed=17,end_seed=17,frames=3,steps=2,guidance=1,latent_side=8,pan=[0,0],
+                 reuse_identical=1,positive_ids=[49406,3306,49407],negative_ids=[49406,49407],
+                 audio_fps=60,audio_tempo_map=[[0,500000],[16,250000]],audio_ticks_per_beat=480,
+                 audio_score=[[0,32,69,0,12000,0,100,2000,4,64,800]],
+                 audio_orthotropic_modes=[[600000,400000,5000,450,12000,800,700,3000,2,1,20000,8192,0]])
+        identity=dict(job=job,source_commit="synthetic scored orthotropic acoustic body")
+        calls=[]
+        def produce_scored(i,p):
+            calls.append(i); image=p/"transition.png"
+            image.write_bytes(rgba_png(64,64,bytes([20,40,60,255])*4096))
+            return image,dict(wall_seconds=0,peak_rss_bytes=0)
+        state=advance(d,identity,3,64,64,produce_scored,1)
+        assert len(state)==1 and calls==[0]
+        for changed in (dict(job,audio_tempo_map=[[0,500000],[16,250001]]),
+                        dict(job,audio_orthotropic_modes=[[600000,400000,5000,450,12000,800,700,3000,2,1,20000,8192,1]])):
+            try: advance(d,dict(identity,job=changed),3,64,64,produce_scored)
+            except AssertionError: pass
+            else: raise AssertionError("changed score/body identity accepted")
+        state=advance(d,identity,3,64,64,produce_scored)
+        assert len(state)==3 and calls==[0]
+        (d/"sd15-transition.json").write_text(json.dumps(job))
+        r=subprocess.run([str(exe),"run",str(TOOL),"-2","60"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert r.returncode==0,r.stderr
+        m=json.loads(r.stdout); assert m["audio_resolved_events"][0][:3]==[0,1200,440000]
+        from audio_orthotropic_check import resolve
+        assert m["audio_body_source"]=="ideal-orthotropic-plate/1"
+        assert m["audio_body_resolved_modes"]==[resolve(job["audio_orthotropic_modes"][0])]
+        r=subprocess.run([str(exe),"run",str(TOOL),"4","60"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert r.returncode==0 and json.loads(r.stdout)==m
+        r=subprocess.run([str(exe),"movie",".","60","3","sequence.avi"],cwd=d,capture_output=True,text=True,timeout=300)
+        assert r.returncode==0,r.stderr
+        check_video(d,3,60,job)
+        assert advance(d,identity,3,64,64,produce_scored)==state and calls==[0]
+    print("PASS sequence checkpoint recovery, exact reuse, identity/tamper refusal, no-weight AVI finish, Q8 nonadjacent recovery, strength-aware, context-aware, soundtrack-aware and scored-body and orthotropic recovery")
 
 if __name__=="__main__": main()

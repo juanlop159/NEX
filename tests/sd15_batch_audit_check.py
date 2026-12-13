@@ -90,5 +90,15 @@ def main():
         try: parse_batch_audit("\n".join(lines[:-1]+[json.dumps(bad)]),musical,bad)
         except AssertionError: pass
         else: raise AssertionError("false musical/body evidence accepted")
-    print("PASS batch audit: 5 legacy crop plans, 9 valid ledgers, 40 invalid records")
+    wood=[600000,400000,5000,450,12000,800,700,3000,2,1,20000,8192,0]
+    orth=dict(musical); del orth["audio_plate_modes"]; orth["audio_orthotropic_modes"]=[wood]
+    m=dict(manifest,**audio_plan(orth))
+    assert m["audio_body_source"]=="ideal-orthotropic-plate/1"
+    assert parse_batch_audit("\n".join(lines[:-1]+[json.dumps(m)]),orth,m)["evaluated_frames"]==4
+    wrong=[row.copy() for row in m["audio_body_resolved_modes"]]; wrong[0][0]+=1
+    for bad in (dict(m,audio_body_source="ideal-plate/1"),dict(m,audio_body_resolved_modes=wrong)):
+        try: parse_batch_audit("\n".join(lines[:-1]+[json.dumps(bad)]),orth,bad)
+        except AssertionError: pass
+        else: raise AssertionError("false orthotropic material evidence accepted")
+    print("PASS batch audit: 5 legacy crop plans, 10 valid ledgers, 42 invalid records")
 if __name__=="__main__": main()

@@ -48,7 +48,7 @@ def plan(job,fps=None):
     sources=sum(k in job for k in ("audio_events","audio_string_designs","audio_score","audio_string_score"))
     assert sources<=1 and bool(sources)==("audio_fps" in job)
     if not sources:
-        assert not any(k in job for k in ("audio_room_taps","audio_body_modes","audio_plate_modes"))
+        assert not any(k in job for k in ("audio_room_taps","audio_body_modes","audio_plate_modes","audio_orthotropic_modes"))
         return {}
     rate=job["audio_fps"]
     if fps is not None: assert rate==fps

@@ -68,7 +68,7 @@ def main():
             r=run(bad); assert r.returncode!=0 and not r.stdout
         for bad in (dict(job,positive_context_keys=[[0,job["positive_ids"]],[1,job["positive_ids"]]]),dict(job,negative_context_keys=[]),dict(job,conditioning_ease=1)):
             r=run(bad); assert r.returncode!=0 and not r.stdout
-        for bad in (dict(job,audio_fps=12),dict(job,audio_events=[]),dict(job,audio_string_designs=[]),dict(job,audio_room_taps=[]),dict(job,audio_body_modes=[]),dict(job,audio_plate_modes=[]),dict(job,audio_score=[]),dict(job,audio_string_score=[]),
+        for bad in (dict(job,audio_fps=12),dict(job,audio_events=[]),dict(job,audio_string_designs=[]),dict(job,audio_room_taps=[]),dict(job,audio_body_modes=[]),dict(job,audio_plate_modes=[]),dict(job,audio_orthotropic_modes=[]),dict(job,audio_score=[]),dict(job,audio_string_score=[]),
                     dict(job,audio_tempo_milli=120000),dict(job,audio_tempo_map=[[0,500000]]),
                     dict(job,audio_ticks_per_beat=480),dict(job,audio_tuning_mhz=440000)):
             r=run(bad); assert r.returncode!=0 and not r.stdout

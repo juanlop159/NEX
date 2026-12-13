@@ -39,3 +39,16 @@ The first command checks the independent Python model and invariants.
 The second additionally checks exact quantized parity on run and interpret,
 and rejects invalid inputs. Full clean-build Linux and Apple Silicon
 conformance remains a separate requirement.
+
+## Direct sequence job input
+
+The experimental Creator integration accepts `audio_orthotropic_modes`
+as a list of one to eight material rows, mutually exclusive with
+`audio_body_modes` and `audio_plate_modes`. It requires a valid soundtrack
+source and audio_fps; still-image jobs refuse this field. The manifest
+retains `audio_body_source: "ideal-orthotropic-plate/1"` and the exact
+resolved modes. The existing body gain and work limits still apply.
+The transition harness accepts --audio-orthotropic-modes FILE containing
+the same list. Direct modal and material-derived jobs with identical
+resolved modes must produce identical PCM, including through recovery.
+No changes to default silence, numerical tolerances or historical goldens.
