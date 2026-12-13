@@ -1,0 +1,17 @@
+# Smooth radial attenuation in normalized image coordinates.
+use "film_rgb.nex";
+fn nfv_apply(rgb,w,h,strength) {
+  assert(len(rgb)==3*nfr_dims(w,h) && strength>=0 && strength<=1000 && floor(strength)==strength);
+  if strength==0 { return rgb; }
+  let out=array(len(rgb)); let y=0;
+  while y<h {
+    let x=0;
+    while x<w {
+      let dx=(2*x+1-w)/w; let dy=(2*y+1-h)/h;
+      let r=(dx*dx+dy*dy)/2; let gain=1-strength*r*r/1000; let at=(y*w+x)*3;
+      let j=0; while j<3 { out[at+j]=rgb[at+j]*gain; j=j+1; } x=x+1;
+    }
+    y=y+1;
+  }
+  return out;
+}
