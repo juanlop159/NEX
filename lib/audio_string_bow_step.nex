@@ -1,0 +1,14 @@
+# Coulomb velocity projection on the distributed string.
+use "audio_string_bow_plan.nex";
+fn nsw_step(p,plan,s,bow,limit) {
+  assert(abs(bow)<=5 && limit>=0 && limit<=100);
+  let free=nsg_free(p,s); let v=nsc_centered_velocity(s,free,plan[0]);
+  let demand=(bow-v)/plan[1]; let f=max(0-limit,min(limit,demand));
+  let stick=0; if limit>0 && abs(demand)<=limit { stick=1; }
+  let t=nsc_apply(p,plan[0],free,f); let u=nsc_centered_velocity(s,t,plan[0]);
+  let work=f*bow/48000; let heat=0;
+  if !stick { heat=abs(f)*max(0,abs(bow-v)-plan[1]*abs(f))/48000; }
+  let loss=nsg_ledger(p,s,t,array(p[0]+1))[1];
+  let r=list(); push(r,t); push(r,f); push(r,stick); push(r,work);
+  push(r,heat); push(r,loss); push(r,bow-u); return r;
+}
