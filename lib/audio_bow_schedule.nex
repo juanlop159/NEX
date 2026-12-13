@@ -1,0 +1,21 @@
+# Contiguous bow control intervals [duration_samples, velocity_um_s,
+# normal_force_mN, friction_q10000]. No interpolation across boundaries.
+use "audio_bow_contact.nex";
+fn naw_schedule(count,rows) {
+  assert(count>=2 && count<=480000 && floor(count)==count);
+  assert(len(rows)>=1 && len(rows)<=32);
+  let out=list(); let total=0; let i=0;
+  while i<len(rows) {
+    let row=rows[i]; assert(len(row)==4);
+    assert(row[0]>=1 && row[0]<=count && floor(row[0])==row[0]);
+    assert(abs(row[1])<=5000000 && floor(row[1])==row[1]);
+    assert(row[2]>=0 && row[2]<=50000 && floor(row[2])==row[2]);
+    assert(row[3]>=0 && row[3]<=20000 && floor(row[3])==row[3]);
+    total=total+row[0]; assert(total<=count);
+    let saved=array(3);
+    saved[0]=total; saved[1]=row[1]/1000000;
+    saved[2]=row[2]*row[3]/10000000;
+    push(out,saved); i=i+1;
+  }
+  assert(total==count); return out;
+}
