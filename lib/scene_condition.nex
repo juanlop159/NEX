@@ -1,0 +1,37 @@
+# Decode exact scene ID and motion PNGs; reject cross-ID temporal reuse.
+fn nsc_image_shape(img,w,h) {
+  assert(img[0]==w && img[1]==h && len(img[2])==w*h*3);
+  return img[2];
+}
+fn nsc_ids(rgb,pixels) {
+  assert(len(rgb)==3*pixels); let out=array(pixels); let i=0;
+  while i<pixels {
+    let v=rgb[3*i]; assert(v>=0 && v<=255 && floor(v)==v);
+    assert(rgb[3*i+1]==v && rgb[3*i+2]==v); out[i]=v; i=i+1;
+  }
+  return out;
+}
+# Previous RGB, decoded identity arrays and packed current motion.
+# Output transported RGB plus white repair mask for uncovered samples.
+fn nsc_transport(previous,old_id,new_id,motion,w,h) {
+  let pixels=w*h; assert(w>=1 && h>=1 && pixels<=262144);
+  assert(len(previous)==3*pixels && len(old_id)==pixels && len(new_id)==pixels && len(motion)==3*pixels);
+  let rgb=array(3*pixels); let mask=array(3*pixels); let known=0; let i=0;
+  while i<pixels {
+    let at=i*3; let valid=motion[at+2]; assert(valid==0 || valid==255);
+    let dx=(motion[at]-128)/4; let dy=(motion[at+1]-128)/4;
+    assert(motion[at]>=1 && motion[at]<=255 && floor(motion[at])==motion[at]);
+    assert(motion[at+1]>=1 && motion[at+1]<=255 && floor(motion[at+1])==motion[at+1]);
+    if valid==0 { assert(dx==0 && dy==0); }
+    let x=floor(i%w-dx+0.5); let y=floor(floor(i/w)-dy+0.5); let keep=0;
+    if valid==255 && new_id[i]!=0 && x>=0 && x<w && y>=0 && y<h {
+      let src=y*w+x;
+      if old_id[src]==new_id[i] {
+        rgb[at]=previous[src*3]; rgb[at+1]=previous[src*3+1]; rgb[at+2]=previous[src*3+2];
+        keep=1; known=known+1;
+      }
+    }
+    let v=255*(1-keep); mask[at]=v; mask[at+1]=v; mask[at+2]=v; i=i+1;
+  }
+  let r=list(); push(r,rgb); push(r,mask); push(r,known); return r;
+}
