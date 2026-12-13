@@ -1,0 +1,14 @@
+# Half-step energy for centered mechanics: average contact potential.
+use "audio_string_hammer_plan.nex";
+fn nsh_energy(p,plan,s,a) {
+  let v=(a[1]-a[0])*48000;
+  let d0=nsh_penetration(plan,s[0],a[0]); let d1=nsh_penetration(plan,s[1],a[1]);
+  return nsg_energy(p,s)+plan[1]*v*v/2+(nah_potential(plan[2],d0)+nah_potential(plan[2],d1))/2;
+}
+fn nsh_initial(p,plan,s,raw) {
+  assert(len(raw)==2 && abs(raw[0])<=1000000 && floor(raw[0])==raw[0]);
+  assert(abs(raw[1])<=5000000 && floor(raw[1])==raw[1]);
+  let a=array(2); a[1]=raw[0]/1000000000; a[0]=a[1]-raw[1]/(1000000*48000);
+  assert(nsh_penetration(plan,s[0],a[0])<=0 && nsh_penetration(plan,s[1],a[1])<=0);
+  let e=nsh_energy(p,plan,s,a); assert(e>=0 && e<=0.05); return a;
+}
