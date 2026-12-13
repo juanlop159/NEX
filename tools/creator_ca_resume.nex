@@ -1,0 +1,12 @@
+# -1 preflight, 0 train; source 0 initializes, source 1 resumes a prior state.
+use "../lib/ca_resume_checkpoint.nex";
+fn main() {
+  let mode=arg(0); let source=arg(1); assert((mode==0-1 || mode==0) && (source==0 || source==1));
+  let j=json_parse(read("ca-train.json")); let seed=nstg_int(json_get(j,"seed"),1,2147483646);
+  let rate=nstg_int(json_get(j,"rate_q1000"),1,100); let clip=nstg_int(json_get(j,"clip_q1000"),1,10000);
+  let s=nca_resume_init(seed,rate,clip);
+  if source==1 { s=nca_resume_load(read("ca-state.json")); assert(s[3]==seed && s[6]==rate && s[7]==clip); }
+  let updates=nstg_int(json_get(j,"updates"),1,256-s[5]);
+  if mode==0 { nca_resume_train(s,updates); write_text("ca-state.json",nca_resume_pack(s)); }
+  print(concat("{\"schema\":\"nex-ca-adam/1\",\"updates\":",concat(text(s[5]),"}")));
+}
