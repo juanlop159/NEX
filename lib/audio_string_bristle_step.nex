@@ -1,0 +1,19 @@
+# Compliant elastoplastic tangential state, endpoint spring integration.
+use "audio_string_bow_plan.nex";
+use "audio_bow_bristle.nex";
+fn nsw_bristle_energy(p,s,z,k) { return nsg_energy(p,s)+k*z*z/2; }
+fn nsw_bristle_step(p,plan,s,z,k,bow,limit) {
+  assert(abs(z)<=1 && k>=100 && k<=10000000);
+  assert(abs(bow)<=5 && limit>=0 && limit<=100);
+  let free=nsg_free(p,s); let v=nsc_centered_velocity(s,free,plan[0]); let h=1/48000;
+  let demand=k*(z+h*(bow-v))/(1+k*h*plan[1]);
+  let f=max(0-limit,min(limit,demand)); let next_z=f/k;
+  let stick=0; if limit>0 && abs(demand)<=limit { stick=1; }
+  let t=nsc_apply(p,plan[0],free,f); let dz=next_z-z;
+  let plastic=0;
+  if !stick { plastic=abs(f)*max(0,abs(z+h*(bow-v))-(1+k*h*plan[1])*abs(f)/k); }
+  let numerical=k*dz*dz/2; let work=h*f*bow;
+  let loss=nsg_ledger(p,s,t,array(p[0]+1))[1];
+  let r=list(); push(r,t); push(r,next_z); push(r,f); push(r,stick);
+  push(r,work); push(r,plastic); push(r,numerical); push(r,loss); return r;
+}
