@@ -1,0 +1,21 @@
+# Explicit procedural primitive vocabulary; no external mesh files.
+use "mesh_primitive_box.nex";
+use "mesh_primitive_plane.nex";
+use "mesh_primitive_prism.nex";
+use "mesh_primitive_cone.nex";
+use "mesh_primitive_lathe.nex";
+use "mesh_primitive_torus.nex";
+use "mesh_primitive_ellipsoid.nex";
+use "mesh_primitive_terrain.nex";
+use "mesh_primitive_validate.nex";
+fn nmpg_build(kind,args) {
+  if kind==0 { assert(len(args)==2); return nmpg_validate(nmpg_plane(args[0],args[1])); }
+  if kind==1 { assert(len(args)==3); return nmpg_validate(nmpg_box(args[0],args[1],args[2])); }
+  if kind==2 { assert(len(args)==3); return nmpg_validate(nmpg_prism(args[0],args[1],args[2])); }
+  if kind==3 { assert(len(args)==3); return nmpg_validate(nmpg_cone(args[0],args[1],args[2])); }
+  if kind==4 { assert(len(args)==2); return nmpg_validate(nmpg_lathe(args[0],args[1])); }
+  if kind==5 { assert(len(args)==4); return nmpg_validate(nmpg_torus(args[0],args[1],args[2],args[3])); }
+  if kind==6 { assert(len(args)==5); return nmpg_validate(nmpg_ellipsoid(args[0],args[1],args[2],args[3],args[4])); }
+  assert(kind==7 && len(args)==5);
+  return nmpg_validate(nmpg_terrain(args[0],args[1],args[2],args[3],args[4]));
+}
