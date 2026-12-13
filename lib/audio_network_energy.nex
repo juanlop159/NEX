@@ -1,0 +1,27 @@
+# Nonnegative spring and damping sums avoid cancellation in matrix products.
+use "audio_modal_network.nex";
+fn nan_energy(p,s) {
+  let n=p[0]; assert(len(s)==2*n); let out=0; let i=0;
+  while i<n {
+    out=out+p[1][i]*s[n+i]*s[n+i]+p[5][i]*s[i]*s[i]; i=i+1;
+  }
+  i=0;
+  while i<len(p[7]) {
+    let e=p[7][i]; let delta=s[e[0]]-s[e[1]];
+    out=out+e[2]*delta*delta; i=i+1;
+  }
+  return out/2;
+}
+fn nan_loss(p,s,t) {
+  let n=p[0]; assert(len(s)==2*n && len(t)==2*n);
+  let u=array(n); let out=0; let i=0;
+  while i<n {
+    u[i]=(s[n+i]+t[n+i])/2; out=out+p[6][i]*u[i]*u[i]; i=i+1;
+  }
+  i=0;
+  while i<len(p[7]) {
+    let e=p[7][i]; let delta=u[e[0]]-u[e[1]];
+    out=out+(e[3]/1000000)*delta*delta; i=i+1;
+  }
+  return out/48000;
+}

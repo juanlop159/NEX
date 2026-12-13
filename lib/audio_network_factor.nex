@@ -1,0 +1,33 @@
+# Small bounded symmetric positive definite factorization, row-major.
+fn nan_factor(a,n) {
+  assert(n>=2 && n<=8 && floor(n)==n && len(a)==n*n);
+  let l=array(n*n); let i=0;
+  while i<n {
+    let j=0;
+    while j<=i {
+      let z=a[i*n+j]; let k=0;
+      while k<j { z=z-l[i*n+k]*l[j*n+k]; k=k+1; }
+      if i==j { assert(z>0); l[i*n+j]=sqrt(z); }
+      else { l[i*n+j]=z/l[j*n+j]; }
+      j=j+1;
+    }
+    i=i+1;
+  }
+  return l;
+}
+fn nan_solve(l,r,n) {
+  assert(len(l)==n*n && len(r)==n);
+  let x=array(n); let i=0;
+  while i<n {
+    let z=r[i]; let j=0;
+    while j<i { z=z-l[i*n+j]*x[j]; j=j+1; }
+    x[i]=z/l[i*n+i]; i=i+1;
+  }
+  i=n;
+  while i>0 {
+    i=i-1; let z=x[i]; let j=i+1;
+    while j<n { z=z-l[j*n+i]*x[j]; j=j+1; }
+    x[i]=z/l[i*n+i];
+  }
+  return x;
+}

@@ -1,0 +1,14 @@
+use "../lib/audio_network_energy.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("network-probe.json"));
+  let p=nan_plan(json_get(job,"nodes"),json_get(job,"edges"));
+  let s=nan_initial(p,json_get(job,"initial")); let steps=json_get(job,"steps");
+  assert(steps>=1 && steps<=1024 && floor(steps)==steps);
+  let i=0;
+  while i<steps {
+    let t=nan_step(p,s); let j=0;
+    while j<len(t) { print(t[j]); j=j+1; }
+    print(nan_energy(p,t)); print(nan_loss(p,s,t)); s=t; i=i+1;
+  }
+}

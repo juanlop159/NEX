@@ -1,0 +1,15 @@
+# Standalone modal graph authoring; no image model or checkpoints needed.
+use "../lib/audio_network_render.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("network-audio.json"));
+  let nodes=json_get(job,"nodes"); let edges=json_get(job,"edges");
+  let p=nan_plan(nodes,edges); let s=nan_initial(p,json_get(job,"initial"));
+  let count=json_get(job,"samples"); let weights=json_get(job,"observation_q15");
+  nan_observe_plan(p,count,weights);
+  if mode==0 { wav("network.wav",48000,nan_render(p,s,count,weights)); }
+  let manifest=concat("{\"schema\":\"nex-network-audio/1\",\"sample_rate\":48000,\"samples_per_channel\":",text(count));
+  manifest=concat(manifest,concat(",\"nodes\":",text(len(nodes))));
+  print(concat(manifest,concat(",\"edges\":",concat(text(len(edges)),"}"))));
+}
