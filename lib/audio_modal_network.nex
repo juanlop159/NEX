@@ -1,0 +1,74 @@
+# Passive mechanical graph. Nodes [mass_mg, frequency_mhz, damping_micro_Ns_m].
+# Edges [i,j,stiffness_N_m,damping_micro_Ns_m], canonical i<j, no duplicates.
+use "audio_network_factor.nex";
+fn nan_plan(nodes,edges) {
+  let n=len(nodes); assert(n>=2 && n<=8);
+  assert(len(edges)<=n*(n-1)/2);
+  let m=array(n); let k0=array(n); let c0=array(n);
+  let k=array(n*n); let c=array(n*n); let seen=array(n*n);
+  let i=0;
+  while i<n {
+    let row=nodes[i]; assert(len(row)==3);
+    assert(row[0]>=10 && row[0]<=10000000 && floor(row[0])==row[0]);
+    assert(row[1]>=20000 && row[1]<=8000000 && floor(row[1])==row[1]);
+    assert(row[2]>=0 && row[2]<=100000000 && floor(row[2])==row[2]);
+    m[i]=row[0]/1000000;
+    let w=6.283185307179586*row[1]/1000;
+    k0[i]=m[i]*w*w; c0[i]=row[2]/1000000;
+    k[i*n+i]=k0[i]; c[i*n+i]=c0[i]; i=i+1;
+  }
+  let e=0;
+  while e<len(edges) {
+    let row=edges[e]; assert(len(row)==4);
+    let a=row[0]; let b=row[1];
+    assert(a>=0 && a<b && b<n && floor(a)==a && floor(b)==b);
+    assert(row[2]>=0 && row[2]<=10000000 && floor(row[2])==row[2]);
+    assert(row[3]>=0 && row[3]<=100000000 && floor(row[3])==row[3]);
+    assert(row[2]>0 || row[3]>0);
+    assert(seen[a*n+b]==0); seen[a*n+b]=1;
+    let stiffness=row[2]; let damping=row[3]/1000000;
+    k[a*n+a]=k[a*n+a]+stiffness; k[b*n+b]=k[b*n+b]+stiffness;
+    k[a*n+b]=0-stiffness; k[b*n+a]=0-stiffness;
+    c[a*n+a]=c[a*n+a]+damping; c[b*n+b]=c[b*n+b]+damping;
+    c[a*n+b]=0-damping; c[b*n+a]=0-damping;
+    e=e+1;
+  }
+  let a=array(n*n); let h=1/48000; let limit=6.283185307179586*12000;
+  i=0;
+  while i<n {
+    let j=0; let bound=0;
+    while j<n {
+      let at=i*n+j; bound=bound+abs(k[at]);
+      a[at]=h*c[at]/2+h*h*k[at]/4;
+      if i==j { a[at]=a[at]+m[i]; }
+      j=j+1;
+    }
+    assert(bound/m[i]<=limit*limit); i=i+1;
+  }
+  let p=list(); push(p,n); push(p,m); push(p,k); push(p,c);
+  push(p,nan_factor(a,n)); push(p,k0); push(p,c0); push(p,edges);
+  return p;
+}
+fn nan_initial(p,raw) {
+  let n=p[0]; assert(len(raw)==2*n);
+  let s=array(2*n); let i=0;
+  while i<2*n {
+    assert(abs(raw[i])<=1000000 && floor(raw[i])==raw[i]);
+    if i<n { s[i]=raw[i]/1000000000; }
+    else { s[i]=raw[i]/1000000; }
+    i=i+1;
+  }
+  return s;
+}
+fn nan_step(p,s) {
+  let n=p[0]; assert(len(s)==2*n);
+  let r=array(n); let h=1/48000; let i=0;
+  while i<n {
+    let z=0; let j=0;
+    while j<n { z=z+p[2][i*n+j]*s[j]; j=j+1; }
+    r[i]=p[1][i]*s[n+i]-h*z/2; i=i+1;
+  }
+  let u=nan_solve(p[4],r,n); let t=array(2*n); i=0;
+  while i<n { t[i]=s[i]+h*u[i]; t[n+i]=2*u[i]-s[n+i]; i=i+1; }
+  return t;
+}
