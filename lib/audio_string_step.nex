@@ -1,0 +1,34 @@
+# Damped centered recurrence with midpoint velocity energy accounting.
+use "audio_string_grid.nex";
+fn nsg_step(p,s,force) {
+  let n=p[0]; let prev=s[0]; let q=s[1];
+  assert(len(force)==n+1 && force[0]==0 && force[n]==0);
+  let h=1/48000; let d=h*p[5]/2; let next=array(n+1); let i=1;
+  while i<n {
+    assert(abs(force[i])<=100);
+    next[i]=(2*q[i]-(1-d)*prev[i]+p[4]*(q[i-1]-2*q[i]+q[i+1])+h*h*force[i]/p[2])/(1+d);
+    i=i+1;
+  }
+  return nsg_state(p,q,next);
+}
+fn nsg_free(p,s) { return nsg_step(p,s,array(p[0]+1)); }
+fn nsg_energy(p,s) {
+  let n=p[0]; let a=s[0]; let b=s[1]; let kinetic=0; let elastic=0; let i=1;
+  while i<n {
+    let v=(b[i]-a[i])*48000; kinetic=kinetic+p[2]*v*v/2; i=i+1;
+  }
+  i=0;
+  while i<n {
+    elastic=elastic+p[3]/(2*p[1])*(b[i+1]-b[i])*(a[i+1]-a[i]); i=i+1;
+  }
+  return kinetic+elastic;
+}
+fn nsg_ledger(p,s,t,force) {
+  let n=p[0]; let loss=0; let work=0; let i=1;
+  while i<n {
+    let u=(t[1][i]-s[0][i])*24000;
+    loss=loss+p[2]*p[5]*u*u/48000; work=work+force[i]*u/48000;
+    i=i+1;
+  }
+  let r=array(2); r[0]=work; r[1]=loss; return r;
+}
