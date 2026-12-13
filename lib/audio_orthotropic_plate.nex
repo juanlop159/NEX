@@ -1,0 +1,33 @@
+# Ideal simply-supported thin orthotropic plate with axes aligned to edges.
+# [a_um,b_um,h_um,rho,Ex_MPa,Ey_MPa,Gxy_MPa,nu_xy_q10000,m,n,
+#  decay_milli,gain_q15,exchange]. The x axis is the stiffer direction.
+# This is a material model, not a calibrated wooden soundboard or FEM.
+use "audio_body.nex";
+fn nao_mode(spec) {
+  assert(len(spec)==13); let i=0;
+  while i<len(spec) { assert(abs(spec[i])<=48000000 && floor(spec[i])==spec[i]); i=i+1; }
+  assert(spec[0]>=50000 && spec[0]<=3000000 && spec[1]>=50000 && spec[1]<=3000000);
+  assert(spec[2]>=100 && spec[2]<=50000);
+  assert(spec[3]>=100 && spec[3]<=22000);
+  assert(spec[4]>=100 && spec[4]<=500000 && spec[5]>=100 && spec[5]<=spec[4]);
+  assert(spec[6]>=10 && spec[6]<=500000);
+  assert(spec[7]>=0 && spec[7]<=4900);
+  assert(spec[8]>=1 && spec[8]<=16 && spec[9]>=1 && spec[9]<=16);
+  assert(20*spec[2]*spec[8]<=spec[0] && 20*spec[2]*spec[9]<=spec[1]);
+  let a=spec[0]/1000000; let b=spec[1]/1000000; let h=spec[2]/1000000;
+  let ex=spec[4]*1000000; let ey=spec[5]*1000000; let g=spec[6]*1000000;
+  let nu=spec[7]/10000; let nyx=nu*ey/ex;
+  let den=1-nu*nyx; assert(den>0);
+  let d=h*h*h/12;
+  let d11=d*ex/den; let d22=d*ey/den;
+  let d12=d*nu*ey/den; let d66=d*g;
+  assert(d11*d22>d12*d12 && d66>0);
+  let kx=3.141592653589793*spec[8]/a;
+  let ky=3.141592653589793*spec[9]/b;
+  let xx=kx*kx; let yy=ky*ky;
+  let omega=sqrt((d11*xx*xx+2*(d12+2*d66)*xx*yy+d22*yy*yy)/(spec[3]*h));
+  let mode=array(4); mode[0]=floor(1000*omega/6.283185307179586+0.5);
+  mode[1]=spec[10]; mode[2]=spec[11]; mode[3]=spec[12];
+  let single=list(); push(single,mode); nab_plan(2,single);
+  return mode;
+}
