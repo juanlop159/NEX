@@ -1,0 +1,10 @@
+{
+  "schema": "nex-vision/1",
+  "width": 128,
+  "height": 128,
+  "steps": 2,
+  "seed": 17,
+  "guidance": 7.5,
+  "prompt": "A red fox in a snowy forest.",
+  "negative": "blurry, low quality"
+}

@@ -1,0 +1,47 @@
+# RGB8 edit matte. A single white pixel should retain its cell's full
+# creative range in the latent field. The final matte is pixel-accurate.
+fn nve_cells(mask,w,h) {
+  assert(w>=1 && h>=1 && len(mask)==w*h*64*3);
+  let cells=array(h*w); let row=0;
+  while row<h*8 {
+    let col=0;
+    while col<w*8 {
+      let p=3*(row*w*8+col); let g=mask[p];
+      assert(g>=0 && g<=255 && floor(g)==g && mask[p+1]==g && mask[p+2]==g);
+      let i=floor(row/8)*w+floor(col/8);
+      cells[i]=max(cells[i],g/255);
+      col=col+1;
+    }
+    row=row+1;
+  }
+  return cells;
+}
+# Inputs are HWC with four channels per latent position. Avoid rounding
+# either endpoint. In particular, untouched cells come from the exact
+# saved state for this step, never the preceding step or fresh noise.
+fn nve_anchor(parent,candidate,cells) {
+  assert(len(parent)==len(candidate) && len(parent)==4*len(cells));
+  let dst=array(len(parent)); let i=0;
+  while i<len(dst) {
+    let m=cells[floor(i/4)];
+    if m==0 { dst[i]=parent[i]; }
+    else {
+      if m==1 { dst[i]=candidate[i]; }
+      else { dst[i]=parent[i]+m*(candidate[i]-parent[i]); }
+    }
+    i=i+1;
+  }
+  return dst;
+}
+# TAESD can leak changes across cell boundaries. Composite rounded RGB8
+# values with exact integer weights so every zero-mask byte is preserved.
+fn nve_rgb(parent,candidate,mask) {
+  assert(len(parent)==len(candidate) && len(parent)==len(mask));
+  let out=array(len(mask)); let i=0;
+  while i<len(out) {
+    let m=mask[i];
+    out[i]=floor((parent[i]*(255-m)+candidate[i]*m+127)/255);
+    i=i+1;
+  }
+  return out;
+}

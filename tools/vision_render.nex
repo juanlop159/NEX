@@ -1,0 +1,8 @@
+# Numeric job and tokens staged by tools/vision.py. Resume only from a
+# verified prefix. The emitted latent is the input of the next step.
+use "../lib/vision.nex";
+fn main() {
+  let job=json_parse(read("vision.json"));
+  let ids=json_parse(read("tokens.json"));
+  return nv_render(job,ids,arg(0),arg(1),arg(2));
+}
