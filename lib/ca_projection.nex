@@ -1,0 +1,16 @@
+# Shared affine map, 2 channels to 2 channels, bias + two weights per output.
+fn nca_project(x,w) {
+  assert(len(x)%2==0 && len(w)==6); let y=array(len(x)); let i=0;
+  while i<len(x)/2 { let j=0; while j<2 {
+    y[2*i+j]=w[3*j]+w[3*j+1]*x[2*i]+w[3*j+2]*x[2*i+1]; j=j+1;
+  } i=i+1; } return y;
+}
+fn nca_project_back(x,w,dy) {
+  assert(len(x)==len(dy) && len(x)%2==0 && len(w)==6);
+  let dx=array(len(x)); let dw=array(6); let i=0;
+  while i<len(x)/2 { let j=0; while j<2 {
+    let g=dy[2*i+j]; let a=3*j; dw[a]=dw[a]+g;
+    let c=0; while c<2 { dw[a+c+1]=dw[a+c+1]+g*x[2*i+c]; dx[2*i+c]=dx[2*i+c]+g*w[a+c+1]; c=c+1; }
+    j=j+1;
+  } i=i+1; } let r=list(); push(r,dx); push(r,dw); return r;
+}
