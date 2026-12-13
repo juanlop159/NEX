@@ -1,0 +1,20 @@
+# Sample a material at local coordinates or transformed world coordinates.
+use "../lib/mesh_material.nex";
+use "../lib/mesh_pose.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("material.json"));
+  let rows=json_get(job,"materials"); let mats=nmm_plan(rows);
+  let points=json_get(job,"samples"); assert(len(points)>=1 && len(points)<=4096);
+  let i=0;
+  while i<len(points) {
+    let s=points[i]; assert(len(s)==8);
+    assert(s[0]>=0 && s[0]<len(mats) && floor(s[0])==s[0]);
+    let j=1; while j<7 { assert(abs(s[j])<=100000 && floor(s[j])==s[j]); j=j+1; }
+    assert(abs(s[7])<=6284 && floor(s[7])==s[7]);
+    let pose=array(4); pose[0]=s[4]/1000; pose[1]=s[5]/1000; pose[2]=s[6]/1000; pose[3]=s[7]/1000;
+    let p=nmp_local(nsv_read(s,1,1000),pose); let mat=nmm_sample(mats[s[0]],p);
+    j=0; while j<3 { print(mat[0][j]); j=j+1; }
+    print(mat[1]); print(mat[2]); i=i+1;
+  }
+}
