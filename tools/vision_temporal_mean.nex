@@ -1,0 +1,20 @@
+# Weight-free control for mostly static shots. No motion estimation.
+# MODE T H W CUT. Use exactly the same source frames as the learned run.
+use "../lib/vision_temporal_tiles.nex";
+fn main() {
+  let mode=nstg_int(arg(0),0-1,0);
+  let p=nvt_shape(arg(1),arg(2),arg(3));
+  let cut=nstg_int(arg(4),0,p[0]-1);
+  if mode==0 {
+    let rgb=nstr_load(p); let out=array(len(rgb));
+    let stride=3*p[1]*p[2]; let i=0;
+    while i<len(rgb) {
+      let f=floor(i/stride); let s=floor(255*rgb[i]+0.5); let n=1;
+      if f>0 && f!=cut { s=s+floor(255*rgb[i-stride]+0.5); n=n+1; }
+      if f+1<p[0] && f+1!=cut { s=s+floor(255*rgb[i+stride]+0.5); n=n+1; }
+      out[i]=floor(s/n+0.5); i=i+1;
+    }
+    nstr_save(p,out);
+  }
+  print("nex-vision-temporal-mean/1");
+}
