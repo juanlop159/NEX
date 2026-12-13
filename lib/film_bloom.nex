@@ -1,0 +1,12 @@
+# Threshold highlights in linear light, blur and add a bounded glow.
+use "film_blur.nex";
+fn nfb_bloom(rgb,w,h,threshold,radius,strength) {
+  assert(len(rgb)==3*nfr_dims(w,h) && threshold>=0 && threshold<=1000 && floor(threshold)==threshold);
+  assert(radius>=0 && radius<=8 && floor(radius)==radius && strength>=0 && strength<=2000 && floor(strength)==strength);
+  if strength==0 { return rgb; }
+  let bright=array(len(rgb)); let i=0;
+  while i<len(rgb) { bright[i]=max(0,rgb[i]-threshold/1000); i=i+1; }
+  let blur=nfb_blur(bright,w,h,radius); let out=array(len(rgb)); i=0;
+  while i<len(rgb) { out[i]=rgb[i]+strength*blur[i]/1000; i=i+1; }
+  return out;
+}
