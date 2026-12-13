@@ -1,0 +1,19 @@
+# Trusted local RGB model parameters, tied to the exact training configuration.
+use "ro_job.nex";
+fn nro_weights(w) {
+  assert(len(w)==7); let k=0; while k<7 { let n=6; if k<2 { n=58; } if k==2 { n=45; }
+    assert(len(w[k])==n); let i=0; while i<n { assert(abs(w[k][i])<=100); i=i+1; } k=k+1; } return w;
+}
+fn nro_pack(w,j) {
+  nro_weights(w); let s=concat("{\"schema\":\"nex-ro-flow/1\",\"attention\":",text(j[1]));
+  s=concat(s,concat(",\"training_seed\":",text(j[2]))); s=concat(s,concat(",\"updates\":",text(j[3])));
+  s=concat(s,concat(",\"temporal_q1000\":",text(j[4]))); s=concat(s,",\"weights\":["); let k=0;
+  while k<7 { if k>0 { s=concat(s,","); } s=concat(s,"["); let i=0;
+    while i<len(w[k]) { if i>0 { s=concat(s,","); } s=concat(s,text(w[k][i])); i=i+1; } s=concat(s,"]"); k=k+1; }
+  return concat(s,"]}");
+}
+fn nro_load(raw,j) {
+  assert(len(raw)<=16384); let c=json_parse(raw); assert(len(c)==12 && json_get(c,"schema")=="nex-ro-flow/1");
+  assert(json_get(c,"attention")==j[1] && json_get(c,"training_seed")==j[2] && json_get(c,"updates")==j[3] && json_get(c,"temporal_q1000")==j[4]);
+  return nro_weights(json_get(c,"weights"));
+}

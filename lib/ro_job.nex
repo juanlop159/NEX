@@ -1,0 +1,17 @@
+# Explicit small RGB flow experiment; separate local training and rendering.
+use "ro_temporal_train.nex";
+use "ro_sample.nex";
+use "json.nex";
+fn nro_job(j) {
+  let p=nstg_plan(nstg_int(json_get(j,"frames"),1,8),nstg_int(json_get(j,"height"),2,16),nstg_int(json_get(j,"width"),2,16));
+  let mode=nstg_int(json_get(j,"attention"),0,2); let seed=nstg_int(json_get(j,"training_seed"),1,2147483646);
+  let updates=nstg_int(json_get(j,"updates"),1,256); let penalty=nstg_int(json_get(j,"temporal_q1000"),0,4000);
+  let noise=nstg_int(json_get(j,"noise_seed"),1,2147483646); let shift=nstg_int(json_get(j,"shift_q1000"),0-1000,1000);
+  let speed=nstg_int(json_get(j,"speed_q1000"),0-1000,1000); let steps=nstg_int(json_get(j,"steps"),2,16);
+  let fps=nstg_int(json_get(j,"fps"),1,60); assert(48000%fps==0 && p[3]*steps<=2048);
+  let r=list(); push(r,p); push(r,mode); push(r,seed); push(r,updates); push(r,penalty); push(r,noise); push(r,shift/1000); push(r,speed/1000); push(r,steps); push(r,fps); return r;
+}
+fn nro_job_train(j) {
+  if j[4]==0 { return nro_train(j[2],j[3],j[1]); }
+  let w=array(3); w[2]=j[4]/1000; return nro_temporal_train(j[2],j[3],j[1],w);
+}

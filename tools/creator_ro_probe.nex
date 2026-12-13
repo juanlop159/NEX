@@ -1,0 +1,10 @@
+use "../lib/ro_sample.nex";
+use "../lib/ro_metrics.nex";
+fn main() {
+  let mode=nstg_int(arg(0),0,2); let updates=nstg_int(arg(1),0,256); let p=nstg_plan(3,4,4);
+  let sc=nro_scene(p,0.35,0-0.45); let hist=nro_history(p,sc,0.35,0-0.45); let w=nro_init(17);
+  if updates>0 { w=nro_train(17,updates,mode); }
+  let out=nro_generate(p,sc,w,71,4,mode); let r=nro_metrics(p,sc,hist,out); let i=0;
+  while i<4 { print(r[0][i]); print(r[1][i]); i=i+1; }
+  let k=0; while k<len(w) { i=0; while i<len(w[k]) { print(w[k][i]); i=i+1; } k=k+1; }
+}

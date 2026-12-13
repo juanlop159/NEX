@@ -1,0 +1,19 @@
+# Balanced flow-velocity objective with overlap, missing-history and matched residual terms.
+# Each optional term is normalized independently. No supervision across occluded surfaces.
+use "ro_correspondence.nex";
+fn nro_loss(p,scene,history,pred,target,weights) {
+  assert(len(weights)==3 && len(pred)==3*p[3] && len(target)==len(pred) && len(history)==p[3]);
+  let a=0; while a<3 { assert(weights[a]>=0 && weights[a]<=4); a=a+1; }
+  let counts=array(3); let area=p[1]*p[2]; let i=0;
+  while i<p[3] { if scene[4][i] { counts[0]=counts[0]+3; }
+    if i>=area && history[i]==0 { counts[1]=counts[1]+3; }
+    if history[i]>0 { assert(i>=area && history[i]-1<i && scene[2][history[i]-1]==scene[2][i]); counts[2]=counts[2]+3; } i=i+1; }
+  let loss=0; let dy=array(len(pred)); i=0;
+  while i<p[3] { let weight=1/len(pred);
+    if scene[4][i] { weight=weight+weights[0]/max(1,counts[0]); }
+    if i>=area && history[i]==0 { weight=weight+weights[1]/max(1,counts[1]); }
+    let c=0; while c<3 { let k=3*i+c; let e=pred[k]-target[k]; loss=loss+weight*e*e; dy[k]=dy[k]+2*weight*e;
+      if history[i]>0 { let j=3*(history[i]-1)+c; let d=e-(pred[j]-target[j]); let w=weights[2]/max(1,counts[2]);
+        loss=loss+w*d*d; dy[k]=dy[k]+2*w*d; dy[j]=dy[j]-2*w*d; } c=c+1; } i=i+1; }
+  let r=list(); push(r,loss); push(r,dy); return r;
+}

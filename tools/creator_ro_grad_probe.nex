@@ -1,0 +1,8 @@
+use "../lib/ro_temporal_train.nex";
+fn main() {
+  let mode=nstg_int(arg(0),0,2); let p=nstg_plan(3,3,3); let sc=nro_scene(p,0.35,0-0.45); let hist=nro_history(p,sc,0.35,0-0.45);
+  let w=nro_init(17); let pair=nro_pair(p,sc,71,0.4); let r=nro_forward(p,pair[0],sc[1],w,mode);
+  let weights=array(3); weights[0]=0.2; weights[1]=0.4; weights[2]=1;
+  let l=nro_loss(p,sc,hist,r[2],pair[1],weights); let g=nro_backward(p,pair[0],sc[1],w,r,l[1],mode);
+  print(l[0]); let k=0; while k<len(g) { let i=0; while i<len(g[k]) { print(g[k][i]); i=i+1; } k=k+1; }
+}

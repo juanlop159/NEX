@@ -1,0 +1,15 @@
+# MSE global, overlap, disocclusion/invalid history, valid motion-compensated residual.
+# No claim of perceptual quality or exact subpixel correspondences.
+use "ro_correspondence.nex";
+fn nro_metrics(p,scene,history,pred) {
+  assert(len(pred)==3*p[3] && len(history)==p[3]); let area=p[1]*p[2]; let sum=array(4); let counts=array(4); let i=0;
+  while i<p[3] { let c=0; let h=history[i]; let j=h-1;
+    while c<3 { let e=pred[3*i+c]-scene[0][3*i+c]; sum[0]=sum[0]+e*e; counts[0]=counts[0]+1;
+      if scene[4][i] { sum[1]=sum[1]+e*e; counts[1]=counts[1]+1; }
+      if i>=area && h==0 { sum[2]=sum[2]+e*e; counts[2]=counts[2]+1; }
+      if h>0 { assert(j>=0 && j<i && scene[2][j]==scene[2][i]); let d=e-(pred[3*j+c]-scene[0][3*j+c]); sum[3]=sum[3]+d*d; counts[3]=counts[3]+1; }
+      c=c+1;
+    } i=i+1;
+  } i=0; while i<4 { sum[i]=sum[i]/max(1,counts[i]); i=i+1; }
+  let r=list(); push(r,sum); push(r,counts); return r;
+}

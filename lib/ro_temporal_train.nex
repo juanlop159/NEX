@@ -1,0 +1,12 @@
+use "ro_train.nex";
+use "ro_objective.nex";
+fn nro_temporal_train(seed,updates,mode,weights) {
+  nstg_int(updates,1,256); nstg_int(mode,0,2); let p=nstg_plan(3,4,4); let w=nro_init(seed); let i=0;
+  while i<updates {
+    seed=nro_rng(seed); let shift=seed%3-1; seed=nro_rng(seed); let speed=seed%3-1; seed=nro_rng(seed); let t=seed/2147483647; seed=nro_rng(seed);
+    let sc=nro_scene(p,shift,speed); let pair=nro_pair(p,sc,seed,t); let hist=nro_history(p,sc,shift,speed);
+    let r=nro_forward(p,pair[0],sc[1],w,mode); let l=nro_loss(p,sc,hist,r[2],pair[1],weights);
+    let g=nro_backward(p,pair[0],sc[1],w,r,l[1],mode); let rate=0.35/(1+i/updates); let k=0;
+    while k<len(w) { let j=0; while j<len(w[k]) { w[k][j]=w[k][j]-rate*g[k][j]; j=j+1; } k=k+1; } i=i+1;
+  } return w;
+}

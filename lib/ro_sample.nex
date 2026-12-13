@@ -1,0 +1,9 @@
+use "ro_train.nex";
+fn nro_generate(p,scene,w,seed,steps,mode) {
+  nstg_int(steps,2,16); nstg_int(mode,0,2); let z=nro_noise(p,seed); let dt=1/steps; let i=0;
+  while i<steps { let t=i*dt; let v=nro_forward(p,nro_state(p,z,t),scene[1],w,mode)[2]; let m=array(len(z)); let j=0;
+    while j<len(m) { m[j]=z[j]+dt*v[j]/2; j=j+1; }
+    v=nro_forward(p,nro_state(p,m,t+dt/2),scene[1],w,mode)[2]; j=0;
+    while j<len(z) { z[j]=z[j]+dt*v[j]; j=j+1; } i=i+1;
+  } return z;
+}
