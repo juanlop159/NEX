@@ -1,0 +1,160 @@
+# ORBIT. A kinetic sculpture over a mountain lake.
+# Every point on a hoop follows the same rigid rotation. The camera,
+# lamp and score use the same integer ticks in the film timebase.
+use "../../lib/vision_scene.nex";
+
+fn or_cue(frames,k) {
+  if k==0 { return floor(frames*0.08); }
+  if k==1 { return floor(frames*0.29); }
+  if k==2 { return floor(frames*0.48); }
+  if k==3 { return floor(frames*0.69); }
+  return floor(frames*0.84);
+}
+fn or_note(track,index,fps,kind,hz,duration,gain,pan) {
+  let voice=audio_voice(kind,hz,duration,1,48000);
+  return audio_mix(track,voice,index*(48000/fps),gain*sqrt(1-pan),gain*sqrt(1+pan));
+}
+fn or_music(frames,fps) {
+  let seconds_total=frames/fps; let samples=frames*(48000/fps);
+  let track=array(2*samples);
+  track=or_note(track,0,fps,2,110,seconds_total*0.76,0.16,0-0.13);
+  track=or_note(track,0,fps,2,164.8138,seconds_total*0.74,0.085,0.31);
+  track=or_note(track,or_cue(frames,0),fps,4,55,seconds_total*0.45,0.2,0);
+  let notes=array(5); notes[0]=329.6276; notes[1]=493.8833; notes[2]=659.2551;
+  notes[3]=739.9888; notes[4]=440;
+  let i=0;
+  while i<5 {
+    let t=or_cue(frames,i); let pan=0.44*sin(i*2.12-0.8);
+    track=or_note(track,t,fps,5,notes[i],0.46,0.25,pan);
+    track=or_note(track,t,fps,3,notes[i]*2,0.25,0.062,pan);
+    i=i+1;
+  }
+  track=or_note(track,or_cue(frames,2),fps,2,146.8324,seconds_total*0.33,0.14,0.23);
+  track=or_note(track,or_cue(frames,3),fps,4,73.4162,seconds_total*0.16,0.16,0);
+  track=audio_delay(track,48000,237,354,0.22,3900,0.15,0);
+  track=audio_reverb(track,48000,0.76,0.48,0.94,0.26,0);
+  track=audio_limit(track,48000,0-1.5,3);
+  assert(len(track)==samples*2);
+  i=0;
+  while i<samples {
+    let a=st_ease(1,min(i/1920,(samples-1-i)/min(samples*0.2,28000)));
+    track[i*2]=track[i*2]*a; track[i*2+1]=track[i*2+1]*a; i=i+1;
+  }
+  wav("resonance.wav",48000,track); return 0;
+}
+
+fn or_hoop(world,center,n,r,id,metal,trim,phase,jewels) {
+  v3_ring(world,id,center,n,r,r-0.052,0.042,metal);
+  v3_ring(world,id,v3_plus(center,v3_times(n,0.044)),n,r-0.009,r-0.018,0.005,trim);
+  v3_ring(world,id,v3_plus(center,v3_times(n,0-0.044)),n,r-0.034,r-0.043,0.004,trim);
+  let tangent=v3_unit(v3_cross(n,v3(0,1,0)));
+  let i=0;
+  while i<jewels {
+    let pos=v3_plus(center,v3_times(v3_spin(tangent,n,phase+i*6.283185307179586/jewels),r-0.025));
+    v3_sphere(world,id,pos,0.065,metal); v3_sphere(world,id,v3_plus(pos,v3_times(n,0.056)),0.025,trim);
+    i=i+1;
+  }
+  return 0;
+}
+# Independent world-space motes. Their positions are analytic in time.
+fn or_motes(seed,t) {
+  let points=list(); let s=seed; let i=0;
+  while i<240 {
+    s=(s*16807)%2147483647; let a=6.283185307179586*s/2147483647;
+    s=(s*16807)%2147483647; let q=s/2147483647;
+    s=(s*16807)%2147483647; let k=s/2147483647;
+    let y=0.16+2.8*q+0.18*sin(t*0.66+11*k);
+    let r=1.5+3*k;
+    let phase=a+t*(0.12+q*0.05);
+    let p=v3(r*cos(phase),y,r*sin(phase));
+    let color=st_rgb(255,198,115);
+    if i%4==0 { color=st_rgb(136,210,252); }
+    let intensity=0.42+0.4*cos(3*t+i*31);
+    v3_point(points,p,0.0018+0.004*q*q,color,intensity);
+    i=i+1;
+  }
+  return points;
+}
+fn or_sun(seed) {
+  let noise=img_noise(256,128,seed,19,6);
+  let grains=img_noise(256,128,seed+72,4,3);
+  let y=img_levels(img_blend(noise,grains,4,0.54),68,194,0.88,0,255);
+  return img_mix(st_solid(256,128,st_rgb(121,29,6)),st_solid(256,128,st_rgb(255,231,142)),y);
+}
+fn or_instant(job,plate,sun,index) {
+  let w=json_get(job,"width"); let h=json_get(job,"height"); let controls=json_get(job,"controls");
+  let fps=json_get(job,"fps"); let count=json_get(job,"frames");
+  let t=index/fps; let u=index/(count-1);
+  let phase=u*6.283185307179586; let progress=st_ease(5,u);
+  let world=list(); let lamps=list(); let y=v3(0,1,0); let x=v3(1,0,0); let z=v3(0,0,1);
+  let center=v3(0,1.36+0.085*sin(phase-0.4),0);
+  let pulse=0; let i=0;
+  while i<5 {
+    let dt=(index-or_cue(count,i))/fps;
+    if dt>=0 { pulse=pulse+exp(0-4.5*dt); }
+    i=i+1;
+  }
+  let light=json_get(controls,"light")*(0.8+0.36*progress+0.75*pulse);
+  let gold=v3_material(st_rgb(255,186,99),0.96,0.18,0,0,0);
+  let graphite=v3_material(st_rgb(109,128,161),0.92,0.16,0,0,0);
+  let fire=v3_material(st_rgb(255,145,47),0.45,0.15,1.72*light,0,0);
+  let blue=v3_material(st_rgb(104,215,255),0.56,0.18,1.17*light,0,0);
+  let water=v3_material(st_rgb(16,42,59),0.7,0.09,0,0,json_get(controls,"waves"));
+  v3_plane(world,1,v3(0,0,0),y,water);
+  let n1=v3_spin(v3_spin(z,x,0.42),y,0.36*sin(phase)-0.22);
+  let n2=v3_spin(v3_spin(z,x,0.78),y,phase+0.18);
+  let n3=v3_spin(v3_spin(x,z,0.51),y,0-1.5*phase+0.3);
+  or_hoop(world,center,n1,1.14,2,gold,fire,phase*0.3,4);
+  or_hoop(world,center,n2,0.92,3,graphite,blue,phase*0.8,2);
+  or_hoop(world,center,n3,0.7,4,gold,fire,0-phase,2);
+  let glass=v3_material(st_rgb(228,249,255),0,0.055,0,1.46,0);
+  v3_sphere(world,5,center,0.42,glass);
+  v3_sphere(world,6,center,0.204+0.013*pulse,v3_material(st_rgb(255,251,235),0.08,0.28,2.3*light,0,0));
+  v3_map(world,256,128,sun,u*0.85);
+  v3_ring(world,6,center,n2,0.297,0.283,0.007,fire);
+  let orb=v3_plus(center,v3_times(v3_spin(v3_unit(v3_cross(n1,y)),n1,phase+0.46),1.35));
+  v3_sphere(world,7,orb,0.052,blue);
+  v3_light(lamps,v3(0-3,4.9,3.5),st_rgb(255,190,129),49,0.85,0);
+  v3_light(lamps,v3(3,2.5,0-2),st_rgb(102,195,255),45,0.53,0);
+  v3_light(lamps,center,st_rgb(255,140,48),2.6*light,0.2,0.52);
+  v3_light(lamps,orb,st_rgb(93,190,255),1.75,0.084,0.19);
+  let a=json_get(controls,"orbit")*(0.29*progress-0.145);
+  let dist=6.62-1.45*json_get(controls,"push")*progress;
+  let eye=v3(sin(a)*dist,0.73+0.48*progress,cos(a)*dist);
+  let camera=v3_lens(eye,v3(0,1.04+0.12*progress,0),35.5,0,dist,json_get(controls,"aperture"));
+  v3_sky(camera,json_get(controls,"sky_angle"),0.5,json_get(controls,"horizon"),json_get(controls,"exposure"),0.008,1.55);
+  v3_sample(camera,t,json_get(job,"samples"),json_get(job,"bounces"),1);
+  let layers=v3_render(w,h,plate,camera,world,lamps);
+  let rgb=v3_glow(layers,w,h,0.56);
+  return v3_points(w,h,rgb,layers[2],camera,or_motes(json_get(job,"seed"),t));
+}
+# Sample a centered half-frame shutter. Optical events are driven from
+# the frame clock and film grain is applied once after the exposure.
+fn or_frame(job,plate,sun,index) {
+  let w=json_get(job,"width"); let h=json_get(job,"height");
+  let n=json_get(job,"shutter_samples"); assert(n>=1 && n<=5 && floor(n)==n);
+  let i=0; let rgb=array(0);
+  while i<n {
+    let tau=index+0.5*((i+0.5)/n-0.5);
+    let image=or_instant(job,plate,sun,tau);
+    if i==0 { rgb=image; } else { rgb=img_blend(rgb,image,0,1/(i+1)); }
+    i=i+1;
+  }
+  rgb=st_grade(rgb,0,1.06,0.96,1);
+  rgb=st_vignette(rgb,w,h,0.17);
+  rgb=st_grain(rgb,w,h,json_get(job,"seed")+index,0.014);
+  return rgb;
+}
+fn main() {
+  let job=json_parse(read("film.json")); let frames=json_get(job,"frames");
+  let start=arg(0); let end=arg(1);
+  if start==0-1 { or_music(frames,json_get(job,"fps")); print("SOUND"); return 0; }
+  assert(start>=0 && start<end && end<=frames);
+  let plate=image_read("plate.png"); let i=start; let sun=or_sun(json_get(job,"seed"));
+  while i<end {
+    let rgb=or_frame(job,plate,sun,i);
+    png(v3_frame(i),json_get(job,"width"),json_get(job,"height"),rgb);
+    print(concat("FRAME ",text(i))); i=i+1;
+  }
+  return 0;
+}
