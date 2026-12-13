@@ -1,0 +1,6 @@
+use "../lib/rc_checkpoint.nex";
+fn main() {
+  let mode=nstg_int(arg(0),0-1,0); let updates=nstg_int(arg(1),1,128);
+  if mode==0 { write_text("rc-weights.json",nrc_pack(nrc_train(nrc_dataset(0),updates),updates)); }
+  print("nex-confidence-gate/1");
+}

@@ -1,0 +1,9 @@
+# Fair baseline: fit a single blend on training rows only; evaluate on held rows.
+use "../lib/rc_train.nex";
+fn main() {
+  let train=nrc_dataset(0); let held=nrc_dataset(1); let dot=0; let norm=0; let i=0;
+  while i<len(train) { let r=train[i]; let c=0; while c<3 { let d=r[2][c]-r[1][c]; dot=dot+d*(r[3][c]-r[1][c]); norm=norm+d*d; c=c+1; } i=i+1; }
+  let a=max(0,min(1,dot/max(0.000000001,norm))); print(a); let data=list(); push(data,train); push(data,held); let k=0;
+  while k<2 { let rows=data[k]; let sum=0; i=0; while i<len(rows) { let r=rows[i]; let c=0;
+    while c<3 { let d=r[1][c]+a*(r[2][c]-r[1][c])-r[3][c]; sum=sum+d*d; c=c+1; } i=i+1; } print(sum/(3*len(rows))); k=k+1; }
+}

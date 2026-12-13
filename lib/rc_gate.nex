@@ -1,0 +1,35 @@
+# Learned scalar blend: 8 coefficients, bounded softsign output.
+use "ra_memory.nex";
+fn nrc_feature(r,base,relit,gain) {
+  let x=array(8); x[0]=1; x[1]=r[3]; x[2]=min(1,r[4]/8); x[3]=r[5]/7;
+  x[4]=min(1,20*r[6]); x[5]=gain; let d=0; let c=0;
+  while c<3 { d=d+abs(base[c]-relit[c])/3; c=c+1; }
+  x[6]=d; x[7]=min(1,4*d*d); return x;
+}
+fn nrc_score(w,x) {
+  assert(len(w)==8 && len(x)==8); let z=0; let i=0;
+  while i<8 { z=z+w[i]*x[i]; i=i+1; }
+  return 0.5+0.5*z/(1+abs(z));
+}
+fn nrc_rows(p,sc,rgb,obs,eligible,gain,spec) {
+  nra_validate(p,sc[0],sc[1],gain,spec,rgb,obs,eligible); let rows=list(); let i=0;
+  while i<p[3] { if eligible[i] { let r=nra_query(p,sc[0],sc[1],gain,spec,rgb,obs,i,0.8,4);
+    if r[0]>0 { let base=array(3); let relit=array(3); let target=array(3); let c=0;
+      while c<3 { base[c]=rgb[3*i+c]; relit[c]=max(0,min(1,gain[i]*r[2][c]+spec[i])); target[c]=sc[4][3*i+c]; c=c+1; }
+      let a=list(); push(a,nrc_feature(r,base,relit,gain[i])); push(a,base); push(a,relit); push(a,target); push(rows,a); }
+  } i=i+1; } return rows;
+}
+fn nrc_loss(rows,w,mode) {
+  nstg_int(mode,0,4); assert(len(rows)>0); let loss=0; let i=0;
+  while i<len(rows) { let r=rows[i]; let a=0; if mode==1 { a=0.5; } if mode==2 { a=1; } if mode==3 { a=r[0][1]; } if mode==4 { a=nrc_score(w,r[0]); }
+    let c=0; while c<3 { let e=r[1][c]+a*(r[2][c]-r[1][c])-r[3][c]; loss=loss+e*e; c=c+1; } i=i+1; }
+  return loss/(3*len(rows));
+}
+fn nrc_gradient(rows,w) {
+  assert(len(rows)>0 && len(w)==8); let g=array(8); let i=0;
+  while i<len(rows) { let r=rows[i]; let z=0; let j=0; while j<8 { z=z+w[j]*r[0][j]; j=j+1; }
+    let den=1+abs(z); let a=0.5+0.5*z/den; let d=0; let c=0;
+    while c<3 { let delta=r[2][c]-r[1][c]; d=d+(r[1][c]+a*delta-r[3][c])*delta; c=c+1; }
+    j=0; while j<8 { g[j]=g[j]+d*r[0][j]/(den*den); j=j+1; } i=i+1; }
+  i=0; while i<8 { g[i]=g[i]/(3*len(rows)); i=i+1; } return g;
+}

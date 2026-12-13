@@ -1,0 +1,11 @@
+# Trusted local fitted gate; no target data stored.
+use "rc_train.nex";
+use "json.nex";
+fn nrc_pack(w,updates) {
+  nstg_int(updates,1,128); assert(len(w)==8); let s=concat("{\"schema\":\"nex-confidence-gate/1\",\"updates\":",text(updates)); s=concat(s,",\"weights\":["); let i=0;
+  while i<8 { assert(abs(w[i])<=100); if i>0 { s=concat(s,","); } s=concat(s,text(w[i])); i=i+1; } return concat(s,"]}");
+}
+fn nrc_load(raw) {
+  assert(len(raw)<=2048); let j=json_parse(raw); assert(len(j)==6 && json_get(j,"schema")=="nex-confidence-gate/1"); nstg_int(json_get(j,"updates"),1,128);
+  let w=json_get(j,"weights"); assert(len(w)==8); let i=0; while i<8 { assert(abs(w[i])<=100); i=i+1; } return w;
+}
