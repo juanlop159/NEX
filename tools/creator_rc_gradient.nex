@@ -1,0 +1,6 @@
+use "../lib/rc_train.nex";
+fn main() {
+  let rows=nrc_dataset(0); let w=array(8); let i=0; while i<8 { w[i]=(i-3)/5; i=i+1; }
+  let g=nrc_gradient(rows,w); print(nrc_loss(rows,w,4)); i=0; while i<8 { print(g[i]); i=i+1; }
+  i=0; while i<len(rows) { let k=0; while k<4 { let j=0; while j<len(rows[i][k]) { print(rows[i][k][j]); j=j+1; } k=k+1; } i=i+1; }
+}
