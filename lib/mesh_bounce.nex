@@ -25,6 +25,6 @@ fn nmb_secondary(point,n,dir,mat,objects,positions,materials,lights,ambient,ao_r
 fn nmb_bounce_radiance(eye,dir,hit,objects,positions,materials,lights,ambient,ao_radius,strength) {
   let primary=nmr_radiance(eye,dir,hit,objects,positions,materials,lights,ambient,ao_radius);
   if hit[3]==0 || strength==0 { return primary; }
-  let s=nmv_surface(eye,dir,objects,hit); let mat=materials[s[2]];
+  let s=nmv_surface(eye,dir,objects,hit); let mat=nmm_sample(materials[s[2]],nmp_local(s[0],positions[hit[1]]));
   return nsv_add(primary,nsv_scale(nmb_secondary(s[0],s[1],dir,mat,objects,positions,materials,lights,ambient,ao_radius),strength));
 }
