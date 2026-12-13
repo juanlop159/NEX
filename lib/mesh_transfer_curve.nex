@@ -1,0 +1,21 @@
+# Per-channel HDR response to albedo a: c0+c1*a+c2*a*a.
+# Three probes are exact for the existing GGX material expression at fixed geometry.
+fn nxc_fit(zero,half,one) {
+  assert(len(zero)==3 && len(half)==3 && len(one)==3); let out=array(9); let c=0;
+  while c<3 {
+    let q=2*(one[c]+zero[c]-2*half[c]); out[3*c]=zero[c]; out[3*c+1]=one[c]-zero[c]-q; out[3*c+2]=q; c=c+1;
+  } return out;
+}
+fn nxc_eval(k,c,a) { let j=3*c; return k[j]+a*(k[j+1]+a*k[j+2]); }
+fn nxc_display(v,exposure) { let x=max(0,v)*exposure; return floor(255*sqrt(x/(1+x))+0.5); }
+fn nxc_monotone(k,c) { let j=3*c; return min(k[j+1],k[j+1]+2*k[j+2])>=0.02; }
+# Return [albedo, valid]. Reject ambiguous nonmonotone/weak/saturated observations.
+fn nxc_inverse(k,c,byte,exposure) {
+  assert(len(k)==9 && c>=0 && c<=2 && floor(c)==c && byte>=0 && byte<=255 && floor(byte)==byte && exposure>=0.1 && exposure<=8);
+  let out=array(2); if byte==255 || nxc_monotone(k,c)==0 { return out; }
+  let lo=nxc_eval(k,c,0); let hi=nxc_eval(k,c,1); if lo<0-0.000000001 || hi<lo { return out; }
+  if byte<nxc_display(lo,exposure) || byte>nxc_display(hi,exposure) { return out; }
+  let q=byte/255; q=q*q; let target=q/((1-q)*exposure); target=max(lo,min(hi,target));
+  let a=0; let b=1; let i=0; while i<28 { let m=(a+b)/2; if nxc_eval(k,c,m)<target { a=m; } else { b=m; } i=i+1; }
+  out[0]=(a+b)/2; out[1]=1; return out;
+}

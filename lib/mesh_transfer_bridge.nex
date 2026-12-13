@@ -1,0 +1,47 @@
+# Calibrate per-hit albedo transfer using the existing shader at 0, 0.5, 1.
+# The probe does not use sampled texture colors or expose them in descriptors.
+use "mesh_job.nex";
+use "mesh_transfer_memory.nex";
+fn nxt_plan(plan) {
+  nxt_int(plan[0],8,16); nxt_int(plan[1],8,16); nxt_int(plan[2],1,8);
+  assert(plan[0]*plan[1]*plan[2]<=1024 && plan[11]==1 && plan[13]*4<=30000000);
+  return plan;
+}
+fn nxt_probe_mats(materials,index,value) {
+  let result=list(); let i=0; while i<len(materials) {
+    if i==index { let m=list(); push(m,nsv(value,value,value)); push(m,materials[i][1]); push(m,materials[i][2]); push(result,m); }
+    else { push(result,materials[i]); } i=i+1;
+  } return result;
+}
+fn nxt_hit_curve(plan,cam,dir,hit,positions) {
+  if hit[3]==0 { let sky=nmd_sky(dir); return nxc_fit(sky,sky,sky); }
+  let index=plan[4][hit[1]][3];
+  let z=nmr_radiance(cam[0],dir,hit,plan[4],positions,nxt_probe_mats(plan[5],index,0),plan[6],plan[9],plan[12]);
+  let h=nmr_radiance(cam[0],dir,hit,plan[4],positions,nxt_probe_mats(plan[5],index,0.5),plan[6],plan[9],plan[12]);
+  let o=nmr_radiance(cam[0],dir,hit,plan[4],positions,nxt_probe_mats(plan[5],index,1),plan[6],plan[9],plan[12]);
+  return nxc_fit(z,h,o);
+}
+fn nxt_chart(object,pose,point) {
+  let local=nmp_local(point,pose); let scale=0; let c=0;
+  while c<3 { scale=max(scale,max(abs(object[4][0][c]),abs(object[4][1][c]))); c=c+1; }
+  assert(scale>0); c=0; while c<3 { assert(abs(local[c])<=scale+0.000001); local[c]=max(0-1,min(1,local[c]/scale)); c=c+1; } return local;
+}
+# [ids,faces,chart,curves,reference RGB,max relative residual].
+fn nxt_extract(plan) {
+  nxt_plan(plan); let w=plan[0]; let h=plan[1]; let t=plan[2]; let n=w*h*t;
+  let ids=array(n); let faces=array(n); let chart=array(3*n); let curves=array(9*n); let rgb=array(3*n); let error=0; let i=0;
+  while i<n {
+    let f=floor(i/(w*h)); let x=i%w; let y=floor(i/w)%h; let cam=plan[7][f]; let positions=plan[8][f];
+    let dir=nscam_ray(cam,w,h,x+0.5,y+0.5); let hit=nmv_hit(cam[0],dir,plan[4],positions,1000000);
+    let k=nxt_hit_curve(plan,cam,dir,hit,positions); let actual=nmr_radiance(cam[0],dir,hit,plan[4],positions,plan[5],plan[6],plan[9],plan[12]);
+    let a=nsv(0,0,0); let q=nsv(0,0,0); ids[i]=hit[3];
+    if hit[3]>0 { let s=nmv_surface(cam[0],dir,plan[4],hit); let obj=plan[4][hit[1]];
+      q=nxt_chart(obj,positions[hit[1]],s[0]); a=nmm_sample(plan[5][s[2]],nmp_local(s[0],positions[hit[1]]))[0]; faces[i]=hit[2]+1; }
+    let c=0; while c<3 { chart[3*i+c]=q[c]; rgb[3*i+c]=nmd_channel(actual[c],plan[10]);
+      error=max(error,abs(nxc_eval(k,c,a[c])-actual[c])/max(1,abs(actual[c]))); c=c+1; }
+    c=0; while c<9 { curves[9*i+c]=k[c]; c=c+1; } i=i+1;
+  }
+  # Reject coefficients outside the bounded external descriptor contract before writing.
+  nxt_validate(w,h,t,ids,faces,chart,curves,rgb,array(n),array(n),plan[10]);
+  let r=list(); push(r,ids); push(r,faces); push(r,chart); push(r,curves); push(r,rgb); push(r,error); return r;
+}
