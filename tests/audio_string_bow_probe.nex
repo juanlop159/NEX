@@ -1,0 +1,17 @@
+use "../lib/audio_string_bow_step.nex";
+use "../lib/audio_string_source.nex";
+use "../lib/json.nex";
+fn main() {
+  let job=json_parse(read("string-bow-probe.json")); let p=nsg_plan(json_get(job,"string"));
+  let plan=nsw_plan(p,json_get(job,"position")); let s=nsg_source(p,json_get(job,"source"));
+  let count=json_get(job,"steps"); assert(count>=2 && count<=1024 && count*p[0]<=65536);
+  let schedule=naw_schedule(count,json_get(job,"bow")); let i=0; let seg=0;
+  print(nsg_energy(p,s));
+  while i<count {
+    if i>=schedule[seg][0] { seg=seg+1; }
+    let r=nsw_step(p,plan,s,schedule[seg][1],schedule[seg][2]); let t=r[0];
+    let j=0; while j<=p[0] { print(t[1][j]); j=j+1; }
+    j=1; while j<=6 { print(r[j]); j=j+1; }
+    print(nsg_energy(p,t)); s=t; i=i+1;
+  }
+}
