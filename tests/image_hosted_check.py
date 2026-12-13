@@ -14,6 +14,7 @@ ORACLES={
     "sd15_conditioning_path_check.py": ("tests/sd_conditioning_path_probe.nex",),
     "sd15_sequence_audio_check.py": ("tests/sd_sequence_audio_fixture.nex",),
     "sd15_audio_body_check.py": ("tests/audio_body_probe.nex",),
+    "audio_orthotropic_check.py": ("tests/audio_orthotropic_probe.nex",),
     "sd15_audio_tempo_check.py": ("tests/audio_tempo_probe.nex",),
 }
 PROGRAMS={path for fixtures in ORACLES.values() for path in fixtures}
