@@ -1,0 +1,14 @@
+# Frozen held conditions, three independent noise seeds, all objective/attention comparisons.
+use "../lib/ro_sample.nex";
+use "../lib/ro_temporal_train.nex";
+use "../lib/ro_metrics.nex";
+fn main() {
+  let mode=nstg_int(arg(0),0,2); let updates=nstg_int(arg(1),0,256); let weight=nstg_int(arg(2),0,4000)/1000;
+  let weights=array(3); weights[2]=weight; let p=nstg_plan(3,4,4); let w=nro_init(17);
+  if updates>0 { if weight==0 { w=nro_train(17,updates,mode); } else { w=nro_temporal_train(17,updates,mode,weights); } }
+  let i=0; while i<3 {
+    let shift=0.35-0.37*i; let speed=0-0.45+0.41*i; let sc=nro_scene(p,shift,speed); let hist=nro_history(p,sc,shift,speed);
+    let out=nro_generate(p,sc,w,71+27*i,4,mode); let r=nro_metrics(p,sc,hist,out); let j=0;
+    while j<4 { print(r[0][j]); print(r[1][j]); j=j+1; } i=i+1;
+  }
+}
