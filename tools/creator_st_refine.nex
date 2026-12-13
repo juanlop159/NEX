@@ -1,0 +1,9 @@
+# Explicit local RGB refinement; no synthesis of a missing input.
+use "../lib/st_rgb.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let p=nstg_plan(arg(1),arg(2),arg(3)); let blend=nstg_int(arg(4),0,1000);
+  let w=nstn_load(read("st-weights.json")); let rgb=nstr_load(p);
+  if mode==0 { nstr_save(p,nstr_filter(p,rgb,w,blend)); }
+  print("nex-st-refine/1");
+}
