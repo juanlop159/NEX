@@ -1,0 +1,28 @@
+# One passive lumped resonant body, same centered scheme as the string.
+# [mass_mg, isolated_frequency_mhz, damping_milli_per_s]
+fn nsb_plan(spec) {
+  assert(len(spec)==3); let i=0;
+  while i<3 { assert(floor(spec[i])==spec[i]); i=i+1; }
+  assert(spec[0]>=100 && spec[0]<=10000000);
+  assert(spec[1]>=20000 && spec[1]<=8000000);
+  assert(spec[2]>=0 && spec[2]<=100000);
+  let m=spec[0]/1000000; let w=6.283185307179586*spec[1]/1000;
+  let p=array(3); p[0]=m; p[1]=m*w*w; p[2]=spec[2]/1000;
+  assert(p[1]/m/(48000*48000)<=3.24);
+  return p;
+}
+fn nsb_rest() { return array(2); }
+fn nsb_step(p,s,f) {
+  assert(len(s)==2 && abs(f)<=1000);
+  let h=1/48000; let d=h*p[2]/2;
+  let next=(2*s[1]-(1-d)*s[0]+h*h*(f-p[1]*s[1])/p[0])/(1+d);
+  let t=array(2); t[0]=s[1]; t[1]=next; return t;
+}
+fn nsb_energy(p,s) {
+  let v=(s[1]-s[0])*48000;
+  return (p[0]*v*v+p[1]*s[0]*s[1])/2;
+}
+fn nsb_loss(p,s,t) {
+  let u=(t[1]-s[0])*24000;
+  return p[0]*p[2]*u*u/48000;
+}
