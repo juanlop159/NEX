@@ -1,0 +1,22 @@
+# External force at the midpoint of a fixed 48 kHz integration interval.
+# The original passive step remains untouched.
+use "audio_network_energy.nex";
+fn nan_forced_step(p,s,force) {
+  let n=p[0]; assert(len(s)==2*n && len(force)==n);
+  let r=array(n); let h=1/48000; let i=0;
+  while i<n {
+    assert(abs(force[i])<=1000);
+    let z=0; let j=0;
+    while j<n { z=z+p[2][i*n+j]*s[j]; j=j+1; }
+    r[i]=p[1][i]*s[n+i]+h*force[i]-h*z/2; i=i+1;
+  }
+  let u=nan_solve(p[4],r,n); let t=array(2*n); i=0;
+  while i<n { t[i]=s[i]+h*u[i]; t[n+i]=2*u[i]-s[n+i]; i=i+1; }
+  return t;
+}
+fn nan_work(p,s,t,force) {
+  let n=p[0]; assert(len(s)==2*n && len(t)==2*n && len(force)==n);
+  let out=0; let i=0;
+  while i<n { out=out+force[i]*(t[i]-s[i]); i=i+1; }
+  return out;
+}
