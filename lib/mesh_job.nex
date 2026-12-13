@@ -1,0 +1,36 @@
+# Preflight all scene inputs and conservative total ray/triangle work.
+use "mesh_frame.nex";
+use "json.nex";
+fn nmj_plan(job) {
+  let w=json_get(job,"width"); let h=json_get(job,"height");
+  let frames=json_get(job,"frames"); let fps=json_get(job,"fps");
+  assert(w>=8 && w<=512 && floor(w)==w && h>=8 && h<=512 && floor(h)==h);
+  assert(frames>=1 && frames<=120 && floor(frames)==frames);
+  assert(fps>=1 && fps<=60 && floor(fps)==fps && 48000%fps==0);
+  let materials=nmm_plan(json_get(job,"materials"));
+  let geometry=nmg_plan(json_get(job,"objects"),materials); let objects=geometry[0];
+  let lights=nml_plan(json_get(job,"lights"));
+  let ambient=json_get(job,"ambient_q1000"); let exposure=json_get(job,"exposure_q1000");
+  let samples=json_get(job,"samples"); let ao=json_get(job,"ao_radius_mm");
+  assert(ambient>=0 && ambient<=2000 && floor(ambient)==ambient);
+  assert(exposure>=100 && exposure<=8000 && floor(exposure)==exposure);
+  assert(samples==1 || samples==4); assert(ao>=0 && ao<=10000 && floor(ao)==ao);
+  let rays=0; let j=0;
+  while j<len(lights) {
+    if lights[j][3]==0 { rays=rays+1; } else { rays=rays+4; }
+    j=j+1;
+  }
+  if ao>0 { rays=rays+4; }
+  let work=w*h*frames*(geometry[1]+len(objects))*(2+samples*(1+rays));
+  assert(work<=30000000);
+  let cameras=list(); let positions=list(); let i=0;
+  let camera=json_get(job,"camera");
+  while i<frames {
+    let t=i/max(1,frames-1);
+    push(cameras,nscam_pose(camera,t)); push(positions,nmg_positions(objects,t)); i=i+1;
+  }
+  let p=list(); push(p,w); push(p,h); push(p,frames); push(p,fps);
+  push(p,objects); push(p,materials); push(p,lights); push(p,cameras); push(p,positions);
+  push(p,ambient/1000); push(p,exposure/1000); push(p,samples); push(p,ao/1000); push(p,work);
+  return p;
+}
