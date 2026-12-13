@@ -1,0 +1,11 @@
+# Separate calibration and reference RGB. No repair observes these images automatically.
+use "../lib/mesh_transfer_bridge.nex";
+use "../lib/mesh_transfer_io.nex";
+fn main() {
+  let mode=nxt_int(arg(0),0-1,0); let p=nxt_plan(nmj_plan(json_parse(read("mesh.json"))));
+  if mode==0 { let r=nxt_extract(p); assert(r[5]<=0.000000001);
+    write_text("mesh-transfer.json",nxt_descriptor(p[0],p[1],p[2],p[10],r));
+    nxt_save_rgb("mesh_",p[0],p[1],p[2],r[4],0); nxt_save_int("mesh-id_",p[0],p[1],p[2],r[0],0);
+    nxt_save_int("mesh-face_",p[0],p[1],p[2],r[1],0); print(r[5]);
+  } else { print("nex-mesh-transfer/1"); }
+}
