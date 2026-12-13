@@ -1,0 +1,6 @@
+# Export inference-only weights from the resumable optimizer checkpoint.
+use "../lib/ca_resume_checkpoint.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0); let s=nca_resume_load(read("ca-state.json")); assert(s[5]>=1);
+  if mode==0 { write_text("ca-weights.json",nca_pack(s[0],s[3],s[5])); } print("nex-ca-flow/1");
+}

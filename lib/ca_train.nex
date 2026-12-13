@@ -1,0 +1,10 @@
+use "ca_data.nex";
+fn nca_train(seed,updates) {
+  nstg_int(updates,1,256); let p=nstg_plan(3,3,3); let w=nca_init(seed); let i=0;
+  while i<updates {
+    seed=nca_rng(seed); let shift=seed%3-1; seed=nca_rng(seed); let speed=seed%3-1;
+    seed=nca_rng(seed); let t=seed/2147483647; seed=nca_rng(seed);
+    let d=nca_sample(p,seed,shift,speed,t); let g=nca_gradient(p,d[0],w,d[1]); let rate=0.25/(1+i/updates); let k=0;
+    while k<6 { let j=0; while j<len(w[k]) { w[k][j]=w[k][j]-rate*g[k][j]; j=j+1; } k=k+1; } i=i+1;
+  } return w;
+}

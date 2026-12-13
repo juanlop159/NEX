@@ -1,0 +1,14 @@
+# Joint midpoint integration across a full space-time volume, not pixel-wise sampling.
+use "ca_data.nex";
+fn nca_generate(p,w,seed,shift,speed,steps) {
+  nstg_int(steps,2,16); let coords=nca_conditions(p,shift,speed); let z=nca_noise(p,seed); let h=1/steps; let i=0;
+  while i<steps { let t=i*h; let v=nca_forward(p,nca_features(p,z,coords,t),w)[2]; let m=array(p[3]); let j=0;
+    while j<len(m) { m[j]=z[j]+h*v[j]/2; j=j+1; }
+    v=nca_forward(p,nca_features(p,m,coords,t+h/2),w)[2]; j=0;
+    while j<len(z) { z[j]=z[j]+h*v[j]; j=j+1; } i=i+1;
+  } return z;
+}
+fn nca_error(w) {
+  let p=nstg_plan(3,3,3); let coords=nca_conditions(p,0.35,0-0.45);
+  return nca_mse(nca_generate(p,w,71,0.35,0-0.45,4),nca_target(p,coords));
+}

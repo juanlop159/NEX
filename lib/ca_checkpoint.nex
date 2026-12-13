@@ -1,0 +1,19 @@
+# Trusted local model weights; explicit architecture and provenance metadata.
+use "ca_train.nex";
+use "json.nex";
+fn nca_weights(w) {
+  assert(len(w)==6); let k=0; while k<6 { let n=6; if k==0 { n=58; } if k==1 { n=15; }
+    assert(len(w[k])==n); let i=0; while i<n { assert(abs(w[k][i])<=100); i=i+1; } k=k+1;
+  } return w;
+}
+fn nca_pack(w,seed,updates) {
+  nca_weights(w); nstg_int(seed,1,2147483646); nstg_int(updates,1,256);
+  let s=concat("{\"schema\":\"nex-ca-flow/1\",\"seed\":",text(seed)); s=concat(s,concat(",\"updates\":",text(updates))); s=concat(s,",\"weights\":[");
+  let k=0; while k<6 { if k>0 { s=concat(s,","); } s=concat(s,"["); let i=0;
+    while i<len(w[k]) { if i>0 { s=concat(s,","); } s=concat(s,text(w[k][i])); i=i+1; } s=concat(s,"]"); k=k+1;
+  } return concat(s,"]}");
+}
+fn nca_load(raw) {
+  assert(len(raw)<=8192); let j=json_parse(raw); assert(len(j)==8 && json_get(j,"schema")=="nex-ca-flow/1");
+  nstg_int(json_get(j,"seed"),1,2147483646); nstg_int(json_get(j,"updates"),1,256); return nca_weights(json_get(j,"weights"));
+}

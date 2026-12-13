@@ -1,0 +1,8 @@
+use "../lib/ca_train.nex";
+use "../lib/ca_sample.nex";
+fn main() {
+  let mode=arg(0); let w=nca_init(17);
+  if mode==0 { let p=nstg_plan(3,3,3); let d=nca_sample(p,71,0.35,0-0.45,0.4); w=nca_gradient(p,d[0],w,d[1]); }
+  else { let before=nca_error(w); w=nca_train(17,arg(1)); print(before); print(nca_error(w)); }
+  let k=0; while k<len(w) { let j=0; while j<len(w[k]) { print(w[k][j]); j=j+1; } k=k+1; }
+}

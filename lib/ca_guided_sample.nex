@@ -1,0 +1,22 @@
+# Constrain known scalar samples to their straight interpolation at every midpoint.
+# mask=1 selects synthesis; mask=0 fixes a trusted sample, not a learned inpainting guarantee.
+use "ca_sample.nex";
+fn nca_mask_validate(p,known,mask) {
+  assert(len(known)==p[3] && len(mask)==p[3]); let i=0; let count=0;
+  while i<p[3] { assert(known[i]>=0 && known[i]<=1 && (mask[i]==0 || mask[i]==1)); count=count+mask[i]; i=i+1; } return count;
+}
+fn nca_clamp_known(z,noise,known,mask,t) {
+  let i=0; while i<len(z) { if mask[i]==0 { z[i]=(1-t)*noise[i]+t*known[i]; } i=i+1; } return z;
+}
+fn nca_guided(p,w,seed,shift,speed,steps,known,mask) {
+  nstg_int(steps,2,16); let count=nca_mask_validate(p,known,mask);
+  if count==p[3] { return nca_generate(p,w,seed,shift,speed,steps); }
+  if count==0 { return known; }
+  let coords=nca_conditions(p,shift,speed); let noise=nca_noise(p,seed); let z=nca_noise(p,seed); let h=1/steps; let i=0;
+  while i<steps { let t=i*h; nca_clamp_known(z,noise,known,mask,t);
+    let v=nca_forward(p,nca_features(p,z,coords,t),w)[2]; let m=array(p[3]); let j=0;
+    while j<len(m) { m[j]=z[j]+h*v[j]/2; j=j+1; } nca_clamp_known(m,noise,known,mask,t+h/2);
+    v=nca_forward(p,nca_features(p,m,coords,t+h/2),w)[2]; j=0;
+    while j<len(z) { z[j]=z[j]+h*v[j]; j=j+1; } i=i+1;
+  } return nca_clamp_known(z,noise,known,mask,1);
+}

@@ -1,0 +1,8 @@
+# Full vector-Jacobian product with respect to state, time and coordinates.
+use "../lib/ca_data.nex";
+fn main() {
+  let p=nstg_plan(3,3,3); let d=nca_sample(p,71,0.35,0-0.45,0.4); let w=nca_init(17);
+  let r=nca_forward(p,d[0],w); let dy=array(p[3]); let i=0;
+  while i<len(dy) { dy[i]=(i%7-3)/5; i=i+1; }
+  let g=nca_backward(p,d[0],w,r,dy)[0]; i=0; while i<len(g) { print(g[i]); i=i+1; }
+}

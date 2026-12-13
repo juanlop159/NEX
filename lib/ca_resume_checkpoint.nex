@@ -1,0 +1,20 @@
+# Trusted local training state; inference checkpoints use the separate existing schema.
+use "ca_resume.nex";
+fn nca_group_text(w) {
+  let s="["; let k=0; while k<len(w) { if k>0 { s=concat(s,","); } s=concat(s,"["); let i=0;
+    while i<len(w[k]) { if i>0 { s=concat(s,","); } s=concat(s,text(w[k][i])); i=i+1; } s=concat(s,"]"); k=k+1;
+  } return concat(s,"]");
+}
+fn nca_resume_pack(s) {
+  nca_resume_validate(s); let out="{\"schema\":\"nex-ca-adam/1\",\"weights\":";
+  out=concat(out,nca_group_text(s[0])); out=concat(out,concat(",\"first\":",nca_group_text(s[1])));
+  out=concat(out,concat(",\"second\":",nca_group_text(s[2]))); out=concat(out,concat(",\"seed\":",text(s[3])));
+  out=concat(out,concat(",\"stream\":",text(s[4]))); out=concat(out,concat(",\"updates\":",text(s[5])));
+  out=concat(out,concat(",\"rate_q1000\":",text(s[6]))); out=concat(out,concat(",\"clip_q1000\":",text(s[7]))); return concat(out,"}");
+}
+fn nca_resume_load(raw) {
+  assert(len(raw)<=32768); let j=json_parse(raw); assert(len(j)==18 && json_get(j,"schema")=="nex-ca-adam/1");
+  let r=list(); push(r,json_get(j,"weights")); push(r,json_get(j,"first")); push(r,json_get(j,"second"));
+  push(r,json_get(j,"seed")); push(r,json_get(j,"stream")); push(r,json_get(j,"updates"));
+  push(r,json_get(j,"rate_q1000")); push(r,json_get(j,"clip_q1000")); return nca_resume_validate(r);
+}

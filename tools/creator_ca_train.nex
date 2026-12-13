@@ -1,0 +1,5 @@
+use "../lib/ca_checkpoint.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0); let seed=nstg_int(arg(1),1,2147483646); let updates=nstg_int(arg(2),1,256);
+  if mode==0 { write_text("ca-weights.json",nca_pack(nca_train(seed,updates),seed,updates)); } print("nex-ca-flow/1");
+}
