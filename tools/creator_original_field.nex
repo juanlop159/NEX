@@ -1,0 +1,12 @@
+use "../lib/original_field_train.nex";
+fn main() {
+  let mode=arg(0); let seed=arg(1); let steps=arg(2); let side=arg(3);
+  assert(mode==0-1 || mode==0); assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
+  assert(steps>=1 && steps<=4096 && floor(steps)==steps && side>=8 && side<=64 && floor(side)==side);
+  if mode==0-1 { print("nex-original-field/1"); return 0; }
+  let r=nof_train(seed,steps);
+  print(r[1]); print(r[2]); print(r[3]); let i=0; while i<len(r[0]) { print(r[0][i]); i=i+1; }
+  png("frame_000.png",side,side,nof_frame(r[0],side,0-0.5));
+  png("frame_001.png",side,side,nof_frame(r[0],side,0));
+  png("frame_002.png",side,side,nof_frame(r[0],side,0.5));
+}
