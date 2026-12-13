@@ -7,8 +7,8 @@ fn nmpg_box(x,y,z) {
   nmpg_vertex(v,a,0,b); nmpg_vertex(v,0-a,0,b);
   nmpg_vertex(v,0-a,y,0-b); nmpg_vertex(v,a,y,0-b);
   nmpg_vertex(v,a,y,b); nmpg_vertex(v,0-a,y,b);
-  nmpg_quad(f,0,1,5,4); nmpg_quad(f,1,2,6,5);
-  nmpg_quad(f,2,3,7,6); nmpg_quad(f,3,0,4,7);
-  nmpg_quad(f,4,5,6,7); nmpg_quad(f,0,3,2,1);
+  nmpg_quad(f,0,4,5,1); nmpg_quad(f,1,5,6,2);
+  nmpg_quad(f,2,6,7,3); nmpg_quad(f,3,7,4,0);
+  nmpg_quad(f,4,7,6,5); nmpg_quad(f,0,1,2,3);
   return nmpg_result(v,f);
 }
