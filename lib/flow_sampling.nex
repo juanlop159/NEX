@@ -1,0 +1,35 @@
+# Fixed-step midpoint integration. Noise is address-stable across frame times.
+use "flow_network.nex";
+fn nfc_noise(seed,at) {
+  let s=(seed+104729*(at+1))%2147483647; if s==0 { s=1; }
+  let z=array(3); let j=0;
+  while j<3 { s=nfc_rng(s); z[j]=s/2147483647; j=j+1; } return z;
+}
+fn nfc_pixel(w,x,y,time,shift,palette,seed,at,steps) {
+  let z=nfc_noise(seed,at); let i=0; let h=1/steps;
+  while i<steps {
+    let t=i*h; let v=nfc_forward(w,nfc_features(x,y,time,shift,palette,t,z))[2];
+    let mid=array(3); let c=0; while c<3 { mid[c]=z[c]+h*v[c]/2; c=c+1; }
+    v=nfc_forward(w,nfc_features(x,y,time,shift,palette,t+h/2,mid))[2];
+    c=0; while c<3 { z[c]=z[c]+h*v[c]; c=c+1; } i=i+1;
+  } return z;
+}
+fn nfc_error(w,steps) {
+  let error=0; let n=0; let k=0;
+  while k<2 {
+    let time=k-0.5; let j=0;
+    while j<4 { let i=0; while i<4 {
+      let x=(2*i+1)/4-1; let y=(2*j+1)/4-1;
+      let z=nfc_pixel(w,x,y,time,0.35,0-0.45,71,j*4+i,steps);
+      let target=nfc_target(x,y,time,0.35,0-0.45); let c=0;
+      while c<3 { let e=z[c]-target[c]; error=error+e*e; n=n+1; c=c+1; } i=i+1;
+    } j=j+1; } k=k+1;
+  } return error/n;
+}
+fn nfc_frame(w,side,time,shift,palette,seed,steps) {
+  let rgb=array(3*side*side); let j=0;
+  while j<side { let i=0; while i<side {
+    let at=j*side+i; let z=nfc_pixel(w,(2*i+1)/side-1,(2*j+1)/side-1,time,shift,palette,seed,at,steps);
+    let c=0; while c<3 { rgb[3*at+c]=floor(255*max(0,min(1,z[c]))+0.5); c=c+1; } i=i+1;
+  } j=j+1; } return rgb;
+}
