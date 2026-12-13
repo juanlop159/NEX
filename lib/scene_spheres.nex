@@ -1,0 +1,27 @@
+# Scene sphere row: id, start xyz_mm, end xyz_mm, radius_mm, RGB_q1000, gloss_q1000.
+use "scene_vec3.nex";
+fn nss_plan(rows,t) {
+  assert(len(rows)>=1 && len(rows)<=16 && t>=0 && t<=1);
+  let seen=array(255); let out=list(); let i=0;
+  while i<len(rows) {
+    let r=rows[i]; assert(len(r)==12);
+    let j=0; while j<12 { assert(floor(r[j])==r[j]); j=j+1; }
+    assert(r[0]>=1 && r[0]<=254 && seen[r[0]]==0); seen[r[0]]=1;
+    j=1; while j<7 { assert(abs(r[j])<=100000); j=j+1; }
+    assert(r[7]>=10 && r[7]<=20000);
+    j=8; while j<12 { assert(r[j]>=0 && r[j]<=1000); j=j+1; }
+    let p=list(); push(p,r[0]); push(p,nsv_mix(nsv_read(r,1,1000),nsv_read(r,4,1000),t));
+    push(p,r[7]/1000); push(p,nsv_read(r,8,1000)); push(p,r[11]/1000); push(out,p); i=i+1;
+  }
+  return out;
+}
+# Unit-direction sphere intersection; positive near root, or exit root inside.
+fn nss_hit(eye,dir,obj) {
+  let oc=nsv_sub(eye,obj[1]); let b=nsv_dot(oc,dir);
+  let c=nsv_dot(oc,oc)-obj[2]*obj[2]; let d=b*b-c;
+  if d<0 { return 0; }
+  let root=sqrt(d); let t=0-b-root;
+  if t>0.00001 { return t; }
+  t=0-b+root; if t>0.00001 { return t; }
+  return 0;
+}
