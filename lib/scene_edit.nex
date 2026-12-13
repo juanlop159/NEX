@@ -1,0 +1,25 @@
+# Exact masked merge: selected visible IDs may change, every other byte stays fixed.
+use "scene_condition.nex";
+fn nse_selection(ids) {
+  assert(len(ids)>=1 && len(ids)<=254); let selected=array(256); let i=0;
+  while i<len(ids) {
+    let id=ids[i]; assert(id>=1 && id<=255 && floor(id)==id && selected[id]==0);
+    selected[id]=1; i=i+1;
+  }
+  return selected;
+}
+fn nse_merge(reference,candidate,ids,selected) {
+  assert(len(reference)==len(candidate) && len(reference)==3*len(ids));
+  let rgb=array(len(reference)); let mask=array(len(reference)); let changed=0; let i=0;
+  while i<len(ids) {
+    let keep=selected[ids[i]]; let j=0;
+    if keep { changed=changed+1; }
+    while j<3 {
+      let at=i*3+j; rgb[at]=reference[at];
+      if keep { rgb[at]=candidate[at]; mask[at]=255; }
+      j=j+1;
+    }
+    i=i+1;
+  }
+  let r=list(); push(r,rgb); push(r,mask); push(r,changed); return r;
+}

@@ -1,0 +1,15 @@
+# Prepare a caller-supplied previous color frame for a new semantic frame.
+# White repair mask marks disocclusions, out-of-bounds and identity mismatches.
+use "../lib/scene_condition.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let prev=image_read("previous.png"); let w=prev[0]; let h=prev[1];
+  assert(w>=1 && w<=512 && h>=1 && h<=512);
+  let old=nsc_ids(nsc_image_shape(image_read("previous-id.png"),w,h),w*h);
+  let now=nsc_ids(nsc_image_shape(image_read("current-id.png"),w,h),w*h);
+  let flow=nsc_image_shape(image_read("motion.png"),w,h);
+  let r=nsc_transport(prev[2],old,now,flow,w,h);
+  if mode==0 { png("transported.png",w,h,r[0]); png("repair.png",w,h,r[1]); }
+  let s=concat("{\"schema\":\"nex-scene-condition/1\",\"known_pixels\":",text(r[2]));
+  print(concat(s,concat(",\"repair_pixels\":",concat(text(w*h-r[2]),"}"))));
+}

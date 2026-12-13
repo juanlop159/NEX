@@ -1,0 +1,10 @@
+# Compact reference 3D vector operations for deterministic scene geometry.
+fn nsv(x,y,z) { let a=array(3); a[0]=x; a[1]=y; a[2]=z; return a; }
+fn nsv_add(a,b) { return nsv(a[0]+b[0],a[1]+b[1],a[2]+b[2]); }
+fn nsv_sub(a,b) { return nsv(a[0]-b[0],a[1]-b[1],a[2]-b[2]); }
+fn nsv_scale(a,k) { return nsv(a[0]*k,a[1]*k,a[2]*k); }
+fn nsv_dot(a,b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+fn nsv_cross(a,b) { return nsv(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]); }
+fn nsv_unit(a) { let q=nsv_dot(a,a); assert(q>0.000000000001); return nsv_scale(a,1/sqrt(q)); }
+fn nsv_mix(a,b,t) { return nsv_add(nsv_scale(a,1-t),nsv_scale(b,t)); }
+fn nsv_read(row,at,scale) { return nsv(row[at]/scale,row[at+1]/scale,row[at+2]/scale); }

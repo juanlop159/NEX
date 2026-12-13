@@ -1,0 +1,32 @@
+# Bounded directional key light and ambient fill; linear color internally.
+use "scene_visibility.nex";
+fn nsl_plan(row) {
+  assert(len(row)==5);
+  let i=0; while i<3 { assert(abs(row[i])<=1000 && floor(row[i])==row[i]); i=i+1; }
+  assert(row[3]>=0 && row[3]<=2000 && floor(row[3])==row[3]);
+  assert(row[4]>=0 && row[4]<=1000 && floor(row[4])==row[4]);
+  let p=list(); push(p,nsv_unit(nsv_read(row,0,1000))); push(p,row[3]/1000); push(p,row[4]/1000); return p;
+}
+fn nsl_shade(dir,surface,objects,ground,light) {
+  let point=surface[0]; let normal=surface[1]; let albedo=surface[2]; let gloss=surface[3];
+  let diffuse=max(0,nsv_dot(normal,light[0])); let specular=0;
+  if diffuse>0 {
+    let origin=nsv_add(point,nsv_scale(normal,0.0001));
+    if nss_visible(origin,light[0],objects,ground)[0]!=0 { diffuse=0; }
+    else {
+      let half=nsv_sub(light[0],dir);
+      if nsv_dot(half,half)>0.000000000001 {
+        let s=max(0,nsv_dot(normal,nsv_unit(half)));
+        s=s*s; s=s*s; s=s*s; s=s*s;
+        specular=gloss*s*light[1];
+      }
+    }
+  }
+  return nsv_add(nsv_scale(albedo,light[2]+diffuse*light[1]),nsv(specular,specular,specular));
+}
+fn nsl_sky(dir) {
+  let t=max(0,min(1,dir[1]*0.5+0.5));
+  return nsv_mix(nsv(0.7,0.76,0.83),nsv(0.12,0.23,0.43),t);
+}
+# Explicit simple gamma-2 display transform, not calibrated sRGB.
+fn nsl_byte(v) { return floor(255*sqrt(max(0,min(1,v)))+0.5); }

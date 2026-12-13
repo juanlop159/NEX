@@ -1,0 +1,14 @@
+# Apply an externally supplied candidate to selected visible IDs.
+use "../lib/scene_edit.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("selection.json")); let selected=nse_selection(json_get(job,"ids"));
+  let ref=image_read("reference.png"); let w=ref[0]; let h=ref[1]; assert(w>=1 && w<=512 && h>=1 && h<=512);
+  let candidate=nsc_image_shape(image_read("candidate.png"),w,h);
+  let ids=nsc_ids(nsc_image_shape(image_read("id.png"),w,h),w*h);
+  let r=nse_merge(ref[2],candidate,ids,selected);
+  if mode==0 { png("edited.png",w,h,r[0]); png("edit-mask.png",w,h,r[1]); }
+  let s=concat("{\"schema\":\"nex-scene-edit/1\",\"selected_pixels\":",text(r[2]));
+  print(concat(s,concat(",\"preserved_pixels\":",concat(text(w*h-r[2]),"}"))));
+}
