@@ -1,0 +1,9 @@
+# Experimental mask-constrained flow, no learned inpainting claim.
+use "../lib/ca_guided_rgb.nex";
+fn main() {
+  let mode=arg(0); let job=nca_job(json_parse(read("ca-scene.json"))); let p=job[0]; nstg_int(mode,0-1,p[0]);
+  let w=nca_load(read("ca-weights.json")); let inputs=nca_read_rgb(job); let count=nca_mask_validate(p,inputs[0],inputs[1]);
+  if mode>=0 { let z=nca_guided(p,w,job[2],job[3],job[4],job[1],inputs[0],inputs[1]); nca_guided_save(job,z,inputs,mode); }
+  let s=concat("{\"schema\":\"nex-ca-edit/1\",\"selected_pixels\":",text(count));
+  print(concat(s,concat(",\"preserved_pixels\":",concat(text(p[3]-count),"}"))));
+}
