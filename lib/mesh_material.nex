@@ -1,0 +1,19 @@
+# Material row [linear RGB_q1000, roughness_q1000, metalness_q1000].
+use "scene_vec3.nex";
+fn nmm_plan(rows) {
+  assert(len(rows)>=1 && len(rows)<=16);
+  let out=list(); let i=0;
+  while i<len(rows) {
+    let r=rows[i]; assert(len(r)==5);
+    let j=0; while j<5 { assert(r[j]>=0 && r[j]<=1000 && floor(r[j])==r[j]); j=j+1; }
+    assert(r[3]>=80);
+    let p=list(); push(p,nsv_read(r,0,1000)); push(p,r[3]/1000); push(p,r[4]/1000);
+    push(out,p); i=i+1;
+  }
+  return out;
+}
+fn nmm_fresnel(f0,cosine) {
+  let a=1-max(0,min(1,cosine)); let x=a*a*a*a*a;
+  return nsv_add(f0,nsv_scale(nsv_sub(nsv(1,1,1),f0),x));
+}
+fn nmm_f0(material) { return nsv_mix(nsv(0.04,0.04,0.04),material[0],material[2]); }
