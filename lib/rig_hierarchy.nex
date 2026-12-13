@@ -1,0 +1,32 @@
+# Rigid yaw hierarchy with explicit parent-before-child admission.
+use "mesh_pose.nex";
+fn nrh_plan(objects,rows) {
+  assert(len(rows)==len(objects) && len(rows)>=1 && len(rows)<=24);
+  let seen=array(255); let out=list(); let i=0;
+  while i<len(rows) {
+    let r=rows[i]; assert(len(r)==10 && r[0]==objects[i][0]);
+    let j=0; while j<10 { assert(floor(r[j])==r[j]); j=j+1; }
+    assert(r[0]>=1 && r[0]<=254 && seen[r[0]]==0 && r[1]>=0 && r[1]<=254);
+    let parent=0-1;
+    if r[1]>0 { assert(seen[r[1]]>0); parent=seen[r[1]]-1; }
+    seen[r[0]]=i+1;
+    j=2; while j<8 { assert(abs(r[j])<=100000); j=j+1; }
+    assert(abs(r[8])<=6284 && abs(r[9])<=6284);
+    let p=list(); push(p,parent); push(p,nsv_read(r,2,1000)); push(p,nsv_read(r,5,1000));
+    push(p,r[8]/1000); push(p,r[9]/1000); push(out,p); i=i+1;
+  }
+  return out;
+}
+fn nrh_pose(plan,t) {
+  assert(t>=0 && t<=1); let out=list(); let i=0;
+  while i<len(plan) {
+    let r=plan[i]; let p=nmp_state(r[1],r[2],t,r[3],r[4]);
+    if r[0]>=0 {
+      let parent=out[r[0]]; let q=nmp_world(p,parent);
+      p[0]=q[0]; p[1]=q[1]; p[2]=q[2]; p[3]=p[3]+parent[3];
+    }
+    let j=0; while j<3 { assert(abs(p[j])<=100); j=j+1; }
+    push(out,p); i=i+1;
+  }
+  return out;
+}
