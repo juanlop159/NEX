@@ -1,0 +1,27 @@
+# Separable normalized triangular blur with clamped edges.
+use "film_rgb.nex";
+fn nfb_axis(rgb,w,h,radius,vertical) {
+  assert(len(rgb)==3*nfr_dims(w,h) && radius>=0 && radius<=8 && floor(radius)==radius);
+  assert(vertical==0 || vertical==1);
+  let out=array(len(rgb)); let norm=(radius+1)*(radius+1); let y=0;
+  while y<h {
+    let x=0;
+    while x<w {
+      let j=0-radius; let at=(y*w+x)*3;
+      while j<=radius {
+        let xx=x; let yy=y;
+        if vertical { yy=max(0,min(h-1,y+j)); } else { xx=max(0,min(w-1,x+j)); }
+        let src=(yy*w+xx)*3; let weight=(radius+1-abs(j))/norm;
+        let c=0; while c<3 { out[at+c]=out[at+c]+weight*rgb[src+c]; c=c+1; }
+        j=j+1;
+      }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  return out;
+}
+fn nfb_blur(rgb,w,h,radius) {
+  if radius==0 { return rgb; }
+  return nfb_axis(nfb_axis(rgb,w,h,radius,0),w,h,radius,1);
+}
