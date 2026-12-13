@@ -16,7 +16,7 @@ fn nra_save(p,r,mode) {
     while i<area { let k=f*area+i; let s=r[1][k]; let n=r[3][k]; let c=0;
       while c<3 { rgb[3*i+c]=nra_byte(r[0][3*k+c]); confidence[3*i+c]=floor(255*r[2][k]+0.5); age[3*i+c]=r[4][k]; c=c+1; }
       source[3*i]=floor(s/65536); source[3*i+1]=floor(s/256)%256; source[3*i+2]=s%256;
-      support[3*i]=floor(n/65536); support[3*i+1]=floor(n/256)%256; support[3*i+2]=n%256;
+      support[3*i]=floor(n/65536); support[3*i+1]=floor(n/256)%256; support[3*i+2]=n%256; i=i+1;
     } png(nrm_filename("frame_",f),p[2],p[1],rgb); png(nrm_filename("source_",f),p[2],p[1],source);
     png(nrm_filename("confidence_",f),p[2],p[1],confidence); png(nrm_filename("support_",f),p[2],p[1],support); png(nrm_filename("age_",f),p[2],p[1],age);
   } f=f+1; } return 0;
