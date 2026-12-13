@@ -1,0 +1,28 @@
+# Revolve an increasing [radius_mm,height_mm] profile, open ends.
+# Positive radii avoid degenerate polar triangles.
+use "mesh_primitive_base.nex";
+fn nmpg_lathe(profile,sides) {
+  assert(len(profile)>=2 && len(profile)<=8);
+  assert(sides>=3 && sides<=32 && floor(sides)==sides);
+  assert(len(profile)*sides<=128 && 2*(len(profile)-1)*sides<=128);
+  let v=list(); let f=list(); let ring=0;
+  while ring<len(profile) {
+    let row=profile[ring]; assert(len(row)==2);
+    nmpg_dimension(row[0]); assert(abs(row[1])<=20000 && floor(row[1])==row[1]);
+    if ring>0 { assert(row[1]>profile[ring-1][1]); }
+    let j=0;
+    while j<sides {
+      let a=6.283185307179586*j/sides; nmpg_vertex(v,row[0]*cos(a),row[1],row[0]*sin(a)); j=j+1;
+    }
+    ring=ring+1;
+  }
+  ring=0;
+  while ring+1<len(profile) {
+    let j=0;
+    while j<sides {
+      let k=(j+1)%sides; nmpg_quad(f,ring*sides+j,(ring+1)*sides+j,(ring+1)*sides+k,ring*sides+k); j=j+1;
+    }
+    ring=ring+1;
+  }
+  return nmpg_result(v,f);
+}
