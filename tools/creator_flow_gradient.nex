@@ -1,0 +1,5 @@
+use "../lib/flow_training.nex";
+fn main() {
+  let w=nfc_init(17); let s=nfc_sample(71); let g=nfc_gradient(w,s[1],s[2]);
+  let i=0; while i<len(g) { print(g[i]); i=i+1; }
+}
