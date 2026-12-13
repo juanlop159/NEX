@@ -1,0 +1,21 @@
+# Generate sample-synchronous resonance.wav for independently rendered frames.
+use "../lib/audio_string_stiff_render.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("string-sequence.json"));
+  let raw=json_get(job,"rigidity_nano_Nm2"); let plan=nst_plan(json_get(job,"string"),raw); let p=plan[0];
+  let s=nst_source(plan,json_get(job,"source")); let frames=json_get(job,"frames"); let fps=json_get(job,"fps");
+  assert(frames>=2 && frames<=120 && floor(frames)==frames);
+  assert(fps>=4 && fps<=60 && floor(fps)==fps && 48000%fps==0);
+  let count=frames*(48000/fps); let weights=json_get(job,"pickups"); let events=json_get(job,"pulses");
+  nsg_observe_plan(p,count,weights); nsg_pulse_plan(p,count,events); assert(count*p[0]*3<=3000000);
+  let initial=nst_energy(plan,s); assert(initial>=0 && initial<=0.05);
+  let manifest=concat("{\"schema\":\"nex-string-sequence/1\",\"sample_rate\":48000,\"samples_per_channel\":",text(count));
+  manifest=concat(manifest,concat(",\"frames\":",text(frames))); manifest=concat(manifest,concat(",\"fps\":",text(fps)));
+  manifest=concat(manifest,concat(",\"rigidity_nano_Nm2\":",concat(text(raw),"}")));
+  if mode==0 {
+    let result=nst_render(plan,s,count,weights,events); wav("resonance.wav",48000,result[0]);
+  }
+  print(manifest);
+}
