@@ -1,0 +1,20 @@
+# Exact transpose accumulation for the shared stencil and bias.
+use "st_conv.nex";
+fn nstc_backward(p,x,w,ci,co,dy) {
+  assert(len(x)==p[3]*ci && len(w)==nstc_size(ci,co) && len(dy)==p[3]*co);
+  let dx=array(len(x)); let dw=array(len(w)); let i=0; let stride=1+7*ci;
+  while i<p[3] {
+    let o=0; while o<co {
+      let at=o*stride; let v=dy[i*co+o]; dw[at]=dw[at]+v; let k=0;
+      while k<7 {
+        let src=p[4][7*i+k];
+        if src>0 { let c=0; while c<ci {
+          let a=at+1+k*ci+c; let b=(src-1)*ci+c;
+          dw[a]=dw[a]+v*x[b]; dx[b]=dx[b]+v*w[a]; c=c+1;
+        } }
+        k=k+1;
+      } o=o+1;
+    } i=i+1;
+  }
+  let r=list(); push(r,dx); push(r,dw); return r;
+}
