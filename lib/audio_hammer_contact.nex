@@ -1,0 +1,50 @@
+# Free hammer mass striking one generalized network coordinate.
+# spec [node,hammer_mass_mg,stiffness_N_m2,gap_nm].
+use "audio_network_energy.nex";
+use "audio_hammer_potential.nex";
+fn nah_plan(p,spec) {
+  let n=p[0]; assert(len(spec)==4);
+  let i=0;
+  while i<4 { assert(floor(spec[i])==spec[i]); i=i+1; }
+  assert(spec[0]>=0 && spec[0]<n);
+  assert(spec[1]>=100 && spec[1]<=100000);
+  assert(spec[2]>=1000000 && spec[2]<=10000000000);
+  assert(spec[3]>=0 && spec[3]<=1000000);
+  let m=spec[1]/1000000; let h=1/48000;
+  let unit=array(n); unit[spec[0]]=1;
+  let response=nan_solve(p[4],unit,n);
+  let compliance=h*h*(response[spec[0]]+1/m)/2;
+  assert(compliance>0);
+  let plan=list(); push(plan,spec[0]); push(plan,m);
+  push(plan,spec[2]); push(plan,spec[3]/1000000000);
+  push(plan,response); push(plan,compliance);
+  return plan;
+}
+fn nah_initial(raw) {
+  assert(len(raw)==2);
+  assert(abs(raw[0])<=1000000 && floor(raw[0])==raw[0]);
+  assert(abs(raw[1])<=5000000 && floor(raw[1])==raw[1]);
+  let a=array(2); a[0]=raw[0]/1000000000; a[1]=raw[1]/1000000; return a;
+}
+fn nah_energy(p,plan,s,a) {
+  let delta=a[0]-s[plan[0]]-plan[3];
+  return nan_energy(p,s)+plan[1]*a[1]*a[1]/2+nah_potential(plan[2],delta);
+}
+fn nah_step(p,plan,s,a) {
+  let n=p[0]; assert(len(s)==2*n && len(a)==2);
+  let h=1/48000; let node=plan[0]; let mass=plan[1];
+  let t=nan_step(p,s); let free_x=a[0]+h*a[1];
+  let d0=a[0]-s[node]-plan[3];
+  let free=free_x-t[node]-plan[3];
+  let f=nah_force(plan[2],d0,free,plan[5]);
+  assert(f>=0 && f<=10000);
+  let i=0;
+  while i<n {
+    let dv=h*plan[4][i]*f;
+    t[i]=t[i]+h*dv/2; t[n+i]=t[n+i]+dv; i=i+1;
+  }
+  let b=array(2);
+  b[0]=free_x-h*h*f/(2*mass); b[1]=a[1]-h*f/mass;
+  let out=list(); push(out,t); push(out,b); push(out,f);
+  return out;
+}
