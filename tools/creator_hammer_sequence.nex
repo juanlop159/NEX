@@ -1,0 +1,24 @@
+# Generate resonance.wav for a separately rendered image sequence.
+use "../lib/audio_hammer_sequence.nex";
+use "../lib/json.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let job=json_parse(read("hammer-sequence.json"));
+  let p=nan_plan(json_get(job,"nodes"),json_get(job,"edges"));
+  let plan=nah_plan(p,json_get(job,"hammer"));
+  let s=nan_initial(p,json_get(job,"initial"));
+  let a=nah_initial(json_get(job,"hammer_initial"));
+  let raw=json_get(job,"contact_damping_micro_Ns_m"); let c=nah_visco_coefficient(raw);
+  let frames=json_get(job,"frames"); let fps=json_get(job,"fps");
+  let count=nah_sequence_samples(frames,fps); let weights=json_get(job,"observation_q15");
+  nah_render_plan(p,plan,s,a,count,weights);
+  let manifest=concat("{\"schema\":\"nex-hammer-sequence/1\",\"sample_rate\":48000,\"samples_per_channel\":",text(count));
+  manifest=concat(manifest,concat(",\"frames\":",text(frames)));
+  manifest=concat(manifest,concat(",\"fps\":",text(fps)));
+  manifest=concat(manifest,concat(",\"contact_damping_micro_Ns_m\":",concat(text(raw),"}")));
+  if mode==0 {
+    let r=nah_visco_render(p,plan,s,a,c,count,weights);
+    wav("resonance.wav",48000,r[0]);
+  }
+  print(manifest);
+}
