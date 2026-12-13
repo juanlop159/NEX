@@ -1,0 +1,27 @@
+# Editable rectangular height field. Heights are row-major integer mm.
+use "mesh_primitive_base.nex";
+fn nmpg_terrain(x,z,nx,nz,heights) {
+  nmpg_dimension(x); nmpg_dimension(z);
+  assert(nx>=1 && nz>=1 && floor(nx)==nx && floor(nz)==nz);
+  assert((nx+1)*(nz+1)<=128 && 2*nx*nz<=128 && len(heights)==(nx+1)*(nz+1));
+  assert(x>=nx && z>=nz);
+  let v=list(); let f=list(); let j=0;
+  while j<=nz {
+    let i=0;
+    while i<=nx {
+      let h=heights[j*(nx+1)+i]; assert(abs(h)<=20000 && floor(h)==h);
+      nmpg_vertex(v,x*(i/nx-0.5),h,z*(j/nz-0.5)); i=i+1;
+    }
+    j=j+1;
+  }
+  j=0;
+  while j<nz {
+    let i=0;
+    while i<nx {
+      let a=j*(nx+1)+i; let b=a+nx+1;
+      nmpg_quad(f,a,b,b+1,a+1); i=i+1;
+    }
+    j=j+1;
+  }
+  return nmpg_result(v,f);
+}
