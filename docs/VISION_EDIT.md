@@ -84,3 +84,25 @@ The independent reference recomputes both prompt tokenizations, the suffix
 from the pinned parent latent, CFG, masked DDIM steps, decoding and RGB
 compositing. It checks protected latents and RGB exactly. Validate the
 original separately with tests/vision_parity.py when establishing provenance.
+
+### Recovery after the final checkpoint
+
+The driver can restore the PNG even when the last attempt receipt was lost.
+The independent audit requires completed receipts, render metrics and hashed
+logs for the entire edited suffix. It rejects gaps and overlaps. After that
+suffix, each decoder-only replay must start at the final committed latent,
+agree with the independently advanced state, report zero CLIP and U-Net calls,
+and end with IMAGE and END. The report counts these replays separately in
+`decode_only_attempts`. They add no DDIM steps to `history`.
+
+Run these in the reference environment. The first command uses no weights.
+The second checks the complete recovery fixture created above. Substituting
+`recovery` for `recovery-audited` with a fresh report path must fail for
+missing denoising history even though the two PNG files are identical.
+
+~~~sh
+python3 -B tests/vision_edit_decode_check.py
+python3 -B tests/vision_edit_parity.py --parent output/edit-check/parent \
+  --mask output/edit-check/black.png --out output/edit-check/recovery-audited \
+  --weights "$WEIGHTS" --tokenizer "$TOKENIZER" --report output/recovered-parity.json
+~~~

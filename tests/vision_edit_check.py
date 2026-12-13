@@ -180,16 +180,25 @@ def main():
     reopened = run("reopen", different, black, dest=child, resume=True, expect="verified_existing")
     assert reopened["png_sha256"] == reference and frozen(child) == snapshot
 
-    # Simulate a stop after the final COMMIT, before image publication.
-    recovery = out/"recovery"
-    recovery.mkdir()
-    for name in snapshot.keys()-{"result.json", "sd15.png"}:
-        shutil.copyfile(child/name, recovery/name)
-    checkpoint = frozen(recovery)[last]
-    resumed = run("resume", different, black, dest=recovery, resume=True, expect="rendered")
-    assert resumed["first"] == steps and resumed["unet_calls"] == 0
-    assert frozen(recovery)[last] == checkpoint
-    assert all(sha(recovery/name) == digest for name, (digest, _, _) in snapshot.items())
+    # Simulate stops after the last COMMIT, before and after the attempt
+    # receipt is durable. Only the second case has a complete audit trail.
+    receipts = list(child.glob("attempt-*/attempt.json"))
+    assert len(receipts) == 1
+    for suffix in ("", "-audited"):
+        recovery = out/("recovery"+suffix)
+        recovery.mkdir()
+        for name in snapshot.keys()-{"result.json", "sd15.png"}:
+            shutil.copyfile(child/name, recovery/name)
+        if suffix:
+            logs = receipts[0].parent
+            shutil.copytree(logs, recovery/logs.name)
+        checkpoint = frozen(recovery)[last]
+        resumed = run("resume"+suffix, different, black, dest=recovery, resume=True, expect="rendered")
+        assert resumed["first"] == resumed["end"] == steps
+        assert resumed["clip_calls"] == resumed["unet_calls"] == 0
+        assert len(list(recovery.glob("attempt-*/attempt.json"))) == (2 if suffix else 1)
+        assert frozen(recovery)[last] == checkpoint
+        assert all(sha(recovery/name) == digest for name, (digest, _, _) in snapshot.items())
     gap = out/"gap"
     gap.mkdir()
     for name in snapshot.keys()-{last}:

@@ -107,15 +107,26 @@ def composite(parent, candidate, gray):
                  for i, (a, b) in enumerate(zip(parent, decoded)))
 
 
-def segments(root, first, steps):
+def segments(root, first, steps, branches):
+    """Only a complete suffix can be followed by decoder-only replay."""
     attempts = [(load(p), p.parent) for p in root.glob("attempt-*/attempt.json")]
+    assert 0 < first < steps and branches in (1, 2)
     for run, directory in sorted(attempts, key=lambda pair: pair[0]["first"]):
-        assert run["attempt"] == directory.name and first == run["first"] < run["end"] <= steps
+        assert run["attempt"] == directory.name
+        for field in ("first", "end", "unet_calls", "clip_calls"):
+            assert type(run[field]) is int, ("invalid attempt field", field)
+        assert first == run["first"], ("missing or overlapping denoising history", first, run["first"])
+        end = run["end"]
+        assert first < end <= steps or first == end == steps, "invalid segment range"
+        assert run["clip_calls"] == (branches if first < end else 0), "wrong CLIP count"
+        assert run["unet_calls"] == (end-first)*branches, "wrong U-Net count"
         log = directory / "render.stdout.txt"
-        assert run["render"]["exit_code"] == 0 and digest(log) == run["render"]["stdout_sha256"]
-        yield first, run["end"], log
-        first = run["end"]
-    assert first == steps, "missing completed audit segment"
+        metrics = load(directory / "render.metrics.json")
+        assert metrics == run["render"] and type(metrics["exit_code"]) is int and metrics["exit_code"] == 0
+        assert digest(log) == metrics["stdout_sha256"], "render log hash mismatch"
+        yield first, end, log
+        first = end
+    assert first == steps, "missing completed denoising history"
 
 
 class Audit:
@@ -128,14 +139,20 @@ class Audit:
 
     def vector(self, label, want, exact=None):
         self.expect(label)
-        row = next(self.lines)
-        assert row.startswith("[") and row.endswith("]")
+        row = next(self.lines, None)
+        assert row and row.startswith("[") and row.endswith("]"), ("invalid vector", label)
         got = list(map(float, row[1:-1].split()))
         if label.endswith("_TRACE"):
             assert len(got) == 96 and got[::3] == want[::3]
         if exact is not None:
             assert canonical(got) == canonical(exact), label + " differs from checkpoint"
         return compare(got, want, label)
+
+    def finish(self, image):
+        if image:
+            self.expect("IMAGE")
+        self.expect("END NEX-VISION/1")
+        assert next(self.lines, None) is None, "trailing audit data"
 
 
 def advance(x, epsilon, at, ap, source, opacity):
@@ -176,7 +193,7 @@ def check(parent, mask, out, weights, tokenizer_dir):
     tok = tokenizer(tokenizer_dir)
     old_ids, source = trajectory(parent, spec, tok)
     ids, committed = trajectory(out, spec, tok, first=k)
-    runs = list(segments(out, k, steps))
+    runs = list(segments(out, k, steps, 1 if scale == 1 else 2))
     assert {name: digest(weights / name) for name in WEIGHTS} == WEIGHTS
     clip = weights / "clip-sd15.safetensors"
     unet = weights / "sd15-unet.safetensors"
@@ -190,7 +207,7 @@ def check(parent, mask, out, weights, tokenizer_dir):
                   reference="sd15_creator_parity" if compact else "vision_reference",
                   protected_pixels=protected, partial_pixels=sum(0 < m < 255 for m in gray),
                   changed_pixels=changed, protected_latent_values=opacity.count(0),
-                  segments=[], history=[], atol=1e-9, rtol=1e-8)
+                  segments=[], history=[], decode_only_attempts=0, atol=1e-9, rtol=1e-8)
     contexts = {"POS": clip_ref(clip, 0, ids_override=ids["positive"], return_values=True)}
     if scale != 1:
         contexts["NEG"] = clip_ref(clip, 0, ids_override=ids["negative"], return_values=True)
@@ -208,8 +225,13 @@ def check(parent, mask, out, weights, tokenizer_dir):
         audit.expect("NEX-VISION/1")
         run = dict(first=first, end=end, audit_sha256=digest(log))
         run["start"] = audit.vector("START", x, exact=source[k] if first == k else committed[first])
-        for name, context in contexts.items():
-            run[name] = audit.vector(name+"_CONTEXT", context)
+        # The last committed START must also match the independent state.
+        # A decoder replay emits no contexts and must never reset x.
+        if first == end:
+            report["decode_only_attempts"] += 1
+        else:
+            for name, context in contexts.items():
+                run[name] = audit.vector(name+"_CONTEXT", context)
         for i in range(first, end):
             t = times[i]
             audit.expect(f"STEP {i}")
@@ -231,11 +253,9 @@ def check(parent, mask, out, weights, tokenizer_dir):
             audit.expect("COMMIT")
             report["history"].append(record)
             print(f"OK independent edit step {i+1}/{steps}", flush=True)
-        if end == steps:
-            audit.expect("IMAGE")
-        audit.expect("END NEX-VISION/1")
-        assert next(audit.lines, None) is None
+        audit.finish(end == steps)
         report["segments"].append(run)
+    assert len(report["history"]) == steps-k, "missing independent DDIM steps"
     candidate = (decoder_ref(decoder, h, latent_override=x, return_values=True)
                  if compact else decode(decoder, x, h, w))
     expected = composite(original, candidate, gray)
