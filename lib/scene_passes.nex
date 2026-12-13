@@ -1,0 +1,33 @@
+# Color, stable object IDs, camera-space depth, normals and motion.
+use "scene_light.nex";
+use "scene_motion.nex";
+fn nsp_depth(z) {
+  let d=floor(max(0,min(16777215,z*1000))+0.5);
+  return nsv(floor(d/65536),floor(d/256)%256,d%256);
+}
+fn nsp_signed_byte(v) { return floor(127.5*(1+max(0-1,min(1,v)))+0.5); }
+fn nsp_write(out,i,v) { out[i]=v[0]; out[i+1]=v[1]; out[i+2]=v[2]; return 0; }
+fn nsp_frame(w,h,cam,prev_cam,objects,previous,ground,light,has_previous) {
+  let rgb=array(w*h*3); let ids=array(w*h*3); let depth=array(w*h*3);
+  let normals=array(w*h*3); let motion=array(w*h*3); let y=0;
+  while y<h {
+    let x=0;
+    while x<w {
+      let at=(y*w+x)*3; let dir=nscam_ray(cam,w,h,x+0.5,y+0.5);
+      let hit=nss_visible(cam[0],dir,objects,ground); let color=nsl_sky(dir);
+      nsp_write(ids,at,nsv(hit[0],hit[0],hit[0]));
+      nsp_write(motion,at,nsv(128,128,0));
+      if hit[0]!=0 {
+        let s=nss_surface(cam[0],dir,objects,ground,hit);
+        color=nsl_shade(dir,s,objects,ground,light);
+        nsp_write(depth,at,nsp_depth(nsv_dot(nsv_sub(s[0],cam[0]),cam[1])));
+        nsp_write(normals,at,nsv(nsp_signed_byte(s[1][0]),nsp_signed_byte(s[1][1]),nsp_signed_byte(s[1][2])));
+        if has_previous { nsp_write(motion,at,nsm_encode(nsm_flow(s[0],hit,objects,previous,prev_cam,ground,w,h,x+0.5,y+0.5))); }
+      }
+      nsp_write(rgb,at,nsv(nsl_byte(color[0]),nsl_byte(color[1]),nsl_byte(color[2])));
+      x=x+1;
+    }
+    y=y+1;
+  }
+  let out=list(); push(out,rgb); push(out,ids); push(out,depth); push(out,normals); push(out,motion); return out;
+}
