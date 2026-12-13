@@ -1,0 +1,59 @@
+# Two generalized coordinates connected by a passive bridge.
+# All calculations in SI; step fixed at 48 kHz. Implicit midpoint integration.
+# spec: [mass1_mg,mass2_mg,f1_mhz,f2_mhz,bridge_N_m,
+#        damping1_micro_Ns_m,damping2_micro_Ns_m,bridge_damping_micro_Ns_m]
+fn nac_plan(spec) {
+  assert(len(spec)==8); let i=0;
+  while i<8 { assert(abs(spec[i])<=100000000 && floor(spec[i])==spec[i]); i=i+1; }
+  assert(spec[0]>=10 && spec[0]<=10000000 && spec[1]>=10 && spec[1]<=10000000);
+  assert(spec[2]>=20000 && spec[2]<=8000000 && spec[3]>=20000 && spec[3]<=8000000);
+  assert(spec[4]>=0 && spec[4]<=10000000);
+  assert(spec[5]>=0 && spec[6]>=0 && spec[7]>=0);
+  let m1=spec[0]/1000000; let m2=spec[1]/1000000;
+  let w1=6.283185307179586*spec[2]/1000; let w2=6.283185307179586*spec[3]/1000;
+  let k=spec[4]; let c=spec[7]/1000000;
+  let k1=m1*w1*w1+k; let k2=m2*w2*w2+k;
+  let c1=spec[5]/1000000+c; let c2=spec[6]/1000000+c;
+  # Conservative upper bound for the generalized eigenfrequency, not
+  # a stability condition. Refuse highly underresolved modes.
+  let limit=6.283185307179586*12000;
+  assert((k1+k)/m1<=limit*limit && (k2+k)/m2<=limit*limit);
+  let h=1/48000;
+  let a=m1+h*c1/2+h*h*k1/4;
+  let d=m2+h*c2/2+h*h*k2/4;
+  let b=0-h*c/2-h*h*k/4;
+  let det=a*d-b*b; assert(det>0);
+  let p=array(12);
+  p[0]=m1; p[1]=m2; p[2]=k1; p[3]=k2; p[4]=k;
+  p[5]=c1; p[6]=c2; p[7]=c; p[8]=a; p[9]=b; p[10]=d; p[11]=det;
+  return p;
+}
+# State: two displacements in metres and two velocities in metres/second.
+fn nac_step(p,s) {
+  assert(len(s)==4);
+  let h=1/48000;
+  let r1=p[0]*s[2]-h*(p[2]*s[0]-p[4]*s[1])/2;
+  let r2=p[1]*s[3]-h*(p[3]*s[1]-p[4]*s[0])/2;
+  let u1=(p[10]*r1-p[9]*r2)/p[11];
+  let u2=(p[8]*r2-p[9]*r1)/p[11];
+  let t=array(4);
+  t[0]=s[0]+h*u1; t[1]=s[1]+h*u2;
+  t[2]=2*u1-s[2]; t[3]=2*u2-s[3];
+  return t;
+}
+fn nac_energy(p,s) {
+  let delta=s[0]-s[1];
+  return (p[0]*s[2]*s[2]+p[1]*s[3]*s[3]+(p[2]-p[4])*s[0]*s[0]+(p[3]-p[4])*s[1]*s[1]+p[4]*delta*delta)/2;
+}
+fn nac_loss(p,s,t) {
+  let u=(s[2]+t[2])/2; let v=(s[3]+t[3])/2; let delta=u-v;
+  return ((p[5]-p[7])*u*u+(p[6]-p[7])*v*v+p[7]*delta*delta)/48000;
+}
+fn nac_initial(raw) {
+  assert(len(raw)==4); let i=0;
+  while i<4 { assert(abs(raw[i])<=1000000 && floor(raw[i])==raw[i]); i=i+1; }
+  let s=array(4);
+  s[0]=raw[0]/1000000000; s[1]=raw[1]/1000000000;
+  s[2]=raw[2]/1000000; s[3]=raw[3]/1000000;
+  return s;
+}
