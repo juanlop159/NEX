@@ -1,0 +1,13 @@
+# Integer millimetre indexed geometry builders, compatible with nmg_plan.
+fn nmpg_vertex(vertices,x,y,z) {
+  assert(abs(x)<=20000 && abs(y)<=20000 && abs(z)<=20000);
+  push(vertices,floor(x+0.5)); push(vertices,floor(y+0.5)); push(vertices,floor(z+0.5));
+  return len(vertices)/3-1;
+}
+fn nmpg_triangle(faces,a,b,c) { push(faces,a); push(faces,b); push(faces,c); return 0; }
+fn nmpg_quad(faces,a,b,c,d) { nmpg_triangle(faces,a,b,c); nmpg_triangle(faces,a,c,d); return 0; }
+fn nmpg_result(v,f) {
+  assert(len(v)>=9 && len(v)<=384 && len(f)>=3 && len(f)<=384);
+  let r=list(); push(r,v); push(r,f); return r;
+}
+fn nmpg_dimension(x) { assert(x>=10 && x<=20000 && floor(x)==x); return x; }
