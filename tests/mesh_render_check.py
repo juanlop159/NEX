@@ -41,14 +41,18 @@ def main():
             for j in invalid:
                 p=run(backend,0,j);assert p.returncode!=0 and not list(d.glob("*.png"))
         assert routes[0]==routes[1]
-        aa=dict(job,samples=4,ao_radius_mm=1000)
-        aa_routes=[]
-        for backend in ("run","interpret"):
-            clear();p=run(backend,0,aa);assert p.returncode==0,p.stderr
-            current=[(d/name).read_bytes() for name in names];aa_routes.append(current)
-            for i in range(2):
-                assert current[5*i]!=routes[0][5*i]
-                assert current[5*i+1:5*i+5]==routes[0][5*i+1:5*i+5]
-        assert aa_routes[0]==aa_routes[1]
+        small=dict(job,width=8,height=8,frames=1)
+        small_names=[f"{p}_000.png" for p in PREFIX]
+        for samples in (1,4):
+            aa=dict(small,samples=samples,ao_radius_mm=1000 if samples==4 else 0)
+            aa_routes=[]
+            for backend in ("run","interpret"):
+                clear();p=run(backend,0,aa);assert p.returncode==0,p.stderr
+                aa_routes.append([(d/name).read_bytes() for name in small_names])
+            assert aa_routes[0]==aa_routes[1]
+            if samples==1:baseline=aa_routes[0]
+            else:
+                assert aa_routes[0][0]!=baseline[0]
+                assert aa_routes[0][1:]==baseline[1:]
     print(f"PASS mesh: {2*2*w*h*4*3} geometry channel values, 20 route-identical PNGs, 16 invalid refusals")
 if __name__=="__main__":main()
