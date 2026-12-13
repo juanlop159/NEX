@@ -1,0 +1,31 @@
+# Conditional velocity field: 15 features, 8 softsign units, 3 outputs.
+use "flow_scene.nex";
+fn nfc_init(seed) {
+  assert(seed>=1 && seed<2147483647 && floor(seed)==seed);
+  let w=array(147); let i=0;
+  while i<len(w) { seed=nfc_rng(seed); w[i]=(2*seed/2147483647-1)*0.15; i=i+1; }
+  return w;
+}
+fn nfc_forward(w,f) {
+  assert(len(w)==147 && len(f)==15); let h=array(8); let d=array(8); let j=0;
+  while j<8 {
+    let z=0; let i=0; while i<15 { z=z+w[15*j+i]*f[i]; i=i+1; }
+    let den=1+abs(z); h[j]=z/den; d[j]=1/(den*den); j=j+1;
+  }
+  let o=array(3); let c=0;
+  while c<3 {
+    let z=w[120+9*c]-f[12+c]; j=0;
+    while j<8 { z=z+w[121+9*c+j]*h[j]; j=j+1; }
+    o[c]=z; c=c+1;
+  }
+  let r=list(); push(r,h); push(r,d); push(r,o); return r;
+}
+fn nfc_gradient(w,f,target) {
+  let r=nfc_forward(w,f); let g=array(147); let dh=array(8); let c=0;
+  while c<3 {
+    let e=2*(r[2][c]-target[c])/3; g[120+9*c]=e; let j=0;
+    while j<8 { g[121+9*c+j]=e*r[0][j]; dh[j]=dh[j]+e*w[121+9*c+j]; j=j+1; } c=c+1;
+  }
+  let j=0; while j<8 { let i=0; while i<15 { g[15*j+i]=dh[j]*r[1][j]*f[i]; i=i+1; } j=j+1; }
+  return g;
+}

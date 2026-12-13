@@ -1,0 +1,8 @@
+# Train once and persist a trusted local original-flow checkpoint.
+use "../lib/flow_checkpoint.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0-1 || mode==0);
+  let p=nfc_plan(json_parse(read("flow-scene.json")));
+  if mode==0 { write_text("flow-weights.json",nfc_checkpoint(nfc_train(p[0],p[1]),p)); }
+  print("nex-original-flow-weights/1");
+}

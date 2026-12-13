@@ -1,0 +1,21 @@
+# Uniform noise to synthetic target via straight interpolant; supervised flow matching.
+use "flow_network.nex";
+fn nfc_sample(seed) {
+  let a=array(9); let i=0;
+  while i<9 { seed=nfc_rng(seed); a[i]=seed/2147483647; i=i+1; }
+  let x=2*a[0]-1; let y=2*a[1]-1; let time=floor(a[2]*3)-1;
+  let shift=floor(a[3]*3)-1; let palette=floor(a[4]*3)-1; let t=a[5];
+  let clean=nfc_target(x,y,time,shift,palette); let z=array(3); let v=array(3); i=0;
+  while i<3 { let noise=a[6+i]; z[i]=(1-t)*noise+t*clean[i]; v[i]=clean[i]-noise; i=i+1; }
+  let r=list(); push(r,seed); push(r,nfc_features(x,y,time,shift,palette,t,z)); push(r,v); return r;
+}
+fn nfc_train(seed,steps) {
+  assert(steps>=1 && steps<=8192 && floor(steps)==steps);
+  let w=nfc_init(seed); let i=0;
+  while i<steps {
+    let s=nfc_sample(seed); seed=s[0]; let g=nfc_gradient(w,s[1],s[2]); let j=0;
+    let rate=0.10/(1+i/steps);
+    while j<len(w) { w[j]=w[j]-rate*g[j]; j=j+1; } i=i+1;
+  }
+  return w;
+}

@@ -1,0 +1,18 @@
+# Trusted local checkpoint for the original 147-parameter architecture.
+use "flow_job.nex";
+fn nfc_weights(w) {
+  assert(len(w)==147); let i=0;
+  while i<len(w) { assert(abs(w[i])<=1000); i=i+1; } return w;
+}
+fn nfc_checkpoint(w,p) {
+  nfc_weights(w); let s=concat("{\"schema\":\"nex-original-flow-weights/1\",\"training_seed\":",text(p[0]));
+  s=concat(s,concat(",\"updates\":",text(p[1]))); s=concat(s,",\"weights\":["); let i=0;
+  while i<len(w) { if i>0 { s=concat(s,","); } s=concat(s,text(w[i])); i=i+1; }
+  return concat(s,"]}");
+}
+fn nfc_load(raw,p) {
+  assert(len(raw)<=8192); let j=json_parse(raw);
+  assert(len(j)==8 && json_get(j,"schema")=="nex-original-flow-weights/1");
+  assert(json_get(j,"training_seed")==p[0] && json_get(j,"updates")==p[1]);
+  return nfc_weights(json_get(j,"weights"));
+}
