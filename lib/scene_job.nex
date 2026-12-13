@@ -1,0 +1,25 @@
+# Bounded, opt-in scene authoring. No neural checkpoint or external renderer.
+use "scene_passes.nex";
+use "json.nex";
+fn nsj_plan(job) {
+  let w=json_get(job,"width"); let h=json_get(job,"height");
+  let frames=json_get(job,"frames"); let fps=json_get(job,"fps");
+  assert(w>=8 && w<=512 && floor(w)==w && h>=8 && h<=512 && floor(h)==h);
+  assert(frames>=1 && frames<=120 && floor(frames)==frames);
+  assert(fps>=1 && fps<=60 && floor(fps)==fps && 48000%fps==0);
+  let camera=json_get(job,"camera"); let rows=json_get(job,"objects");
+  let ground=nss_floor(json_get(job,"ground")); let light=nsl_plan(json_get(job,"light"));
+  assert(w*h*frames*(len(rows)+1)<=2000000);
+  let poses=list(); let states=list(); let i=0;
+  while i<frames {
+    let t=0; if frames>1 { t=i/(frames-1); }
+    push(poses,nscam_pose(camera,t)); push(states,nss_plan(rows,t)); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,h); push(out,frames); push(out,fps);
+  push(out,poses); push(out,states); push(out,ground); push(out,light); return out;
+}
+fn nsj_frame(plan,i) {
+  assert(i>=0 && i<plan[2] && floor(i)==i);
+  let prev=max(0,i-1);
+  return nsp_frame(plan[0],plan[1],plan[4][i],plan[4][prev],plan[5][i],plan[5][prev],plan[6],plan[7],i>0);
+}
