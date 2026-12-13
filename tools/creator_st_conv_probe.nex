@@ -1,0 +1,12 @@
+use "../lib/st_conv_backward.nex";
+fn main() {
+  let p=nstg_plan(arg(0),arg(1),arg(2)); let ci=arg(3); let co=arg(4);
+  let x=array(p[3]*ci); let w=array(nstc_size(ci,co)); let dy=array(p[3]*co);
+  let i=0; while i<len(x) { x[i]=(i%11-5)/8; i=i+1; }
+  i=0; while i<len(w) { w[i]=(i%7-3)/16; i=i+1; }
+  i=0; while i<len(dy) { dy[i]=(i%5-2)/4; i=i+1; }
+  let y=nstc_forward(p,x,w,ci,co); let g=nstc_backward(p,x,w,ci,co,dy);
+  i=0; while i<len(y) { print(y[i]); i=i+1; }
+  i=0; while i<len(g[0]) { print(g[0][i]); i=i+1; }
+  i=0; while i<len(g[1]) { print(g[1][i]); i=i+1; }
+}
