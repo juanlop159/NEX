@@ -1,0 +1,26 @@
+use "../../lib/vision_mask.nex";
+fn main() {
+  let mask=array(16*16*3);
+  let i=0;
+  while i<3 {
+    mask[(7*16+7)*3+i]=255;
+    mask[(8*16+7)*3+i]=128;
+    mask[(9*16+8)*3+i]=1;
+    i=i+1;
+  }
+  let cells=nve_cells(mask,2,2);
+  assert(cells[0]==1 && cells[1]==0 && cells[2]==128/255 && cells[3]==1/255);
+  let prev=array(16); let next=array(16);
+  i=0; while i<16 { prev[i]=0-128; next[i]=127; i=i+1; }
+  let x=nve_anchor(prev,next,cells);
+  i=0; while i<4 {
+    assert(x[i]==127 && x[i+4]==0-128 && x[i+8]==0 && x[i+12]==0-127);
+    i=i+1;
+  }
+  let a=array(256); let b=array(256); let ramp=array(256);
+  i=0; while i<256 { b[i]=255; ramp[i]=i; i=i+1; }
+  let f=nve_rgb(a,b,ramp); let g=nve_rgb(b,a,ramp);
+  i=0; while i<256 { assert(f[i]==i && g[i]==255-i); i=i+1; }
+  print("PASS 8x8 footprints, HWC latent anchoring, 256 bidirectional RGB weights");
+  return 0;
+}

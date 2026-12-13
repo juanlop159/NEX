@@ -1,0 +1,32 @@
+# Make a feathered gray RGB8 matte for the sky and its reflection in a
+# 512x384 alpine lake plate. Coordinates here belong to this specific shot.
+# Run from an empty working directory. Replace the curves for a new shot.
+fn sky_edge(x) {
+  if x<76 { return 126+0.43*x; }
+  if x<152 { return 158-0.10*(x-76); }
+  if x<218 { return 150-0.42*(x-152); }
+  if x<325 { return 122+0.08*(x-218); }
+  if x<433 { return 130-0.16*(x-325); }
+  return 112-0.46*(x-433);
+}
+fn sky_fade(d,range) {
+  let u=min(1,max(0,d/range)); return u*u*(3-2*u);
+}
+fn main() {
+  let rgb=array(512*384*3); let y=0;
+  while y<384 {
+    let x=0;
+    while x<512 {
+      let sky=sky_fade(sky_edge(x)-y,38);
+      let bank=min(x-(213-abs(y-252)*1.86),503-2.3*(y-246)-x);
+      let water=sky_fade(min(bank,min(y-208,304-y)),35)*0.77;
+      let a=floor(255*max(sky,water)+0.5);
+      let p=(y*512+x)*3;
+      rgb[p]=a; rgb[p+1]=a; rgb[p+2]=a;
+      x=x+1;
+    }
+    y=y+1;
+  }
+  png("mask.png",512,384,rgb);
+  return 0;
+}
