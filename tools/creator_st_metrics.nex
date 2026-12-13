@@ -1,0 +1,16 @@
+# Compare noisy and refined sequences to an explicit aligned target.
+use "../lib/st_rgb.nex";
+use "../lib/st_metrics.nex";
+fn nstm_load(p,prefix) {
+  let out=array(3*p[3]); let f=0;
+  while f<p[0] { let img=image_read(nstr_name(prefix,f));
+    assert(img[0]==p[2] && img[1]==p[1] && len(img[2])==3*p[1]*p[2]);
+    let i=0; while i<len(img[2]) { let v=img[2][i]; assert(v>=0 && v<=255 && floor(v)==v); out[f*len(img[2])+i]=v/255; i=i+1; }
+    f=f+1;
+  } return out;
+}
+fn main() {
+  let p=nstg_plan(arg(0),arg(1),arg(2)); let target=nstm_load(p,"target_00");
+  let a=nstm_metrics(p,nstm_load(p,"noisy_00"),target); let b=nstm_metrics(p,nstm_load(p,"frame_00"),target);
+  print(a[0]); print(b[0]); print(a[1]); print(b[1]);
+}
