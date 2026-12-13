@@ -1,0 +1,39 @@
+# Convert an agent-authored primitive scene to the established mesh job.
+use "mesh_primitive_dispatch.nex";
+use "mesh_primitive_transform.nex";
+use "mesh_primitive_merge.nex";
+use "mesh_job.nex";
+# Each primitive row: [id,startXYZ,endXYZ,material,kind,args,yaw0,yaw1].
+# A kind of 8 combines parts [kind,args,scaleXYZ,offsetXYZ,yaw].
+fn nmpg_asset(kind,args) {
+  if kind!=8 { return nmpg_build(kind,args); }
+  assert(len(args)>=1 && len(args)<=16);
+  let parts=list(); let i=0;
+  while i<len(args) {
+    let r=args[i]; assert(len(r)==5 && r[0]>=0 && r[0]<=7);
+    let g=nmpg_build(r[0],r[1]);
+    push(parts,nmpg_transform(g,r[2],r[3],r[4])); i=i+1;
+  }
+  return nmpg_merge(parts);
+}
+fn nmpg_expand(job) {
+  let rows=json_get(job,"primitives"); assert(len(rows)>=1 && len(rows)<=24);
+  let objects=list(); let i=0; let total=0;
+  while i<len(rows) {
+    let r=rows[i]; assert(len(r)==12);
+    let g=nmpg_asset(r[8],r[9]); total=total+len(g[1])/3; assert(total<=128);
+    let obj=list(); let j=0;
+    while j<8 { push(obj,r[j]); j=j+1; }
+    push(obj,g[0]); push(obj,g[1]); push(obj,r[10]); push(obj,r[11]); push(objects,obj);
+    i=i+1;
+  }
+  let out=list(); i=0; let found=0;
+  while i<len(job) {
+    assert(i+1<len(job) && job[i]!="objects");
+    if job[i]=="primitives" { found=found+1; }
+    else { push(out,job[i]); push(out,job[i+1]); }
+    i=i+2;
+  }
+  assert(found==1); push(out,"objects"); push(out,objects); return out;
+}
+fn nmpg_job(job) { return nmj_plan(nmpg_expand(job)); }
