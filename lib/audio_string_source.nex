@@ -1,0 +1,9 @@
+# Explicit source admission: 0=triangular pluck, 1=mode, 2=rest.
+use "audio_string_initial.nex";
+fn nsg_source(p,source) {
+  assert(len(source)==3);
+  if source[0]==0 { return nsg_pluck(p,source[1],source[2]); }
+  if source[0]==1 { return nsg_mode(p,source[1],source[2]); }
+  assert(source[0]==2 && source[1]==0 && source[2]==0);
+  return nsg_rest(p);
+}
