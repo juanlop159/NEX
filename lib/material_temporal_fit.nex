@@ -1,0 +1,39 @@
+# Affine RGB trend with latest historical frame held out for a causal forecast check.
+use "material_temporal_track.nex";
+fn mtp_regress(track,n,t) {
+  mpg_int(n,2,len(track)); let sx=0; let sxx=0; let i=0;
+  while i<n { let x=track[i][0]; sx=sx+x; sxx=sxx+x*x; i=i+1; }
+  let den=n*sxx-sx*sx; assert(den>0); let r=array(6); let c=0;
+  while c<3 {
+    let sy=0; let sxy=0; i=0;
+    while i<n { let x=track[i][0]; let y=track[i][2+c]; sy=sy+y; sxy=sxy+x*y; i=i+1; }
+    let slope=(n*sxy-sx*sy)/den;
+    r[c]=(sy+slope*(n*t-sx))/n; r[3+c]=slope; c=c+1;
+  } return r;
+}
+fn mtp_bounded(r,slope) {
+  let c=0; while c<3 { if abs(r[3+c])>slope || r[c]<0 || r[c]>1000 { return 0; } c=c+1; } return 1;
+}
+fn mtp_forecast(track,f,p) {
+  # [status, last source, n, persistence SSE, trend SSE, predicted RGB q1000]
+  let out=array(8); let n=len(track); out[2]=n;
+  if n<p[3] { out[0]=2; return out; }
+  let latest=track[n-1]; let prior=track[n-2];
+  if f-latest[0]>p[4] { out[0]=3; return out; }
+  let val=mtp_regress(track,n-1,latest[0]);
+  if mtp_bounded(val,p[5])==0 { out[0]=4; return out; }
+  let valid=1; let c=0; let base=0; let trend=0;
+  while c<3 {
+    let e=prior[2+c]-latest[2+c]; let q=val[c]-latest[2+c];
+    base=base+e*e; trend=trend+q*q; if abs(q)>p[6] { valid=0; } c=c+1;
+  }
+  out[3]=floor(base+0.5); out[4]=floor(trend+0.5);
+  if valid==0 || base-trend<=p[7] { out[0]=5; return out; }
+  let fit=mtp_regress(track,n,f);
+  if mtp_bounded(fit,p[5])==0 { out[0]=4; return out; }
+  c=0; while c<3 {
+    if abs(fit[c]-latest[2+c])>p[9] { out[0]=4; return out; }
+    out[5+c]=fit[c]; c=c+1;
+  }
+  out[0]=7; out[1]=latest[1]; return out;
+}
