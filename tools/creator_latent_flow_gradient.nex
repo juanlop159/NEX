@@ -1,0 +1,13 @@
+# Development diagnostic only: emit exact analytic gradients at the supplied initialization.
+use "../lib/neural_latent_checkpoint.nex";
+fn main() {
+  let job=nld_read(read("latent-training.json")); let p=nlw_policy(read("latent-training-policy.json"));
+  let h=p[0]; let z=p[1]; let ph=p[2]; let codec=nlc_init(h,z,p[3]);
+  let state=nlc_loss(codec,job[5],h,z,job[1],job[2]*job[3]/4,p[8],1);
+  let bank=nlp_bank(job,nlc_latents(codec,job[5],h,z),z,nlf_next(p[3]),p[9]);
+  let w=nlf_init(z+6,ph,z,nlf_next(nlf_next(p[3]))); let v=nlp_loss(w,bank,ph,z,1);
+  let s=concat("{\"schema\":\"nex-latent-gradients/1\",\"codec_loss\":",text(state[0]));
+  s=concat(s,concat(",\"prior_loss\":",text(v[0]))); s=concat(s,concat(",\"encoder\":",mpg_array(state[3])));
+  s=concat(s,concat(",\"decoder\":",mpg_array(state[4]))); s=concat(s,concat(",\"prior\":",mpg_array(v[1])));
+  print(concat(s,"}"));
+}
