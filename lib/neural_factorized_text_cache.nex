@@ -1,0 +1,32 @@
+# Request-private text K/V projections for each layer/head.
+use "neural_factorized_stack.nex";
+fn nfi_prepare(w,ctx,c) {
+  let h=c[3]; let a=c[4]; let e=c[1]; let m=ntc_check_context(ctx,e);
+  assert(len(w)==nft_size(c)); nt_finite(w); let cache=list(); let l=0;
+  while l<c[6] {
+    let off=nft_part_offset(c,l,2)+3*h; let width=ntc_size(h,e,a,h); let heads=list(); let j=0;
+    while j<c[5] {
+      let start=off+j*width; let k=nra_project(w,ctx,m,e,a,start+a*h);
+      let v=nra_project(w,ctx,m,e,a,start+a*(h+e)); let pair=list();
+      push(pair,k); push(pair,v); push(heads,pair); j=j+1;
+    } push(cache,heads); l=l+1;
+  }
+  let out=list(); push(out,m); push(out,cache); return out;
+}
+fn nfi_cross(w,x,cache,c,n,layer) {
+  let h=c[3]; let a=c[4]; let e=c[1]; let m=cache[0]; let heads=c[5];
+  let off=nft_part_offset(c,layer,2)+3*h; let width=ntc_size(h,e,a,h);
+  let y=array(n*h); let j=0;
+  while j<heads {
+    let start=off+j*width; let pair=cache[1][layer][j];
+    let q=nra_project(w,x,n,h,a,start); let hidden=array(n*a); let p=array(m); let i=0;
+    while i<n {
+      ntc_row(q,pair[0],p,i,m,a,1); let k=0;
+      while k<m {
+        let u=0; while u<a { hidden[i*a+u]=hidden[i*a+u]+p[k]*pair[1][k*a+u]; u=u+1; } k=k+1;
+      } i=i+1;
+    }
+    let v=nra_project(w,hidden,n,a,h,start+a*(h+2*e));
+    i=0; while i<len(y) { y[i]=y[i]+v[i]/heads; i=i+1; } j=j+1;
+  } return y;
+}
