@@ -3,7 +3,7 @@ use "neural_factorized_text_cache.nex";
 fn nfi_forward(w,x,ctx,cache,c,n,per,t) {
   nlf_int(n,1,256); nlf_int(per,1,n); assert(n%per==0 && t>=0 && t<=1);
   let d=c[0]; let h=c[3]; let z=c[2]; assert(len(w)==nft_size(c) && len(x)==n*d);
-  let cur=nra_project(w,x,n,d,h,0); let l=0;
+  nt_finite(x); let cur=nra_project(w,x,n,d,h,0); let l=0;
   while l<c[6] {
     let kind=0;
     while kind<4 {
