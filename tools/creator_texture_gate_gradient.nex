@@ -1,0 +1,9 @@
+# Small fixed independent gradient fixture avoids full-dataset interpreter latency.
+use "../lib/texture_gate_constant.nex";
+fn main() {
+  let rows=list(); let i=0; while i<5 { let x=array(9); let col=array(9); let y=array(3); let j=0;
+    while j<9 { x[j]=((i+2*j)%7)/6; col[j]=((3*i+j)%11)/10; j=j+1; } j=0; while j<3 { y[j]=((2*i+3*j)%9)/8; j=j+1; }
+    let r=list(); push(r,x); push(r,col); push(r,y); push(rows,r); i=i+1; }
+  let w=array(27); i=0; while i<27 { w[i]=(i%9-4)/7; i=i+1; }
+  print(ntg_loss(rows,w)); let g=ntg_gradient(rows,w); i=0; while i<27 { print(g[i]); i=i+1; } let p=ntg_constant(rows); i=0; while i<3 { print(p[i]); i=i+1; } print(ntg_const_loss(rows,p));
+}
