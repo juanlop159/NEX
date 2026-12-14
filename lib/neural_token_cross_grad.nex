@@ -1,0 +1,31 @@
+# Exact gradients of cross attention, including both input domains.
+use "neural_token_cross.nex";
+fn ntc_backward(w,x,ctx,f,dy,n,m,d,e,a,z,mode,g) {
+  assert(len(dy)==n*z && len(g)==len(w)); nt_finite(dy);
+  let dh=nra_back_project(w,f[3],dy,n,a,z,a*(d+2*e),g);
+  let dq=array(n*a); let dk=array(m*a); let dv=array(m*a);
+  let p=array(m); let dp=array(m); let i=0; let scale=sqrt(a);
+  while i<n {
+    ntc_row(f[0],f[1],p,i,m,a,mode); let j=0; let mean=0;
+    while j<m {
+      dp[j]=0; let c=0;
+      while c<a {
+        dp[j]=dp[j]+dh[i*a+c]*f[2][j*a+c]; dv[j*a+c]=dv[j*a+c]+p[j]*dh[i*a+c]; c=c+1;
+      }
+      mean=mean+p[j]*dp[j]; j=j+1;
+    }
+    if mode==1 {
+      j=0; while j<m {
+        let ds=p[j]*(dp[j]-mean)/scale; let c=0;
+        while c<a {
+          dq[i*a+c]=dq[i*a+c]+ds*f[1][j*a+c]; dk[j*a+c]=dk[j*a+c]+ds*f[0][i*a+c]; c=c+1;
+        } j=j+1;
+      }
+    } i=i+1;
+  }
+  let dx=nra_back_project(w,x,dq,n,d,a,0,g);
+  let dc=nra_back_project(w,ctx,dk,m,e,a,a*d,g);
+  let vc=nra_back_project(w,ctx,dv,m,e,a,a*(d+e),g);
+  i=0; while i<len(dc) { dc[i]=dc[i]+vc[i]; i=i+1; }
+  let out=list(); push(out,dx); push(out,dc); return out;
+}
