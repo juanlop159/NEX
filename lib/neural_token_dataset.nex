@@ -1,0 +1,33 @@
+# Captions and RGB clips share explicit row order, not numeric semantic labels.
+use "neural_token_context.nex";
+fn ntc_pixels(j) {
+  let n=nlf_int(json_get(j,"clips"),1,8); let f=nlf_int(json_get(j,"frames"),1,4);
+  let w=nlf_int(json_get(j,"width"),2,16); let h=nlf_int(json_get(j,"height"),2,16);
+  assert(w%2==0 && h%2==0 && f*w*h/4<=256 && n*f*w*h/4<=512);
+  let rgb=json_get(j,"rgb8"); assert(len(rgb)==3*n*f*w*h);
+  let x=array(len(rgb)); let i=0; while i<len(rgb) { x[i]=nlf_int(rgb[i],0,255)/127.5-1; i=i+1; }
+  let out=list(); push(out,n); push(out,f); push(out,w); push(out,h); push(out,array(2*n)); push(out,nv_patch(x,n*f,h,w,3,1,2,2)); return out;
+}
+fn ntc_extract(meta,raw) {
+  assert(len(raw)<=2097152); let j=json_parse(raw); assert(len(j)==14 && json_get(j,"schema")=="nex-caption-clips/1");
+  let job=ntc_pixels(j); let captions=json_get(j,"captions"); assert(len(captions)==job[0]);
+  let idx=nca_tokenizer(meta); let e=meta[1][2]*meta[1][3]; let contexts=list(); let i=0;
+  while i<job[0] {
+    let r=ntc_context(meta,idx,captions[i]); ntc_check_context(r[0],e); push(contexts,r[0]); i=i+1;
+  }
+  assert(nca_meta_text(nca_runtime())==nca_meta_text(meta));
+  let s=concat("{\"schema\":\"nex-token-clips/1\",\"encoder\":",nca_meta_text(meta));
+  s=concat(s,concat(",\"clips\":",text(job[0]))); s=concat(s,concat(",\"frames\":",text(job[1])));
+  s=concat(s,concat(",\"width\":",text(job[2]))); s=concat(s,concat(",\"height\":",text(job[3])));
+  s=concat(s,concat(",\"rgb8\":",mpg_array(json_get(j,"rgb8")))); s=concat(s,",\"contexts\":["); i=0;
+  while i<len(contexts) {
+    if i>0 { s=concat(s,","); } s=concat(s,mpg_array(contexts[i])); i=i+1;
+  } return concat(s,"]}");
+}
+fn ntc_data(raw) {
+  assert(len(raw)<=16777216); let j=json_parse(raw); assert(len(j)==16 && json_get(j,"schema")=="nex-token-clips/1");
+  let meta=nca_meta(json_get(j,"encoder")); let job=ntc_pixels(j); let e=meta[1][2]*meta[1][3];
+  let contexts=json_get(j,"contexts"); assert(len(contexts)==job[0]); let i=0;
+  while i<len(contexts) { ntc_check_context(contexts[i],e); i=i+1; }
+  let out=list(); push(out,meta); push(out,job); push(out,contexts); return out;
+}
