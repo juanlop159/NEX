@@ -1,0 +1,36 @@
+# Explicit correspondence between chart boundaries; no inferred topology.
+use "material_patch_pyramid_io.nex";
+fn msc_rows(raw,charts) {
+  assert(len(raw)<=262144); let j=json_parse(raw);
+  assert(len(j)==8 && json_get(j,"schema")=="nex-material-seams/1");
+  let ids=json_get(j,"ids"); let xy=json_get(j,"xy_q1000"); let weights=json_get(j,"weight_q1000");
+  let n=mpg_int(len(weights),1,256); assert(len(ids)==2*n && len(xy)==4*n);
+  let coords=array(4*n); let wt=array(n); let i=0;
+  while i<n {
+    let a=mpg_int(ids[2*i],1,charts); let b=mpg_int(ids[2*i+1],1,charts); assert(a!=b);
+    let k=0; while k<4 { coords[4*i+k]=mpg_int(xy[4*i+k],0-1000,1000)/1000; k=k+1; }
+    assert(abs(coords[4*i])==1 || abs(coords[4*i+1])==1);
+    assert(abs(coords[4*i+2])==1 || abs(coords[4*i+3])==1);
+    wt[i]=mpg_int(weights[i],1,1000)/1000; i=i+1;
+  }
+  let r=list(); push(r,ids); push(r,coords); push(r,wt); return r;
+}
+fn msc_active(model,rows,mass,count,var) {
+  let out=list(); let side=model[0]; let i=0;
+  while i<len(rows[2]) {
+    let a=rows[0][2*i]; let b=rows[0][2*i+1]; let x=rows[1][4*i]; let y=rows[1][4*i+1]; let u=rows[1][4*i+2]; let v=rows[1][4*i+3];
+    let qa=mpg_query(model,a,x,y,mass,count,var); let qb=mpg_query(model,b,u,v,mass,count,var);
+    if qa[3] && qb[3] {
+      let s=mpg_stencil(side,x,y); let t=mpg_stencil(side,u,v); let row=array(17); let k=0;
+      while k<4 {
+        row[k]=(a-1)*side*side+s[k]; row[4+k]=(b-1)*side*side+t[k];
+        row[8+k]=s[4+k]; row[12+k]=0-t[4+k]; k=k+1;
+      }
+      row[16]=rows[2][i]; push(out,row);
+    }
+    i=i+1;
+  } return out;
+}
+fn msc_copy(a) {
+  let b=array(len(a)); let i=0; while i<len(a) { b[i]=a[i]; i=i+1; } return b;
+}
