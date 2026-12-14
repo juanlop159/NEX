@@ -1,0 +1,13 @@
+use "../lib/material_residual_fit.nex";
+fn main() {
+  let mode=mpg_int(arg(0),0-1,0); let coarse=mpg_int(arg(1),2,4); let levels=mpg_int(arg(2),2,3);
+  let steps=mpg_int(arg(3),0,32); let rate=mpg_int(arg(4),1,1000)/1000;
+  let raw=read("patch-samples.json"); assert(len(raw)<=524288); let j=json_parse(raw);
+  let r=mrf_pyramid(j,coarse,levels,steps,rate); let model=mpp_pack(r[1]); mpp_load(model);
+  let s=concat("{\"schema\":\"nex-material-residual-report/1\",\"steps\":",text(steps));
+  s=concat(s,concat(",\"rate_q1000\":",text(arg(4)))); s=concat(s,",\"losses\":["); let i=0;
+  while i<len(r[2]) { if i>0 { s=concat(s,","); } s=concat(s,mpg_array(r[2][i])); i=i+1; }
+  s=concat(s,"]}");
+  if mode==0 { write_text("material-residual-pyramid.json",model); write_text("material-residual-report.json",s); }
+  print("nex-material-residual-report/1");
+}
