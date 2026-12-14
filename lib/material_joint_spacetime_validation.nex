@@ -1,0 +1,46 @@
+# Hold the latest complete historical frame out of both models.
+use "material_joint_spacetime_fit.nex";
+fn jsf_select(rows,lo,hi) {
+  let out=list(); let i=0; while i<len(rows) { if rows[i][0]>=lo && rows[i][0]<hi { push(out,rows[i]); } i=i+1; } return out;
+}
+fn jsf_model(rows,f,t,p) {
+  # [status, rows, dynamic, latest static, origin, validation count, baseline SSE, joint SSE]
+  let out=list(); push(out,2); push(out,rows); push(out,array(0)); push(out,array(0)); push(out,0); push(out,0); push(out,0); push(out,0);
+  let counts=jsf_frame_counts(rows,t); let latest=0-1; let prior=0-1; let frames=0; let i=0;
+  while i<f {
+    if counts[i]>0 {
+      if counts[i]<p[4] || jsf_rank(rows,i)==0 { out[0]=3; return out; }
+      prior=latest; latest=i; frames=frames+1;
+    } i=i+1;
+  }
+  if frames<p[3] { return out; }
+  if f-latest>p[6] { out[0]=4; return out; }
+  let history=jsf_select(rows,0,latest);
+  let w=jsf_fit(history,0,latest,8,latest,p[5]); let base=jsf_fit(history,prior,prior+1,4,latest,p[5]);
+  if len(w)==0 || len(base)==0 { out[0]=3; return out; }
+  let n=0; let bse=0; let mse=0; let pass=1; i=0;
+  while i<len(rows) {
+    let r=rows[i];
+    if r[0]==latest {
+      let local=jsf_local(history,r[7],r[8],r[9],p[1],t);
+      if local[0]<p[12] { out[0]=5; return out; }
+      let b=jsf_predict(base,r[2],r[3],latest,latest); let q=jsf_predict(w,r[2],r[3],latest,latest);
+      if jsf_bounds(w,r[2],r[3],latest,latest,p[10])==0 { pass=0; }
+      let c=0; while c<3 {
+        let e=b[c]-r[4+c]; let d=q[c]-r[4+c]; bse=bse+e*e; mse=mse+d*d;
+        if abs(d)>p[7] { pass=0; } c=c+1;
+      } n=n+1;
+    } i=i+1;
+  }
+  out[4]=latest; out[5]=n; out[6]=bse; out[7]=mse;
+  if pass==0 || bse-mse<=3*n*p[8] { out[0]=6; return out; }
+  let fit=jsf_fit(rows,0,latest+1,8,latest,p[5]); let anchor=jsf_fit(rows,latest,latest+1,4,latest,p[5]);
+  if len(fit)==0 || len(anchor)==0 { out[0]=3; return out; }
+  out[0]=7; out[2]=fit; out[3]=anchor; return out;
+}
+fn jsf_models(j,a,seed,sources,f,p) {
+  let out=list(); let id=1;
+  while id<=len(seed[2]) {
+    let rows=jsf_rows(j,a,seed,sources,id,f,p); push(out,jsf_model(rows,f,j[2],p)); id=id+1;
+  } return out;
+}
