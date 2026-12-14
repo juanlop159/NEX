@@ -1,0 +1,19 @@
+use "../lib/neural_token_flow_generate.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let f=nlf_int(arg(2),1,4); let w=nlf_int(arg(3),2,16); let h=nlf_int(arg(4),2,16);
+  let steps=nlf_int(arg(5),1,32); let method=nlf_int(arg(6),0,1); let gain=nlf_int(arg(7),0,4000)/1000;
+  let ck=ntc_load(read("token-cross-flow.json")); let meta=nca_runtime();
+  assert(nca_meta_text(meta)==nca_meta_text(ck[1]));
+  let context=ntc_context(meta,nca_tokenizer(meta),read("caption-prompt.txt"));
+  assert(nca_meta_text(nca_runtime())==nca_meta_text(meta));
+  let layout=nrs_layout(f,w,h,array(2),seed); let r=ntc_sample(ck,context[0],layout,seed,steps,method,gain);
+  let s=concat("{\"schema\":\"nex-token-cross-generation/1\",\"ids\":",mpg_array(context[1]));
+  s=concat(s,concat(",\"gain\":",text(gain))); s=concat(s,"}");
+  if mode==0 {
+    let t=0; while t<f {
+      let rgb=nlf_row(r[1],t,w*h*3); png(concat(concat("token-frame-",text(t)),".png"),w,h,rgb); t=t+1;
+    }
+    write_text("token-sample.json",mpg_array(r[0])); write_text("token-generation.json",s);
+  } print(s);
+}
