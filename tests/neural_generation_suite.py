@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Opt-in reproducible neural generation audit; does not alter the default IMAGE registry."""
 import argparse,hashlib,json,pathlib,subprocess,sys,time
+from film_test_io import test_timeout
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-CURRENT=('neural_stream_attention_kernel_check.py','neural_stream_attention_video_check.py')
+CURRENT=('neural_stream_rollout_check.py','neural_stream_rollout_calibration_check.py')
 PARENTS=('neural_latent_flow_check.py','neural_latent_joint_check.py',
          'neural_residual_attention_grad_check.py','neural_residual_attention_check.py',
          'neural_residual_attention_quality_check.py','neural_attention_rollout_check.py',
-         'neural_heun_detail_check.py','neural_heun_calibration_check.py')
+         'neural_heun_detail_check.py','neural_heun_calibration_check.py',
+         'neural_stream_attention_kernel_check.py','neural_stream_attention_video_check.py')
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 def main():
     if not __debug__:raise SystemExit('assertions required')
@@ -14,7 +16,7 @@ def main():
     exe=a.nex.resolve(strict=True);names=PARENTS+CURRENT if a.parents else CURRENT
     head=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     clean=not bool(subprocess.check_output(['git','status','--porcelain','--untracked-files=no'],cwd=ROOT))
-    report=dict(schema='nex-neural-generation-audit/1',head=head,tracked_tree_clean=clean,executable_sha256=sha(exe.read_bytes()),route=a.route or 'both',tests=[])
+    report=dict(schema='nex-neural-generation-audit/1',head=head,tracked_tree_clean=clean,executable_sha256=sha(exe.read_bytes()),route=a.route or 'both',subprocess_timeout_seconds=test_timeout(),tests=[])
     for name in names:
         start=time.monotonic();args=[sys.executable,'-Bu',str(ROOT/'tests'/name),str(exe)]
         if a.route:args.extend(['--route',a.route])

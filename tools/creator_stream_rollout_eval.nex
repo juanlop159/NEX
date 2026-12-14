@@ -1,0 +1,16 @@
+use "../lib/neural_stream_rollout_train.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let steps=nlf_int(arg(2),1,8); let method=nlf_int(arg(3),0,1);
+  let spatial=nlf_int(arg(4),0,4000)/1000; let temporal=nlf_int(arg(5),0,4000)/1000;
+  let base=nra_load(read("residual-attention.json")); let fit=nra_load(read("stream-rollout-attention.json"));
+  assert(base[2]==fit[2] && base[3]==fit[3]);
+  assert(nlw_pack(base[0][0],base[0][1],base[0][2],base[0][3],base[0][4])==nlw_pack(fit[0][0],fit[0][1],fit[0][2],fit[0][3],fit[0][4]));
+  let job=nrs_read(read("latent-heldout.json")); let bank=nsr_bank(job,base[0][3],seed,2);
+  let b=nsr_loss(base[0],base[1],bank,base[2],base[3],steps,method,spatial,temporal,1,0);
+  let q=nsr_loss(fit[0],fit[1],bank,fit[2],fit[3],steps,method,spatial,temporal,1,0);
+  let v=nsr_loss(base[0],base[1],bank,base[2],base[3],steps,method,spatial,temporal,0,0);
+  let s=concat("{\"schema\":\"nex-stream-rollout-heldout/1\",\"before\":",mpg_array(b[0]));
+  s=concat(s,concat(",\"after\":",mpg_array(q[0]))); s=concat(s,concat(",\"no_attention\":",mpg_array(v[0]))); s=concat(s,"}");
+  if mode==0 { write_text("stream-rollout-heldout.json",s); } print(s);
+}

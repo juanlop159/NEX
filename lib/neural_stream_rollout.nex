@@ -1,0 +1,45 @@
+# Exact streamed Euler/Heun trajectory. Save only accepted latent states.
+use "neural_stream_attention_train.nex";
+use "neural_heun_detail_train.nex";
+fn nsr_rollout(ck,w,layout,start,a,mode,steps,method,gain) {
+  nlf_int(steps,1,8); nlf_int(method,0,1); assert(gain>=0 && gain<=1);
+  let n=layout[1]*layout[2]*layout[3]/4; assert(len(start)==n*ck[3]);
+  let states=list(); let x=start; push(states,x); let k=0;
+  while k<steps {
+    let t=k/steps; let end=(k+1)/steps;
+    let v=nrs_velocity(ck,w,x,t,layout,a,mode,gain); let y=nv_flow_euler(x,v,t,end);
+    if method==0 { x=y; } else {
+      let v1=nrs_velocity(ck,w,y,end,layout,a,mode,gain); x=nv_flow_heun(x,v,v1,t,end);
+    }
+    push(states,x); k=k+1;
+  } return states;
+}
+fn nsr_vback(ck,w,x,t,layout,a,mode,dy,g) {
+  let z=ck[3]; let d=z+6; let n=layout[1]*layout[2]*layout[3]/4; let per=layout[2]*layout[3]/4;
+  let features=nra_features(x,t,layout,0,z); let f=nrs_forward(w,features,n,d,a,z,per,mode);
+  let dx=nrs_backward(w,features,f,dy,n,d,a,z,per,mode,g);
+  let scratch=array(len(ck[1])); let out=array(n*z); let i=0;
+  while i<n {
+    let u=nlf_row(features,i,d); let q=nlf_forward(ck[1],u,d,ck[4],z);
+    let v=nlf_backward(ck[1],u,q,nlf_row(dy,i,z),d,ck[4],z,scratch); let k=0;
+    while k<z { out[i*z+k]=v[k]+dx[i*d+k]; k=k+1; } i=i+1;
+  } return out;
+}
+fn nsr_reverse(ck,w,layout,states,a,mode,steps,method,terminal,g) {
+  assert(len(states)==steps+1); nlf_int(method,0,1); let dx=terminal; let k=steps-1;
+  while k>=0 {
+    let t=k/steps; let end=(k+1)/steps; let dt=end-t; let x=states[k];
+    let dv=array(len(dx)); let via=array(len(dx)); let i=0;
+    if method==0 {
+      while i<len(dx) { dv[i]=dt*dx[i]; i=i+1; }
+    } else {
+      let v0=nrs_velocity(ck,w,x,t,layout,a,mode,1); let y=nv_flow_euler(x,v0,t,end);
+      while i<len(dx) { dv[i]=dt*dx[i]/2; i=i+1; }
+      via=nsr_vback(ck,w,y,end,layout,a,mode,dv,g); i=0;
+      while i<len(dx) { dv[i]=dt*dx[i]/2+dt*via[i]; i=i+1; }
+    }
+    let back=nsr_vback(ck,w,x,t,layout,a,mode,dv,g); let prior=array(len(dx)); i=0;
+    while i<len(dx) { prior[i]=dx[i]+via[i]+back[i]; i=i+1; }
+    dx=prior; k=k-1;
+  } return dx;
+}

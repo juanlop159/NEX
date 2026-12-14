@@ -1,0 +1,44 @@
+# Full image detail objective on larger streamed layouts.
+use "neural_stream_rollout.nex";
+use "neural_attention_rollout_scaled.nex";
+fn nsr_bank(job,z,seed,repeats) {
+  nlf_int(repeats,1,2); nlf_int(seed,1,2147483646);
+  let n=job[1]*job[2]*job[3]/4; let out=list(); let clip=0; let s=seed;
+  while clip<job[0] {
+    let layout=nrs_layout(job[1],job[2],job[3],nlf_row(job[4],clip,2),s);
+    let target=nlf_row(job[5],clip,n*12); let k=0;
+    while k<repeats {
+      let q=nlp_noise(n*z,s); s=q[1]; let r=list();
+      push(r,layout); push(r,q[0]); push(r,target); push(out,r); k=k+1;
+    } clip=clip+1;
+  } return out;
+}
+fn nsr_loss(ck,w,bank,a,mode,steps,method,spatial,temporal,gain,grad) {
+  assert(len(bank)>0 && (grad==0 || gain==1));
+  let metrics=array(6); let g=array(len(w)); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let states=nsr_rollout(ck,w,r[0],r[1],a,mode,steps,method,gain);
+    let q=nhd_terminal(ck,states[steps],r[2],r[0],spatial,temporal,grad);
+    let k=0; while k<6 { metrics[k]=metrics[k]+q[0][k]/len(bank); k=k+1; }
+    if grad { nsr_reverse(ck,w,r[0],states,a,mode,steps,method,q[1],g); } i=i+1;
+  }
+  i=0; while i<len(g) { g[i]=g[i]/len(bank); i=i+1; }
+  let out=list(); push(out,metrics); push(out,g); return out;
+}
+fn nsr_train(ck,w,bank,a,mode,steps,method,spatial,temporal,updates,rate,guard,budget) {
+  nlf_int(updates,0,32); assert(rate>0 && rate<=0.1);
+  let hist=list(); let accepted_steps=array(updates); let state=nsr_loss(ck,w,bank,a,mode,steps,method,spatial,temporal,1,1);
+  push(hist,state[0]); let i=0;
+  while i<updates {
+    let direction=nro_scaled_direction(state[1]); let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=nlf_step(w,direction,lr); let next=nsr_loss(ck,trial,bank,a,mode,steps,method,spatial,temporal,1,0);
+      if nhd_guard(state[0],next[0],guard,budget) && next[0][0]<state[0][0] {
+        w=trial; accepted=1; accepted_steps[i]=lr;
+      } lr=lr/2; k=k+1;
+    }
+    state=nsr_loss(ck,w,bank,a,mode,steps,method,spatial,temporal,1,1);
+    push(hist,state[0]); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); push(out,accepted_steps); return out;
+}
