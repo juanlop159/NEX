@@ -1,0 +1,51 @@
+# Matched domains: exact edge, near interior, far interior. Do not hide detail loss.
+use "material_seam_local_io.nex";
+fn msl_seam_metrics(job,rows,p) {
+  let out=array(11); let i=0;
+  while i<len(rows[2]) {
+    out[0]=out[0]+1;
+    let id=rows[0][2*i]; let jd=rows[0][2*i+1]; let x=rows[1][4*i]; let y=rows[1][4*i+1]; let u=rows[1][4*i+2]; let v=rows[1][4*i+3];
+    let a=msl_base(job,id,x,y,p); let b=msl_base(job,jd,u,v,p);
+    if a[3] && b[3] {
+      let c=msl_global(job,id,x,y,p); let d=msl_global(job,jd,u,v,p);
+      let e=msl_at(job,id,x,y,p); let g=msl_at(job,jd,u,v,p);
+      let k=1; if a[6]!=b[6] { k=6; }
+      let wt=rows[2][i]; out[k]=out[k]+1; out[k+1]=out[k+1]+wt*mse_dist(a,b); out[k+2]=out[k+2]+wt*mse_dist(c,d);
+      out[k+3]=out[k+3]+wt*mse_dist(e,g); out[k+4]=out[k+4]+wt;
+    } i=i+1;
+  } return out;
+}
+fn msl_detail_rows(raw,charts) {
+  assert(len(raw)<=524288); let j=json_parse(raw);
+  assert(len(j)==8 && json_get(j,"schema")=="nex-material-heldout/1");
+  let ids=json_get(j,"ids"); let xy=json_get(j,"xy_q1000"); let rgb=json_get(j,"rgb_q1000");
+  let n=mpg_int(len(ids),1,1024); assert(len(xy)==2*n && len(rgb)==3*n);
+  let i=0; while i<n {
+    mpg_int(ids[i],1,charts); mpg_int(xy[2*i],0-1000,1000); mpg_int(xy[2*i+1],0-1000,1000);
+    let c=0; while c<3 { mpg_int(rgb[3*i+c],0,1000); c=c+1; } i=i+1;
+  }
+  let r=list(); push(r,ids); push(r,xy); push(r,rgb); return r;
+}
+fn msl_detail_metrics(job,rows,p,near) {
+  # Per group: total, supported, baseline SSE, global SSE, local SSE, changed count.
+  let charts=job[0][0][1]; let out=array(18*(charts+1)); let i=0;
+  assert(near>0 && near<=1);
+  while i<len(rows[0]) {
+    let id=rows[0][i]; let x=rows[1][2*i]/1000; let y=rows[1][2*i+1]/1000;
+    let d=min(1-abs(x),1-abs(y)); let group=12;
+    if d==0 { group=0; } else { if d<=near { group=6; } }
+    let a=msl_base(job,id,x,y,p); let b=msl_global(job,id,x,y,p); let q=msl_at(job,id,x,y,p);
+    let k=0; while k<2 {
+      let off=group; if k==1 { off=group+18*id; }
+      out[off]=out[off]+1;
+      if a[3] {
+        out[off+1]=out[off+1]+1; let c=0;
+        while c<3 {
+          let target=rows[2][3*i+c]/1000; let ea=a[c]-target; let eb=b[c]-target; let eq=q[c]-target;
+          out[off+2]=out[off+2]+ea*ea; out[off+3]=out[off+3]+eb*eb; out[off+4]=out[off+4]+eq*eq; c=c+1;
+        }
+        if q[0]!=a[0] || q[1]!=a[1] || q[2]!=a[2] { out[off+5]=out[off+5]+1; }
+      } k=k+1;
+    } i=i+1;
+  } return out;
+}
