@@ -1,0 +1,16 @@
+use "../lib/material_causal_chart_job.nex";
+fn main() {
+  let j=nxt_read_descriptor(read("mesh-transfer.json")); let mode=mpg_int(arg(0),0-1,j[2]);
+  let a=nxt_inputs(j); let m=mcr_map(read("patch-chart-map.json"),j); let p=mcr_policy(read("causal-chart-policy.json"),j,m);
+  let fit=mcr_train(j,a,m,p); let r=mcr_restore(j,a,m,fit[2],p); let report=mcr_report(m,p,fit,r);
+  if mode>=0 {
+    nxt_save_rgb("chart-frame_",j[0],j[1],j[2],r[0],mode);
+    nxt_save_int("chart-reason_",j[0],j[1],j[2],r[1],mode); nxt_save_int("chart-id_",j[0],j[1],j[2],r[2],mode);
+    nxt_save_int("chart-level_",j[0],j[1],j[2],r[3],mode); nxt_save_int("chart-source_",j[0],j[1],j[2],r[4],mode);
+    nxt_save_int("chart-support_",j[0],j[1],j[2],r[5],mode);
+  }
+  if mode==0 {
+    write_text("causal-chart-samples.json",fit[0]); write_text("causal-chart-pyramid.json",fit[1]); write_text("causal-chart-report.json",report);
+  }
+  print(report);
+}

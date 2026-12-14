@@ -1,0 +1,38 @@
+# One immutable historical fit, optionally seam-corrected, then frame-local restoration.
+use "material_causal_chart_restore.nex";
+use "material_seam_cross.nex";
+fn mcr_policy(raw,j,m) {
+  assert(len(raw)<=32768); let a=json_parse(raw); assert(len(a)==30);
+  let p=list();
+  push(p,mpg_int(json_get(a,"end_frame"),m[0]+1,j[2]));
+  push(p,mpg_int(json_get(a,"radius_q1000"),10,2000)/1000);
+  push(p,mpg_int(json_get(a,"min_neighbors"),1,1024));
+  push(p,mpg_int(json_get(a,"min_mass_q1000"),1,1024000)/1000);
+  push(p,mpg_int(json_get(a,"min_count"),1,1024));
+  push(p,mpg_int(json_get(a,"blend_q1000"),0,1000));
+  push(p,mpg_int(json_get(a,"max_variance_q1000000"),0,1000000)/1000000);
+  push(p,mpg_int(json_get(a,"fallback"),0,1));
+  push(p,mpg_int(json_get(a,"coarse"),2,4)); push(p,mpg_int(json_get(a,"levels"),2,3));
+  push(p,mpg_int(json_get(a,"residual_steps"),0,32)); push(p,mpg_int(json_get(a,"residual_rate_q1000"),1,1000)/1000);
+  push(p,mpg_int(json_get(a,"seam_steps"),0,32)); push(p,mpg_int(json_get(a,"seam_rate_q1000"),1,1000)/1000);
+  push(p,mpg_int(json_get(a,"seam_strength_q1000"),0,16000)/1000);
+  return p;
+}
+fn mcr_train(j,a,m,p) {
+  let raw=mcr_samples(j,a,m,p[8]); let fit=mrf_pyramid(json_parse(raw),p[8],p[9],p[10],p[11]);
+  let models=fit[1]; let same=0; let mixed=0;
+  if p[12]>0 && p[14]>0 {
+    let rows=msc_rows(read("material-seams.json"),len(m[2]));
+    let r=msc_cross_fit(models,rows,p[3],p[4],p[6],p[12],p[13],p[14]);
+    models=r[0]; same=r[2]; mixed=r[3];
+  }
+  let packed=mpp_pack(models); let loaded=mpp_load(packed);
+  let out=list(); push(out,raw); push(out,packed); push(out,loaded); push(out,same); push(out,mixed); return out;
+}
+fn mcr_report(m,p,fit,result) {
+  let s=concat("{\"schema\":\"nex-material-causal-chart/1\",\"before_frame\":",text(m[0]));
+  s=concat(s,concat(",\"end_frame\":",text(p[0])));
+  s=concat(s,concat(",\"samples\":",text(len(m[3]))));
+  s=concat(s,concat(",\"same_seams\":",text(fit[3]))); s=concat(s,concat(",\"mixed_seams\":",text(fit[4])));
+  s=concat(s,concat(",\"reason_counts\":",mpg_array(result[6]))); return concat(s,"}");
+}
