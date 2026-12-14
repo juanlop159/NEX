@@ -1,0 +1,28 @@
+# Prompt to frozen CLIP to learned numeric conditioning to streamed image/video flow.
+use "../lib/neural_caption_checkpoint.nex";
+use "../lib/neural_caption_encode.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let f=nlf_int(arg(2),1,4); let w=nlf_int(arg(3),2,16); let h=nlf_int(arg(4),2,16);
+  let steps=nlf_int(arg(5),1,32); let method=nlf_int(arg(6),0,1); let gain=nlf_int(arg(7),0,1000)/1000;
+  let limit=nlf_int(arg(8),1,4000)/1000;
+  let m=nca_load(read("caption-adapter.json")); let meta=nca_runtime();
+  assert(nca_meta_text(meta)==nca_meta_text(m[0]));
+  let ck=nra_load(read("stream-attention.json")); let v=nca_feature(meta,nca_tokenizer(meta),read("caption-prompt.txt"));
+  assert(nca_meta_text(nca_runtime())==nca_meta_text(meta));
+  let pred=nca_predict(m,v[0],limit); let c=array(2); c[0]=pred[1]; c[1]=pred[2];
+  let s=concat("{\"schema\":\"nex-caption-generation/1\",\"status\":",text(pred[0]));
+  s=concat(s,concat(",\"conditions\":",mpg_array(c))); s=concat(s,concat(",\"distance_squared\":",text(pred[3])));
+  s=concat(s,concat(",\"ids\":",mpg_array(v[1]))); s=concat(s,"}");
+  if pred[0]==1 {
+    let layout=nrs_layout(f,w,h,c,seed); let r=nrs_sample(ck[0],ck[1],layout,ck[2],ck[3],seed,steps,method,gain);
+    if mode==0 {
+      let t=0; while t<f {
+        let rgb=array(w*h*3); let i=0; while i<len(rgb) { rgb[i]=r[1][t*len(rgb)+i]; i=i+1; }
+        png(concat(concat("caption-frame-",text(t)),".png"),w,h,rgb); t=t+1;
+      }
+      write_text("caption-sample.json",mpg_array(r[0]));
+    }
+  }
+  if mode==0 { write_text("caption-generation.json",s); } print(s);
+}
