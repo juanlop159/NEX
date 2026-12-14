@@ -1,0 +1,11 @@
+use "../lib/neural_factorized_eval.nex";
+use "../lib/neural_residual_attention_quality.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let steps=nlf_int(arg(1),1,32); let method=nlf_int(arg(2),0,1);
+  let seeds=array(2); seeds[0]=nlf_int(arg(3),1,2147483646); seeds[1]=nlf_int(arg(4),1,2147483646);
+  let ck=nft_load(read("factorized-flow.json")); let data=ntc_data(read("token-confirmation.json"));
+  let r=nft_quality(ck,data,seeds,steps,method);
+  let s=concat("{\"schema\":\"nex-factorized-score/1\",\"rows\":",nra_rows_text(r));
+  s=concat(s,concat(",\"distinct_swapped_clips\":",text(ntc_distinct_swaps(data)))); s=concat(s,"}");
+  if mode==0 { write_text("factorized-score.json",s); } print(s);
+}

@@ -1,0 +1,23 @@
+# Four pre-normalized residual sublayers: spatial, temporal, text, FFN.
+use "neural_factorized_ffn.nex";
+fn nft_block(w,x,ctx,c,n,per,layer,t) {
+  let h=c[3]; let states=list(); let cur=x; push(states,cur); let kind=0;
+  while kind<4 {
+    let off=nft_part_offset(c,layer,kind); let norm=nft_norm(w,cur,n,h,off,t); let r=array(n*h);
+    if kind==3 { r=nft_ffn(w,norm[0],c,n,off+3*h); } else { r=nft_heads(w,norm[0],ctx,c,n,per,kind,off+3*h); }
+    let y=array(n*h); let i=0; while i<len(y) { y[i]=cur[i]+r[i]; i=i+1; }
+    cur=y; push(states,cur); kind=kind+1;
+  } return states;
+}
+fn nft_block_back(w,states,ctx,dy,c,n,per,layer,t,g) {
+  assert(len(states)==5); let h=c[3]; let cur=dy; let kind=3;
+  while kind>=0 {
+    let off=nft_part_offset(c,layer,kind); let x=states[kind]; let norm=nft_norm(w,x,n,h,off,t); let dnorm=array(n*h);
+    if kind==3 { dnorm=nft_ffn_back(w,norm[0],cur,c,n,off+3*h,g); } else {
+      dnorm=nft_heads_back(w,norm[0],ctx,cur,c,n,per,kind,off+3*h,g);
+    }
+    let dx=nft_norm_back(w,x,dnorm,norm[1],n,h,off,t,g); let i=0;
+    while i<len(dx) { dx[i]=dx[i]+cur[i]; i=i+1; }
+    cur=dx; kind=kind-1;
+  } return cur;
+}

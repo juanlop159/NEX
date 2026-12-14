@@ -1,0 +1,14 @@
+use "neural_factorized_train.nex";
+fn nft_pack(base,meta,c,w) {
+  let s=concat("{\"schema\":\"nex-factorized-flow/1\",\"encoder\":",nca_meta_text(meta));
+  s=concat(s,concat(",\"config\":",mpg_array(c))); s=concat(s,concat(",\"weights\":",mpg_array(w)));
+  s=concat(s,concat(",\"base\":",nra_pack(base[0],base[1],base[2],base[3]))); return concat(s,"}");
+}
+fn nft_load(raw) {
+  assert(len(raw)<=16777216); let j=json_parse(raw); assert(len(j)==10 && json_get(j,"schema")=="nex-factorized-flow/1");
+  let base=nra_load_object(json_get(j,"base")); let meta=nca_meta(json_get(j,"encoder")); let q=json_get(j,"config"); assert(len(q)==8);
+  let z=base[0][3]; let e=meta[1][2]*meta[1][3]; assert(q[0]==z+6 && q[1]==e && q[2]==z);
+  let c=nft_config(q[0],q[1],q[2],q[3],q[4],q[5],q[6],q[7]); let w=nlw_check(json_get(j,"weights"),nft_size(c));
+  let out=list(); push(out,base); push(out,meta); push(out,c); push(out,w); return out;
+}
+fn nft_match(ck,data) { assert(nca_meta_text(ck[1])==nca_meta_text(data[0])); return 1; }

@@ -1,0 +1,22 @@
+# Equal-parent comparison of single cross attention and stacked factorized residual.
+use "neural_factorized_eval.nex";
+fn nft_compare_parent(stack,single) {
+  assert(nca_meta_text(stack[1])==nca_meta_text(single[1]));
+  let a=stack[0]; let b=single[0];
+  assert(nra_pack(a[0],a[1],a[2],a[3])==nra_pack(b[0],b[1],b[2],b[3])); return 1;
+}
+fn nft_compare_velocity(stack,single,data,seed) {
+  nft_compare_parent(stack,single);
+  let a=nft_eval(stack,data,seed,2); let b=ntc_eval(single,data,seed,2); assert(a[0]==b[0]);
+  let out=array(6); out[0]=a[0]; out[1]=b[1]; out[2]=b[2]; out[3]=a[1]; out[4]=a[2]; out[5]=b[3]; return out;
+}
+fn nft_compare_quality(stack,single,data,seeds,steps,method) {
+  nft_compare_parent(stack,single);
+  let a=nft_quality(stack,data,seeds,steps,method); let b=ntc_quality(single,data,seeds,steps,method);
+  assert(len(a)==len(b)); let out=list(); let i=0;
+  while i<len(a) {
+    let row=list(); let k=0; while k<7 { assert(a[i][k]==b[i][k]); push(row,a[i][k]); k=k+1; }
+    k=7; while k<17 { push(row,b[i][k]); k=k+1; }
+    k=7; while k<17 { push(row,a[i][k]); k=k+1; } push(out,row); i=i+1;
+  } return out;
+}

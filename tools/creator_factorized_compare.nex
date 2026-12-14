@@ -1,0 +1,15 @@
+use "../lib/neural_factorized_compare.nex";
+use "../lib/neural_residual_attention_quality.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let steps=nlf_int(arg(2),1,32); let method=nlf_int(arg(3),0,1);
+  let seeds=array(2); seeds[0]=nlf_int(arg(4),1,2147483646); seeds[1]=nlf_int(arg(5),1,2147483646);
+  let stack=nft_load(read("factorized-flow.json")); let single=ntc_load(read("token-cross-flow.json"));
+  let data=ntc_data(read("token-confirmation.json")); let v=nft_compare_velocity(stack,single,data,seed);
+  let rows=nft_compare_quality(stack,single,data,seeds,steps,method);
+  let counts=array(2); counts[0]=len(single[2]); counts[1]=len(stack[3]);
+  let s=concat("{\"schema\":\"nex-factorized-comparison/1\",\"velocity_mse\":",mpg_array(v));
+  s=concat(s,concat(",\"trainable_parameters\":",mpg_array(counts)));
+  s=concat(s,concat(",\"rows\":",nra_rows_text(rows))); s=concat(s,concat(",\"distinct_swapped_clips\":",text(ntc_distinct_swaps(data)))); s=concat(s,"}");
+  if mode==0 { write_text("factorized-comparison.json",s); } print(s);
+}
