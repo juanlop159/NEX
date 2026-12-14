@@ -1,0 +1,18 @@
+use "../lib/neural_heun_detail_train.nex";
+fn nhd_same_parent(a,b) {
+  assert(a[2]==b[2] && a[3]==b[3]);
+  assert(nlw_pack(a[0][0],a[0][1],a[0][2],a[0][3],a[0][4])==nlw_pack(b[0][0],b[0][1],b[0][2],b[0][3],b[0][4])); return 1;
+}
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let steps=nlf_int(arg(2),1,8); let method=nlf_int(arg(3),0,1);
+  let spatial=nlf_int(arg(4),0,4000)/1000; let temporal=nlf_int(arg(5),0,4000)/1000;
+  let base=nra_load(read("residual-attention.json")); let fit=nra_load(read("heun-detail-attention.json")); nhd_same_parent(base,fit);
+  let job=nld_read(read("latent-heldout.json")); let bank=nro_bank(job,base[0][3],seed,2);
+  let before=nhd_loss(base[0],base[1],bank,base[2],base[3],steps,method,spatial,temporal,1,0);
+  let after=nhd_loss(fit[0],fit[1],bank,fit[2],fit[3],steps,method,spatial,temporal,1,0);
+  let noatt=nhd_loss(base[0],base[1],bank,base[2],base[3],steps,method,spatial,temporal,0,0);
+  let s=concat("{\"schema\":\"nex-heun-detail-heldout/1\",\"before\":",mpg_array(before[0]));
+  s=concat(s,concat(",\"after\":",mpg_array(after[0]))); s=concat(s,concat(",\"no_attention\":",mpg_array(noatt[0]))); s=concat(s,"}");
+  if mode==0 { write_text("heun-detail-heldout.json",s); } print(s);
+}
