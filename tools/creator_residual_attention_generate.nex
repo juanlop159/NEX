@@ -1,0 +1,16 @@
+use "../lib/neural_residual_attention_io.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let ck=nra_load(read("residual-attention.json"));
+  let seed=nlf_int(arg(1),1,2147483646); let f=nlf_int(arg(2),1,4);
+  let w=nlf_int(arg(3),2,8); let h=nlf_int(arg(4),2,8);
+  let c=array(2); c[0]=nlf_int(arg(5),0-1000,1000)/1000; c[1]=nlf_int(arg(6),0-1000,1000)/1000;
+  let steps=nlf_int(arg(7),1,32); let method=nlf_int(arg(8),0,1); let gain=nlf_int(arg(9),0,1000)/1000;
+  let layout=nld_layout(f,w,h,c,seed); let r=nra_sample(ck[0],ck[1],layout,ck[2],ck[3],seed,steps,method,gain);
+  if mode==0 {
+    let t=0; while t<f {
+      let rgb=nlf_row(r[1],t,w*h*3); png(concat(concat("attention-frame-",text(t)),".png"),w,h,rgb); t=t+1;
+    }
+    write_text("attention-sample.json",mpg_array(r[0]));
+  }
+  print("nex-residual-attention-generated/1");
+}
