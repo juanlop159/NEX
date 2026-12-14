@@ -1,0 +1,16 @@
+use "../lib/neural_factorized_inference.nex";
+fn main() {
+  let j=json_parse(read("factorized-kernel.json")); assert(len(j)==18 && json_get(j,"schema")=="nex-factorized-kernel/1");
+  let q=json_get(j,"config"); assert(len(q)==8); let c=nft_config(q[0],q[1],q[2],q[3],q[4],q[5],q[6],q[7]);
+  let n=nlf_int(json_get(j,"tokens"),1,256); let per=nlf_int(json_get(j,"per_frame"),1,n); let t=json_get(j,"time");
+  let w=nlw_check(json_get(j,"weights"),nft_size(c)); let x=json_get(j,"x"); let ctx=json_get(j,"context");
+  let cache=nfi_prepare(w,ctx,c); let b=nft_forward(w,x,ctx,c,n,per,t)[2]; let a=nfi_forward(w,x,ctx,cache,c,n,per,t);
+  let i=0; while i<len(a) { assert(a[i]==b[i]); i=i+1; }
+  # Reuse same immutable cache with a new state/time; no mutable hidden activation cache.
+  let x2=array(len(x)); i=0; while i<len(x2) { x2[i]=x[i]/2; i=i+1; }
+  let b2=nft_forward(w,x2,ctx,c,n,per,1-t)[2]; let a2=nfi_forward(w,x2,ctx,cache,c,n,per,1-t);
+  i=0; while i<len(a2) { assert(a2[i]==b2[i]); i=i+1; }
+  let s=concat("{\"schema\":\"nex-factorized-cached-kernel/1\",\"first\":",mpg_array(a));
+  s=concat(s,concat(",\"second\":",mpg_array(a2)));
+  s=concat(s,concat(",\"account\":",mpg_array(nfi_account(c,n,cache[0],4,1,1)))); s=concat(s,"}"); print(s);
+}
