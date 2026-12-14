@@ -1,0 +1,26 @@
+# Seeded generation with explicit neutral identity and full-context residual.
+use "neural_factorized_checkpoint.nex";
+fn nft_velocity(ck,ctx,x,t,layout,gain) {
+  let b=ck[0][0]; let z=b[3]; let per=layout[2]*layout[3]/4; let n=layout[1]*per;
+  let features=nra_features(x,t,layout,0,z); let v=ntc_base(ck[0],features,n,per);
+  assert(gain>=0 && gain<=4);
+  if gain==0 { return v; }
+  let r=nft_forward(ck[3],features,ctx,ck[2],n,per,t)[2]; let i=0;
+  while i<len(v) { v[i]=v[i]+gain*r[i]; i=i+1; } return v;
+}
+fn nft_sample(ck,ctx,layout,seed,steps,method,gain) {
+  let m=ntc_check_context(ctx,ck[2][1]); nlf_int(m,3,ck[1][1][1]);
+  assert(layout[4][0]==0 && layout[4][1]==0); nlf_int(seed,1,2147483646);
+  nlf_int(steps,1,32); nlf_int(method,0,1);
+  let b=ck[0][0]; let z=b[3]; let n=layout[1]*layout[2]*layout[3]/4; let x=nlp_noise(n*z,seed)[0]; let k=0;
+  while k<steps {
+    let t=k/steps; let end=(k+1)/steps; let v=nft_velocity(ck,ctx,x,t,layout,gain);
+    if method==0 { x=nv_flow_euler(x,v,t,end); } else {
+      let proposal=nv_flow_euler(x,v,t,end); let v1=nft_velocity(ck,ctx,proposal,end,layout,gain);
+      x=nv_flow_heun(x,v,v1,t,end);
+    } k=k+1;
+  }
+  let tokens=array(n*12); let i=0;
+  while i<n { nft_put(tokens,i*12,nlc_decode(b[0],nlf_row(x,i,z),b[2],z)); i=i+1; }
+  let out=list(); push(out,x); push(out,nld_rgb(tokens,layout[1],layout[2],layout[3])); return out;
+}
