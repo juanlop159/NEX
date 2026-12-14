@@ -1,0 +1,51 @@
+# Offline comparison. Truth and diagnostic validation never influence trend fitting.
+use "material_online_evaluation.nex";
+fn mte_code(rgb,i,hi) { return nxt_int(65536*rgb[3*i]+256*rgb[3*i+1]+rgb[3*i+2],0,hi); }
+fn mte_distance(j,i,k) {
+  let d=0; let c=0; while c<3 { let x=j[6][3*i+c]-j[6][3*k+c]; d=d+x*x; c=c+1; } return d;
+}
+fn mte_inputs(j) {
+  let w=j[0]; let h=j[1]; let area=w*h; let n=area*j[2];
+  let truth=array(3*n); let candidate=array(3*n); let base=array(3*n); let trend=array(3*n);
+  let elig=array(n); let obs=array(n); let br=array(n); let tr=array(n); let src=array(n); let f=0;
+  while f<j[2] {
+    let a=moe_read("truth_",f,w,h); let b=moe_read("candidate_",f,w,h);
+    let c=moe_read("online-frame_",f,w,h); let d=moe_read("trend-frame_",f,w,h);
+    let rb=moe_read("online-reason_",f,w,h); let rt=moe_read("trend-reason_",f,w,h); let rs=moe_read("trend-source_",f,w,h);
+    let e=nxt_read_mask("eligible_",f,w,h); let o=nxt_read_mask("observed_",f,w,h); let i=0;
+    while i<area {
+      let k=f*area+i; elig[k]=e[i]; obs[k]=o[i]; assert(e[i]+o[i]<=1);
+      br[k]=mte_code(rb,i,8); tr[k]=mte_code(rt,i,8); src[k]=mte_code(rs,i,n);
+      let z=0; while z<3 { truth[3*k+z]=a[3*i+z]; candidate[3*k+z]=b[3*i+z]; base[3*k+z]=c[3*i+z]; trend[3*k+z]=d[3*i+z]; z=z+1; }
+      i=i+1;
+    } f=f+1;
+  }
+  let out=list(); push(out,truth); push(out,candidate); push(out,base); push(out,trend); push(out,elig); push(out,obs); push(out,br); push(out,tr); push(out,src); return out;
+}
+fn mte_validate(j,a,radius) {
+  let n=j[0]*j[1]*j[2]; let area=j[0]*j[1]; let i=0;
+  while i<n {
+    let b=a[6][i]; let t=a[7][i]; let s=a[8][i];
+    if a[4][i]==0 { assert(b==0 && t==0); } else { assert(b>0); }
+    if t==7 || t==8 {
+      assert((t==7 && b==6) || (t==8 && b==4)); assert(s>0); let k=s-1;
+      assert(a[5][k] && floor(k/area)<floor(i/area) && j[4][k]==j[4][i] && j[5][k]==j[5][i] && j[4][i]>0);
+      assert(mte_distance(j,i,k)<radius*radius);
+    } else { assert(s==0); }
+    let c=0; while c<3 {
+      if b!=6 { assert(a[2][3*i+c]==a[1][3*i+c]); }
+      if t!=7 && t!=8 { assert(a[3][3*i+c]==a[2][3*i+c]); } c=c+1;
+    } i=i+1;
+  } return 0;
+}
+fn mte_image(j,a) {
+  let area=j[0]*j[1]; let n=area*j[2]; let out=array(16*(j[2]+1)); let i=0;
+  while i<n {
+    if a[4][i] {
+      let group=3; if a[7][i]==7 { group=1; } if a[7][i]==8 { group=2; }
+      let f=floor(i/area); let off=16*(f+1);
+      moe_add(out,0,i,a[1],a[2],a[3],a[0]); moe_add(out,4*group,i,a[1],a[2],a[3],a[0]);
+      moe_add(out,off,i,a[1],a[2],a[3],a[0]); moe_add(out,off+4*group,i,a[1],a[2],a[3],a[0]);
+    } i=i+1;
+  } return out;
+}
