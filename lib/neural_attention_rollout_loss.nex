@@ -1,0 +1,56 @@
+# Decoded RGB and true temporal-change objective, differentiated through frozen codec.
+use "neural_attention_rollout.nex";
+fn nro_terminal(ck,lat,target,layout,temporal,grad) {
+  let z=ck[3]; let h=ck[2]; let per=layout[2]*layout[3]/4; let n=per*layout[1];
+  assert(len(lat)==n*z && len(target)==12*n && temporal>=0 && temporal<=4);
+  let decoded=list(); let dy=array(12*n); let mse=0; let change=0; let i=0;
+  while i<n {
+    let f=nlf_forward(ck[0][1],nlf_row(lat,i,z),z,h,12); push(decoded,f);
+    let c=0; while c<12 {
+      let e=f[2][c]-target[12*i+c]; mse=mse+e*e; dy[12*i+c]=2*e/(12*n); c=c+1;
+    } i=i+1;
+  }
+  let pairs=n-per;
+  if pairs>0 {
+    i=per; while i<n {
+      let prev=i-per; let c=0;
+      while c<12 {
+        let e=(decoded[i][2][c]-decoded[prev][2][c])-(target[12*i+c]-target[12*prev+c]);
+        change=change+e*e; let g=2*temporal*e/(12*pairs);
+        dy[12*i+c]=dy[12*i+c]+g; dy[12*prev+c]=dy[12*prev+c]-g; c=c+1;
+      } i=i+1;
+    } change=change/(12*pairs);
+  }
+  mse=mse/(12*n); let dx=array(n*z);
+  if grad {
+    let scratch=array(len(ck[0][1])); i=0;
+    while i<n {
+      let q=nlf_backward(ck[0][1],nlf_row(lat,i,z),decoded[i],nlf_row(dy,i,12),z,h,12,scratch);
+      let c=0; while c<z { dx[i*z+c]=q[c]; c=c+1; } i=i+1;
+    }
+  }
+  let out=list(); push(out,mse+temporal*change); push(out,mse); push(out,change); push(out,dx); return out;
+}
+fn nro_bank(job,z,seed,repeats) {
+  nlf_int(repeats,1,2); nlf_int(seed,1,2147483646);
+  let n=job[1]*job[2]*job[3]/4; let out=list(); let clip=0; let s=seed;
+  while clip<job[0] {
+    let layout=nld_layout(job[1],job[2],job[3],nlf_row(job[4],clip,2),s);
+    let target=nlf_row(job[5],clip,n*12); let k=0;
+    while k<repeats {
+      let q=nlp_noise(n*z,s); s=q[1];
+      let r=list(); push(r,layout); push(r,q[0]); push(r,target); push(out,r); k=k+1;
+    } clip=clip+1;
+  } return out;
+}
+fn nro_loss(ck,w,bank,a,mode,steps,temporal,grad) {
+  let loss=0; let mse=0; let change=0; let g=array(len(w)); let i=0; assert(len(bank)>0);
+  while i<len(bank) {
+    let r=bank[i]; let states=nro_rollout(ck,w,r[0],r[1],a,mode,steps);
+    let q=nro_terminal(ck,states[steps],r[2],r[0],temporal,grad);
+    loss=loss+q[0]; mse=mse+q[1]; change=change+q[2];
+    if grad { nro_reverse(ck,w,r[0],states,a,mode,steps,q[3],g); } i=i+1;
+  }
+  i=0; while i<len(g) { g[i]=g[i]/len(bank); i=i+1; }
+  let out=list(); push(out,loss/len(bank)); push(out,mse/len(bank)); push(out,change/len(bank)); push(out,g); return out;
+}
