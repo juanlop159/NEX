@@ -1,0 +1,11 @@
+use "../lib/texture_gate_mesh_data.nex";
+use "../lib/texture_gate_checkpoint.nex";
+fn main() {
+  let mode=nxt_int(arg(0),0,2); let updates=nxt_int(arg(1),1,512); let raw=read("mesh-training.json");
+  let analytic=ntg_dataset(0); let mesh=ntg_mesh_dataset(raw,0); let held=ntg_mesh_dataset(raw,1); let aheld=ntg_dataset(1); let rows=analytic;
+  if mode==1 { rows=mesh; } if mode==2 { rows=ntg_combined(analytic,mesh); }
+  let w=ntg_train(rows,updates); let p=ntg_constant(rows); print(len(analytic)); print(len(mesh)); print(len(rows)); print(len(held)); print(len(aheld));
+  let i=0; while i<3 { let a=array(3); a[i]=1; print(ntg_const_loss(held,a)); print(ntg_const_loss(aheld,a)); i=i+1; }
+  print(ntg_const_loss(held,p)); print(ntg_const_loss(aheld,p)); print(ntg_loss(held,w)); print(ntg_loss(aheld,w));
+  write_text("texture-domain-weights.json",ntg_pack(w,p,updates));
+}

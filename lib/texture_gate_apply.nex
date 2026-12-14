@@ -1,0 +1,13 @@
+# Display-domain convex mixture. No target data or training fixture dependency.
+use "texture_gate.nex";
+fn ntg_apply(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure,weights,constant,mode) {
+  nxt_int(mode,0,1); assert(len(weights)==27 && len(constant)==3); let i=0; let sum=0;
+  while i<27 { assert(abs(weights[i])<=1000); i=i+1; } i=0;
+  while i<3 { assert(constant[i]>=0 && constant[i]<=1); sum=sum+constant[i]; i=i+1; } assert(abs(sum-1)<0.000000001);
+  let r=ntg_experts(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure); let n=w*h*t; let out=array(3*n); let probs=array(3*n); i=0;
+  while i<n { let c=0; while c<3 { out[3*i+c]=rgb[3*i+c]; c=c+1; }
+    if eligible[i] && ids[i]>0 && r[0][1][i]>0 { let p=constant; if mode==1 { p=ntg_probs(weights,ntg_features(rgb,r,i)); }
+      let y=ntg_mix(p,ntg_colors(rgb,r,i)); c=0; while c<3 { out[3*i+c]=floor(255*max(0,min(1,y[c]))+0.5); probs[3*i+c]=floor(255*p[c]+0.5); c=c+1; }
+    } else { probs[3*i]=255; } i=i+1;
+  } let a=list(); push(a,out); push(a,probs); push(a,r[0][1]); push(a,r[1][1]); return a;
+}

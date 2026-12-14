@@ -2,7 +2,7 @@
 import math
 from mesh_transfer_check import display, inverse, evalc
 
-def restore(j,base,obs,eligible,policy):
+def restore(j,base,obs,eligible,policy, *, raw_variance=False):
     area=j['width']*j['height']; n=area*j['frames']; e=j['exposure']; ids=j['ids']; faces=j['faces']; chart=j['chart']; curves=j['curves']
     radius=policy['radius_q1000']/1000; threshold=policy['threshold_q1000']/1000; cap=radius**2; limit=threshold**2
     blend=policy['blend_q1000']/1000; horizon=policy['horizon']; mode=policy['method']; bank={}
@@ -50,7 +50,7 @@ def restore(j,base,obs,eligible,policy):
             anchor=min(qualified,key=lambda r:(r[1]/cap+distance(bank[r[0]],candidate)/limit,-r[0]))
             rows=[r for r in qualified if distance(bank[r[0]],bank[anchor[0]])<limit]
         col,support[i],v,s=aggregate(rows,anchor,3 if method==4 else method)
-        src[i]=anchor[0]+1;var[i]=math.floor(1e6*v+.5);scale[i]=math.floor(1000*s+.5);methods[i]=method
+        src[i]=anchor[0]+1;var[i]=v if raw_variance else math.floor(1e6*v+.5);scale[i]=math.floor(1000*s+.5);methods[i]=method
         for c in range(3):
             k=3*i+c; value=evalc(curves[9*i+3*c:9*i+3*c+3],col[c])
             if blend<1:

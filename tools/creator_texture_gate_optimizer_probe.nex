@@ -1,0 +1,7 @@
+use "../lib/texture_gate_optimizer.nex";
+fn main() {
+  let rows=list(); let i=0; while i<5 { let x=array(9); let col=array(9); let y=array(3); let j=0;
+    while j<9 { x[j]=((i+2*j)%7)/6; col[j]=((3*i+j)%11)/10; j=j+1; } j=0; while j<3 { y[j]=((2*i+3*j)%9)/8; j=j+1; }
+    let r=list(); push(r,x); push(r,col); push(r,y); push(rows,r); i=i+1; }
+  let w=ntg_train(rows,8); i=0; while i<27 { print(w[i]); i=i+1; } print(ntg_loss(rows,w));
+}

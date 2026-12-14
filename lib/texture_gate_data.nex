@@ -1,0 +1,10 @@
+# Training targets are confined to this module, never accepted by inference.
+use "texture_gate.nex";
+use "mesh_texture_fixture.nex";
+fn ntg_dataset(held) {
+  nxt_int(held,0,1); let rows=list(); let family=0;
+  while family<6 { let variant=3*held; while variant<3*held+3 {
+    let q=ntx_fixture(family,variant); let r=ntg_experts(q[0],q[1],q[2],q[3],q[4],q[5],q[6],q[7],q[8],q[9],1); let i=0;
+    while i<len(q[9]) { if q[9][i] { let a=list(); push(a,ntg_features(q[7],r,i)); push(a,ntg_colors(q[7],r,i)); let y=array(3); let c=0;
+      while c<3 { y[c]=q[10][3*i+c]/255; c=c+1; } push(a,y); push(rows,a); } i=i+1; } variant=variant+1; } family=family+1; } return rows;
+}

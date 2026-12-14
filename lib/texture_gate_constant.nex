@@ -1,0 +1,15 @@
+# Fit a constant convex mixture exactly by testing the interior and all three edges.
+use "texture_gate.nex";
+fn ntg_const_loss(rows,p) {
+  let s=0; let i=0; while i<len(rows) { let r=rows[i]; let y=ntg_mix(p,r[1]); let c=0; while c<3 { let d=y[c]-r[2][c]; s=s+d*d; c=c+1; } i=i+1; } return s/(3*len(rows));
+}
+fn ntg_constant(rows) {
+  assert(len(rows)>0); let a=0; let b=0; let d=0; let u=0; let v=0; let i=0;
+  while i<len(rows) { let r=rows[i]; let c=0; while c<3 { let x=r[1][3+c]-r[1][c]; let y=r[1][6+c]-r[1][c]; let z=r[2][c]-r[1][c]; a=a+x*x; b=b+x*y; d=d+y*y; u=u+x*z; v=v+y*z; c=c+1; } i=i+1; }
+  let best=array(3); best[0]=1; let loss=ntg_const_loss(rows,best); let det=a*d-b*b;
+  if det>0.000000000001 { let x=(u*d-v*b)/det; let y=(v*a-u*b)/det;
+    if x>=0 && y>=0 && x+y<=1 { let p=array(3); p[0]=1-x-y; p[1]=x; p[2]=y; best=p; loss=ntg_const_loss(rows,p); } }
+  let j=0; while j<3 { let k=j+1; while k<3 { let num=0; let den=0; i=0;
+    while i<len(rows) { let r=rows[i]; let c=0; while c<3 { let x=r[1][3*k+c]-r[1][3*j+c]; num=num+x*(r[2][c]-r[1][3*j+c]); den=den+x*x; c=c+1; } i=i+1; }
+    let p=array(3); let alpha=max(0,min(1,num/max(0.000000000001,den))); p[j]=1-alpha; p[k]=alpha; let e=ntg_const_loss(rows,p); if e<loss { best=p; loss=e; } k=k+1; } j=j+1; } return best;
+}

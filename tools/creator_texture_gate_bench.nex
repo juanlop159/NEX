@@ -1,0 +1,6 @@
+use "../lib/texture_gate_train.nex";
+fn main() {
+  let updates=nxt_int(arg(0),1,512); let train=ntg_dataset(0); let held=ntg_dataset(1); let p=ntg_constant(train); let w=ntg_train(train,updates);
+  print(len(train)); print(len(held)); let i=0; while i<3 { let a=array(3); a[i]=1; print(ntg_const_loss(train,a)); print(ntg_const_loss(held,a)); i=i+1; }
+  print(ntg_const_loss(train,p)); print(ntg_const_loss(held,p)); print(ntg_loss(train,w)); print(ntg_loss(held,w)); i=0; while i<3 { print(p[i]); i=i+1; } i=0; while i<27 { print(w[i]); i=i+1; }
+}

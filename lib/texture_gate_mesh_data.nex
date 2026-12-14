@@ -1,0 +1,37 @@
+# Renderer-derived training and held fixtures. Targets stay in the dataset builder.
+use "texture_gate_train.nex";
+use "mesh_transfer_bridge.nex";
+fn ntg_set(j,key,value) {
+  let i=0; while i<len(j) { if j[i]==key { j[i+1]=value; return j; } i=i+2; } assert(0); return j;
+}
+fn ntg_mesh_fixture(raw,variant) {
+  nxt_int(variant,0,9); let j=json_parse(raw); let side=8+2*(variant%2); if variant>=6 { side=12+2*(variant%2); }
+  ntg_set(j,"width",side); ntg_set(j,"height",side); ntg_set(j,"frames",4);
+  let mats=json_get(j,"materials"); assert(len(mats)==2 && len(mats[0])==10 && len(mats[1])==5);
+  mats[0][5]=1+variant%6; mats[0][6]=260+47*variant; mats[0][0]=480+27*variant; mats[0][2]=120+19*variant;
+  mats[0][7]=150+18*variant; mats[0][8]=730-23*variant; mats[1][4]=200+70*variant;
+  let camera=json_get(j,"camera"); assert(len(camera)==10); camera[0]=0-250-45*variant; camera[3]=220+33*variant; camera[1]=250+20*variant;
+  let lights=json_get(j,"lights"); assert(len(lights)==2); lights[0][4]=400+40*variant; lights[1][5]=950-35*variant;
+  let plan=nxt_plan(nmj_plan(j)); let sc=nxt_extract(plan); assert(sc[5]<0.000000001);
+  let n=side*side*4; let area=side*side; let rgb=array(3*n); let obs=array(n); let eligible=array(n); let i=0;
+  while i<n { if sc[0][i]>0 { if i<2*area { obs[i]=1; } else { eligible[i]=1; } }
+    let c=0; while c<3 { let k=3*i+c; let d=0; if obs[i] { d=(1+variant%4)*sin(5*k+variant); }
+      if eligible[i] { d=(9+6*(variant%4))*sin(7*k+3*variant); }
+      rgb[k]=floor(max(0,min(255,sc[4][k]+d))+0.5); c=c+1; } i=i+1; }
+  let out=list(); push(out,side); push(out,sc); push(out,rgb); push(out,obs); push(out,eligible); push(out,plan[10]); return out;
+}
+fn ntg_mesh_rows(raw,variant) {
+  let q=ntg_mesh_fixture(raw,variant); let side=q[0]; let sc=q[1]; let rgb=q[2]; let r=ntg_experts(side,side,4,sc[0],sc[1],sc[2],sc[3],rgb,q[3],q[4],q[5]);
+  let rows=list(); let i=0; while i<len(q[4]) { if q[4][i] { let a=list(); push(a,ntg_features(rgb,r,i)); push(a,ntg_colors(rgb,r,i)); let y=array(3); let c=0;
+      while c<3 { y[c]=sc[4][3*i+c]/255; c=c+1; } push(a,y); push(rows,a); } i=i+1; } return rows;
+}
+fn ntg_mesh_dataset(raw,held) {
+  nxt_int(held,0,1); let begin=0; let end=6; if held { begin=6; end=10; } let rows=list(); let v=begin;
+  while v<end { let a=ntg_mesh_rows(raw,v); let i=0; while i<len(a) { push(rows,a[i]); i=i+1; } v=v+1; } return rows;
+}
+fn ntg_combined(analytic,mesh) {
+  # Balance by repeating complete mesh rows a fixed number of times, not by target error.
+  assert(len(analytic)>0 && len(mesh)>0); let rows=list(); let i=0; while i<len(analytic) { push(rows,analytic[i]); i=i+1; }
+  let repeats=max(1,min(16,floor(len(analytic)/len(mesh)+0.5))); let k=0;
+  while k<repeats { i=0; while i<len(mesh) { push(rows,mesh[i]); i=i+1; } k=k+1; } return rows;
+}

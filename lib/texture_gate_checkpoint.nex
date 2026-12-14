@@ -1,0 +1,12 @@
+use "texture_gate_apply.nex";
+use "mesh_transfer_io.nex";
+fn ntg_pack(weights,constant,updates) {
+  nxt_int(updates,1,512); assert(len(weights)==27 && len(constant)==3); let i=0; let sum=0;
+  while i<27 { assert(abs(weights[i])<=1000); i=i+1; } i=0;
+  while i<3 { assert(constant[i]>=0 && constant[i]<=1); sum=sum+constant[i]; i=i+1; } assert(abs(sum-1)<0.000000001);
+  let s=concat("{\"schema\":\"nex-texture-gate/1\",\"updates\":",text(updates)); s=concat(s,concat(",\"weights\":",nxt_text(weights))); s=concat(s,concat(",\"constant\":",nxt_text(constant))); return concat(s,"}");
+}
+fn ntg_load(raw) {
+  assert(len(raw)<=4096); let j=json_parse(raw); assert(len(j)==8 && json_get(j,"schema")=="nex-texture-gate/1");
+  let w=json_get(j,"weights"); let p=json_get(j,"constant"); ntg_pack(w,p,json_get(j,"updates")); let r=list(); push(r,w); push(r,p); return r;
+}
