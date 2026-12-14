@@ -18,6 +18,15 @@ increase training SSE. Finite precision and generalization must be tested.
     nex run /path/to/NEX/tools/creator_material_residual_train.nex 0 3 3 4 500
     nex run /path/to/NEX/tools/creator_material_residual_compare.nex 0 100 1 1000000
 
+Render independently without overwriting baseline PNGs:
+
+    nex run /path/to/NEX/tools/creator_material_residual_render.nex 0 2 64 64 100 1 1000000 1
+
+Outputs residual-material.png, residual-coverage.png and residual-level.png.
+The 8x8 regression compares masks and level bytes exactly, RGB to within
+one code value against the independent oracle, and exact PNG bytes across
+NEX routes. This is a new test contract, not a relaxed existing test.
+
 Train args: write mode (0) or preflight (-1), coarse side, number of
 levels, steps (0..32), rate q1000 (1..1000). Inputs patch-samples.json.
 Outputs material-residual-pyramid.json and material-residual-report.json.
