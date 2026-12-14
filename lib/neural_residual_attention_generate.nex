@@ -1,0 +1,28 @@
+# Sample all tokens simultaneously; the attention correction is optional.
+use "neural_residual_attention_train.nex";
+fn nra_velocity(ck,w,lat,t,layout,a,mode,gain) {
+  let z=ck[3]; let n=layout[1]*layout[2]*layout[3]/4; let per=layout[2]*layout[3]/4;
+  assert(gain>=0 && gain<=1);
+  let x=nra_features(lat,t,layout,0,z); let v=nra_base(ck[1],x,n,z,ck[4]);
+  if gain==0 { return v; }
+  let r=nra_forward(w,x,n,z+6,a,z,per,mode)[5]; let i=0;
+  while i<len(v) { v[i]=v[i]+gain*r[i]; i=i+1; }
+  return v;
+}
+fn nra_sample(ck,w,layout,a,mode,seed,steps,method,gain) {
+  nlf_int(steps,1,32); nlf_int(method,0,1); let z=ck[3]; let n=layout[1]*layout[2]*layout[3]/4;
+  let x=nlp_noise(n*z,seed)[0]; let k=0;
+  while k<steps {
+    let t=k/steps; let next=(k+1)/steps; let v=nra_velocity(ck,w,x,t,layout,a,mode,gain);
+    if method==0 { x=nv_flow_euler(x,v,t,next); } else {
+      let q=nv_flow_euler(x,v,t,next); let v1=nra_velocity(ck,w,q,next,layout,a,mode,gain);
+      x=nv_flow_heun(x,v,v1,t,next);
+    } k=k+1;
+  }
+  let tokens=array(n*12); let i=0;
+  while i<n {
+    let y=nlc_decode(ck[0],nlf_row(x,i,z),ck[2],z); let j=0;
+    while j<12 { tokens[i*12+j]=y[j]; j=j+1; } i=i+1;
+  }
+  let r=list(); push(r,x); push(r,nld_rgb(tokens,layout[1],layout[2],layout[3])); return r;
+}
