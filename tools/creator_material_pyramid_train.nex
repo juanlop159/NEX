@@ -1,0 +1,2 @@
+use "../lib/material_patch_pyramid_io.nex";
+fn main() { let mode=mpg_int(arg(0),0-1,0); let raw=mpp_pack(mpp_train(json_parse(read("patch-samples.json")),arg(1),arg(2))); mpp_load(raw); if mode==0 { write_text("material-pyramid.json",raw); } print("nex-material-pyramid/1"); }
