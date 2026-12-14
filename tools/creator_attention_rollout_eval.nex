@@ -1,0 +1,14 @@
+use "../lib/neural_attention_rollout_loss.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646); let steps=nlf_int(arg(2),1,8); let temporal=nlf_int(arg(3),0,4000)/1000;
+  let base=nra_load(read("residual-attention.json")); let ck=nra_load(read("rollout-attention.json"));
+  assert(base[2]==ck[2] && base[3]==ck[3]);
+  assert(nlw_pack(base[0][0],base[0][1],base[0][2],base[0][3],base[0][4])==nlw_pack(ck[0][0],ck[0][1],ck[0][2],ck[0][3],ck[0][4]));
+  let job=nld_read(read("latent-heldout.json")); let bank=nro_bank(job,ck[0][3],seed,2);
+  let before=nro_loss(base[0],base[1],bank,base[2],base[3],steps,temporal,0);
+  let after=nro_loss(ck[0],ck[1],bank,ck[2],ck[3],steps,temporal,0);
+  let b=array(3); let a=array(3); let i=0; while i<3 { b[i]=before[i]; a[i]=after[i]; i=i+1; }
+  let s=concat("{\"schema\":\"nex-attention-rollout-heldout/1\",\"before\":",mpg_array(b));
+  s=concat(s,concat(",\"after\":",mpg_array(a))); s=concat(s,"}");
+  if mode==0 { write_text("attention-rollout-heldout.json",s); } print(s);
+}
