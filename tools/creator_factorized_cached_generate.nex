@@ -1,0 +1,18 @@
+use "../lib/neural_factorized_cached_sample.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let f=nlf_int(arg(2),1,4); let w=nlf_int(arg(3),2,16); let h=nlf_int(arg(4),2,16);
+  let steps=nlf_int(arg(5),1,32); let method=nlf_int(arg(6),0,1); let gain=nlf_int(arg(7),0,4000)/1000;
+  let ck=nft_load(read("factorized-flow.json")); let meta=nca_runtime();
+  assert(nca_meta_text(meta)==nca_meta_text(ck[1]));
+  let context=ntc_context(meta,nca_tokenizer(meta),read("caption-prompt.txt"));
+  assert(nca_meta_text(nca_runtime())==nca_meta_text(meta));
+  let layout=nrs_layout(f,w,h,array(2),seed); let r=nfi_sample(ck,context[0],layout,seed,steps,method,gain);
+  let account=nfi_account(ck[2],f*w*h/4,len(context[1]),steps,method,gain);
+  let s=concat("{\"schema\":\"nex-factorized-cached-generation/1\",\"ids\":",mpg_array(context[1]));
+  s=concat(s,concat(",\"gain\":",text(gain))); s=concat(s,concat(",\"account\":",mpg_array(account))); s=concat(s,"}");
+  if mode==0 {
+    let i=0; while i<f { png(concat(concat("cached-factorized-frame-",text(i)),".png"),w,h,nlf_row(r[1],i,w*h*3)); i=i+1; }
+    write_text("cached-factorized-sample.json",mpg_array(r[0])); write_text("cached-factorized-generation.json",s);
+  } print(s);
+}
