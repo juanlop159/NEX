@@ -1,7 +1,7 @@
 """Independent dense projected least squares oracle; paired held evaluation."""
 import argparse,copy,json,math,pathlib,tempfile
-from film_test_io import run
-from material_patches_oracle import fit,hats
+from film_test_io import run,read
+from material_patches_oracle import fit,hats,render
 from material_heldout_eval_check import fixture,point
 
 def oracle_fit(m,j,steps,rate):
@@ -79,12 +79,28 @@ def main():
             cr=compare.read_bytes();result=json.loads(cr)
             assert result['schema']=='nex-material-residual-compare/1' and result['charts']==2
             assert len(result['metrics'])==len(metrics) and all(abs(x-y)<1e-10 for x,y in zip(result['metrics'],metrics))
+            names=('residual-material.png','residual-coverage.png','residual-level.png')
+            for name in names:(d/name).unlink(missing_ok=True)
+            args=(2,8,8,100,1,1000000,1)
+            p=run(exe,route,'creator_material_residual_render.nex',d,-1,*args)
+            assert p.returncode==0 and not any((d/name).exists() for name in names),p.stderr
+            p=run(exe,route,'creator_material_residual_render.nex',d,0,*args);assert p.returncode==0,p.stderr
+            rrenders=[render(m,2,8,8,.1,1,1) for m in expected]
+            rgb=[];mask=[];levels=[]
+            for i in range(64):
+                k=next((k for k in range(2,-1,-1) if rrenders[k][1][3*i]),-1)
+                rgb.extend(rrenders[k][0][3*i:3*i+3] if k>=0 else (0,0,0))
+                mask.extend([255*(k>=0)]*3);levels.extend([k+1]*3)
+            pixels=tuple(read(d/name,8,8) for name in names)
+            assert pixels[1:]==(bytes(mask),bytes(levels))
+            assert all(abs(x-y)<=1 for x,y in zip(pixels[0],rgb))
+            rendered=tuple((d/name).read_bytes() for name in names)
             bad=copy.deepcopy(got);bad['levels'][0]['variance'][0]=.75;res.write_text(json.dumps(bad))
             p=run(exe,route,'creator_material_residual_compare.nex',d,0,100,1,1000000);assert p.returncode!=0 and compare.read_bytes()==cr
             res.write_bytes(raw);sample.write_text(json.dumps(dict(train,weight_q1000=[0]+train['weight_q1000'][1:])))
             p=run(exe,route,'creator_material_residual_train.nex',d,0,3,3,steps,500);assert p.returncode!=0 and res.read_bytes()==raw and report.read_bytes()==rr
             assert ck.read_bytes()==frozen
-            outputs.append((raw,rr,cr))
+            outputs.append((raw,rr,cr,rendered))
         if not a.route:assert outputs[0]==outputs[1]
     print('PASS residual fit: independent coefficients/losses, zero-step identity, paired held error and immutable baseline')
     print('oracle training SSE:',[(l[0],l[-1]) for l in losses])
