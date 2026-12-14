@@ -1,0 +1,11 @@
+use "../lib/neural_caption_checkpoint.nex";
+use "../lib/neural_residual_attention_quality.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let split=nlf_int(arg(1),1,2); let limit=nlf_int(arg(2),1,4000)/1000;
+  let source="caption-heldout-features.json"; let dest="caption-adapter-heldout.json";
+  if split==2 { source="caption-confirmation-features.json"; dest="caption-adapter-confirmation.json"; }
+  let m=nca_load(read("caption-adapter.json")); let data=nca_data(read(source)); let r=nca_eval(m,data,limit);
+  let s=concat("{\"schema\":\"nex-caption-adapter-evaluation/1\",\"summary\":",mpg_array(r[0]));
+  s=concat(s,concat(",\"rows\":",nra_rows_text(r[1]))); s=concat(s,"}");
+  if mode==0 { write_text(dest,s); } print(s);
+}

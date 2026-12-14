@@ -1,0 +1,38 @@
+# Explicit encoder identity and dimensional contract. File sizes are not hashes.
+use "neural_stream_attention_video.nex";
+use "clip_tokenizer.nex";
+use "clip_text.nex";
+fn nca_id(s) {
+  assert(len(s)>=1 && len(s)<=64); let i=0;
+  while i<len(s) {
+    let c=s[i]; assert((c>=48 && c<=57) || (c>=65 && c<=90) || (c>=97 && c<=122) || c==45 || c==46 || c==95); i=i+1;
+  } return s;
+}
+fn nca_meta(j) {
+  assert(len(j)==8); let id=nca_id(json_get(j,"id")); let cfg=json_get(j,"cfg");
+  assert(len(cfg)==7); ncl_config(cfg,cfg[1]); let merges=nlf_int(json_get(j,"merge_count"),0,48894);
+  let sizes=json_get(j,"sizes"); assert(len(sizes)==3); let i=0;
+  while i<3 { nlf_int(sizes[i],1,1099511627776); i=i+1; }
+  let out=list(); push(out,id); push(out,cfg); push(out,merges); push(out,sizes); return out;
+}
+fn nca_meta_text(m) {
+  let s=concat("{\"id\":\"",m[0]); s=concat(s,concat("\",\"cfg\":",mpg_array(m[1])));
+  s=concat(s,concat(",\"merge_count\":",text(m[2]))); s=concat(s,concat(",\"sizes\":",mpg_array(m[3]))); return concat(s,"}");
+}
+fn nca_runtime() {
+  let j=json_parse(read("caption-encoder.json")); assert(len(j)==8 && json_get(j,"schema")=="nex-caption-encoder/1");
+  let id=nca_id(json_get(j,"id")); let cfg=json_get(j,"cfg"); assert(len(cfg)==7); ncl_config(cfg,cfg[1]);
+  let merges=nlf_int(json_get(j,"merge_count"),0,48894); let sizes=array(3);
+  sizes[0]=file_size("caption-encoder.safetensors"); sizes[1]=file_size("caption-vocab.json"); sizes[2]=file_size("caption-merges.txt");
+  let m=list(); push(m,id); push(m,cfg); push(m,merges); push(m,sizes); return m;
+}
+fn nca_unit(x) {
+  nt_finite(x); let s=0; let i=0;
+  while i<len(x) { s=s+x[i]*x[i]; i=i+1; }
+  assert(s>0.000000000001 && s<=1e200); let out=array(len(x)); i=0;
+  while i<len(x) { out[i]=x[i]/sqrt(s); i=i+1; } return out;
+}
+fn nca_check_unit(x,d) {
+  assert(len(x)==d); nt_finite(x); let s=0; let i=0;
+  while i<d { s=s+x[i]*x[i]; i=i+1; } assert(abs(s-1)<=0.000000001); return x;
+}

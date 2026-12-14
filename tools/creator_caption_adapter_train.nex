@@ -1,0 +1,10 @@
+use "../lib/neural_caption_checkpoint.nex";
+use "../lib/neural_residual_attention_quality.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let ridge=nlf_int(arg(1),1,1000000)/1000000;
+  let data=nca_data(read("caption-training-features.json")); let m=nca_fit(data,ridge);
+  let raw=nca_pack(m); nca_load(raw); let r=nca_eval(m,data,4);
+  let s=concat("{\"schema\":\"nex-caption-adapter-training/1\",\"summary\":",mpg_array(r[0]));
+  s=concat(s,concat(",\"rows\":",nra_rows_text(r[1]))); s=concat(s,"}");
+  if mode==0 { write_text("caption-adapter.json",raw); write_text("caption-adapter-training.json",s); } print(s);
+}
