@@ -1,0 +1,27 @@
+# Flow matching on paired RGB/context data; visual parent and text encoder frozen.
+use "neural_factorized_stack.nex";
+fn nft_loss(w,bank,c,n,per,grad) {
+  let z=c[2]; let d=c[0]; let total=len(bank)*n*z; assert(total>0);
+  let g=array(len(w)); let sum=0; let base=0; let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let t=r[0][z]; let f=nft_forward(w,r[0],r[1],c,n,per,t); let dy=array(n*z); let k=0;
+    while k<n*z {
+      let b=r[2][k]-r[3][k]; let v=b+f[2][k]; base=base+b*b; sum=sum+v*v; dy[k]=2*v/total; k=k+1;
+    }
+    if grad { nft_backward(w,r[0],r[1],f,dy,c,n,per,t,g); } i=i+1;
+  }
+  let out=list(); push(out,sum/total); push(out,g); push(out,base/total); return out;
+}
+fn nft_train(w,bank,c,n,per,steps,rate) {
+  nlf_int(steps,0,32); assert(rate>0 && rate<=2);
+  let state=nft_loss(w,bank,c,n,per,1); let hist=list(); push(hist,state[0]); let rates=array(steps); let i=0;
+  while i<steps {
+    let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=nlf_step(w,state[1],lr); let q=nft_loss(trial,bank,c,n,per,0);
+      if q[0]<state[0] { w=trial; accepted=1; rates[i]=lr; } lr=lr/2; k=k+1;
+    }
+    state=nft_loss(w,bank,c,n,per,1); push(hist,state[0]); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); push(out,rates); return out;
+}
