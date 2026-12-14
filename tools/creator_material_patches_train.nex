@@ -1,0 +1,2 @@
+use "../lib/material_patch_io.nex";
+fn main() { let mode=mpg_int(arg(0),0-1,0); let m=mpg_samples(json_parse(read("patch-samples.json"))); let raw=mpg_pack(m); mpg_load(raw); if mode==0 { write_text("material-patches.json",raw); } print("nex-material-patches/1"); }
