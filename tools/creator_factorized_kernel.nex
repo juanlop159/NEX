@@ -1,0 +1,10 @@
+use "../lib/neural_factorized_stack.nex";
+fn main() {
+  let j=json_parse(read("factorized-kernel.json")); assert(len(j)==16 && json_get(j,"schema")=="nex-factorized-kernel/1");
+  let q=json_get(j,"config"); assert(len(q)==8); let c=nft_config(q[0],q[1],q[2],q[3],q[4],q[5],q[6],q[7]);
+  let n=nlf_int(json_get(j,"tokens"),1,256); let per=nlf_int(json_get(j,"per_frame"),1,n); let t=json_get(j,"time");
+  let w=nlw_check(json_get(j,"weights"),nft_size(c)); let x=json_get(j,"x"); let ctx=json_get(j,"context"); let dy=json_get(j,"dy");
+  let f=nft_forward(w,x,ctx,c,n,per,t); let g=array(len(w)); let dx=nft_backward(w,x,ctx,f,dy,c,n,per,t,g);
+  let s=concat("{\"schema\":\"nex-factorized-kernel-result/1\",\"y\":",mpg_array(f[2]));
+  s=concat(s,concat(",\"dx\":",mpg_array(dx))); s=concat(s,concat(",\"grad\":",mpg_array(g))); print(concat(s,"}"));
+}
