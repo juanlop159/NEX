@@ -1,0 +1,26 @@
+# Adaptive pre-RMSNorm: y=(1+g+t*s)*x/rms+b.
+use "neural_factorized_params.nex";
+fn nft_norm(w,x,n,h,off,t) {
+  assert(len(x)==n*h && off+3*h<=len(w)); let y=array(len(x)); let inv=array(n); let i=0;
+  while i<n {
+    let sum=0; let j=0;
+    while j<h { sum=sum+x[i*h+j]*x[i*h+j]; j=j+1; }
+    inv[i]=1/sqrt(sum/h+0.00001); j=0;
+    while j<h { y[i*h+j]=(1+w[off+j]+t*w[off+h+j])*x[i*h+j]*inv[i]+w[off+2*h+j]; j=j+1; } i=i+1;
+  }
+  let r=list(); push(r,y); push(r,inv); return r;
+}
+fn nft_norm_back(w,x,dy,inv,n,h,off,t,g) {
+  let dx=array(len(x)); let i=0;
+  while i<n {
+    let dot=0; let j=0; let r=inv[i];
+    while j<h {
+      let k=i*h+j; let v=dy[k]; let u=x[k]*r;
+      g[off+j]=g[off+j]+v*u; g[off+h+j]=g[off+h+j]+t*v*u; g[off+2*h+j]=g[off+2*h+j]+v;
+      dot=dot+v*(1+w[off+j]+t*w[off+h+j])*x[k]; j=j+1;
+    }
+    j=0; while j<h {
+      let k=i*h+j; dx[k]=r*dy[k]*(1+w[off+j]+t*w[off+h+j])-x[k]*r*r*r*dot/h; j=j+1;
+    } i=i+1;
+  } return dx;
+}
