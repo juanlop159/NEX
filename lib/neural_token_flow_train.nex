@@ -1,0 +1,45 @@
+# Shared noise/time per clip, frozen visual base and learned textual residual.
+use "neural_token_dataset.nex";
+fn ntc_base(ck,x,n,per) {
+  let b=ck[0]; let z=b[3]; let v=nra_base(b[1],x,n,z,b[4]);
+  let r=nrs_forward(ck[1],x,n,z+6,ck[2],z,per,ck[3])[4]; let i=0;
+  while i<len(v) { v[i]=v[i]+r[i]; i=i+1; } return v;
+}
+fn ntc_bank(data,ck,seed,repeats) {
+  nlf_int(seed,1,2147483646); nlf_int(repeats,1,4);
+  let job=data[1]; let b=ck[0]; let z=b[3]; let per=job[2]*job[3]/4; let n=job[1]*per;
+  let rows=list(); let lat=nlc_latents(b[0],job[5],b[2],z); let clip=0; let s=seed;
+  while clip<job[0] {
+    let target=nlf_row(lat,clip,n*z); let j=0;
+    while j<repeats {
+      let noise=nlp_noise(n*z,s); s=noise[1]; s=nlf_next(s); let t=s/2147483647;
+      let x=nra_features(nv_flow_path(noise[0],target,t),t,job,clip,z); let base=ntc_base(ck,x,n,per);
+      let y=array(n*z); let i=0; while i<len(y) { y[i]=target[i]-noise[0][i]; i=i+1; }
+      let r=list(); push(r,x); push(r,data[2][clip]); push(r,base); push(r,y); push(rows,r); j=j+1;
+    } clip=clip+1;
+  } return rows;
+}
+fn ntc_loss(w,bank,n,d,e,a,z,mode,grad) {
+  let total=len(bank)*n*z; assert(total>0); let g=array(len(w)); let sum=0; let base=0; let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let m=len(r[1])/e; let f=ntc_forward(w,r[0],r[1],n,m,d,e,a,z,mode); let dy=array(n*z); let k=0;
+    while k<n*z {
+      let b=r[2][k]-r[3][k]; let v=b+f[4][k]; base=base+b*b; sum=sum+v*v; dy[k]=2*v/total; k=k+1;
+    }
+    if grad { ntc_backward(w,r[0],r[1],f,dy,n,m,d,e,a,z,mode,g); } i=i+1;
+  }
+  let out=list(); push(out,sum/total); push(out,g); push(out,base/total); return out;
+}
+fn ntc_train(w,bank,n,d,e,a,z,mode,steps,rate) {
+  nlf_int(steps,0,32); assert(rate>0 && rate<=2);
+  let hist=list(); let state=ntc_loss(w,bank,n,d,e,a,z,mode,1); push(hist,state[0]); let i=0;
+  while i<steps {
+    let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=nlf_step(w,state[1],lr); let next=ntc_loss(trial,bank,n,d,e,a,z,mode,0);
+      if next[0]<state[0] { w=trial; accepted=1; } lr=lr/2; k=k+1;
+    }
+    state=ntc_loss(w,bank,n,d,e,a,z,mode,1); push(hist,state[0]); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); return out;
+}
