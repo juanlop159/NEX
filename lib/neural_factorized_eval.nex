@@ -1,0 +1,24 @@
+# Held counterfactuals keep every nontext input fixed.
+use "neural_factorized_generate.nex";
+fn nft_eval(ck,data,seed,repeats) {
+  nft_match(ck,data); let job=data[1]; let per=job[2]*job[3]/4; let n=job[1]*per;
+  let bank=ntc_bank(data,ck[0],seed,repeats);
+  let r=nft_loss(ck[3],bank,ck[2],n,per,0); let s=nft_loss(ck[3],ntc_swapped(bank,repeats),ck[2],n,per,0);
+  let out=array(3); out[0]=r[2]; out[1]=r[0]; out[2]=s[0]; return out;
+}
+fn nft_quality(ck,data,seeds,steps,method) {
+  nft_match(ck,data); let job=data[1]; assert(job[0]>=2 && len(seeds)==2 && seeds[0]!=seeds[1]);
+  let f=job[1]; let w=job[2]; let h=job[3]; let stride=f*w*h*3; let out=list(); let clip=0;
+  while clip<job[0] {
+    let truth=nld_rgb(nlf_row(job[5],clip,stride),f,w,h); let j=0;
+    while j<2 {
+      let layout=nrs_layout(f,w,h,array(2),seeds[j]); let row=list(); push(row,clip); push(row,seeds[j]); let kind=0;
+      while kind<3 {
+        let ctx=data[2][clip]; let gain=1;
+        if kind==0 { gain=0; } else { if kind==2 { ctx=data[2][(clip+1)%job[0]]; } }
+        let rgb=nft_sample(ck,ctx,layout,seeds[j],steps,method,gain)[1];
+        let q=nhd_detail(rgb,truth,f,h,w,1,1)[0]; let k=1; while k<6 { push(row,q[k]); k=k+1; } kind=kind+1;
+      } push(out,row); j=j+1;
+    } clip=clip+1;
+  } return out;
+}
