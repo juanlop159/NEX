@@ -17,8 +17,10 @@ def fixture():
     train=dict(side=3,charts=2,ids=[],xy_q1000=[],rgb_q1000=[],weight_q1000=[])
     held=dict(schema='nex-material-heldout/1',ids=[],xy_q1000=[],rgb_q1000=[])
     for chart in (1,2):
-        for y in range(-1000,1001,500):
-            for x in range(-1000,1001,500):
+        for y in range(-1000,1001,250):
+            for x in range(-1000,1001,250):
+                if (x%500 or y%500) and not (x<=0 and y<=0):
+                    continue
                 if chart==2 and x>=500 and y>=500:
                     continue
                 for _ in range(2):
@@ -84,7 +86,7 @@ def main():
                 for o in (0,7,14):
                     n,f,ad,ef,ea,extra,common=m[o:o+7]
                     assert 0<=f<=ad<=n and abs(ef-common)<1e-12 and abs(ea-ef-extra)<1e-12
-                if mass==100:assert m[2]>m[1] and m[2]>0
+                if mass==100:assert 0<m[1]<m[2]
                 if mass==1024000:assert m[1:]==expected[1:] and m[2]==0
                 assert ck.read_bytes()==frozen;route_reports.append(raw)
             for bad in (dict(held,ids=[3]+held['ids'][1:]),dict(held,xy_q1000=[1001]+held['xy_q1000'][1:]),dict(held,rgb_q1000=[-1]+held['rgb_q1000'][1:])):
