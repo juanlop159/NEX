@@ -6,6 +6,8 @@ fn main() {
   let a=nlf_int(json_get(j,"attention"),2,16); let z=nlf_int(json_get(j,"latent"),2,8); let mode=nlf_int(json_get(j,"mode"),0,1);
   let w=nlw_check(json_get(j,"weights"),ntc_size(d,e,a,z)); let x=json_get(j,"x"); let ctx=json_get(j,"context"); let dy=json_get(j,"dy");
   let f=ntc_forward(w,x,ctx,n,m,d,e,a,z,mode); let g=array(len(w));
+  let cached=ntc_prepared(w,x,ntc_prepare(w,ctx,m,d,e,a,z),n,m,d,e,a,z,mode);
+  let i=0; while i<len(cached) { assert(cached[i]==f[4][i]); i=i+1; }
   let dx=ntc_backward(w,x,ctx,f,dy,n,m,d,e,a,z,mode,g);
   let s=concat("{\"schema\":\"nex-token-cross-kernel-result/1\",\"y\":",mpg_array(f[4]));
   s=concat(s,concat(",\"dx\":",mpg_array(dx[0]))); s=concat(s,concat(",\"dcontext\":",mpg_array(dx[1])));
