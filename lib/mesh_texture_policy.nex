@@ -1,0 +1,14 @@
+# Exploratory variance-based dispatch: smooth histories average, high-contrast histories use guidance.
+# No assertion that this heuristic is optimal or learned.
+use "mesh_texture_guidance.nex";
+fn ntx_policy(rows,bank,curves,rgb,i,exposure,radius,threshold,mode) {
+  nxt_int(mode,1,5); let a=ntx_anchor(rows); let result=list(); let r=list(); let selected=mode;
+  if mode==5 { let broad=ntx_aggregate(rows,bank,a,radius,threshold,1);
+    if broad[2]<=threshold*threshold/4 { r=broad; selected=1; } else { selected=4; }
+  }
+  if len(r)==0 { if selected<4 { r=ntx_aggregate(rows,bank,a,radius,threshold,selected); }
+    else { let guide=ntx_candidate(curves,rgb,i,exposure); if guide[1] { let g=ntx_guided(rows,bank,guide[0],threshold,radius); if len(g)>0 { a=g[0]; r=g[1]; } } }
+  }
+  if len(r)>0 { push(result,a); push(result,r); push(result,selected); }
+  return result;
+}
