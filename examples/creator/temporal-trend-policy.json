@@ -1,0 +1,12 @@
+{
+  "gain_q1000": 1000,
+  "radius_q1000": 200,
+  "lookback": 5,
+  "min_frames": 3,
+  "max_gap": 2,
+  "max_slope_q1000": 100,
+  "max_validation_error_q1000": 30,
+  "min_gain_sse_q1000000": 100,
+  "allow_gap": 0,
+  "max_forecast_delta_q1000": 200
+}
