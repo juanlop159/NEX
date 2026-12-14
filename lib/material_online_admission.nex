@@ -1,0 +1,49 @@
+# Compare an explicitly observed sample only with the frozen pre-frame memory.
+use "material_online_membership.nex";
+fn moc_inverse(j,a,i) {
+  let k=nxt_curve(j[7],i); let r=array(4); r[3]=1; let c=0;
+  while c<3 {
+    let q=nxc_inverse(k,c,a[0][3*i+c],j[3]);
+    if q[1]==0 { r[3]=0; }
+    r[c]=floor(1000*q[0]+0.5); c=c+1;
+  } return r;
+}
+fn moc_classify(j,a,m,i,u) {
+  # [reason, chart, nearest historical anchor]; no mutation.
+  let r=array(3); if a[1][i]==0 { return r; }
+  if u[0]==0 { r[0]=10; return r; }
+  let id=mcr_chart(m[2],j[4][i],j[5][i]); if id==0 { r[0]=2; return r; }
+  r[1]=id;
+  let q=moc_inverse(j,a,i); if q[3]==0 { r[0]=3; return r; }
+  let anchor=mcr_anchor(j,m,id,i,u[3]); r[2]=anchor[0];
+  if anchor[0]==0 {
+    r[0]=5; if u[5] { r[0]=7; } return r;
+  }
+  let old=moc_inverse(j,a,anchor[0]-1); assert(old[3]);
+  let c=0; while c<3 { if abs(q[c]-old[c])>u[4] { r[0]=4; return r; } c=c+1; }
+  r[0]=6; return r;
+}
+fn moc_admit_frame(j,a,m,flags,f,u) {
+  let area=j[0]*j[1]; let reason=array(area); let evicted=array(area);
+  let counts=moc_counts(j,m,flags); let accepted=array(len(m[2])); let changes=0; let i=0;
+  while i<area {
+    let at=f*area+i; let r=moc_classify(j,a,m,at,u); let code=r[0];
+    if code==6 || code==7 {
+      let id=r[1]-1;
+      if accepted[id]>=u[2] { code=9; }
+      else {
+        if counts[id]>=u[1] {
+          if code==6 && u[6] && flags[r[2]-1] {
+            flags[r[2]-1]=0; evicted[i]=r[2]; counts[id]=counts[id]-1; code=11;
+          } else { code=8; }
+        }
+        if code==6 || code==7 || code==11 {
+          assert(flags[at]==0); flags[at]=1; counts[id]=counts[id]+1;
+          accepted[id]=accepted[id]+1; changes=changes+1;
+        }
+      }
+    }
+    reason[i]=code; i=i+1;
+  }
+  let out=list(); push(out,reason); push(out,evicted); push(out,changes); return out;
+}
