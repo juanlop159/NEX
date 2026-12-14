@@ -1,5 +1,5 @@
 """Independent membership transition and frozen-frame RGB oracle."""
-from material_online_fixture import chart,classify
+from material_online_fixture import chart,classify,albedo,dist
 from material_causal_chart_oracle import train,oracle
 
 def solve(j,rgb,obs,eligible,seed,p,u):
@@ -21,7 +21,10 @@ def solve(j,rgb,obs,eligible,seed,p,u):
                 out,id,nearest=classify(j,rgb,obs,seed,snapshot,i,u)
                 if out in (6,7):
                     count=sum(chart(j,seed,k-1)==id for k in flags)
-                    if budget[id]>=u['max_add_per_chart_frame']:out=9
+                    q=albedo(j,rgb,i)
+                    conflicting=any(chart(j,seed,k-1)==id and lo<=k-1<i and dist(j,i,k-1)<(u['consistency_radius_q1000']/1000)**2 and max(abs(a-b) for a,b in zip(q,albedo(j,rgb,k-1)))>u['max_delta_q1000'] for k in flags)
+                    if conflicting:out=12
+                    elif budget[id]>=u['max_add_per_chart_frame']:out=9
                     else:
                         if count>=u['cap_per_chart']:
                             if out==6 and u['replace_nearest'] and nearest in flags:
@@ -32,7 +35,7 @@ def solve(j,rgb,obs,eligible,seed,p,u):
             elif obs[i]:out=1
             code.append(out);evicted.append(old)
         outputs[6].extend(code);outputs[7].extend(evicted)
-        update_counts.extend(code.count(k) for k in range(12))
+        update_counts.extend(code.count(k) for k in range(13))
         if changes:
             snapshot=dict(seed,before_frame=f+1,sample_sources=sorted(flags,key=lambda k:(chart(j,seed,k-1),k)))
             samples,model,_,_=train(j,rgb,snapshot,p,None);refits+=1
