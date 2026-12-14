@@ -1,0 +1,41 @@
+# Shared design-matrix fit for linear RGB. Ridge on all non-intercept coefficients.
+use "material_joint_spacetime_basis.nex";
+fn jsf_gram(rows,lo,hi,d,origin,ridge) {
+  let a=array(d*d); let b=array(3*d); let n=0; let i=0;
+  while i<len(rows) {
+    let r=rows[i];
+    if r[0]>=lo && r[0]<hi {
+      let x=jsf_basis(r[2],r[3],r[0],origin,d); n=n+1; let k=0;
+      while k<d {
+        let z=0; while z<=k { a[k*d+z]=a[k*d+z]+x[k]*x[z]; z=z+1; }
+        let c=0; while c<3 { b[c*d+k]=b[c*d+k]+x[k]*r[4+c]; c=c+1; }
+        k=k+1;
+      }
+    } i=i+1;
+  }
+  i=0; while i<d {
+    let k=0; while k<i { a[k*d+i]=a[i*d+k]; k=k+1; }
+    if i>0 { a[i*d+i]=a[i*d+i]+ridge*n; } i=i+1;
+  }
+  let out=list(); push(out,a); push(out,b); push(out,n); return out;
+}
+fn jsf_rank(rows,f) {
+  let r=jsf_gram(rows,f,f+1,4,f,0); return len(ntf_cholesky(r[0],4))>0;
+}
+fn jsf_fit(rows,lo,hi,d,origin,ridge) {
+  let g=jsf_gram(rows,lo,hi,d,origin,ridge); if g[2]<d { return array(0); }
+  let l=ntf_cholesky(g[0],d); if len(l)==0 { return array(0); }
+  let w=array(3*d); let c=0;
+  while c<3 {
+    let b=array(d); let k=0; while k<d { b[k]=g[1][c*d+k]; k=k+1; }
+    let z=ntf_solve(l,b,d); k=0;
+    while k<d { w[c*d+k]=z[k]; k=k+1; } c=c+1;
+  } return w;
+}
+fn jsf_predict(w,x,y,f,origin) {
+  return ntf_predict(w,jsf_basis(x,y,f,origin,len(w)/3));
+}
+fn jsf_bounds(w,x,y,f,origin,slope) {
+  let a=jsf_predict(w,x,y,f,origin); let b=jsf_predict(w,x,y,f-1,origin); let c=0;
+  while c<3 { if a[c]<0 || a[c]>1 || abs(a[c]-b[c])>slope { return 0; } c=c+1; } return 1;
+}
