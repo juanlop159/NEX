@@ -1,0 +1,61 @@
+# Rectangular row-local cross attention: visual queries, textual keys/values.
+use "neural_stream_attention_grad.nex";
+fn ntc_size(d,e,a,z) {
+  nlf_int(d,1,64); nlf_int(e,1,1024); nlf_int(a,2,16); nlf_int(z,2,8);
+  return a*(d+2*e+z);
+}
+fn ntc_init(d,e,a,z,seed) {
+  let w=array(ntc_size(d,e,a,z)); let s=nlf_int(seed,1,2147483646); let i=0;
+  while i<a*(d+2*e) {
+    let scale=sqrt(e); if i<a*d { scale=sqrt(d); }
+    s=nlf_next(s); w[i]=(2*s/2147483647-1)/scale; i=i+1;
+  } return w;
+}
+fn ntc_row(q,k,p,i,m,a,mode) {
+  let high=0-1e100; let j=0; let scale=sqrt(a);
+  while j<m {
+    let score=0;
+    if mode==1 {
+      let c=0; while c<a { score=score+q[i*a+c]*k[j*a+c]/scale; c=c+1; }
+    }
+    p[j]=score; high=max(high,score); j=j+1;
+  }
+  let total=0; j=0;
+  while j<m { p[j]=exp(p[j]-high); total=total+p[j]; j=j+1; }
+  assert(total>0); j=0;
+  while j<m { p[j]=p[j]/total; j=j+1; } return total;
+}
+fn ntc_forward(w,x,ctx,n,m,d,e,a,z,mode) {
+  nlf_int(n,1,256); nlf_int(m,1,77); nlf_int(mode,0,1);
+  assert(len(w)==ntc_size(d,e,a,z) && len(x)==n*d && len(ctx)==m*e);
+  nt_finite(x); nt_finite(ctx); nt_finite(w);
+  let q=nra_project(w,x,n,d,a,0); let k=nra_project(w,ctx,m,e,a,a*d);
+  let v=nra_project(w,ctx,m,e,a,a*(d+e)); let h=array(n*a); let p=array(m); let i=0;
+  while i<n {
+    ntc_row(q,k,p,i,m,a,mode); let j=0;
+    while j<m {
+      let c=0; while c<a { h[i*a+c]=h[i*a+c]+p[j]*v[j*a+c]; c=c+1; } j=j+1;
+    } i=i+1;
+  }
+  let y=nra_project(w,h,n,a,z,a*(d+2*e));
+  let out=list(); push(out,q); push(out,k); push(out,v); push(out,h); push(out,y); return out;
+}
+
+# Inference-only immutable projections, private to one sample and checkpoint.
+fn ntc_prepare(w,ctx,m,d,e,a,z) {
+  nlf_int(m,1,77); assert(len(w)==ntc_size(d,e,a,z) && len(ctx)==m*e);
+  let k=nra_project(w,ctx,m,e,a,a*d); let v=nra_project(w,ctx,m,e,a,a*(d+e));
+  let out=list(); push(out,k); push(out,v); return out;
+}
+fn ntc_prepared(w,x,prepared,n,m,d,e,a,z,mode) {
+  nlf_int(n,1,256); nlf_int(m,1,77); nlf_int(mode,0,1);
+  assert(len(w)==ntc_size(d,e,a,z) && len(x)==n*d && len(prepared)==2);
+  assert(len(prepared[0])==m*a && len(prepared[1])==m*a);
+  let q=nra_project(w,x,n,d,a,0); let h=array(n*a); let p=array(m); let i=0;
+  while i<n {
+    ntc_row(q,prepared[0],p,i,m,a,mode); let j=0;
+    while j<m {
+      let c=0; while c<a { h[i*a+c]=h[i*a+c]+p[j]*prepared[1][j*a+c]; c=c+1; } j=j+1;
+    } i=i+1;
+  } return nra_project(w,h,n,a,z,a*(d+2*e));
+}

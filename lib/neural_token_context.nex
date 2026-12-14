@@ -1,0 +1,22 @@
+# Variable-length full CLIP token states; no EOT pooling or padding tokens.
+use "neural_caption_encode.nex";
+use "neural_token_cross_grad.nex";
+fn ntc_context(meta,idx,prompt) {
+  assert(len(prompt)>0 && len(prompt)<=256); let cfg=meta[1]; let padded=nct_encode(idx,prompt,cfg[1]);
+  let ids=list(); let i=0; let done=0;
+  while i<len(padded) && done==0 {
+    push(ids,padded[i]); if padded[i]==cfg[0]-1 { done=1; } i=i+1;
+  }
+  assert(done && len(ids)>=3); let e=cfg[2]*cfg[3];
+  let x=ncl_encode("caption-encoder.safetensors",ids,cfg); assert(len(x)==len(ids)*e);
+  let out=array(len(x)); i=0;
+  while i<len(ids) {
+    let row=nca_unit(nlf_row(x,i,e)); let k=0;
+    while k<e { out[i*e+k]=row[k]; k=k+1; } i=i+1;
+  }
+  let result=list(); push(result,out); push(result,ids); return result;
+}
+fn ntc_check_context(x,e) {
+  assert(len(x)%e==0); let m=nlf_int(len(x)/e,1,77); let i=0;
+  while i<m { nca_check_unit(nlf_row(x,i,e),e); i=i+1; } return m;
+}

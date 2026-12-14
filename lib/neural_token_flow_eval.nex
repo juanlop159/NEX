@@ -1,0 +1,51 @@
+# Counterfactual caption swap on identical noise, time and visual target.
+use "neural_token_flow_generate.nex";
+use "neural_heun_detail_loss.nex";
+fn ntc_swapped(bank,repeats) {
+  assert(len(bank)>=2*repeats && len(bank)%repeats==0);
+  let out=list(); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let other=bank[(i+repeats)%len(bank)];
+    let row=list(); push(row,r[0]); push(row,other[1]); push(row,r[2]); push(row,r[3]); push(out,row); i=i+1;
+  } return out;
+}
+fn ntc_eval(ck,data,seed,repeats) {
+  ntc_match(ck,data); let job=data[1]; let z=ck[0][0][3]; let d=z+6;
+  let e=ck[1][1][2]*ck[1][1][3]; let n=job[1]*job[2]*job[3]/4;
+  let bank=ntc_bank(data,ck[0],seed,repeats); let swapped=ntc_swapped(bank,repeats);
+  let right=ntc_loss(ck[2],bank,n,d,e,ck[3],z,ck[4],0);
+  let wrong=ntc_loss(ck[2],swapped,n,d,e,ck[3],z,ck[4],0);
+  let uniform=ntc_loss(ck[2],bank,n,d,e,ck[3],z,0,0);
+  let out=array(4); out[0]=right[2]; out[1]=right[0]; out[2]=wrong[0]; out[3]=uniform[0]; return out;
+}
+fn ntc_quality(ck,data,seeds,steps,method) {
+  ntc_match(ck,data); let job=data[1]; assert(job[0]>=2 && len(seeds)==2 && seeds[0]!=seeds[1]);
+  let f=job[1]; let w=job[2]; let h=job[3]; let stride=f*w*h*3; let out=list(); let clip=0;
+  while clip<job[0] {
+    let truth=nld_rgb(nlf_row(job[5],clip,stride),f,w,h); let j=0;
+    while j<2 {
+      let layout=nrs_layout(f,w,h,array(2),seeds[j]); let row=list(); push(row,clip); push(row,seeds[j]);
+      let kind=0; while kind<3 {
+        let ctx=data[2][clip]; let gain=1;
+        if kind==0 { gain=0; } else { if kind==2 { ctx=data[2][(clip+1)%job[0]]; } }
+        let rgb=ntc_sample(ck,ctx,layout,seeds[j],steps,method,gain)[1]; let q=nhd_detail(rgb,truth,f,h,w,1,1)[0]; let k=1;
+        while k<6 { push(row,q[k]); k=k+1; } kind=kind+1;
+      }
+      push(out,row); j=j+1;
+    } clip=clip+1;
+  } return out;
+}
+
+# Swapped captions can have identical contextual encodings. Report this explicitly.
+fn ntc_distinct_swaps(data) {
+  let contexts=data[2]; assert(len(contexts)>=2); let count=0; let i=0;
+  while i<len(contexts) {
+    let a=contexts[i]; let b=contexts[(i+1)%len(contexts)]; let different=0;
+    if len(a)!=len(b) { different=1; } else {
+      let k=0; while k<len(a) && different==0 {
+        if a[k]!=b[k] { different=1; } k=k+1;
+      }
+    }
+    count=count+different; i=i+1;
+  } return count;
+}
