@@ -44,7 +44,7 @@ fn moc_admit_frame(j,a,m,flags,f,u) {
     if code==6 || code==7 {
       let id=r[1]-1;
       if moc_batch_conflict(j,a,m,flags,f,at,r[1],u) { code=12; }
-      else if accepted[id]>=u[2] { code=9; }
+      else { if accepted[id]>=u[2] { code=9; }
       else {
         if counts[id]>=u[1] {
           let replace=0;
@@ -57,7 +57,7 @@ fn moc_admit_frame(j,a,m,flags,f,u) {
           assert(flags[at]==0); flags[at]=1; counts[id]=counts[id]+1;
           accepted[id]=accepted[id]+1; changes=changes+1;
         }
-      }
+      } }
     }
     reason[i]=code; i=i+1;
   }
