@@ -1,0 +1,52 @@
+# Small exact attention reference; all parameters trainable, frozen base velocity external.
+use "neural_latent_checkpoint.nex";
+fn nra_size(d,a,z) { nlf_int(d,1,64); nlf_int(a,2,16); nlf_int(z,2,8); return 3*a*d+a*z; }
+fn nra_init(d,a,z,seed) {
+  let w=array(nra_size(d,a,z)); let s=nlf_int(seed,1,2147483646); let i=0;
+  while i<3*a*d { s=nlf_next(s); w[i]=(2*s/2147483647-1)/sqrt(d); i=i+1; }
+  # Zero output projection gives an exact initial frozen-prior residual.
+  return w;
+}
+fn nra_project(w,x,n,d,a,off) {
+  assert(len(x)==n*d && off>=0 && off+d*a<=len(w));
+  let out=array(n*a); let i=0;
+  while i<n { let j=0; while j<a {
+    let s=0; let k=0; while k<d { s=s+x[i*d+k]*w[off+j*d+k]; k=k+1; }
+    out[i*a+j]=s; j=j+1;
+  } i=i+1; } return out;
+}
+fn nra_allowed(i,j,per,mode) {
+  # 1 self, 2 uniform global, 3 learned global, 4 learned spatial, 5 learned temporal.
+  if mode==1 { return i==j; }
+  if mode==4 { return floor(i/per)==floor(j/per); }
+  if mode==5 { return i%per==j%per; }
+  return 1;
+}
+fn nra_forward(w,x,n,d,a,z,per,mode) {
+  nlf_int(n,1,64); nlf_int(mode,1,5); nlf_int(per,1,n); assert(n%per==0);
+  assert(len(w)==nra_size(d,a,z) && len(x)==n*d);
+  let q=nra_project(w,x,n,d,a,0); let k=nra_project(w,x,n,d,a,a*d); let v=nra_project(w,x,n,d,a,2*a*d);
+  let prob=array(n*n); let ctx=array(n*a); let i=0; let scale=sqrt(a);
+  while i<n {
+    let high=0-1e100; let j=0;
+    while j<n {
+      if nra_allowed(i,j,per,mode) {
+        let s=0;
+        if mode>=3 { let c=0; while c<a { s=s+q[i*a+c]*k[j*a+c]/scale; c=c+1; } }
+        prob[i*n+j]=s; high=max(high,s);
+      } j=j+1;
+    }
+    let total=0; j=0;
+    while j<n {
+      if nra_allowed(i,j,per,mode) { prob[i*n+j]=exp(prob[i*n+j]-high); total=total+prob[i*n+j]; }
+      j=j+1;
+    }
+    assert(total>0); j=0;
+    while j<n {
+      let p=prob[i*n+j]/total; prob[i*n+j]=p; let c=0;
+      while c<a { ctx[i*a+c]=ctx[i*a+c]+p*v[j*a+c]; c=c+1; } j=j+1;
+    } i=i+1;
+  }
+  let y=nra_project(w,ctx,n,a,z,3*a*d);
+  let out=list(); push(out,q); push(out,k); push(out,v); push(out,prob); push(out,ctx); push(out,y); return out;
+}
