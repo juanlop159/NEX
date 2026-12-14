@@ -1,0 +1,9 @@
+use "../lib/neural_caption_encode.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let split=nlf_int(arg(1),0,2);
+  let source="caption-training-labels.json"; let dest="caption-training-features.json";
+  if split==1 { source="caption-heldout-labels.json"; dest="caption-heldout-features.json"; }
+  if split==2 { source="caption-confirmation-labels.json"; dest="caption-confirmation-features.json"; }
+  let raw=nca_extract(nca_runtime(),read(source));
+  if mode==0 { write_text(dest,raw); } print(raw);
+}
