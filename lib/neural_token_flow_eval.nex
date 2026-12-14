@@ -35,3 +35,17 @@ fn ntc_quality(ck,data,seeds,steps,method) {
     } clip=clip+1;
   } return out;
 }
+
+# Swapped captions can have identical contextual encodings. Report this explicitly.
+fn ntc_distinct_swaps(data) {
+  let contexts=data[2]; assert(len(contexts)>=2); let count=0; let i=0;
+  while i<len(contexts) {
+    let a=contexts[i]; let b=contexts[(i+1)%len(contexts)]; let different=0;
+    if len(a)!=len(b) { different=1; } else {
+      let k=0; while k<len(a) && different==0 {
+        if a[k]!=b[k] { different=1; } k=k+1;
+      }
+    }
+    count=count+different; i=i+1;
+  } return count;
+}
