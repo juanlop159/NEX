@@ -1,0 +1,12 @@
+use "../lib/neural_residual_attention_quality.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let ck=nra_load(read("residual-attention.json"));
+  let job=nld_read(read("latent-confirmation.json")); let seeds=array(2);
+  seeds[0]=nlf_int(arg(1),1,2147483646); seeds[1]=nlf_int(arg(2),1,2147483646); assert(seeds[0]!=seeds[1]);
+  let steps=nlf_int(arg(3),1,32); let method=nlf_int(arg(4),0,1); let gain=nlf_int(arg(5),0,1000);
+  let base=nra_score(ck,job,seeds,steps,method,0); let r=nra_score(ck,job,seeds,steps,method,gain/1000);
+  let s=concat("{\"schema\":\"nex-residual-attention-confirmation/1\",\"gain_q1000\":",text(gain));
+  s=concat(s,concat(",\"base\":",nra_rows_text(base))); s=concat(s,concat(",\"trial\":",nra_rows_text(r)));
+  s=concat(s,concat(",\"guard_pass\":",text(nra_guard(base,r)))); s=concat(s,"}");
+  if mode==0 { write_text("attention-confirmation-report.json",s); } print(s);
+}
