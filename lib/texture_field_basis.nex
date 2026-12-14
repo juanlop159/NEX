@@ -1,0 +1,13 @@
+# Object-local implicit RGB field: affine, quadratic, or multiband Fourier features.
+use "mesh_transfer_memory.nex";
+fn ntf_dim(mode) { nxt_int(mode,0,2); if mode==0 { return 4; } if mode==1 { return 10; } return 22; }
+fn ntf_basis(x,y,z,mode) {
+  assert(abs(x)<=1 && abs(y)<=1 && abs(z)<=1); let a=array(ntf_dim(mode)); a[0]=1; a[1]=x; a[2]=y; a[3]=z;
+  if mode>0 { a[4]=x*x; a[5]=y*y; a[6]=z*z; a[7]=x*y; a[8]=x*z; a[9]=y*z; }
+  if mode==2 { let q=array(3); q[0]=x; q[1]=y; q[2]=z; let i=0; while i<3 { a[10+4*i]=sin(4*q[i]); a[11+4*i]=cos(4*q[i]); a[12+4*i]=sin(8*q[i]); a[13+4*i]=cos(8*q[i]); i=i+1; } }
+  return a;
+}
+fn ntf_at(chart,i,mode) { return ntf_basis(chart[3*i],chart[3*i+1],chart[3*i+2],mode); }
+fn ntf_predict(w,x) {
+  let d=len(x); assert(len(w)==3*d); let y=array(3); let c=0; while c<3 { let j=0; while j<d { y[c]=y[c]+w[c*d+j]*x[j]; j=j+1; } c=c+1; } return y;
+}
