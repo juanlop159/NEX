@@ -1,0 +1,13 @@
+use "../lib/neural_token_cross_grad.nex";
+fn main() {
+  let j=json_parse(read("token-cross-kernel.json")); assert(len(j)==24 && json_get(j,"schema")=="nex-token-cross-kernel/1");
+  let n=nlf_int(json_get(j,"visual_tokens"),1,256); let m=nlf_int(json_get(j,"text_tokens"),1,77);
+  let d=nlf_int(json_get(j,"visual_width"),1,64); let e=nlf_int(json_get(j,"text_width"),1,1024);
+  let a=nlf_int(json_get(j,"attention"),2,16); let z=nlf_int(json_get(j,"latent"),2,8); let mode=nlf_int(json_get(j,"mode"),0,1);
+  let w=nlw_check(json_get(j,"weights"),ntc_size(d,e,a,z)); let x=json_get(j,"x"); let ctx=json_get(j,"context"); let dy=json_get(j,"dy");
+  let f=ntc_forward(w,x,ctx,n,m,d,e,a,z,mode); let g=array(len(w));
+  let dx=ntc_backward(w,x,ctx,f,dy,n,m,d,e,a,z,mode,g);
+  let s=concat("{\"schema\":\"nex-token-cross-kernel-result/1\",\"y\":",mpg_array(f[4]));
+  s=concat(s,concat(",\"dx\":",mpg_array(dx[0]))); s=concat(s,concat(",\"dcontext\":",mpg_array(dx[1])));
+  s=concat(s,concat(",\"grad\":",mpg_array(g))); print(concat(s,"}"));
+}
