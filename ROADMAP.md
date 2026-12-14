@@ -155,3 +155,13 @@ the first nexvm. Next gates: (1) publish a seed binary with a verified hash so
 a release can start without Go; (2) a non-moving large-object space and a
 faster interpreter; (3) the lab, updater and remaining commands; (4) types
 and structured data in NEX-0 so the runtime stops encoding layouts by hand.
+
+### Native Vision input (research)
+
+The [ARM64 PNG input path](docs/VISION_NATIVE.md) targets pixel parity
+for RGB8 reconstruction and paused sequences. Keep IMAGE host, interpreter
+and native oracles separate. On M4, the initial nine-frame Transit check
+with a 32/64 reference cap and 32/64 stability matched the hosted RGB24
+digest from #107 after a one-frame pause. Criteria for broader use include
+cross-platform native replication, additional scene content and measured
+resource use. This experiment does not port the entire STUDIO API.

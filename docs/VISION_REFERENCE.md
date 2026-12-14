@@ -1,10 +1,12 @@
 # Vision 2× with an earlier reference
 
-This optional hosted NEX experiment borrows fine detail from an earlier
+This optional NEX experiment borrows fine detail from an earlier
 high-resolution image of the same shot. It uses the [spatial 2× model](VISION_DETAIL.md)
 for every pixel and falls back to that prediction wherever reference use
 is disallowed. It needs a reference for the extra detail. It does not
 generate motion, recover true unseen textures or predict depth.
+
+For ARM64 without the Go host see [Native Vision](VISION_NATIVE.md).
 
 ## Reproduce a single frame
 

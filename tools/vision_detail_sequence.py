@@ -1,4 +1,4 @@
-"""Stream a contiguous sequence through the hosted NEX 2x program, one frame at a time."""
+"""Stream a contiguous sequence through the hosted or native NEX 2x program, one frame at a time."""
 import argparse
 import fcntl
 import hashlib
@@ -81,11 +81,17 @@ def guides(folder, count, w, h):
     return timeline, hashes
 
 
+def command(args, program):
+    if args.native_core is None:
+        return [args.nex, "run", program]
+    return [args.nex, "run", args.native_core, program]
+
+
 def render(args, job, i, d):
     w, h = job["width"], job["height"]
     ref, mask = job["guides"][i] if "guides" in job else (None, None)
     if ref is None:
-        cmd = [args.nex, "run", RENDER, "0", str(w), str(h), str(args.adaptive)]
+        cmd = [*command(args, RENDER), "0", str(w), str(h), str(args.adaptive)]
         data = subprocess.check_output(cmd, cwd=d)
         require(json.loads(data) == dict(schema="nex-detail-render/1", mode=0,
                 adaptive=args.adaptive, width=2*w, height=2*h), "invalid render event")
@@ -95,7 +101,7 @@ def render(args, job, i, d):
             buf = read(args.guides/src)
             require(sha(buf) == job["guide_hashes"][src], f"changed guide: {src}")
             (d/dest).write_bytes(buf)
-    cmd = [args.nex, "run", ROOT/"tools/vision_reference.nex", "0", str(w), str(h),
+    cmd = [*command(args, ROOT/"tools/vision_reference.nex"), "0", str(w), str(h),
            str(job["radius"]), str(job["strength"]), "1" if mask else "0"]
     event = json.loads(subprocess.check_output(cmd, cwd=d))
     require(event["schema"] == "nex-vision-reference/1" and event["mode"] == 0 and
@@ -120,7 +126,7 @@ def stabilize(args, job, i, d, outputs):
         data = read(args.guides/old_mask)
         require(sha(data) == job["guide_hashes"][old_mask], "changed previous mask")
         (d/"previous-mask.png").write_bytes(data)
-    cmd = [args.nex, "run", ROOT/"tools/vision_stability.nex", "0", str(job["width"]),
+    cmd = [*command(args, ROOT/"tools/vision_stability.nex"), "0", str(job["width"]),
            str(job["height"]), str(job["stability"]), "1" if mask else "0", "1" if old_mask else "0"]
     event = json.loads(subprocess.check_output(cmd, cwd=d))
     require(event["schema"] == "nex-vision-stability/1" and event["mode"] == 0 and
@@ -145,6 +151,8 @@ def inputs(args):
     job = dict(schema="nex-detail-sequence/1", width=w, height=h, adaptive=args.adaptive,
                frames=hashes, model=sha(model), binary=sha(read(args.nex, 64 << 20)),
                sources={name: sha(read(ROOT/name)) for name in SOURCES})
+    if args.native_core is not None:
+        job["native_core"] = sha(read(args.native_core, 16_000_000))
     if args.guides is not None:
         require(args.adaptive == 1 and max(w, h) <= 256, "guides need adaptive mode and sides <=256")
         require(not args.out.resolve().is_relative_to(args.guides.resolve()),
@@ -214,6 +222,8 @@ def execute(args):
                 image = read(d/"detail.png")
                 require(dims(image) == (2*w, 2*h), "wrong output shape")
             require(sha(read(args.nex, 64 << 20)) == job["binary"] and
+                    (args.native_core is None or
+                     sha(read(args.native_core, 16_000_000)) == job["native_core"]) and
                     all(sha(read(ROOT/name)) == digest for name, digest in job["sources"].items()),
                     "NEX executable or sources changed during render")
             dest = out/names[i].name
@@ -233,6 +243,8 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("nex", "model", "source", "out"):
         p.add_argument("--"+name, type=Path, required=True)
+    p.add_argument("--native-core", type=Path,
+                   help="use --nex as a native nexvm with this trusted core.json")
     p.add_argument("--adaptive", type=int, choices=(0, 1), default=1)
     p.add_argument("--guides", type=Path, help="optional earlier references, cuts and protection masks")
     p.add_argument("--radius", type=int, choices=range(7), help="search in output pixels (default 4)")
@@ -245,6 +257,8 @@ if __name__ == "__main__":
     try:
         require(1 <= args.limit <= 1000, "limit outside 1..1000")
         args.nex = args.nex.resolve(strict=True)
+        if args.native_core is not None:
+            args.native_core = args.native_core.resolve(strict=True)
         execute(args)
     except (ValueError, OSError, subprocess.CalledProcessError) as err:
         print(json.dumps(dict(event="error", detail=str(err))), file=sys.stderr)

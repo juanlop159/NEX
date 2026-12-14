@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 import image_foundation_check as lab
+import vision_native_check
 import weights_check
 import transformer_check
 import memory_compute_check
@@ -115,7 +116,7 @@ CHECKS=(
     clip_tokenizer_check, sd_kv_cache_check, sd_downsample_check,
     oi_linear_check, sd_geglu_rows_check, sd_plan_check,
     sd_cache_opt_check, sd_journey_check, taesd_extended_check,
-    sd_conv_gemm_check, sd_linear_shared_check,
+    sd_conv_gemm_check, sd_linear_shared_check, vision_native_check,
 )
 
 def check(command, png_pixels, progress=None):

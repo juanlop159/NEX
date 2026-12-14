@@ -3,6 +3,8 @@
 # Messages match the Go host. PNG output carries identical pixels in
 # uncompressed deflate blocks (Go compresses, so the bytes differ).
 
+use "png_read.nex";
+
 fn arg_at(m, base, i) { return sget(m, base + i); }
 fn ret(m, base, v) { sset(m, base, v); gs(m, 6, base + 1); return 0; }
 fn need_kind(m, v, k, msg) {
@@ -126,6 +128,7 @@ fn builtin(m, id, base, argc) {
   if id == 52 { return bi_tdiff(m,base); }
   if id == 53 { return bi_tblit(m,base); }
   if id == 54 { return bi_tvalid(m,base); }
+  if id == 55 { return bi_png_read(m,base,a0); }
   if id == 35 { return bi_write_text(m, base); }
   if id == 30 {
     if !need_str(m, a0) { return 0; }

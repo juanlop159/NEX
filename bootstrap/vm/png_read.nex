@@ -1,0 +1,151 @@
+# Native image_read subset for Vision. RGB8 or RGBA8, non-interlaced.
+# Ancillary color profiles are ignored like the hosted sample reader.
+# Reject tRNS rather than silently losing transparency. All decoding
+# precedes the first allocation. No input-derived pointer survives GC.
+use "png_inflate.nex";
+
+fn png_u32(m,p) {
+  return ld8(m,p)*16777216+ld8(m,p+1)*65536+ld8(m,p+2)*256+ld8(m,p+3);
+}
+fn png_abs(v) { if v<0 { return 0-v; } return v; }
+fn png_paeth(a,b,c) {
+  let da=png_abs(b-c); let db=png_abs(a-c); let dc=png_abs(a+b-2*c);
+  if da<=db && da<=dc { return a; }
+  if db<=dc { return b; }
+  return c;
+}
+fn png_unfilter(m,src,w,h,channels) {
+  let stride=w*channels+1; let y=0;
+  while y<h {
+    let row=src+y*stride; let filter=ld8(m,row);
+    if filter>4 { return 0; }
+    let x=1;
+    while filter!=0 && x<stride {
+      let p=row+x;
+      let left=0; let up=0; let corner=0;
+      if x>channels { left=ld8(m,p-channels); }
+      if y>0 {
+        up=ld8(m,p-stride);
+        if x>channels { corner=ld8(m,p-stride-channels); }
+      }
+      let pred=left;
+      if filter==2 { pred=up; }
+      if filter==3 { pred=div(left+up,2); }
+      if filter==4 { pred=png_paeth(left,up,corner); }
+      st8(m,p,(ld8(m,p)+pred)%256);
+      x=x+1;
+    }
+    y=y+1;
+  }
+  return 1;
+}
+
+# Compact consecutive IDAT payloads into the already-consumed prefix.
+# Inspect the whole container and all CRCs before trusting the bitstream.
+fn png_data(m,start,n) {
+  let p=start+33; let end=start+n; let size=0; let state=0; let palette=0;
+  while p+12<=end {
+    let bytes=png_u32(m,p);
+    if bytes>end-p-12 { return 0; }
+    let t=p+4;
+    if crc32(m,t,4+bytes)!=png_u32(m,t+4+bytes) { return 0; }
+    if span_eq(m,t,4,"IDAT") {
+      if state==2 { return 0; }
+      state=1;
+      let i=0;
+      while i<bytes {
+        st8(m,start+size+i,ld8(m,t+4+i));
+        i=i+1;
+      }
+      size=size+bytes;
+    } else {
+      if span_eq(m,t,4,"IEND") {
+        if bytes!=0 || p+12!=end { return 0; }
+        return size;
+      }
+      if state==1 { state=2; }
+      if span_eq(m,t,4,"PLTE") {
+        if state!=0 || palette || bytes<3 || bytes>768 || bytes%3!=0 { return 0; }
+        palette=1;
+      } else {
+        if band(ld8(m,t),32)==0 || span_eq(m,t,4,"tRNS") { return 0; }
+        let j=0;
+        while j<4 {
+          let c=band(ld8(m,t+j),223);
+          if c<65 || c>90 { return 0; }
+          j=j+1;
+        }
+        if band(ld8(m,t+2),32)!=0 { return 0; }
+      }
+    }
+    p=p+bytes+12;
+  }
+  return 0;
+}
+fn png_result(m,base,src,w,h,channels) {
+  # Root the result list in place of the consumed argument, and leave
+  # a stack slot for list_push. The array allocation may move the list.
+  let result=new_list(m);
+  if failed(m) { return 0; }
+  sset(m,base,result); push(m,f_int(w));
+  if failed(m) { return 0; }
+  list_push(m,base);
+  if failed(m) { return 0; }
+  sset(m,base+1,f_int(h)); list_push(m,base);
+  if failed(m) { return 0; }
+  let count=3*w*h;
+  let arr=alloc(m,4,count+2);
+  if failed(m) { return 0; }
+  st64(m,arr+8,count);
+  let at=arr+16; let p=src; let y=0;
+  while y<h {
+    p=p+1;
+    let x=0;
+    while x<w {
+      let alpha=255;
+      if channels==4 { alpha=ld8(m,p+3); }
+      let c=0;
+      while c<3 {
+        # Go NRGBA.RGBA premultiplies at 16 bits, then rounds to RGB8.
+        let v=ld8(m,p+c);
+        if alpha!=255 { v=div(div(v*257*alpha,255)+128,257); }
+        st64(m,at,f_int(v)); at=at+8; c=c+1;
+      }
+      x=x+1; p=p+channels;
+    }
+    y=y+1;
+  }
+  sset(m,base+1,mkref(4,arr)); list_push(m,base);
+  if failed(m) { return 0; }
+  return ret(m,base,sget(m,base));
+}
+
+fn bi_png_read(m,base,path) {
+  if !need_str(m,path) { return 0; }
+  if cpath(m,path,A_TMP()+2048)<0 { return path_error(m,"open ",path); }
+  # A_FILE reserves 16,000,000 bytes. First 8 MiB hold the file, next
+  # 4,195,328 bytes the filtered scanlines, then <10 KiB of tree scratch.
+  let src=A_FILE(); let pixels=src+8388608; let scratch=src+13000000;
+  let n=fs_read(m,A_TMP()+2048,src,8388608);
+  if n==0-2 { return vm_fail(m,"image_read: PNG file too large"); }
+  if n<0 { return path_error(m,"open ",path); }
+  if n<57 || !span_eq(m,src,8,"\x89PNG\r\n\x1a\n") || png_u32(m,src+8)!=13 ||
+     !span_eq(m,src+12,4,"IHDR") || crc32(m,src+12,17)!=png_u32(m,src+29) {
+    return vm_fail(m,"image_read: invalid PNG header");
+  }
+  let w=png_u32(m,src+16); let h=png_u32(m,src+20);
+  if w<1 || w>1024 || h<1 || h>1024 { return vm_fail(m,"image_read: invalid PNG dimensions"); }
+  let color=ld8(m,src+25);
+  if ld8(m,src+24)!=8 || (color!=2 && color!=6) ||
+     ld8(m,src+26)!=0 || ld8(m,src+27)!=0 || ld8(m,src+28)!=0 {
+    return vm_fail(m,"image_read: expected non-interlaced RGB8 or RGBA8 PNG");
+  }
+  let channels=3;
+  if color==6 { channels=4; }
+  let size=png_data(m,src,n);
+  if size==0 || !zin_stream(m,scratch,src,size,pixels,h*(1+channels*w)) ||
+     !png_unfilter(m,pixels,w,h,channels) {
+    return vm_fail(m,"image_read: invalid or unsupported PNG stream");
+  }
+  return png_result(m,base,pixels,w,h,channels);
+}

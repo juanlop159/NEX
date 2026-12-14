@@ -67,6 +67,7 @@ fn builtin_id(m, a, n) {
   if span_eq(m, a, n, "tensor_diff") { return 52; }
   if span_eq(m, a, n, "tensor_blit") { return 53; }
   if span_eq(m, a, n, "tensor_valid") { return 54; }
+  if span_eq(m, a, n, "image_read") { return 55; }
   return 0;
 }
 fn builtin_arity(id) {
