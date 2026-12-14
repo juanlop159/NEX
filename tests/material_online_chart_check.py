@@ -3,6 +3,7 @@ import argparse,json,pathlib,tempfile
 from film_test_io import run,read,write,gray,depth
 from material_online_fixture import fixture
 from material_online_oracle import solve
+from mesh_transfer_check import display,evalc
 
 TOOL='creator_material_online_chart.nex'
 PREFIXES=('online-frame_','online-reason_','online-id_','online-level_','online-source_','online-support_','online-update_','online-evicted_')
@@ -86,6 +87,15 @@ def main():
                 result,_=check(rgb,obs,elig,settings)
                 if not settings['admit_novel']:assert result[6][8]==5
                 if not settings['replace_nearest']:assert result[6][9]==8
+            # Two novel observations at the same position disagree; later one cannot enter memory.
+            conflicting=rgb[:]
+            for c in range(3):conflicting[3*28+c]=display(evalc(j['curves'][9*28+3*c:9*28+3*c+3],.9),j['exposure'])
+            settings=dict(u,cap_per_chart=6,max_add_per_chart_frame=3)
+            inputs(conflicting,obs,elig);up.write_text(json.dumps(settings))
+            q=run(exe,route,TOOL,d,0);assert q.returncode==0,q.stderr
+            result,state=check(conflicting,obs,elig,settings)
+            assert result[6][27]==7 and result[6][28]==12 and 29 not in state['final_sources']
+            inputs(rgb,obs,elig)
             up.write_text(json.dumps(u));q=run(exe,route,TOOL,d,0);assert q.returncode==0,q.stderr;assert files()==frozen
             for bad in (dict(u,cap_per_chart=3),dict(u,max_delta_q1000=1001),dict(u,consistency_radius_q1000=0)):
                 up.write_text(json.dumps(bad));q=run(exe,route,TOOL,d,0);assert q.returncode!=0 and files()==frozen
