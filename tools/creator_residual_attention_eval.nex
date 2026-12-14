@@ -1,0 +1,9 @@
+use "../lib/neural_residual_attention_io.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646); let ck=nra_load(read("residual-attention.json"));
+  let job=nld_read(read("latent-heldout.json")); let n=job[1]*job[2]*job[3]/4;
+  let bank=nra_bank(job,ck[0],seed,2); let r=nra_loss(ck[1],bank,n,ck[2],ck[0][3],job[2]*job[3]/4,ck[3],0);
+  let s=concat("{\"schema\":\"nex-residual-attention-heldout/1\",\"base_mse\":",text(r[2]));
+  s=concat(s,concat(",\"attention_mse\":",text(r[0]))); s=concat(s,"}");
+  if mode==0 { write_text("residual-attention-heldout.json",s); } print(s);
+}
