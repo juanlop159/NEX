@@ -28,6 +28,8 @@ fn ntc_data(raw) {
   assert(len(raw)<=16777216); let j=json_parse(raw); assert(len(j)==16 && json_get(j,"schema")=="nex-token-clips/1");
   let meta=nca_meta(json_get(j,"encoder")); let job=ntc_pixels(j); let e=meta[1][2]*meta[1][3];
   let contexts=json_get(j,"contexts"); assert(len(contexts)==job[0]); let i=0;
-  while i<len(contexts) { ntc_check_context(contexts[i],e); i=i+1; }
+  while i<len(contexts) {
+    let m=ntc_check_context(contexts[i],e); nlf_int(m,3,meta[1][1]); i=i+1;
+  }
   let out=list(); push(out,meta); push(out,job); push(out,contexts); return out;
 }
