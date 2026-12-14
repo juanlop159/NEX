@@ -2,9 +2,10 @@
 """Opt-in reproducible neural generation audit; does not alter the default IMAGE registry."""
 import argparse,hashlib,json,pathlib,subprocess,sys,time
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-CURRENT=('neural_residual_attention_grad_check.py','neural_residual_attention_check.py',
+CURRENT=('neural_heun_detail_check.py','neural_heun_calibration_check.py')
+PARENTS=('neural_latent_flow_check.py','neural_latent_joint_check.py',
+         'neural_residual_attention_grad_check.py','neural_residual_attention_check.py',
          'neural_residual_attention_quality_check.py','neural_attention_rollout_check.py')
-PARENTS=('neural_latent_flow_check.py','neural_latent_joint_check.py')
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 def main():
     if not __debug__:raise SystemExit('assertions required')
