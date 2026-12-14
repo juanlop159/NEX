@@ -1,0 +1,16 @@
+# Position-wise nonlinear feed-forward block.
+use "neural_factorized_heads.nex";
+fn nft_ffn(w,x,c,n,off) {
+  let h=c[3]; let ff=c[7]; let fw=nft_copy(w,off,nlf_size(h,ff,h)); let y=array(n*h); let i=0;
+  while i<n {
+    let row=nlf_forward(fw,nlf_row(x,i,h),h,ff,h)[2]; nft_put(y,i*h,row); i=i+1;
+  } return y;
+}
+fn nft_ffn_back(w,x,dy,c,n,off,g) {
+  let h=c[3]; let ff=c[7]; let fw=nft_copy(w,off,nlf_size(h,ff,h)); let fg=array(len(fw)); let dx=array(n*h); let i=0;
+  while i<n {
+    let row=nlf_row(x,i,h); let f=nlf_forward(fw,row,h,ff,h);
+    let back=nlf_backward(fw,row,f,nlf_row(dy,i,h),h,ff,h,fg); nft_put(dx,i*h,back); i=i+1;
+  }
+  nft_accum(g,off,fg); return dx;
+}
