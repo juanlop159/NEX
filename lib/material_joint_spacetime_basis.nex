@@ -1,0 +1,55 @@
+# Joint local chart field: spatial basis multiplied by a normalized time coordinate.
+use "material_temporal_restore.nex";
+use "texture_field_solve.nex";
+fn jsf_policy(raw) {
+  assert(len(raw)<=16384); let j=json_parse(raw); assert(len(j)==26); let p=list();
+  push(p,mpg_int(json_get(j,"gain_q1000"),0,1000));
+  push(p,mpg_int(json_get(j,"radius_q1000"),1,2000)/1000);
+  push(p,mpg_int(json_get(j,"lookback"),3,7));
+  push(p,mpg_int(json_get(j,"min_frames"),3,7));
+  push(p,mpg_int(json_get(j,"min_points_frame"),4,128));
+  push(p,mpg_int(json_get(j,"ridge_q1000000"),1,1000000)/1000000);
+  push(p,mpg_int(json_get(j,"max_gap"),1,7));
+  push(p,mpg_int(json_get(j,"max_validation_error_q1000"),0,1000)/1000);
+  push(p,mpg_int(json_get(j,"min_mse_gain_q1000000"),0,1000000)/1000000);
+  push(p,mpg_int(json_get(j,"max_delta_q1000"),1,1000)/1000);
+  push(p,mpg_int(json_get(j,"max_slope_q1000"),1,1000)/1000);
+  push(p,mpg_int(json_get(j,"allow_gap"),0,1));
+  push(p,mpg_int(json_get(j,"min_local_frames"),2,7));
+  assert(p[3]<=p[2] && p[6]<=p[2] && p[12]<=p[3]); return p;
+}
+fn jsf_basis(x,y,f,origin,d) {
+  assert(d==4 || d==8); assert(abs(x)<=1 && abs(y)<=1 && abs(f-origin)<=7);
+  let b=array(d); b[0]=1; b[1]=x; b[2]=y; b[3]=x*y;
+  if d==8 {
+    let t=(f-origin)/7; let k=0; while k<4 { b[4+k]=t*b[k]; k=k+1; }
+  } return b;
+}
+fn jsf_rows(j,a,seed,sources,id,f,p) {
+  let area=j[0]*j[1]; let out=list(); let k=0;
+  while k<len(sources) {
+    let i=sources[k]-1; let old=floor(i/area);
+    assert(old<f && a[1][i] && a[2][i]==0);
+    if old>=max(0,f-p[2]) && mcr_chart(seed[2],j[4][i],j[5][i])==id {
+      let q=moc_inverse(j,a,i); assert(q[3]);
+      let xy=mcr_project(j[6][3*i],j[6][3*i+1],j[6][3*i+2],seed[2][id-1][2]);
+      let r=array(10); r[0]=old; r[1]=i+1; r[2]=xy[0]; r[3]=xy[1]; let c=0;
+      while c<3 { r[4+c]=q[c]/1000; r[7+c]=j[6][3*i+c]; c=c+1; } push(out,r);
+    } k=k+1;
+  } return out;
+}
+fn jsf_frame_counts(rows,t) {
+  let r=array(t); let i=0; while i<len(rows) { r[rows[i][0]]=r[rows[i][0]]+1; i=i+1; } return r;
+}
+fn jsf_local(rows,x,y,z,radius,t) {
+  let counts=array(t); let best=radius*radius; let source=0; let last=0-1; let i=0;
+  while i<len(rows) {
+    let r=rows[i]; let dx=x-r[7]; let dy=y-r[8]; let dz=z-r[9]; let d=dx*dx+dy*dy+dz*dz;
+    if d<radius*radius {
+      counts[r[0]]=1;
+      if r[0]>last || (r[0]==last && d<best) { best=d; last=r[0]; source=r[1]; }
+    } i=i+1;
+  }
+  let n=0; i=0; while i<t { n=n+counts[i]; i=i+1; }
+  let out=array(3); out[0]=n; out[1]=source; out[2]=last; return out;
+}

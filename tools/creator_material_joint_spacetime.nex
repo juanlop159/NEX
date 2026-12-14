@@ -1,0 +1,23 @@
+use "../lib/material_joint_spacetime_restore.nex";
+fn jsf_report(seed,p,u,r) {
+  let s=concat("{\"schema\":\"nex-material-joint-spacetime/1\",\"charts\":",text(len(seed[2])));
+  s=concat(s,concat(",\"counts\":",mpg_array(r[7])));
+  s=concat(s,concat(",\"model_status\":",mpg_array(r[8])));
+  s=concat(s,concat(",\"online\":",moc_report(seed,p,u,r[9]))); return concat(s,"}");
+}
+fn main() {
+  let j=nxt_read_descriptor(read("mesh-transfer.json")); let mode=mpg_int(arg(0),0-1,j[2]); let a=nxt_inputs(j);
+  let seed=mcr_map(read("patch-chart-map.json"),j); let p=mcr_policy(read("causal-chart-policy.json"),j,seed);
+  let u=moc_policy(read("online-chart-policy.json")); let q=jsf_policy(read("joint-spacetime-policy.json"));
+  let r=jsf_run(j,a,seed,p,u,q); let report=jsf_report(seed,p,u,r);
+  if mode>=0 {
+    nxt_save_rgb("joint-frame_",j[0],j[1],j[2],r[0],mode);
+    nxt_save_int("joint-reason_",j[0],j[1],j[2],r[1],mode);
+    nxt_save_int("joint-source_",j[0],j[1],j[2],r[2],mode);
+    nxt_save_int("joint-local_",j[0],j[1],j[2],r[3],mode);
+    nxt_save_int("joint-validation-count_",j[0],j[1],j[2],r[4],mode);
+    nxt_save_int("joint-validation-base_",j[0],j[1],j[2],r[5],mode);
+    nxt_save_int("joint-validation-fit_",j[0],j[1],j[2],r[6],mode);
+  }
+  if mode==0 { write_text("joint-spacetime-report.json",report); } print(report);
+}

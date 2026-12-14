@@ -1,0 +1,15 @@
+{
+  "gain_q1000": 1000,
+  "radius_q1000": 1500,
+  "lookback": 5,
+  "min_frames": 3,
+  "min_points_frame": 4,
+  "ridge_q1000000": 1,
+  "max_gap": 2,
+  "max_validation_error_q1000": 35,
+  "min_mse_gain_q1000000": 10,
+  "max_delta_q1000": 200,
+  "max_slope_q1000": 100,
+  "allow_gap": 0,
+  "min_local_frames": 2
+}
