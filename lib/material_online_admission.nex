@@ -23,6 +23,19 @@ fn moc_classify(j,a,m,i,u) {
   let c=0; while c<3 { if abs(q[c]-old[c])>u[4] { r[0]=4; return r; } c=c+1; }
   r[0]=6; return r;
 }
+# A same-frame observation may veto a contradictory admission, never influence rendering.
+fn moc_batch_conflict(j,a,m,flags,f,at,id,u) {
+  let area=j[0]*j[1]; let i=f*area; let q=moc_inverse(j,a,at);
+  while i<at {
+    if flags[i] && mcr_chart(m[2],j[4][i],j[5][i])==id {
+      let d=0; let c=0; while c<3 { let x=j[6][3*at+c]-j[6][3*i+c]; d=d+x*x; c=c+1; }
+      if d<u[3]*u[3] {
+        let old=moc_inverse(j,a,i); assert(old[3]); c=0;
+        while c<3 { if abs(q[c]-old[c])>u[4] { return 1; } c=c+1; }
+      }
+    } i=i+1;
+  } return 0;
+}
 fn moc_admit_frame(j,a,m,flags,f,u) {
   let area=j[0]*j[1]; let reason=array(area); let evicted=array(area);
   let counts=moc_counts(j,m,flags); let accepted=array(len(m[2])); let changes=0; let i=0;
@@ -30,10 +43,13 @@ fn moc_admit_frame(j,a,m,flags,f,u) {
     let at=f*area+i; let r=moc_classify(j,a,m,at,u); let code=r[0];
     if code==6 || code==7 {
       let id=r[1]-1;
-      if accepted[id]>=u[2] { code=9; }
+      if moc_batch_conflict(j,a,m,flags,f,at,r[1],u) { code=12; }
+      else if accepted[id]>=u[2] { code=9; }
       else {
         if counts[id]>=u[1] {
-          if code==6 && u[6] && flags[r[2]-1] {
+          let replace=0;
+          if code==6 && u[6] { assert(r[2]>0); replace=flags[r[2]-1]; }
+          if replace {
             flags[r[2]-1]=0; evicted[i]=r[2]; counts[id]=counts[id]-1; code=11;
           } else { code=8; }
         }
