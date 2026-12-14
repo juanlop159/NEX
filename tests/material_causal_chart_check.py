@@ -63,6 +63,16 @@ def main():
             check(j,changed,changed_elig,p)
             assert [(d/name).read_bytes() for name in allnames[:18]]==frozen[:18]
             assert [(d/name).read_bytes() for name in META[:2]]==frozen[-3:-1]
+            # Full HDR replacement uses no target RGB on accepted pixels, even within the active interval.
+            active_changed=rgb[:3*16]+[255-v for v in rgb[3*16:3*24]]+rgb[3*24:]
+            inputs(active_changed,obs,eligible)
+            q=run(exe,route,TOOL,d,0);assert q.returncode==0,q.stderr
+            changed_result=check(j,active_changed,eligible,p)
+            assert [(d/name).read_bytes() for name in META[:2]]==frozen[-3:-1]
+            assert changed_result[1:6]==want[1:6]
+            for i in range(16,24):
+                if want[1][i]==6:assert changed_result[0][3*i:3*i+3]==want[0][3*i:3*i+3]
+                else:assert changed_result[0][3*i:3*i+3]==active_changed[3*i:3*i+3]
             inputs(rgb,obs,eligible)
             for settings in (dict(p,blend_q1000=0),dict(p,blend_q1000=500),dict(p,fallback=0),dict(p,seam_steps=4,seam_strength_q1000=4000)):
                 pol.write_text(json.dumps(settings));q=run(exe,route,TOOL,d,0);assert q.returncode==0,q.stderr
