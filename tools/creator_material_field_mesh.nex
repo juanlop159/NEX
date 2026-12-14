@@ -1,0 +1,9 @@
+# Render an opt-in material field through the unchanged mesh renderer.
+use "../lib/texture_field_mesh.nex";
+fn main() {
+  let job=json_parse(read("mesh.json")); let model=ntf_load(read("material-field.json")); let settings=json_parse(read("material-tile.json"));
+  let q=ntf_mesh_plan(job,model,json_get(settings,"material_index"),json_get(settings,"width"),json_get(settings,"height"),json_get(settings,"period_mm"),json_get(settings,"axis"),json_get(settings,"filter"),nxt_int(json_get(settings,"z_q1000"),0-1000,1000)/1000);
+  let p=q[0]; let mode=nxt_int(arg(0),0-1,p[2]); let i=0;
+  while i<p[2] { if mode==0 || mode==i+1 { let r=nmf_frame(p,i); png(nxt_name("frame_",i),p[0],p[1],r[0]); png(nxt_name("id_",i),p[0],p[1],r[1]); png(nxt_name("depth_",i),p[0],p[1],r[2]); png(nxt_name("normal_",i),p[0],p[1],r[3]); png(nxt_name("motion_",i),p[0],p[1],r[4]); } i=i+1; }
+  print("nex-material-field-mesh/1");
+}
