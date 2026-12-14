@@ -1,0 +1,57 @@
+# One shared flow time per clip; all tokens see the same trajectory time.
+use "neural_residual_attention_grad.nex";
+fn nra_features(lat,t,job,clip,z) {
+  let n=job[1]*job[2]*job[3]/4; let d=z+6; assert(len(lat)==n*z);
+  let x=array(n*d); let i=0;
+  while i<n {
+    let a=nlp_features(nlf_row(lat,i,z),t,nld_coord(job,clip*n+i)); let c=0;
+    while c<d { x[i*d+c]=a[c]; c=c+1; } i=i+1;
+  } return x;
+}
+fn nra_base(w,x,n,z,h) {
+  let out=array(n*z); let i=0;
+  while i<n {
+    let v=nlf_forward(w,nlf_row(x,i,z+6),z+6,h,z)[2]; let c=0;
+    while c<z { out[i*z+c]=v[c]; c=c+1; } i=i+1;
+  } return out;
+}
+fn nra_bank(job,ck,seed,rep) {
+  nlf_int(rep,1,4); nlf_int(seed,1,2147483646);
+  let z=ck[3]; let n=job[1]*job[2]*job[3]/4; let lat=nlc_latents(ck[0],job[5],ck[2],z);
+  let out=list(); let s=seed; let clip=0;
+  while clip<job[0] {
+    let data=nlf_row(lat,clip,n*z); let k=0;
+    while k<rep {
+      let q=nlp_noise(n*z,s); s=q[1]; s=nlf_next(s); let t=s/2147483647;
+      let x=nra_features(nv_flow_path(q[0],data,t),t,job,clip,z);
+      let base=nra_base(ck[1],x,n,z,ck[4]); let target=array(n*z); let i=0;
+      while i<len(target) { target[i]=data[i]-q[0][i]; i=i+1; }
+      let r=list(); push(r,x); push(r,base); push(r,target); push(out,r); k=k+1;
+    } clip=clip+1;
+  } return out;
+}
+fn nra_loss(w,bank,n,a,z,per,mode,grad) {
+  let d=z+6; let total=len(bank)*n*z; assert(total>0); let g=array(len(w)); let mse=0; let initial=0; let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let f=nra_forward(w,r[0],n,d,a,z,per,mode); let dy=array(n*z); let k=0;
+    while k<n*z {
+      let b=r[1][k]-r[2][k]; let e=b+f[5][k]; initial=initial+b*b; mse=mse+e*e;
+      dy[k]=2*e/total; k=k+1;
+    }
+    if grad { nra_backward(w,r[0],f,dy,n,d,a,z,per,mode,g); } i=i+1;
+  }
+  let out=list(); push(out,mse/total); push(out,g); push(out,initial/total); return out;
+}
+fn nra_train(w,bank,n,a,z,per,mode,steps,rate) {
+  nlf_int(steps,0,128); assert(rate>0 && rate<=2);
+  let hist=list(); let state=nra_loss(w,bank,n,a,z,per,mode,1); push(hist,state[0]); let i=0;
+  while i<steps {
+    let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=nlf_step(w,state[1],lr); let next=nra_loss(trial,bank,n,a,z,per,mode,0);
+      if next[0]<=state[0] { w=trial; accepted=1; } lr=lr/2; k=k+1;
+    }
+    state=nra_loss(w,bank,n,a,z,per,mode,1); push(hist,state[0]); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); return out;
+}
