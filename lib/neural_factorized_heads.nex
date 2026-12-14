@@ -1,0 +1,31 @@
+# Separate heads with independent Q/K/V/O. Average outputs, keep head-local scratch.
+use "neural_factorized_norm.nex";
+fn nft_heads(w,x,ctx,c,n,per,kind,off) {
+  let h=c[3]; let a=c[4]; let e=c[1]; let heads=c[5]; let m=len(ctx)/e;
+  let size=nra_size(h,a,h); if kind==2 { size=ntc_size(h,e,a,h); }
+  let y=array(n*h); let k=0;
+  while k<heads {
+    let hw=nft_copy(w,off+k*size,size); let v=array(n*h);
+    if kind==2 { v=ntc_forward(hw,x,ctx,n,m,h,e,a,h,1)[4]; } else {
+      v=nrs_forward(hw,x,n,h,a,h,per,4+kind)[4];
+    }
+    let i=0; while i<len(y) { y[i]=y[i]+v[i]/heads; i=i+1; } k=k+1;
+  } return y;
+}
+fn nft_heads_back(w,x,ctx,dy,c,n,per,kind,off,g) {
+  let h=c[3]; let a=c[4]; let e=c[1]; let heads=c[5]; let m=len(ctx)/e;
+  let size=nra_size(h,a,h); if kind==2 { size=ntc_size(h,e,a,h); }
+  let dx=array(n*h); let delta=array(n*h); let i=0;
+  while i<len(delta) { delta[i]=dy[i]/heads; i=i+1; }
+  let k=0; while k<heads {
+    let start=off+k*size; let hw=nft_copy(w,start,size); let hg=array(size); let back=array(n*h);
+    if kind==2 {
+      let state=ntc_forward(hw,x,ctx,n,m,h,e,a,h,1);
+      back=ntc_backward(hw,x,ctx,state,delta,n,m,h,e,a,h,1,hg)[0];
+    } else {
+      let state2=nrs_forward(hw,x,n,h,a,h,per,4+kind);
+      back=nrs_backward(hw,x,state2,delta,n,h,a,h,per,4+kind,hg);
+    }
+    nft_accum(g,start,hg); nft_accum(dx,0,back); k=k+1;
+  } return dx;
+}
