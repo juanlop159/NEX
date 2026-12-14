@@ -4,6 +4,6 @@ fn main() {
   let source="token-heldout.json"; let dest="token-cross-heldout.json";
   if split==2 { source="token-confirmation.json"; dest="token-cross-confirmation.json"; }
   let ck=ntc_load(read("token-cross-flow.json")); let data=ntc_data(read(source)); let r=ntc_eval(ck,data,seed,2);
-  let s=concat("{\"schema\":\"nex-token-cross-evaluation/1\",\"velocity_mse\":",mpg_array(r)); s=concat(s,"}");
+  let s=concat("{\"schema\":\"nex-token-cross-evaluation/1\",\"velocity_mse\":",mpg_array(r)); s=concat(s,concat(",\"distinct_swapped_clips\":",text(ntc_distinct_swaps(data)))); s=concat(s,"}");
   if mode==0 { write_text(dest,s); } print(s);
 }
