@@ -1,0 +1,9 @@
+use "../lib/neural_stream_rollout_train.nex";
+fn main() {
+  let seed=nlf_int(arg(0),1,2147483646); let steps=nlf_int(arg(1),1,8); let method=nlf_int(arg(2),0,1);
+  let spatial=nlf_int(arg(3),0,4000)/1000; let temporal=nlf_int(arg(4),0,4000)/1000;
+  let ck=nra_load(read("residual-attention.json")); let job=nrs_read(read("latent-training.json"));
+  let r=nsr_loss(ck[0],ck[1],nsr_bank(job,ck[0][3],seed,1),ck[2],ck[3],steps,method,spatial,temporal,1,1);
+  let s=concat("{\"schema\":\"nex-stream-rollout-gradient/1\",\"metrics\":",mpg_array(r[0]));
+  s=concat(s,concat(",\"grad\":",mpg_array(r[1]))); print(concat(s,"}"));
+}
