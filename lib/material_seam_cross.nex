@@ -1,0 +1,50 @@
+# Joint seam constraints between the exact adaptive levels selected for each endpoint.
+use "material_seam_fit.nex";
+fn msc_cross_offsets(base) {
+  let out=list(); let offset=0; let i=0;
+  while i<len(base) { push(out,offset); offset=offset+len(base[i][2]); i=i+1; } return out;
+}
+fn msc_cross_flatten(base) {
+  let mass=list(); let count=list(); let col=list(); let var=list(); let i=0;
+  while i<len(base) {
+    let m=base[i]; let k=0;
+    while k<len(m[2]) { push(mass,m[2][k]); push(count,m[3][k]); push(var,m[5][k]); k=k+1; }
+    k=0; while k<len(m[4]) { push(col,m[4][k]); k=k+1; } i=i+1;
+  }
+  let r=list(); push(r,0); push(r,0); push(r,mass); push(r,count); push(r,col); push(r,var); return r;
+}
+fn msc_cross_unflatten(base,flat,offsets) {
+  let out=list(); let i=0;
+  while i<len(base) {
+    let model=base[i]; let col=array(len(model[4])); let k=0;
+    while k<len(col) { col[k]=flat[4][3*offsets[i]+k]; k=k+1; }
+    let r=list(); k=0;
+    while k<6 { if k==4 { push(r,col); } else { push(r,model[k]); } k=k+1; }
+    push(out,r); i=i+1;
+  } return out;
+}
+fn msc_cross_active(base,rows,offsets,mass,count,var) {
+  let active=list(); let same=0; let mixed=0; let i=0;
+  while i<len(rows[2]) {
+    let a=rows[0][2*i]; let b=rows[0][2*i+1]; let x=rows[1][4*i]; let y=rows[1][4*i+1]; let u=rows[1][4*i+2]; let v=rows[1][4*i+3];
+    let qa=mpp_query(base,a,x,y,mass,count,var,1); let qb=mpp_query(base,b,u,v,mass,count,var,1);
+    if qa[3] && qb[3] {
+      let ka=qa[6]-1; let kb=qb[6]-1; let sa=base[ka][0]; let sb=base[kb][0];
+      let s=mpg_stencil(sa,x,y); let t=mpg_stencil(sb,u,v); let row=array(17); let k=0;
+      while k<4 {
+        row[k]=offsets[ka]+(a-1)*sa*sa+s[k]; row[4+k]=offsets[kb]+(b-1)*sb*sb+t[k];
+        row[8+k]=s[4+k]; row[12+k]=0-t[4+k]; k=k+1;
+      }
+      row[16]=rows[2][i]; push(active,row);
+      if ka==kb { same=same+1; } else { mixed=mixed+1; }
+    } i=i+1;
+  }
+  let r=list(); push(r,active); push(r,same); push(r,mixed); return r;
+}
+fn msc_cross_fit(base,rows,mass,count,var,steps,rate,strength) {
+  let offsets=msc_cross_offsets(base); let flat=msc_cross_flatten(base);
+  let active=msc_cross_active(base,rows,offsets,mass,count,var);
+  let fit=msc_fit(flat,active[0],steps,rate,strength);
+  let models=msc_cross_unflatten(base,fit[0],offsets);
+  let r=list(); push(r,models); push(r,fit[1]); push(r,active[1]); push(r,active[2]); return r;
+}

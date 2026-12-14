@@ -1,0 +1,13 @@
+use "../lib/material_seam_detail_metrics.nex";
+fn main() {
+  let mode=mpg_int(arg(0),0-1,0); let mass=mpg_int(arg(1),1,1024000)/1000; let count=mpg_int(arg(2),1,1024); let var=mpg_int(arg(3),0,1000000)/1000000;
+  let base=mpp_load(read("material-residual-pyramid.json")); let fit=mpp_load(read("material-seam-pyramid.json"));
+  let raw=read("material-heldout.json"); assert(len(raw)<=524288); let j=json_parse(raw);
+
+  let out=msd_eval(base,fit,j,mass,count,var); let charts=base[0][1];
+  if mode==0 {
+    let s=concat("{\"schema\":\"nex-material-seam-detail/1\",\"charts\":",text(charts));
+    s=concat(s,concat(",\"metrics\":",mpg_array(out))); write_text("material-seam-detail.json",concat(s,"}"));
+  }
+  print("nex-material-seam-detail/1");
+}
