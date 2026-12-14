@@ -1,0 +1,14 @@
+use "../lib/neural_residual_attention_io.nex";
+fn main() {
+  let pre=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let a=nlf_int(arg(2),2,16); let mode=nlf_int(arg(3),1,5);
+  let steps=nlf_int(arg(4),0,128); let rate=nlf_int(arg(5),1,2000)/1000; let rep=nlf_int(arg(6),1,4);
+  let ck=nlw_load(read("latent-flow.json")); let job=nld_read(read("latent-training.json"));
+  let n=job[1]*job[2]*job[3]/4; let per=job[2]*job[3]/4; let z=ck[3];
+  let bank=nra_bank(job,ck,nlf_next(seed),rep);
+  let r=nra_train(nra_init(z+6,a,z,seed),bank,n,a,z,per,mode,steps,rate);
+  let raw=nra_pack(ck,r[0],a,mode); nra_load(raw);
+  let s=concat("{\"schema\":\"nex-residual-attention-training/1\",\"mode\":",text(mode));
+  s=concat(s,concat(",\"loss\":",mpg_array(r[1]))); s=concat(s,"}");
+  if pre==0 { write_text("residual-attention.json",raw); write_text("residual-attention-training.json",s); } print(s);
+}
