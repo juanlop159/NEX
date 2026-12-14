@@ -1,0 +1,18 @@
+use "../lib/material_seam_fit.nex";
+fn main() {
+  let mode=mpg_int(arg(0),0-1,0); let steps=mpg_int(arg(1),0,32);
+  let rate=mpg_int(arg(2),1,1000)/1000; let strength=mpg_int(arg(3),0,16000)/1000;
+  let mass=mpg_int(arg(4),1,1024000)/1000; let count=mpg_int(arg(5),1,1024); let var=mpg_int(arg(6),0,1000000)/1000000;
+  let base=mpp_load(read("material-residual-pyramid.json"));
+  let rows=msc_rows(read("material-seams.json"),base[0][1]);
+  let r=msc_pyramid(base,rows,mass,count,var,steps,rate,strength);
+  let raw=mpp_pack(r[0]); mpp_load(raw);
+  let s=concat("{\"schema\":\"nex-material-seam-report/1\",\"steps\":",text(steps));
+  s=concat(s,concat(",\"pairs\":",text(len(rows[2]))));
+  s=concat(s,concat(",\"active\":",mpg_array(r[2])));
+  s=concat(s,",\"history\":["); let i=0;
+  while i<len(r[1]) { if i>0 { s=concat(s,","); } s=concat(s,mpg_array(r[1][i])); i=i+1; }
+  s=concat(s,"]}");
+  if mode==0 { write_text("material-seam-pyramid.json",raw); write_text("material-seam-report.json",s); }
+  print("nex-material-seam-report/1");
+}
