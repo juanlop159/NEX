@@ -4,6 +4,7 @@ use "../lib/neural_caption_encode.nex";
 fn main() {
   let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
   let f=nlf_int(arg(2),1,4); let w=nlf_int(arg(3),2,16); let h=nlf_int(arg(4),2,16);
+  assert(w%2==0 && h%2==0 && f*w*h/4<=256);
   let steps=nlf_int(arg(5),1,32); let method=nlf_int(arg(6),0,1); let gain=nlf_int(arg(7),0,1000)/1000;
   let limit=nlf_int(arg(8),1,4000)/1000;
   let m=nca_load(read("caption-adapter.json")); let meta=nca_runtime();
