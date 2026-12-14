@@ -1,0 +1,40 @@
+# Compact correction support attached to explicitly mapped, mutually supported seam endpoints.
+use "material_seam_metrics.nex";
+fn msl_taper(d,r) {
+  assert(d>=0 && r>0);
+  if d>=r { return 0; }
+  let t=1-d/r; return t*t*(3-2*t);
+}
+fn msl_endpoints(base,rows,mass,count,var,mode) {
+  let out=list(); let i=0;
+  while i<len(rows[2]) {
+    let id=rows[0][2*i]; let jd=rows[0][2*i+1];
+    let x=rows[1][4*i]; let y=rows[1][4*i+1]; let u=rows[1][4*i+2]; let v=rows[1][4*i+3];
+    let a=mpp_query(base,id,x,y,mass,count,var,mode); let b=mpp_query(base,jd,u,v,mass,count,var,mode);
+    if a[3] && b[3] {
+      let p=array(3); p[0]=id; p[1]=x; p[2]=y; push(out,p);
+      let q=array(3); q[0]=jd; q[1]=u; q[2]=v; push(out,q);
+    } i=i+1;
+  } return out;
+}
+fn msl_weight(endpoints,id,x,y,width,radius,gain) {
+  assert(width>0 && width<=2 && radius>0 && radius<=2 && gain>=0 && gain<=1);
+  let a=0; let i=0;
+  while i<len(endpoints) {
+    let p=endpoints[i];
+    if p[0]==id {
+      if abs(p[1])==1 { a=max(a,msl_taper(abs(x-p[1]),width)*msl_taper(abs(y-p[2]),radius)); }
+      if abs(p[2])==1 { a=max(a,msl_taper(abs(y-p[2]),width)*msl_taper(abs(x-p[1]),radius)); }
+    } i=i+1;
+  } return gain*a;
+}
+fn msl_query(base,fitted,endpoints,id,x,y,mass,count,var,mode,width,radius,gain) {
+  let a=mpp_query(base,id,x,y,mass,count,var,mode); let r=array(8); let c=0;
+  while c<7 { r[c]=a[c]; c=c+1; }
+  if a[3]==0 { return r; }
+  let w=msl_weight(endpoints,id,x,y,width,radius,gain); if w==0 { return r; }
+  let b=mpp_query(fitted,id,x,y,mass,count,var,mode);
+  assert(b[3]==a[3] && b[6]==a[6] && b[4]==a[4] && b[5]==a[5]);
+  c=0; while c<3 { r[c]=max(0,min(1,a[c]+w*(b[c]-a[c]))); c=c+1; }
+  r[7]=w; return r;
+}

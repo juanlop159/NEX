@@ -1,0 +1,41 @@
+# Offline calibration only. A candidate must improve seam SSE and pass per-chart detail budgets.
+use "material_seam_local_metrics.nex";
+fn msl_guard_policy(raw) {
+  assert(len(raw)<=16384); let j=json_parse(raw); assert(len(j)==8);
+  let p=list(); push(p,mpg_int(json_get(j,"near_q1000"),1,1000)/1000);
+  push(p,mpg_int(json_get(j,"max_mse_increase_q1000000"),0,1000000)/1000000);
+  push(p,mpg_int(json_get(j,"min_points_per_group"),1,1024));
+  push(p,mpg_int(json_get(j,"min_supported_pairs"),1,256)); return p;
+}
+fn msl_guard_check(job,d,s,g) {
+  if s[1]+s[6]<g[3] { return 0; }
+  let charts=job[0][0][1]; let id=1;
+  while id<=charts {
+    let mapped=0; let i=0;
+    while i<len(job[2]) { if job[2][i][0]==id { mapped=1; } i=i+1; }
+    if mapped {
+      let off=18*id;
+      if d[off+1]<g[2] || d[off+7]<g[2] || d[off+13]<g[2] { return 0; }
+      let k=0; while k<3 {
+        let at=off+6*k; let budget=0;
+        if k>0 { budget=3*d[at+1]*g[1]; }
+        if d[at+4]>d[at+2]+budget { return 0; } k=k+1;
+      }
+    }
+    id=id+1;
+  } return 1;
+}
+fn msl_select(job,seams,detail,p,g) {
+  let trials=list(); let best=0; let best_loss=0; let n=0;
+  while n<=4 {
+    let q=msc_copy(p); q[6]=floor(floor(p[6]*1000+0.5)*n/4)/1000;
+    let s=msl_seam_metrics(job,seams,q); let d=msl_detail_metrics(job,detail,q,g[0]);
+    let loss=s[4]+s[9]; if n==0 { best_loss=loss; }
+    let pass=msl_guard_check(job,d,s,g);
+    if pass && loss<best_loss { best=n; best_loss=loss; }
+    let row=array(5); row[0]=n; row[1]=q[6]; row[2]=pass; row[3]=loss; row[4]=s[2]+s[7]; push(trials,row);
+    n=n+1;
+  }
+  let q=msc_copy(p); q[6]=floor(floor(p[6]*1000+0.5)*best/4)/1000;
+  let out=list(); push(out,q); push(out,trials); push(out,best); return out;
+}

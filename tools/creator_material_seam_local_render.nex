@@ -1,0 +1,11 @@
+use "../lib/material_seam_local_render.nex";
+fn main() {
+  let mode=mpg_int(arg(0),0-1,0); let p=msl_policy(read("local-seam-policy.json")); let j=msl_load(p);
+  let r=msl_render(j,mpg_int(arg(1),1,j[0][0][1]),mpg_int(arg(2),2,128),mpg_int(arg(3),2,128),p);
+  if mode==0 {
+    let w=arg(2); let h=arg(3);
+    png("local-seam-material.png",w,h,r[0]); png("local-seam-coverage.png",w,h,r[1]);
+    png("local-seam-level.png",w,h,r[2]); png("local-seam-weight.png",w,h,r[3]);
+  }
+  print("nex-material-local-seam-render/1");
+}

@@ -1,0 +1,14 @@
+use "../lib/material_seam_local_guard.nex";
+fn main() {
+  let mode=mpg_int(arg(0),0-1,0); let p=msl_policy(read("local-seam-policy.json")); let j=msl_load(p);
+  let g=msl_guard_policy(read("local-seam-guard.json"));
+  let seams=msc_rows(read("material-seams-calibration.json"),j[0][0][1]);
+  let detail=msl_detail_rows(read("material-calibration.json"),j[0][0][1]);
+  let r=msl_select(j,seams,detail,p,g); let q=r[0];
+  let s=concat("{\"schema\":\"nex-material-local-seam-calibration/1\",\"selected\":",text(r[2]));
+  s=concat(s,concat(",\"gain_q1000\":",text(floor(q[6]*1000+0.5))));
+  s=concat(s,",\"trials\":["); let i=0;
+  while i<len(r[1]) { if i>0 { s=concat(s,","); } s=concat(s,mpg_array(r[1][i])); i=i+1; }
+  s=concat(s,"]}");
+  if mode==0 { write_text("local-seam-calibration.json",s); } print(s);
+}
