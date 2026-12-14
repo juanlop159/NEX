@@ -5,6 +5,6 @@ fn main() {
   let seeds=array(2); seeds[0]=nlf_int(arg(3),1,2147483646); seeds[1]=nlf_int(arg(4),1,2147483646);
   let ck=ntc_load(read("token-cross-flow.json")); let data=ntc_data(read("token-confirmation.json"));
   let r=ntc_quality(ck,data,seeds,steps,method);
-  let s=concat("{\"schema\":\"nex-token-cross-score/1\",\"rows\":",nra_rows_text(r)); s=concat(s,"}");
+  let s=concat("{\"schema\":\"nex-token-cross-score/1\",\"rows\":",nra_rows_text(r)); s=concat(s,concat(",\"distinct_swapped_clips\":",text(ntc_distinct_swaps(data)))); s=concat(s,"}");
   if mode==0 { write_text("token-cross-score.json",s); } print(s);
 }
