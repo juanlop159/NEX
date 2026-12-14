@@ -1,0 +1,6 @@
+use "../lib/texture_gate_train.nex";
+use "../lib/texture_gate_checkpoint.nex";
+fn main() {
+  let mode=nxt_int(arg(0),0-1,0); let updates=nxt_int(arg(1),1,512);
+  if mode==0 { let rows=ntg_dataset(0); write_text("texture-gate.json",ntg_pack(ntg_train(rows,updates),ntg_constant(rows),updates)); } print("nex-texture-gate/1");
+}
