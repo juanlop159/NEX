@@ -1,0 +1,33 @@
+use "neural_caption_adapter.nex";
+fn nca_pack(m) {
+  let s=concat("{\"schema\":\"nex-caption-adapter/1\",\"encoder\":",nca_meta_text(m[0]));
+  s=concat(s,concat(",\"rows\":",text(m[1]))); s=concat(s,concat(",\"anchors\":",mpg_array(m[3])));
+  s=concat(s,concat(",\"weights\":",mpg_array(m[4]))); s=concat(s,concat(",\"bias\":",mpg_array(m[5])));
+  s=concat(s,concat(",\"mean_labels\":",mpg_array(m[6]))); return concat(s,"}");
+}
+fn nca_load(raw) {
+  assert(len(raw)<=2097152); let j=json_parse(raw); assert(len(j)==14 && json_get(j,"schema")=="nex-caption-adapter/1");
+  let meta=nca_meta(json_get(j,"encoder")); let d=meta[1][2]*meta[1][3]; let n=nlf_int(json_get(j,"rows"),2,22);
+  let x=json_get(j,"anchors"); assert(len(x)==n*d); let i=0;
+  while i<n { nca_check_unit(nlf_row(x,i,d),d); i=i+1; }
+  let w=nlw_check(json_get(j,"weights"),2*d); let b=nlw_check(json_get(j,"bias"),2);
+  let y=json_get(j,"mean_labels"); assert(len(y)==2 && abs(y[0])<=1 && abs(y[1])<=1);
+  let out=list(); push(out,meta); push(out,n); push(out,d); push(out,x); push(out,w); push(out,b); push(out,y); return out;
+}
+fn nca_eval(m,data,limit) {
+  assert(nca_meta_text(m[0])==nca_meta_text(data[0]));
+  # All-domain raw regression and matched accepted-domain SSE; do not hide abstentions.
+  let summary=array(8); let rows=list(); let i=0;
+  while i<data[1] {
+    let r=nca_predict(m,nlf_row(data[3],i,data[2]),limit); let c=0; let raw=0; let base=0;
+    while c<2 {
+      let y=data[4][2*i+c]; let e=r[c+1]-y; let v=m[6][c]-y; raw=raw+e*e; base=base+v*v; c=c+1;
+    }
+    summary[0]=summary[0]+1; summary[1]=summary[1]+base; summary[2]=summary[2]+raw;
+    if r[0]==1 {
+      summary[3]=summary[3]+1; summary[4]=summary[4]+base; summary[5]=summary[5]+raw;
+    } else { if r[0]==2 { summary[6]=summary[6]+1; } else { summary[7]=summary[7]+1; } }
+    push(rows,r); i=i+1;
+  }
+  let out=list(); push(out,summary); push(out,rows); return out;
+}
