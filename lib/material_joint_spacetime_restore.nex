@@ -1,0 +1,55 @@
+# Joint forecast is read-only over the already-audited online snapshots.
+use "material_joint_spacetime_validation.nex";
+fn jsf_pixel(j,a,seed,online,models,i,p) {
+  # [status, source, local frames, validation n, baseline SSE q1e6, fit SSE q1e6, RGB]
+  let out=array(9); let c=0; while c<3 { out[6+c]=online[0][3*i+c]; c=c+1; }
+  let reason=online[1][i];
+  if reason!=6 { if reason!=4 || p[11]==0 { return out; } }
+  if p[0]==0 { out[0]=1; return out; }
+  let id=mcr_chart(seed[2],j[4][i],j[5][i]); assert(id>0);
+  let m=models[id-1]; out[0]=m[0]; out[3]=m[5];
+  out[4]=floor(1000000*m[6]+0.5); out[5]=floor(1000000*m[7]+0.5);
+  if m[0]!=7 { return out; }
+  # A model-level pass is not a pixel-level pass.
+  out[0]=5;
+  let f=floor(i/(j[0]*j[1])); let x=j[6][3*i]; let y=j[6][3*i+1]; let z=j[6][3*i+2];
+  let local=jsf_local(m[1],x,y,z,p[1],j[2]); out[2]=local[0];
+  if local[0]<p[12] { return out; }
+  if f-local[2]>p[6] { out[0]=4; return out; }
+  let xy=mcr_project(x,y,z,seed[2][id-1][2]);
+  let pred=jsf_predict(m[2],xy[0],xy[1],f,m[4]); let anchor=jsf_predict(m[3],xy[0],xy[1],m[4],m[4]);
+  if jsf_bounds(m[2],xy[0],xy[1],f,m[4],p[10])==0 { out[0]=9; return out; }
+  let k=nxt_curve(j[7],i); let rgb=array(3); c=0;
+  while c<3 {
+    if anchor[c]<0 || anchor[c]>1 || abs(pred[c]-anchor[c])>p[9] { out[0]=9; return out; }
+    let v=nxc_eval(k,c,pred[c]);
+    if v<0 || (p[0]<1000 && out[6+c]==255) { out[0]=10; return out; }
+    if p[0]<1000 {
+      let q=out[6+c]/255; q=q*q; let b=q/((1-q)*j[3]); v=b+p[0]*(v-b)/1000;
+    }
+    rgb[c]=nxc_display(v,j[3]); c=c+1;
+  }
+  out[0]=7; if reason==4 { out[0]=8; } out[1]=local[1];
+  c=0; while c<3 { out[6+c]=rgb[c]; c=c+1; } return out;
+}
+fn jsf_run(j,a,seed,p,u,q) {
+  assert(q[0]==0 || p[5]==1000);
+  let online=moc_run(j,a,seed,p,u); let area=j[0]*j[1]; let n=area*j[2];
+  let rgb=array(3*n); let reason=array(n); let source=array(n); let local=array(n); let valn=array(n); let base=array(n); let fit=array(n);
+  let counts=array(11*j[2]); let model_status=array(j[2]*len(seed[2])); let f=0;
+  while f<j[2] {
+    let models=list();
+    if f>=seed[0] && f<p[0] && q[0]>0 {
+      models=jsf_models(j,a,seed,online[11][f],f,q);
+      let k=0; while k<len(models) { model_status[f*len(seed[2])+k]=models[k][0]; k=k+1; }
+    }
+    let i=0; while i<area {
+      let at=f*area+i; let r=jsf_pixel(j,a,seed,online,models,at,q);
+      reason[at]=r[0]; source[at]=r[1]; local[at]=r[2]; valn[at]=r[3]; base[at]=r[4]; fit[at]=r[5];
+      let c=0; while c<3 { rgb[3*at+c]=r[6+c]; c=c+1; }
+      let k=11*f+r[0]; counts[k]=counts[k]+1; i=i+1;
+    } f=f+1;
+  }
+  let out=list(); push(out,rgb); push(out,reason); push(out,source); push(out,local); push(out,valn); push(out,base); push(out,fit);
+  push(out,counts); push(out,model_status); push(out,online); return out;
+}
