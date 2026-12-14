@@ -1,0 +1,12 @@
+use "../lib/neural_stream_attention_train.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let steps=nlf_int(arg(2),0,32); let rate=nlf_int(arg(3),1,2000)/1000; let repeats=nlf_int(arg(4),1,4);
+  let ck=nra_load(read("residual-attention.json")); let job=nrs_read(read("latent-training.json"));
+  let z=ck[0][3]; let per=job[2]*job[3]/4; let n=job[1]*per;
+  let r=nrs_train(ck[1],nra_bank(job,ck[0],seed,repeats),n,ck[2],z,per,ck[3],steps,rate);
+  let raw=nra_pack(ck[0],r[0],ck[2],ck[3]); nra_load(raw);
+  let s=concat("{\"schema\":\"nex-stream-attention-training/1\",\"loss\":",mpg_array(r[1]));
+  s=concat(s,concat(",\"account\":",mpg_array(nrs_account(n,per,ck[3],ck[2],z)))); s=concat(s,"}");
+  if mode==0 { write_text("stream-attention.json",raw); write_text("stream-attention-training.json",s); } print(s);
+}

@@ -1,0 +1,44 @@
+# Exact sparse-row traversal. No full N by N probability matrix is retained.
+use "neural_residual_attention_grad.nex";
+fn nrs_count(n,per,mode) {
+  nlf_int(n,1,256); nlf_int(per,1,n); nlf_int(mode,1,5); assert(n%per==0);
+  if mode==1 { return 1; }
+  if mode==4 { return per; }
+  if mode==5 { return n/per; }
+  return n;
+}
+fn nrs_key(i,j,per,mode) {
+  if mode==1 { return i; }
+  if mode==4 { return floor(i/per)*per+j; }
+  if mode==5 { return i%per+j*per; }
+  return j;
+}
+fn nrs_row(q,k,prob,i,a,per,mode,count) {
+  let high=0-1e100; let scale=sqrt(a); let j=0;
+  while j<count {
+    let at=nrs_key(i,j,per,mode); let score=0;
+    if mode>=3 {
+      let c=0; while c<a { score=score+q[i*a+c]*k[at*a+c]/scale; c=c+1; }
+    }
+    prob[j]=score; high=max(high,score); j=j+1;
+  }
+  let total=0; j=0;
+  while j<count { prob[j]=exp(prob[j]-high); total=total+prob[j]; j=j+1; }
+  assert(total>0); j=0;
+  while j<count { prob[j]=prob[j]/total; j=j+1; } return total;
+}
+fn nrs_forward(w,x,n,d,a,z,per,mode) {
+  let count=nrs_count(n,per,mode);
+  assert(len(w)==nra_size(d,a,z) && len(x)==n*d); nt_finite(x); nt_finite(w);
+  let q=nra_project(w,x,n,d,a,0); let k=nra_project(w,x,n,d,a,a*d);
+  let v=nra_project(w,x,n,d,a,2*a*d); let ctx=array(n*a); let prob=array(count);
+  let i=0; while i<n {
+    nrs_row(q,k,prob,i,a,per,mode,count); let j=0;
+    while j<count {
+      let at=nrs_key(i,j,per,mode); let c=0;
+      while c<a { ctx[i*a+c]=ctx[i*a+c]+prob[j]*v[at*a+c]; c=c+1; } j=j+1;
+    } i=i+1;
+  }
+  let y=nra_project(w,ctx,n,a,z,3*a*d);
+  let out=list(); push(out,q); push(out,k); push(out,v); push(out,ctx); push(out,y); return out;
+}

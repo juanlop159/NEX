@@ -1,0 +1,50 @@
+# Bounded larger image/video layout and compatible clip data schema.
+use "neural_stream_attention_grad.nex";
+use "neural_residual_attention_io.nex";
+fn nrs_layout(f,w,h,c,seed) {
+  nlf_int(f,1,4); nlf_int(w,2,16); nlf_int(h,2,16); assert(w%2==0 && h%2==0);
+  assert(f*w*h/4<=256 && len(c)==2 && abs(c[0])<=1 && abs(c[1])<=1);
+  nlf_int(seed,1,2147483646);
+  let r=list(); push(r,1); push(r,f); push(r,w); push(r,h); push(r,c); return r;
+}
+fn nrs_read(raw) {
+  assert(len(raw)<=2097152); let j=json_parse(raw);
+  assert(len(j)==14 && json_get(j,"schema")=="nex-latent-clips/1");
+  let n=nlf_int(json_get(j,"clips"),1,8); let f=nlf_int(json_get(j,"frames"),1,4);
+  let w=nlf_int(json_get(j,"width"),2,16); let h=nlf_int(json_get(j,"height"),2,16);
+  assert(w%2==0 && h%2==0 && f*w*h/4<=256 && n*f*w*h/4<=512);
+  let rgb=json_get(j,"rgb8"); let conditions=json_get(j,"conditions_q1000");
+  assert(len(rgb)==n*f*w*h*3 && len(conditions)==2*n);
+  let x=array(len(rgb)); let i=0;
+  while i<len(rgb) { x[i]=nlf_int(rgb[i],0,255)/127.5-1; i=i+1; }
+  let c=array(len(conditions)); i=0;
+  while i<len(c) { c[i]=nlf_int(conditions[i],0-1000,1000)/1000; i=i+1; }
+  let tokens=nv_patch(x,n*f,h,w,3,1,2,2);
+  let out=list(); push(out,n); push(out,f); push(out,w); push(out,h); push(out,c); push(out,tokens); return out;
+}
+fn nrs_velocity(ck,w,lat,t,layout,a,mode,gain) {
+  assert(gain>=0 && gain<=1);
+  let z=ck[3]; let n=layout[1]*layout[2]*layout[3]/4; let per=layout[2]*layout[3]/4;
+  let x=nra_features(lat,t,layout,0,z); let v=nra_base(ck[1],x,n,z,ck[4]);
+  if gain==0 { return v; }
+  let r=nrs_forward(w,x,n,z+6,a,z,per,mode)[4]; let i=0;
+  while i<len(v) { v[i]=v[i]+gain*r[i]; i=i+1; } return v;
+}
+fn nrs_sample(ck,w,layout,a,mode,seed,steps,method,gain) {
+  nlf_int(steps,1,32); nlf_int(method,0,1);
+  let z=ck[3]; let n=layout[1]*layout[2]*layout[3]/4;
+  let x=nlp_noise(n*z,seed)[0]; let k=0;
+  while k<steps {
+    let t=k/steps; let end=(k+1)/steps; let v=nrs_velocity(ck,w,x,t,layout,a,mode,gain);
+    if method==0 { x=nv_flow_euler(x,v,t,end); } else {
+      let q=nv_flow_euler(x,v,t,end); let v1=nrs_velocity(ck,w,q,end,layout,a,mode,gain);
+      x=nv_flow_heun(x,v,v1,t,end);
+    } k=k+1;
+  }
+  let tokens=array(n*12); let i=0;
+  while i<n {
+    let y=nlc_decode(ck[0],nlf_row(x,i,z),ck[2],z); let j=0;
+    while j<12 { tokens[12*i+j]=y[j]; j=j+1; } i=i+1;
+  }
+  let out=list(); push(out,x); push(out,nld_rgb(tokens,layout[1],layout[2],layout[3])); return out;
+}

@@ -1,0 +1,13 @@
+use "../lib/neural_stream_attention_train.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let base=nra_load(read("residual-attention.json")); let fit=nra_load(read("stream-attention.json"));
+  assert(base[2]==fit[2] && base[3]==fit[3]);
+  assert(nlw_pack(base[0][0],base[0][1],base[0][2],base[0][3],base[0][4])==nlw_pack(fit[0][0],fit[0][1],fit[0][2],fit[0][3],fit[0][4]));
+  let job=nrs_read(read("latent-heldout.json")); let z=base[0][3]; let per=job[2]*job[3]/4; let n=job[1]*per;
+  let bank=nra_bank(job,base[0],seed,2);
+  let b=nrs_loss(base[1],bank,n,base[2],z,per,base[3],0); let q=nrs_loss(fit[1],bank,n,fit[2],z,per,fit[3],0);
+  let s=concat("{\"schema\":\"nex-stream-attention-heldout/1\",\"before\":",text(b[0]));
+  s=concat(s,concat(",\"after\":",text(q[0]))); s=concat(s,concat(",\"no_attention\":",text(b[2]))); s=concat(s,"}");
+  if mode==0 { write_text("stream-attention-heldout.json",s); } print(s);
+}
