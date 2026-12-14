@@ -1,6 +1,6 @@
 use "../lib/neural_factorized_stack.nex";
 fn main() {
-  let j=json_parse(read("factorized-kernel.json")); assert(len(j)==16 && json_get(j,"schema")=="nex-factorized-kernel/1");
+  let j=json_parse(read("factorized-kernel.json")); assert(len(j)==18 && json_get(j,"schema")=="nex-factorized-kernel/1");
   let q=json_get(j,"config"); assert(len(q)==8); let c=nft_config(q[0],q[1],q[2],q[3],q[4],q[5],q[6],q[7]);
   let n=nlf_int(json_get(j,"tokens"),1,256); let per=nlf_int(json_get(j,"per_frame"),1,n); let t=json_get(j,"time");
   let w=nlw_check(json_get(j,"weights"),nft_size(c)); let x=json_get(j,"x"); let ctx=json_get(j,"context"); let dy=json_get(j,"dy");
