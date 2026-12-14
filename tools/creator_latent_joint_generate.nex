@@ -1,0 +1,16 @@
+use "../lib/neural_latent_joint_generate.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let ck=nlj_load(read("joint-latent-flow.json")); let seed=nlf_int(arg(1),1,2147483646);
+  let w=nlf_int(arg(2),2,8); let h=nlf_int(arg(3),2,8); let c=array(2);
+  c[0]=nlf_int(arg(4),0-1000,1000)/1000; c[1]=nlf_int(arg(5),0-1000,1000)/1000;
+  let layout=nld_layout(ck[5],w,h,c,seed); let steps=nlf_int(arg(6),1,32); let method=nlf_int(arg(7),0,1);
+  let r=nlj_sample(ck[0],ck[1],layout,ck[2],ck[3],ck[4],seed,steps,method);
+  if mode==0 {
+    let t=0; while t<ck[5] {
+      let rgb=array(w*h*3); let i=0; while i<len(rgb) { rgb[i]=r[1][t*len(rgb)+i]; i=i+1; }
+      png(concat(concat("joint-latent-frame-",text(t)),".png"),w,h,rgb); t=t+1;
+    }
+    write_text("joint-latent-sample.json",mpg_array(r[0]));
+  }
+  print("nex-joint-latent-generated/1");
+}

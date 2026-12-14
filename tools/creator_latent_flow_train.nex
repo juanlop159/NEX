@@ -1,0 +1,7 @@
+use "../lib/neural_latent_checkpoint.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let job=nld_read(read("latent-training.json")); let policy=nlw_policy(read("latent-training-policy.json"));
+  let r=nlw_train(job,policy); let s=concat("{\"schema\":\"nex-latent-training-report/1\",\"codec_loss\":",mpg_array(r[1]));
+  s=concat(s,concat(",\"prior_loss\":",mpg_array(r[2]))); s=concat(s,"}");
+  if mode==0 { write_text("latent-flow.json",r[0]); write_text("latent-training-report.json",s); } print(s);
+}

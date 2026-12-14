@@ -1,0 +1,46 @@
+# Bounded, deterministic scalar neural network with explicit reverse-mode gradients.
+use "tensor.nex";
+fn nlf_int(v,lo,hi) { assert(v>=lo && v<=hi && floor(v)==v); return v; }
+fn nlf_size(d,h,o) { nlf_int(d,1,64); nlf_int(h,1,32); nlf_int(o,1,64); return h*(d+1)+o*(h+1); }
+fn nlf_next(s) { return (16807*s)%2147483647; }
+fn nlf_init(d,h,o,seed) {
+  nlf_int(seed,1,2147483646); let w=array(nlf_size(d,h,o)); let i=0; let s=seed;
+  while i<len(w) {
+    s=nlf_next(s); let scale=1/sqrt(d); if i>=h*(d+1) { scale=1/sqrt(h); }
+    w[i]=(2*s/2147483647-1)*scale; i=i+1;
+  } return w;
+}
+fn nlf_forward(w,x,d,h,o) {
+  assert(len(w)==nlf_size(d,h,o) && len(x)==d);
+  let z=array(h); let a=array(h); let y=array(o); let k=0;
+  while k<h {
+    let off=k*(d+1); let v=w[off+d]; let i=0;
+    while i<d { v=v+w[off+i]*x[i]; i=i+1; }
+    z[k]=v; a[k]=v/(1+abs(v)); k=k+1;
+  }
+  let base=h*(d+1); let j=0;
+  while j<o {
+    let off=base+j*(h+1); let v=w[off+h]; k=0;
+    while k<h { v=v+w[off+k]*a[k]; k=k+1; }
+    y[j]=v; j=j+1;
+  }
+  let out=list(); push(out,z); push(out,a); push(out,y); return out;
+}
+fn nlf_backward(w,x,f,dy,d,h,o,g) {
+  assert(len(dy)==o && len(g)==len(w)); let da=array(h); let base=h*(d+1); let j=0;
+  while j<o {
+    let off=base+j*(h+1); let k=0;
+    while k<h { g[off+k]=g[off+k]+dy[j]*f[1][k]; da[k]=da[k]+dy[j]*w[off+k]; k=k+1; }
+    g[off+h]=g[off+h]+dy[j]; j=j+1;
+  }
+  let dx=array(d); let k=0;
+  while k<h {
+    let q=1+abs(f[0][k]); let dz=da[k]/(q*q); let off=k*(d+1); let i=0;
+    while i<d { g[off+i]=g[off+i]+dz*x[i]; dx[i]=dx[i]+dz*w[off+i]; i=i+1; }
+    g[off+d]=g[off+d]+dz; k=k+1;
+  } return dx;
+}
+fn nlf_row(a,i,d) { let x=array(d); let k=0; while k<d { x[k]=a[i*d+k]; k=k+1; } return x; }
+fn nlf_step(w,g,rate) {
+  let a=array(len(w)); let i=0; while i<len(w) { a[i]=w[i]-rate*g[i]; i=i+1; } nt_finite(a); return a;
+}

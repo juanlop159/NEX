@@ -1,0 +1,34 @@
+# Strict versioned learned checkpoint; no training data embedded.
+use "neural_latent_generate.nex";
+fn nlw_check(w,n) {
+  assert(len(w)==n); let i=0; while i<n { assert(abs(w[i])<=10000); i=i+1; } return w;
+}
+fn nlw_pack(p,w,h,z,ph) {
+  let s=concat("{\"schema\":\"nex-latent-flow/1\",\"hidden\":",text(h));
+  s=concat(s,concat(",\"latent\":",text(z))); s=concat(s,concat(",\"prior_hidden\":",text(ph)));
+  s=concat(s,concat(",\"encoder\":",mpg_array(p[0]))); s=concat(s,concat(",\"decoder\":",mpg_array(p[1])));
+  s=concat(s,concat(",\"prior\":",mpg_array(w))); return concat(s,"}");
+}
+fn nlw_load(raw) {
+  assert(len(raw)<=1048576); let j=json_parse(raw); assert(len(j)==14 && json_get(j,"schema")=="nex-latent-flow/1");
+  let h=nlf_int(json_get(j,"hidden"),2,32); let z=nlf_int(json_get(j,"latent"),2,8); let ph=nlf_int(json_get(j,"prior_hidden"),2,32);
+  let p=list(); push(p,nlw_check(json_get(j,"encoder"),nlf_size(12,h,z))); push(p,nlw_check(json_get(j,"decoder"),nlf_size(z,h,12)));
+  let w=nlw_check(json_get(j,"prior"),nlf_size(z+6,ph,z));
+  let out=list(); push(out,p); push(out,w); push(out,h); push(out,z); push(out,ph); return out;
+}
+fn nlw_policy(raw) {
+  assert(len(raw)<=16384); let j=json_parse(raw); assert(len(j)==20); let p=list();
+  push(p,nlf_int(json_get(j,"hidden"),2,32)); push(p,nlf_int(json_get(j,"latent"),2,8)); push(p,nlf_int(json_get(j,"prior_hidden"),2,32));
+  push(p,nlf_int(json_get(j,"seed"),1,2147483646)); push(p,nlf_int(json_get(j,"codec_steps"),0,128));
+  push(p,nlf_int(json_get(j,"prior_steps"),0,128)); push(p,nlf_int(json_get(j,"codec_rate_q1000"),1,2000)/1000);
+  push(p,nlf_int(json_get(j,"prior_rate_q1000"),1,2000)/1000); push(p,nlf_int(json_get(j,"temporal_q1000"),0,4000)/1000);
+  push(p,nlf_int(json_get(j,"noise_repeats"),1,4)); return p;
+}
+fn nlw_train(job,p) {
+  let h=p[0]; let z=p[1]; let ph=p[2]; let initial=nlc_init(h,z,p[3]);
+  let codec=nlc_train(initial,job[5],h,z,job[1],job[2]*job[3]/4,p[8],p[4],p[6]);
+  let lat=nlc_latents(codec[0],job[5],h,z); let bank=nlp_bank(job,lat,z,nlf_next(p[3]),p[9]);
+  let prior=nlp_train(nlf_init(z+6,ph,z,nlf_next(nlf_next(p[3]))),bank,ph,z,p[5],p[7]);
+  let raw=nlw_pack(codec[0],prior[0],h,z,ph); nlw_load(raw);
+  let out=list(); push(out,raw); push(out,codec[1]); push(out,prior[1]); return out;
+}

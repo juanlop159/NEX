@@ -1,0 +1,56 @@
+# Joint temporal cuboids: all latent frames at a spatial patch are one flow state.
+use "neural_latent_checkpoint.nex";
+fn nlj_coords(job,i) {
+  let per=job[2]*job[3]/4; let clip=floor(i/per); let p=i%per;
+  let w=job[2]/2; let h=job[3]/2; let r=array(4);
+  r[0]=job[4][2*clip]; r[1]=job[4][2*clip+1];
+  r[2]=2*(p%w+0.5)/w-1; r[3]=2*(floor(p/w)+0.5)/h-1; return r;
+}
+fn nlj_cuboid(lat,job,z,i) {
+  let per=job[2]*job[3]/4; let clip=floor(i/per); let p=i%per;
+  let r=array(job[1]*z); let f=0;
+  while f<job[1] { let k=0; while k<z {
+    r[f*z+k]=lat[((clip*job[1]+f)*per+p)*z+k]; k=k+1;
+  } f=f+1; } return r;
+}
+fn nlj_features(x,t,c) {
+  assert(len(c)==4); let d=len(x); let r=array(d+5); let i=0;
+  while i<d { r[i]=x[i]; i=i+1; }
+  r[d]=t; i=0; while i<4 { r[d+1+i]=c[i]; i=i+1; } return r;
+}
+fn nlj_bank(job,lat,z,seed,rep) {
+  let d=job[1]*z; let n=job[0]*job[2]*job[3]/4; nlf_int(rep,1,4);
+  assert(len(lat)==n*d); let x=array(n*rep*(d+5)); let y=array(n*rep*d); let i=0; let s=seed;
+  while i<n {
+    let v=nlj_cuboid(lat,job,z,i); let c=nlj_coords(job,i); let r=0;
+    while r<rep {
+      let q=nlp_noise(d,s); s=q[1]; s=nlf_next(s); let t=s/2147483647;
+      let feat=nlj_features(nv_flow_path(q[0],v,t),t,c); let row=i*rep+r; let k=0;
+      while k<d+5 { x[row*(d+5)+k]=feat[k]; k=k+1; }
+      k=0; while k<d { y[row*d+k]=v[k]-q[0][k]; k=k+1; } r=r+1;
+    } i=i+1;
+  }
+  let out=list(); push(out,x); push(out,y); return out;
+}
+fn nlj_loss(w,bank,h,d,grad) {
+  let n=len(bank[1])/d; assert(len(bank[0])==n*(d+5)); let g=array(len(w)); let s=0; let i=0;
+  while i<n {
+    let x=nlf_row(bank[0],i,d+5); let y=nlf_row(bank[1],i,d); let f=nlf_forward(w,x,d+5,h,d); let dy=array(d); let k=0;
+    while k<d { let q=f[2][k]-y[k]; s=s+q*q; dy[k]=2*q/(n*d); k=k+1; }
+    if grad { nlf_backward(w,x,f,dy,d+5,h,d,g); } i=i+1;
+  }
+  let r=list(); push(r,s/(n*d)); push(r,g); return r;
+}
+fn nlj_train(w,bank,h,d,steps,rate) {
+  nlf_int(steps,0,128); assert(rate>0 && rate<=2);
+  let hist=list(); let state=nlj_loss(w,bank,h,d,1); push(hist,state[0]); let i=0;
+  while i<steps {
+    let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let q=nlf_step(w,state[1],lr); let next=nlj_loss(q,bank,h,d,0);
+      if next[0]<=state[0] { w=q; accepted=1; } lr=lr/2; k=k+1;
+    }
+    state=nlj_loss(w,bank,h,d,1); push(hist,state[0]); i=i+1;
+  }
+  let r=list(); push(r,w); push(r,hist); return r;
+}

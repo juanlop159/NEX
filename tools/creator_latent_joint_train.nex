@@ -1,0 +1,11 @@
+use "../lib/neural_latent_joint_generate.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let ph=nlf_int(arg(2),2,32); let steps=nlf_int(arg(3),0,128); let rate=nlf_int(arg(4),1,2000)/1000; let rep=nlf_int(arg(5),1,4);
+  let ck=nlw_load(read("latent-flow.json")); let job=nld_read(read("latent-training.json")); let d=job[1]*ck[3];
+  let lat=nlc_latents(ck[0],job[5],ck[2],ck[3]); let bank=nlj_bank(job,lat,ck[3],nlf_next(seed),rep);
+  let r=nlj_train(nlf_init(d+5,ph,d,seed),bank,ph,d,steps,rate);
+  let raw=nlj_pack(ck[0],r[0],ck[2],ck[3],ph,job[1]); nlj_load(raw);
+  let s=concat("{\"schema\":\"nex-joint-latent-training/1\",\"loss\":",mpg_array(r[1])); s=concat(s,"}");
+  if mode==0 { write_text("joint-latent-flow.json",raw); write_text("joint-latent-training-report.json",s); } print(s);
+}
