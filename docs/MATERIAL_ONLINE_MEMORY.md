@@ -138,7 +138,19 @@ against competitive methods remain separate work.
     python3 -Bu tests/material_online_eval_check.py /absolute/path/to/nex
     python3 -Bu tests/material_online_mesh_check.py /absolute/path/to/nex
 
-Each accepts --route run or --route interpret for isolation. The
+For an opt-in combined audit (after build):
+
+    python3 -Bu tests/material_research_suite.py /absolute/path/to/nex --report /tmp/nex-online-audit.json
+
+Add --parents to run the nine upstream material suites before the
+three current suites. The runner stops at the first nonzero exit,
+reports exact Git HEAD, tracked-tree cleanliness, executable and
+stdout/stderr SHA-256 and wall time, and refuses overwriting an
+existing report path. It does not register a new default CI job,
+prove native VM conformance or measure RSS. Run focused commands
+individually for RSS or route isolation.
+
+Each focused test accepts --route run or --route interpret for isolation. The
 six-frame fixture exercises novelty, relighting, conflict, invalid
 HDR inverse, budget, capacity, nearest replacement, same-frame
 conflict, occlusion, reappearance, cut, future mutations, preview,
