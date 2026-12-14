@@ -1,0 +1,21 @@
+use "material_patch_query.nex";
+use "json.nex";
+fn mpg_array(a) { let s="["; let i=0; while i<len(a) { if i>0 { s=concat(s,","); } s=concat(s,text(a[i])); i=i+1; } return concat(s,"]"); }
+fn mpg_pack(m) {
+  let s=concat("{\"schema\":\"nex-material-patches/1\",\"side\":",text(m[0])); s=concat(s,concat(",\"charts\":",text(m[1])));
+  s=concat(s,concat(",\"mass\":",mpg_array(m[2]))); s=concat(s,concat(",\"count\":",mpg_array(m[3]))); s=concat(s,concat(",\"rgb\":",mpg_array(m[4]))); s=concat(s,concat(",\"variance\":",mpg_array(m[5]))); return concat(s,"}");
+}
+fn mpg_model(j) {
+  assert(len(j)==14 && json_get(j,"schema")=="nex-material-patches/1");
+  let side=mpg_int(json_get(j,"side"),2,16); let charts=mpg_int(json_get(j,"charts"),1,8); let n=side*side*charts;
+  let mass=json_get(j,"mass"); let count=json_get(j,"count"); let rgb=json_get(j,"rgb"); let var=json_get(j,"variance"); assert(len(mass)==n && len(count)==n && len(rgb)==3*n && len(var)==n);
+  let i=0; while i<n { mpg_int(count[i],0,1024); assert(mass[i]>=0 && mass[i]<=count[i] && var[i]>=0 && var[i]<=1); assert((mass[i]==0 && count[i]==0) || (mass[i]>0 && count[i]>0)); let c=0; while c<3 { assert(rgb[3*i+c]>=0 && rgb[3*i+c]<=1); c=c+1; } i=i+1; }
+  let r=list(); push(r,side); push(r,charts); push(r,mass); push(r,count); push(r,rgb); push(r,var); return r;
+}
+fn mpg_load(raw) { assert(len(raw)<=524288); return mpg_model(json_parse(raw)); }
+fn mpg_samples_side(j,side) {
+  let ids=json_get(j,"ids"); let xy=json_get(j,"xy_q1000"); let rgb=json_get(j,"rgb_q1000"); let wt=json_get(j,"weight_q1000"); let n=len(ids); mpg_int(n,1,1024); assert(len(xy)==2*n && len(rgb)==3*n && len(wt)==n);
+  let x=array(2*n); let c=array(3*n); let w=array(n); let i=0; while i<2*n { x[i]=mpg_int(xy[i],0-1000,1000)/1000; i=i+1; } i=0; while i<3*n { c[i]=mpg_int(rgb[i],0,1000)/1000; i=i+1; } i=0; while i<n { w[i]=mpg_int(wt[i],1,1000)/1000; i=i+1; }
+  return mpg_train(side,json_get(j,"charts"),ids,x,c,w);
+}
+fn mpg_samples(j) { return mpg_samples_side(j,json_get(j,"side")); }

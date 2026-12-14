@@ -1,0 +1,9 @@
+# A bounded, explicit 2-D chart grid. No identity inference or extrapolation.
+fn mpg_int(v,lo,hi) { assert(v>=lo && v<=hi && floor(v)==v); return v; }
+fn mpg_stencil(side,x,y) {
+  mpg_int(side,2,16); assert(abs(x)<=1 && abs(y)<=1);
+  let u=(x+1)*(side-1)/2; let v=(y+1)*(side-1)/2;
+  let a=min(side-2,floor(u)); let b=min(side-2,floor(v)); let dx=u-a; let dy=v-b;
+  let r=array(8); r[0]=b*side+a; r[1]=r[0]+1; r[2]=r[0]+side; r[3]=r[2]+1;
+  r[4]=(1-dx)*(1-dy); r[5]=dx*(1-dy); r[6]=(1-dx)*dy; r[7]=dx*dy; return r;
+}

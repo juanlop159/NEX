@@ -1,0 +1,10 @@
+use "material_patch_pyramid.nex";
+fn mpp_pack(models) {
+  let s="{\"schema\":\"nex-material-pyramid/1\",\"levels\":["; let i=0;
+  while i<len(models) { if i>0 { s=concat(s,","); } s=concat(s,mpg_pack(models[i])); i=i+1; } return concat(s,"]}");
+}
+fn mpp_load(raw) {
+  assert(len(raw)<=1048576); let j=json_parse(raw); assert(len(j)==4 && json_get(j,"schema")=="nex-material-pyramid/1");
+  let a=json_get(j,"levels"); mpg_int(len(a),2,3); let out=list(); let i=0;
+  while i<len(a) { let m=mpg_model(a[i]); if i==0 { mpg_int(m[0],2,4); } else { assert(m[0]==2*out[i-1][0]-1 && m[1]==out[i-1][1]); } push(out,m); i=i+1; } return out;
+}

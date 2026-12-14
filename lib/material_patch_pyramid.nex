@@ -1,0 +1,19 @@
+# Optional multiscale fitting; every level is built from the same admitted raw samples.
+use "material_patch_io.nex";
+fn mpp_train(j,coarse,levels) {
+  mpg_int(coarse,2,4); mpg_int(levels,2,3); let out=list(); let side=coarse; let i=0;
+  while i<levels { push(out,mpg_samples_side(j,side)); side=2*side-1; i=i+1; } return out;
+}
+fn mpp_query(models,id,x,y,minmass,mincount,maxvar,mode) {
+  mpg_int(mode,0,1); let k=len(models)-1; let r=array(7);
+  while k>=0 { let a=mpg_query(models[k],id,x,y,minmass,mincount,maxvar);
+    if a[3] { let c=0; while c<6 { r[c]=a[c]; c=c+1; } r[6]=k+1; return r; }
+    if mode==0 { return r; } k=k-1;
+  } return r;
+}
+fn mpp_render(models,id,w,h,minmass,mincount,maxvar,mode) {
+  mpg_int(w,2,128); mpg_int(h,2,128); mpg_int(id,1,models[0][1]); let rgb=array(3*w*h); let mask=array(3*w*h); let levels=array(3*w*h); let i=0;
+  while i<w*h { let r=mpp_query(models,id,2*(i%w+0.5)/w-1,2*(floor(i/w)+0.5)/h-1,minmass,mincount,maxvar,mode); let c=0;
+    while c<3 { rgb[3*i+c]=floor(255*max(0,min(1,r[c]))+0.5); mask[3*i+c]=255*r[3]; levels[3*i+c]=r[6]; c=c+1; } i=i+1; }
+  let out=list(); push(out,rgb); push(out,mask); push(out,levels); return out;
+}

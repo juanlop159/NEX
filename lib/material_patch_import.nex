@@ -1,0 +1,29 @@
+# Import trusted #103 capture exports into independent projected material charts.
+use "material_patch_io.nex";
+fn mpi_name(i,suffix) { return concat(concat(concat("capture_00",text(i)),"-"),suffix); }
+fn mpi_plan(j) {
+  let side=mpg_int(json_get(j,"side"),2,16); let before=mpg_int(json_get(j,"before_frame"),1,8); let horizon=mpg_int(json_get(j,"horizon"),1,8);
+  let rows=json_get(j,"charts"); mpg_int(len(rows),1,8); let i=0;
+  while i<len(rows) { let r=rows[i]; assert(len(r)==3); mpg_int(r[0],1,254); mpg_int(r[1],1,128); mpg_int(r[2],0,2);
+    let k=0; while k<i { assert(rows[k][0]!=r[0] || rows[k][1]!=r[1]); k=k+1; } i=i+1; }
+  let out=list(); push(out,side); push(out,before); push(out,horizon); push(out,rows); return out;
+}
+fn mpi_project(x,y,z,axis) { let a=array(2); a[0]=x; a[1]=y; if axis==1 { a[1]=z; } if axis==2 { a[0]=y; a[1]=z; } return a; }
+fn mpi_import(plan) {
+  let rows=plan[3]; let ids=list(); let xy=list(); let rgb=list(); let weight=list(); let allsrc=list(); let used=array(1025); let i=0;
+  while i<len(rows) {
+    let raw=read(mpi_name(i,"samples.json")); let meta=read(mpi_name(i,"provenance.json")); assert(len(raw)<=131072 && len(meta)<=16384);
+    let s=json_parse(raw); let m=json_parse(meta); assert(len(m)==12 && json_get(m,"schema")=="nex-material-capture/1");
+    assert(json_get(m,"object_id")==rows[i][0] && json_get(m,"face")==rows[i][1] && json_get(m,"before_frame")==plan[1] && json_get(m,"horizon")==plan[2]);
+    let chart=json_get(s,"chart_q1000"); let col=json_get(s,"albedo_q1000"); let wt=json_get(s,"weight_q1000"); let src=json_get(m,"sources"); let n=len(wt);
+    mpg_int(n,1,1024); assert(len(chart)==3*n && len(col)==3*n && len(src)==n && len(ids)+n<=1024); let prior=0; let k=0;
+    while k<n { let index=mpg_int(src[k],1,1024); assert(index>prior && used[index]==0); prior=index; used[index]=1;
+      let a=mpi_project(mpg_int(chart[3*k],0-1000,1000),mpg_int(chart[3*k+1],0-1000,1000),mpg_int(chart[3*k+2],0-1000,1000),rows[i][2]);
+      push(ids,i+1); push(xy,a[0]); push(xy,a[1]); let c=0; while c<3 { push(rgb,mpg_int(col[3*k+c],0,1000)); c=c+1; } push(weight,mpg_int(wt[k],1,1000)); push(allsrc,index); k=k+1; }
+    i=i+1;
+  }
+  let s=concat("{\"side\":",text(plan[0])); s=concat(s,concat(",\"charts\":",text(len(rows)))); s=concat(s,concat(",\"ids\":",mpg_array(ids))); s=concat(s,concat(",\"xy_q1000\":",mpg_array(xy))); s=concat(s,concat(",\"rgb_q1000\":",mpg_array(rgb))); s=concat(s,concat(",\"weight_q1000\":",mpg_array(weight))); s=concat(s,"}");
+  let map="["; i=0; while i<len(rows) { if i>0 { map=concat(map,","); } map=concat(map,mpg_array(rows[i])); i=i+1; } map=concat(map,"]");
+  let m=concat("{\"schema\":\"nex-material-chart-map/1\",\"before_frame\":",text(plan[1])); m=concat(m,concat(",\"horizon\":",text(plan[2]))); m=concat(m,concat(",\"charts\":",map)); m=concat(m,concat(",\"sample_sources\":",mpg_array(allsrc))); m=concat(m,"}");
+  let out=list(); push(out,s); push(out,m); return out;
+}

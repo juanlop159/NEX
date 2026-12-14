@@ -1,0 +1,5 @@
+use "../lib/material_patch_import.nex";
+fn main() {
+  let mode=mpg_int(arg(0),0-1,0); let plan=mpi_plan(json_parse(read("patch-import.json"))); let r=mpi_import(plan);
+  if mode==0 { write_text("patch-samples.json",r[0]); write_text("patch-chart-map.json",r[1]); } print("nex-material-chart-map/1");
+}

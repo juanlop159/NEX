@@ -1,0 +1,6 @@
+use "../lib/material_patch_io.nex";
+fn main() {
+  let mode=mpg_int(arg(0),0-1,0); let m=mpg_load(read("material-patches.json")); let id=mpg_int(arg(1),1,m[1]); let w=mpg_int(arg(2),2,128); let h=mpg_int(arg(3),2,128);
+  let mass=mpg_int(arg(4),1,1024000)/1000; let count=mpg_int(arg(5),1,1024); let variance=mpg_int(arg(6),0,1000000)/1000000;
+  let r=mpg_render(m,id,w,h,mass,count,variance); if mode==0 { png("patch-material.png",w,h,r[0]); png("patch-coverage.png",w,h,r[1]); } print("nex-material-patches/1");
+}
