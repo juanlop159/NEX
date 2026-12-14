@@ -1,0 +1,18 @@
+# Bounded backtracking on rendered continuous RGB/change objective.
+use "neural_attention_rollout_loss.nex";
+fn nro_train(ck,w,bank,a,mode,steps,temporal,updates,rate) {
+  nlf_int(updates,0,32); assert(rate>0 && rate<=1);
+  let hist=list(); let state=nro_loss(ck,w,bank,a,mode,steps,temporal,1);
+  let row=array(3); row[0]=state[0]; row[1]=state[1]; row[2]=state[2]; push(hist,row);
+  let i=0;
+  while i<updates {
+    let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=nlf_step(w,state[3],lr); let next=nro_loss(ck,trial,bank,a,mode,steps,temporal,0);
+      if next[0]<=state[0] { w=trial; accepted=1; } lr=lr/2; k=k+1;
+    }
+    state=nro_loss(ck,w,bank,a,mode,steps,temporal,1); let row=array(3);
+    row[0]=state[0]; row[1]=state[1]; row[2]=state[2]; push(hist,row); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); return out;
+}
