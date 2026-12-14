@@ -1,0 +1,10 @@
+use "../lib/neural_factorized_eval.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let split=nlf_int(arg(1),1,2); let seed=nlf_int(arg(2),1,2147483646);
+  let source="token-heldout.json"; let dest="factorized-heldout.json";
+  if split==2 { source="token-confirmation.json"; dest="factorized-confirmation.json"; }
+  let ck=nft_load(read("factorized-flow.json")); let data=ntc_data(read(source)); let r=nft_eval(ck,data,seed,2);
+  let s=concat("{\"schema\":\"nex-factorized-evaluation/1\",\"velocity_mse\":",mpg_array(r));
+  s=concat(s,concat(",\"distinct_swapped_clips\":",text(ntc_distinct_swaps(data)))); s=concat(s,"}");
+  if mode==0 { write_text(dest,s); } print(s);
+}
