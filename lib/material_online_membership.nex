@@ -1,0 +1,39 @@
+# Bounded online chart memory; all membership is explicit historical source indices.
+use "material_causal_chart_job.nex";
+fn moc_policy(raw) {
+  assert(len(raw)<=16384); let j=json_parse(raw); assert(len(j)==14);
+  let p=list(); push(p,mpg_int(json_get(j,"learn"),0,1));
+  push(p,mpg_int(json_get(j,"cap_per_chart"),1,128));
+  push(p,mpg_int(json_get(j,"max_add_per_chart_frame"),1,128));
+  push(p,mpg_int(json_get(j,"consistency_radius_q1000"),1,2000)/1000);
+  push(p,mpg_int(json_get(j,"max_delta_q1000"),0,1000));
+  push(p,mpg_int(json_get(j,"admit_novel"),0,1));
+  push(p,mpg_int(json_get(j,"replace_nearest"),0,1)); return p;
+}
+fn moc_members(j,m) {
+  let flags=array(j[0]*j[1]*j[2]); let i=0;
+  while i<len(m[3]) { flags[m[3][i]-1]=1; i=i+1; } return flags;
+}
+fn moc_counts(j,m,flags) {
+  let count=array(len(m[2])); let i=0;
+  while i<len(flags) {
+    if flags[i] { let id=mcr_chart(m[2],j[4][i],j[5][i]); assert(id>0); count[id-1]=count[id-1]+1; }
+    i=i+1;
+  } return count;
+}
+fn moc_snapshot(j,m,flags,before) {
+  let src=list(); let area=j[0]*j[1]; let id=1;
+  while id<=len(m[2]) {
+    let i=0; while i<before*area {
+      if flags[i] && mcr_chart(m[2],j[4][i],j[5][i])==id { push(src,i+1); }
+      i=i+1;
+    } id=id+1;
+  }
+  let copy=array(len(flags)); let i=0;
+  while i<len(flags) { copy[i]=flags[i]; if i>=before*area { assert(copy[i]==0); } i=i+1; }
+  let r=list(); push(r,before); push(r,m[1]); push(r,m[2]); push(r,src); push(r,copy); return r;
+}
+fn moc_seed(j,m,u) {
+  let flags=moc_members(j,m); let counts=moc_counts(j,m,flags); let i=0;
+  while i<len(counts) { assert(counts[i]>0 && counts[i]<=u[1]); i=i+1; } return flags;
+}
