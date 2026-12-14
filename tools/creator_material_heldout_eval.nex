@@ -37,7 +37,7 @@ fn main() {
   }
   if mode==0 {
     let s=concat("{\"schema\":\"nex-material-heldout-report/1\",\"charts\":",text(charts));
-    s=concat(s,concat(",\"metrics\":",mpg_array(out))); write("material-heldout-report.json",concat(s,"}"));
+    s=concat(s,concat(",\"metrics\":",mpg_array(out))); write_text("material-heldout-report.json",concat(s,"}"));
   }
   print("nex-material-heldout-report/1");
 }
