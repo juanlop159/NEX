@@ -105,6 +105,30 @@ def render(args, job, i, d):
                 protected=event["protected"])
 
 
+def stabilize(args, job, i, d, outputs):
+    """Use a verified predecessor only inside the current reference segment."""
+    if not i or "stability" not in job:
+        return {}
+    ref, mask = job["guides"][i]
+    prior, old_mask = job["guides"][i-1]
+    if not ref or prior != ref:
+        return {}
+    previous = read(args.out/f"frame_{i-1:03}.png")
+    require(sha(previous) == outputs[i-1], "previous output changed before stabilization")
+    (d/"previous.png").write_bytes(previous)
+    if old_mask:
+        data = read(args.guides/old_mask)
+        require(sha(data) == job["guide_hashes"][old_mask], "changed previous mask")
+        (d/"previous-mask.png").write_bytes(data)
+    cmd = [args.nex, "run", ROOT/"tools/vision_stability.nex", "0", str(job["width"]),
+           str(job["height"]), str(job["stability"]), "1" if mask else "0", "1" if old_mask else "0"]
+    event = json.loads(subprocess.check_output(cmd, cwd=d))
+    require(event["schema"] == "nex-vision-stability/1" and event["mode"] == 0 and
+            0 <= event["stabilized"] <= job["width"]*job["height"], "invalid stabilization event")
+    (d/"stable.png").replace(d/"detail.png")
+    return dict(stabilized=event["stabilized"])
+
+
 def inputs(args):
     names = sorted(args.source.glob("frame_*.png"))
     require(1 <= len(names) <= 1000, "expected 1 to 1000 frames")
@@ -131,8 +155,13 @@ def inputs(args):
                    strength=64 if args.strength is None else args.strength)
         for name in ("lib/vision_reference.nex", "tools/vision_reference.nex"):
             job["sources"][name] = sha(read(ROOT/name))
+        if args.stability:
+            job["stability"] = args.stability
+            name = "tools/vision_stability.nex"
+            job["sources"][name] = sha(read(ROOT/name))
     else:
-        require(args.radius is None and args.strength is None, "motion options require --guides")
+        require(args.radius is None and args.strength is None and not args.stability,
+                "motion options require --guides")
     return names, model, job
 
 
@@ -181,6 +210,7 @@ def execute(args):
                 (d/"frame.png").write_bytes(data)
                 (d/"detail.json").write_bytes(model)
                 extra = render(args, job, i, d)
+                extra.update(stabilize(args, job, i, d, outputs))
                 image = read(d/"detail.png")
                 require(dims(image) == (2*w, 2*h), "wrong output shape")
             require(sha(read(args.nex, 64 << 20)) == job["binary"] and
@@ -207,6 +237,8 @@ if __name__ == "__main__":
     p.add_argument("--guides", type=Path, help="optional earlier references, cuts and protection masks")
     p.add_argument("--radius", type=int, choices=range(7), help="search in output pixels (default 4)")
     p.add_argument("--strength", type=int, choices=range(1, 65), metavar="1..64")
+    p.add_argument("--stability", type=int, choices=range(33), default=0, metavar="0..32",
+                   help="max previous detail weight in units of 1/64 within a reference interval")
     p.add_argument("--limit", type=int, default=1000)
     p.add_argument("--resume", action="store_true")
     args = p.parse_args()

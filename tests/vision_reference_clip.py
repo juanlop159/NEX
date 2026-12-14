@@ -1,4 +1,4 @@
-"""Score four 2x policies against a supplied earlier key and subsequent RGB8 frames."""
+"""Score five 2x policies against a supplied earlier key and subsequent RGB8 frames."""
 import argparse
 from hashlib import sha256
 import json
@@ -43,7 +43,8 @@ def score(args):
                   target_width=w, target_height=h, start=args.start, count=args.count, methods={})
     guided = ["--guides", work/"prior"]
     for method, extra in (("spatial", []), ("static", guided+["--radius", "0"]),
-                          ("full", guided), ("half", guided+["--strength", "32"])):
+                          ("full", guided), ("half", guided+["--strength", "32"]),
+                          ("stable", guided+["--strength", "32", "--stability", "32"])):
         dest = work/method
         cmd = [sys.executable, "-B", TOOLS/"vision_detail_sequence.py", "--source", work/"low",
                "--nex", exe, "--model", model, "--out", dest, *extra]

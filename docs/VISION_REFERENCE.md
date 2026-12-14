@@ -65,7 +65,7 @@ cp "$NEXT_KEY" "$WORK/guides/reference_007.png"
 render_clip() {
   python3 -B "$SRC/tools/vision_detail_sequence.py" --nex "$EXE" \
     --source "$FRAMES" --out "$WORK/result" --model "$WORK/detail.json" \
-    --guides "$WORK/guides" --radius 4 --strength 32 "$@"
+    --guides "$WORK/guides" --radius 4 --strength 32 --stability 32 "$@"
 }
 render_clip --limit 1
 render_clip --resume
@@ -88,7 +88,36 @@ the model, the active reference and any current mask. Restart validates
 the complete committed prefix and refuses a changed guide, radius or cap.
 Per-frame stdout includes reuse counts when a reference is active.
 Only output frames and receipts are persisted by the runner.
-No rendered frame becomes a new reference automatically.
+No rendered frame becomes a new motion-search key automatically.
+
+### Optional causal stabilization
+
+When `--stability N` is positive, a second NEX pass can mix detail
+from the preceding verified output at the **same location**. This is
+independent of the reference match. The default is 0 (disabled).
+The upper bound is 32/64 so that at least half of the current
+prediction is retained. The pass runs only when two consecutive
+frames share an active reference. Cuts, new keys, the first frame,
+and protection on either side of a transition reset this history.
+On resume the previous output is checked against its digest again.
+The reference and stability strengths are part of job identity.
+
+For each channel the DC value is the 2×2 mean and the AC values are
+the four signed differences from that mean. Choose the smallest of
+the requested cap, 48 minus four times the maximum absolute DC change,
+and 96 minus the maximum absolute AC change. If that is positive, use
+it in units of 1/64 to mix the previous detail into the current block
+with the same gamut and rounding rules. Otherwise retain the current
+block exactly. The event counts eligible blocks, which can include
+identical predictions. This is a bounded causal filter. It can blur
+a moving texture when its average color hardly changes.
+
+For direct tests `tools/vision_stability.nex` takes mode, low width,
+low height, cap 1–32 and current/previous mask flags. Mode −1 reads no
+job files. Mode 0 expects compatible 2× reconstructions named
+`detail.png` and `previous.png` with exact block means, plus
+`protect.png` and/or `previous-mask.png` when flagged. It writes
+`stable.png`. Prefer the sequence runner to enforce provenance.
 
 ## Motion model and limits
 
@@ -121,6 +150,7 @@ cd "$SRC"
 python3 -B tests/vision_detail_check.py "$EXE"
 python3 -B tests/vision_detail_sequence_check.py "$EXE"
 python3 -B tests/vision_reference_check.py "$EXE"
+python3 -B tests/vision_stability_check.py "$EXE"
 python3 -B tests/vision_reference_benchmark.py "$EXE"
 ~~~
 
@@ -169,8 +199,11 @@ key. The originals are retained outside the inference directory.
 `measurements.json` includes input and model hashes, per-frame RGB8
 MSE and MSE of errors in successive changes. The latter excludes the
 jump from the key to the first prediction. Lower is better in both.
-There is no assertion about which control wins. All four policies
-must preserve exact per-channel block sums.
+There is no assertion about which control wins. All five policies
+must preserve exact per-channel block sums. They are spatial-only,
+stationary key, motion with full weight, motion with half weight,
+and half weight with stabilization 32. Use `--start 31` in a second
+fresh directory to reproduce the separate confirmation window.
 
 ## Scope of the initial M4 measurements
 
@@ -181,3 +214,22 @@ search. With a foreground occluder, mean error was 138.606 spatial,
 mask. On the deliberate alias control, error increased from 202.758
 spatial to 378.256 with search. Those results concern translated crops,
 not independent videos. No default for existing jobs was changed.
+
+A 256×144 Transit test used frame 18 as a reference for frames 19–27.
+Full motion reuse improved spatial MSE, but increased temporal error
+by 43.66% vs spatial-only. This motivated the separate stabilization
+experiment. With parameters frozen, frame 31 served as key for frames
+32–40 of the same animation. The reference was excluded from scoring.
+
+| Policy | RGB8 MSE | Adjacent difference MSE |
+|---|---:|---:|
+| Spatial only | 69.886 | 11.438 |
+| Stationary key | 40.597 | 12.973 |
+| Motion, 64 | 35.721 | 17.073 |
+| Motion, 32 | 46.108 | 11.896 |
+| Motion, 32 and stabilization, 32 | 45.463 | 10.368 |
+
+These are disjoint windows of the same procedural scene with an exact
+box reduction. They are not a perceptual study or a guarantee about
+unseen footage. This benchmark uses a supplied high-resolution key,
+which spatial-only reconstruction does not have.
