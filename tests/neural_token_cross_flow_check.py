@@ -69,13 +69,23 @@ def main():
                 model.write_bytes(raw)
                 call(route,'creator_token_cross_eval.nex',0,1,9182);eraw=(d/'token-cross-heldout.json').read_bytes()
                 near(json.loads(eraw)['velocity_mse'],evaluate(ck,h,9182))
+                assert json.loads(eraw)['distinct_swapped_clips']==sum(v!=h['contexts'][(i+1)%h['clips']] for i,v in enumerate(h['contexts']))
                 call(route,'creator_token_cross_eval.nex',0,2,311);craw=(d/'token-cross-confirmation.json').read_bytes()
                 near(json.loads(craw)['velocity_mse'],evaluate(ck,c,311))
+                assert json.loads(craw)['distinct_swapped_clips']==sum(v!=c['contexts'][(i+1)%c['clips']] for i,v in enumerate(c['contexts']))
                 call(route,'creator_token_cross_score.nex',0,2,1,123,124);sraw=(d/'token-cross-score.json').read_bytes()
                 near(json.loads(sraw)['rows'],scores(ck,c,(123,124),2,1))
+                assert json.loads(sraw)['distinct_swapped_clips']==json.loads(craw)['distinct_swapped_clips']
                 results.append((raw,rr,eraw,craw,sraw))
                 print(route,'mode',ck['mode'],'train',hist,'held neutral/matched/swapped/uniform',json.loads(eraw)['velocity_mse'],'confirmation RGB/detail/change',json.loads(sraw)['rows'],flush=True)
             raw,rr,ck,_=models[-1];model.write_bytes(raw)
+            # Malformed encoder or overlong contexts must not overwrite a valid evaluation.
+            heldpath=d/'token-heldout.json';heldraw=heldpath.read_bytes();evpath=d/'token-cross-heldout.json';evraw=evpath.read_bytes()
+            for bad in (dict(h,encoder=dict(meta,id='wrong-encoder')),dict(h,contexts=[h['contexts'][0]*3,h['contexts'][1]])):
+                heldpath.write_text(json.dumps(bad))
+                q=run(exe,route,'creator_token_cross_eval.nex',d,0,1,9182)
+                assert q.returncode!=0 and evpath.read_bytes()==evraw
+            heldpath.write_bytes(heldraw)
             # Generation requires neither labeled clips nor the separate visual checkpoint.
             for pth in (*d.glob('token-*-captions.json'),*(d/n for n in ('token-training.json','token-heldout.json','token-confirmation.json'))):pth.unlink()
             base.unlink();outputs=[]
