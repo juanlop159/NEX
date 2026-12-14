@@ -6,6 +6,7 @@ from neural_caption_adapter_oracle import unit
 from neural_motion_fixture import moving_clips
 from neural_residual_attention_quality_check import checkpoint
 from neural_token_cross_oracle import init,bank,loss,evaluate,sample,scores
+from neural_latent_oracle import init as mlp_init
 
 def near(a,b,eps=1e-8):
     assert len(a)==len(b)
@@ -19,6 +20,8 @@ def main():
     exe=a.nex.resolve(strict=True);routes=[];weights,p,_,_=fixture()
     vocab={c+'</w>':i for i,c in enumerate('abcdefghi')};vocab.update({'<|startoftext|>':9,'<|endoftext|>':10})
     cfg=[11,5,2,2,7,2,3];visual=checkpoint();visual['mode']=5
+    # Nonconstant RGB-dependent latents; the original calibration fixture has a zero encoder.
+    visual['base']['encoder']=mlp_init(12,2,2,91)
     def ids(s):return [9,*[ord(c)-97 for c in s.lower().split()],10]
     def context(s):
         x=reference(p,ids(s));return [v for i in range(0,len(x),4) for v in unit(x[i:i+4])]
@@ -58,6 +61,7 @@ def main():
                 assert ck['base']==visual and ck['encoder']==meta and ck['mode']==mode and ck['attention']==3
                 initial=dict(ck,weights=init(8,4,3,2,73));rows=bank(ck,data,73,1)
                 near([hist[0],hist[-1]],[loss(initial,rows)[1],loss(ck,rows)[1]])
+                assert rows[0][3]!=rows[1][3]
                 assert len(hist)==5 and hist[-1]<hist[0] and all(b<=a for a,b in zip(hist,hist[1:]))
                 assert base.read_bytes()==frozen;models.append((raw,rr,ck,hist))
             h=extract(route,1,held);c=extract(route,2,confirm)
