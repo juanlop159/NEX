@@ -1,0 +1,12 @@
+{
+  "hidden": 8,
+  "latent": 4,
+  "prior_hidden": 12,
+  "seed": 42,
+  "codec_steps": 32,
+  "prior_steps": 48,
+  "codec_rate_q1000": 500,
+  "prior_rate_q1000": 500,
+  "temporal_q1000": 500,
+  "noise_repeats": 2
+}
