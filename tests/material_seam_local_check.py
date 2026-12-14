@@ -1,7 +1,7 @@
 """Run compact seam repair and calibration against independent numerical oracles."""
 import argparse,json,pathlib,tempfile
 from film_test_io import run,read
-from material_seam_local_oracle import fixture,endpoints,seam_metrics,detail_metrics,select,raster
+from material_seam_local_oracle import fixture,endpoints,seam_metrics,detail_metrics,select,raster,detail_fixture
 
 def close(a,b):
     assert len(a)==len(b)
@@ -54,6 +54,14 @@ def main():
             pol.write_text(json.dumps(p));q=run(exe,route,'creator_material_seam_local_calibrate.nex',d,0)
             assert q.returncode==0 and json.loads(cr.read_bytes())['gain_q1000']==0,q.stderr
             (d/'local-seam-guard.json').write_text(json.dumps(g))
+            # A wider blend changes the previously protected near-interior band.
+            wide=dict(p,width_q1000=500)
+            widebest,widetrials=select(base,fitted,ep,cal,dc,wide,g)
+            assert widebest==0
+            pol.write_text(json.dumps(wide))
+            q=run(exe,route,'creator_material_seam_local_calibrate.nex',d,0);assert q.returncode==0,q.stderr
+            assert json.loads(cr.read_bytes())['gain_q1000']==0
+            pol.write_text(json.dumps(p))
             q=run(exe,route,'creator_material_seam_local_calibrate.nex',d,0);assert q.returncode==0 and cr.read_bytes()==craw,q.stderr
             pol.write_text(json.dumps(selected))
             invalid=json.loads(frozen[1]);invalid['levels'][0]['mass'][0]=1;f.write_text(json.dumps(invalid))
