@@ -3,7 +3,7 @@ use "material_temporal_fit.nex";
 fn mtp_pixel(j,a,online,i,p) {
   let out=array(8); let c=0; while c<3 { out[5+c]=online[0][3*i+c]; c=c+1; }
   let reason=online[1][i];
-  if reason!=6 && !(reason==4 && p[8]) { return out; }
+  if reason!=6 { if reason!=4 || p[8]==0 { return out; } }
   if p[0]==0 { out[0]=1; return out; }
   let f=floor(i/(j[0]*j[1])); let track=mtp_track(j,a,online[11][f],i,p);
   let q=mtp_forecast(track,f,p); c=0;
