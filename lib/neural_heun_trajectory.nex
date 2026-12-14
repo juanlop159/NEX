@@ -1,0 +1,36 @@
+# Exact discrete adjoint of the two-stage Heun sampler.
+use "neural_attention_rollout.nex";
+fn nhd_rollout(ck,w,layout,start,a,mode,steps,method,gain) {
+  nlf_int(steps,1,8); nlf_int(method,0,1); assert(gain>=0 && gain<=1);
+  let n=layout[1]*layout[2]*layout[3]/4; assert(len(start)==n*ck[3]);
+  let states=list(); let x=start; push(states,x); let k=0;
+  while k<steps {
+    let t=k/steps; let end=(k+1)/steps;
+    let v=nra_velocity(ck,w,x,t,layout,a,mode,gain);
+    let y=nv_flow_euler(x,v,t,end);
+    if method==0 { x=y; } else {
+      let v1=nra_velocity(ck,w,y,end,layout,a,mode,gain);
+      x=nv_flow_heun(x,v,v1,t,end);
+    }
+    push(states,x); k=k+1;
+  } return states;
+}
+fn nhd_reverse(ck,w,layout,states,a,mode,steps,method,terminal,g) {
+  assert(len(states)==steps+1);
+  if method==0 { return nro_reverse(ck,w,layout,states,a,mode,steps,terminal,g); }
+  nlf_int(method,1,1); let dx=terminal; let k=steps-1;
+  while k>=0 {
+    let t=k/steps; let end=(k+1)/steps; let dt=end-t; let x=states[k];
+    let v0=nra_velocity(ck,w,x,t,layout,a,mode,1);
+    let y=nv_flow_euler(x,v0,t,end);
+    let dv1=array(len(dx)); let i=0;
+    while i<len(dx) { dv1[i]=dt*dx[i]/2; i=i+1; }
+    let dy=nro_velocity_back(ck,w,y,end,layout,a,mode,dv1,g);
+    let dv0=array(len(dx)); i=0;
+    while i<len(dx) { dv0[i]=dt*dx[i]/2+dt*dy[i]; i=i+1; }
+    let back=nro_velocity_back(ck,w,x,t,layout,a,mode,dv0,g);
+    let prior=array(len(dx)); i=0;
+    while i<len(dx) { prior[i]=dx[i]+dy[i]+back[i]; i=i+1; }
+    dx=prior; k=k-1;
+  } return dx;
+}

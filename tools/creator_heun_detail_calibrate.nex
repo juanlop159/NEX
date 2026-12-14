@@ -1,0 +1,13 @@
+use "../lib/neural_heun_detail_calibration.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let steps=nlf_int(arg(1),1,32); let method=nlf_int(arg(2),0,1);
+  let seeds=array(2); seeds[0]=nlf_int(arg(3),1,2147483646); seeds[1]=nlf_int(arg(4),1,2147483646); assert(seeds[0]!=seeds[1]);
+  let base=nra_load(read("residual-attention.json")); let fit=nra_load(read("heun-detail-attention.json"));
+  assert(base[2]==fit[2] && base[3]==fit[3]);
+  assert(nlw_pack(base[0][0],base[0][1],base[0][2],base[0][3],base[0][4])==nlw_pack(fit[0][0],fit[0][1],fit[0][2],fit[0][3],fit[0][4]));
+  let job=nld_read(read("latent-calibration.json")); let r=nhd_score_select(base,fit,job,seeds,steps,method);
+  let s=concat("{\"schema\":\"nex-heun-detail-calibration/1\",\"selected_gain_q1000\":",text(r[0]));
+  s=concat(s,concat(",\"baseline\":",mpg_array(r[1])));
+  s=concat(s,concat(",\"trials\":",nra_rows_text(r[2]))); s=concat(s,"}");
+  if mode==0 { write_text("heun-detail-calibration.json",s); } print(s);
+}

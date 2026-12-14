@@ -1,0 +1,57 @@
+# Continuous decoded RGB, spatial finite differences and true temporal differences.
+use "neural_heun_trajectory.nex";
+use "neural_attention_rollout_loss.nex";
+fn nhd_pair(y,x,g,i,j,weight,den) {
+  let e=(y[i]-y[j])-(x[i]-x[j]); let q=2*weight*e/den;
+  g[i]=g[i]+q; g[j]=g[j]-q; return e*e;
+}
+fn nhd_detail(y,x,f,h,w,spatial,temporal) {
+  assert(spatial>=0 && spatial<=4 && temporal>=0 && temporal<=4);
+  let n=f*h*w*3; assert(len(y)==n && len(x)==n);
+  let g=array(n); let rgb=0; let edge=0; let change=0; let seam=0; let inside=0;
+  let edges=3*f*(h*(w-1)+w*(h-1)); let pairs=3*(f-1)*h*w;
+  let seam_count=3*f*(h*(w/2-1)+w*(h/2-1)); let interior_count=edges-seam_count;
+  let i=0;
+  while i<n {
+    let e=y[i]-x[i]; rgb=rgb+e*e; g[i]=2*e/n; i=i+1;
+  }
+  i=0;
+  while i<n {
+    let p=floor(i/3); let xx=p%w; let yy=floor(p/w)%h; let t=floor(p/(w*h));
+    if xx>0 {
+      let dx=nhd_pair(y,x,g,i,i-3,spatial,edges); edge=edge+dx;
+      if xx%2==0 { seam=seam+dx; } else { inside=inside+dx; }
+    }
+    if yy>0 {
+      let dy=nhd_pair(y,x,g,i,i-3*w,spatial,edges); edge=edge+dy;
+      if yy%2==0 { seam=seam+dy; } else { inside=inside+dy; }
+    }
+    if t>0 { change=change+nhd_pair(y,x,g,i,i-3*w*h,temporal,pairs); }
+    i=i+1;
+  }
+  rgb=rgb/n; edge=edge/edges; if pairs>0 { change=change/pairs; }
+  if seam_count>0 { seam=seam/seam_count; }
+  inside=inside/interior_count;
+  let metrics=array(6); metrics[0]=rgb+spatial*edge+temporal*change;
+  metrics[1]=rgb; metrics[2]=edge; metrics[3]=change; metrics[4]=seam; metrics[5]=inside;
+  let out=list(); push(out,metrics); push(out,g); return out;
+}
+fn nhd_terminal(ck,lat,target,layout,spatial,temporal,grad) {
+  let z=ck[3]; let h=ck[2]; let f=layout[1]; let w=layout[2]; let ht=layout[3]; let n=f*w*ht/4;
+  assert(len(lat)==n*z && len(target)==12*n);
+  let decoded=list(); let tokens=array(12*n); let i=0;
+  while i<n {
+    let d=nlf_forward(ck[0][1],nlf_row(lat,i,z),z,h,12); push(decoded,d);
+    let k=0; while k<12 { tokens[12*i+k]=d[2][k]; k=k+1; } i=i+1;
+  }
+  let y=nv_unpatch(tokens,f,ht,w,3,1,2,2); let x=nv_unpatch(target,f,ht,w,3,1,2,2);
+  let state=nhd_detail(y,x,f,ht,w,spatial,temporal); let dx=array(len(lat));
+  if grad {
+    let dy=nv_patch(state[1],f,ht,w,3,1,2,2); let scratch=array(len(ck[0][1])); i=0;
+    while i<n {
+      let q=nlf_backward(ck[0][1],nlf_row(lat,i,z),decoded[i],nlf_row(dy,i,12),z,h,12,scratch);
+      let c=0; while c<z { dx[i*z+c]=q[c]; c=c+1; } i=i+1;
+    }
+  }
+  let out=list(); push(out,state[0]); push(out,dx); return out;
+}
