@@ -1,0 +1,12 @@
+# Fit RGB together to the same regularized design matrix, using historical samples only.
+use "texture_field_solve.nex";
+fn ntf_fit(features,colors,weights,mode,ridge) {
+  let d=ntf_dim(mode); let n=len(weights); assert(n>0 && n<=1024 && len(features)==n*d && len(colors)==3*n && ridge>=0.000001 && ridge<=1);
+  let a=array(d*d); let b=array(3*d); let total=0; let i=0;
+  while i<n { let wt=weights[i]; assert(wt>0 && wt<=1); total=total+wt; let j=0;
+    while j<d { let x=features[i*d+j]; let k=0; while k<=j { a[j*d+k]=a[j*d+k]+wt*x*features[i*d+k]; k=k+1; }
+      let c=0; while c<3 { b[c*d+j]=b[c*d+j]+wt*x*colors[3*i+c]; c=c+1; } j=j+1; } i=i+1; }
+  i=0; while i<d { let j=0; while j<i { a[j*d+i]=a[i*d+j]; j=j+1; } if i>0 { a[i*d+i]=a[i*d+i]+ridge*total; } i=i+1; }
+  let l=ntf_cholesky(a,d); if len(l)==0 { return array(0); }
+  let out=array(3*d); let c=0; while c<3 { let q=array(d); i=0; while i<d { q[i]=b[c*d+i]; i=i+1; } let v=ntf_solve(l,q,d); i=0; while i<d { out[c*d+i]=v[i]; i=i+1; } c=c+1; } return out;
+}
