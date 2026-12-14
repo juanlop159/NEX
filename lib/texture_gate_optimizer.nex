@@ -1,0 +1,6 @@
+# Full-batch deterministic gradient descent; separate from fixture generation.
+use "texture_gate.nex";
+fn ntg_train(rows,updates) {
+  nxt_int(updates,1,512); let w=array(27); let i=0;
+  while i<updates { let g=ntg_gradient(rows,w); let j=0; while j<27 { w[j]=w[j]-100*g[j]; j=j+1; } i=i+1; } return w;
+}
