@@ -1,0 +1,17 @@
+# History in normalized object-local coordinates, strictly same object and face.
+use "mesh_transfer_memory.nex";
+fn ntx_distance(chart,i,j) {
+  let d=0; let c=0; while c<3 { let v=chart[3*i+c]-chart[3*j+c]; d=d+v*v; c=c+1; } return d;
+}
+fn ntx_neighbors(area,ids,faces,chart,bank,i,radius,horizon) {
+  let f=floor(i/area); let r2=radius*radius; let j=max(0,f-horizon)*area; let end=f*area; let rows=list();
+  while j<end { if bank[1][j] && ids[j]==ids[i] && faces[j]==faces[i] {
+    let d=ntx_distance(chart,i,j); if d<r2 { let a=array(4); a[0]=j; a[1]=d; a[2]=f-floor(j/area); a[3]=(1-d/r2)/a[2]; push(rows,a); }
+  } j=j+1; } return rows;
+}
+fn ntx_anchor(rows) {
+  assert(len(rows)>0); let best=0; let i=1;
+  while i<len(rows) { if rows[i][1]<=rows[best][1] { best=i; } i=i+1; } return rows[best];
+}
+fn ntx_color(bank,j) { let a=array(3); let c=0; while c<3 { a[c]=bank[0][3*j+c]; c=c+1; } return a; }
+fn ntx_color_dist(a,b) { let s=0; let c=0; while c<3 { let d=a[c]-b[c]; s=s+d*d; c=c+1; } return s/3; }

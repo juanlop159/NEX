@@ -1,0 +1,12 @@
+use "../lib/mesh_texture_restore.nex";
+use "../lib/mesh_transfer_io.nex";
+fn main() {
+  let j=nxt_read_descriptor(read("mesh-transfer.json")); let mode=nxt_int(arg(0),0-1,j[2]); let p=json_parse(read("texture-policy.json"));
+  let radius=nxt_int(json_get(p,"radius_q1000"),10,2000)/1000; let horizon=nxt_int(json_get(p,"horizon"),1,7);
+  let blend=nxt_int(json_get(p,"blend_q1000"),0,1000); let method=nxt_int(json_get(p,"method"),0,5); let threshold=nxt_int(json_get(p,"threshold_q1000"),1,1000)/1000;
+  let a=nxt_inputs(j); let r=ntx_restore(j[0],j[1],j[2],j[4],j[5],j[6],j[7],a[0],a[1],a[2],j[3],radius,horizon,blend,method,threshold);
+  let selected=0; let recovered=0; let variance=array(len(r[1])); let scale=array(len(r[1])); let i=0;
+  while i<len(r[1]) { selected=selected+a[2][i]; if r[1][i]>0 { recovered=recovered+1; } variance[i]=floor(1000000*r[3][i]+0.5); scale[i]=floor(1000*r[4][i]+0.5); i=i+1; }
+  if mode>=0 { nxt_save_rgb("frame_",j[0],j[1],j[2],r[0],mode); nxt_save_int("source_",j[0],j[1],j[2],r[1],mode); nxt_save_int("support_",j[0],j[1],j[2],r[2],mode); nxt_save_int("variance_",j[0],j[1],j[2],variance,mode); nxt_save_int("radius_",j[0],j[1],j[2],scale,mode); nxt_save_int("method_",j[0],j[1],j[2],r[5],mode); }
+  print(concat("{\"schema\":\"nex-texture-memory/1\",\"selected\":",concat(text(selected),concat(",\"recovered\":",concat(text(recovered),"}")))));
+}

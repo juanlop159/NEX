@@ -1,0 +1,24 @@
+# Analytic held-texture fixture, moving local coordinates and changing HDR response.
+# No texture labels or target values are passed to the restorer.
+use "mesh_texture_restore.nex";
+fn ntx_fixture(family,variant) {
+  nxt_int(family,0,5); nxt_int(variant,0,5); let w=6; let h=6; let t=5; let n=w*h*t;
+  let ids=array(n); let faces=array(n); let chart=array(3*n); let curves=array(9*n); let rgb=array(3*n); let obs=array(n); let eligible=array(n); let target=array(3*n); let i=0;
+  while i<n { let f=floor(i/36); let x=i%6; let y=floor(i/6)%6;
+    let u=(x-2.5)*0.28+0.055*(f-2); let v=(y-2.5)*0.28-0.04*(f-2); ids[i]=1; faces[i]=1;
+    if y>=3 { faces[i]=2; } if x==5 && f==2 { ids[i]=2; }
+    chart[3*i]=u; chart[3*i+1]=v; if f==0 || f==2 { obs[i]=1; } else { eligible[i]=1; }
+    let color=array(3); let a=0.5;
+    if family==1 { a=0.5+0.20*u-0.15*v; }
+    if family==2 { a=0.15; if (floor((u+2)*3+variant*0.21)+floor((v+2)*3))%2==0 { a=0.85; } }
+    if family==3 { a=0.5+0.36*sin(10*u+3*v+0.7*variant); }
+    if family==4 { a=0.15; if sin(8*(u*u+v*v)+0.4*variant)>0 { a=0.82; } }
+    if family==5 { a=0.5+0.25*sin(5*u+variant)*cos(5*v-0.4*variant); }
+    color[0]=a; color[1]=0.18+0.5*(1-a); color[2]=0.15+0.6*a;
+    let c=0; while c<3 { let k=9*i+3*c; curves[k]=0.025+0.01*c; curves[k+1]=0.35+0.13*f+0.1*c; curves[k+2]=0.06-0.02*c;
+      let q=color[c]; let hdr=curves[k]+q*(curves[k+1]+q*curves[k+2]); let b=nxc_display(hdr,1); target[3*i+c]=b;
+      let perturb=0; if eligible[i] { perturb=(10+9*(variant%3))*sin(7*i+3*c+variant); } else { perturb=(variant%3)*3*sin(5*i+c+variant); }
+      rgb[3*i+c]=floor(max(0,min(255,b+perturb))+0.5); c=c+1; } i=i+1;
+  }
+  let r=list(); push(r,w); push(r,h); push(r,t); push(r,ids); push(r,faces); push(r,chart); push(r,curves); push(r,rgb); push(r,obs); push(r,eligible); push(r,target); return r;
+}

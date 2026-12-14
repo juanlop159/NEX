@@ -1,0 +1,11 @@
+# Reproducible analytic fixture export. Targets are separate evaluation files.
+use "../lib/mesh_texture_fixture.nex";
+use "../lib/mesh_transfer_io.nex";
+fn ntx_mask_rgb(a) { let rgb=array(3*len(a)); let i=0; while i<len(rgb) { rgb[i]=255*a[floor(i/3)]; i=i+1; } return rgb; }
+fn main() {
+  let q=ntx_fixture(nxt_int(arg(0),0,5),nxt_int(arg(1),0,5)); let r=list(); let i=3;
+  while i<=6 { push(r,q[i]); i=i+1; }
+  write_text("mesh-transfer.json",nxt_descriptor(q[0],q[1],q[2],1,r));
+  nxt_save_rgb("candidate_",q[0],q[1],q[2],q[7],0); nxt_save_rgb("observed_",q[0],q[1],q[2],ntx_mask_rgb(q[8]),0);
+  nxt_save_rgb("eligible_",q[0],q[1],q[2],ntx_mask_rgb(q[9]),0); nxt_save_rgb("target_",q[0],q[1],q[2],q[10],0);
+}

@@ -1,0 +1,19 @@
+# Opt-in texture-aware restoration, preserving the parent transfer tool unchanged.
+use "mesh_texture_policy.nex";
+fn ntx_restore(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure,radius,horizon,blend,mode,threshold) {
+  let n=nxt_validate(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure);
+  assert(radius>=0.01 && radius<=2 && threshold>=0.001 && threshold<=1); nxt_int(horizon,1,7); nxt_int(blend,0,1000); nxt_int(mode,0,5);
+  let bank=nxt_bank(n,ids,curves,rgb,obs,exposure); let out=array(3*n); let src=array(n); let support=array(n); let variance=array(n); let scale=array(n); let methods=array(n); let i=0;
+  while i<n { let c=0; let ok=1; while c<3 { out[3*i+c]=rgb[3*i+c]; if rgb[3*i+c]==255 && blend<1000 { ok=0; } c=c+1; }
+    if eligible[i] && ids[i]>0 && blend>0 && mode>0 && ok {
+      let rows=ntx_neighbors(w*h,ids,faces,chart,bank,i,radius,horizon);
+      if len(rows)>0 { let policy=ntx_policy(rows,bank,curves,rgb,i,exposure,radius,threshold,mode);
+        if len(policy)>0 { let a=policy[0]; let r=policy[1]; let k=nxt_curve(curves,i); methods[i]=policy[2];
+        src[i]=a[0]+1; support[i]=r[1]; variance[i]=r[2]; scale[i]=r[3]; c=0;
+        while c<3 { let v=nxc_eval(k,c,r[0][c]); if blend<1000 { let q=rgb[3*i+c]/255; q=q*q; let base=q/((1-q)*exposure); v=base+blend*(v-base)/1000; }
+          out[3*i+c]=nxc_display(v,exposure); c=c+1; }
+        }
+      }
+    } i=i+1;
+  } let r=list(); push(r,out); push(r,src); push(r,support); push(r,variance); push(r,scale); push(r,methods); return r;
+}

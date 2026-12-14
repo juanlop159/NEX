@@ -1,0 +1,20 @@
+# A candidate is evidence, not a target. Ambiguous or saturated candidate inversions abstain.
+use "mesh_texture_kernel.nex";
+fn ntx_candidate(curves,rgb,i,exposure) {
+  let k=nxt_curve(curves,i); let color=array(3); let ok=1; let c=0;
+  while c<3 { let r=nxc_inverse(k,c,rgb[3*i+c],exposure); color[c]=r[0]; if r[1]==0 { ok=0; } c=c+1; }
+  let out=list(); push(out,color); push(out,ok); return out;
+}
+fn ntx_guided(rows,bank,candidate,threshold,radius) {
+  assert(len(candidate)==3 && threshold>0 && threshold<=1); let result=list(); let limit=threshold*threshold;
+  # Joint spatial/chromatic ranking with fixed normalization, no evaluation labels.
+  let best=2; let anchor=0-1; let i=0;
+  while i<len(rows) { let r=rows[i]; let d=ntx_color_dist(ntx_color(bank,r[0]),candidate);
+    if d<limit { let score=r[1]/(radius*radius)+d/limit; if score<=best { best=score; anchor=i; } } i=i+1; }
+  if anchor<0 { return result; }
+  let a=rows[anchor]; let color=ntx_color(bank,a[0]); let filtered=list(); i=0;
+  while i<len(rows) { let r=rows[i]; let c=ntx_color(bank,r[0]);
+    if ntx_color_dist(c,candidate)<limit && ntx_color_dist(c,color)<limit { push(filtered,r); } i=i+1; }
+  let agg=ntx_aggregate(filtered,bank,a,radius,threshold,3);
+  push(result,a); push(result,agg); return result;
+}
