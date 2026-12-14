@@ -1,0 +1,11 @@
+# Controlled dense chart fixture with continuous mixed-frequency material, no image input.
+use "../lib/texture_field_atlas.nex";
+fn ntf_fixture_color(x,y,z) {
+  let a=array(3); a[0]=0.48+0.16*sin(4*x)+0.12*cos(8*y); a[1]=0.46+0.17*cos(4*y)-0.1*sin(8*x); a[2]=0.45+0.1*x*y+0.12*sin(4*z)+0.1*cos(8*x); return a;
+}
+fn main() {
+  let side=nxt_int(arg(0),6,16); let chart=list(); let rgb=list(); let wt=list(); let i=0;
+  while i<side*side { let x=floor(1000*(2*(i%side+0.5)/side-1)+0.5); let y=floor(1000*(2*(floor(i/side)+0.5)/side-1)+0.5); let z=0; push(chart,x); push(chart,y); push(chart,z); let col=ntf_fixture_color(x/1000,y/1000,z); let c=0;
+    while c<3 { push(rgb,floor(1000*col[c]+0.5)); c=c+1; } push(wt,1000); i=i+1; }
+  let s=concat("{\"basis\":2,\"ridge_q1000000\":100,\"chart_q1000\":",nxt_text(chart)); s=concat(s,concat(",\"albedo_q1000\":",nxt_text(rgb))); s=concat(s,concat(",\"weight_q1000\":",nxt_text(wt))); write_text("material-samples.json",concat(s,"}"));
+}

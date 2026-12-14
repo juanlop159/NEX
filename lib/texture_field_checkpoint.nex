@@ -1,0 +1,13 @@
+# A fitted single material chart, independent of screen resolution and historical image files.
+use "texture_field_fit.nex";
+use "mesh_transfer_io.nex";
+fn ntf_pack(mode,ridge,count,weights) {
+  let d=ntf_dim(mode); nxt_int(count,max(6,d),1024); assert(ridge>=0.000001 && ridge<=1 && len(weights)==3*d);
+  let i=0; while i<len(weights) { assert(abs(weights[i])<=1000); i=i+1; }
+  let s=concat("{\"schema\":\"nex-material-field/1\",\"basis\":",text(mode)); s=concat(s,concat(",\"ridge\":",text(ridge))); s=concat(s,concat(",\"samples\":",text(count))); s=concat(s,concat(",\"weights\":",nxt_text(weights))); return concat(s,"}");
+}
+fn ntf_load(raw) {
+  assert(len(raw)<=8192); let j=json_parse(raw); assert(len(j)==10 && json_get(j,"schema")=="nex-material-field/1");
+  let mode=json_get(j,"basis"); let ridge=json_get(j,"ridge"); let count=json_get(j,"samples"); let w=json_get(j,"weights"); ntf_pack(mode,ridge,count,w);
+  let r=list(); push(r,mode); push(r,w); return r;
+}

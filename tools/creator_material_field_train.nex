@@ -1,0 +1,6 @@
+use "../lib/texture_field_atlas.nex";
+fn main() {
+  let mode=nxt_int(arg(0),0-1,0); let raw=read("material-samples.json"); assert(len(raw)<=262144); let j=ntf_sample_job(json_parse(raw));
+  if mode==0 { let w=ntf_fit(j[2],j[3],j[4],j[0],j[1]); assert(len(w)>0); write_text("material-field.json",ntf_pack(j[0],j[1],len(j[4]),w)); }
+  print("nex-material-field/1");
+}

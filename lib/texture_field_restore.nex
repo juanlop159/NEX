@@ -1,0 +1,18 @@
+# Opt-in implicit albedo field with local history support and candidate-preserving abstention.
+use "texture_field_validation.nex";
+fn ntf_restore(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure,radius,horizon,blend,mode,ridge) {
+  let n=nxt_validate(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure); nxt_int(mode,0,3);
+  assert(radius>=0.01 && radius<=2 && ridge>=0.000001 && ridge<=1); nxt_int(horizon,1,7); nxt_int(blend,0,1000);
+  let bank=nxt_bank(n,ids,curves,rgb,obs,exposure); let out=array(3*n); let source=array(n); let support=array(n); let fits=0; let cache=list(); let area=w*h; let i=0;
+  while i<n { if i%area==0 { cache=list(); } let c=0; let ok=1;
+    while c<3 { out[3*i+c]=rgb[3*i+c]; if rgb[3*i+c]==255 && blend<1000 { ok=0; } c=c+1; }
+    if eligible[i] && ids[i]>0 && blend>0 && ok {
+      let rows=ntx_neighbors(area,ids,faces,chart,bank,i,radius,horizon);
+      if len(rows)>0 { let at=ntf_cache_find(cache,ids[i],faces[i]); if at<0 { let chosen=mode; if mode==3 { chosen=ntf_select(area,ids,faces,chart,bank,i,horizon,ridge)[0]; } let m=list(); if chosen>=0 { m=ntf_history(area,ids,faces,chart,bank,i,chosen,horizon,ridge); } else { push(m,array(0)); push(m,0); } let row=list(); push(row,ids[i]); push(row,faces[i]); push(row,m); push(row,chosen); push(cache,row); at=len(cache)-1; if len(m[0])>0 { fits=fits+1; } }
+        let m=cache[at][2]; if len(m[0])>0 { let col=ntf_predict(m[0],ntf_at(chart,i,cache[at][3])); let anchor=ntx_anchor(rows); source[i]=anchor[0]+1; support[i]=m[1]; let k=nxt_curve(curves,i); c=0;
+          while c<3 { let v=nxc_eval(k,c,max(0,min(1,col[c]))); if blend<1000 { let q=rgb[3*i+c]/255; q=q*q; let base=q/((1-q)*exposure); v=base+blend*(v-base)/1000; } out[3*i+c]=nxc_display(v,exposure); c=c+1; }
+        }
+      }
+    } i=i+1;
+  } let r=list(); push(r,out); push(r,source); push(r,support); push(r,fits); return r;
+}

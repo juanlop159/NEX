@@ -1,0 +1,11 @@
+use "../lib/texture_field_restore.nex";
+use "../lib/mesh_transfer_io.nex";
+fn main() {
+  let j=nxt_read_descriptor(read("mesh-transfer.json")); let mode=nxt_int(arg(0),0-1,j[2]); let p=json_parse(read("field-policy.json"));
+  let radius=nxt_int(json_get(p,"radius_q1000"),10,2000)/1000; let horizon=nxt_int(json_get(p,"horizon"),1,7); let blend=nxt_int(json_get(p,"blend_q1000"),0,1000);
+  let basis=nxt_int(json_get(p,"basis"),0,3); let ridge=nxt_int(json_get(p,"ridge_q1000000"),1,1000000)/1000000;
+  let a=nxt_inputs(j); let r=ntf_restore(j[0],j[1],j[2],j[4],j[5],j[6],j[7],a[0],a[1],a[2],j[3],radius,horizon,blend,basis,ridge);
+  let selected=0; let recovered=0; let i=0; while i<len(r[1]) { selected=selected+a[2][i]; if r[1][i]>0 { recovered=recovered+1; } i=i+1; }
+  if mode>=0 { nxt_save_rgb("frame_",j[0],j[1],j[2],r[0],mode); nxt_save_int("source_",j[0],j[1],j[2],r[1],mode); nxt_save_int("support_",j[0],j[1],j[2],r[2],mode); }
+  print(concat("{\"schema\":\"nex-texture-field/1\",\"selected\":",concat(text(selected),concat(",\"recovered\":",concat(text(recovered),concat(",\"fits\":",concat(text(r[3]),"}")))))));
+}

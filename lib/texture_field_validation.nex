@@ -1,0 +1,20 @@
+# Select complexity using the latest historical observation frame, never current/future RGB.
+use "texture_field_history.nex";
+fn ntf_select(area,ids,faces,chart,bank,i,horizon,ridge) {
+  let f=floor(i/area); let start=max(0,f-horizon)*area; let end=f*area; let last=0-1; let j=start;
+  while j<end { if bank[1][j] && ids[j]==ids[i] && faces[j]==faces[i] { last=floor(j/area); } j=j+1; }
+  let out=array(3); out[0]=0-1; if last<=floor(start/area) { return out; }
+  let stop=last*area; let mean=array(3); let count=0; j=start;
+  while j<stop { if bank[1][j] && ids[j]==ids[i] && faces[j]==faces[i] { let c=0; while c<3 { mean[c]=mean[c]+bank[0][3*j+c]; c=c+1; } count=count+1; } j=j+1; }
+  if count<6 { return out; } let c=0; while c<3 { mean[c]=mean[c]/count; c=c+1; }
+  let held=0; let baseline=0; j=stop; while j<stop+area { if bank[1][j] && ids[j]==ids[i] && faces[j]==faces[i] { held=held+1; c=0; while c<3 { let e=mean[c]-bank[0][3*j+c]; baseline=baseline+e*e; c=c+1; } } j=j+1; }
+  if held<4 { return out; } baseline=baseline/(3*held); out[1]=baseline; let best=min(0.01,0.85*baseline); let mode=0;
+  while mode<3 { let d=ntf_dim(mode); if count>=max(6,d) {
+    let features=list(); let colors=list(); let weights=list(); j=start;
+    while j<stop { if bank[1][j] && ids[j]==ids[i] && faces[j]==faces[i] { let x=ntf_at(chart,j,mode); c=0; while c<d { push(features,x[c]); c=c+1; } c=0; while c<3 { push(colors,bank[0][3*j+c]); c=c+1; } push(weights,1); } j=j+1; }
+    let w=ntf_fit(features,colors,weights,mode,ridge); if len(w)>0 { let error=0; j=stop;
+      while j<stop+area { if bank[1][j] && ids[j]==ids[i] && faces[j]==faces[i] { let y=ntf_predict(w,ntf_at(chart,j,mode)); c=0; while c<3 { let e=max(0,min(1,y[c]))-bank[0][3*j+c]; error=error+e*e; c=c+1; } } j=j+1; }
+      error=error/(3*held); if error<best { best=error; out[0]=mode; out[2]=error; }
+    }
+  } mode=mode+1; } return out;
+}

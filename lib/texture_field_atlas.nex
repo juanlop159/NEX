@@ -1,0 +1,16 @@
+# Train a local albedo field from explicit trusted material samples; render an arbitrary admitted chart grid.
+use "texture_field_checkpoint.nex";
+fn ntf_sample_job(j) {
+  let mode=nxt_int(json_get(j,"basis"),0,2); let ridge=nxt_int(json_get(j,"ridge_q1000000"),1,1000000)/1000000;
+  let chart=json_get(j,"chart_q1000"); let rgb=json_get(j,"albedo_q1000"); let confidence=json_get(j,"weight_q1000"); let n=len(confidence); let d=ntf_dim(mode);
+  nxt_int(n,max(6,d),1024); assert(len(chart)==3*n && len(rgb)==3*n);
+  let features=list(); let col=array(3*n); let wt=array(n); let i=0;
+  while i<n { let a=ntf_basis(nxt_int(chart[3*i],0-1000,1000)/1000,nxt_int(chart[3*i+1],0-1000,1000)/1000,nxt_int(chart[3*i+2],0-1000,1000)/1000,mode); let c=0;
+    while c<d { push(features,a[c]); c=c+1; } c=0; while c<3 { col[3*i+c]=nxt_int(rgb[3*i+c],0,1000)/1000; c=c+1; } wt[i]=nxt_int(confidence[i],1,1000)/1000; i=i+1; }
+  let r=list(); push(r,mode); push(r,ridge); push(r,features); push(r,col); push(r,wt); return r;
+}
+fn ntf_atlas(model,w,h,z) {
+  nxt_int(w,2,128); nxt_int(h,2,128); assert(abs(z)<=1); let rgb=array(3*w*h); let i=0;
+  while i<w*h { let x=2*(i%w+0.5)/w-1; let y=2*(floor(i/w)+0.5)/h-1; let col=ntf_predict(model[1],ntf_basis(x,y,z,model[0])); let c=0;
+    while c<3 { rgb[3*i+c]=floor(255*max(0,min(1,col[c]))+0.5); c=c+1; } i=i+1; } return rgb;
+}

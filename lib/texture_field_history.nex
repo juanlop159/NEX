@@ -1,0 +1,15 @@
+# Fit each visible face at most once per output frame. No observation at or after the query frame.
+use "texture_field_fit.nex";
+use "mesh_texture_history.nex";
+fn ntf_history(area,ids,faces,chart,bank,i,mode,horizon,ridge) {
+  let f=floor(i/area); let d=ntf_dim(mode); let features=list(); let colors=list(); let weights=list(); let j=max(0,f-horizon)*area;
+  while j<f*area { if bank[1][j] && ids[j]==ids[i] && faces[j]==faces[i] {
+    let x=ntf_at(chart,j,mode); let c=0; while c<d { push(features,x[c]); c=c+1; }
+    c=0; while c<3 { push(colors,bank[0][3*j+c]); c=c+1; } push(weights,1/(f-floor(j/area)));
+  } j=j+1; }
+  let w=array(0); if len(weights)>=max(6,d) { w=ntf_fit(features,colors,weights,mode,ridge); }
+  let r=list(); push(r,w); push(r,len(weights)); return r;
+}
+fn ntf_cache_find(cache,id,face) {
+  let i=0; while i<len(cache) { if cache[i][0]==id && cache[i][1]==face { return i; } i=i+1; } return 0-1;
+}
