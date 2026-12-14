@@ -51,6 +51,60 @@ def publish(path, data):
         os.link(tmp, path)
 
 
+def guides(folder, count, w, h):
+    """Sparse, zero-based timeline. An empty cut_NNN marker clears history."""
+    require(folder.is_dir() and not folder.is_symlink(), "expected a guide directory")
+    entries = {p.name for p in folder.iterdir() if not p.name.startswith(".")}
+    timeline, hashes = [], {}
+    current = None
+    for i in range(count):
+        ref, cut, mask = f"reference_{i:03}.png", f"cut_{i:03}", f"protect_{i:03}.png"
+        if cut in entries:
+            require(ref not in entries and read(folder/cut, 0) == b"", f"invalid cut at {i}")
+            entries.remove(cut)
+            hashes[cut] = sha(b"")
+            current = None
+        if ref in entries:
+            data = read(folder/ref)
+            require(dims(data) == (2*w, 2*h), f"bad reference size at {i}")
+            entries.remove(ref)
+            hashes[ref] = sha(data)
+            current = ref
+        if mask in entries:
+            data = read(folder/mask)
+            require(current and dims(data) == (w, h), f"invalid protection at {i}")
+            entries.remove(mask)
+            hashes[mask] = sha(data)
+        timeline.append((current, mask if mask in hashes else None))
+    require(not entries, "unexpected guide file or index")
+    require(any(ref for ref, _ in timeline), "at least one reference required")
+    return timeline, hashes
+
+
+def render(args, job, i, d):
+    w, h = job["width"], job["height"]
+    ref, mask = job["guides"][i] if "guides" in job else (None, None)
+    if ref is None:
+        cmd = [args.nex, "run", RENDER, "0", str(w), str(h), str(args.adaptive)]
+        data = subprocess.check_output(cmd, cwd=d)
+        require(json.loads(data) == dict(schema="nex-detail-render/1", mode=0,
+                adaptive=args.adaptive, width=2*w, height=2*h), "invalid render event")
+        return {}
+    for src, dest in ((ref, "reference.png"), (mask, "protect.png")):
+        if src:
+            buf = read(args.guides/src)
+            require(sha(buf) == job["guide_hashes"][src], f"changed guide: {src}")
+            (d/dest).write_bytes(buf)
+    cmd = [args.nex, "run", ROOT/"tools/vision_reference.nex", "0", str(w), str(h),
+           str(job["radius"]), str(job["strength"]), "1" if mask else "0"]
+    event = json.loads(subprocess.check_output(cmd, cwd=d))
+    require(event["schema"] == "nex-vision-reference/1" and event["mode"] == 0 and
+            0 <= event["shifted"] <= event["reused"] <= w*h - event["protected"] <= w*h,
+            "invalid reference event")
+    return dict(reference=ref, reused=event["reused"], shifted=event["shifted"],
+                protected=event["protected"])
+
+
 def inputs(args):
     names = sorted(args.source.glob("frame_*.png"))
     require(1 <= len(names) <= 1000, "expected 1 to 1000 frames")
@@ -67,6 +121,18 @@ def inputs(args):
     job = dict(schema="nex-detail-sequence/1", width=w, height=h, adaptive=args.adaptive,
                frames=hashes, model=sha(model), binary=sha(read(args.nex, 64 << 20)),
                sources={name: sha(read(ROOT/name)) for name in SOURCES})
+    if args.guides is not None:
+        require(args.adaptive == 1 and max(w, h) <= 256, "guides need adaptive mode and sides <=256")
+        require(not args.out.resolve().is_relative_to(args.guides.resolve()),
+                "keep outputs separate from guides")
+        timeline, hashes = guides(args.guides, len(names), w, h)
+        job.update(schema="nex-detail-guided/1", guides=timeline, guide_hashes=hashes,
+                   radius=4 if args.radius is None else args.radius,
+                   strength=64 if args.strength is None else args.strength)
+        for name in ("lib/vision_reference.nex", "tools/vision_reference.nex"):
+            job["sources"][name] = sha(read(ROOT/name))
+    else:
+        require(args.radius is None and args.strength is None, "motion options require --guides")
     return names, model, job
 
 
@@ -85,7 +151,7 @@ def execute(args):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         manifest = out/"job.json"
         if args.resume:
-            require(read(manifest) == encode(job), "changed model, source, binary or frame sequence")
+            require(read(manifest) == encode(job), "changed model, source, guides, binary or frame sequence")
         else:
             publish(manifest, encode(job))
         identity = sha(encode(job))
@@ -114,10 +180,7 @@ def execute(args):
                 d = Path(scratch)
                 (d/"frame.png").write_bytes(data)
                 (d/"detail.json").write_bytes(model)
-                cmd = [args.nex, "run", RENDER, "0", str(w), str(h), str(args.adaptive)]
-                result = subprocess.run(cmd, cwd=d, check=True, stdout=subprocess.PIPE)
-                require(json.loads(result.stdout) == dict(schema="nex-detail-render/1", mode=0,
-                        adaptive=args.adaptive, width=2*w, height=2*h), "invalid render event")
+                extra = render(args, job, i, d)
                 image = read(d/"detail.png")
                 require(dims(image) == (2*w, 2*h), "wrong output shape")
             require(sha(read(args.nex, 64 << 20)) == job["binary"] and
@@ -130,7 +193,7 @@ def execute(args):
                 publish(dest, image)
             outputs.append(sha(image))
             publish(out/f"done_{i:03}.json", encode([identity, i, outputs[-1]]))
-            print(json.dumps(dict(frame=i, sha256=outputs[-1], seconds=time.monotonic()-t)), flush=True)
+            print(json.dumps(dict(frame=i, sha256=outputs[-1], seconds=time.monotonic()-t, **extra)), flush=True)
         require(inputs(args)[2] == job, "job changed during render")
         print(json.dumps(dict(event="complete" if end == len(names) else "paused",
                               identity=identity, first=start, end=end, frames=len(names))))
@@ -141,6 +204,9 @@ if __name__ == "__main__":
     for name in ("nex", "model", "source", "out"):
         p.add_argument("--"+name, type=Path, required=True)
     p.add_argument("--adaptive", type=int, choices=(0, 1), default=1)
+    p.add_argument("--guides", type=Path, help="optional earlier references, cuts and protection masks")
+    p.add_argument("--radius", type=int, choices=range(7), help="search in output pixels (default 4)")
+    p.add_argument("--strength", type=int, choices=range(1, 65), metavar="1..64")
     p.add_argument("--limit", type=int, default=1000)
     p.add_argument("--resume", action="store_true")
     args = p.parse_args()

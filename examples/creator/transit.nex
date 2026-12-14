@@ -1,0 +1,116 @@
+# Transit: an orthographic, ringed gas giant with an orbiting moon.
+# Usage: nex run examples/creator/transit.nex FRAME WIDTH SAMPLES
+# FRAME 0..47, WIDTH 160..512 divisible by 16, SAMPLES 1 or 4.
+fn tr_sat(a) { return max(0,min(1,a)); }
+fn tr_rand(x,y) {
+  let v=sin(x*253.1+y*517.13)*11983.807; return v-floor(v);
+}
+
+fn tr_rings(r) {
+  if r<1.23 || r>2.05 { return 0; }
+  let band=0.3;
+  if r>1.34 { band=0.81; }
+  if r>1.69 { band=0.17; }
+  if r>1.75 { band=0.64; }
+  if r>1.92 { band=0.09; }
+  if abs(r-2.015)<0.012 { band=0.71; }
+  return band*(0.86+0.10*sin(r*192)+0.12*sin(r*419)+0.08*sin(r*81));
+}
+
+fn tr_sample(img,i,px,py,t) {
+  # Coordinates in planet radii. +z faces the viewer, v is down.
+  let px0=px+0.22-0.105*t; let py0=py-0.06;
+  let u=0.9510565*px0-0.309017*py0; let v=0.309017*px0+0.9510565*py0;
+  let k=0.29; let c=sqrt(1-k*k);
+  let lu=0-0.66; let lv=0-0.745; let lz=sqrt(1-lu*lu-lv*lv);
+  let d=u*u+v*v; let r=sqrt(d);
+  let a=2.33-1.53*t; let mu=2.45*cos(a); let mv=2.45*k*sin(a);
+  let mz=2.45*c*sin(a); let md=(u-mu)*(u-mu)+(v-mv)*(v-mv);
+
+  let haze=exp(0-1.8*abs(py+0.48+0.43*px+0.1*sin(4*px)));
+  let cellx=floor(px*25); let celly=floor(py*25);
+  let dust=tr_rand(cellx,celly);
+  let star=0;
+  if dust>0.94 {
+    let dx=25*px-cellx-tr_rand(cellx+2,celly);
+    let dy=25*py-celly-tr_rand(cellx,celly+3);
+    star=exp(0-135*(dx*dx+dy*dy))*180;
+  }
+  let red=3+10*haze+star; let green=6+16*haze+star; let blue=16+29*haze+star;
+  let z=0-10;
+  if d<1 {
+    z=sqrt(1-d);
+    let light=tr_sat(u*lu+v*lv+z*lz);
+    # Planet shadow from ring intersections on the ray to the sun.
+    let h=(c*v-k*z)/(k*lz-c*lv);
+    if h>0 {
+      let p=u+h*lu; let q=(v+h*lv)/k;
+      light=light*(1-0.92*tr_rings(sqrt(p*p+q*q)));
+    }
+    let theta=t*0.38;
+    let x=u*cos(theta)+(k*v+c*z)*sin(theta);
+    let lat=c*v-k*z;
+    let w=lat+0.021*sin(16*x+11*lat)+0.007*sin(x*39-24*lat+2*sin(8*x));
+    let stripe=0.5+0.22*sin(24*w)+0.13*sin(76*w)+0.13*sin(131*w+3*x)+0.06*sin(310*w);
+    let p=tr_sat(0.08+stripe+0.29*cos(w*4));
+    let lum=0.055+1.1*sqrt(light);
+    red=9+lum*(139+94*p);
+    green=12+lum*(42+149*p);
+    blue=24+lum*(27+140*p*p);
+  }
+  let edge=exp(0-41*abs(1-r))*tr_sat(0.28+u*lu+v*lv);
+  red=red+105*edge; green=green+123*edge; blue=blue+146*edge;
+
+  # Intersect the inclined annulus and compare to the sphere depth.
+  let rz=v*c/k; let rr=u*u+v*v/(k*k);
+  if rz>z && rr<4.21 {
+    let rad=sqrt(rr); let opacity=tr_rings(rad);
+    let proj=u*lu+v*lv+rz*lz;
+    let lit=1;
+    if proj<0 && rr-proj*proj<1 { lit=0.15; }
+    let warm=tr_sat(2.1-rad);
+    red=red+opacity*(lit*(149+105*warm)-red);
+    green=green+opacity*(lit*(206+23*warm)-green);
+    blue=blue+opacity*(lit*(255-86*warm)-blue);
+    if opacity>0 { z=rz; }
+  }
+  # The moon follows a circular orbit outside the annulus.
+  let radius=0.142;
+  if md<radius*radius {
+    let depth=sqrt(radius*radius-md);
+    if mz+depth>z {
+      let lam=tr_sat(((u-mu)*lu+(v-mv)*lv+depth*lz)/radius);
+      let rock=0.87+0.09*sin(u*135+v*57)*sin(v*167)+0.08*cos(236*depth);
+      let l=rock*sqrt(lam); let rim=exp(0-25*depth);
+      red=6+140*l+20*rim; green=14+209*l+26*rim; blue=25+242*l+22*rim;
+    }
+  }
+  img[i]=img[i]+min(red,255); img[i+1]=img[i+1]+min(green,255);
+  img[i+2]=img[i+2]+min(blue,255);
+  return 0;
+}
+
+fn main() {
+  let f=arg(0); let w=arg(1); let n=arg(2);
+  assert(f>=0 && f<48 && floor(f)==f && w%16==0 && w>=160 && w<=512);
+  assert(n==1 || n==4);
+  let h=w*9/16; let img=array(w*h*3);
+  let y=0; while y<h {
+    let x=0; while x<w {
+      let i=3*(w*y+x); let s=0;
+      while s<n {
+        let a=0.5; let b=0.5;
+        if n==4 { a=0.25+0.5*(s%2); b=0.25+0.5*floor(s/2); }
+        tr_sample(img,i,(x+a-w/2)*2.54/h,(y+b-h/2)*2.54/h,f/47);
+        s=s+1;
+      }
+      let j=0; while j<3 {
+        img[i+j]=floor(img[i+j]/n+0.5); j=j+1;
+      }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  png("transit.png",w,h,img);
+  print(concat("nex-transit/1 ",text(f)));
+}
