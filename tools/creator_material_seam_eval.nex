@@ -1,39 +1,11 @@
-# Evaluation-only: same support and selected levels before/after fitting.
-use "../lib/material_seam_rows.nex";
-fn mse_same(a,b) {
-  assert(len(a)==len(b)); let i=0;
-  while i<len(a) { assert(a[i]==b[i]); i=i+1; }
-}
-fn mse_support(a,b) {
-  assert(len(a)==len(b)); let i=0;
-  while i<len(a) {
-    assert(a[i][0]==b[i][0] && a[i][1]==b[i][1]); mse_same(a[i][2],b[i][2]); mse_same(a[i][3],b[i][3]); mse_same(a[i][5],b[i][5]); i=i+1;
-  }
-}
-fn mse_dist(a,b) {
-  let s=0; let c=0; while c<3 { let d=a[c]-b[c]; s=s+d*d; c=c+1; } return s;
-}
-fn mse_query_pair(models,rows,i,mass,count,var) {
-  let a=mpp_query(models,rows[0][2*i],rows[1][4*i],rows[1][4*i+1],mass,count,var,1);
-  let b=mpp_query(models,rows[0][2*i+1],rows[1][4*i+2],rows[1][4*i+3],mass,count,var,1);
-  let r=list(); push(r,a); push(r,b); return r;
-}
+use "../lib/material_seam_metrics.nex";
 fn main() {
   let mode=mpg_int(arg(0),0-1,0); let mass=mpg_int(arg(1),1,1024000)/1000;
   let count=mpg_int(arg(2),1,1024); let var=mpg_int(arg(3),0,1000000)/1000000;
-  let base=mpp_load(read("material-residual-pyramid.json")); let fitted=mpp_load(read("material-seam-pyramid.json")); mse_support(base,fitted);
+  let base=mpp_load(read("material-residual-pyramid.json")); let fitted=mpp_load(read("material-seam-pyramid.json"));
   let rows=msc_rows(read("material-seams-heldout.json"),base[0][1]);
-  let out=array(9); let i=0;
-  while i<len(rows[2]) {
-    out[0]=out[0]+1;
-    let a=mse_query_pair(base,rows,i,mass,count,var); let b=mse_query_pair(fitted,rows,i,mass,count,var);
-    let k=0; while k<2 { assert(a[k][3]==b[k][3] && a[k][6]==b[k][6]); k=k+1; }
-    if a[0][3] && a[1][3] {
-      let off=1; if a[0][6]!=a[1][6] { off=5; }
-      out[off]=out[off]+1; out[off+1]=out[off+1]+rows[2][i]*mse_dist(a[0],a[1]); out[off+2]=out[off+2]+rows[2][i]*mse_dist(b[0],b[1]); out[off+3]=out[off+3]+rows[2][i];
-    }
-    i=i+1;
-  }
+
+  let out=mse_eval(base,fitted,rows,mass,count,var);
   if mode==0 {
     let s=concat("{\"schema\":\"nex-material-seam-eval/1\",\"metrics\":",mpg_array(out)); write_text("material-seam-eval.json",concat(s,"}"));
   }
