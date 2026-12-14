@@ -1,5 +1,5 @@
 """Tiny independent RGB8 PNG fixture encoder/decoder and NEX process helpers."""
-import pathlib,struct,subprocess,zlib
+import os,pathlib,struct,subprocess,zlib
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 def chunk(tag,data):
     return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
@@ -32,7 +32,12 @@ def read(path,w,h):
     return bytes(out)
 def gray(values):return bytes(v for x in values for v in (x,x,x))
 def depth(values):return b''.join(int(x).to_bytes(3,'big') for x in values)
+def test_timeout():
+    # Explicit diagnostic opt-in; default contract remains 180 seconds.
+    raw=os.environ.get('NEX_TEST_TIMEOUT_SECONDS','180')
+    value=int(raw);assert 1<=value<=1800
+    return value
 def run(exe,backend,tool,d,*args):
-    return subprocess.run([str(exe),backend,str(ROOT/'tools'/tool),*map(str,args)],cwd=d,capture_output=True,text=True,timeout=180)
+    return subprocess.run([str(exe),backend,str(ROOT/'tools'/tool),*map(str,args)],cwd=d,capture_output=True,text=True,timeout=test_timeout())
 def clear(d,names):
     for name in names:(d/name).unlink(missing_ok=True)
