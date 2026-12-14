@@ -1,0 +1,182 @@
+# Bounded zlib/DEFLATE for native RGB PNG input. All offsets are into
+# A_FILE scratch. The bit reader never borrows bits from the checksum.
+# s: bit cursor, exclusive end bit, window size, lengths and three trees.
+fn zin_lengths(s) { return s+64; }
+fn zin_code(s) { return s+512; }
+fn zin_lit(s) { return s+3584; }
+fn zin_dist(s) { return s+6656; }
+
+fn zin_bits(m,s,n) {
+  let pos=ld64(m,s);
+  if pos+n>ld64(m,s+8) {
+    vm_fail(m,"image_read: truncated DEFLATE stream");
+    return 0;
+  }
+  let result=0; let i=0;
+  while i<n {
+    let k=pos+i;
+    result=result+shl(band(shr(ld8(m,shr(k,3)),band(k,7)),1),i);
+    i=i+1;
+  }
+  st64(m,s,pos+n);
+  return result;
+}
+
+# Canonical counts for lengths 1..15 and symbols in (length,index) order.
+# A distance tree can be absent in a block made entirely of literals.
+fn zin_tree(m,table,lens,n,kind) {
+  let i=0;
+  while i<=15 { st64(m,table+8*i,0); i=i+1; }
+  i=0;
+  while i<n {
+    let k=ld8(m,lens+i);
+    if k>15 { return 0; }
+    let at=table+8*k;
+    st64(m,at,ld64(m,at)+1);
+    i=i+1;
+  }
+  let free=1; let next=table+128; let total=0;
+  i=1;
+  while i<=15 {
+    let count=ld64(m,table+8*i);
+    free=free*2-count;
+    if free<0 { return 0; }
+    st64(m,next+8*i,total);
+    total=total+count; i=i+1;
+  }
+  if total==0 { return kind==2; }
+  if free!=0 && (kind==0 || total!=1 || ld64(m,table+8)!=1) { return 0; }
+  i=0;
+  while i<n {
+    let len=ld8(m,lens+i);
+    if len!=0 {
+      let p=next+8*len;
+      let j=ld64(m,p);
+      st64(m,table+256+8*j,i); st64(m,p,j+1);
+    }
+    i=i+1;
+  }
+  return 1;
+}
+fn zin_symbol(m,s,table) {
+  let code=0; let first=0; let offset=0; let i=1;
+  while i<=15 && !failed(m) {
+    code=code*2+zin_bits(m,s,1);
+    let count=ld64(m,table+8*i);
+    if code<first+count { return ld64(m,table+256+8*(offset+code-first)); }
+    offset=offset+count;
+    first=2*(first+count); i=i+1;
+  }
+  vm_fail(m,"image_read: invalid DEFLATE symbol");
+  return 0;
+}
+fn zin_fixed(m,s) {
+  let lens=zin_lengths(s);
+  let i=0;
+  while i<144 { st8(m,lens+i,8); i=i+1; }
+  while i<256 { st8(m,lens+i,9); i=i+1; }
+  while i<280 { st8(m,lens+i,7); i=i+1; }
+  while i<288 { st8(m,lens+i,8); i=i+1; }
+  while i<320 { st8(m,lens+i,5); i=i+1; }
+  return zin_tree(m,zin_lit(s),lens,288,1) && zin_tree(m,zin_dist(s),lens+288,32,2);
+}
+fn zin_dynamic(m,s) {
+  let nl=257+zin_bits(m,s,5);
+  let nd=1+zin_bits(m,s,5);
+  let nc=4+zin_bits(m,s,4);
+  if failed(m) || nl>286 || nd>30 { return 0; }
+  let order="\x10\x11\x12\x00\x08\x07\x09\x06\x0a\x05\x0b\x04\x0c\x03\x0d\x02\x0e\x01\x0f";
+  let lens=zin_lengths(s);
+  let i=0;
+  while i<19 { st8(m,lens+i,0); i=i+1; }
+  i=0;
+  while i<nc {
+    st8(m,lens+sbyte(order,i),zin_bits(m,s,3)); i=i+1;
+  }
+  if failed(m) || !zin_tree(m,zin_code(s),lens,19,0) { return 0; }
+  i=0;
+  while i<nl+nd {
+    let v=zin_symbol(m,s,zin_code(s)); let repeat=1;
+    if v==16 {
+      if i==0 { return 0; }
+      repeat=3+zin_bits(m,s,2); v=ld8(m,lens+i-1);
+    }
+    if v==17 { repeat=3+zin_bits(m,s,3); v=0; }
+    if v==18 { repeat=11+zin_bits(m,s,7); v=0; }
+    if failed(m) || i+repeat>nl+nd { return 0; }
+    while repeat>0 { st8(m,lens+i,v); i=i+1; repeat=repeat-1; }
+  }
+  if ld8(m,lens+256)==0 { return 0; }
+  return zin_tree(m,zin_lit(s),lens,nl,1) && zin_tree(m,zin_dist(s),lens+nl,nd,2);
+}
+fn zin_length(m,s,code) {
+  if code<265 { return code-254; }
+  if code==285 { return 258; }
+  let e=div(code-261,4);
+  return 3+shl(4+(code-265)%4,e)+zin_bits(m,s,e);
+}
+fn zin_distance(m,s,code) {
+  if code<4 { return code+1; }
+  let e=div(code,2)-1;
+  return 1+shl(2+code%2,e)+zin_bits(m,s,e);
+}
+
+# Return one past the produced bytes or zero. Overlapping copies are
+# intentional. Both ends of every back reference stay in this image.
+fn zin_block(m,s,start,out,end) {
+  let kind=zin_bits(m,s,2);
+  if kind==3 || failed(m) { return 0; }
+  if kind==0 {
+    st64(m,s,8*div(ld64(m,s)+7,8));
+    let n=zin_bits(m,s,16); let inv=zin_bits(m,s,16);
+    let bit=ld64(m,s);
+    if failed(m) || n+inv!=65535 || out+n>end || bit+8*n>ld64(m,s+8) { return 0; }
+    let i=0;
+    while i<n { st8(m,out+i,ld8(m,div(bit,8)+i)); i=i+1; }
+    st64(m,s,bit+8*n);
+    return out+n;
+  }
+  if kind==1 && !zin_fixed(m,s) { return 0; }
+  if kind==2 && !zin_dynamic(m,s) { return 0; }
+  while !failed(m) {
+    let sym=zin_symbol(m,s,zin_lit(s));
+    if failed(m) || sym>285 { return 0; }
+    if sym==256 { return out; }
+    if sym<256 {
+      if out>=end { return 0; }
+      st8(m,out,sym); out=out+1;
+    } else {
+      let len=zin_length(m,s,sym);
+      let dc=zin_symbol(m,s,zin_dist(s));
+      if failed(m) || dc>29 { return 0; }
+      let dist=zin_distance(m,s,dc);
+      if failed(m) || dist>ld64(m,s+16) || dist>out-start || out+len>end { return 0; }
+      while len>0 {
+        st8(m,out,ld8(m,out-dist)); out=out+1; len=len-1;
+      }
+    }
+  }
+  return 0;
+}
+fn zin_stream(m,s,src,n,dst,size) {
+  if n<8 { return 0; }
+  let cm=ld8(m,src); let flag=ld8(m,src+1);
+  if cm%16!=8 || cm>120 || band(flag,32)!=0 || (cm*256+flag)%31!=0 { return 0; }
+  st64(m,s,8*(src+2)); st64(m,s+8,8*(src+n-4));
+  st64(m,s+16,shl(256,div(cm,16)));
+  let pos=dst; let final=0; let count=0;
+  while !final {
+    count=count+1;
+    if count>16384 { return 0; }
+    final=zin_bits(m,s,1);
+    pos=zin_block(m,s,dst,pos,dst+size);
+    if failed(m) || pos==0 { return 0; }
+  }
+  if pos!=dst+size || div(ld64(m,s)+7,8)!=src+n-4 { return 0; }
+  let a=1; let b=0; let j=0;
+  while j<size {
+    a=(a+ld8(m,dst+j))%65521;
+    b=(b+a)%65521; j=j+1;
+  }
+  return b*65536+a==png_u32(m,src+n-4);
+}

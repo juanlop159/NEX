@@ -59,7 +59,7 @@ binary to trust and how its hash is published), not capability.
 - Builtins: array len sqrt sin cos exp log abs floor min max print assert
   seconds arg list push pop put slice concat text parse_number unquote read
   resolve absolute is_absolute error arity primitive write_text is_number
-  i64 f64 is_i64 ppm png wav.
+  i64 f64 is_i64 ppm png wav and a bounded [image_read PNG subset](../../docs/VISION_NATIVE.md).
 
 ## Evidence (`tests/nexvm_native.py`, macOS and Linux ARM64; CI adds x86-64 via QEMU)
 
