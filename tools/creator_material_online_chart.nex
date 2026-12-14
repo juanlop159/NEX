@@ -1,0 +1,21 @@
+use "../lib/material_online_chart.nex";
+fn main() {
+  let j=nxt_read_descriptor(read("mesh-transfer.json")); let mode=mpg_int(arg(0),0-1,j[2]);
+  let a=nxt_inputs(j); let seed=mcr_map(read("patch-chart-map.json"),j); let p=mcr_policy(read("causal-chart-policy.json"),j,seed);
+  let u=moc_policy(read("online-chart-policy.json")); let r=moc_run(j,a,seed,p,u); let report=moc_report(seed,p,u,r);
+  if mode>=0 {
+    nxt_save_rgb("online-frame_",j[0],j[1],j[2],r[0],mode);
+    nxt_save_int("online-reason_",j[0],j[1],j[2],r[1],mode);
+    nxt_save_int("online-id_",j[0],j[1],j[2],r[2],mode);
+    nxt_save_int("online-level_",j[0],j[1],j[2],r[3],mode);
+    nxt_save_int("online-source_",j[0],j[1],j[2],r[4],mode);
+    nxt_save_int("online-support_",j[0],j[1],j[2],r[5],mode);
+    nxt_save_int("online-update_",j[0],j[1],j[2],r[6],mode);
+    nxt_save_int("online-evicted_",j[0],j[1],j[2],r[7],mode);
+  }
+  if mode==0 {
+    write_text("online-chart-samples.json",r[13][0]); write_text("online-chart-pyramid.json",r[13][1]);
+    write_text("online-chart-report.json",report);
+  }
+  print(report);
+}

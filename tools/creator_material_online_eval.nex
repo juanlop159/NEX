@@ -1,0 +1,7 @@
+use "../lib/material_online_evaluation.nex";
+fn main() {
+  let j=nxt_read_descriptor(read("mesh-transfer.json")); let mode=nxt_int(arg(0),0-1,0);
+  let metrics=moe_eval(j); let s=concat("{\"schema\":\"nex-material-online-eval/1\",\"frames\":",text(j[2]));
+  s=concat(s,concat(",\"metrics\":",nxt_text(metrics))); s=concat(s,"}");
+  if mode==0 { write_text("online-chart-eval.json",s); } print(s);
+}
