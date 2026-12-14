@@ -1,0 +1,48 @@
+# Projected weighted least squares on existing chart stencils.
+# Support, count and observed variance are frozen; only color changes.
+use "material_patch_pyramid_io.nex";
+fn mrf_rows(j) {
+  let ids=json_get(j,"ids"); let xy=json_get(j,"xy_q1000"); let rgb=json_get(j,"rgb_q1000"); let wt=json_get(j,"weight_q1000");
+  let n=mpg_int(len(ids),1,1024); let charts=mpg_int(json_get(j,"charts"),1,8);
+  assert(len(xy)==2*n && len(rgb)==3*n && len(wt)==n);
+  let x=array(2*n); let c=array(3*n); let w=array(n); let i=0;
+  while i<n { mpg_int(ids[i],1,charts); w[i]=mpg_int(wt[i],1,1000)/1000; i=i+1; }
+  i=0; while i<2*n { x[i]=mpg_int(xy[i],0-1000,1000)/1000; i=i+1; }
+  i=0; while i<3*n { c[i]=mpg_int(rgb[i],0,1000)/1000; i=i+1; }
+  let r=list(); push(r,ids); push(r,x); push(r,c); push(r,w); return r;
+}
+fn mrf_stencils(side,rows) {
+  let out=list(); let i=0;
+  while i<len(rows[0]) { push(out,mpg_stencil(side,rows[1][2*i],rows[1][2*i+1])); i=i+1; } return out;
+}
+fn mrf_gradient(model,rows,stencils,col) {
+  let n=len(rows[0]); let side=model[0]; let g=array(len(col)); let loss=0; let i=0;
+  while i<n {
+    let s=stencils[i]; let offset=(rows[0][i]-1)*side*side; let c=0;
+    while c<3 {
+      let pred=0; let k=0;
+      while k<4 { pred=pred+s[4+k]*col[3*(offset+s[k])+c]; k=k+1; }
+      let e=pred-rows[2][3*i+c]; loss=loss+rows[3][i]*e*e; k=0;
+      while k<4 { let at=3*(offset+s[k])+c; g[at]=g[at]+rows[3][i]*s[4+k]*e; k=k+1; }
+      c=c+1;
+    } i=i+1;
+  }
+  let r=list(); push(r,loss); push(r,g); return r;
+}
+fn mrf_fit(model,rows,steps,rate) {
+  mpg_int(steps,0,32); assert(rate>0 && rate<=1);
+  let col=array(len(model[4])); let i=0;
+  while i<len(col) { col[i]=model[4][i]; i=i+1; }
+  let st=mrf_stencils(model[0],rows); let state=mrf_gradient(model,rows,st,col); let history=list(); push(history,state[0]);
+  let t=0; while t<steps {
+    i=0; while i<len(col) { let mass=model[2][floor(i/3)]; if mass>0 { col[i]=max(0,min(1,col[i]-rate*state[1][i]/mass)); } i=i+1; }
+    state=mrf_gradient(model,rows,st,col); push(history,state[0]); t=t+1;
+  }
+  let fitted=list(); i=0; while i<6 { if i==4 { push(fitted,col); } else { push(fitted,model[i]); } i=i+1; }
+  let r=list(); push(r,fitted); push(r,history); return r;
+}
+fn mrf_pyramid(j,coarse,levels,steps,rate) {
+  let base=mpp_train(j,coarse,levels); let rows=mrf_rows(j); let models=list(); let losses=list(); let i=0;
+  while i<len(base) { let r=mrf_fit(base[i],rows,steps,rate); push(models,r[0]); push(losses,r[1]); i=i+1; }
+  let out=list(); push(out,base); push(out,models); push(out,losses); return out;
+}
