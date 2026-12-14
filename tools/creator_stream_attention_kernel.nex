@@ -1,0 +1,14 @@
+use "../lib/neural_stream_attention_train.nex";
+fn main() {
+  let j=json_parse(read("stream-attention-kernel.json"));
+  assert(len(j)==20 && json_get(j,"schema")=="nex-stream-attention-kernel/1");
+  let n=nlf_int(json_get(j,"tokens"),1,256); let d=nlf_int(json_get(j,"features"),1,64);
+  let a=nlf_int(json_get(j,"attention"),2,16); let z=nlf_int(json_get(j,"latent"),2,8);
+  let per=nlf_int(json_get(j,"per_frame"),1,n); let mode=nlf_int(json_get(j,"mode"),1,5);
+  let w=nlw_check(json_get(j,"weights"),nra_size(d,a,z)); let x=json_get(j,"x"); let dy=json_get(j,"dy");
+  assert(len(x)==n*d && len(dy)==n*z); nt_finite(dy);
+  let g=array(len(w)); let f=nrs_forward(w,x,n,d,a,z,per,mode); let dx=nrs_backward(w,x,f,dy,n,d,a,z,per,mode,g);
+  let s=concat("{\"schema\":\"nex-stream-attention-result/1\",\"y\":",mpg_array(f[4]));
+  s=concat(s,concat(",\"dx\":",mpg_array(dx))); s=concat(s,concat(",\"grad\":",mpg_array(g)));
+  s=concat(s,concat(",\"account\":",mpg_array(nrs_account(n,per,mode,a,z)))); s=concat(s,"}"); print(s);
+}
