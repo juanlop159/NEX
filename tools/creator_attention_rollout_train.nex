@@ -1,0 +1,11 @@
+use "../lib/neural_attention_rollout_train.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let steps=nlf_int(arg(2),1,8); let temporal=nlf_int(arg(3),0,4000)/1000;
+  let updates=nlf_int(arg(4),0,32); let rate=nlf_int(arg(5),1,1000)/1000; let repeats=nlf_int(arg(6),1,2);
+  let ck=nra_load(read("residual-attention.json")); let job=nld_read(read("latent-training.json")); let bank=nro_bank(job,ck[0][3],seed,repeats);
+  let r=nro_train(ck[0],ck[1],bank,ck[2],ck[3],steps,temporal,updates,rate);
+  let raw=nra_pack(ck[0],r[0],ck[2],ck[3]); nra_load(raw);
+  let s=concat("{\"schema\":\"nex-attention-rollout-training/1\",\"loss\":",nra_rows_text(r[1])); s=concat(s,"}");
+  if mode==0 { write_text("rollout-attention.json",raw); write_text("attention-rollout-training.json",s); } print(s);
+}

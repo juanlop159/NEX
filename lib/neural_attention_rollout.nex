@@ -1,0 +1,31 @@
+# Differentiable Euler rollout; store only latent states and recompute activations on backward.
+use "neural_residual_attention_quality.nex";
+fn nro_rollout(ck,w,layout,start,a,mode,steps) {
+  nlf_int(steps,1,8); let z=ck[3]; let n=layout[1]*layout[2]*layout[3]/4; assert(len(start)==n*z);
+  let states=list(); let x=start; push(states,x); let k=0;
+  while k<steps {
+    let v=nra_velocity(ck,w,x,k/steps,layout,a,mode,1);
+    x=nv_flow_euler(x,v,k/steps,(k+1)/steps); push(states,x); k=k+1;
+  } return states;
+}
+fn nro_velocity_back(ck,w,x,t,layout,a,mode,dy,g) {
+  let z=ck[3]; let d=z+6; let n=layout[1]*layout[2]*layout[3]/4; let per=layout[2]*layout[3]/4;
+  let features=nra_features(x,t,layout,0,z); let f=nra_forward(w,features,n,d,a,z,per,mode);
+  let dx=nra_backward(w,features,f,dy,n,d,a,z,per,mode,g);
+  # Frozen base Jacobian is necessary even though its parameter gradients are discarded.
+  let scratch=array(len(ck[1])); let i=0; let out=array(n*z);
+  while i<n {
+    let u=nlf_row(features,i,d); let q=nlf_forward(ck[1],u,d,ck[4],z);
+    let v=nlf_backward(ck[1],u,q,nlf_row(dy,i,z),d,ck[4],z,scratch); let k=0;
+    while k<z { out[i*z+k]=v[k]+dx[i*d+k]; k=k+1; } i=i+1;
+  } return out;
+}
+fn nro_reverse(ck,w,layout,states,a,mode,steps,terminal,g) {
+  assert(len(states)==steps+1); let dx=terminal; let k=steps-1;
+  while k>=0 {
+    let dy=array(len(dx)); let i=0; while i<len(dx) { dy[i]=dx[i]/steps; i=i+1; }
+    let v=nro_velocity_back(ck,w,states[k],k/steps,layout,a,mode,dy,g);
+    let next=array(len(dx)); i=0; while i<len(dx) { next[i]=dx[i]+v[i]; i=i+1; }
+    dx=next; k=k-1;
+  } return dx;
+}

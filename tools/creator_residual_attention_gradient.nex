@@ -1,0 +1,18 @@
+# Exact attention derivative diagnostic, with nonzero output projection.
+use "../lib/neural_residual_attention_grad.nex";
+fn main() {
+  let mode=nlf_int(arg(0),1,5); let n=4; let d=3; let a=2; let z=2; let per=2;
+  let w=nra_init(d,a,z,113); let i=3*a*d;
+  while i<len(w) { w[i]=(i-3*a*d+1)/10; i=i+1; }
+  let x=array(n*d); i=0;
+  while i<len(x) { x[i]=(i%7-3)/5; i=i+1; }
+  let dy=array(n*z); i=0;
+  while i<len(dy) { dy[i]=(i%5-2)/4; i=i+1; }
+  let f=nra_forward(w,x,n,d,a,z,per,mode); let g=array(len(w));
+  let dx=nra_backward(w,x,f,dy,n,d,a,z,per,mode,g);
+  let s=concat("{\"schema\":\"nex-attention-gradient/1\",\"weights\":",mpg_array(w));
+  s=concat(s,concat(",\"x\":",mpg_array(x))); s=concat(s,concat(",\"dy\":",mpg_array(dy)));
+  s=concat(s,concat(",\"prob\":",mpg_array(f[3]))); s=concat(s,concat(",\"output\":",mpg_array(f[5])));
+  s=concat(s,concat(",\"grad\":",mpg_array(g))); s=concat(s,concat(",\"dx\":",mpg_array(dx)));
+  print(concat(s,"}"));
+}
