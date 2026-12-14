@@ -1,0 +1,27 @@
+# Flow matching objective using the exact streamed forward/backward.
+use "neural_stream_attention_video.nex";
+fn nrs_loss(w,bank,n,a,z,per,mode,grad) {
+  let d=z+6; let total=len(bank)*n*z; assert(total>0); let g=array(len(w)); let mse=0; let initial=0; let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let f=nrs_forward(w,r[0],n,d,a,z,per,mode); let dy=array(n*z); let k=0;
+    while k<n*z {
+      let b=r[1][k]-r[2][k]; let e=b+f[4][k]; initial=initial+b*b; mse=mse+e*e;
+      dy[k]=2*e/total; k=k+1;
+    }
+    if grad { nrs_backward(w,r[0],f,dy,n,d,a,z,per,mode,g); } i=i+1;
+  }
+  let out=list(); push(out,mse/total); push(out,g); push(out,initial/total); return out;
+}
+fn nrs_train(w,bank,n,a,z,per,mode,steps,rate) {
+  nlf_int(steps,0,32); assert(rate>0 && rate<=2);
+  let hist=list(); let state=nrs_loss(w,bank,n,a,z,per,mode,1); push(hist,state[0]); let i=0;
+  while i<steps {
+    let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=nlf_step(w,state[1],lr); let next=nrs_loss(trial,bank,n,a,z,per,mode,0);
+      if next[0]<=state[0] { w=trial; accepted=1; } lr=lr/2; k=k+1;
+    }
+    state=nrs_loss(w,bank,n,a,z,per,mode,1); push(hist,state[0]); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); return out;
+}
