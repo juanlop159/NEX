@@ -1,0 +1,9 @@
+use "../lib/material_seam_metrics.nex";
+fn main() {
+  let mode=mpg_int(arg(0),0-1,0); let mass=mpg_int(arg(1),1,1024000)/1000; let count=mpg_int(arg(2),1,1024); let var=mpg_int(arg(3),0,1000000)/1000000;
+  let base=mpp_load(read("material-residual-pyramid.json")); let fitted=mpp_load(read("material-seam-cross-pyramid.json"));
+  let rows=msc_rows(read("material-seams-heldout.json"),base[0][1]);
+  let out=mse_eval(base,fitted,rows,mass,count,var);
+  if mode==0 { let s=concat("{\"schema\":\"nex-material-seam-cross-eval/1\",\"metrics\":",mpg_array(out)); write_text("material-seam-cross-eval.json",concat(s,"}")); }
+  print("nex-material-seam-cross-eval/1");
+}
