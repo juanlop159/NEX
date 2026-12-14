@@ -1,0 +1,8 @@
+use "../lib/neural_attention_rollout_loss.nex";
+fn main() {
+  let seed=nlf_int(arg(0),1,2147483646); let steps=nlf_int(arg(1),1,8); let temporal=nlf_int(arg(2),0,4000)/1000;
+  let ck=nra_load(read("residual-attention.json")); let job=nld_read(read("latent-training.json"));
+  let r=nro_loss(ck[0],ck[1],nro_bank(job,ck[0][3],seed,1),ck[2],ck[3],steps,temporal,1);
+  let s=concat("{\"schema\":\"nex-attention-rollout-gradient/1\",\"loss\":",text(r[0]));
+  s=concat(s,concat(",\"grad\":",mpg_array(r[3]))); print(concat(s,"}"));
+}
