@@ -1,0 +1,5 @@
+use "../lib/texture_field_atlas.nex";
+fn main() {
+  let mode=nxt_int(arg(0),0-1,0); let w=nxt_int(arg(1),2,128); let h=nxt_int(arg(2),2,128); let z=nxt_int(arg(3),0-1000,1000)/1000; let m=ntf_load(read("material-field.json"));
+  if mode==0 { png("material.png",w,h,ntf_atlas(m,w,h,z)); } print("nex-material-field/1");
+}
