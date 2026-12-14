@@ -1,0 +1,7 @@
+use "../lib/texture_gate_checkpoint.nex";
+fn main() {
+  let j=nxt_read_descriptor(read("mesh-transfer.json")); let mode=nxt_int(arg(0),0-1,j[2]); let method=nxt_int(arg(1),0,1); let a=nxt_inputs(j); let k=ntg_load(read("texture-gate.json"));
+  let r=ntg_apply(j[0],j[1],j[2],j[4],j[5],j[6],j[7],a[0],a[1],a[2],j[3],k[0],k[1],method);
+  if mode>=0 { nxt_save_rgb("frame_",j[0],j[1],j[2],r[0],mode); nxt_save_rgb("mixture_",j[0],j[1],j[2],r[1],mode); nxt_save_int("mean-source_",j[0],j[1],j[2],r[2],mode); nxt_save_int("guided-source_",j[0],j[1],j[2],r[3],mode); }
+  print("nex-texture-gate/1");
+}
