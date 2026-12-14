@@ -1,0 +1,36 @@
+use "neural_latent_joint_prior.nex";
+fn nlj_velocity(w,x,t,c,h,d) { return nlf_forward(w,nlj_features(x,t,c),d+5,h,d)[2]; }
+fn nlj_sample(codec,w,layout,h,z,ph,seed,steps,method) {
+  nlf_int(steps,1,32); nlf_int(method,0,1);
+  let per=layout[2]*layout[3]/4; let f=layout[1]; let d=f*z; let tokens=array(f*per*12); let lat=array(f*per*z);
+  let noise=nlp_noise(per*d,seed); let i=0;
+  while i<per {
+    let x=nlf_row(noise[0],i,d); let c=nlj_coords(layout,i); let k=0;
+    while k<steps {
+      let t=k/steps; let next=(k+1)/steps; let v=nlj_velocity(w,x,t,c,ph,d);
+      if method==0 { x=nv_flow_euler(x,v,t,next); } else {
+        let y=nv_flow_euler(x,v,t,next); let v1=nlj_velocity(w,y,next,c,ph,d); x=nv_flow_heun(x,v,v1,t,next);
+      } k=k+1;
+    }
+    k=0; while k<f {
+      let a=nlf_row(x,k,z); let b=nlc_decode(codec,a,h,z); let j=0;
+      while j<z { lat[(k*per+i)*z+j]=a[j]; j=j+1; }
+      j=0; while j<12 { tokens[(k*per+i)*12+j]=b[j]; j=j+1; } k=k+1;
+    } i=i+1;
+  }
+  let out=list(); push(out,lat); push(out,nld_rgb(tokens,f,layout[2],layout[3])); return out;
+}
+fn nlj_pack(codec,w,h,z,ph,f) {
+  let s=concat("{\"schema\":\"nex-joint-latent-flow/1\",\"hidden\":",text(h));
+  s=concat(s,concat(",\"latent\":",text(z))); s=concat(s,concat(",\"prior_hidden\":",text(ph)));
+  s=concat(s,concat(",\"frames\":",text(f))); s=concat(s,concat(",\"encoder\":",mpg_array(codec[0])));
+  s=concat(s,concat(",\"decoder\":",mpg_array(codec[1]))); s=concat(s,concat(",\"prior\":",mpg_array(w))); return concat(s,"}");
+}
+fn nlj_load(raw) {
+  assert(len(raw)<=1048576); let j=json_parse(raw); assert(len(j)==16 && json_get(j,"schema")=="nex-joint-latent-flow/1");
+  let h=nlf_int(json_get(j,"hidden"),2,32); let z=nlf_int(json_get(j,"latent"),2,8);
+  let ph=nlf_int(json_get(j,"prior_hidden"),2,32); let f=nlf_int(json_get(j,"frames"),1,4);
+  let codec=list(); push(codec,nlw_check(json_get(j,"encoder"),nlf_size(12,h,z))); push(codec,nlw_check(json_get(j,"decoder"),nlf_size(z,h,12)));
+  let w=nlw_check(json_get(j,"prior"),nlf_size(f*z+5,ph,f*z));
+  let out=list(); push(out,codec); push(out,w); push(out,h); push(out,z); push(out,ph); push(out,f); return out;
+}
