@@ -1,0 +1,29 @@
+# Inference-only forward: current hidden state, no saved reverse-mode tape.
+use "neural_factorized_text_cache.nex";
+fn nfi_forward(w,x,ctx,cache,c,n,per,t) {
+  nlf_int(n,1,256); nlf_int(per,1,n); assert(n%per==0 && t>=0 && t<=1);
+  let d=c[0]; let h=c[3]; let z=c[2]; assert(len(w)==nft_size(c) && len(x)==n*d);
+  let cur=nra_project(w,x,n,d,h,0); let l=0;
+  while l<c[6] {
+    let kind=0;
+    while kind<4 {
+      let off=nft_part_offset(c,l,kind); let u=nft_norm(w,cur,n,h,off,t)[0]; let r=array(n*h);
+      if kind==3 { r=nft_ffn(w,u,c,n,off+3*h); } else {
+        if kind==2 { r=nfi_cross(w,u,cache,c,n,l); } else {
+          r=nft_heads(w,u,ctx,c,n,per,kind,off+3*h);
+        }
+      }
+      let y=array(n*h); let i=0; while i<len(y) { y[i]=cur[i]+r[i]; i=i+1; }
+      cur=y; kind=kind+1;
+    } l=l+1;
+  } return nra_project(w,cur,n,h,z,len(w)-h*z);
+}
+fn nfi_account(c,n,m,steps,method,gain) {
+  nlf_int(n,1,256); nlf_int(m,1,77); nlf_int(steps,1,32); nlf_int(method,0,1); assert(gain>=0 && gain<=4);
+  let out=array(7); let calls=steps*(1+method); out[0]=calls;
+  if gain>0 {
+    let values=2*c[6]*c[5]*m*c[4]; out[1]=values; out[2]=values*c[1]*calls;
+    out[3]=values*c[1]; out[4]=out[2]-out[3];
+    out[5]=5*c[6]*n*c[3]; out[6]=n*c[3];
+  } return out;
+}
