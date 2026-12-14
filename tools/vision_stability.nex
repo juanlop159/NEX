@@ -1,0 +1,53 @@
+# Causal AC stabilization for an uninterrupted reference interval.
+# MODE W H CAP CURRENT_MASK PREVIOUS_MASK. No optical flow is assumed.
+use "../lib/vision_reference.nex";
+
+fn nvs_mask(name,w,h,enabled) {
+  if enabled==0 { return array(3*w*h); }
+  let a=nfr_read(name,w,h);
+  let i=0; while i<len(a) {
+    assert((a[i]==0 || a[i]==255) && a[i+1]==a[i] && a[i+2]==a[i]); i=i+3;
+  }
+  return a;
+}
+fn nvs_block(dst,old,k,row,cap) {
+  let w=cap; let c=0;
+  while c<3 {
+    let a=nvr_box(dst,k+c,row); let b=nvr_box(old,k+c,row);
+    # Switch off at 12 levels of DC change, and for large changes of AC.
+    w=min(w,48-4*abs(a-b));
+    let j=0; while j<4 {
+      let p=k+c+(j%2)*3+floor(j/2)*row;
+      w=min(w,96-abs((dst[p]-a)-(old[p]-b))); j=j+1;
+    }
+    c=c+1;
+  }
+  if w<=0 { return 0; }
+  c=0; while c<3 {
+    let center=nvr_box(dst,k+c,row);
+    nvr_mix(dst,k+c,old,k+c,row,center,w);
+    c=c+1;
+  }
+  return 1;
+}
+fn main() {
+  let mode=nvd_int(arg(0),0-1,0);
+  let w=nvd_int(arg(1),1,256); let h=nvd_int(arg(2),1,256);
+  let cap=nvd_int(arg(3),1,32);
+  let m=nvd_int(arg(4),0,1); let p=nvd_int(arg(5),0,1);
+  let n=0;
+  if mode==0 {
+    let dst=nfr_read("detail.png",2*w,2*h); let old=nfr_read("previous.png",2*w,2*h);
+    let mask=nvs_mask("protect.png",w,h,m); let prev=nvs_mask("previous-mask.png",w,h,p);
+    let i=0; while i<w*h {
+      if mask[3*i]==0 && prev[3*i]==0 {
+        let k=6*(i+w*floor(i/w));
+        n=n+nvs_block(dst,old,k,6*w,cap);
+      }
+      i=i+1;
+    }
+    png("stable.png",2*w,2*h,dst);
+  }
+  let s=concat("{\"schema\":\"nex-vision-stability/1\",\"mode\":",text(mode));
+  print(concat(concat(s,concat(",\"stabilized\":",text(n))),"}"));
+}

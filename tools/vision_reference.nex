@@ -1,0 +1,32 @@
+# MODE W H RADIUS STRENGTH PROTECT. Mode -1 is a data-free budget check.
+use "../lib/vision_reference.nex";
+fn main() {
+  let mode=nvd_int(arg(0),0-1,0);
+  let w=nvd_int(arg(1),1,256); let h=nvd_int(arg(2),1,256);
+  let r=nvd_int(arg(3),0,6); let strength=nvd_int(arg(4),0,64);
+  let protect=nvd_int(arg(5),0,1);
+  let limit=floor((w+7)/8)*floor((h+7)/8)*(2*r+1)*(2*r+1)*16;
+  if strength==0 { limit=0; }
+  let s=concat("{\"schema\":\"nex-vision-reference/1\",\"mode\":",text(mode));
+  s=concat(s,concat(",\"max_probes\":",text(limit)));
+  if mode==0 {
+    let model=nvd_load(read("detail.json"));
+    let low=nfr_read("frame.png",w,h);
+    let key=array(0); let mask=array(3*w*h);
+    if strength>0 { key=nfr_read("reference.png",2*w,2*h); }
+    if protect==1 {
+      mask=nfr_read("protect.png",w,h); let i=0;
+      while i<len(mask) {
+        assert((mask[i]==0 || mask[i]==255) && mask[i]==mask[i+1] && mask[i]==mask[i+2]);
+        i=i+3;
+      }
+    }
+    let a=nvr_render(low,key,mask,w,h,model,r,strength);
+    png("detail.png",2*w,2*h,a[0]); png("reuse.png",w,h,a[1]);
+    s=concat(s,concat(",\"reused\":",text(a[2])));
+    s=concat(s,concat(",\"shifted\":",text(a[3])));
+    s=concat(s,concat(",\"protected\":",text(a[4])));
+    s=concat(s,concat(",\"matched_tiles\":",text(a[5])));
+  }
+  print(concat(s,"}"));
+}
