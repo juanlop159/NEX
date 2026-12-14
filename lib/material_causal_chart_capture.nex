@@ -1,0 +1,47 @@
+# Reconstruct the #104 import directly from a bounded historical mesh descriptor.
+use "material_residual_fit.nex";
+use "mesh_transfer_io.nex";
+fn mcr_chart(rows,id,face) {
+  let i=0; while i<len(rows) { if rows[i][0]==id && rows[i][1]==face { return i+1; } i=i+1; } return 0;
+}
+fn mcr_project(x,y,z,axis) {
+  let r=array(2); r[0]=x; r[1]=y;
+  if axis==1 { r[1]=z; } if axis==2 { r[0]=y; r[1]=z; } return r;
+}
+fn mcr_map(raw,j) {
+  assert(len(raw)<=65536); let m=json_parse(raw);
+  assert(len(m)==10 && json_get(m,"schema")=="nex-material-chart-map/1");
+  let before=mpg_int(json_get(m,"before_frame"),1,j[2]); let horizon=mpg_int(json_get(m,"horizon"),1,8);
+  let rows=json_get(m,"charts"); mpg_int(len(rows),1,8); let i=0;
+  while i<len(rows) {
+    let r=rows[i]; assert(len(r)==3); mpg_int(r[0],1,254); mpg_int(r[1],1,128); mpg_int(r[2],0,2);
+    let k=0; while k<i { assert(rows[k][0]!=r[0] || rows[k][1]!=r[1]); k=k+1; } i=i+1;
+  }
+  let src=json_get(m,"sample_sources"); mpg_int(len(src),1,1024); let area=j[0]*j[1]; let used=array(area*j[2]); let seen=array(len(rows));
+  let prior_chart=0; let prior_index=0; i=0;
+  while i<len(src) {
+    let at=mpg_int(src[i],max(0,before-horizon)*area+1,before*area)-1;
+    assert(used[at]==0); used[at]=1;
+    let id=mcr_chart(rows,j[4][at],j[5][at]); assert(id>0 && id>=prior_chart);
+    if id==prior_chart { assert(at>prior_index); } prior_chart=id; prior_index=at;
+    seen[id-1]=seen[id-1]+1; i=i+1;
+  }
+  i=0; while i<len(seen) { assert(seen[i]>0); i=i+1; }
+  let out=list(); push(out,before); push(out,horizon); push(out,rows); push(out,src); push(out,used); return out;
+}
+fn mcr_samples(j,a,m,side) {
+  let area=j[0]*j[1]; let n=nxt_validate(j[0],j[1],j[2],j[4],j[5],j[6],j[7],a[0],a[1],a[2],j[3]);
+  let bank=nxt_bank(n,j[4],j[7],a[0],m[4],j[3]); let ids=list(); let xy=list(); let rgb=list(); let wt=list(); let i=0;
+  while i<len(m[3]) {
+    let at=m[3][i]-1; assert(a[1][at]==1 && a[2][at]==0 && bank[1][at]==1);
+    let id=mcr_chart(m[2],j[4][at],j[5][at]); push(ids,id);
+    let q=mcr_project(floor(1000*j[6][3*at]+0.5),floor(1000*j[6][3*at+1]+0.5),floor(1000*j[6][3*at+2]+0.5),m[2][id-1][2]);
+    push(xy,q[0]); push(xy,q[1]); let c=0;
+    while c<3 { push(rgb,floor(1000*bank[0][3*at+c]+0.5)); c=c+1; }
+    push(wt,floor(1000/(m[0]-floor(at/area))+0.5)); i=i+1;
+  }
+  let s=concat("{\"side\":",text(side)); s=concat(s,concat(",\"charts\":",text(len(m[2]))));
+  s=concat(s,concat(",\"ids\":",mpg_array(ids))); s=concat(s,concat(",\"xy_q1000\":",mpg_array(xy)));
+  s=concat(s,concat(",\"rgb_q1000\":",mpg_array(rgb))); s=concat(s,concat(",\"weight_q1000\":",mpg_array(wt)));
+  return concat(s,"}");
+}
