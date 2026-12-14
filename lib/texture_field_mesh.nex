@@ -1,0 +1,14 @@
+# Bake a fitted chart into the existing linear RGB8 periodic material tile (kind 7).
+use "texture_field_atlas.nex";
+use "mesh_job.nex";
+fn ntf_tile(model,material,w,h,period,axis,filter,z) {
+  assert(len(material)==5 || len(material)==10 || len(material)==12);
+  nxt_int(w,2,64); nxt_int(h,2,64); nxt_int(period,1,20000); nxt_int(axis,0,2); nxt_int(filter,0,1); assert(abs(z)<=1);
+  let row=list(); let i=0; while i<5 { push(row,material[i]); i=i+1; }
+  push(row,7); push(row,period); push(row,axis); push(row,w); push(row,h); push(row,ntf_atlas(model,w,h,z)); push(row,filter); return row;
+}
+fn ntf_mesh_plan(job,model,index,w,h,period,axis,filter,z) {
+  let rows=json_get(job,"materials"); nxt_int(index,0,len(rows)-1);
+  let tile=ntf_tile(model,rows[index],w,h,period,axis,filter,z); rows[index]=tile;
+  let r=list(); push(r,nmj_plan(job)); push(r,tile); return r;
+}
