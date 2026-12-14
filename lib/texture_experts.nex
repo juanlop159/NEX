@@ -1,0 +1,18 @@
+# Three experts: original RGB, broad material mean, candidate-guided reconstruction.
+use "mesh_texture_restore.nex";
+fn ntg_delta(a,b,i) {
+  let d=0; let c=0; while c<3 { d=d+abs(a[3*i+c]-b[3*i+c])/765; c=c+1; } return d;
+}
+fn ntg_experts(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure) {
+  let mean=ntx_restore(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure,0.45,4,1000,1,0.18);
+  let guide=ntx_restore(w,h,t,ids,faces,chart,curves,rgb,obs,eligible,exposure,0.45,4,1000,4,0.18);
+  let r=list(); push(r,mean); push(r,guide); return r;
+}
+fn ntg_features(rgb,r,i) {
+  let x=array(9); x[0]=1; x[1]=min(1,20*r[0][3][i]); x[2]=min(1,r[0][2][i]/8);
+  if r[1][1][i]>0 { x[3]=1; } x[4]=min(1,r[1][2][i]/8);
+  x[5]=ntg_delta(rgb,r[0][0],i); x[6]=ntg_delta(rgb,r[1][0],i); x[7]=ntg_delta(r[0][0],r[1][0],i); x[8]=x[1]*x[5]; return x;
+}
+fn ntg_colors(rgb,r,i) {
+  let a=array(9); let c=0; while c<3 { a[c]=rgb[3*i+c]/255; a[3+c]=r[0][0][3*i+c]/255; a[6+c]=r[1][0][3*i+c]/255; c=c+1; } return a;
+}
