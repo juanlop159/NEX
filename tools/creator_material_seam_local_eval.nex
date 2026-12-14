@@ -1,0 +1,10 @@
+use "../lib/material_seam_local_metrics.nex";
+fn main() {
+  let mode=mpg_int(arg(0),0-1,0); let near=mpg_int(arg(1),1,1000)/1000;
+  let p=msl_policy(read("local-seam-policy.json")); let j=msl_load(p);
+  let rows=msc_rows(read("material-seams-heldout.json"),j[0][0][1]);
+  let detail=msl_detail_rows(read("material-heldout.json"),j[0][0][1]);
+  let s=concat("{\"schema\":\"nex-material-local-seam-eval/1\",\"seam\":",mpg_array(msl_seam_metrics(j,rows,p)));
+  s=concat(s,concat(",\"detail\":",mpg_array(msl_detail_metrics(j,detail,p,near)))); s=concat(s,"}");
+  if mode==0 { write_text("local-seam-eval.json",s); } print(s);
+}
