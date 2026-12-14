@@ -1,0 +1,9 @@
+use "../lib/neural_latent_joint_generate.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let ck=nlj_load(read("joint-latent-flow.json")); let job=nld_read(read("latent-heldout.json")); assert(job[1]==ck[5]);
+  let lat=nlc_latents(ck[0],job[5],ck[2],ck[3]); let bank=nlj_bank(job,lat,ck[3],seed,2);
+  let v=nlj_loss(ck[1],bank,ck[4],ck[3]*ck[5],0);
+  let s=concat("{\"schema\":\"nex-joint-latent-heldout/1\",\"velocity_mse\":",text(v[0])); s=concat(s,"}");
+  if mode==0 { write_text("joint-latent-heldout-report.json",s); } print(s);
+}
