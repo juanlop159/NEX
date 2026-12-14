@@ -5,7 +5,7 @@ fn nlj_sample(codec,w,layout,h,z,ph,seed,steps,method) {
   let per=layout[2]*layout[3]/4; let f=layout[1]; let d=f*z; let tokens=array(f*per*12); let lat=array(f*per*z);
   let noise=nlp_noise(per*d,seed); let i=0;
   while i<per {
-    let x=nlf_row(noise[0],i,d); let c=nlj_coords(layout,i); let k=0;
+    let x=nlj_cuboid(noise[0],layout,z,i); let c=nlj_coords(layout,i); let k=0;
     while k<steps {
       let t=k/steps; let next=(k+1)/steps; let v=nlj_velocity(w,x,t,c,ph,d);
       if method==0 { x=nv_flow_euler(x,v,t,next); } else {
