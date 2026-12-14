@@ -1,8 +1,7 @@
 # Fit a constant convex mixture exactly by testing the interior and all three edges.
 use "texture_gate.nex";
 fn ntg_const_loss(rows,p) {
-  let s=0; let i=0; while i<len(rows) { let r=rows[i]; let y=ntg_mix(p,r[1]); let c=0;
-    while c<3 { let d=y[c]-r[2][c]; s=s+d*d; c=c+1; } i=i+1; } return s/(3*len(rows));
+  let s=0; let i=0; while i<len(rows) { let r=rows[i]; let y=ntg_mix(p,r[1]); let c=0; while c<3 { let d=y[c]-r[2][c]; s=s+d*d; c=c+1; } i=i+1; } return s/(3*len(rows));
 }
 fn ntg_constant(rows) {
   assert(len(rows)>0); let a=0; let b=0; let d=0; let u=0; let v=0; let i=0;
