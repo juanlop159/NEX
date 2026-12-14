@@ -1,0 +1,13 @@
+# Bounded SPD normal-equation solver. Nonpositive pivots refuse rather than fabricate a fit.
+use "texture_field_basis.nex";
+fn ntf_cholesky(a,d) {
+  nxt_int(d,1,22); assert(len(a)==d*d); let l=array(d*d); let i=0;
+  while i<d { let j=0; while j<=i { let s=a[i*d+j]; let k=0; while k<j { s=s-l[i*d+k]*l[j*d+k]; k=k+1; }
+    if i==j { if s<=0.000000000001 { return array(0); } l[i*d+j]=sqrt(s); } else { l[i*d+j]=s/l[j*d+j]; } j=j+1; } i=i+1; }
+  return l;
+}
+fn ntf_solve(l,b,d) {
+  assert(len(l)==d*d && len(b)==d); let y=array(d); let x=array(d); let i=0;
+  while i<d { let s=b[i]; let j=0; while j<i { s=s-l[i*d+j]*y[j]; j=j+1; } y[i]=s/l[i*d+i]; i=i+1; }
+  i=d-1; while i>=0 { let s=y[i]; let j=i+1; while j<d { s=s-l[j*d+i]*x[j]; j=j+1; } x[i]=s/l[i*d+i]; i=i-1; } return x;
+}
