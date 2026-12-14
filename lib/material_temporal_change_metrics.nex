@@ -1,0 +1,36 @@
+# Evaluate consecutive-frame RGB changes at matched same-face local coordinates.
+use "material_temporal_eval.nex";
+fn mte_previous(j,a,i,radius) {
+  let area=j[0]*j[1]; let f=floor(i/area); if f==0 || j[4][i]==0 || a[4][i]==0 { return 0; }
+  let k=(f-1)*area; let best=radius*radius; let source=0;
+  while k<f*area {
+    if a[4][k] && j[4][k]==j[4][i] && j[5][k]==j[5][i] {
+      let d=mte_distance(j,i,k); if d<best { best=d; source=k+1; }
+    } k=k+1;
+  } return source;
+}
+fn mte_change(rgb,truth,i,k) {
+  let c=0; let s=0;
+  while c<3 {
+    let e=(rgb[3*i+c]-rgb[3*k+c])-(truth[3*i+c]-truth[3*k+c]); s=s+e*e; c=c+1;
+  } return s;
+}
+fn mte_pair_add(out,off,a,i,k) {
+  out[off]=out[off]+1;
+  out[off+1]=out[off+1]+mte_change(a[1],a[0],i,k);
+  out[off+2]=out[off+2]+mte_change(a[2],a[0],i,k);
+  out[off+3]=out[off+3]+mte_change(a[3],a[0],i,k);
+}
+fn mte_temporal(j,a,radius,begin,end) {
+  let area=j[0]*j[1]; let out=array(12*(j[2]+1)); let i=(begin+1)*area;
+  while i<end*area {
+    let s=mte_previous(j,a,i,radius);
+    if s>0 {
+      let k=s-1; let group=2;
+      if a[7][i]>=7 || a[7][k]>=7 { group=1; }
+      let off=12*(floor(i/area)+1);
+      mte_pair_add(out,0,a,i,k); mte_pair_add(out,4*group,a,i,k);
+      mte_pair_add(out,off,a,i,k); mte_pair_add(out,off+4*group,a,i,k);
+    } i=i+1;
+  } return out;
+}
