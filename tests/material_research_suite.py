@@ -3,10 +3,12 @@
 import argparse,hashlib,json,pathlib,subprocess,sys,time
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-CURRENT=('material_online_chart_check.py','material_online_eval_check.py','material_online_mesh_check.py')
+CURRENT=('material_joint_spacetime_check.py','material_joint_spacetime_eval_check.py')
 PARENTS=('material_patches_check.py','material_patch_import_check.py','material_pyramid_check.py',
          'material_heldout_eval_check.py','material_residual_fit_check.py','material_seam_check.py',
-         'material_seam_cross_check.py','material_causal_chart_check.py','material_causal_chart_mesh_check.py')
+         'material_seam_cross_check.py','material_causal_chart_check.py','material_causal_chart_mesh_check.py',
+         'material_online_chart_check.py','material_online_eval_check.py','material_online_mesh_check.py',
+         'material_seam_local_check.py','material_temporal_trend_check.py','material_temporal_eval_check.py')
 
 def digest(data):return hashlib.sha256(data).hexdigest()
 
