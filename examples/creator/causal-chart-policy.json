@@ -1,0 +1,17 @@
+{
+  "end_frame": 3,
+  "radius_q1000": 1500,
+  "min_neighbors": 1,
+  "min_mass_q1000": 100,
+  "min_count": 1,
+  "blend_q1000": 1000,
+  "max_variance_q1000000": 1000000,
+  "fallback": 1,
+  "coarse": 2,
+  "levels": 2,
+  "residual_steps": 4,
+  "residual_rate_q1000": 500,
+  "seam_steps": 0,
+  "seam_rate_q1000": 500,
+  "seam_strength_q1000": 0
+}
