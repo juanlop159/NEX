@@ -1,0 +1,34 @@
+# Encode supported ASCII prompts through the existing original-layout CLIP stack.
+use "neural_caption_identity.nex";
+fn nca_tokenizer(meta) {
+  let cfg=meta[1]; return nct_index(read("caption-vocab.json"),read("caption-merges.txt"),cfg[0],meta[2]);
+}
+fn nca_feature(meta,idx,prompt) {
+  assert(len(prompt)>0 && len(prompt)<=256); let cfg=meta[1]; let padded=nct_encode(idx,prompt,cfg[1]);
+  let ids=list(); let i=0; let done=0;
+  while i<len(padded) && done==0 {
+    push(ids,padded[i]); if padded[i]==cfg[0]-1 { done=1; } i=i+1;
+  }
+  assert(done && len(ids)>=3); let width=cfg[2]*cfg[3];
+  # Causal CLIP means trailing EOT padding cannot alter the first EOT state.
+  let x=ncl_encode("caption-encoder.safetensors",ids,cfg);
+  assert(len(x)==len(ids)*width);
+  let out=list(); push(out,nca_unit(nlf_row(x,len(ids)-1,width))); push(out,ids); return out;
+}
+fn nca_extract(meta,raw) {
+  assert(len(raw)<=65536); let j=json_parse(raw);
+  assert(len(j)==6 && json_get(j,"schema")=="nex-caption-labels/1");
+  let captions=json_get(j,"captions"); let labels=json_get(j,"conditions_q1000");
+  let n=nlf_int(len(captions),1,22); let d=meta[1][2]*meta[1][3]; assert(len(labels)==2*n);
+  let idx=nca_tokenizer(meta); let flat=array(n*d); let i=0;
+  while i<n {
+    let k=0; while k<i { assert(captions[k]!=captions[i]); k=k+1; }
+    nlf_int(labels[2*i],0-1000,1000); nlf_int(labels[2*i+1],0-1000,1000);
+    let row=nca_feature(meta,idx,captions[i])[0]; k=0;
+    while k<d { flat[i*d+k]=row[k]; k=k+1; } i=i+1;
+  }
+  assert(nca_meta_text(nca_runtime())==nca_meta_text(meta));
+  let s=concat("{\"schema\":\"nex-caption-features/1\",\"encoder\":",nca_meta_text(meta));
+  s=concat(s,concat(",\"rows\":",text(n))); s=concat(s,concat(",\"features\":",mpg_array(flat)));
+  s=concat(s,concat(",\"conditions_q1000\":",mpg_array(labels))); return concat(s,"}");
+}
