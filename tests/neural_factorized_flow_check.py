@@ -7,6 +7,7 @@ from neural_motion_fixture import moving_clips
 from neural_residual_attention_quality_check import checkpoint
 from neural_latent_oracle import init as mlp_init
 from neural_factorized_oracle import init,bank,loss,evaluate,sample,scores
+from neural_token_cross_oracle import evaluate as single_eval,scores as single_scores
 
 def near(a,b,eps=1e-8):
     assert len(a)==len(b)
@@ -54,6 +55,12 @@ def main():
             assert len(hist)==3 and hist[-1]<hist[0] and all(y<=x for x,y in zip(hist,hist[1:]))
             assert len(r['accepted_rate'])==2 and all(0<=v<=.05 for v in r['accepted_rate'])
             assert base.read_bytes()==frozen
+            # Same frozen visual parent, dataset, seed, updates, rate and noise repeats.
+            # Parameter counts and per-update compute differ; this is not compute-matched.
+            singlepath=d/'token-cross-flow.json'
+            call(route,'creator_token_cross_train.nex',0,73,2,1,2,50,1)
+            single_raw=singlepath.read_bytes();single=json.loads(single_raw)
+            assert single['base']==visual and single['encoder']==meta
             h=extract(route,1,held);c=extract(route,2,confirm)
             call(route,'creator_factorized_eval.nex',0,1,9182);eraw=(d/'factorized-heldout.json').read_bytes()
             near(json.loads(eraw)['velocity_mse'],evaluate(ck,h,9182))
@@ -61,6 +68,15 @@ def main():
             near(json.loads(craw)['velocity_mse'],evaluate(ck,c,311))
             call(route,'creator_factorized_score.nex',0,1,1,123,124);sraw=(d/'factorized-score.json').read_bytes()
             near(json.loads(sraw)['rows'],scores(ck,c,(123,124),1,1))
+            call(route,'creator_factorized_compare.nex',0,311,1,1,123,124)
+            comparison=(d/'factorized-comparison.json').read_bytes();cmp=json.loads(comparison)
+            sv=single_eval(single,c,311);fv=evaluate(ck,c,311)
+            near(cmp['velocity_mse'],[fv[0],sv[1],sv[2],fv[1],fv[2],sv[3]])
+            assert cmp['trainable_parameters']==[len(single['weights']),len(ck['weights'])]
+            sr=single_scores(single,c,(123,124),1,1);fr=scores(ck,c,(123,124),1,1)
+            near(cmp['rows'],[a[:7]+b[7:]+a[7:] for a,b in zip(fr,sr)])
+            assert singlepath.read_bytes()==single_raw and model.read_bytes()==raw
+            print(route,'matched single vs stack comparison',cmp,flush=True)
             print(route,'train',hist,'held neutral/matched/swapped',json.loads(eraw),'confirmation',json.loads(sraw),flush=True)
             for pth in (*d.glob('token-*-captions.json'),*(d/n for n in ('token-training.json','token-heldout.json','token-confirmation.json'))):pth.unlink()
             base.unlink();outputs=[]
@@ -86,7 +102,7 @@ def main():
             q=run(exe,route,'creator_factorized_generate.nex',d,0,123,2,4,4,1,1,1000)
             assert q.returncode!=0 and gen.read_bytes()==prior and lat.read_bytes()==old
             model.write_bytes(raw);assert enc.read_bytes()==weights
-            routes.append((raw,rr,eraw,craw,sraw,outputs))
+            routes.append((raw,rr,eraw,craw,sraw,single_raw,comparison,outputs))
         if not a.route:assert routes[0]==routes[1]
     print('PASS factorized flow: independent two-layer/two-head training and self-contained prompt generation')
 if __name__=='__main__':main()
