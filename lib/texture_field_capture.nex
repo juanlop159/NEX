@@ -1,0 +1,18 @@
+# Capture only admitted observations of a single stable material face before a frame boundary.
+use "texture_field_atlas.nex";
+fn ntf_capture(j,a,p) {
+  let w=j[0]; let h=j[1]; let t=j[2]; let area=w*h; let n=area*t;
+  nxt_validate(w,h,t,j[4],j[5],j[6],j[7],a[0],a[1],a[2],j[3]);
+  let id=nxt_int(json_get(p,"object_id"),1,254); let face=nxt_int(json_get(p,"face"),1,128);
+  let before=nxt_int(json_get(p,"before_frame"),1,t); let horizon=nxt_int(json_get(p,"horizon"),1,8);
+  let basis=nxt_int(json_get(p,"basis"),0,2); let ridge=nxt_int(json_get(p,"ridge_q1000000"),1,1000000);
+  let selected=array(n); let i=max(0,before-horizon)*area;
+  while i<before*area { if a[1][i] && j[4][i]==id && j[5][i]==face { selected[i]=1; } i=i+1; }
+  let bank=nxt_bank(n,j[4],j[7],a[0],selected,j[3]); let chart=list(); let color=list(); let weight=list(); let sources=list(); i=0;
+  while i<before*area { if bank[1][i] { let c=0; while c<3 { push(chart,floor(1000*j[6][3*i+c]+0.5)); push(color,floor(1000*bank[0][3*i+c]+0.5)); c=c+1; }
+    push(weight,floor(1000/(before-floor(i/area))+0.5)); push(sources,i+1); } i=i+1; }
+  let s=concat("{\"basis\":",text(basis)); s=concat(s,concat(",\"ridge_q1000000\":",text(ridge))); s=concat(s,concat(",\"chart_q1000\":",nxt_text(chart))); s=concat(s,concat(",\"albedo_q1000\":",nxt_text(color))); s=concat(s,concat(",\"weight_q1000\":",nxt_text(weight))); s=concat(s,"}");
+  let samples=ntf_sample_job(json_parse(s)); let coeff=ntf_fit(samples[2],samples[3],samples[4],basis,samples[1]); assert(len(coeff)>0); let model=ntf_pack(basis,samples[1],len(weight),coeff);
+  let meta=concat("{\"schema\":\"nex-material-capture/1\",\"object_id\":",text(id)); meta=concat(meta,concat(",\"face\":",text(face))); meta=concat(meta,concat(",\"before_frame\":",text(before))); meta=concat(meta,concat(",\"horizon\":",text(horizon))); meta=concat(meta,concat(",\"sources\":",nxt_text(sources))); meta=concat(meta,"}");
+  let r=list(); push(r,s); push(r,model); push(r,meta); return r;
+}

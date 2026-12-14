@@ -1,0 +1,6 @@
+# Fit a reusable material checkpoint directly from explicitly admitted history.
+use "../lib/texture_field_capture.nex";
+fn main() {
+  let mode=nxt_int(arg(0),0-1,0); let j=nxt_read_descriptor(read("mesh-transfer.json")); let a=nxt_inputs(j); let p=json_parse(read("material-capture-policy.json")); let r=ntf_capture(j,a,p);
+  if mode==0 { write_text("material-samples.json",r[0]); write_text("material-field.json",r[1]); write_text("material-capture.json",r[2]); } print(r[2]);
+}
