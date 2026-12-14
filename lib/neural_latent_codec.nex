@@ -1,0 +1,65 @@
+# Trainable nonlinear patch codec: RGB 2x2 patches -> compact latent -> RGB.
+use "neural_latent_mlp.nex";
+fn nlc_init(h,z,seed) {
+  nlf_int(z,2,8); nlf_int(h,2,32);
+  let p=list(); push(p,nlf_init(12,h,z,seed)); push(p,nlf_init(z,h,12,nlf_next(seed))); return p;
+}
+fn nlc_encode(p,x,h,z) { return nlf_forward(p[0],x,12,h,z)[2]; }
+fn nlc_decode(p,x,h,z) { return nlf_forward(p[1],x,z,h,12)[2]; }
+fn nlc_latents(p,x,h,z) {
+  assert(len(x)%12==0); let n=len(x)/12; let out=array(n*z); let i=0;
+  while i<n { let v=nlc_encode(p,nlf_row(x,i,12),h,z); let k=0;
+    while k<z { out[i*z+k]=v[k]; k=k+1; } i=i+1; }
+  return out;
+}
+fn nlc_reconstruct(p,x,h,z) {
+  assert(len(x)%12==0); let n=len(x)/12; let out=array(len(x)); let i=0;
+  while i<n { let v=nlc_decode(p,nlc_encode(p,nlf_row(x,i,12),h,z),h,z); let k=0;
+    while k<12 { out[i*12+k]=v[k]; k=k+1; } i=i+1; }
+  return out;
+}
+fn nlc_loss(p,x,h,z,frames,perframe,temporal,grad) {
+  let n=len(x)/12; assert(n>=1 && n% (frames*perframe)==0 && temporal>=0 && temporal<=4);
+  let enc=list(); let dec=list(); let dy=array(len(x)); let loss=0; let change=0; let i=0;
+  while i<n {
+    let e=nlf_forward(p[0],nlf_row(x,i,12),12,h,z); let d=nlf_forward(p[1],e[2],z,h,12);
+    push(enc,e); push(dec,d); let k=0;
+    while k<12 { let q=d[2][k]-x[i*12+k]; loss=loss+q*q; dy[i*12+k]=2*q/len(x); k=k+1; } i=i+1;
+  }
+  let pairs=n*(frames-1)/frames;
+  if pairs>0 && temporal>0 {
+    i=0; while i<n {
+      if floor(i/perframe)%frames>0 {
+        let prev=i-perframe; let k=0;
+        while k<12 {
+          let q=(dec[i][2][k]-dec[prev][2][k])-(x[i*12+k]-x[prev*12+k]);
+          change=change+q*q; let g=2*temporal*q/(12*pairs);
+          dy[12*i+k]=dy[12*i+k]+g; dy[12*prev+k]=dy[12*prev+k]-g; k=k+1;
+        }
+      } i=i+1;
+    } change=change/(12*pairs);
+  }
+  loss=loss/len(x); let ge=array(len(p[0])); let gd=array(len(p[1]));
+  if grad {
+    i=0; while i<n {
+      let dz=nlf_backward(p[1],enc[i][2],dec[i],nlf_row(dy,i,12),z,h,12,gd);
+      nlf_backward(p[0],nlf_row(x,i,12),enc[i],dz,12,h,z,ge); i=i+1;
+    }
+  }
+  let out=list(); push(out,loss+temporal*change); push(out,loss); push(out,change); push(out,ge); push(out,gd); return out;
+}
+fn nlc_train(p,x,h,z,frames,perframe,temporal,steps,rate) {
+  nlf_int(steps,0,128); assert(rate>0 && rate<=2);
+  let history=list(); let i=0; let cur=p; let state=nlc_loss(cur,x,h,z,frames,perframe,temporal,1);
+  push(history,state[0]);
+  while i<steps {
+    let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=list(); push(trial,nlf_step(cur[0],state[3],lr)); push(trial,nlf_step(cur[1],state[4],lr));
+      let next=nlc_loss(trial,x,h,z,frames,perframe,temporal,0);
+      if next[0]<=state[0] { cur=trial; accepted=1; } lr=lr/2; k=k+1;
+    }
+    state=nlc_loss(cur,x,h,z,frames,perframe,temporal,1); push(history,state[0]); i=i+1;
+  }
+  let out=list(); push(out,cur); push(out,history); return out;
+}
