@@ -1,0 +1,42 @@
+# Offline quantized image, edge and temporal metrics. No generation uses target RGB.
+use "neural_heun_detail_train.nex";
+fn nhd_quantized(ck,job,seeds,steps,method,gain) {
+  assert(len(seeds)>=1 && len(seeds)<=3); let out=list(); let clip=0;
+  while clip<job[0] {
+    let c=nlf_row(job[4],clip,2); let truth=nra_truth(job,clip); let k=0;
+    while k<len(seeds) {
+      let layout=nld_layout(job[1],job[2],job[3],c,seeds[k]);
+      let rgb=nra_sample(ck[0],ck[1],layout,ck[2],ck[3],seeds[k],steps,method,gain)[1];
+      # Integer pixel SSE can exceed 24 bits; report JSON, not packed PNG diagnostics.
+      let q=nhd_detail(rgb,truth,job[1],job[3],job[2],1,1)[0];
+      let row=array(7); row[0]=clip; row[1]=seeds[k]; let i=1;
+      while i<6 { row[i+1]=q[i]; i=i+1; }
+      push(out,row); k=k+1;
+    } clip=clip+1;
+  } return out;
+}
+fn nhd_score_guard(base,trial) {
+  assert(len(base)==len(trial)); let i=0;
+  while i<len(base) {
+    assert(base[i][0]==trial[i][0] && base[i][1]==trial[i][1]);
+    let j=2; while j<7 { if trial[i][j]>base[i][j] { return 0; } j=j+1; } i=i+1;
+  } return 1;
+}
+fn nhd_score_sum(rows) {
+  let r=array(5); let i=0;
+  while i<len(rows) { let k=0; while k<5 { r[k]=r[k]+rows[i][k+2]; k=k+1; } i=i+1; } return r;
+}
+fn nhd_score_select(base,fit,job,seeds,steps,method) {
+  # Strong comparator: existing attention at full gain, not deliberately weakened baseline.
+  let baseline=nhd_quantized(base,job,seeds,steps,method,1);
+  let s=nhd_score_sum(baseline); let bestloss=s[0]+s[1]+s[2]; let best=0-1;
+  let trials=list(); let i=0;
+  while i<=4 {
+    let rows=nhd_quantized(fit,job,seeds,steps,method,i/4); let v=nhd_score_sum(rows);
+    let pass=nhd_score_guard(baseline,rows); let loss=v[0]+v[1]+v[2];
+    let r=array(7); r[0]=i*250; r[1]=pass; let k=0; while k<5 { r[2+k]=v[k]; k=k+1; } push(trials,r);
+    if pass && loss<bestloss { bestloss=loss; best=i*250; }
+    i=i+1;
+  }
+  let out=list(); push(out,best); push(out,s); push(out,trials); return out;
+}
