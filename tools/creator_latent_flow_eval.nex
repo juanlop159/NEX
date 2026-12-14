@@ -1,0 +1,12 @@
+# Evaluation only: codec held reconstruction and independent prior flow bank.
+use "../lib/neural_latent_checkpoint.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let ck=nlw_load(read("latent-flow.json")); let job=nld_read(read("latent-heldout.json"));
+  let x=job[5]; let h=ck[2]; let z=ck[3]; let per=job[2]*job[3]/4;
+  let r=nlc_loss(ck[0],x,h,z,job[1],per,1,0);
+  let bank=nlp_bank(job,nlc_latents(ck[0],x,h,z),z,seed,2); let v=nlp_loss(ck[1],bank,ck[4],z,0);
+  let s=concat("{\"schema\":\"nex-latent-heldout/1\",\"reconstruction_mse\":",text(r[1]));
+  s=concat(s,concat(",\"change_mse\":",text(r[2]))); s=concat(s,concat(",\"velocity_mse\":",text(v[0]))); s=concat(s,"}");
+  if mode==0 { write_text("latent-heldout-report.json",s); } print(s);
+}
