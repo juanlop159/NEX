@@ -1,0 +1,43 @@
+# Held observation evaluation; never trains or modifies the checkpoint.
+use "../lib/material_patch_pyramid_io.nex";
+fn mhe_sse(r,rgb,i) {
+  let e=0; let c=0;
+  while c<3 { let d=r[c]-rgb[3*i+c]/1000; e=e+d*d; c=c+1; }
+  return e;
+}
+fn mhe_acc(out,off,f,a,rgb,i) {
+  out[off]=out[off]+1;
+  if f[3] {
+    assert(a[3] && a[6]==f[6]);
+    let ef=mhe_sse(f,rgb,i); out[off+1]=out[off+1]+1; out[off+3]=out[off+3]+ef;
+    out[off+6]=out[off+6]+mhe_sse(a,rgb,i);
+  }
+  if a[3] {
+    let ea=mhe_sse(a,rgb,i); out[off+2]=out[off+2]+1; out[off+4]=out[off+4]+ea;
+    if f[3]==0 { out[off+5]=out[off+5]+ea; }
+  }
+}
+fn main() {
+  let mode=mpg_int(arg(0),0-1,0);
+  let m=mpp_load(read("material-pyramid.json"));
+  let mass=mpg_int(arg(1),1,1024000)/1000;
+  let count=mpg_int(arg(2),1,1024);
+  let var=mpg_int(arg(3),0,1000000)/1000000;
+  let raw=read("material-heldout.json"); assert(len(raw)<=524288);
+  let j=json_parse(raw); assert(len(j)==8 && json_get(j,"schema")=="nex-material-heldout/1");
+  let ids=json_get(j,"ids"); let xy=json_get(j,"xy_q1000"); let rgb=json_get(j,"rgb_q1000");
+  let n=mpg_int(len(ids),1,1024); assert(len(xy)==2*n && len(rgb)==3*n);
+  let charts=m[0][1]; let out=array(7*(charts+1)); let i=0;
+  while i<n {
+    let id=mpg_int(ids[i],1,charts);
+    let x=mpg_int(xy[2*i],0-1000,1000)/1000; let y=mpg_int(xy[2*i+1],0-1000,1000)/1000;
+    let c=0; while c<3 { mpg_int(rgb[3*i+c],0,1000); c=c+1; }
+    let f=mpp_query(m,id,x,y,mass,count,var,0); let a=mpp_query(m,id,x,y,mass,count,var,1);
+    mhe_acc(out,0,f,a,rgb,i); mhe_acc(out,7*id,f,a,rgb,i); i=i+1;
+  }
+  if mode==0 {
+    let s=concat("{\"schema\":\"nex-material-heldout-report/1\",\"charts\":",text(charts));
+    s=concat(s,concat(",\"metrics\":",mpg_array(out))); write("material-heldout-report.json",concat(s,"}"));
+  }
+  print("nex-material-heldout-report/1");
+}
