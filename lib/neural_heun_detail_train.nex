@@ -1,0 +1,46 @@
+# Differentiate rendered clips through the exact selected numerical integrator.
+use "neural_heun_detail_loss.nex";
+fn nhd_loss(ck,w,bank,a,mode,steps,method,spatial,temporal,gain,grad) {
+  assert(len(bank)>0 && (grad==0 || gain==1));
+  let metrics=array(6); let g=array(len(w)); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let states=nhd_rollout(ck,w,r[0],r[1],a,mode,steps,method,gain);
+    let q=nhd_terminal(ck,states[steps],r[2],r[0],spatial,temporal,grad);
+    let k=0; while k<6 { metrics[k]=metrics[k]+q[0][k]/len(bank); k=k+1; }
+    if grad { nhd_reverse(ck,w,r[0],states,a,mode,steps,method,q[1],g); }
+    i=i+1;
+  }
+  i=0; while i<len(g) { g[i]=g[i]/len(bank); i=i+1; }
+  let out=list(); push(out,metrics); push(out,g); return out;
+}
+fn nhd_guard(before,after,guard,budget) {
+  nlf_int(guard,0,1); assert(budget>=0 && budget<=1);
+  if after[0]>before[0] { return 0; }
+  if guard {
+    let i=1; while i<6 { if after[i]>before[i]+budget { return 0; } i=i+1; }
+  }
+  return 1;
+}
+fn nhd_train(ck,w,bank,a,mode,steps,method,spatial,temporal,updates,rate,guard,budget) {
+  nlf_int(updates,0,32); assert(rate>0 && rate<=0.1);
+  let hist=list(); let accepted_steps=array(updates); let state=nhd_loss(ck,w,bank,a,mode,steps,method,spatial,temporal,1,1);
+  push(hist,state[0]); let i=0;
+  while i<updates {
+    let high=0; let j=0;
+    while j<len(w) { high=max(high,abs(state[1][j])); j=j+1; }
+    let direction=array(len(w)); j=0;
+    while j<len(w) { direction[j]=state[1][j]/max(high,0.000000000001); j=j+1; }
+    let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=nlf_step(w,direction,lr);
+      let next=nhd_loss(ck,trial,bank,a,mode,steps,method,spatial,temporal,1,0);
+      if nhd_guard(state[0],next[0],guard,budget) && next[0][0]<state[0][0] {
+        w=trial; accepted=1; accepted_steps[i]=lr;
+      }
+      lr=lr/2; k=k+1;
+    }
+    state=nhd_loss(ck,w,bank,a,mode,steps,method,spatial,temporal,1,1);
+    push(hist,state[0]); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); push(out,accepted_steps); return out;
+}
