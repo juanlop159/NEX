@@ -1,0 +1,18 @@
+# A residual checkpoint includes its immutable parent codec and prior.
+use "neural_residual_attention_generate.nex";
+fn nra_pack(ck,w,a,mode) {
+  let s=concat("{\"schema\":\"nex-residual-attention-flow/1\",\"attention\":",text(a));
+  s=concat(s,concat(",\"mode\":",text(mode))); s=concat(s,concat(",\"weights\":",mpg_array(w)));
+  s=concat(s,concat(",\"base\":",nlw_pack(ck[0],ck[1],ck[2],ck[3],ck[4]))); return concat(s,"}");
+}
+fn nra_load(raw) {
+  assert(len(raw)<=1048576); let j=json_parse(raw); assert(len(j)==10 && json_get(j,"schema")=="nex-residual-attention-flow/1");
+  let a=nlf_int(json_get(j,"attention"),2,16); let mode=nlf_int(json_get(j,"mode"),1,5);
+  let b=json_get(j,"base"); assert(len(b)==14 && json_get(b,"schema")=="nex-latent-flow/1");
+  let h=nlf_int(json_get(b,"hidden"),2,32); let z=nlf_int(json_get(b,"latent"),2,8); let ph=nlf_int(json_get(b,"prior_hidden"),2,32);
+  let codec=list(); push(codec,nlw_check(json_get(b,"encoder"),nlf_size(12,h,z))); push(codec,nlw_check(json_get(b,"decoder"),nlf_size(z,h,12)));
+  let prior=nlw_check(json_get(b,"prior"),nlf_size(z+6,ph,z));
+  let ck=list(); push(ck,codec); push(ck,prior); push(ck,h); push(ck,z); push(ck,ph);
+  let w=nlw_check(json_get(j,"weights"),nra_size(z+6,a,z));
+  let out=list(); push(out,ck); push(out,w); push(out,a); push(out,mode); return out;
+}
