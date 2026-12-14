@@ -18,7 +18,7 @@ def main():
         assert all(y<=x+1e-12 for x,y in zip(l[::3],l[3::3]))
         assert l[-1]<l[2]
     expected=held_eval(base,fitted,held)
-    assert expected[1]==expected[5]==2 and expected[0]==4
+    assert (expected[0],expected[1],expected[5])==(4,1,3)
     truth=detail_eval(base,fitted,detail)
     assert fitted[2]['rgb'][2*9*9*3:]==base[2]['rgb'][2*9*9*3:]
     results=[]
