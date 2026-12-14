@@ -1,0 +1,51 @@
+# Mass-anchored seam minimization. Only the RGB coefficients change.
+use "material_seam_rows.nex";
+fn msc_diag(model,active,lambda) {
+  let d=msc_copy(model[2]); let i=0;
+  while i<len(active) {
+    let r=active[i]; let k=0;
+    while k<8 { d[r[k]]=d[r[k]]+2*lambda*r[16]*abs(r[8+k]); k=k+1; } i=i+1;
+  } return d;
+}
+fn msc_state(model,active,col,lambda) {
+  let g=array(len(col)); let anchor=0; let seam=0; let i=0;
+  while i<len(col) {
+    let diff=col[i]-model[4][i]; let m=model[2][floor(i/3)];
+    anchor=anchor+m*diff*diff; g[i]=m*diff; i=i+1;
+  }
+  i=0; while i<len(active) {
+    let r=active[i]; let c=0;
+    while c<3 {
+      let e=0; let k=0; while k<8 { e=e+r[8+k]*col[3*r[k]+c]; k=k+1; }
+      seam=seam+r[16]*e*e; k=0;
+      while k<8 { let at=3*r[k]+c; g[at]=g[at]+lambda*r[16]*r[8+k]*e; k=k+1; }
+      c=c+1;
+    } i=i+1;
+  }
+  let out=list(); push(out,anchor+lambda*seam); push(out,anchor); push(out,seam); push(out,g); return out;
+}
+fn msc_fit(model,active,steps,rate,lambda) {
+  mpg_int(steps,0,32); assert(rate>0 && rate<=1 && lambda>=0 && lambda<=16);
+  let col=msc_copy(model[4]); let diag=msc_diag(model,active,lambda); let h=list(); let t=0;
+  while t<=steps {
+    let st=msc_state(model,active,col,lambda);
+    push(h,st[0]); push(h,st[1]); push(h,st[2]);
+    if t<steps {
+      let i=0; while i<len(col) {
+        let d=diag[floor(i/3)]; if d>0 { col[i]=max(0,min(1,col[i]-rate*st[3][i]/d)); } i=i+1;
+      }
+    } t=t+1;
+  }
+  let fitted=list(); let i=0;
+  while i<6 { if i==4 { push(fitted,col); } else { push(fitted,model[i]); } i=i+1; }
+  let out=list(); push(out,fitted); push(out,h); push(out,len(active)); return out;
+}
+fn msc_pyramid(base,rows,mass,count,var,steps,rate,lambda) {
+  let models=list(); let histories=list(); let active_counts=list(); let i=0;
+  while i<len(base) {
+    let active=msc_active(base[i],rows,mass,count,var);
+    let r=msc_fit(base[i],active,steps,rate,lambda);
+    push(models,r[0]); push(histories,r[1]); push(active_counts,r[2]); i=i+1;
+  }
+  let out=list(); push(out,models); push(out,histories); push(out,active_counts); return out;
+}
