@@ -28,7 +28,7 @@ fn msl_guard_check(job,d,s,g) {
 fn msl_select(job,seams,detail,p,g) {
   let trials=list(); let best=0; let best_loss=0; let n=0;
   while n<=4 {
-    let q=msc_copy(p); q[6]=p[6]*n/4;
+    let q=msc_copy(p); q[6]=floor(floor(p[6]*1000+0.5)*n/4)/1000;
     let s=msl_seam_metrics(job,seams,q); let d=msl_detail_metrics(job,detail,q,g[0]);
     let loss=s[4]+s[9]; if n==0 { best_loss=loss; }
     let pass=msl_guard_check(job,d,s,g);
@@ -36,6 +36,6 @@ fn msl_select(job,seams,detail,p,g) {
     let row=array(5); row[0]=n; row[1]=q[6]; row[2]=pass; row[3]=loss; row[4]=s[2]+s[7]; push(trials,row);
     n=n+1;
   }
-  let q=msc_copy(p); q[6]=p[6]*best/4;
+  let q=msc_copy(p); q[6]=floor(floor(p[6]*1000+0.5)*best/4)/1000;
   let out=list(); push(out,q); push(out,trials); push(out,best); return out;
 }
