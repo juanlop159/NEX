@@ -1,0 +1,22 @@
+use "../lib/material_temporal_restore.nex";
+fn mtp_report(j,seed,p,u,r) {
+  let s=concat("{\"schema\":\"nex-material-temporal-trend/1\",\"before_frame\":",text(seed[0]));
+  s=concat(s,concat(",\"end_frame\":",text(p[0])));
+  s=concat(s,concat(",\"counts\":",mpg_array(r[6])));
+  s=concat(s,concat(",\"online\":",moc_report(seed,p,u,r[7]))); return concat(s,"}");
+}
+fn main() {
+  let j=nxt_read_descriptor(read("mesh-transfer.json")); let mode=mpg_int(arg(0),0-1,j[2]);
+  let a=nxt_inputs(j); let seed=mcr_map(read("patch-chart-map.json"),j); let p=mcr_policy(read("causal-chart-policy.json"),j,seed);
+  let u=moc_policy(read("online-chart-policy.json")); let trend=mtp_policy(read("temporal-trend-policy.json"));
+  let r=mtp_run(j,a,seed,p,u,trend); let report=mtp_report(j,seed,p,u,r);
+  if mode>=0 {
+    nxt_save_rgb("trend-frame_",j[0],j[1],j[2],r[0],mode);
+    nxt_save_int("trend-reason_",j[0],j[1],j[2],r[1],mode);
+    nxt_save_int("trend-source_",j[0],j[1],j[2],r[2],mode);
+    nxt_save_int("trend-count_",j[0],j[1],j[2],r[3],mode);
+    nxt_save_int("trend-validation-base_",j[0],j[1],j[2],r[4],mode);
+    nxt_save_int("trend-validation-fit_",j[0],j[1],j[2],r[5],mode);
+  }
+  if mode==0 { write_text("temporal-trend-report.json",report); } print(report);
+}

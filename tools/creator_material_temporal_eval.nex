@@ -1,0 +1,11 @@
+use "../lib/material_temporal_change_metrics.nex";
+fn main() {
+  let j=nxt_read_descriptor(read("mesh-transfer.json")); let mode=nxt_int(arg(0),0-1,0);
+  let begin=nxt_int(arg(1),0,j[2]-1); let end=nxt_int(arg(2),begin+1,j[2]);
+  let radius=nxt_int(arg(3),1,2000)/1000;
+  let a=mte_inputs(j); mte_validate(j,a,radius);
+  let s=concat("{\"schema\":\"nex-material-temporal-eval/1\",\"begin_frame\":",text(begin));
+  s=concat(s,concat(",\"end_frame\":",text(end))); s=concat(s,concat(",\"image\":",nxt_text(mte_image(j,a))));
+  s=concat(s,concat(",\"temporal\":",nxt_text(mte_temporal(j,a,radius,begin,end)))); s=concat(s,"}");
+  if mode==0 { write_text("temporal-trend-eval.json",s); } print(s);
+}

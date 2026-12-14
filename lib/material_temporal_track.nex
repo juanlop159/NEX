@@ -1,0 +1,39 @@
+# Match at most one trusted, same-face 3-D observation per earlier frame.
+use "material_online_chart.nex";
+fn mtp_policy(raw) {
+  assert(len(raw)<=16384); let j=json_parse(raw); assert(len(j)==20);
+  let p=list(); push(p,mpg_int(json_get(j,"gain_q1000"),0,1000));
+  push(p,mpg_int(json_get(j,"radius_q1000"),1,2000)/1000);
+  push(p,mpg_int(json_get(j,"lookback"),3,7));
+  push(p,mpg_int(json_get(j,"min_frames"),3,7));
+  push(p,mpg_int(json_get(j,"max_gap"),1,7));
+  push(p,mpg_int(json_get(j,"max_slope_q1000"),1,1000));
+  push(p,mpg_int(json_get(j,"max_validation_error_q1000"),0,1000));
+  push(p,mpg_int(json_get(j,"min_gain_sse_q1000000"),0,3000000));
+  push(p,mpg_int(json_get(j,"allow_gap"),0,1));
+  push(p,mpg_int(json_get(j,"max_forecast_delta_q1000"),1,1000));
+  assert(p[3]<=p[2] && p[4]<=p[2]); return p;
+}
+fn mtp_track(j,a,sources,i,p) {
+  let area=j[0]*j[1]; let f=floor(i/area); let k=0;
+  let dist=array(j[2]); let selected=array(j[2]);
+  while k<len(sources) {
+    let at=sources[k]-1; let old=floor(at/area); assert(old<f && a[1][at] && a[2][at]==0);
+    if old>=max(0,f-p[2]) && j[4][at]==j[4][i] && j[5][at]==j[5][i] {
+      let d=0; let c=0; while c<3 { let v=j[6][3*i+c]-j[6][3*at+c]; d=d+v*v; c=c+1; }
+      if d<p[1]*p[1] {
+        if selected[old]==0 || d<dist[old] {
+          let q=moc_inverse(j,a,at);
+          if q[3] { selected[old]=at+1; dist[old]=d; }
+        }
+      }
+    } k=k+1;
+  }
+  let out=list(); k=max(0,f-p[2]);
+  while k<f {
+    if selected[k]>0 {
+      let q=moc_inverse(j,a,selected[k]-1); assert(q[3]);
+      let r=array(5); r[0]=k; r[1]=selected[k]; r[2]=q[0]; r[3]=q[1]; r[4]=q[2]; push(out,r);
+    } k=k+1;
+  } return out;
+}
