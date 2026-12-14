@@ -1,0 +1,17 @@
+# Stack independent multimodal blocks; zero readout initializes exact frozen parent.
+use "neural_factorized_block.nex";
+fn nft_forward(w,x,ctx,c,n,per,t) {
+  nlf_int(n,1,256); nlf_int(per,1,n); assert(n%per==0 && t>=0 && t<=1);
+  let d=c[0]; let h=c[3]; let z=c[2]; assert(len(w)==nft_size(c) && len(x)==n*d);
+  ntc_check_context(ctx,c[1]); nt_finite(x); nt_finite(w);
+  let hidden=nra_project(w,x,n,d,h,0); let cache=list(); let l=0;
+  while l<c[6] { let state=nft_block(w,hidden,ctx,c,n,per,l,t); push(cache,state); hidden=state[4]; l=l+1; }
+  let y=nra_project(w,hidden,n,h,z,len(w)-h*z); let out=list();
+  push(out,cache); push(out,hidden); push(out,y); return out;
+}
+fn nft_backward(w,x,ctx,f,dy,c,n,per,t,g) {
+  let h=c[3]; let z=c[2]; assert(len(g)==len(w) && len(dy)==n*z);
+  let back=nra_back_project(w,f[1],dy,n,h,z,len(w)-h*z,g); let l=c[6]-1;
+  while l>=0 { back=nft_block_back(w,f[0][l],ctx,back,c,n,per,l,t,g); l=l-1; }
+  return nra_back_project(w,x,back,n,c[0],h,0,g);
+}
