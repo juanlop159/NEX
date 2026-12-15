@@ -1,0 +1,18 @@
+# Two actual caption/target pairs share identical initial noise.
+# Match their generated difference to their target difference, never reward wrong images.
+use "neural_paired_decode.nex";
+fn npt_objective(a,b,x,y,layout,spatial,temporal,pair_weight) {
+  assert(pair_weight>=0 && pair_weight<=4);
+  let f=layout[1]; let w=layout[2]; let h=layout[3];
+  let qa=nhd_detail(a,x,f,h,w,spatial,temporal);
+  let qb=nhd_detail(b,y,f,h,w,spatial,temporal);
+  let qd=nhd_detail(npt_difference(a,b),npt_difference(x,y),f,h,w,spatial,temporal);
+  let m=array(13); let i=0;
+  while i<6 { m[1+i]=(qa[0][i]+qb[0][i])/2; m[7+i]=qd[0][i]; i=i+1; }
+  m[0]=m[1]+pair_weight*m[7];
+  let da=array(len(a)); let db=array(len(b)); i=0;
+  while i<len(a) {
+    da[i]=qa[1][i]/2+pair_weight*qd[1][i]; db[i]=qb[1][i]/2-pair_weight*qd[1][i]; i=i+1;
+  }
+  let out=list(); push(out,m); push(out,da); push(out,db); push(out,qa[0]); push(out,qb[0]); return out;
+}
