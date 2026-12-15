@@ -2,6 +2,7 @@
 # apply it to every token tile, and discard it before the next panel.
 use "modern_flow_tiles.nex";
 use "modern_flow_range.nex";
+use "modern_flow_feature_major.nex";
 fn mft_mm(x,w,rows,di,co,backend) {
   mf_int(backend,0,1); assert(rows*di*co<=50000000);
   if backend==1 { assert(arity("tensor_gemm")==5); return nt_matmul_fast(x,w,rows,di,co); }
@@ -43,6 +44,7 @@ fn mft_project(s,x,name,n,di,dout,first,count,tile,panel,backend) {
 # Each OI row window is read once per feature group, never the whole matrix.
 # dst is private mutable scratch; x and checkpoint are read-only.
 fn mft_accumulate(s,x,dst,name,n,di,dout,first,count,tile,panel,backend) {
+  if len(s)==4 { return mft_io_accumulate(s,x,dst,name,n,di,dout,first,count,tile,panel,backend); }
   let tiles=mft_check(x,n,count,tile); mft_check(dst,n,dout,tile);
   mf_int(di,1,65536); mf_int(first,0,di-1); mf_int(count,1,di-first);
   let e=ne_entry(s,name,ne_shape2(dout,di)); let block=mft_panel(tile,count,panel); let done=0;
