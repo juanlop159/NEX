@@ -1,0 +1,26 @@
+# Predict endpoint from common state x_t + (1-t)*v(x_t,t,caption).
+# Decoded paired objective measures the supervised change, not adversarial negatives.
+use "neural_semantic_anchor_bank.nex";
+fn nsa_endpoint(ck,ctx,r,gain) {
+  let t=r[6]; let v=nft_velocity(ck,ctx,r[1],t,r[0],gain);
+  return nv_flow_euler(r[1],v,t,1);
+}
+fn nsa_back(ck,ctx,r,latent,dy,g) {
+  let dx=npt_decode_back(ck[0][0],latent,dy,r[0]); let i=0;
+  while i<len(dx) { dx[i]=dx[i]*(1-r[6]); i=i+1; }
+  return npt_vback(ck,ctx,r[1],r[6],r[0],dx,g);
+}
+fn nsa_loss(ck,bank,spatial,temporal,pair,gain,grad) {
+  assert(len(bank)>0 && (grad==0 || gain==1)); let g=array(len(ck[3])); let metrics=array(13); let rows=list(); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let a=nsa_endpoint(ck,r[4],r,gain); let b=nsa_endpoint(ck,r[5],r,gain);
+    let x=npt_decode(ck[0][0],a,r[0]); let y=npt_decode(ck[0][0],b,r[0]);
+    let q=npt_objective(x,y,r[2],r[3],r[0],spatial,temporal,pair);
+    let k=0; while k<13 { metrics[k]=metrics[k]+q[0][k]/len(bank); k=k+1; }
+    let row=list(); push(row,q[0]); push(row,q[3]); push(row,q[4]); push(rows,row);
+    if grad { nsa_back(ck,r[4],r,a,q[1],g); nsa_back(ck,r[5],r,b,q[2],g); }
+    i=i+1;
+  }
+  i=0; while i<len(g) { g[i]=g[i]/len(bank); i=i+1; }
+  let out=list(); push(out,metrics); push(out,g); push(out,rows); return out;
+}
