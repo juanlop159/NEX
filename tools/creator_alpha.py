@@ -8,7 +8,7 @@ import sys
 from types import SimpleNamespace
 import vision
 from creator_alpha_plan import project,job_bytes
-from vision_io import (HOST,canonical,emit,exclusive,parse,publish,read,require,save,sha,unchanged)
+from vision_io import (HOST,canonical,emit,exclusive,identity,parse,publish,read,require,save,sha,unchanged)
 
 def manifest(root,raw,spec,resume):
     if resume:
@@ -18,7 +18,7 @@ def manifest(root,raw,spec,resume):
         publish(root/"project.json",raw)
         save(root/"plan.json",spec)
 
-def inspect_variant(root,row):
+def inspect_variant(root,row,policy):
     d=root/row["id"];job=row["job"];total=job["steps"]
     if not d.exists() and not d.is_symlink():
         return dict(id=row["id"],status="pending",committed=0,total=total)
@@ -26,7 +26,7 @@ def inspect_variant(root,row):
     raw=read(d/"job.json",4096)
     require(raw==job_bytes(row),"variant job differs")
     base=parse(read(d/"input.json",2*1024*1024))
-    require(base["job_sha256"]==row["job_sha256"],"variant input identity differs")
+    require(base==dict(schema="nex-vision-input/1",job_sha256=row["job_sha256"],**policy),"variant input identity differs")
     unchanged(d/"vision.json",{k:job[k] for k in vision.NUMERIC})
     if not (d/"tokens.json").exists():
         require(not list(d.glob("step-*.json")) and not (d/"result.json").exists() and not (d/"sd15.png").exists(),"missing tokens")
@@ -49,15 +49,21 @@ def inspect_variant(root,row):
                 image=f"{row['id']}/sd15.png",png_sha256=r["png_sha256"],identity=key)
 
 def inspect(root,spec):
-    rows=[inspect_variant(root,row) for row in spec["variants"]]
+    policy=parse(read(root/"render-policy.json",2*1024*1024))
+    require(type(policy) is dict and set(policy)=={"runtime","weights","tokenizer","audit"} and policy["weights"]==vision.WEIGHTS and policy["tokenizer"]==vision.TOKENIZER and type(policy["audit"]) is bool,"invalid gallery runtime policy")
+    rows=[inspect_variant(root,row,policy) for row in spec["variants"]]
     return dict(schema="nex-creator-alpha-status/1",project_sha256=spec["project_sha256"],
                 all_rendered=all(r["status"]=="rendered" for r in rows),
                 variants=rows,quality="unverified",scope="stored artifact integrity, not current runtime or asset verification")
 
 def render(a,raw,spec):
     root=a.out.absolute()
+    binary=a.nex.resolve(strict=True)
+    policy=dict(runtime=identity(binary,vision.ENTRIES),weights=vision.WEIGHTS,tokenizer=vision.TOKENIZER,audit=a.audit)
     with exclusive(root,a.resume):
         manifest(root,raw,spec,a.resume)
+        if a.resume:unchanged(root/"render-policy.json",policy)
+        else:save(root/"render-policy.json",policy)
         # Lock binds gallery writers. Each Vision child has its own lock and identity checks.
         before=inspect(root,spec)
         remaining=a.variants
@@ -69,7 +75,9 @@ def render(a,raw,spec):
             v=SimpleNamespace(out=d,nex=a.nex,weights=a.weights,tokenizer=a.tokenizer,
                               resume=status["status"]!="pending",audit=a.audit,max_steps=a.max_steps)
             payload=job_bytes(row)
+            require(identity(binary,vision.ENTRIES)==policy["runtime"],"runtime changed between variants")
             vision.render(v,payload,*vision.plan(payload))
+            require(identity(binary,vision.ENTRIES)==policy["runtime"],"runtime changed between variants")
             remaining-=1
         return inspect(root,spec)
 
