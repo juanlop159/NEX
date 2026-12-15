@@ -2,6 +2,7 @@
 # magic NEXF64L1, u32 kind, rows, width, completed-step, row-major f64.
 # A trusted caller must verify the complete SHA-256 receipt before staging.
 use "modern_flow_tiles.nex";
+use "weights.nex";
 fn ks_powers() {
   let p=array(2047); p[0]=nw_pow2(0-1022); p[1]=p[0]; let i=2;
   while i<2047 { p[i]=p[i-1]*2; i=i+1; } return p;
@@ -12,7 +13,7 @@ fn ks_f64(raw,at,powers) {
   let fraction=((hi%1048576)*4294967296+lo)/4503599627370496;
   if ex>0 { fraction=1+fraction; }
   let v=fraction*powers[ex];
-  if hi>=2147483648 { v=0-v; }
+  if hi>=2147483648 { v=(0-1)*v; }
   assert(abs(v)<=1e100); return v;
 }
 fn ks_read(path,kind,n,d,step,tile) {
