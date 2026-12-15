@@ -83,3 +83,42 @@ implementations. Do not substitute procedural art for this gate.
 Assistant-hosted execution remains primary; no user device requirement,
 paid creative inference API, silent fallback or unsupported quality
 claim.
+
+## Budgeted evidence and independent audit of the full runtime
+
+The exact #138 audit (1b8dff02fab8d352a692bd543f24ea47df8f866d)
+reported a timeout at 240 seconds for Aurora interpret; a diagnostic
+720-second run completed with byte equality. Night Passage interpret
+timed out even at 720 seconds. The full suite failed and produced no
+manifest. The independently checked synthetic Klein fixture did pass
+all 2,304 RGB8 channels. See PR #55 comment 7751283977.
+
+The v2 manifest records expected cases, per-route budgets and outcomes,
+plus an explicit incomplete/pass/fail verdict. Successful single-route
+PNGs are preserved under route-qualified names, but only a successful
+byte-parity check publishes the canonical procedural PNG and adds it
+to the manifest's verified artifacts. The synthetic case still requires
+its original independent RGB8 oracle, unchanged weights and route
+equality. A failed or timed-out case never counts as pass; subsequent
+cases still run. A manifest snapshot is atomically replaced after each
+completed case. A hard interruption may leave the last snapshot
+incomplete and files not yet recorded; such a directory is not certified.
+
+Run the failure-path regression without rendering:
+
+    python3 -B tests/creator_visual_evidence_check.py
+
+The default procedural route budgets remain 240 seconds each.
+For an explicit diagnostic (not a replacement for the default gate):
+
+    python3 -B tests/creator_visual_evidence.py "$EXE" /new/private/out --run-timeout 240 --interpret-timeout 720
+
+The synthetic route budget remains 180 seconds per invocation. Any
+failed case returns exit 1 even when useful artifacts were preserved.
+CI uploads the directory and hashes of available PNGs after a failed
+render step. A runner cancellation/hard job deadline can still prevent
+artifact upload; route deadlines and runner deadlines are distinct.
+No claim of interpreter speedup, full-scene parity, new neural quality,
+official-weight parity or production assistant execution follows from
+this reporting change. No numeric tolerances, goldens or resolution
+defaults changed.

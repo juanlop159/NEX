@@ -1,7 +1,7 @@
 name: NEX visual evidence
 on:
   push:
-    branches: [research/visual-evidence]
+    branches: [research/visual-evidence, research/visual-evidence-budgeted]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,13 +18,28 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
-      - name: Build exact NEX source and render
+      - name: Build exact NEX source and check evidence failure paths
         run: |
           sh build.sh
           python3 -B tests/klein_stage_codec_check.py
+          python3 -B tests/creator_visual_evidence_check.py
+      - name: Render and require full parity
+        run: |
           python3 -B tests/creator_visual_evidence.py "$PWD/bin/nex-linux-amd64" "$PWD/visual-evidence"
-          (cd visual-evidence && sha256sum *.png > SHA256SUMS)
-      - name: Preserve actual render files
+      - name: Record hashes of all preserved PNGs
+        if: always()
+        shell: bash
+        run: |
+          if [[ -d visual-evidence ]]; then
+            cd visual-evidence
+            shopt -s nullglob
+            files=(*.png)
+            if (( ${#files[@]} )); then
+              sha256sum -- "${files[@]}" > SHA256SUMS
+            fi
+          fi
+      - name: Preserve actual render files, including failed cases
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nex-visual-evidence

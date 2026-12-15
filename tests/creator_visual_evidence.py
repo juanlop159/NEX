@@ -44,16 +44,48 @@ def evidence(name,data,w,h,kind,source,route,seconds):
         route=route,sha256=sha(data),bytes=len(data),wall_seconds=seconds,
         real_pretrained_weights=False,quality="unverified")
 
-def procedural(exe,out,source,name,w,h):
-    with tempfile.TemporaryDirectory() as tmp:
-        work=Path(tmp);raw=[];times=[]
-        for route in ("run","interpret"):
-            _,elapsed=invoke(exe,work,route,source,[w,h],timeout=240)
-            path=work/name;data=path.read_bytes();check_image(data,dict(width=w,height=h))
-            raw.append(data);times.append(elapsed);path.unlink()
-        need(raw[0]==raw[1],f"{name}: run/interpret bytes differ")
-        publish(out,name,raw[0])
-        return evidence(name,raw[0],w,h,"procedural",source,"run/interpret",times)
+def attempt(label, action):
+    start=time.monotonic()
+    try:
+        return dict(name=label,status="pass",artifact=action(),
+                    wall_seconds=time.monotonic()-start)
+    except subprocess.TimeoutExpired as exc:
+        return dict(name=label,status="timeout",budget_seconds=exc.timeout,
+                    wall_seconds=time.monotonic()-start)
+    except Exception as exc:
+        return dict(name=label,status="fail",error_type=type(exc).__name__,
+                    error=str(exc)[-2000:],wall_seconds=time.monotonic()-start)
+
+def procedural(exe,out,source,name,w,h,run_timeout=240,interpret_timeout=240):
+    routes=[]
+    for route,budget in (("run",run_timeout),("interpret",interpret_timeout)):
+        def render():
+            with tempfile.TemporaryDirectory() as tmp:
+                work=Path(tmp)
+                _,elapsed=invoke(exe,work,route,source,[w,h],timeout=budget)
+                data=(work/name).read_bytes()
+                filename=Path(name).stem+"-"+route+".png"
+                record=evidence(filename,data,w,h,"procedural",source,route,elapsed)
+                record["verification"]="single-route"
+                publish(out,filename,data)
+                return record
+        routes.append(attempt(route,render))
+    case=dict(name=name,status="fail",routes=routes)
+    if all(r["status"]=="pass" for r in routes):
+        def parity():
+            first,second=(r["artifact"] for r in routes)
+            raw=(out/first["file"]).read_bytes()
+            need(raw==(out/second["file"]).read_bytes(),
+                 f"{name}: run/interpret bytes differ")
+            record=evidence(name,raw,w,h,"procedural",source,"run/interpret",
+                            [r["artifact"]["wall_seconds"] for r in routes])
+            record["verification"]="byte-identical"
+            publish(out,name,raw)
+            return record
+        case["parity"]=attempt("byte-parity",parity)
+        if case["parity"]["status"]=="pass":
+            case.update(status="pass",artifact=case["parity"]["artifact"])
+    return case
 
 def synthetic(exe,out):
     with tempfile.TemporaryDirectory() as tmp:
@@ -89,18 +121,61 @@ def synthetic(exe,out):
         record.update(seed=17,independent_oracle_max_absolute_error=max(errors),weight_sha256=weights)
         return record
 
+def save_manifest(out,manifest):
+    temp=out/".manifest.tmp"
+    with temp.open("wb") as f:
+        f.write(canonical(manifest)+b"\n")
+    os.replace(temp,out/"manifest.json")
+
+def run_suite(exe,out,revision,procedural_only=False,run_timeout=240,
+              interpret_timeout=240):
+    tasks=[
+        ("aurora.png",lambda:procedural(exe,out,"examples/aurora.nex",
+             "aurora.png",800,500,run_timeout,interpret_timeout)),
+        ("rain-study.png",lambda:procedural(exe,out,"examples/creator/rain-study.nex",
+             "rain-study.png",512,320,run_timeout,interpret_timeout)),
+    ]
+    if not procedural_only:
+        tasks.append(("klein-synthetic.png",lambda:attempt("klein-synthetic.png",
+                     lambda:synthetic(exe,out))))
+    manifest=dict(schema="nex-visual-evidence/2",revision=revision,
+        runtime_sha256=digest(exe),status="incomplete",artifacts=[],cases=[],
+        expected_cases=[name for name,_ in tasks],
+        budgets_seconds=dict(run=run_timeout,interpret=interpret_timeout,synthetic_route=180),
+        scope="procedural graphics and synthetic model fixture, not pretrained inference or visual quality")
+    save_manifest(out,manifest)
+    for name,action in tasks:
+        try:
+            case=action()
+        except Exception as exc:
+            case=dict(name=name,status="fail",error_type=type(exc).__name__,
+                      error=str(exc)[-2000:])
+        manifest["cases"].append(case)
+        if case["status"]=="pass":
+            manifest["artifacts"].append(case["artifact"])
+        save_manifest(out,manifest)
+    manifest["status"]="pass" if all(c["status"]=="pass" for c in manifest["cases"]) else "fail"
+    save_manifest(out,manifest)
+    return manifest
+
+def budget(value):
+    n=int(value)
+    if not 1<=n<=900:raise argparse.ArgumentTypeError("budget must be 1..900 seconds")
+    return n
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("nex",type=Path);p.add_argument("out",type=Path)
-    p.add_argument("--procedural-only",action="store_true");a=p.parse_args()
-    exe=a.nex.resolve(strict=True);out=a.out.absolute();out.mkdir(parents=True,exist_ok=False)
+    p.add_argument("--procedural-only",action="store_true")
+    p.add_argument("--run-timeout",type=budget,default=240)
+    p.add_argument("--interpret-timeout",type=budget,default=240)
+    a=p.parse_args()
+    exe=a.nex.resolve(strict=True)
     revision=subprocess.check_output(["git","-C",ROOT,"rev-parse","HEAD"],text=True).strip()
     need(not subprocess.check_output(["git","-C",ROOT,"status","--porcelain","--untracked-files=no"]).strip(),
          "tracked source tree differs from revision")
-    records=[procedural(exe,out,"examples/aurora.nex","aurora.png",800,500),
-             procedural(exe,out,"examples/creator/rain-study.nex","rain-study.png",512,320)]
-    if not a.procedural_only:records.append(synthetic(exe,out))
-    manifest=dict(schema="nex-visual-evidence/1",revision=revision,runtime_sha256=digest(exe),artifacts=records,
-        scope="procedural graphics and synthetic model fixture, not pretrained inference or visual quality")
-    publish(out,"manifest.json",canonical(manifest)+b"\n")
+    out=a.out.absolute();out.mkdir(parents=True,exist_ok=False)
+    manifest=run_suite(exe,out,revision,a.procedural_only,a.run_timeout,a.interpret_timeout)
     print(json.dumps(manifest,sort_keys=True),flush=True)
-if __name__=="__main__":main()
+    return 0 if manifest["status"]=="pass" else 1
+
+if __name__=="__main__":sys.exit(main())
