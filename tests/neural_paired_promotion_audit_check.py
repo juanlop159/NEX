@@ -41,7 +41,7 @@ def main():
             tampered=load(frozen);tampered['policy'][0]=2;manifest.write_text(json.dumps(tampered))
             refused(lambda:confirm(exe,route,d,f,manifest,out,311,sha(frozen)));manifest.write_bytes(frozen)
             q=confirm(exe,route,d,f,manifest,out,311,sha(frozen));prior=out.read_bytes()
-            assert q['choice_q1000']==250 and q['guard_pass']==[1,1] and q['numerical_candidate_eligible']
+            assert q['choice_q1000']==250 and q['guard_pass']==[1,1] and q['alignment'][0]==1 and q['alignment'][2]>0 and q['numerical_candidate_eligible']
             assert q['calibration_manifest_sha256']==sha(frozen) and q['report_sha256']==sha(q['report_utf8'].encode())
             assert manifest.read_bytes()==frozen and f.read_bytes()==rawfit and calpath.read_bytes()==rawcal
             refused(lambda:confirm(exe,route,d,f,manifest,out,311,sha(frozen)));assert out.read_bytes()==prior
