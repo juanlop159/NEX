@@ -1,0 +1,17 @@
+# Synthetic ranged checkpoint diagnostics; no pretrained compatibility claim.
+use "../lib/modern_flow_tiled_single.nex";
+use "../lib/json.nex";
+fn mts_array(raw) {
+  let a=array(len(raw)); let i=0; while i<len(raw) { a[i]=raw[i]; i=i+1; } return a;
+}
+fn main() {
+  let j=json_parse(read("modern-tiled.json")); assert(json_get(j,"schema")=="nex-modern-tiled-single/1");
+  let cfg=mts_array(json_get(j,"cfg")); assert(len(cfg)==8); let n=cfg[0]; let hd=cfg[2]; let d=cfg[1]*hd; let tile=cfg[4];
+  cfg[7]=arg(0); let x=list(); let raw=json_get(j,"tiles"); let i=0;
+  while i<len(raw) { push(x,mts_array(raw[i])); i=i+1; }
+  let phase=mf_phases(json_get(j,"ids"),json_get(j,"axes"),n,hd,json_get(j,"theta"));
+  let y=mft_single(mft_bind_io(ne_open("modern-tiled.safetensors"),"modern-io.safetensors"),x,mts_array(json_get(j,"mod")),phase,cfg,json_get(j,"eps"));
+  # Emit tiles independently; no large flattened string needed by the kernel.
+  print("NEX-MODERN-TILED/1"); i=0;
+  while i<len(y) { print(y[i]); i=i+1; } print("END NEX-MODERN-TILED/1");
+}
