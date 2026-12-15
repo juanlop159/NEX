@@ -25,10 +25,10 @@ def schedule(n,k):
         y=slope*k+(y-200*slope)
     return [1.]+[math.exp(y)/(math.exp(y)+1/(1-i/k)-1) for i in range(1,k)]+[0.]
 
-def sparse(path):
+def sparse(path,dtype="BF16"):
     pos=0;header={}
     for name,shape in profile().items():
-        size=math.prod(shape)*2;header[name]=dict(dtype="BF16",shape=shape,data_offsets=[pos,pos+size]);pos+=size
+        size=math.prod(shape)*2;header[name]=dict(dtype=dtype,shape=shape,data_offsets=[pos,pos+size]);pos+=size
     raw=json.dumps(header,separators=(",",":")).encode();raw+=b" "*(-len(raw)%8)
     with path.open("wb") as f:
         f.write(struct.pack("<Q",len(raw))+raw)
@@ -67,6 +67,9 @@ def main():
                 size=sparse(asset)
                 r=invoke(route,"creator_klein_index.nex",[])
                 assert values(r,"NEX-KLEIN-INDEX/1")==[149,5,20,size]
+                asset.unlink()
+                sparse(asset,"F16")
+                invoke(route,"creator_klein_index.nex",[],False)
                 asset.unlink()
         raw=checkpoint(p,j["geometry"]);asset.write_bytes(raw)
         for dest,names in zip(("klein-double-io.safetensors","klein-single-io.safetensors"),groups(j["geometry"])):
