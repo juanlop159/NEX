@@ -1,0 +1,37 @@
+# Explicit time grid and Euler update for no-reference flow matching.
+# Schedule constants follow the publisher's empirical shift; this is
+# FP64 reference arithmetic, not a claim of BF16 sampler parity.
+use "modern_klein_velocity.nex";
+fn mk_shift_mu(tokens,steps) {
+  mf_int(tokens,1,16384); mf_int(steps,1,200);
+  let high=0.00016927*tokens+0.45666666;
+  if tokens>4300 { return high; }
+  let low=0.0000873809524*tokens+1.89833333;
+  return low+(steps-10)*(high-low)/190;
+}
+fn mk_schedule(tokens,steps) {
+  let q=exp(mk_shift_mu(tokens,steps)); let ts=array(steps+1);
+  ts[0]=1; ts[steps]=0; let i=1;
+  while i<steps {
+    let u=(steps-i)/steps;
+    ts[i]=(q*u)/(1-u+q*u); i=i+1;
+  }
+  i=1; while i<len(ts) { assert(ts[i]<ts[i-1]); i=i+1; } return ts;
+}
+fn mk_euler(x,velocity,n,d,tile,now,next) {
+  assert(now<=1 && next>=0 && next<now);
+  let count=mft_check(x,n,d,tile); mft_check(velocity,n,d,tile);
+  let out=list(); let i=0; let dt=next-now;
+  while i<count {
+    let a=x[i]; let b=velocity[i]; let y=array(len(a)); let j=0;
+    while j<len(a) { y[j]=a[j]+dt*b[j]; j=j+1; }
+    nt_finite(y); push(out,y); i=i+1;
+  } return out;
+}
+# One interval per invocation. Caller persists latent arrays if required.
+fn mk_denoise_step(model,img,txt,ids,axes,steps,step,opts) {
+  let n=opts[0]; let g=model[4]; let tile=min(opts[2],n);
+  let ts=mk_schedule(n,steps); mf_int(step,0,steps-1);
+  let velocity=mk_velocity(model,img,txt,ids,axes,ts[step],opts);
+  return mk_euler(img,velocity,n,g[0],tile,ts[step],ts[step+1]);
+}
