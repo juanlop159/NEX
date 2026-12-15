@@ -1,0 +1,30 @@
+name: NEX motion research
+on:
+  push:
+    branches: [research/video-motion-stencil]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  motion:
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [run, interpret]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - name: Build exact source
+        run: sh build.sh
+      - name: Check independent motion stencil
+        run: python3 -Bu tests/neural_motion_stencil_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+      - name: Check full paired motion adjoint and guarded training
+        run: python3 -Bu tests/neural_motion_rollout_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
