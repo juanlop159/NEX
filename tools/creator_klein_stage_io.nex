@@ -1,0 +1,9 @@
+# Weight-free checkpoint reader diagnostic, separate from the model.
+use "../lib/klein_stage_io.nex";
+fn main() {
+  let kind=mf_int(arg(0),1,2); let n=mf_int(arg(1),1,512);
+  let d=mf_int(arg(2),1,7680); let step=mf_int(arg(3),0,200);
+  let tile=mf_int(arg(4),1,n);
+  let x=ks_read("stage-input.f64",kind,n,d,step,tile);
+  print("NEX-KLEIN-STAGE/1"); ks_emit(x,n,d,tile); print("END NEX-KLEIN-STAGE/1");
+}
