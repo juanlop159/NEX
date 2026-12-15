@@ -6,6 +6,8 @@ from creator_alpha import inspect,manifest
 from creator_alpha_plan import project
 from vision_io import (HOST,ROOT,check_image,digest,emit,exclusive,identity,parse,publish,read,require,save,sha)
 CAMERA="tools/creator_camera.nex"
+from vision import ENTRIES as VISION_ENTRIES
+
 PRESETS={"push-in":([0,0,1,0],[0,0,1.25,0]),
          "drift":([-.035,0,1.15,0],[.035,0,1.15,0]),
          "pull-back":([0,0,1.25,0],[0,0,1,0])}
@@ -37,7 +39,8 @@ def avi_packets(data,n,fps):
         if t==b"01wb":require(s==4*48000//fps and data[b:b+s]==bytes(s),"invalid silent AVI audio")
         else:require(s>4 and data[b:b+2]==b"\xff\xd8" and data[b+s-2:b+s]==b"\xff\xd9","invalid JPEG packet")
 def motion(root,variant,preset,seconds,fps,binary,out):
-    binary=binary.resolve(strict=True);out=out.absolute()
+    binary=binary.resolve(strict=True);root=root.resolve(strict=True);out=out.absolute()
+    require(not out.resolve().is_relative_to(root),"motion output cannot occupy the source gallery")
     require(out.parent.is_dir() and not out.exists() and not out.is_symlink(),"motion output must be a new directory in an existing parent")
     # Gallery lock makes source validation and snapshot one transaction.
     with exclusive(root.absolute(),True):
@@ -47,7 +50,7 @@ def motion(root,variant,preset,seconds,fps,binary,out):
         require(len(matches)==1 and matches[0][1]["status"]=="rendered","choose a rendered gallery variant")
         row,st=matches[0];image=read(root/st["image"],2*1024*1024)
         require(check_image(image,row["job"])==st["png_sha256"],"source image changed")
-    camera=camera_plan(row,preset,seconds,fps);runtime=identity(binary,[CAMERA,"tools/creator_alpha_motion.py"])
+    camera=camera_plan(row,preset,seconds,fps);runtime=identity(binary,[CAMERA,"tools/creator_alpha_motion.py","tools/creator_alpha.py","tools/creator_alpha_plan.py",*VISION_ENTRIES])
     # Stage into a fresh sibling temporary directory; publish only a verified result.
     with tempfile.TemporaryDirectory(dir=out.parent,prefix=".nex-motion-") as tmp:
         d=Path(tmp);work=d/"clip";work.mkdir()
@@ -64,7 +67,7 @@ def motion(root,variant,preset,seconds,fps,binary,out):
             require(a.readframes(a.getnframes())==bytes(n*48000//fps*4),"expected silent WAV")
         execute(binary,work,"movie",".",fps,n,"clip.avi")
         avi=read(work/"clip.avi",128*1024*1024);avi_packets(avi,n,fps)
-        require(identity(binary,[CAMERA,"tools/creator_alpha_motion.py"])==runtime,"motion runtime changed")
+        require(identity(binary,[CAMERA,"tools/creator_alpha_motion.py","tools/creator_alpha.py","tools/creator_alpha_plan.py",*VISION_ENTRIES])==runtime,"motion runtime changed")
         report=dict(schema="nex-creator-alpha-motion/1",kind="procedural-camera-from-neural-still",
                     source_project_sha256=spec["project_sha256"],source_variant=variant,source_png_sha256=st["png_sha256"],
                     preset=preset,camera=camera,runtime=runtime,frame_sha256=hashes,
