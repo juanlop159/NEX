@@ -122,3 +122,32 @@ No claim of interpreter speedup, full-scene parity, new neural quality,
 official-weight parity or production assistant execution follows from
 this reporting change. No numeric tolerances, goldens or resolution
 defaults changed.
+
+## Experimental separable scene evaluation
+
+This branch changes the NEX scene programs themselves rather than relaxing
+interpreter budgets. Aurora caches twelve binary64 values per column and
+hoists row-only terms. Night Passage caches five values per column and
+sixteen lamp geometry values; row-only road geometry is computed once and
+reflection ripple arithmetic is evaluated only where used. Additional
+numeric cache storage is O(width), not O(width*height). These are
+procedural program optimizations, not neural-model acceleration or
+compiler-wide loop optimization.
+
+The original floating-point product order is retained; no approximate
+math, altered resolution, golden updates or error tolerance changes are
+introduced. Candidate parity is nevertheless an empirical gate. The
+pinned baseline is 6ae54ec29f7ce7f16362c26c62208f9702ae0231. The new
+CI compares complete PNG bytes and dimensions against that source
+on the same exact executable, independently in run and interpret:
+Aurora 64x40 and 97x61, Night Passage 64x64 and 97x67. Paired elapsed
+times and both SHA-256 values are recorded without claiming a speedup.
+Full-size evidence remains a separate gate using the unchanged default
+240-second procedural route budgets and original synthetic oracle.
+The outer CI job budget is 35 minutes to leave room for build and
+artifact publication; it does not turn a timed-out route into a pass.
+
+Do not merge or claim numerical parity or improved performance until
+both independent comparison jobs and full-size visual evidence pass at
+the exact candidate SHA. If a route remains too slow, measure and
+profile the interpreter before changing budgets or scene precision.

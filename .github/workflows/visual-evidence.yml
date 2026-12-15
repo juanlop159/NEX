@@ -1,14 +1,14 @@
 name: NEX visual evidence
 on:
   push:
-    branches: [research/visual-evidence, research/visual-evidence-budgeted]
+    branches: [research/visual-evidence, research/visual-evidence-budgeted, research/procedural-loop-invariants]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   visual:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       NEX_NO_UPDATE: '1'
     steps:
