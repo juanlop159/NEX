@@ -1,7 +1,7 @@
 name: NEX motion research
 on:
   push:
-    branches: [research/video-motion-stencil]
+    branches: [research/video-motion-stencil, research/video-motion-confirmation]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,3 +28,7 @@ jobs:
         run: python3 -Bu tests/neural_motion_stencil_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
       - name: Check full paired motion adjoint and guarded training
         run: python3 -Bu tests/neural_motion_rollout_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+      - name: Check motion confirmation and host audit
+        run: |
+          python3 -Bu tests/motion_confirmation_audit_check.py
+          python3 -Bu tests/neural_motion_confirmation_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
