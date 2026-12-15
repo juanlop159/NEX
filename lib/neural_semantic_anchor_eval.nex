@@ -1,0 +1,18 @@
+# Teacher anchors are diagnostics only; free generation is evaluated separately.
+use "neural_semantic_anchor_train.nex";
+use "neural_paired_eval.nex";
+fn nsa_eval(base,fit,bank,steps,method,spatial,temporal,pair,weight) {
+  npt_same_parent(base,fit); let anchors=nsa_anchor_bank(base,bank);
+  let neutral=nsa_loss(base,anchors,spatial,temporal,pair,0,0);
+  assert(weight>=0 && weight<=4);
+  let prior=nsa_loss(base,anchors,spatial,temporal,pair,1,0);
+  let trial=nsa_loss(fit,anchors,spatial,temporal,pair,1,0);
+  let swapped=nsa_loss(fit,nsa_swap(anchors),spatial,temporal,pair,1,0);
+  let free=npt_eval(base,fit,bank,steps,method,spatial,temporal,pair);
+  let flags=array(2); flags[0]=npt_guard(prior[2],trial[2],0); flags[1]=npt_guard(neutral[2],trial[2],0);
+  let out=list(); push(out,free); push(out,neutral[0]); push(out,prior[0]); push(out,trial[0]); push(out,swapped[0]);
+  push(out,flags); let joint=array(4);
+  joint[0]=free[0][0]+weight*neutral[0][0]; joint[1]=free[1][0]+weight*prior[0][0];
+  joint[2]=free[2][0]+weight*trial[0][0]; joint[3]=free[3][0]+weight*swapped[0][0];
+  push(out,joint); return out;
+}

@@ -1,0 +1,18 @@
+use "../lib/neural_semantic_anchor_eval.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let split=nlf_int(arg(1),1,2); let seed=nlf_int(arg(2),1,2147483646);
+  let steps=nlf_int(arg(3),1,8); let method=nlf_int(arg(4),0,1);
+  let spatial=nlf_int(arg(5),0,4000)/1000; let temporal=nlf_int(arg(6),0,4000)/1000; let pair=nlf_int(arg(7),0,4000)/1000;
+  let weight=nlf_int(arg(8),0,4000)/1000;
+  let source="token-heldout.json"; let dest="semantic-anchor-heldout.json";
+  if split==2 { source="token-confirmation.json"; dest="semantic-anchor-confirmation.json"; }
+  let base=nft_load(read("factorized-flow.json")); let fit=nft_load(read("anchor-factorized-flow.json"));
+  let r=nsa_eval(base,fit,npt_bank(base,ntc_data(read(source)),seed,2),steps,method,spatial,temporal,pair,weight);
+  let s=concat("{\"schema\":\"nex-semantic-anchor-evaluation/1\",\"free_neutral\":",mpg_array(r[0][0]));
+  s=concat(s,concat(",\"free_prior\":",mpg_array(r[0][1]))); s=concat(s,concat(",\"free_fit\":",mpg_array(r[0][2])));
+  s=concat(s,concat(",\"free_swapped\":",mpg_array(r[0][3]))); s=concat(s,concat(",\"free_guard\":",mpg_array(r[0][4])));
+  s=concat(s,concat(",\"anchor_neutral\":",mpg_array(r[1]))); s=concat(s,concat(",\"anchor_prior\":",mpg_array(r[2])));
+  s=concat(s,concat(",\"anchor_fit\":",mpg_array(r[3]))); s=concat(s,concat(",\"anchor_swapped\":",mpg_array(r[4])));
+  s=concat(s,concat(",\"anchor_guard\":",mpg_array(r[5]))); s=concat(s,concat(",\"joint\":",mpg_array(r[6]))); s=concat(s,"}");
+  if mode==0 { write_text(dest,s); } print(s);
+}

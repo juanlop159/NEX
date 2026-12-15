@@ -1,0 +1,14 @@
+use "../lib/neural_paired_alignment_calibration.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let steps=nlf_int(arg(2),1,8); let method=nlf_int(arg(3),0,1);
+  let spatial=nlf_int(arg(4),0,4000)/1000; let temporal=nlf_int(arg(5),0,4000)/1000; let pair=nlf_int(arg(6),0,4000)/1000;
+  let choice=nlf_int(arg(7),0-1,1000); assert(choice==0-1 || choice%250==0);
+  let base=nft_load(read("factorized-flow.json")); let fit=nft_load(read("paired-factorized-flow.json"));
+  let bank=npt_bank(base,ntc_data(read("token-confirmation.json")),seed,2); let r=npa_confirm(base,fit,bank,steps,method,spatial,temporal,pair,choice);
+  let s=concat("{\"schema\":\"nex-paired-alignment-calibration-confirmation/1\",\"choice_q1000\":",text(choice));
+  s=concat(s,concat(",\"neutral\":",mpg_array(r[0]))); s=concat(s,concat(",\"prior\":",mpg_array(r[1])));
+  s=concat(s,concat(",\"chosen\":",mpg_array(r[2]))); s=concat(s,concat(",\"swapped\":",mpg_array(r[3])));
+  s=concat(s,concat(",\"guard_pass\":",mpg_array(r[4]))); s=concat(s,concat(",\"alignment\":",mpg_array(r[5]))); s=concat(s,"}");
+  if mode==0 { write_text("paired-alignment-calibration-confirmation.json",s); } print(s);
+}

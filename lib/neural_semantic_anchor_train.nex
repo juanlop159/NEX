@@ -1,0 +1,35 @@
+# Joint true rollout + common-state anchor optimization with two independent guards.
+use "neural_semantic_anchor_loss.nex";
+fn nsa_joint(ck,bank,anchors,steps,method,spatial,temporal,pair,weight,grad) {
+  assert(weight>=0 && weight<=4);
+  let a=npt_loss(ck,bank,steps,method,spatial,temporal,pair,1,grad);
+  let b=nsa_loss(ck,anchors,spatial,temporal,pair,1,grad);
+  let g=array(len(ck[3])); let i=0;
+  while i<len(g) { g[i]=a[1][i]+weight*b[1][i]; i=i+1; }
+  let out=list(); push(out,a[0][0]+weight*b[0][0]); push(out,g); push(out,a); push(out,b); return out;
+}
+fn nsa_history(state) {
+  let row=list(); push(row,state[0]); let i=0;
+  while i<13 { push(row,state[2][0][i]); i=i+1; }
+  i=0; while i<13 { push(row,state[3][0][i]); i=i+1; } return row;
+}
+fn nsa_guard(before,after,budget) {
+  return npt_guard(before[2][2],after[2][2],budget) && npt_guard(before[3][2],after[3][2],budget);
+}
+fn nsa_train(ck,bank,steps,method,spatial,temporal,pair,weight,updates,rate,guard,budget) {
+  nlf_int(updates,0,16); nlf_int(guard,0,1); assert(rate>0 && rate<=0.1 && budget>=0 && budget<=1);
+  let anchors=nsa_anchor_bank(ck,bank); let w=ck[3]; let hist=list(); let rates=array(updates);
+  let state=nsa_joint(ck,bank,anchors,steps,method,spatial,temporal,pair,weight,1); push(hist,nsa_history(state)); let i=0;
+  while i<updates {
+    let direction=nro_scaled_direction(state[1]); let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=nlf_step(w,direction,lr); let candidate=npt_with_weights(ck,trial);
+      let q=nsa_joint(candidate,bank,anchors,steps,method,spatial,temporal,pair,weight,0);
+      if q[0]<state[0] && (guard==0 || nsa_guard(state,q,budget)) { w=trial; accepted=1; rates[i]=lr; }
+      lr=lr/2; k=k+1;
+    }
+    state=nsa_joint(npt_with_weights(ck,w),bank,anchors,steps,method,spatial,temporal,pair,weight,1);
+    push(hist,nsa_history(state)); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); push(out,rates); return out;
+}

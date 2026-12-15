@@ -1,0 +1,26 @@
+# Shared state anchors prevent the velocity model from identifying the target
+# from its own target-specific interpolated latent. Only context distinguishes A/B.
+use "neural_paired_train.nex";
+fn nsa_anchor_bank(ck,bank) {
+  assert(len(bank)>0); let base=ck[0][0]; let z=ck[2][2]; let out=list(); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let layout=r[0]; let f=layout[1]; let w=layout[2]; let h=layout[3];
+    let a=nlc_latents(base[0],nv_patch(r[2],f,h,w,3,1,2,2),base[2],z);
+    let b=nlc_latents(base[0],nv_patch(r[3],f,h,w,3,1,2,2),base[2],z);
+    assert(len(a)==len(b) && len(a)==len(r[1]));
+    let mean=array(len(a)); let k=0;
+    while k<len(mean) { mean[k]=(a[k]+b[k])/2; k=k+1; }
+    # Bounded deterministic shared anchors; teacher path, never used at inference.
+    let j=0; while j<2 {
+      let t=(j+1)/4; let state=nv_flow_path(r[1],mean,t);
+      let q=list(); push(q,layout); push(q,state); push(q,r[2]); push(q,r[3]);
+      push(q,r[4]); push(q,r[5]); push(q,t); push(out,q); j=j+1;
+    } i=i+1;
+  } return out;
+}
+fn nsa_swap(bank) {
+  let out=list(); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let q=list(); push(q,r[0]); push(q,r[1]); push(q,r[2]); push(q,r[3]); push(q,r[5]); push(q,r[4]); push(q,r[6]); push(out,q); i=i+1;
+  } return out;
+}
