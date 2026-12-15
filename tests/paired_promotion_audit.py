@@ -73,16 +73,16 @@ def source_id():
     # Hash the exact audit script and tool/library sources used by the NEX invocation.
     paths=[pathlib.Path(__file__).resolve(),ROOT/'tests'/'film_test_io.py']
     paths+=sorted((ROOT/'lib').rglob('*.nex'))
-    paths += [ROOT/'tools'/('creator_paired_trajectory_'+v+'.nex') for v in ('calibrate','confirm')]
+    paths += [ROOT/'tools'/('creator_paired_alignment_'+v+'.nex') for v in ('calibrate','confirm')]
     return sha(canonical([(str(p.relative_to(ROOT)),sha(p.read_bytes())) for p in paths]))
 def run_stage(exe,route,base,fit,data,phase,args):
     with tempfile.TemporaryDirectory() as tmp:
         d=pathlib.Path(tmp);(d/MODEL).write_bytes(base);(d/'paired-factorized-flow.json').write_bytes(fit)
         (d/('token-calibration.json' if phase=='calibrate' else 'token-confirmation.json')).write_bytes(data)
-        command=[str(exe),route,str(ROOT/'tools'/('creator_paired_trajectory_'+phase+'.nex')),'0',*map(str,args)]
+        command=[str(exe),route,str(ROOT/'tools'/('creator_paired_alignment_'+phase+'.nex')),'0',*map(str,args)]
         q=subprocess.run(command,cwd=d,capture_output=True,timeout=test_timeout())
         if q.returncode:raise RuntimeError(q.stderr.decode(errors='replace'))
-        name='paired-trajectory-calibration'+('-confirmation' if phase=='confirm' else '')+'.json'
+        name='paired-alignment-calibration'+('-confirmation' if phase=='confirm' else '')+'.json'
         raw=(d/name).read_bytes()
         need(load(raw)==load(q.stdout),'report/stdout mismatch')
         need((d/MODEL).read_bytes()==base and (d/'paired-factorized-flow.json').read_bytes()==fit,'model changed during scoring')
@@ -91,7 +91,7 @@ def settings(args):
     # Seed excluded: confirmation must use a different seed.
     return [args.steps,args.method,args.spatial,args.temporal,args.pair]
 def parse_report(raw,phase):
-    r=load(raw);need(r['schema']=='nex-paired-trajectory-calibration'+('-confirmation' if phase=='confirm' else '')+'/1','wrong report schema')
+    r=load(raw);need(r['schema']=='nex-paired-alignment-calibration'+('-confirmation' if phase=='confirm' else '')+'/1','wrong report schema')
     need(type(r['choice_q1000']) is int and r['choice_q1000'] in (-1,0,250,500,750,1000),'invalid selection')
     return r
 
@@ -123,11 +123,11 @@ def confirm(exe,route,root,candidate,manifest,output,seed,expected_manifest_sha2
     need(q['choice_q1000']==m['choice_q1000'],'confirmation changed selection')
     need(executable_id(exe)==eid and source_id()==sid and manifest.read_bytes()==mraw,'runtime/source/manifest changed during scoring')
     # Numerical guard is not a quality/semantic certification. Fallback is not a promotion.
-    flags=q['guard_pass'];chosen=q['chosen'][0];eligible=q['choice_q1000']>0 and flags==[1,1] and chosen<q['neutral'][0] and chosen<q['prior'][0]
+    flags=q['guard_pass'];chosen=q['chosen'][0];eligible=q['choice_q1000']>0 and flags==[1,1] and q['alignment'][0]==1 and chosen<q['neutral'][0] and chosen<q['prior'][0]
     out=dict(schema=SCHEMA,phase='confirmation',calibration_manifest_sha256=sha(mraw),route=route,
              executable_sha256=eid,source_sha256=sid,timeout_seconds=test_timeout(),models=models,splits=splits,
              shared_context_counts=overlap,policy=m['policy'],calibration_seed=m['calibration_seed'],confirmation_seed=seed,
-             choice_q1000=q['choice_q1000'],guard_pass=flags,numerical_candidate_eligible=eligible,
+             choice_q1000=q['choice_q1000'],guard_pass=flags,alignment=q['alignment'],numerical_candidate_eligible=eligible,
              report_sha256=sha(result),report_utf8=result.decode('utf-8'))
     write_new(output,out);return out
 
