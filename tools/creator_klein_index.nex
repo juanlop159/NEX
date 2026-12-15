@@ -1,0 +1,6 @@
+use "../lib/modern_klein_checkpoint.nex";
+fn main() {
+  let s=ne_open("klein-transformer.safetensors"); let model=mk_klein4b(s);
+  let dims=array(4); dims[0]=len(s[2][1]); dims[1]=len(model[1]); dims[2]=len(model[2]); dims[3]=s[1];
+  print("NEX-KLEIN-INDEX/1"); print(dims); print("END NEX-KLEIN-INDEX/1");
+}
