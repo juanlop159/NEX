@@ -9,6 +9,7 @@ from pack_feature_major import index,stamp,digest,need
 PUBLISHER="black-forest-labs/FLUX.2-klein-4B"
 FILENAME="flux-2-klein-4b.safetensors"
 SHA256="ec3d4e733a771f61c052fb4856c48b336c55eaf2c65487c2a1faeb9bbda7a343"
+PUBLISHED_BYTES=7751105712
 GEOMETRY=(128,7680,24,128,9216,5,20)
 
 def profile(g=GEOMETRY):
@@ -48,12 +49,14 @@ def census():
     total=sum(math.prod(s) for s in want.values())
     return dict(schema="nex-klein4b-census/1",publisher=PUBLISHER,filename=FILENAME,
                 expected_sha256=SHA256,tensors=len(want),parameters=total,
-                expected_bf16_payload_bytes=2*total,geometry=list(GEOMETRY),
+                expected_bf16_payload_bytes=2*total,published_file_bytes=PUBLISHED_BYTES,
+                implied_header_and_prefix_bytes=PUBLISHED_BYTES-2*total,geometry=list(GEOMETRY),
                 scope="transformer only; expected names from publisher source, not inspected file")
 
 def audit(path):
     with path.open("rb") as f:
         before=stamp(f)
+        need(before[2]==PUBLISHED_BYTES,"original publisher file size mismatch")
         table=index(f)
         total=validate_table(table)
         sha=digest(f)
