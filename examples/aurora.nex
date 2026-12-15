@@ -7,26 +7,44 @@ fn smooth(a,b,x) {let t=clamp((x-a)/(b-a));return t*t*(3-2*t);}
 fn ridge(x,phase) {return sin(x*12+phase)*0.028+sin(x*28+phase*2)*0.019+sin(x*61+phase)*0.012;}
 fn main() {
  let w=arg(0);let h=arg(1);assert(w>=16 && h>=16 && w<=2000 && h<=2000 && floor(w)==w && floor(h)==h);
+ # Column invariants use the original expression order and binary64 values.
+ # Keep fade factors separate: regrouping products could change RGB rounding.
+ let cols=array(w*12);let cx=0;
+ while cx<w {
+  let cu=cx/(w-1);let ci=cx*12;
+  let rs=sin(cu*170+sin(cu*18)*3);let vs=sin(cu*18);
+  cols[ci]=cu;cols[ci+1]=0.25+0.085*sin(cu*6.8+0.5)+0.055*sin(cu*13);
+  cols[ci+2]=0.55+0.45*rs*rs;
+  cols[ci+3]=smooth(0.02,0.18,cu);cols[ci+4]=1-smooth(0.83,0.99,cu);
+  cols[ci+5]=0.39+0.045*sin(cu*9-0.3);cols[ci+6]=0.5+0.5*vs*vs;
+  cols[ci+7]=(cu-0.78)*w/h;cols[ci+8]=0.62+ridge(cu,1.5);cols[ci+9]=0.70+ridge(cu,4.2);
+  cols[ci+10]=sin(cu*25)*3;cols[ci+11]=exp(-abs(cu-0.47)*4);
+  cx=cx+1;
+ }
  let img=array(w*h*3);let y=0;
- while y<h {let x=0;while x<w {
-  let u=x/(w-1);let v=y/(h-1);let glow=exp(-((v-0.58)*(v-0.58))*26);
+ while y<h {
+  let v=y/(h-1);let glow=exp(-((v-0.58)*(v-0.58))*26);
+  let sy=floor(y/8);let dy=v-0.18;
+  let water=0;if v>0.78 {water=exp(-(v-0.78)*3);}
+  let x=0;while x<w {
+  let ci=x*12;let u=cols[ci];
   let r=6+19*glow;let g=12+25*glow;let b=30+46*glow;
-  let curve=0.25+0.085*sin(u*6.8+0.5)+0.055*sin(u*13);
-  let band=exp(-abs(v-curve)*20)*(0.55+0.45*sin(u*24+v*9)*sin(u*24+v*9));
-  let ray=0.55+0.45*sin(u*170+sin(u*18)*3)*sin(u*170+sin(u*18)*3);
-  let curtain=band*ray*smooth(0.02,0.18,u)*(1-smooth(0.83,0.99,u));
+  let curve=cols[ci+1];let bs=sin(u*24+v*9);
+  let band=exp(-abs(v-curve)*20)*(0.55+0.45*bs*bs);
+  let ray=cols[ci+2];
+  let curtain=band*ray*cols[ci+3]*cols[ci+4];
   r=r+20*curtain;g=g+172*curtain;b=b+125*curtain;
-  let curve2=0.39+0.045*sin(u*9-0.3);let violet=exp(-abs(v-curve2)*34)*(0.5+0.5*sin(u*18)*sin(u*18));
+  let curve2=cols[ci+5];let violet=exp(-abs(v-curve2)*34)*cols[ci+6];
   r=r+67*violet;g=g+23*violet;b=b+96*violet;
-  let sx=floor(x/8);let sy=floor(y/8);let star=hash(sx,sy);
+  let sx=floor(x/8);let star=hash(sx,sy);
   if star>0.95 && x%8==floor(hash(sx+5,sy)*8) && y%8==floor(hash(sx,sy+7)*8) && v<0.60 {r=r+155;g=g+155;b=b+145;}
-  let dx=(u-0.78)*w/h;let dy=v-0.18;let d=sqrt(dx*dx+dy*dy);let halo=exp(-d*38);
+  let dx=cols[ci+7];let d=sqrt(dx*dx+dy*dy);let halo=exp(-d*38);
   r=r+65*halo;g=g+52*halo;b=b+28*halo;
   let moon=1-smooth(0.039,0.042,d);r=r*(1-moon)+245*moon;g=g*(1-moon)+230*moon;b=b*(1-moon)+183*moon;
-  let far=0.62+ridge(u,1.5);let near=0.70+ridge(u,4.2);
+  let far=cols[ci+8];let near=cols[ci+9];
   if v>far {r=18;g=33;b=52;}
   if v>near {r=8;g=20;b=34;}
-  if v>0.78 {let ripple=0.5+0.5*sin(v*190+sin(u*25)*3);let reflection=exp(-abs(u-0.47)*4)*exp(-(v-0.78)*3)*ripple;r=5+10*reflection;g=16+60*reflection;b=28+56*reflection;}
+  if v>0.78 {let ripple=0.5+0.5*sin(v*190+cols[ci+10]);let reflection=cols[ci+11]*water*ripple;r=5+10*reflection;g=16+60*reflection;b=28+56*reflection;}
   let p=(y*w+x)*3;img[p]=r;img[p+1]=g;img[p+2]=b;x=x+1;
  }y=y+1;}
  png("aurora.png",w,h,img);print("Generated aurora.png");
