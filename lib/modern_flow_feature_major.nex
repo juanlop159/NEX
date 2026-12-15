@@ -1,0 +1,40 @@
+# Opt-in feature-major sidecar for the existing output projection.
+# Only a selected feature slab is decoded; full OI weight stays on disk.
+# The caller must independently verify the immutable sidecar against OI bytes.
+use "modern_flow_tiles.nex";
+use "modern_flow_range.nex";
+fn mft_bind_io(s,path) {
+  assert(len(s)==3); let out=list();
+  push(out,s[0]); push(out,s[1]); push(out,s[2]); push(out,ne_open(path)); return out;
+}
+# cfg panel chosen exactly as the existing OI accumulation route.
+# Keep the same reduction grouping and output panel dimensions.
+fn mft_io_accumulate(s,x,dst,name,n,di,dout,first,count,tile,panel,backend) {
+  assert(len(s)==4);
+  let tiles=mft_check(x,n,count,tile); mft_check(dst,n,dout,tile);
+  mf_int(di,1,65536); mf_int(first,0,di-1); mf_int(count,1,di-first);
+  mf_int(dout,1,8192); mf_int(panel,1,1024); mf_int(backend,0,1);
+  let original=ne_entry(s,name,ne_shape2(dout,di));
+  let packed=s[3]; let e=ne_entry(packed,name,ne_shape2(di,dout));
+  assert(original[1]==e[1] && count*dout<=1048576);
+  assert(file_size(s[0])==s[1]);
+  let raw=ne_slice(packed,e,first*dout,count*dout);
+  let block=min(panel,floor(1048576/count));
+  block=min(block,floor(50000000/(tile*count))); assert(block>=1);
+  let done=0;
+  while done<dout {
+    let take=min(block,dout-done); let w=array(count*take); let i=0;
+    while i<len(w) { w[i]=raw[floor(i/take)*dout+done+i%take]; i=i+1; }
+    let t=0; while t<tiles {
+      let rows=mft_rows(n,tile,t); let y=array(1);
+      if backend==1 {
+        assert(arity("tensor_gemm")==5); y=nt_matmul_fast(x[t],w,rows,count,take);
+      } else { y=nt_matmul(x[t],w,rows,count,take); }
+      let z=dst[t]; i=0;
+      while i<len(y) { let at=floor(i/take)*dout+done+i%take; z[at]=z[at]+y[i]; i=i+1; }
+      t=t+1;
+    } done=done+take;
+  }
+  assert(file_size(s[0])==s[1] && file_size(packed[0])==packed[1]);
+  mft_check(dst,n,dout,tile); return 1;
+}
