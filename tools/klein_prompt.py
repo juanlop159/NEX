@@ -51,6 +51,8 @@ def inspect(out):
     q,p,job,plan=open_job(out)
     result=out/"result.json"
     if not result.exists():
+        require(not result.is_symlink() and all(not (out/name).exists() and not (out/name).is_symlink() for name in ("run.json","image.png")),
+                "incomplete publication; retain attempt and use a new job")
         return dict(state="prepared",plan=plan,attempts=len(list(out.glob("attempt-*"))),
                     recovery="failed attempts are retained; no cross-call checkpoint resume in this route")
     run=parse(read(out/"run.json",2*1024*1024))
