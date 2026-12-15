@@ -1,0 +1,38 @@
+# Token-major activation tiles. Each array stays under the existing 1M cap.
+# The outer list is bounded separately: this is not an unbounded memory allocator.
+use "modern_flow_modulation.nex";
+fn mft_config(n,d,tile) {
+  mf_int(n,1,4096); mf_int(d,1,8192); mf_int(tile,1,n);
+  assert(n*d<=12582912 && tile*d<=1048576);
+  let count=floor((n+tile-1)/tile); mf_int(count,1,128); return count;
+}
+fn mft_rows(n,tile,i) {
+  assert(i>=0 && floor(i)==i && i*tile<n); return min(tile,n-i*tile);
+}
+fn mft_check(x,n,d,tile) {
+  let count=mft_config(n,d,tile); assert(len(x)==count); let i=0;
+  while i<count { nt_shape(x[i],mft_rows(n,tile,i)*d); nt_finite(x[i]); i=i+1; } return count;
+}
+fn mft_zero(n,d,tile) {
+  let count=mft_config(n,d,tile); let out=list(); let i=0;
+  while i<count { push(out,array(mft_rows(n,tile,i)*d)); i=i+1; } return out;
+}
+fn mft_split(x,n,d,tile) {
+  nt_shape(x,n*d); nt_finite(x); let count=mft_config(n,d,tile); let out=list(); let i=0;
+  while i<count { push(out,mf_slice(x,i*tile*d,mft_rows(n,tile,i)*d)); i=i+1; } return out;
+}
+fn mft_flat(x,n,d,tile) {
+  mft_check(x,n,d,tile); nt_dim(n*d); let out=array(n*d); let i=0;
+  while i<len(x) {
+    let r=x[i]; let j=0;
+    while j<len(r) { out[i*tile*d+j]=r[j]; j=j+1; } i=i+1;
+  } return out;
+}
+fn mft_norm(x,mod,n,d,tile,eps) {
+  let count=mft_check(x,n,d,tile); let out=list(); let i=0;
+  while i<count { push(out,mf_mod_norm(x[i],mod,mft_rows(n,tile,i),d,eps)); i=i+1; } return out;
+}
+fn mft_residual(x,y,mod,n,d,tile) {
+  let count=mft_check(x,n,d,tile); mft_check(y,n,d,tile); let out=list(); let i=0;
+  while i<count { push(out,mf_gated(x[i],y[i],mod,mft_rows(n,tile,i),d)); i=i+1; } return out;
+}
