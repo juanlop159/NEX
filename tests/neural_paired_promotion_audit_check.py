@@ -27,20 +27,24 @@ def main():
             # Reordered targets and renamed contexts are still duplicate RGB clips.
             duplicate=dict(cal,rgb8=cal['rgb8'][12:]+cal['rgb8'][:12],contexts=cal['contexts'][::-1])
             conf.write_text(json.dumps(duplicate,indent=2))
-            refused(lambda:confirm(exe,route,d,f,manifest,out,311));assert not out.exists()
+            refused(lambda:confirm(exe,route,d,f,manifest,out,311,sha(frozen)));assert not out.exists()
             conf.write_text(json.dumps(co))
-            refused(lambda:confirm(exe,route,d,f,manifest,out,9182));assert not out.exists()
+            refused(lambda:confirm(exe,route,d,f,manifest,out,9182,sha(frozen)));assert not out.exists()
             rawfit=f.read_bytes();f.write_bytes(rawfit+b' ')
-            refused(lambda:confirm(exe,route,d,f,manifest,out,311));f.write_bytes(rawfit)
+            refused(lambda:confirm(exe,route,d,f,manifest,out,311,sha(frozen)));f.write_bytes(rawfit)
             rawcal=calpath.read_bytes();calpath.write_bytes(rawcal+b' ')
-            refused(lambda:confirm(exe,route,d,f,manifest,out,311));calpath.write_bytes(rawcal)
+            refused(lambda:confirm(exe,route,d,f,manifest,out,311,sha(frozen)));calpath.write_bytes(rawcal)
             tampered=load(frozen);tampered['choice_q1000']=500;manifest.write_text(json.dumps(tampered))
-            refused(lambda:confirm(exe,route,d,f,manifest,out,311));manifest.write_bytes(frozen)
-            q=confirm(exe,route,d,f,manifest,out,311);prior=out.read_bytes()
+            refused(lambda:confirm(exe,route,d,f,manifest,out,311,sha(frozen)))
+            # Even with a supplied new digest, an inconsistent recorded report refuses.
+            refused(lambda:confirm(exe,route,d,f,manifest,out,311,sha(manifest.read_bytes())))
+            tampered=load(frozen);tampered['policy'][0]=2;manifest.write_text(json.dumps(tampered))
+            refused(lambda:confirm(exe,route,d,f,manifest,out,311,sha(frozen)));manifest.write_bytes(frozen)
+            q=confirm(exe,route,d,f,manifest,out,311,sha(frozen));prior=out.read_bytes()
             assert q['choice_q1000']==250 and q['guard_pass']==[1,1] and q['numerical_candidate_eligible']
             assert q['calibration_manifest_sha256']==sha(frozen) and q['report_sha256']==sha(q['report_utf8'].encode())
             assert manifest.read_bytes()==frozen and f.read_bytes()==rawfit and calpath.read_bytes()==rawcal
-            refused(lambda:confirm(exe,route,d,f,manifest,out,311));assert out.read_bytes()==prior
+            refused(lambda:confirm(exe,route,d,f,manifest,out,311,sha(frozen)));assert out.read_bytes()==prior
             # A reused training split also cannot create a new manifest.
             bad=d/(route+'-bad.json');rawheld=held.read_bytes();held.write_text(json.dumps(dataset(64),indent=2))
             refused(lambda:calibrate(exe,route,d,f,bad,9182,[1,0,750,1000,500]));assert not bad.exists()
