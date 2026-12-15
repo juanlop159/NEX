@@ -96,10 +96,31 @@ def jobs(root):
     with patch.object(worker,"invoke",return_value=dict(exit_code=-9,reason="wall-budget",seconds=30,stdout=b"",stderr=b"")):
         assert w.operate("fox","advance")["state"]=="interrupted"
 
+def cli(root):
+    # A fresh process and different working directory, no runtime/assets configured.
+    command=[sys.executable,"-B",str(ROOT/"tools/creator_worker.py"),"--workspace",str(root)]
+    def call(*args,ok=True):
+        q=subprocess.run(command+list(args),cwd=root,capture_output=True,timeout=30)
+        if not ok:
+            assert q.returncode!=0
+            return
+        assert q.returncode==0,q.stderr
+        return json.loads(q.stdout)
+    c=call("capabilities")
+    assert not c["configured_runtime"] and not c["configured_assets"] and not c["render_enabled"]
+    r=call("submit",str(ROOT/"examples/creator/worker-smoke.json"))
+    assert r["state"]=="planned" and r["plan"]["purpose"]=="integration-only"
+    assert call("status","fox-in-snow")["state"]=="planned"
+    call("advance","fox-in-snow",ok=False)
+    call("probe","fox-in-snow",ok=False)
+    call("submit",str(ROOT/"examples/creator/worker-smoke.json"),ok=False)
+    assert not (root/"fox-in-snow/gallery").exists()
+
 def main():
     if not __debug__:raise SystemExit("assertions required")
     with tempfile.TemporaryDirectory() as tmp:resources(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:processes(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:jobs(Path(tmp))
+    with tempfile.TemporaryDirectory() as tmp:cli(Path(tmp))
     print("PASS worker resources, real child budgets, synthetic generation and independent client artifact verification")
 if __name__=="__main__":main()
