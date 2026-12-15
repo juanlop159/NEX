@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Experimental local MCP stdio adapter for the 2025-11-25 handshake era."""
 import argparse
+import base64
 import contextlib
 import re
 import signal
@@ -11,7 +12,7 @@ from types import SimpleNamespace
 
 import creator_agent as agent
 import vision
-from vision_io import canonical, parse, require
+from vision_io import canonical, parse, read, require, sha
 
 VERSIONS=("2025-11-25","2025-06-18","2025-03-26")
 LIMIT=32768
@@ -31,7 +32,7 @@ def tool(name,desc,props,required,read_only):
                 inputSchema=dict(type="object",properties=props,required=required,additionalProperties=False),
                 annotations=dict(readOnlyHint=read_only,destructiveHint=False,openWorldHint=False))
 
-def catalog(allow_render):
+def catalog(allow_render,allow_preview=False):
     tools=[
         tool("nex_capabilities","Static catalog; probe actual installation separately.",{},[],True),
         tool("nex_plan","Compile a local image request; no inference.",{"request":REQUEST},["request"],True),
@@ -41,6 +42,9 @@ def catalog(allow_render):
         tools.append(tool("nex_render_step","Advance one variant by one denoising step. May take substantial time. Ask user before starting costly jobs.",
                           {"job":ID,"request":REQUEST,"resume":{"type":"boolean"}},
                           ["job","request","resume"],False))
+    if allow_preview:
+        tools.append(tool("nex_preview","Return an integrity-checked rendered PNG to the assistant host. Ask before sharing a private asset.",
+                          {"job":ID,"variant":{"type":"string","pattern":"^image-0[1-4]$"}},["job","variant"],True))
     return tools
 
 def fields(args,keys):
@@ -69,18 +73,19 @@ def with_paths(status,root):
     return result
 
 class Bridge:
-    def __init__(self,root,binary,weights,tokenizer,allow_render=False):
+    def __init__(self,root,binary,weights,tokenizer,allow_render=False,allow_preview=False):
         self.root=root.resolve(strict=True)
         require(self.root.is_dir(),"workspace must be an existing private directory")
         self.args=dict(nex=binary.resolve(strict=True),weights=weights.resolve(strict=True),
                        tokenizer=tokenizer.resolve(strict=True))
         self.allow_render=allow_render
+        self.allow_preview=allow_preview
         self.state="new"
 
     def call(self,name,args):
         if name=="nex_capabilities":
             fields(args,[])
-            return dict(agent.capabilities(),render_enabled=self.allow_render)
+            return dict(agent.capabilities(),render_enabled=self.allow_render,preview_enabled=self.allow_preview)
         if name in ("nex_plan","nex_probe"):
             fields(args,["request"])
             raw=canonical(args["request"])
@@ -90,6 +95,19 @@ class Bridge:
             fields(args,["job"])
             path=root_job(self.root,args["job"])
             return with_paths(agent.status_request(path),path)
+        if name=="nex_preview":
+            require(self.allow_preview,"image transfer disabled by local configuration")
+            fields(args,["job","variant"])
+            path=root_job(self.root,args["job"])
+            require(type(args["variant"]) is str and re.fullmatch(r"image-0[1-4]",args["variant"]),"invalid variant")
+            status=with_paths(agent.status_request(path),path)
+            matches=[r for r in status["variants"] if r["id"]==args["variant"] and r["status"]=="rendered"]
+            require(len(matches)==1,"variant is not rendered")
+            row=matches[0]
+            data=read(Path(row["local_path"]),2*1024*1024)
+            require(sha(data)==row["png_sha256"],"image changed after verification")
+            return dict(metadata=dict(variant=row["id"],sha256=row["png_sha256"],quality="unverified"),
+                        png=base64.b64encode(data).decode("ascii"))
         if name=="nex_render_step":
             require(self.allow_render,"render disabled by local configuration")
             fields(args,["job","request","resume"])
@@ -133,14 +151,18 @@ class Bridge:
         if self.state!="ready":return error(-32000,"initialize first")
         if method=="tools/list":
             if params:return error(-32602,"pagination not supported")
-            return reply({"tools":catalog(self.allow_render)})
+            return reply({"tools":catalog(self.allow_render,self.allow_preview)})
         if set(params)-{"name","arguments","_meta"} or type(params.get("name")) is not str:
             return error(-32602,"invalid tool call")
         try:
             # NEX progress records belong on stderr, not the protocol stream.
             with contextlib.redirect_stdout(sys.stderr):
                 value=self.call(params["name"],params.get("arguments",{}))
-            return reply(dict(content=[dict(type="text",text=canonical(value).decode("ascii"))],isError=False))
+            if params["name"]=="nex_preview":
+                content=[dict(type="text",text=canonical(value["metadata"]).decode("ascii")),
+                         dict(type="image",data=value["png"],mimeType="image/png")]
+            else:content=[dict(type="text",text=canonical(value).decode("ascii"))]
+            return reply(dict(content=content,isError=False))
         except (OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError,subprocess.SubprocessError) as exc:
             return reply(dict(content=[dict(type="text",text=str(exc)[:2000])],isError=True))
 
@@ -163,10 +185,11 @@ def main():
     for name in ("workspace","nex","weights","tokenizer"):
         p.add_argument("--"+name,type=Path,required=True)
     p.add_argument("--allow-render",action="store_true")
+    p.add_argument("--allow-preview",action="store_true")
     a=p.parse_args()
     signal.signal(signal.SIGTERM,vision.interrupted)
     try:
-        bridge=Bridge(a.workspace,a.nex,a.weights,a.tokenizer,a.allow_render)
+        bridge=Bridge(a.workspace,a.nex,a.weights,a.tokenizer,a.allow_render,a.allow_preview)
         serve(bridge,sys.stdin.buffer,sys.stdout.buffer)
     except KeyboardInterrupt:return 130
     except (OSError,ValueError) as exc:
