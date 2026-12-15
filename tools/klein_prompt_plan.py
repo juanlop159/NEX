@@ -13,6 +13,7 @@ def request(raw):
     need(type(q) is dict and set(q)=={"schema","prompt","width","height","seed","budget"} and
          q["schema"]==SCHEMA,"invalid image request")
     prompt_text(q["prompt"])
+    need(len(canonical(q))+1<=16384,"canonical request exceeds stored byte limit")
     for k in ("width","height"):
         n=q[k];need(type(n) is int and 64<=n<=512 and n%16==0,"reference dimensions must be 64..512 in multiples of 16")
     need(type(q["seed"]) is int and 1<=q["seed"]<=2147483646,"invalid seed")
@@ -33,6 +34,7 @@ def prepared(raw,q):
         need(type(p[name]) is str and HEX.fullmatch(p[name]),"invalid preparation digest")
     need(type(p["revision"]) is str and REV.fullmatch(p["revision"]),"invalid tokenizer revision")
     need(p["prompt_sha256"]==sha(q["prompt"].encode("utf-8")),"tokens refer to another prompt")
+    need(len(canonical(p))+1<=32768,"canonical token record exceeds stored byte limit")
     n=p["valid"];ids=p["ids"]
     need(type(n) is int and 1<=n<=512 and type(ids) is list and len(ids)==512 and
          all(type(i) is int and 0<=i<QG[0] for i in ids),"invalid prepared IDs")
