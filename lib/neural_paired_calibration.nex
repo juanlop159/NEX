@@ -1,0 +1,45 @@
+# Offline fixed common-seed selection on quantized RGB, against both strong controls.
+use "neural_paired_eval.nex";
+fn npt_bytes(x) {
+  let y=array(len(x)); let i=0;
+  while i<len(x) { y[i]=floor(127.5*(1+max(0-1,min(1,x[i])))+0.5); i=i+1; } return y;
+}
+fn npt_score(ck,bank,steps,method,spatial,temporal,pair,gain) {
+  let rows=list(); let metrics=array(13); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let a=npt_rollout(ck,r[4],r[0],r[1],steps,method,gain);
+    let b=npt_rollout(ck,r[5],r[0],r[1],steps,method,gain);
+    let x=npt_bytes(npt_decode(ck[0][0],a[steps],r[0]));
+    let y=npt_bytes(npt_decode(ck[0][0],b[steps],r[0]));
+    let q=npt_objective(x,y,npt_bytes(r[2]),npt_bytes(r[3]),r[0],spatial,temporal,pair);
+    let k=0; while k<13 { metrics[k]=metrics[k]+q[0][k]/len(bank); k=k+1; }
+    let row=list(); push(row,q[0]); push(row,q[3]); push(row,q[4]); push(rows,row); i=i+1;
+  }
+  let out=list(); push(out,metrics); push(out,rows); return out;
+}
+fn npt_select(base,fit,bank,steps,method,spatial,temporal,pair) {
+  npt_same_parent(base,fit);
+  let neutral=npt_score(base,bank,steps,method,spatial,temporal,pair,0);
+  let prior=npt_score(base,bank,steps,method,spatial,temporal,pair,1);
+  let choice=0; let best=neutral[0][0]; let rows=list();
+  if npt_guard(neutral[1],prior[1],0) && prior[0][0]<best { choice=0-1; best=prior[0][0]; }
+  let i=1;
+  while i<=4 {
+    let r=npt_score(fit,bank,steps,method,spatial,temporal,pair,i/4);
+    let ng=npt_guard(neutral[1],r[1],0); let pg=npt_guard(prior[1],r[1],0);
+    let row=list(); push(row,i*250); push(row,ng); push(row,pg);
+    let k=0; while k<13 { push(row,r[0][k]); k=k+1; } push(rows,row);
+    if ng && pg && r[0][0]<best && r[0][0]<prior[0][0] { choice=i*250; best=r[0][0]; }
+    i=i+1;
+  }
+  let out=list(); push(out,choice); push(out,neutral[0]); push(out,prior[0]); push(out,rows); return out;
+}
+fn npt_confirm(base,fit,bank,steps,method,spatial,temporal,pair,choice) {
+  npt_same_parent(base,fit); nlf_int(choice,0-1,1000); assert(choice==0-1 || choice%250==0);
+  let neutral=npt_score(base,bank,steps,method,spatial,temporal,pair,0);
+  let prior=npt_score(base,bank,steps,method,spatial,temporal,pair,1);
+  let chosen=neutral;
+  if choice==0-1 { chosen=prior; } else { if choice>0 { chosen=npt_score(fit,bank,steps,method,spatial,temporal,pair,choice/1000); } }
+  let flags=array(2); flags[0]=npt_guard(neutral[1],chosen[1],0); flags[1]=npt_guard(prior[1],chosen[1],0);
+  let out=list(); push(out,neutral[0]); push(out,prior[0]); push(out,chosen[0]); push(out,flags); return out;
+}

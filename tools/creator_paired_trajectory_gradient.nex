@@ -1,0 +1,9 @@
+use "../lib/neural_paired_train.nex";
+fn main() {
+  let seed=nlf_int(arg(0),1,2147483646); let steps=nlf_int(arg(1),1,8); let method=nlf_int(arg(2),0,1);
+  let spatial=nlf_int(arg(3),0,4000)/1000; let temporal=nlf_int(arg(4),0,4000)/1000; let pair=nlf_int(arg(5),0,4000)/1000;
+  let ck=nft_load(read("factorized-flow.json")); let data=ntc_data(read("token-training.json"));
+  let r=npt_loss(ck,npt_bank(ck,data,seed,1),steps,method,spatial,temporal,pair,1,1);
+  let s=concat("{\"schema\":\"nex-paired-trajectory-gradient/1\",\"metrics\":",mpg_array(r[0]));
+  s=concat(s,concat(",\"grad\":",mpg_array(r[1]))); print(concat(s,"}"));
+}

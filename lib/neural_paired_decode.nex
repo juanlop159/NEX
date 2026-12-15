@@ -1,0 +1,25 @@
+# Continuous full-frame decode and its input-only VJP.
+use "neural_paired_trajectory.nex";
+fn npt_decode(base,lat,layout) {
+  let z=base[3]; let h=base[2]; let n=layout[1]*layout[2]*layout[3]/4; assert(len(lat)==n*z);
+  let tokens=array(n*12); let i=0;
+  while i<n {
+    nft_put(tokens,i*12,nlc_decode(base[0],nlf_row(lat,i,z),h,z)); i=i+1;
+  }
+  return nv_unpatch(tokens,layout[1],layout[3],layout[2],3,1,2,2);
+}
+fn npt_decode_back(base,lat,dy,layout) {
+  let z=base[3]; let h=base[2]; let n=layout[1]*layout[2]*layout[3]/4;
+  assert(len(lat)==n*z && len(dy)==n*12);
+  let tokens=nv_patch(dy,layout[1],layout[3],layout[2],3,1,2,2);
+  let scratch=array(len(base[0][1])); let dx=array(len(lat)); let i=0;
+  while i<n {
+    let x=nlf_row(lat,i,z); let f=nlf_forward(base[0][1],x,z,h,12);
+    let back=nlf_backward(base[0][1],x,f,nlf_row(tokens,i,12),z,h,12,scratch);
+    nft_put(dx,i*z,back); i=i+1;
+  } return dx;
+}
+fn npt_difference(a,b) {
+  assert(len(a)==len(b)); let out=array(len(a)); let i=0;
+  while i<len(a) { out[i]=a[i]-b[i]; i=i+1; } return out;
+}

@@ -1,0 +1,46 @@
+# Exact adjoint of the factorized sampler, with a frozen visual parent.
+use "neural_factorized_cached_sample.nex";
+use "neural_stream_rollout.nex";
+fn npt_rollout(ck,ctx,layout,start,steps,method,gain) {
+  nlf_int(steps,1,8); nlf_int(method,0,1); assert(gain>=0 && gain<=1);
+  let z=ck[2][2]; let n=layout[1]*layout[2]*layout[3]/4; assert(len(start)==n*z);
+  let cache=list(); if gain>0 { cache=nfi_prepare(ck[3],ctx,ck[2]); }
+  let states=list(); let x=start; push(states,x); let k=0;
+  while k<steps {
+    let t=k/steps; let end=(k+1)/steps;
+    let v=nfi_velocity(ck,ctx,cache,x,t,layout,gain); let y=nv_flow_euler(x,v,t,end);
+    if method==0 { x=y; } else {
+      let v1=nfi_velocity(ck,ctx,cache,y,end,layout,gain); x=nv_flow_heun(x,v,v1,t,end);
+    }
+    push(states,x); k=k+1;
+  } return states;
+}
+fn npt_vback(ck,ctx,x,t,layout,dy,g) {
+  let base=ck[0]; let z=ck[2][2]; let d=ck[2][0]; let per=layout[2]*layout[3]/4; let n=layout[1]*per;
+  # Retain the derivative of the frozen parent with respect to latent input.
+  let scratch=array(len(base[1])); let dx=nsr_vback(base[0],base[1],x,t,layout,base[2],base[3],dy,scratch);
+  let feat=nra_features(x,t,layout,0,z); let f=nft_forward(ck[3],feat,ctx,ck[2],n,per,t);
+  let back=nft_backward(ck[3],feat,ctx,f,dy,ck[2],n,per,t,g); let i=0;
+  while i<n {
+    let j=0; while j<z { dx[i*z+j]=dx[i*z+j]+back[i*d+j]; j=j+1; } i=i+1;
+  } return dx;
+}
+fn npt_reverse(ck,ctx,layout,states,steps,method,terminal,g) {
+  assert(len(states)==steps+1); nlf_int(method,0,1);
+  let dx=terminal; let k=steps-1;
+  while k>=0 {
+    let t=k/steps; let end=(k+1)/steps; let dt=end-t; let x=states[k];
+    let dv=array(len(dx)); let via=array(len(dx)); let i=0;
+    if method==0 {
+      while i<len(dx) { dv[i]=dt*dx[i]; i=i+1; }
+    } else {
+      let v0=nft_velocity(ck,ctx,x,t,layout,1); let y=nv_flow_euler(x,v0,t,end);
+      while i<len(dx) { dv[i]=dt*dx[i]/2; i=i+1; }
+      via=npt_vback(ck,ctx,y,end,layout,dv,g); i=0;
+      while i<len(dx) { dv[i]=dt*dx[i]/2+dt*via[i]; i=i+1; }
+    }
+    let back=npt_vback(ck,ctx,x,t,layout,dv,g); let prior=array(len(dx)); i=0;
+    while i<len(dx) { prior[i]=dx[i]+via[i]+back[i]; i=i+1; }
+    dx=prior; k=k-1;
+  } return dx;
+}

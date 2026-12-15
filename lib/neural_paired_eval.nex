@@ -1,0 +1,24 @@
+# Compare with original trained stack, neutral base, and mismatched captions.
+use "neural_paired_train.nex";
+fn npt_same_parent(a,b) {
+  assert(nca_meta_text(a[1])==nca_meta_text(b[1]) && mpg_array(a[2])==mpg_array(b[2]));
+  let u=a[0]; let v=b[0];
+  assert(nra_pack(u[0],u[1],u[2],u[3])==nra_pack(v[0],v[1],v[2],v[3])); return 1;
+}
+fn npt_swapped(bank) {
+  let out=list(); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let q=list(); push(q,r[0]); push(q,r[1]); push(q,r[2]); push(q,r[3]); push(q,r[5]); push(q,r[4]);
+    push(out,q); i=i+1;
+  } return out;
+}
+fn npt_eval(base,fit,bank,steps,method,spatial,temporal,pair) {
+  npt_same_parent(base,fit);
+  let neutral=npt_loss(base,bank,steps,method,spatial,temporal,pair,0,0);
+  let before=npt_loss(base,bank,steps,method,spatial,temporal,pair,1,0);
+  let after=npt_loss(fit,bank,steps,method,spatial,temporal,pair,1,0);
+  let swapped=npt_loss(fit,npt_swapped(bank),steps,method,spatial,temporal,pair,1,0);
+  let out=list(); push(out,neutral[0]); push(out,before[0]); push(out,after[0]); push(out,swapped[0]);
+  let flags=array(2); flags[0]=npt_guard(before[2],after[2],0); flags[1]=npt_guard(neutral[2],after[2],0);
+  push(out,flags); return out;
+}

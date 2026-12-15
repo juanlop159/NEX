@@ -1,0 +1,49 @@
+# Paired decoded trajectory training with per-pair quality protection.
+use "neural_paired_bank.nex";
+use "neural_attention_rollout_scaled.nex";
+fn npt_loss(ck,bank,steps,method,spatial,temporal,pair_weight,gain,grad) {
+  assert(len(bank)>0 && (grad==0 || gain==1)); let g=array(len(ck[3])); let metrics=array(13); let rows=list(); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let a=npt_rollout(ck,r[4],r[0],r[1],steps,method,gain);
+    let b=npt_rollout(ck,r[5],r[0],r[1],steps,method,gain);
+    let x=npt_decode(ck[0][0],a[steps],r[0]); let y=npt_decode(ck[0][0],b[steps],r[0]);
+    let q=npt_objective(x,y,r[2],r[3],r[0],spatial,temporal,pair_weight);
+    let k=0; while k<13 { metrics[k]=metrics[k]+q[0][k]/len(bank); k=k+1; }
+    let row=list(); push(row,q[0]); push(row,q[3]); push(row,q[4]); push(rows,row);
+    if grad {
+      let da=npt_decode_back(ck[0][0],a[steps],q[1],r[0]);
+      let db=npt_decode_back(ck[0][0],b[steps],q[2],r[0]);
+      npt_reverse(ck,r[4],r[0],a,steps,method,da,g); npt_reverse(ck,r[5],r[0],b,steps,method,db,g);
+    } i=i+1;
+  }
+  i=0; while i<len(g) { g[i]=g[i]/len(bank); i=i+1; }
+  let out=list(); push(out,metrics); push(out,g); push(out,rows); return out;
+}
+fn npt_guard(before,after,budget) {
+  assert(len(before)==len(after) && budget>=0 && budget<=1); let i=0;
+  while i<len(before) {
+    let j=1; while j<3 {
+      let k=1; while k<6 { if after[i][j][k]>before[i][j][k]+budget { return 0; } k=k+1; } j=j+1;
+    }
+    let k2=7; while k2<13 { if after[i][0][k2]>before[i][0][k2]+budget { return 0; } k2=k2+1; }
+    i=i+1;
+  } return 1;
+}
+fn npt_train(ck,bank,steps,method,spatial,temporal,pair_weight,updates,rate,guard,budget) {
+  nlf_int(updates,0,16); nlf_int(guard,0,1); assert(rate>0 && rate<=0.1 && budget>=0 && budget<=1);
+  let w=ck[3]; let hist=list(); let rates=array(updates);
+  let state=npt_loss(ck,bank,steps,method,spatial,temporal,pair_weight,1,1); push(hist,state[0]); let i=0;
+  while i<updates {
+    let direction=nro_scaled_direction(state[1]); let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=nlf_step(w,direction,lr);
+      let q=npt_loss(npt_with_weights(ck,trial),bank,steps,method,spatial,temporal,pair_weight,1,0);
+      let allowed=1; if guard { allowed=npt_guard(state[2],q[2],budget); }
+      if allowed && q[0][0]<state[0][0] { w=trial; rates[i]=lr; accepted=1; }
+      lr=lr/2; k=k+1;
+    }
+    state=npt_loss(npt_with_weights(ck,w),bank,steps,method,spatial,temporal,pair_weight,1,1);
+    push(hist,state[0]); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); push(out,rates); return out;
+}

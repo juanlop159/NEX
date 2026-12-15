@@ -1,0 +1,15 @@
+use "../lib/neural_paired_train.nex";
+use "../lib/neural_residual_attention_quality.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let steps=nlf_int(arg(2),1,8); let method=nlf_int(arg(3),0,1);
+  let spatial=nlf_int(arg(4),0,4000)/1000; let temporal=nlf_int(arg(5),0,4000)/1000; let pair=nlf_int(arg(6),0,4000)/1000;
+  let updates=nlf_int(arg(7),0,16); let rate=nlf_int(arg(8),1,100)/1000; let repeats=nlf_int(arg(9),1,2);
+  let guard=nlf_int(arg(10),0,1); let budget=nlf_int(arg(11),0,1000000)/1000000;
+  let ck=nft_load(read("factorized-flow.json")); let data=ntc_data(read("token-training.json"));
+  let r=npt_train(ck,npt_bank(ck,data,seed,repeats),steps,method,spatial,temporal,pair,updates,rate,guard,budget);
+  let raw=nft_pack(ck[0],ck[1],ck[2],r[0]); nft_load(raw);
+  let s=concat("{\"schema\":\"nex-paired-trajectory-training/1\",\"metrics\":",nra_rows_text(r[1]));
+  s=concat(s,concat(",\"accepted_rate\":",mpg_array(r[2]))); s=concat(s,"}");
+  if mode==0 { write_text("paired-factorized-flow.json",raw); write_text("paired-trajectory-training.json",s); } print(s);
+}
