@@ -6,15 +6,66 @@ contract, not a claim of delivered capabilities or a release schedule.
 ## North star
 
 NEX is a general-purpose open-source language and computational platform.
-Develop it so a coding agent (Claude, GPT, Kalel or any other) can write
-editable, reproducible NEX programs to generate, edit and compose images,
-video, graphics, physically modeled worlds, music and sound locally.
+Develop it so a user can ask an assistant in natural language to generate,
+edit or compose images, video, graphics, physically modeled worlds, music
+and sound using NEX locally. The assistant invokes stable jobs or writes
+editable, reproducible NEX programs as needed; the user should not need
+to learn NEX, write code, or buy a separate generation subscription.
+The assistant must actually have tool access to the runtime. Local
+compute and model licenses remain real constraints. The Creator Agent guide is available on research branches that contain
+that experimental interface.
 Aim toward the usefulness and visual fidelity of leading creative AI
 services such as Seedance, Nano Banana and GPT Image, without requiring
 their proprietary inference APIs. These are quality targets, not parity
 claims. Do not reduce NEX to a wrapper around someone else's service or
 a single model. Open code does not imply open model weights; respect
 each asset's separate license and provenance.
+
+## Binding product and engineering rules (owner clarification, 2026-12-15)
+
+These rules apply to every contributor and coding assistant (Claude, ChatGPT,
+Codex, Kalel and future agents), regardless of branch or chat history.
+
+1. The user is a creator or vibe coder, not necessarily a programmer.
+   The target experience is a natural-language creative request to their
+   existing assistant, followed by actual files generated using NEX. Writing
+   NEX, understanding tensors, selecting samplers or manually managing
+   intermediate frames must not be a mandatory user task.
+2. Treat Seedance, Nano Banana, GPT Images and Higgsfield as competitive
+   creative-quality targets, not required providers or current parity.
+   No mandatory paid generation membership, proprietary inference API,
+   silent remote fallback, or credit-based NEX service. Local compute,
+   storage, asset acquisition and existing assistant costs still exist.
+3. NEX remains a general-purpose Apache-2.0 language and computational
+   platform. Do not reduce it to an API wrapper or abandon self-hosting.
+   Temporary host code and independent oracles are allowed with explicit
+   boundaries, a migration path and no false claim of native execution.
+4. Build provider-neutral, local-first assistant tools with discovery,
+   validated jobs, resource estimates, resumability, artifact checks,
+   actual previews, iteration and explicit consent for costly or
+   destructive actions. A chat without runtime access must say so.
+5. Separate true learned image/video synthesis, physical simulation,
+   compositing, procedural camera animation, editing and audio. Never
+   silently substitute one for another. Require real licensed checkpoint
+   inference, prompt adherence, identity preservation, motion/occlusion,
+   spatial and temporal consistency, usable export and measured latency.
+6. Prioritize making one end-to-end image workflow genuinely useful,
+   then expand modern model coverage, learned editing, learned video,
+   audio and high-resolution output. Keep research tracks parallel when
+   helpful; close the evidence gates, do not optimize commit counts.
+7. Target accessible hardware (initial reference: M4 16 GB and SSD).
+   Measure actual RAM, GPU memory, I/O and throughput. Do not promise
+   frontier quality, speed or cost-free compute on insufficient hardware.
+8. Before calling a feature usable, provide repeatable installation,
+   supported hardware, license/provenance, exact version, actual file
+   outputs and independent visual/numerical evidence. No simulated
+   benchmark or cherry-picked showcase may replace these gates.
+9. Preserve stable main behavior, historical goldens and tolerance
+   contracts. Keep unvalidated code in draft PRs; no bypass of CI.
+   Record limitations and the next concrete blockers in the PR.
+10. Do not silently change this direction. Only the owner can revise
+    the product goal. New sessions must read this file first and use
+    GitHub evidence rather than relying on chat memory.
 
 ## Architectural principles
 
