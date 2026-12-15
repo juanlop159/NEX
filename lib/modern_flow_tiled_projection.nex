@@ -1,0 +1,48 @@
+# Weight panel outer loop: load each input projection panel once,
+# apply it to every token tile, and discard it before the next panel.
+use "modern_flow_tiles.nex";
+use "modern_flow_range.nex";
+fn mft_mm(x,w,rows,di,co,backend) {
+  mf_int(backend,0,1); assert(rows*di*co<=50000000);
+  if backend==1 { assert(arity("tensor_gemm")==5); return nt_matmul_fast(x,w,rows,di,co); }
+  return nt_matmul(x,w,rows,di,co);
+}
+fn mft_panel(tile,di,panel) {
+  mf_int(panel,1,1024); let take=min(panel,floor(1048576/di));
+  take=min(take,floor(50000000/(tile*di))); assert(take>=1); return take;
+}
+# x tiles [rows,di]; result tiles [rows,count]. OI source matrix.
+fn mft_project(s,x,name,n,di,dout,first,count,tile,panel,backend) {
+  let tiles=mft_check(x,n,di,tile); mf_int(dout,1,65536);
+  mf_int(first,0,dout-1); mf_int(count,1,dout-first);
+  let e=ne_entry(s,name,ne_shape2(dout,di)); let block=mft_panel(tile,di,panel);
+  let out=mft_zero(n,count,tile); let done=0;
+  while done<count {
+    let take=min(block,count-done); let raw=ne_slice(s,e,(first+done)*di,take*di);
+    let w=array(di*take); let i=0;
+    while i<len(w) { w[i]=raw[(i%take)*di+floor(i/take)]; i=i+1; }
+    let t=0; while t<tiles {
+      let y=mft_mm(x[t],w,mft_rows(n,tile,t),di,take,backend); let dst=out[t]; i=0;
+      while i<len(y) { dst[floor(i/take)*count+done+i%take]=y[i]; i=i+1; } t=t+1;
+    } done=done+take;
+  } mft_check(out,n,count,tile); return out;
+}
+# Accumulate only a selected input-column span of the output projection.
+# Each OI row window is read once per feature group, never the whole matrix.
+# dst is private mutable scratch; x and checkpoint are read-only.
+fn mft_accumulate(s,x,dst,name,n,di,dout,first,count,tile,panel,backend) {
+  let tiles=mft_check(x,n,count,tile); mft_check(dst,n,dout,tile);
+  mf_int(di,1,65536); mf_int(first,0,di-1); mf_int(count,1,di-first);
+  let e=ne_entry(s,name,ne_shape2(dout,di)); let block=mft_panel(tile,count,panel); let done=0;
+  while done<dout {
+    let take=min(block,dout-done); let w=array(count*take); let j=0;
+    while j<take {
+      let raw=ne_slice(s,e,(done+j)*di+first,count); let k=0;
+      while k<count { w[k*take+j]=raw[k]; k=k+1; } j=j+1;
+    }
+    let t=0; while t<tiles {
+      let y=mft_mm(x[t],w,mft_rows(n,tile,t),count,take,backend); let z=dst[t]; let i=0;
+      while i<len(y) { let at=floor(i/take)*dout+done+i%take; z[at]=z[at]+y[i]; i=i+1; } t=t+1;
+    } done=done+take;
+  } mft_check(dst,n,dout,tile); return 1;
+}
