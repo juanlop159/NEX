@@ -8,6 +8,10 @@ no Python ML packages. The optional Go host uses Apple's CPU Accelerate
 framework for matrix products. The default host, native VM and release
 artifacts retain their existing behavior.
 
+For a bounded, resumable multi-seed project and offline browser review, see
+[Creator Alpha](CREATOR_ALPHA.md). This opt-in source workflow does not alter
+Vision's individual-job behavior or imply neural video quality.
+
 ## First render
 
 Use an Apple Silicon Mac with Go and Xcode command-line tools. Work from the
