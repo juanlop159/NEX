@@ -1,0 +1,38 @@
+# Guard both historical RGB metrics and each clip/pair motion metric.
+use "neural_motion_rollout.nex";
+fn nms_guard(before,after,budget) {
+  if !npt_guard(before[2],after[2],budget) { return 0; }
+  assert(len(before[4])==len(after[4])); let i=0;
+  while i<len(before[4]) {
+    let j=0; while j<3 {
+      let k=0; while k<3 {
+        if after[4][i][j][k]>before[4][i][j][k]+budget { return 0; }
+        k=k+1;
+      } j=j+1;
+    } i=i+1;
+  } return 1;
+}
+fn nms_history(q) {
+  let a=list(); let i=0;
+  while i<13 { push(a,q[0][i]); i=i+1; }
+  i=0; while i<6 { push(a,q[3][i]); i=i+1; } return a;
+}
+fn nms_train(ck,bank,steps,method,spatial,temporal,pair,accel,mixed,updates,rate,guard,budget) {
+  nlf_int(updates,0,16); nlf_int(guard,0,1); assert(rate>0 && rate<=0.1 && budget>=0 && budget<=1);
+  let w=ck[3]; let hist=list(); let rates=array(updates);
+  let state=nms_loss(ck,bank,steps,method,spatial,temporal,pair,accel,mixed,1);
+  push(hist,nms_history(state)); let i=0;
+  while i<updates {
+    let direction=nro_scaled_direction(state[1]); let lr=rate; let k=0; let accepted=0;
+    while k<8 && accepted==0 {
+      let trial=nlf_step(w,direction,lr);
+      let q=nms_loss(npt_with_weights(ck,trial),bank,steps,method,spatial,temporal,pair,accel,mixed,0);
+      let allowed=1; if guard { allowed=nms_guard(state,q,budget); }
+      if allowed && q[0][0]<state[0][0] { w=trial; rates[i]=lr; accepted=1; }
+      lr=lr/2; k=k+1;
+    }
+    state=nms_loss(npt_with_weights(ck,w),bank,steps,method,spatial,temporal,pair,accel,mixed,1);
+    push(hist,nms_history(state)); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); push(out,rates); return out;
+}
