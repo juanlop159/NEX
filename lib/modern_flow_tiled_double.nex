@@ -1,0 +1,60 @@
+# Separate text/image parameter sets and modulation; one joint head at a time.
+use "modern_flow_tiled_attention.nex";
+use "modern_flow_tiled_ff.nex";
+fn mft_dual_validate(s,prefix,d,hd,hidden) {
+  ne_entry(s,concat(prefix,".qkv.weight"),ne_shape2(3*d,d));
+  ne_entry(s,concat(prefix,".proj.weight"),ne_shape2(d,d));
+  ne_entry(s,concat(prefix,".q_norm.weight"),ne_shape1(hd));
+  ne_entry(s,concat(prefix,".k_norm.weight"),ne_shape1(hd));
+  ne_entry(s,concat(prefix,".mlp_in.weight"),ne_shape2(2*hidden,d));
+  ne_entry(s,concat(prefix,".mlp_out.weight"),ne_shape2(d,hidden)); return 1;
+}
+fn mft_dual_qkv(s,a,prefix,n,d,hd,head,tile,panel,backend) {
+  let name=concat(prefix,".qkv.weight"); let out=list();
+  push(out,mft_project(s,a,name,n,d,3*d,head*hd,hd,tile,panel,backend));
+  push(out,mft_project(s,a,name,n,d,3*d,d+head*hd,hd,tile,panel,backend));
+  push(out,mft_project(s,a,name,n,d,3*d,2*d+head*hd,hd,tile,panel,backend)); return out;
+}
+fn mft_dual_join(a,b,na,nb,hd,ta,tb,tile) {
+  return mft_split(mf_cat(mft_flat(a,na,hd,ta),mft_flat(b,nb,hd,tb)),na+nb,hd,tile);
+}
+fn mft_dual_ff(s,x,prefix,mod,n,d,hidden,tile,panel,ff,backend,eps) {
+  let a=mft_norm(x,mod,n,d,tile,eps); let y=mft_zero(n,d,tile);
+  mft_ff_accumulate(s,a,y,concat(prefix,".mlp_in.weight"),concat(prefix,".mlp_out.weight"),
+    n,d,hidden,tile,panel,ff,backend,0,0);
+  return mft_residual(x,y,mod,n,d,tile);
+}
+# cfg [ni,nt,heads,hd,hidden,tile,panel,ff,backend].
+fn mft_double(s,img,txt,imod,tmod,phase,cfg,eps) {
+  assert(len(cfg)==9); let ni=mf_int(cfg[0],1,4095); let nt=mf_int(cfg[1],1,4095); let n=ni+nt;
+  mf_int(n,2,4096); let heads=mf_int(cfg[2],1,32); let hd=mf_int(cfg[3],2,256);
+  let d=heads*hd; let hidden=mf_int(cfg[4],1,12288); let tile=mf_int(cfg[5],1,n);
+  let panel=mf_int(cfg[6],1,1024); let ff=mf_int(cfg[7],1,hidden); let backend=mf_int(cfg[8],0,1);
+  let ti=min(tile,ni); let tt=min(tile,nt); assert(hd%2==0);
+  mft_check(img,ni,d,ti); mft_check(txt,nt,d,tt); mft_config(n,hd,tile);
+  mft_config(ni,ff,ti); mft_config(nt,ff,tt); nt_shape(phase,n*hd);
+  nt_shape(imod,6*d); nt_shape(tmod,6*d);
+  assert(n*(4*d*d+3*d*hidden)+2*n*n*d<=250000000000);
+  mft_dual_validate(s,"image",d,hd,hidden); mft_dual_validate(s,"text",d,hd,hidden);
+  let pi=mf_slice(phase,nt*hd,ni*hd); let pt=mf_slice(phase,0,nt*hd);
+  let iq=ne_param(s,"image.q_norm.weight",ne_shape1(hd)); let ik=ne_param(s,"image.k_norm.weight",ne_shape1(hd));
+  let tq=ne_param(s,"text.q_norm.weight",ne_shape1(hd)); let tk=ne_param(s,"text.k_norm.weight",ne_shape1(hd));
+  let mi=mf_slice(imod,0,3*d); let mt=mf_slice(tmod,0,3*d);
+  let ia=mft_norm(img,mi,ni,d,ti,eps); let ta=mft_norm(txt,mt,nt,d,tt,eps);
+  let iy=mft_zero(ni,d,ti); let ty=mft_zero(nt,d,tt); let head=0;
+  while head<heads {
+    let a=mft_dual_qkv(s,ia,"image",ni,d,hd,head,ti,panel,backend);
+    let b=mft_dual_qkv(s,ta,"text",nt,d,hd,head,tt,panel,backend);
+    let q=mft_dual_join(mft_rotate_head(b[0],tq,pt,nt,hd,tt,eps),mft_rotate_head(a[0],iq,pi,ni,hd,ti,eps),nt,ni,hd,tt,ti,tile);
+    let k=mft_dual_join(mft_rotate_head(b[1],tk,pt,nt,hd,tt,eps),mft_rotate_head(a[1],ik,pi,ni,hd,ti,eps),nt,ni,hd,tt,ti,tile);
+    let v=mft_dual_join(b[2],a[2],nt,ni,hd,tt,ti,tile);
+    let z=mft_flat(mft_head_attention(q,k,v,n,hd,tile,backend),n,hd,tile);
+    mft_accumulate(s,mft_split(mf_slice(z,0,nt*hd),nt,hd,tt),ty,"text.proj.weight",nt,d,d,head*hd,hd,tt,panel,backend);
+    mft_accumulate(s,mft_split(mf_slice(z,nt*hd,ni*hd),ni,hd,ti),iy,"image.proj.weight",ni,d,d,head*hd,hd,ti,panel,backend);
+    head=head+1;
+  }
+  let ir=mft_residual(img,iy,mi,ni,d,ti); let tr=mft_residual(txt,ty,mt,nt,d,tt);
+  let out=list();
+  push(out,mft_dual_ff(s,ir,"image",mf_slice(imod,3*d,3*d),ni,d,hidden,ti,panel,ff,backend,eps));
+  push(out,mft_dual_ff(s,tr,"text",mf_slice(tmod,3*d,3*d),nt,d,hidden,tt,panel,ff,backend,eps)); return out;
+}
