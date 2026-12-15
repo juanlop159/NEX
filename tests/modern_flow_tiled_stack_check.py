@@ -1,5 +1,5 @@
 """Composition across separate immutable ranged checkpoint blocks."""
-import argparse,json,os,pathlib,random,struct,subprocess,tempfile
+import argparse,json,os,pathlib,random,struct,subprocess,tempfile,sys
 from modern_flow_tiled_double_check import fixture,checkpoint as double_checkpoint
 from modern_flow_tiled_single_check import checkpoint as single_checkpoint
 from modern_flow_oracle import rows,flat,stack
@@ -8,7 +8,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 def main():
     if not __debug__:raise SystemExit("assertions required")
     ap=argparse.ArgumentParser();ap.add_argument("nex",type=pathlib.Path);ap.add_argument("--vision",action="store_true")
-    ap.add_argument("--route",choices=("run","interpret"));a=ap.parse_args()
+    ap.add_argument("--route",choices=("run","interpret"));ap.add_argument("--packed",action="store_true");a=ap.parse_args()
     exe=a.nex.resolve(strict=True);j,ip,tp,img,txt=fixture();ni,nt,heads,hd,h,*_=j["cfg"];d=heads*hd;n=ni+nt;out=6
     rng=random.Random(891)
     def w(n):return [rng.randint(-8,8)/64 for _ in range(n)]
@@ -24,11 +24,21 @@ def main():
         work=pathlib.Path(tmp)
         files={"double-0.safetensors":double_checkpoint(j,ip,tp),"single-0.safetensors":single_checkpoint({"cfg":[n,heads,hd,h]},sp)[0],"readout.safetensors":readout}
         for name,raw in files.items():(work/name).write_bytes(raw)
+        if a.packed:
+            sys.path.insert(0,str(ROOT/"tools"));import pack_feature_major as pack
+            pack.run("pack",work/"double-0.safetensors",work/"double-0.io.safetensors",
+                     ["image.proj.weight","image.mlp_out.weight","text.proj.weight","text.mlp_out.weight"])
+            pack.run("pack",work/"single-0.safetensors",work/"single-0.io.safetensors",["linear2.weight"])
         def call(route,obj,backend,ok=True):
             tile=obj["cfg"][5]
             (work/"modern-tiled-stack.json").write_text(json.dumps(dict(obj,image=rows(img,min(tile,ni)*d),text=rows(txt,min(tile,nt)*d)),allow_nan=False))
-            q=subprocess.run([str(exe),route,str(ROOT/"tools/creator_modern_tiled_stack.nex"),str(backend)],cwd=work,
-                             capture_output=True,env=dict(os.environ,NEX_NO_UPDATE="1"),timeout=180)
+            def invoke(entry):
+                return subprocess.run([str(exe),route,str(ROOT/"tools"/entry),str(backend)],cwd=work,
+                                      capture_output=True,env=dict(os.environ,NEX_NO_UPDATE="1"),timeout=180)
+            q=invoke("creator_modern_packed_stack.nex" if a.packed else "creator_modern_tiled_stack.nex")
+            if a.packed and ok:
+                baseline=invoke("creator_modern_tiled_stack.nex")
+                assert baseline.returncode==0 and baseline.stdout==q.stdout,(baseline.stderr,q.stderr)
             if not ok:assert q.returncode!=0;return
             assert q.returncode==0,q.stderr
             ls=q.stdout.decode().strip().splitlines();assert ls[0]=="NEX-MODERN-TILED-STACK/1" and ls[-1]=="END NEX-MODERN-TILED-STACK/1"
