@@ -16,23 +16,51 @@ fn fv_flat(x,h,w,c,tile) {
     while i<len(a) { out[t*tile*c+i]=a[i]; i=i+1; } t=t+1;
   } return out;
 }
+# Stable online softmax across all spatial key tiles. Use the same
+# matrix primitive for scores and weighted values; the scalar route
+# is also valid. No flattened K/V allocation or full score matrix.
+fn fv_attention_tiles(q,k,v,h,w,c,tile,backend) {
+  let nt=fv_check(q,h,w,c,tile); fv_check(k,h,w,c,tile); fv_check(v,h,w,c,tile);
+  let n=h*w; assert(2*n*n*c<=250000000000); mf_int(backend,0,1);
+  let out=fv_zero(h,w,c,tile); let keymax=min(tile,n);
+  let cap=min(tile,min(floor(1048576/keymax),floor(50000000/(c*keymax))));
+  assert(cap>=1); let scale=sqrt(c); let t=0;
+  while t<nt {
+    let rows=fv_count(h,w,tile,t); let first=0;
+    while first<rows {
+      let take=min(cap,rows-first); let x=mf_slice(q[t],first*c,take*c);
+      let peak=array(take); let den=array(take); let acc=array(take*c); let u=0;
+      while u<nt {
+        let keys=fv_count(h,w,tile,u); let kt=array(c*keys); let i=0;
+        while i<len(kt) { kt[i]=k[u][(i%keys)*c+floor(i/keys)]; i=i+1; }
+        let scores=mft_mm(x,kt,take,c,keys,backend);
+        let r=0;
+        while r<take {
+          let top=0-1e300; let j=0;
+          while j<keys { let at=r*keys+j; scores[at]=scores[at]/scale; top=max(top,scores[at]); j=j+1; }
+          let next=top; let shrink=0;
+          if den[r]>0 { next=max(peak[r],top); shrink=exp(peak[r]-next); }
+          den[r]=den[r]*shrink; j=0;
+          while j<c { acc[r*c+j]=acc[r*c+j]*shrink; j=j+1; }
+          j=0; while j<keys {
+            let at=r*keys+j; let p=exp(scores[at]-next); scores[at]=p; den[r]=den[r]+p; j=j+1;
+          } peak[r]=next; r=r+1;
+        }
+        let update=mft_mm(scores,v[u],take,keys,c,backend);
+        i=0; while i<len(acc) { acc[i]=acc[i]+update[i]; i=i+1; }
+        u=u+1;
+      }
+      let dest=out[t]; let i=0;
+      while i<len(acc) { assert(den[floor(i/c)]>0); dest[first*c+i]=acc[i]/den[floor(i/c)]; i=i+1; }
+      first=first+take;
+    } t=t+1;
+  } fv_check(out,h,w,c,tile); return out;
+}
 fn fv_att(s,x,name,h,w,c,tile,panel,backend,groups) {
-  let n=h*w; nt_dim(n*c); assert(2*n*n*c<=250000000000);
   let a=fv_norm(s,x,concat(name,".group_norm"),h,w,c,tile,groups);
   let q=fv_conv(s,a,concat(name,".to_q"),h,w,c,c,1,2,tile,panel,backend);
-  let k=fv_flat(fv_conv(s,a,concat(name,".to_k"),h,w,c,c,1,2,tile,panel,backend),h,w,c,tile);
-  let v=fv_flat(fv_conv(s,a,concat(name,".to_v"),h,w,c,c,1,2,tile,panel,backend),h,w,c,tile);
-  let out=fv_zero(h,w,c,tile); let cap=min(tile,floor(50000000/(2*n*c))); assert(cap>=1);
-  let t=0;
-  while t<len(q) {
-    let rows=fv_count(h,w,tile,t); let start=0;
-    while start<rows {
-      let take=min(cap,rows-start); let hi=array(take); let j=0;
-      while j<take { hi[j]=n; j=j+1; }
-      let z=no_mha(mf_slice(q[t],start*c,take*c),k,v,array(take),hi,take,n,1,c,c,min(32,n));
-      let dest=out[t]; j=0;
-      while j<len(z) { dest[start*c+j]=z[j]; j=j+1; } start=start+take;
-    } t=t+1;
-  }
+  let k=fv_conv(s,a,concat(name,".to_k"),h,w,c,c,1,2,tile,panel,backend);
+  let v=fv_conv(s,a,concat(name,".to_v"),h,w,c,c,1,2,tile,panel,backend);
+  let out=fv_attention_tiles(q,k,v,h,w,c,tile,backend);
   return fv_add(x,fv_conv(s,out,concat(name,".to_out.0"),h,w,c,c,1,2,tile,panel,backend),h,w,c,tile);
 }
