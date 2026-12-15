@@ -3,7 +3,8 @@
 import argparse,hashlib,json,pathlib,subprocess,sys,time
 from film_test_io import test_timeout
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-CURRENT=('neural_paired_trajectory_check.py','neural_paired_calibration_check.py')
+CURRENT=('neural_semantic_anchor_check.py','neural_paired_positive_calibration_check.py',
+         'neural_paired_promotion_audit_check.py')
 PARENTS=('neural_latent_flow_check.py','neural_latent_joint_check.py',
          'neural_residual_attention_grad_check.py','neural_residual_attention_check.py',
          'neural_residual_attention_quality_check.py','neural_attention_rollout_check.py',
@@ -13,7 +14,8 @@ PARENTS=('neural_latent_flow_check.py','neural_latent_joint_check.py',
          'neural_caption_adapter_check.py','neural_caption_adapter_wide_check.py',
          'neural_token_cross_kernel_check.py','neural_token_cross_flow_check.py',
          'neural_factorized_kernel_check.py','neural_factorized_flow_check.py',
-         'neural_factorized_cached_kernel_check.py','neural_factorized_cached_sample_check.py')
+         'neural_factorized_cached_kernel_check.py','neural_factorized_cached_sample_check.py',
+         'neural_paired_trajectory_check.py','neural_paired_calibration_check.py')
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 def main():
     if not __debug__:raise SystemExit('assertions required')
