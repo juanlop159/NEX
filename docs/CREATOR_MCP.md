@@ -54,7 +54,13 @@ progress, task or background execution support.
 4. nex_status verifies the stored gallery and returns actual local PNG
    paths only for rendered variants. A host must separately be able to
    access and inspect those paths; MCP text results do not transfer files
-   to a remote chat or provide an image preview.
+   to a remote chat or provide an image preview by default.
+   With separate operator opt-in --allow-preview, nex_preview returns
+   an MCP image content block for one rendered variant, after rechecking
+   the PNG hash. This transfers the image to the assistant host, which
+   may process it remotely. Obtain user permission for private assets.
+   The preview limit is 2 MiB PNG (before base64); no arbitrary file
+   read is exposed.
 5. Ask the user before a quality/compute trade-off or fallback. This
    bridge refuses learned video and editing; no silent procedural
    alternative. There is no generated MP4 or production-quality claim.
@@ -70,7 +76,7 @@ to stderr, not the JSON-RPC stream. No shell is invoked by the adapter.
 ## Validation
 
 Run python3 -B tests/creator_mcp_check.py. This exercises the wire framing,
-initialization, opt-in gate, path refusals and synthetic render/resume
+initialization, opt-in gates, exact PNG preview, corruption and path refusals, and synthetic render/resume
 through the existing gallery code. It does not validate a real MCP host,
 actual checkpoint inference, client timeout behavior or visual quality.
 Independently run a real pinned-weight smoke via the protocol, compare
