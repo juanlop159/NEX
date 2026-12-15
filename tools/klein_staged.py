@@ -100,7 +100,8 @@ def advance(out,binary,weights,manifest,vae_source,backend):
         require_unchanged(before)
         require(identity(binary,SOURCES)==runtime,"runtime changed during stage")
         # Recheck all prior committed files, not just the most recent latent.
-        _,after=chain(out,q,job,plan);require(after==records,"prior stages changed")
+        active,after=chain(out,q,job,plan)
+        require(active==run and after==records,"run identity or prior stages changed")
         commit=attempt/"commit";commit.mkdir(mode=0o700)
         name=data_name(shape)
         if shape:
