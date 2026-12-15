@@ -1,0 +1,24 @@
+use "../lib/modern_flow_tiled_stack.nex";
+use "../lib/json.nex";
+fn mtk_array(raw) {
+  let a=array(len(raw)); let i=0; while i<len(raw) { a[i]=raw[i]; i=i+1; } return a;
+}
+fn mtk_tiles(raw) {
+  let a=list(); let i=0; while i<len(raw) { push(a,mtk_array(raw[i])); i=i+1; } return a;
+}
+fn mtk_sessions(prefix,count) {
+  let out=list(); let i=0;
+  while i<count { push(out,ne_open(concat(concat(prefix,text(i)),".safetensors"))); i=i+1; } return out;
+}
+fn main() {
+  let j=json_parse(read("modern-tiled-stack.json")); assert(json_get(j,"schema")=="nex-modern-tiled-stack/1");
+  let cfg=mtk_array(json_get(j,"cfg")); assert(len(cfg)==9); cfg[8]=arg(0);
+  let phase=mf_phases(json_get(j,"ids"),json_get(j,"axes"),cfg[0]+cfg[1],cfg[3],json_get(j,"theta"));
+  let doubles=mtk_sessions("double-",mf_int(json_get(j,"double_count"),0,8));
+  let singles=mtk_sessions("single-",mf_int(json_get(j,"single_count"),0,32));
+  let r=mft_stack(mtk_tiles(json_get(j,"image")),mtk_tiles(json_get(j,"text")),phase,cfg,json_get(j,"eps"),
+    doubles,singles,ne_open("readout.safetensors"),mtk_array(json_get(j,"imod")),mtk_array(json_get(j,"tmod")),
+    mtk_array(json_get(j,"smod")),mtk_array(json_get(j,"lastmod")),json_get(j,"output"));
+  print("NEX-MODERN-TILED-STACK/1"); let i=0; while i<len(r) { print(r[i]); i=i+1; }
+  print("END NEX-MODERN-TILED-STACK/1");
+}
