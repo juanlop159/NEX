@@ -18,11 +18,23 @@ fn mft_project(s,x,name,n,di,dout,first,count,tile,panel,backend) {
   let e=ne_entry(s,name,ne_shape2(dout,di)); let block=mft_panel(tile,di,panel);
   let out=mft_zero(n,count,tile); let done=0;
   while done<count {
-    let take=min(block,count-done); let raw=ne_slice(s,e,(first+done)*di,take*di);
-    let w=array(di*take); let i=0;
-    while i<len(w) { w[i]=raw[(i%take)*di+floor(i/take)]; i=i+1; }
+    let take=min(block,count-done); let w=array(0); let banks=list(); let i=0;
+    if backend==1 {
+      assert(arity("vision_affine")==10); let width=nw_width(e[1]);
+      push(banks,read_range(s[0],s[2][0]+e[3]+(first+done)*di*width,take*di*width));
+      assert(file_size(s[0])==s[1]);
+    } else {
+      let raw=ne_slice(s,e,(first+done)*di,take*di); w=array(di*take);
+      while i<len(w) { w[i]=raw[(i%take)*di+floor(i/take)]; i=i+1; }
+    }
     let t=0; while t<tiles {
-      let y=mft_mm(x[t],w,mft_rows(n,tile,t),di,take,backend); let dst=out[t]; i=0;
+      let rows=mft_rows(n,tile,t); let y=array(1);
+      if backend==1 {
+        let args=list(); push(args,x[t]); push(args,banks); push(args,e[1]); push(args,array(take));
+        push(args,rows); push(args,1); push(args,di); push(args,take); push(args,1); push(args,1);
+        y=primitive("vision_affine",args);
+      } else { y=mft_mm(x[t],w,rows,di,take,0); }
+      let dst=out[t]; i=0;
       while i<len(y) { dst[floor(i/take)*count+done+i%take]=y[i]; i=i+1; } t=t+1;
     } done=done+take;
   } mft_check(out,n,count,tile); return out;
