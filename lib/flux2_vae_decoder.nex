@@ -37,7 +37,7 @@ fn fv_preflight(ph,pw,g,itile,tile,panel,backend) {
   mf_int(panel,1,1024); mf_int(backend,0,1);
   fv_config(ph,pw,4*g[0],itile);
   let h=2*ph; let w=2*pw; let ci=g[2];
-  fv_config(h,w,g[0],tile); fv_config(h,w,ci,tile); nt_dim(h*w*ci);
+  fv_config(h,w,g[0],tile); fv_config(h,w,ci,tile);
   assert(h*w*9*ci*ci<=250000000000 && 2*h*w*h*w*ci<=250000000000);
   let i=0;
   while i<4 {
