@@ -1,0 +1,47 @@
+# Lossless binary64 stage input. Fixed little-endian format:
+# magic NEXF64L1, u32 kind, rows, width, completed-step, row-major f64.
+# A trusted caller must verify the complete SHA-256 receipt before staging.
+use "modern_flow_tiles.nex";
+fn ks_powers() {
+  let p=array(2047); p[0]=nw_pow2(0-1022); p[1]=p[0]; let i=2;
+  while i<2047 { p[i]=p[i-1]*2; i=i+1; } return p;
+}
+fn ks_f64(raw,at,powers) {
+  let lo=nw_le(raw,at,4); let hi=nw_le(raw,at+4,4);
+  let ex=floor(hi/1048576)%2048; assert(ex<2047);
+  let fraction=((hi%1048576)*4294967296+lo)/4503599627370496;
+  if ex>0 { fraction=1+fraction; }
+  let v=fraction*powers[ex];
+  if hi>=2147483648 { v=0-v; }
+  assert(abs(v)<=1e100); return v;
+}
+fn ks_read(path,kind,n,d,step,tile) {
+  let count=mft_config(n,d,tile); let bytes=24+8*n*d;
+  assert(file_size(path)==bytes);
+  let header=read_range(path,0,24);
+  assert(slice(header,0,8)=="NEXF64L1");
+  assert(nw_le(header,8,4)==kind && nw_le(header,12,4)==n &&
+         nw_le(header,16,4)==d && nw_le(header,20,4)==step);
+  let powers=ks_powers(); let out=list(); let t=0;
+  while t<count {
+    let size=mft_rows(n,tile,t)*d;
+    let raw=read_range(path,24+8*t*tile*d,8*size);
+    assert(len(raw)==8*size); let a=array(size); let i=0;
+    while i<size { a[i]=ks_f64(raw,8*i,powers); i=i+1; }
+    push(out,a); t=t+1;
+  }
+  assert(file_size(path)==bytes); return out;
+}
+# Print short records in canonical flat row order. The host must parse,
+# bound and check every value before committing an immutable f64 file.
+# The exact-NEX round-trip is a required test, not presumed here.
+fn ks_emit(x,n,d,tile) {
+  let count=mft_check(x,n,d,tile); let t=0;
+  while t<count {
+    let a=x[t]; let first=0;
+    while first<len(a) {
+      let take=min(4096,len(a)-first);
+      print(mf_slice(a,first,take)); first=first+take;
+    } t=t+1;
+  } return 1;
+}
