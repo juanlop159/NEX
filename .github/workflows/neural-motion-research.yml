@@ -1,7 +1,7 @@
 name: NEX motion research
 on:
   push:
-    branches: [research/video-motion-stencil, research/video-motion-confirmation]
+    branches: [research/video-motion-stencil, research/video-motion-confirmation, research/video-identity-correspondence]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,3 +32,7 @@ jobs:
         run: |
           python3 -Bu tests/motion_confirmation_audit_check.py
           python3 -Bu tests/neural_motion_confirmation_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+      - name: Check annotated identity correspondence and full rollout
+        run: |
+          python3 -Bu tests/neural_identity_correspondence_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+          python3 -Bu tests/neural_identity_rollout_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
