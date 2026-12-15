@@ -1,0 +1,38 @@
+{
+  "w": 96,
+  "h": 64,
+  "fps": 12,
+  "scenes": [
+    {
+      "start": 0,
+      "dur": 1,
+      "clips": [
+        {
+          "kind": "aurora",
+          "c0": "#101B25",
+          "c1": "#244B53",
+          "c2": "#C7A36A",
+          "seed": 37,
+          "cell": 24
+        },
+        {
+          "kind": "orb",
+          "x": 0.5,
+          "y": 0.42,
+          "r": 14,
+          "color": "#C7A36A",
+          "opacity": 0.65,
+          "swell": 1
+        },
+        {
+          "kind": "text",
+          "text": "NEX",
+          "cap": 12,
+          "y": 0.76,
+          "reveal": 0.5,
+          "color": "#F5EBDD"
+        }
+      ]
+    }
+  ]
+}
