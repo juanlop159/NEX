@@ -4,6 +4,8 @@ import argparse
 from pathlib import Path
 import re
 import sys
+import signal
+import tempfile
 import subprocess
 
 import creator_agent as agent
@@ -30,6 +32,8 @@ def envelope(raw):
                     ("max_png_bytes",1,2*1024*1024)):
         require(type(budget[k]) is int and lo<=budget[k]<=hi,"invalid budget: "+k)
     request=canonical(q["request"])
+    require(len(request)+1<=8192,"canonical agent file exceeds limit")
+    require(len(canonical(q))+1<=16384,"canonical worker file exceeds limit")
     _,spec=agent.compile_request(request)
     require(spec["total_matrix_mac"]<=budget["max_matrix_mac"],"planned work exceeds MAC budget")
     return q,spec
@@ -88,9 +92,15 @@ class Worker:
             command.extend([str(request),"--nex",str(self.binary),"--weights",str(self.weights),"--tokenizer",str(self.tokenizer)])
         if mode!="probe":command.extend(["--out",str(gallery)])
         command.extend(extra)
+        # Keep private, bounded diagnostics for each actual invocation.
+        attempts=safe_child(path,"attempts");attempts.mkdir(exist_ok=True,mode=0o700)
+        attempt=Path(tempfile.mkdtemp(prefix=mode+"-",dir=attempts))
         result=invoke(command,path,q["budget"]["wall_seconds_per_call"])
         metrics={k:v for k,v in result.items() if k not in ("stdout","stderr")}
         metrics["stdout_sha256"]=sha(result["stdout"]);metrics["stderr_sha256"]=sha(result["stderr"])
+        metrics["attempt"]="attempts/"+attempt.name
+        publish(attempt/"stdout.txt",result["stdout"]);publish(attempt/"stderr.txt",result["stderr"])
+        save(attempt/"metrics.json",metrics)
         if result["reason"] or result["exit_code"]!=0:
             return dict(state="interrupted" if result["reason"] else "failed",metrics=metrics,
                         recovery="inspect status; do not assume any step committed or overwrite incomplete files")
@@ -164,6 +174,9 @@ class Worker:
             else:save(proof,receipt)
             return receipt
 
+def terminate(signum,frame):
+    raise KeyboardInterrupt
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--workspace",type=Path,required=True)
@@ -176,6 +189,7 @@ def main():
         s=sub.add_parser(name);s.add_argument("job")
         if name=="export":s.add_argument("variant")
     a=p.parse_args()
+    signal.signal(signal.SIGTERM,terminate)
     try:
         w=Worker(a.workspace,a.nex,a.weights,a.tokenizer,a.allow_render)
         if a.mode=="capabilities":result=w.capabilities()
