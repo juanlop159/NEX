@@ -1,0 +1,26 @@
+# Fixed cyclic pairs with common noise; exact duplicate context/target pairs refuse.
+use "neural_paired_objective.nex";
+fn npt_distinct(a,b) {
+  if len(a)!=len(b) { return 1; }
+  let i=0; while i<len(a) { if a[i]!=b[i] { return 1; } i=i+1; } return 0;
+}
+fn npt_bank(ck,data,seed,repeats) {
+  nft_match(ck,data); nlf_int(seed,1,2147483646); nlf_int(repeats,1,2);
+  let job=data[1]; assert(job[0]>=2); let f=job[1]; let w=job[2]; let h=job[3]; let n=f*w*h/4; let z=ck[2][2];
+  let pair_count=job[0]; if pair_count==2 { pair_count=1; }
+  let rows=list(); let s=seed; let clip=0;
+  while clip<pair_count {
+    let other=(clip+1)%job[0]; let a=data[2][clip]; let b=data[2][other];
+    let x=nv_unpatch(nlf_row(job[5],clip,n*12),f,h,w,3,1,2,2);
+    let y=nv_unpatch(nlf_row(job[5],other,n*12),f,h,w,3,1,2,2);
+    assert(npt_distinct(a,b) && npt_distinct(x,y));
+    let k=0; while k<repeats {
+      let layout=nrs_layout(f,w,h,array(2),s); let noise=nlp_noise(n*z,s); s=noise[1];
+      let r=list(); push(r,layout); push(r,noise[0]); push(r,x); push(r,y); push(r,a); push(r,b);
+      push(rows,r); k=k+1;
+    } clip=clip+1;
+  } return rows;
+}
+fn npt_with_weights(ck,w) {
+  let out=list(); push(out,ck[0]); push(out,ck[1]); push(out,ck[2]); push(out,w); return out;
+}
