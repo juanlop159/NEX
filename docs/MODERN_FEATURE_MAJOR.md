@@ -56,21 +56,33 @@ At the illustrative d=3072, head width 128 and FF group width 256:
 The NEX kernel uses the original output panel size, token tiles,
 feature groups and backend matrix multiply; it does not change the
 reduction grouping. No all-model memory, speed or image-quality
-improvement is claimed. The current opt-in diagnostic covers the
-single block. Future stack-level use must supply verified sidecars for
-every participating output projection and validate full checkpoint
-mapping. Do not enable it by default until measured.
+improvement is claimed. The opt-in diagnostics cover the single block and composed stack.
+For a packed stack, prepare double-I.io.safetensors from each double-I
+original with image.proj.weight, image.mlp_out.weight, text.proj.weight,
+and text.mlp_out.weight; prepare single-I.io.safetensors for each single-I
+original with linear2.weight. Keep the original readout file unchanged.
+Run tools/creator_modern_packed_stack.nex with the original stack job.
+Verify every sidecar separately. Publisher checkpoint mapping remains
+unvalidated. Do not enable this path by default until measured.
 
 ## Evidence gates
 
     python3 -B tests/modern_feature_major_check.py
     python3 -B tests/modern_feature_major_check.py /absolute/nex
     python3 -B tests/modern_feature_major_check.py /absolute/nex-vision --vision
+    python3 -B tests/modern_flow_tiled_stack_check.py /absolute/nex --packed
+    python3 -B tests/modern_flow_tiled_stack_check.py /absolute/nex-vision --packed --vision
 
 The first command covers raw finite encodings, ragged slabs, mismatch,
-nonfinite and overwrite refusals. The two runtime commands compare
+nonfinite and overwrite refusals. The runtime commands compare
 the actual NEX outputs to the independent dense oracle and exact
 original OI result on small synthetic weights, both run and interpret.
+Packed stack checks also require identical stdout to the original route.
+The developer Linux sandbox ran the exact converter blob against F16,
+BF16, F32 finite raw encodings and refusals, plus a 511 x 1027 F16
+ragged conversion (524797 elements; pack+verify 0.193 s on that sandbox).
+All passed, but this was not the full repository test suite or an
+inference benchmark. The runtime checkout was unavailable due to DNS.
 Record conversion wall/RSS, end-to-end inference wall/RSS and actual
 I/O on Linux and M4, including cold/warm storage and comparable
 partitions. The logical read-count change is not a speed benchmark.
