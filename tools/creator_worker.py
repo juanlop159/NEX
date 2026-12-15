@@ -4,13 +4,13 @@ import argparse
 from pathlib import Path
 import re
 import sys
-import os
 import subprocess
 
 import creator_agent as agent
+import vision
 from creator_worker_process import invoke
 from creator_worker_resources import inventory
-from vision_io import canonical,check_image,digest,emit,exclusive,parse,publish,read,require,save,sha,unchanged
+from vision_io import canonical,check_image,digest,emit,exclusive,identity,parse,publish,read,require,save,sha,unchanged
 
 SCHEMA="nex-creator-worker/1"
 JOB=re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\Z")
@@ -79,6 +79,7 @@ class Worker:
     def child(self,path,q,mode,*extra):
         gallery=safe_child(path,"gallery")
         request=safe_child(path,"agent-request.json");raw=canonical(q["request"])+b"\n"
+        require(len(raw)<=8192,"canonical request exceeds agent file limit")
         if request.exists():require(read(request,8192)==raw,"agent request differs")
         else:publish(request,raw)
         command=[sys.executable,"-B",str(ROOT/"tools/creator_agent.py"),mode]
@@ -128,7 +129,7 @@ class Worker:
             require(proof["request_sha256"]==sha(canonical(q)) and
                     proof["report"]["project_sha256"]==spec["project_sha256"] and
                     proof["report"]["inference_capabilities"]["available"],"probe identity differs")
-            require(self.binary and proof["report"]["runtime"]["binary_sha256"]==digest(self.binary),"runtime binary changed")
+            require(self.binary and proof["report"]["runtime"]==identity(self.binary,vision.ENTRIES),"runtime identity changed")
             extra=["--max-steps","1","--variants","1"]
             if gallery.exists():extra.append("--resume")
             return self.child(path,q,"render",*extra)
