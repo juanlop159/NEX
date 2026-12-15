@@ -3,6 +3,7 @@ from vision import plan as vision_plan
 from vision_io import canonical,parse,require,sha
 
 PRESETS={
+    "smoke": (64,64,2,7.5),
     "draft": (256,256,12,7.5),
     "square": (512,512,24,7.5),
     "portrait": (384,512,24,7.5),
@@ -30,6 +31,6 @@ def project(raw):
                 backend="local-sd15-vision",kind="neural-still",variants=rows,
                 total_matrix_mac=sum(r["budget"]["matrix_mac"] for r in rows),
                 total_unet_calls=sum(r["budget"]["unet_calls"] for r in rows),
-                quality="unverified",token_count="unchecked")
+                quality="unverified",token_count="unchecked",purpose="integration-only" if j["preset"]=="smoke" else "creative-experiment")
 def job_bytes(row):
     return canonical(row["job"])+b"\n"

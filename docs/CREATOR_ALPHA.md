@@ -6,7 +6,8 @@ The underlying NEX graph uses the pinned Stable Diffusion 1.5 weights, CLIP
 tokenizer/encoder and TAESD decoder. It runs locally; no external inference
 API or Python ML package is required. Host orchestration uses Python 3.11+;
 the optional host uses Go at build time and Apple CPU Accelerate. Neither
-Metal acceleration nor a Go-free accelerated build is claimed.
+Metal acceleration nor a Go-free accelerated build is claimed. For the optional
+portable Linux/Apple Silicon reference host, see [VISION_PORTABLE.md](VISION_PORTABLE.md).
 
 ## 1. Prepare
 
@@ -31,6 +32,7 @@ Prompt text must use the current supported ASCII tokenizer subset, at most
 
 | Preset | Image dimensions | DDIM steps |
 |---|---|---|
+| smoke (integration only) | 64x64 | 2 |
 | draft | 256x256 | 12 |
 | square | 512x512 | 24 |
 | portrait | 384x512 | 24 |
@@ -44,8 +46,12 @@ latency guarantees. The guidance is 7.5 for all four.
 
 Plan is weight-free. Probe checks exact asset hashes, records actual byte
 sizes, source/binary identity and tokenizes the common prompt through NEX;
-it performs no denoising. It is not a performance or visual-quality test.
-Neither command uploads anything or starts a render.
+it performs no denoising. It also reports actual Vision primitive availability;
+asset/tokenizer success does not imply rendering is supported. Render refuses
+an incompatible host before creating an output directory. The probe is not a
+performance or visual-quality test.
+Neither command uploads anything or starts a render. For a portable host, pass
+--nex with its actual executable to probe, render and motion.
 
 ## 3. Generate and resume
 
