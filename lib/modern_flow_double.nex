@@ -1,0 +1,25 @@
+# Two distinct modality streams; shared attention, independent residual updates.
+use "modern_flow_attention.nex";
+# Each stream parameters: qkv [d,3d], q gain, k gain, out [d,d],
+# MLP in [d,2hidden], MLP out [hidden,d].
+fn mf_double_stream(x,params,mod,rows,d,heads,hd,eps) {
+  assert(len(params)==6 && d==heads*hd); nt_shape(mod,6*d);
+  let a=mf_mod_norm(x,mf_slice(mod,0,3*d),rows,d,eps);
+  return mf_qkv(mf_linear(a,params[0],rows,d,3*d),params[1],params[2],rows,heads,hd,eps);
+}
+fn mf_double_finish(x,att,params,mod,rows,d,hidden,eps) {
+  let r=mf_gated(x,mf_linear(att,params[3],rows,d,d),mf_slice(mod,0,3*d),rows,d);
+  let m=mf_slice(mod,3*d,3*d); let a=mf_mod_norm(r,m,rows,d,eps);
+  let h=mf_swiglu(mf_linear(a,params[4],rows,d,2*hidden),rows,hidden);
+  return mf_gated(r,mf_linear(h,params[5],rows,hidden,d),m,rows,d);
+}
+fn mf_double(img,txt,ip,tp,imod,tmod,phase,ni,nt,heads,hd,hidden,eps) {
+  let d=heads*hd; let n=ni+nt; nt_shape(img,ni*d); nt_shape(txt,nt*d); nt_shape(phase,n*hd);
+  let a=mf_double_stream(img,ip,imod,ni,d,heads,hd,eps);
+  let b=mf_double_stream(txt,tp,tmod,nt,d,heads,hd,eps);
+  # Text comes first. Separate projections, then a shared Q/K/V domain.
+  let y=mf_attention(mf_cat(b[0],a[0]),mf_cat(b[1],a[1]),mf_cat(b[2],a[2]),phase,n,heads,hd);
+  let out=list();
+  push(out,mf_double_finish(img,mf_slice(y,nt*d,ni*d),ip,imod,ni,d,hidden,eps));
+  push(out,mf_double_finish(txt,mf_slice(y,0,nt*d),tp,tmod,nt,d,hidden,eps)); return out;
+}
