@@ -1,0 +1,16 @@
+# Fused projection produces QKV and gated MLP features in one operation.
+use "modern_flow_double.nex";
+# Params: input [d,3d+2hidden], q gain, k gain, output [d+hidden,d].
+fn mf_single(x,params,mod,phase,n,heads,hd,hidden,eps) {
+  assert(len(params)==4); let d=heads*hd; let width=3*d+2*hidden;
+  let a=mf_mod_norm(x,mod,n,d,eps); let mixed=mf_linear(a,params[0],n,d,width);
+  let qkv=mf_qkv(mf_columns(mixed,n,width,0,3*d),params[1],params[2],n,heads,hd,eps);
+  let att=mf_attention(qkv[0],qkv[1],qkv[2],phase,n,heads,hd);
+  let mlp=mf_swiglu(mf_columns(mixed,n,width,3*d,2*hidden),n,hidden);
+  return mf_gated(x,mf_linear(mf_join_columns(att,mlp,n,d,hidden),params[3],n,d+hidden,d),mod,n,d);
+}
+fn mf_readout(x,mod,w,n,d,out,eps) {
+  nt_shape(mod,2*d); let m=array(3*d); let i=0;
+  while i<2*d { m[i]=mod[i]; i=i+1; }
+  return mf_linear(mf_mod_norm(x,m,n,d,eps),w,n,d,out);
+}
