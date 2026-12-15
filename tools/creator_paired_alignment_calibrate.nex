@@ -1,0 +1,14 @@
+use "../lib/neural_paired_alignment_calibration.nex";
+use "../lib/neural_residual_attention_quality.nex";
+fn main() {
+  let mode=nlf_int(arg(0),0-1,0); let seed=nlf_int(arg(1),1,2147483646);
+  let steps=nlf_int(arg(2),1,8); let method=nlf_int(arg(3),0,1);
+  let spatial=nlf_int(arg(4),0,4000)/1000; let temporal=nlf_int(arg(5),0,4000)/1000; let pair=nlf_int(arg(6),0,4000)/1000;
+  let base=nft_load(read("factorized-flow.json")); let fit=nft_load(read("paired-factorized-flow.json"));
+  let bank=npt_bank(base,ntc_data(read("token-calibration.json")),seed,2); let r=npa_select(base,fit,bank,steps,method,spatial,temporal,pair);
+  let s=concat("{\"schema\":\"nex-paired-alignment-calibration/1\",\"choice_q1000\":",text(r[0]));
+  s=concat(s,concat(",\"neutral\":",mpg_array(r[1]))); s=concat(s,concat(",\"prior\":",mpg_array(r[2])));
+  s=concat(s,concat(",\"prior_swapped\":",mpg_array(r[3]))); s=concat(s,concat(",\"prior_alignment\":",mpg_array(r[4])));
+  s=concat(s,concat(",\"trials\":",nra_rows_text(r[5]))); s=concat(s,"}");
+  if mode==0 { write_text("paired-alignment-calibration.json",s); } print(s);
+}
