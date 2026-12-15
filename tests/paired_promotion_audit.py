@@ -2,7 +2,7 @@
 """Opt-in two-phase promotion evidence. Python is audit tooling only; NEX computes all scores.
 No network, no default changes, no automatic promotion. An unsigned manifest is not a signature.
 """
-import argparse,hashlib,json,pathlib,subprocess,tempfile
+import argparse,hashlib,json,math,pathlib,subprocess,tempfile
 from film_test_io import ROOT,test_timeout
 
 SCHEMA='nex-paired-promotion-audit/1'
@@ -21,12 +21,19 @@ def load(raw):
         return o
     return json.loads(raw,object_pairs_hook=unique,parse_constant=lambda s: (_ for _ in ()).throw(ValueError('nonfinite JSON')))
 def split(raw):
+    need(len(raw)<=16777216,'split exceeds byte bound')
     j=load(raw)
     need(set(j)=={'schema','encoder','clips','frames','width','height','contexts','rgb8'} and j['schema']=='nex-token-clips/1','bad split schema')
     n,f,w,h=(j[k] for k in ('clips','frames','width','height'))
-    need(all(type(x) is int for x in (n,f,w,h)) and 1<=n<=8 and 1<=f<=4 and 2<=w<=16 and 2<=h<=16 and not w%2 and not h%2 and n*f*w*h//4<=512,'bad geometry')
+    need(all(type(x) is int for x in (n,f,w,h)) and 1<=n<=8 and 1<=f<=4 and 2<=w<=16 and 2<=h<=16 and not w%2 and not h%2 and f*w*h//4<=256 and n*f*w*h//4<=512,'bad geometry')
     rgb=j['rgb8'];ctx=j['contexts'];stride=f*w*h*3
     need(len(rgb)==n*stride and len(ctx)==n and all(type(x) is int and 0<=x<=255 for x in rgb),'bad clip payload')
+    meta=j['encoder'];cfg=meta['cfg'];need(len(cfg)==7 and all(type(v) is int and v>0 for v in cfg),'bad encoder config')
+    positions=cfg[1];e=cfg[2]*cfg[3];need(3<=positions<=77 and 1<=e<=1024,'bad text shape')
+    for context in ctx:
+        need(len(context)%e==0 and 3<=len(context)//e<=positions,'bad context length')
+        need(all(type(v) in (int,float) and math.isfinite(v) and abs(v)<=1.000000001 for v in context),'bad context values')
+        for i in range(0,len(context),e):need(abs(math.fsum(v*v for v in context[i:i+e])-1)<=1e-9,'non-unit context')
     # Target identity ignores caption, JSON formatting, and row order.
     target=[sha(canonical([f,w,h])+bytes(rgb[i*stride:(i+1)*stride])) for i in range(n)]
     need(len(set(target))==len(target),'duplicate target inside split')
@@ -65,7 +72,7 @@ def executable_id(exe):return sha(exe.read_bytes())
 def source_id():
     # Hash the exact audit script and tool/library sources used by the NEX invocation.
     paths=[pathlib.Path(__file__).resolve(),ROOT/'tests'/'film_test_io.py']
-    paths+=sorted((ROOT/'lib').glob('*.nex'))
+    paths+=sorted((ROOT/'lib').rglob('*.nex'))
     paths += [ROOT/'tools'/('creator_paired_trajectory_'+v+'.nex') for v in ('calibrate','confirm')]
     return sha(canonical([(str(p.relative_to(ROOT)),sha(p.read_bytes())) for p in paths]))
 def run_stage(exe,route,base,fit,data,phase,args):
@@ -129,16 +136,19 @@ def main():
     p.add_argument('directory',type=pathlib.Path);p.add_argument('manifest',type=pathlib.Path)
     p.add_argument('--candidate',type=pathlib.Path);p.add_argument('--route',choices=('run','interpret'),required=True)
     p.add_argument('--seed',type=int,required=True);p.add_argument('--output',type=pathlib.Path)
-    p.add_argument('--steps',type=int,default=1);p.add_argument('--method',type=int,choices=(0,1),default=1)
-    for k,v in (('spatial',750),('temporal',1000),('pair',500)):p.add_argument('--'+k,type=int,default=v)
+    p.add_argument('--steps',type=int);p.add_argument('--method',type=int,choices=(0,1))
+    for k in ('spatial','temporal','pair'):p.add_argument('--'+k,type=int)
     a=p.parse_args();exe=a.nex.resolve(strict=True);root=a.directory.resolve(strict=True)
     candidate=(a.candidate or root/'paired-factorized-flow.json').resolve(strict=True)
-    need(1<=a.seed<=2147483646 and 1<=a.steps<=8 and all(0<=v<=4000 for v in (a.spatial,a.temporal,a.pair)),'invalid policy')
+    need(1<=a.seed<=2147483646,'invalid seed')
     if a.phase=='calibrate':
         need(a.output is None,'calibrate does not accept --output')
-        r=calibrate(exe,a.route,root,candidate,a.manifest,a.seed,settings(a))
+        policy=[default if v is None else v for v,default in zip(settings(a),(1,1,750,1000,500))]
+        need(1<=policy[0]<=8 and all(0<=v<=4000 for v in policy[2:]),'invalid policy')
+        r=calibrate(exe,a.route,root,candidate,a.manifest,a.seed,policy)
     else:
         need(a.output is not None,'confirmation output required')
+        need(all(v is None for v in settings(a)),'confirmation uses sealed calibration policy, no overrides')
         r=confirm(exe,a.route,root,candidate,a.manifest,a.output,a.seed)
     print(json.dumps({k:v for k,v in r.items() if k!='report_utf8'},sort_keys=True))
 if __name__=='__main__':main()
