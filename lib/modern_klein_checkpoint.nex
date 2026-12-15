@@ -1,0 +1,61 @@
+# Publisher-name adapter over the same validated safetensors index.
+# Aliases share original offsets: no tensor copying or header reparsing.
+use "modern_flow_tiled_stack.nex";
+fn mk_alias(entries,s,source,target,shape) {
+  let e=ne_entry(s,source,shape); let a=list(); push(a,target);
+  let i=1; while i<len(e) { push(a,e[i]); i=i+1; }
+  push(entries,a); return 1;
+}
+fn mk_session(s,entries) {
+  let index=list(); push(index,s[2][0]); push(index,entries);
+  let out=list(); push(out,s[0]); push(out,s[1]); push(out,index); return out;
+}
+fn mk_dual_stream(entries,s,root,src,dst,d,h,hd) {
+  let att=concat(root,concat(src,"_attn."));
+  let mlp=concat(root,concat(src,"_mlp."));
+  mk_alias(entries,s,concat(att,"qkv.weight"),concat(dst,".qkv.weight"),ne_shape2(3*d,d));
+  mk_alias(entries,s,concat(att,"proj.weight"),concat(dst,".proj.weight"),ne_shape2(d,d));
+  mk_alias(entries,s,concat(att,"norm.query_norm.scale"),concat(dst,".q_norm.weight"),ne_shape1(hd));
+  mk_alias(entries,s,concat(att,"norm.key_norm.scale"),concat(dst,".k_norm.weight"),ne_shape1(hd));
+  mk_alias(entries,s,concat(mlp,"0.weight"),concat(dst,".mlp_in.weight"),ne_shape2(2*h,d));
+  mk_alias(entries,s,concat(mlp,"2.weight"),concat(dst,".mlp_out.weight"),ne_shape2(d,h)); return 1;
+}
+fn mk_double(s,i,d,h,hd) {
+  mf_int(i,0,7); let root=concat(concat("double_blocks.",text(i)),"."); let entries=list();
+  mk_dual_stream(entries,s,root,"img","image",d,h,hd);
+  mk_dual_stream(entries,s,root,"txt","text",d,h,hd);
+  return mk_session(s,entries);
+}
+fn mk_single(s,i,d,h,hd) {
+  mf_int(i,0,31); let root=concat(concat("single_blocks.",text(i)),"."); let entries=list();
+  mk_alias(entries,s,concat(root,"linear1.weight"),"linear1.weight",ne_shape2(3*d+2*h,d));
+  mk_alias(entries,s,concat(root,"linear2.weight"),"linear2.weight",ne_shape2(d,d+h));
+  mk_alias(entries,s,concat(root,"norm.query_norm.scale"),"q_norm.weight",ne_shape1(hd));
+  mk_alias(entries,s,concat(root,"norm.key_norm.scale"),"k_norm.weight",ne_shape1(hd));
+  return mk_session(s,entries);
+}
+# model geometry [latent width,context width,heads,head width,FF,dual,single].
+# Strict no-extra-tensor profile for the original unquantized transformer.
+fn mk_model(s,g) {
+  assert(len(s)==3 && len(g)==7);
+  let v=mf_int(g[0],1,128); let c=mf_int(g[1],1,8192);
+  let d=mf_int(g[2],1,32)*mf_int(g[3],2,256); let h=mf_int(g[4],1,12288);
+  let nd=mf_int(g[5],0,8); let ns=mf_int(g[6],0,32);
+  assert(len(s[2][1])==9+12*nd+4*ns);
+  ne_entry(s,"img_in.weight",ne_shape2(d,v)); ne_entry(s,"txt_in.weight",ne_shape2(d,c));
+  ne_entry(s,"time_in.in_layer.weight",ne_shape2(d,256)); ne_entry(s,"time_in.out_layer.weight",ne_shape2(d,d));
+  ne_entry(s,"double_stream_modulation_img.lin.weight",ne_shape2(6*d,d));
+  ne_entry(s,"double_stream_modulation_txt.lin.weight",ne_shape2(6*d,d));
+  ne_entry(s,"single_stream_modulation.lin.weight",ne_shape2(3*d,d));
+  ne_entry(s,"final_layer.adaLN_modulation.1.weight",ne_shape2(2*d,d));
+  let readout=list(); mk_alias(readout,s,"final_layer.linear.weight","readout.weight",ne_shape2(v,d));
+  let doubles=list(); let singles=list(); let i=0;
+  while i<nd { push(doubles,mk_double(s,i,d,h,g[3])); i=i+1; }
+  i=0; while i<ns { push(singles,mk_single(s,i,d,h,g[3])); i=i+1; }
+  let model=list(); push(model,s); push(model,doubles); push(model,singles); push(model,mk_session(s,readout)); push(model,g);
+  return model;
+}
+fn mk_klein4b(s) {
+  let g=array(7); g[0]=128; g[1]=7680; g[2]=24; g[3]=128; g[4]=9216; g[5]=5; g[6]=20;
+  return mk_model(s,g);
+}
