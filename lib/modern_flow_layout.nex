@@ -1,0 +1,49 @@
+# Explicit spatiotemporal patch layout and reversible HWC packing.
+use "tensor.nex";
+fn mf_int(n,lo,hi) { assert(n>=lo && n<=hi && floor(n)==n); return n; }
+fn mf_layout(f,h,w,c,pt,ph,pw) {
+  mf_int(f,1,64); mf_int(h,1,1024); mf_int(w,1,1024); mf_int(c,1,128);
+  mf_int(pt,1,8); mf_int(ph,1,8); mf_int(pw,1,8);
+  assert(f%pt==0 && h%ph==0 && w%pw==0); nt_dim(f*h*w*c);
+  let n=f/pt*(h/ph)*(w/pw); let d=pt*ph*pw*c;
+  nt_dim(n); nt_dim(d); let out=array(2); out[0]=n; out[1]=d; return out;
+}
+# Canonical token order t,y,x; channels-first inside each patch.
+fn mf_pack(x,f,h,w,c,pt,ph,pw) {
+  let layout=mf_layout(f,h,w,c,pt,ph,pw); nt_shape(x,f*h*w*c); nt_finite(x);
+  let out=array(len(x)); let i=0;
+  while i<layout[0] {
+    let tx=i%(w/pw); let ty=floor(i/(w/pw))%(h/ph); let tt=floor(i/((w/pw)*(h/ph)));
+    let j=0; while j<layout[1] {
+      let dx=j%pw; let dy=floor(j/pw)%ph; let dt=floor(j/(pw*ph))%pt; let ch=floor(j/(pw*ph*pt));
+      let src=(((tt*pt+dt)*h+ty*ph+dy)*w+tx*pw+dx)*c+ch;
+      out[i*layout[1]+j]=x[src]; j=j+1;
+    } i=i+1;
+  } return out;
+}
+fn mf_unpack(x,f,h,w,c,pt,ph,pw) {
+  let layout=mf_layout(f,h,w,c,pt,ph,pw); nt_shape(x,layout[0]*layout[1]); nt_finite(x);
+  let out=array(len(x)); let i=0;
+  while i<layout[0] {
+    let tx=i%(w/pw); let ty=floor(i/(w/pw))%(h/ph); let tt=floor(i/((w/pw)*(h/ph)));
+    let j=0; while j<layout[1] {
+      let dx=j%pw; let dy=floor(j/pw)%ph; let dt=floor(j/(pw*ph))%pt; let ch=floor(j/(pw*ph*pt));
+      let dst=(((tt*pt+dt)*h+ty*ph+dy)*w+tx*pw+dx)*c+ch;
+      out[dst]=x[i*layout[1]+j]; j=j+1;
+    } i=i+1;
+  } return out;
+}
+# Independent coordinate axes [time,row,column,sequence].
+# This is an explicit NEX convention, not a checkpoint-specific ID mapping.
+fn mf_visual_ids(f,h,w,offset) {
+  mf_int(f,1,64); mf_int(h,1,1024); mf_int(w,1,1024); mf_int(offset,0,1000000);
+  nt_dim(f*h*w*4); let p=array(f*h*w*4); let i=0;
+  while i<f*h*w {
+    p[4*i]=offset+floor(i/(h*w)); p[4*i+1]=floor(i/w)%h; p[4*i+2]=i%w;
+    i=i+1;
+  } return p;
+}
+fn mf_text_ids(n) {
+  mf_int(n,1,1024); let p=array(4*n); let i=0;
+  while i<n { p[4*i+3]=i; i=i+1; } return p;
+}
