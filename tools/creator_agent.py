@@ -5,9 +5,11 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import tempfile
 
 import creator_alpha
 import creator_alpha_motion
+import creator_alpha_probe
 import vision
 from creator_alpha_plan import PRESETS, project
 from vision_io import HOST, canonical, emit, exclusive, parse, read, require
@@ -57,6 +59,13 @@ def plan_request(raw):
                 plan=spec,inference_executed=False,quality="unverified",
                 next_action="probe local assets and backend before rendering")
 
+def probe_request(raw, args):
+    payload,_=compile_request(raw)
+    with tempfile.TemporaryDirectory(prefix="nex-agent-probe-") as tmp:
+        project_path=Path(tmp)/"project.json"
+        project_path.write_bytes(payload)
+        return creator_alpha_probe.probe(project_path,args.nex,args.weights,args.tokenizer)
+
 def render_request(raw, args):
     payload,spec=compile_request(raw)
     return creator_alpha.render(args,payload,spec)
@@ -72,14 +81,15 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     modes=p.add_subparsers(dest="mode",required=True)
     modes.add_parser("capabilities")
-    for name in ("plan","render"):
+    for name in ("plan","probe","render"):
         s=modes.add_parser(name)
         s.add_argument("request",type=Path)
-        if name=="render":
-            s.add_argument("--out",type=Path,required=True)
+        if name in ("probe","render"):
             s.add_argument("--nex",type=Path,default=HOST)
             for field in ("weights","tokenizer"):
                 s.add_argument("--"+field,type=Path,required=True)
+        if name=="render":
+            s.add_argument("--out",type=Path,required=True)
             s.add_argument("--resume",action="store_true")
             s.add_argument("--audit",action="store_true")
             s.add_argument("--max-steps",type=int,choices=range(1,33),default=32)
@@ -107,6 +117,8 @@ def main():
             raw=read(a.request,8192)
             if a.mode=="plan":
                 emit("agent_plan",**plan_request(raw))
+            elif a.mode=="probe":
+                emit("probe",**probe_request(raw,a))
             else:
                 emit("gallery_status",**render_request(raw,a))
     except KeyboardInterrupt:
