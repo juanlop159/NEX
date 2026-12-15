@@ -1,0 +1,69 @@
+# Independent stages: 0 context, 1..steps Euler intervals, steps+1 PNG.
+# The trusted supervisor binds checkpoint hashes, inputs and model identity.
+use "../lib/qwen_klein_vae.nex";
+use "../lib/klein_prompt_inputs.nex";
+use "../lib/klein_stage_io.nex";
+use "../lib/json.nex";
+fn ks_array(raw) {
+  let a=array(len(raw)); let i=0;
+  while i<len(raw) { a[i]=raw[i]; i=i+1; } return a;
+}
+fn ks_equal(a,b,n) {
+  nt_shape(a,n); nt_shape(b,n); let i=0;
+  while i<n { assert(a[i]==b[i]); i=i+1; } return 1;
+}
+fn main() {
+  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,1);
+  let j=json_parse(read("klein-seeded.json")); assert(json_get(j,"schema")=="nex-klein-seeded/1");
+  let q=json_get(j,"qwen"); let k=json_get(j,"klein"); let v=json_get(j,"vae");
+  let qg=ks_array(json_get(q,"geometry")); let taps=ks_array(json_get(q,"taps"));
+  let qopts=ks_array(json_get(q,"opts")); assert(len(qopts)==4); qopts[3]=backend;
+  let tokens=ks_array(json_get(q,"ids")); let n=mf_int(len(tokens),1,512);
+  let valid=mf_int(json_get(q,"valid"),1,n);
+  let kg=ks_array(json_get(k,"geometry")); let axes=ks_array(json_get(k,"axes"));
+  let kopts=ks_array(json_get(k,"opts")); assert(len(kopts)==6); kopts[5]=backend;
+  let steps=mf_int(json_get(k,"steps"),1,200); let stage=mf_int(arg(2),0,steps+1);
+  let vg=ks_array(json_get(v,"geometry")); let vopts=ks_array(json_get(v,"opts"));
+  let ph=mf_int(json_get(v,"patch_height"),1,32); let pw=mf_int(json_get(v,"patch_width"),1,32);
+  let seed=mf_int(json_get(j,"seed"),1,2147483646); let ni=ph*pw;
+  assert(kopts[0]==ni && kopts[1]==n && kg[0]==4*vg[0] && kg[1]==3*qg[1] && len(vopts)==2);
+  if mode==1 {
+    ks_equal(qg,qw4b_geometry(),7); ks_equal(taps,qw4b_taps(),3); assert(n==512);
+    ks_equal(vg,fv_flux2_geometry(),7); assert(steps==4);
+    assert(len(axes)==4 && axes[0]==32 && axes[1]==32 && axes[2]==32 && axes[3]==32);
+    let want=array(7); want[0]=128; want[1]=7680; want[2]=24; want[3]=128; want[4]=9216; want[5]=5; want[6]=20;
+    ks_equal(kg,want,7);
+  }
+  let tile=min(mf_int(kopts[2],1,ni+n),ni); let ctile=min(kopts[2],n);
+  fv_preflight(ph,pw,vg,tile,vopts[0],vopts[1],backend);
+  print("NEX-KLEIN-STAGE/1");
+  if stage==0 {
+    let shards=list();
+    if mode==1 {
+      push(shards,ne_open("model-00001-of-00003.safetensors"));
+      push(shards,ne_open("model-00002-of-00003.safetensors"));
+      push(shards,ne_open("model-00003-of-00003.safetensors"));
+    } else {
+      push(shards,ne_open("qwen-0.safetensors")); push(shards,ne_open("qwen-1.safetensors"));
+    }
+    let positions=array(n); let i=0; while i<n { positions[i]=i; i=i+1; }
+    let ctx=qw_context(qw_model(shards,qg,taps),tokens,positions,valid,qopts);
+    ks_emit(ctx,n,kg[1],qopts[0]);
+  } else {
+    let img=list();
+    if stage==1 { img=kp_noise(ph,pw,kg[0],tile,seed); }
+    else { img=ks_read("latent.f64",2,ni,kg[0],stage-1,tile); }
+    if stage<=steps {
+      let s=ne_open("klein-transformer.safetensors"); let model=list();
+      if mode==1 { model=mk_klein4b(s); ks_equal(kg,model[4],7); }
+      else { model=mk_model(s,kg); }
+      let ctx=ks_read("context.f64",1,n,kg[1],0,ctile);
+      let next=mk_denoise_step(model,img,ctx,kp_positions(n,ph,pw),axes,steps,stage-1,kopts);
+      ks_emit(next,ni,kg[0],tile);
+    } else {
+      let rgb=fv_decode(ne_open("flux2-decoder.safetensors"),img,ph,pw,vg,tile,vopts[0],vopts[1],backend);
+      png("flux2.png",16*pw,16*ph,fv_rgb8(rgb));
+    }
+  }
+  print("END NEX-KLEIN-STAGE/1");
+}
