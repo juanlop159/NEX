@@ -1,0 +1,11 @@
+use "../lib/neural_motion_rollout.nex";
+fn main() {
+  let seed=nlf_int(arg(0),1,2147483646); let steps=nlf_int(arg(1),1,8); let method=nlf_int(arg(2),0,1);
+  let spatial=nlf_int(arg(3),0,4000)/1000; let temporal=nlf_int(arg(4),0,4000)/1000; let pair=nlf_int(arg(5),0,4000)/1000;
+  let accel=nlf_int(arg(6),0,4000)/1000; let mixed=nlf_int(arg(7),0,4000)/1000;
+  let ck=nft_load(read("factorized-flow.json")); let data=ntc_data(read("token-training.json"));
+  let q=nms_loss(ck,npt_bank(ck,data,seed,1),steps,method,spatial,temporal,pair,accel,mixed,1);
+  let s=concat("{\"schema\":\"nex-motion-rollout/1\",\"metrics\":",mpg_array(q[0]));
+  s=concat(s,concat(",\"motion\":",mpg_array(q[3])));
+  s=concat(s,concat(",\"grad\":",mpg_array(q[1]))); print(concat(s,"}"));
+}
