@@ -8,7 +8,12 @@ fn nsa_endpoint(ck,ctx,r,gain) {
 fn nsa_back(ck,ctx,r,latent,dy,g) {
   let dx=npt_decode_back(ck[0][0],latent,dy,r[0]); let i=0;
   while i<len(dx) { dx[i]=dx[i]*(1-r[6]); i=i+1; }
-  return npt_vback(ck,ctx,r[1],r[6],r[0],dx,g);
+  # Teacher state and frozen base are constants here, unlike full trajectory backprop.
+  # Do not compute the unused frozen-prior input Jacobian.
+  let layout=r[0]; let per=layout[2]*layout[3]/4; let n=layout[1]*per; let t=r[6];
+  let features=nra_features(r[1],t,layout,0,ck[2][2]);
+  let f=nft_forward(ck[3],features,ctx,ck[2],n,per,t);
+  return nft_backward(ck[3],features,ctx,f,dx,ck[2],n,per,t,g);
 }
 fn nsa_loss(ck,bank,spatial,temporal,pair,gain,grad) {
   assert(len(bank)>0 && (grad==0 || gain==1)); let g=array(len(ck[3])); let metrics=array(13); let rows=list(); let i=0;
