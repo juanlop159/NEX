@@ -1,0 +1,10 @@
+use "../lib/neural_semantic_anchor_train.nex";
+fn main() {
+  let seed=nlf_int(arg(0),1,2147483646); let steps=nlf_int(arg(1),1,8); let method=nlf_int(arg(2),0,1);
+  let spatial=nlf_int(arg(3),0,4000)/1000; let temporal=nlf_int(arg(4),0,4000)/1000; let pair=nlf_int(arg(5),0,4000)/1000;
+  let weight=nlf_int(arg(6),0,4000)/1000; let ck=nft_load(read("factorized-flow.json"));
+  let bank=npt_bank(ck,ntc_data(read("token-training.json")),seed,1); let anchors=nsa_anchor_bank(ck,bank);
+  let r=nsa_joint(ck,bank,anchors,steps,method,spatial,temporal,pair,weight,1);
+  let s=concat("{\"schema\":\"nex-semantic-anchor-gradient/1\",\"metrics\":",mpg_array(nsa_history(r)));
+  s=concat(s,concat(",\"grad\":",mpg_array(r[1]))); print(concat(s,"}"));
+}
