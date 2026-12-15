@@ -1,0 +1,48 @@
+# One no-reference rectified-flow transformer evaluation.
+# Caller supplies already encoded context, patch tokens and exact positional IDs.
+# This is NOT a prompt-to-image pipeline, sampler, Qwen encoder or decoder.
+use "modern_klein_checkpoint.nex";
+fn mk_silu(x) {
+  nt_finite(x); let a=array(len(x)); let i=0;
+  while i<len(x) { a[i]=nx_silu(x[i]); i=i+1; } return a;
+}
+fn mk_vector_project(s,x,name,di,dout,panel,backend) {
+  return mf_oi_window(s,x,name,1,di,dout,0,dout,panel,backend);
+}
+fn mk_condition(model,t,panel,backend) {
+  let s=model[0]; let g=model[4]; let d=g[2]*g[3];
+  assert(t>=0 && t<=1);
+  let e=mf_time(t,256,1000,10000);
+  let v=mk_vector_project(s,mk_silu(mk_vector_project(s,e,"time_in.in_layer.weight",256,d,panel,backend)),
+    "time_in.out_layer.weight",d,d,panel,backend);
+  let a=mk_silu(v); let out=list();
+  push(out,mk_vector_project(s,a,"double_stream_modulation_img.lin.weight",d,6*d,panel,backend));
+  push(out,mk_vector_project(s,a,"double_stream_modulation_txt.lin.weight",d,6*d,panel,backend));
+  push(out,mk_vector_project(s,a,"single_stream_modulation.lin.weight",d,3*d,panel,backend));
+  push(out,mk_vector_project(s,a,"final_layer.adaLN_modulation.1.weight",d,2*d,panel,backend));
+  return out;
+}
+# opts [image token count,text token count,tile,panel,FF window,backend].
+# IDs are caller-supplied [text first, image second] with four axes.
+# No automatic guess of publisher tokenizer, patch packing or latent scale.
+fn mk_velocity(model,img,txt,ids,axes,t,opts) {
+  assert(len(opts)==6 && len(axes)==4);
+  let g=model[4]; let d=g[2]*g[3]; let ni=mf_int(opts[0],1,4095);
+  let nt=mf_int(opts[1],1,4095); let n=mf_int(ni+nt,2,4096);
+  let tile=mf_int(opts[2],1,n); let panel=mf_int(opts[3],1,1024);
+  let ff=mf_int(opts[4],1,g[4]); let backend=mf_int(opts[5],0,1);
+  let ti=min(tile,ni); let tt=min(tile,nt);
+  mft_check(img,ni,g[0],ti); mft_check(txt,nt,g[1],tt);
+  assert(g[3]%2==0 && (axes[0]+axes[1]+axes[2]+axes[3])==g[3]);
+  mft_config(n,d,tile); mft_config(ni,d,ti); mft_config(nt,d,tt);
+  mft_config(ni,ff,ti); mft_config(nt,ff,tt); mft_config(n,ff,tile);
+  assert(n*(4*d*d+3*d*g[4])+2*n*n*d<=250000000000);
+  assert(n*d*(3*d+2*g[4])+n*d*(d+g[4])+2*n*n*d<=250000000000);
+  let phase=mf_phases(ids,axes,n,g[3],2000);
+  let s=model[0]; let a=mft_project(s,img,"img_in.weight",ni,g[0],d,0,d,ti,panel,backend);
+  let b=mft_project(s,txt,"txt_in.weight",nt,g[1],d,0,d,tt,panel,backend);
+  let mods=mk_condition(model,t,panel,backend);
+  let cfg=array(9); cfg[0]=ni; cfg[1]=nt; cfg[2]=g[2]; cfg[3]=g[3]; cfg[4]=g[4];
+  cfg[5]=tile; cfg[6]=panel; cfg[7]=ff; cfg[8]=backend;
+  return mft_stack(a,b,phase,cfg,0.000001,model[1],model[2],model[3],mods[0],mods[1],mods[2],mods[3],g[0]);
+}
