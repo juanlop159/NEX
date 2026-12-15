@@ -1,0 +1,46 @@
+# Prepared-token to RGB image diagnostic; no tokenizer or publisher RNG parity.
+use "../lib/qwen_klein_vae.nex";
+use "../lib/json.nex";
+fn qk_array(raw) {
+  let a=array(len(raw)); let i=0; while i<len(raw) { a[i]=raw[i]; i=i+1; } return a;
+}
+fn qk_tiles(raw) {
+  let a=list(); let i=0; while i<len(raw) { push(a,qk_array(raw[i])); i=i+1; } return a;
+}
+fn qk_equal(a,b,n) {
+  nt_shape(a,n); nt_shape(b,n); let i=0;
+  while i<n { assert(a[i]==b[i]); i=i+1; } return 1;
+}
+fn main() {
+  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,1);
+  let j=json_parse(read("qwen-klein-image.json")); assert(json_get(j,"schema")=="nex-qwen-klein-image/1");
+  let q=json_get(j,"qwen"); let k=json_get(j,"klein");
+  let qg=qk_array(json_get(q,"geometry")); let taps=qk_array(json_get(q,"taps"));
+  let qopts=qk_array(json_get(q,"opts")); assert(len(qopts)==4); qopts[3]=backend;
+  let tokens=qk_array(json_get(q,"ids")); let positions=qk_array(json_get(q,"positions"));
+  let valid=json_get(q,"valid"); let shards=list();
+  let kg=qk_array(json_get(k,"geometry")); let kmodel=list();
+  let s=ne_open("klein-transformer.safetensors");
+  let axes=qk_array(json_get(k,"axes")); let steps=mf_int(json_get(k,"steps"),1,200);
+  let v=json_get(j,"vae"); let vg=qk_array(json_get(v,"geometry"));
+  let ph=json_get(v,"patch_height"); let pw=json_get(v,"patch_width");
+  let vopts=qk_array(json_get(v,"opts"));
+  if mode==1 { qk_equal(vg,fv_flux2_geometry(),7); }
+  if mode==1 {
+    qk_equal(qg,qw4b_geometry(),7); qk_equal(taps,qw4b_taps(),3); assert(len(tokens)==512);
+    push(shards,ne_open("model-00001-of-00003.safetensors"));
+    push(shards,ne_open("model-00002-of-00003.safetensors"));
+    push(shards,ne_open("model-00003-of-00003.safetensors"));
+    kmodel=mk_klein4b(s); qk_equal(kg,kmodel[4],7);
+    assert(len(axes)==4 && axes[0]==32 && axes[1]==32 && axes[2]==32 && axes[3]==32 && steps==4);
+  } else {
+    push(shards,ne_open("qwen-0.safetensors")); push(shards,ne_open("qwen-1.safetensors"));
+    kmodel=mk_model(s,kg);
+  }
+  let kopts=qk_array(json_get(k,"opts")); assert(len(kopts)==6); kopts[5]=backend;
+  let qmodel=qw_model(shards,qg,taps);
+  let out=qkv_image(qmodel,kmodel,ne_open("flux2-decoder.safetensors"),tokens,positions,valid,qopts,
+    qk_tiles(json_get(k,"image")),qk_array(json_get(k,"ids")),axes,steps,kopts,ph,pw,vg,vopts);
+  png("flux2.png",16*pw,16*ph,fv_rgb8(out));
+  print("NEX-QWEN-KLEIN-IMAGE/1"); print(out); print("END NEX-QWEN-KLEIN-IMAGE/1");
+}

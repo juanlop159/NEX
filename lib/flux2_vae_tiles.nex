@@ -1,0 +1,84 @@
+# Pixel-major HWC spatial tiles. Global coordinates remain explicit.
+# Unlike independently decoded image crops, these preserve full spatial
+# normalization and convolution across every tile boundary.
+use "modern_flow_modulation.nex";
+fn fv_config(h,w,c,tile) {
+  mf_int(h,1,512); mf_int(w,1,512); mf_int(c,1,512);
+  mf_int(tile,1,1024);
+  assert(h*w*c<=134217728 && tile*c<=1048576);
+  let n=floor((h*w+tile-1)/tile); mf_int(n,1,4096); return n;
+}
+fn fv_count(h,w,tile,i) { return min(tile,h*w-i*tile); }
+fn fv_check(x,h,w,c,tile) {
+  let n=fv_config(h,w,c,tile); assert(len(x)==n);
+  let i=0; while i<n { nt_shape(x[i],fv_count(h,w,tile,i)*c); nt_finite(x[i]); i=i+1; }
+  return n;
+}
+fn fv_zero(h,w,c,tile) {
+  let n=fv_config(h,w,c,tile); let out=list(); let i=0;
+  while i<n { push(out,array(fv_count(h,w,tile,i)*c)); i=i+1; } return out;
+}
+fn fv_get(x,p,c,j,tile) {
+  return x[floor(p/tile)][(p%tile)*c+j];
+}
+fn fv_set(x,p,c,j,tile,v) {
+  let a=x[floor(p/tile)]; a[(p%tile)*c+j]=v; return 1;
+}
+fn fv_add(a,b,h,w,c,tile) {
+  let n=fv_check(a,h,w,c,tile); fv_check(b,h,w,c,tile); let out=list(); let i=0;
+  while i<n { push(out,nx_add(a[i],b[i])); i=i+1; } return out;
+}
+fn fv_silu(a,h,w,c,tile) {
+  let n=fv_check(a,h,w,c,tile); let out=list(); let i=0;
+  while i<n {
+    let z=array(len(a[i])); let j=0;
+    while j<len(z) { z[j]=nx_silu(a[i][j]); j=j+1; } push(out,z); i=i+1;
+  } return out;
+}
+# One set of group statistics for the entire feature map, never per tile.
+# Two passes, population variance, then affine transform.
+fn fv_groupnorm(x,gain,bias,h,w,c,tile,groups,eps) {
+  let n=fv_check(x,h,w,c,tile); mf_int(groups,1,c); assert(c%groups==0 && eps>0 && eps<=1);
+  nt_shape(gain,c); nt_shape(bias,c); nt_finite(gain); nt_finite(bias);
+  let width=c/groups; let mean=array(groups); let var=array(groups);
+  let t=0; while t<n {
+    let a=x[t]; let j=0;
+    while j<len(a) { let g=floor((j%c)/width); mean[g]=mean[g]+a[j]; j=j+1; } t=t+1;
+  }
+  let i=0; while i<groups { mean[i]=mean[i]/(h*w*width); i=i+1; }
+  t=0; while t<n {
+    let a=x[t]; let j=0;
+    while j<len(a) { let g=floor((j%c)/width); let v=a[j]-mean[g]; var[g]=var[g]+v*v; j=j+1; } t=t+1;
+  }
+  i=0; while i<groups { var[i]=sqrt(var[i]/(h*w*width)+eps); i=i+1; }
+  let out=list(); t=0;
+  while t<n {
+    let a=x[t]; let b=array(len(a)); let j=0;
+    while j<len(a) {
+      let ch=j%c; let g=floor(ch/width); b[j]=(a[j]-mean[g])/var[g]*gain[ch]+bias[ch]; j=j+1;
+    } nt_finite(b); push(out,b); t=t+1;
+  } return out;
+}
+fn fv_up(x,h,w,c,tile) {
+  fv_check(x,h,w,c,tile); let out=fv_zero(2*h,2*w,c,tile); let p=0;
+  while p<4*h*w {
+    let src=floor(floor(p/(2*w))/2)*w+floor((p%(2*w))/2); let j=0;
+    while j<c { fv_set(out,p,c,j,tile,fv_get(x,src,c,j,tile)); j=j+1; } p=p+1;
+  } return out;
+}
+# Normalized packed tokens: channel, patch row, patch col.
+# De-normalize using per-packed-channel batch statistics, then unpatchify.
+fn fv_unpatch(x,ph,pw,z,itile,tile,mean,var) {
+  mf_int(z,1,32); fv_check(x,ph,pw,4*z,itile);
+  nt_shape(mean,4*z); nt_shape(var,4*z); nt_finite(mean); nt_finite(var);
+  let scale=array(4*z); let j=0;
+  while j<len(scale) { assert(var[j]>=0); scale[j]=sqrt(var[j]+0.0001); j=j+1; }
+  let out=fv_zero(2*ph,2*pw,z,tile); let p=0;
+  while p<4*ph*pw {
+    let y=floor(p/(2*pw)); let xx=p%(2*pw); let src=floor(y/2)*pw+floor(xx/2);
+    j=0; while j<z {
+      let ch=4*j+2*(y%2)+xx%2;
+      fv_set(out,p,z,j,tile,fv_get(x,src,4*z,ch,itile)*scale[ch]+mean[ch]); j=j+1;
+    } p=p+1;
+  } return out;
+}

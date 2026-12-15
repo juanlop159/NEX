@@ -1,0 +1,19 @@
+# One prepared-token -> image pass, with context computed only once.
+# Inputs, weights and RNG latents are explicit. This is not raw prompt
+# support or a claim of exact publisher inference/quality.
+use "qwen_klein_bridge.nex";
+use "flux2_vae_decoder.nex";
+fn qkv_image(qmodel,kmodel,vae,tokens,positions,valid,qopts,img,ids,axes,steps,kopts,ph,pw,vg,vopts) {
+  assert(len(vopts)==2 && len(kopts)==6);
+  assert(kopts[0]==ph*pw && kmodel[4][0]==4*vg[0]);
+  let tile=min(kopts[2],kopts[0]); let backend=kopts[5];
+  fv_preflight(ph,pw,vg,tile,vopts[0],vopts[1],backend); fv_validate(vae,vg);
+  mft_check(img,kopts[0],kmodel[4][0],tile);
+  let ctx=qk_context(qmodel,kmodel,tokens,positions,valid,qopts,kopts);
+  let ts=mk_schedule(kopts[0],steps); let i=0;
+  while i<steps {
+    let vel=mk_velocity(kmodel,img,ctx,ids,axes,ts[i],kopts);
+    img=mk_euler(img,vel,kopts[0],kmodel[4][0],tile,ts[i],ts[i+1]); i=i+1;
+  }
+  return fv_decode(vae,img,ph,pw,vg,tile,vopts[0],vopts[1],backend);
+}

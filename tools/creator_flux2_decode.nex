@@ -1,0 +1,25 @@
+# Decode normalized packed latent tokens to a verified-shape RGB diagnostic.
+use "../lib/flux2_vae_decoder.nex";
+use "../lib/json.nex";
+fn fv_array(raw) {
+  let a=array(len(raw)); let i=0; while i<len(raw) { a[i]=raw[i]; i=i+1; } return a;
+}
+fn fv_tiles(raw) {
+  let a=list(); let i=0; while i<len(raw) { push(a,fv_array(raw[i])); i=i+1; } return a;
+}
+fn fv_equal(a,b) {
+  assert(len(a)==len(b)); let i=0;
+  while i<len(a) { assert(a[i]==b[i]); i=i+1; } return 1;
+}
+fn main() {
+  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,1);
+  let j=json_parse(read("flux2-decode.json")); assert(json_get(j,"schema")=="nex-flux2-decode/1");
+  let g=fv_array(json_get(j,"geometry")); if mode==1 { fv_equal(g,fv_flux2_geometry()); }
+  let ph=json_get(j,"patch_height"); let pw=json_get(j,"patch_width");
+  let opts=fv_array(json_get(j,"opts")); assert(len(opts)==3);
+  let rgb=fv_decode(ne_open("flux2-decoder.safetensors"),fv_tiles(json_get(j,"latents")),
+    ph,pw,g,opts[0],opts[1],opts[2],backend);
+  let bytes=fv_rgb8(rgb);
+  png("flux2.png",16*pw,16*ph,bytes);
+  print("NEX-FLUX2-DECODE/1"); print(rgb); print("END NEX-FLUX2-DECODE/1");
+}
