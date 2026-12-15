@@ -1,0 +1,71 @@
+# Qwen3 BF16 reference checkpoint routing, no tensor copies.
+# FP8 is deliberately unsupported by the existing safetensors decoder.
+use "modern_flow_tiled_projection.nex";
+fn qw_find(shards,name,shape) {
+  let result=list(); let found=0; let i=0;
+  while i<len(shards) {
+    let s=shards[i]; let entries=s[2][1]; let j=0;
+    while j<len(entries) {
+      if entries[j][0]==name {
+        found=found+1; assert(found==1);
+        let e=ne_entry(s,name,shape); assert(e[1]=="BF16");
+        push(result,s); push(result,e);
+      }
+      j=j+1;
+    } i=i+1;
+  } assert(found==1); return result;
+}
+# g=[vocabulary,hidden,query_heads,kv_heads,head_dim,ff_width,depth].
+fn qw_geometry(g) {
+  assert(len(g)==7); mf_int(g[0],1,200000); mf_int(g[1],1,8192);
+  mf_int(g[2],1,32); mf_int(g[3],1,g[2]); mf_int(g[4],2,256);
+  mf_int(g[5],1,16384); mf_int(g[6],1,36);
+  assert(g[2]%g[3]==0 && g[4]%2==0 && g[2]*g[4]<=8192);
+  return 1;
+}
+fn qw_layer(shards,g,i) {
+  qw_geometry(g); mf_int(i,0,g[6]-1);
+  let p=concat(concat("model.layers.",text(i)),".");
+  let d=g[1]; let q=g[2]*g[4]; let k=g[3]*g[4]; let h=g[5]; let out=list();
+  push(out,qw_find(shards,concat(p,"input_layernorm.weight"),ne_shape1(d)));
+  push(out,qw_find(shards,concat(p,"self_attn.q_proj.weight"),ne_shape2(q,d)));
+  push(out,qw_find(shards,concat(p,"self_attn.k_proj.weight"),ne_shape2(k,d)));
+  push(out,qw_find(shards,concat(p,"self_attn.v_proj.weight"),ne_shape2(k,d)));
+  push(out,qw_find(shards,concat(p,"self_attn.q_norm.weight"),ne_shape1(g[4])));
+  push(out,qw_find(shards,concat(p,"self_attn.k_norm.weight"),ne_shape1(g[4])));
+  push(out,qw_find(shards,concat(p,"self_attn.o_proj.weight"),ne_shape2(d,q)));
+  push(out,qw_find(shards,concat(p,"post_attention_layernorm.weight"),ne_shape1(d)));
+  push(out,qw_find(shards,concat(p,"mlp.gate_proj.weight"),ne_shape2(h,d)));
+  push(out,qw_find(shards,concat(p,"mlp.up_proj.weight"),ne_shape2(h,d)));
+  push(out,qw_find(shards,concat(p,"mlp.down_proj.weight"),ne_shape2(d,h)));
+  return out;
+}
+fn qw_model(shards,g,taps) {
+  qw_geometry(g); mf_int(len(shards),1,8);
+  assert(len(taps)==3); mf_int(taps[0],1,g[6]-1); mf_int(taps[1],taps[0]+1,g[6]-1); mf_int(taps[2],taps[1]+1,g[6]-1);
+  let emb=qw_find(shards,"model.embed_tokens.weight",ne_shape2(g[0],g[1]));
+  let layers=list(); let i=0;
+  while i<taps[2] { push(layers,qw_layer(shards,g,i)); i=i+1; }
+  let out=list(); push(out,emb); push(out,layers); push(out,g); push(out,taps); return out;
+}
+fn qw4b_geometry() {
+  let g=array(7); g[0]=151936; g[1]=2560; g[2]=32; g[3]=8; g[4]=128; g[5]=9728; g[6]=36; return g;
+}
+fn qw4b_taps() {
+  let a=array(3); a[0]=9; a[1]=18; a[2]=27; return a;
+}
+fn qw_param(p) { return ne_slice(p[0],p[1],0,p[1][5]); }
+fn qw_embed(p,ids,n,d,vocab,tile) {
+  nt_shape(ids,n); let out=mft_zero(n,d,tile); let i=0;
+  while i<n {
+    mf_int(ids[i],0,vocab-1); let row=ne_slice(p[0],p[1],ids[i]*d,d);
+    let dst=out[floor(i/tile)]; let j=0;
+    while j<d { dst[(i%tile)*d+j]=row[j]; j=j+1; } i=i+1;
+  } return out;
+}
+fn qw_project(p,x,n,di,dout,first,count,tile,panel,backend) {
+  return mft_project(p[0],x,p[1][0],n,di,dout,first,count,tile,panel,backend);
+}
+fn qw_accumulate(p,x,dst,n,di,dout,first,count,tile,panel,backend) {
+  return mft_accumulate(p[0],x,dst,p[1][0],n,di,dout,first,count,tile,panel,backend);
+}

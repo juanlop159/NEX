@@ -1,0 +1,18 @@
+# Connect the Qwen intermediate states directly to the Klein flow model.
+# No full text-state flatten or decimal JSON serialization between models.
+use "qwen3_context_encoder.nex";
+use "modern_klein_schedule.nex";
+fn qk_context(qmodel,kmodel,tokens,positions,valid,qopts,kopts) {
+  assert(len(qopts)==4 && len(kopts)==6); let g=qmodel[2]; let kg=kmodel[4];
+  let n=mf_int(len(tokens),1,512); let width=3*g[1];
+  assert(kopts[1]==n && kg[1]==width);
+  let source_tile=mf_int(qopts[0],1,n); let target_tile=min(mf_int(kopts[2],1,kopts[0]+n),n);
+  mft_config(n,width,source_tile); mft_config(n,width,target_tile);
+  let x=qw_context(qmodel,tokens,positions,valid,qopts);
+  if source_tile==target_tile { return x; }
+  return mft_substate(x,n,width,source_tile,0,n,target_tile);
+}
+fn qk_step(qmodel,kmodel,tokens,positions,valid,qopts,img,ids,axes,steps,step,kopts) {
+  let ctx=qk_context(qmodel,kmodel,tokens,positions,valid,qopts,kopts);
+  return mk_denoise_step(kmodel,img,ctx,ids,axes,steps,step,kopts);
+}

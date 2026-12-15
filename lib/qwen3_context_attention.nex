@@ -1,0 +1,65 @@
+# Qwen3 uses split-half RoPE, not FLUX adjacent-pair rotation.
+use "qwen3_context_weights.nex";
+use "online_attention.nex";
+fn qw_phases(pos,n,hd,theta) {
+  nt_shape(pos,n); mf_int(hd,2,256); assert(hd%2==0 && theta>1 && theta<=1e12);
+  let p=array(n*hd); let i=0;
+  while i<n {
+    mf_int(pos[i],0,40960); let j=0;
+    while j<hd/2 {
+      let a=pos[i]*exp((0-2*j/hd)*log(theta));
+      p[i*hd+j]=cos(a); p[i*hd+hd/2+j]=sin(a); j=j+1;
+    } i=i+1;
+  } return p;
+}
+fn qw_rotate(x,gain,phase,n,hd,tile,eps) {
+  let count=mft_check(x,n,hd,tile); nt_shape(phase,n*hd); let out=list(); let t=0;
+  while t<count {
+    let rows=mft_rows(n,tile,t); let a=nx_rms(x[t],gain,rows,hd,eps); let y=array(len(a)); let i=0;
+    while i<rows {
+      let j=0; let k=i*hd; let z=(t*tile+i)*hd;
+      while j<hd/2 {
+        let u=a[k+j]; let v=a[k+hd/2+j]; let cs=phase[z+j]; let sn=phase[z+hd/2+j];
+        y[k+j]=u*cs-v*sn; y[k+hd/2+j]=v*cs+u*sn; j=j+1;
+      } i=i+1;
+    } nt_finite(y); push(out,y); t=t+1;
+  } return out;
+}
+# Explicit right padding: all queries (including padded queries) attend
+# only to valid earlier keys. No padding keys or future tokens admitted.
+fn qw_causal(q,k,v,n,hd,tile,valid) {
+  mf_int(valid,1,n); mft_check(q,n,hd,tile); mft_check(k,n,hd,tile); mft_check(v,n,hd,tile);
+  let keys=mft_flat(k,n,hd,tile); let vals=mft_flat(v,n,hd,tile); let out=list();
+  let cap=floor(50000000/(2*n*hd)); assert(cap>=1); let t=0;
+  while t<len(q) {
+    let rows=mft_rows(n,tile,t); let y=array(rows*hd); let first=0;
+    while first<rows {
+      let take=min(cap,rows-first); let lo=array(take); let hi=array(take); let j=0;
+      while j<take { hi[j]=min(valid,t*tile+first+j+1); j=j+1; }
+      let z=no_mha(mf_slice(q[t],first*hd,take*hd),keys,vals,lo,hi,take,n,1,hd,hd,min(32,n));
+      j=0; while j<len(z) { y[first*hd+j]=z[j]; j=j+1; }
+      first=first+take;
+    } nt_finite(y); push(out,y); t=t+1;
+  } return out;
+}
+# Grouped-query attention shares each K/V head across its query group.
+# The output projection accumulates in increasing query-head order.
+fn qw_attention(x,p,g,n,tile,panel,backend,phase,valid,eps) {
+  let d=g[1]; let heads=g[2]; let kv=g[3]; let hd=g[4]; let qwidth=heads*hd; let kwidth=kv*hd;
+  let qgain=qw_param(p[4]); let kgain=qw_param(p[5]); let y=mft_zero(n,d,tile);
+  let group=heads/kv; let h=0;
+  while h<kv {
+    let k=qw_project(p[2],x,n,d,kwidth,h*hd,hd,tile,panel,backend);
+    k=qw_rotate(k,kgain,phase,n,hd,tile,eps);
+    let v=qw_project(p[3],x,n,d,kwidth,h*hd,hd,tile,panel,backend);
+    let j=0;
+    while j<group {
+      let head=h*group+j;
+      let q=qw_project(p[1],x,n,d,qwidth,head*hd,hd,tile,panel,backend);
+      q=qw_rotate(q,qgain,phase,n,hd,tile,eps);
+      let z=qw_causal(q,k,v,n,hd,tile,valid);
+      qw_accumulate(p[6],z,y,n,qwidth,d,head*hd,hd,tile,panel,backend);
+      j=j+1;
+    } h=h+1;
+  } return y;
+}
