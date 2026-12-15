@@ -1,0 +1,34 @@
+# Inputs are explicit token IDs and right-padding boundary, not raw text.
+# Mode 1 is Qwen3-4B BF16 reference geometry, not FP8 publisher parity.
+use "../lib/qwen3_context_encoder.nex";
+use "../lib/json.nex";
+fn qw_array(raw) {
+  let a=array(len(raw)); let i=0;
+  while i<len(raw) { a[i]=raw[i]; i=i+1; } return a;
+}
+fn main() {
+  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,1);
+  let j=json_parse(read("qwen-context.json")); assert(json_get(j,"schema")=="nex-qwen-context/1");
+  let g=qw_array(json_get(j,"geometry")); let taps=qw_array(json_get(j,"taps"));
+  let opts=qw_array(json_get(j,"opts")); assert(len(opts)==4); opts[3]=backend;
+  let ids=qw_array(json_get(j,"ids")); let pos=qw_array(json_get(j,"positions"));
+  let valid=json_get(j,"valid"); let shards=list();
+  if mode==1 {
+    let expected=qw4b_geometry(); let wanted=qw4b_taps();
+    nt_shape(g,7); nt_shape(taps,3); let i=0;
+    while i<7 { assert(g[i]==expected[i]); i=i+1; }
+    i=0; while i<3 { assert(taps[i]==wanted[i]); i=i+1; }
+    assert(len(ids)==512);
+    push(shards,ne_open("model-00001-of-00003.safetensors"));
+    push(shards,ne_open("model-00002-of-00003.safetensors"));
+    push(shards,ne_open("model-00003-of-00003.safetensors"));
+  } else {
+    push(shards,ne_open("qwen-0.safetensors"));
+    push(shards,ne_open("qwen-1.safetensors"));
+  }
+  let model=qw_model(shards,g,taps);
+  let context=qw_context(model,ids,pos,valid,opts);
+  print("NEX-QWEN-CONTEXT/1"); let i=0;
+  while i<len(context) { print(context[i]); i=i+1; }
+  print("END NEX-QWEN-CONTEXT/1");
+}
