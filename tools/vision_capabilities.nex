@@ -1,0 +1,12 @@
+# Weight-free host capability handshake; no inference or file writes.
+fn main() {
+  let s="{";
+  s=concat(s,concat("\"vision_affine\":",text(arity("vision_affine"))));
+  s=concat(s,concat(",\"vision_norm\":",text(arity("vision_norm"))));
+  s=concat(s,concat(",\"vision_attention\":",text(arity("vision_attention"))));
+  s=concat(s,concat(",\"vision_up\":",text(arity("vision_up"))));
+  s=concat(s,concat(",\"vision_join\":",text(arity("vision_join"))));
+  s=concat(s,concat(",\"vision_add\":",text(arity("vision_add"))));
+  s=concat(s,concat(",\"vision_activate\":",text(arity("vision_activate"))));
+  print(concat(s,"}"));
+}

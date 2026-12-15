@@ -5,6 +5,7 @@ from unittest.mock import patch
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 import vision
+import creator_alpha
 from vision_io import Stream,canonical,sha
 from creator_alpha_plan import project,job_bytes,PRESETS
 from creator_alpha import render,inspect
@@ -45,7 +46,11 @@ def fixture(root,*,steps=32,variants=2):
     return job,raw,spec,a
 
 def fake_assets():
-    return patch.multiple(vision,WEIGHTS={"weight":sha(b"asset")},TOKENIZER={"vocab":sha(b"asset")},execute=fake_execute)
+    from contextlib import ExitStack
+    stack=ExitStack()
+    stack.enter_context(patch.object(creator_alpha,"require_capabilities",return_value={"available":True}))
+    stack.enter_context(patch.multiple(vision,WEIGHTS={"weight":sha(b"asset")},TOKENIZER={"vocab":sha(b"asset")},execute=fake_execute))
+    return stack
 
 def main():
     if not __debug__:raise SystemExit("assertions required")

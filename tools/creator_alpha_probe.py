@@ -3,11 +3,13 @@
 import argparse,signal,subprocess,sys,tempfile
 from pathlib import Path
 import vision
+from vision_capabilities import capabilities
 from creator_alpha_plan import project
 from vision_io import HOST,TOKENIZER,WEIGHTS,emit,identity,read,require
 
 def probe(project_path,binary,weights,tokenizer):
     raw=read(project_path,8192);spec=project(raw);binary=binary.resolve(strict=True)
+    host=capabilities(binary)
     watched={binary:vision.stamp(binary)}
     ids_files=vision.watched_assets(tokenizer,TOKENIZER,watched)
     weight_files=vision.watched_assets(weights,WEIGHTS,watched)
@@ -25,7 +27,7 @@ def probe(project_path,binary,weights,tokenizer):
                 tokenizer={k:dict(sha256=TOKENIZER[k],bytes=ids_files[k].stat().st_size) for k in TOKENIZER},
                 prompt_tokens={k:v.index(49407)-1 for k,v in ids.items()},
                 tokenizer_metrics=metrics,total_matrix_mac=spec["total_matrix_mac"],total_unet_calls=spec["total_unet_calls"],
-                inference_executed=False,quality="unverified")
+                inference_capabilities=host,inference_executed=False,quality="unverified")
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("project",type=Path)
     p.add_argument("--nex",type=Path,default=HOST)

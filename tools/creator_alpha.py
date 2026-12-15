@@ -7,6 +7,7 @@ import subprocess
 import sys
 from types import SimpleNamespace
 import vision
+from vision_capabilities import require_capabilities
 from creator_alpha_plan import project,job_bytes
 from vision_io import (HOST,canonical,emit,exclusive,identity,parse,publish,read,require,save,sha,unchanged)
 
@@ -59,6 +60,7 @@ def inspect(root,spec):
 def render(a,raw,spec):
     root=a.out.absolute()
     binary=a.nex.resolve(strict=True)
+    require_capabilities(binary)
     policy=dict(runtime=identity(binary,vision.ENTRIES),weights=vision.WEIGHTS,tokenizer=vision.TOKENIZER,audit=a.audit)
     with exclusive(root,a.resume):
         manifest(root,raw,spec,a.resume)
