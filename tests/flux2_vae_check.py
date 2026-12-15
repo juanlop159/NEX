@@ -109,7 +109,8 @@ def main():
     want=decode(x,ph,pw,g,p);assert len(want)==16*ph*16*pw*3
     other=x[:];other[0]+=1
     assert near(decode(other,ph,pw,g,p),want,100)>1e-6
-    print(json.dumps(assets.census(),sort_keys=True),flush=True)
+    census=assets.census();assert census["tensors"]==142 and census["parameters_and_stats"]==49620515
+    print(json.dumps(census,sort_keys=True),flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         work=Path(tmp);extraction(work,g,p)
         if not a.nex:print("PASS extraction and reference-only checks; NEX not exercised");return
