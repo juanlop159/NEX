@@ -13,6 +13,6 @@ fn main() {
   s=concat(s,concat(",\"free_swapped\":",mpg_array(r[0][3]))); s=concat(s,concat(",\"free_guard\":",mpg_array(r[0][4])));
   s=concat(s,concat(",\"anchor_neutral\":",mpg_array(r[1]))); s=concat(s,concat(",\"anchor_prior\":",mpg_array(r[2])));
   s=concat(s,concat(",\"anchor_fit\":",mpg_array(r[3]))); s=concat(s,concat(",\"anchor_swapped\":",mpg_array(r[4])));
-  s=concat(s,concat(",\"anchor_guard\":",mpg_array(r[5]))); s=concat(s,"}");
+  s=concat(s,concat(",\"anchor_guard\":",mpg_array(r[5]))); s=concat(s,concat(",\"joint\":",mpg_array(r[6]))); s=concat(s,"}");
   if mode==0 { write_text(dest,s); } print(s);
 }
