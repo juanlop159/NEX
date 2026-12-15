@@ -1,0 +1,66 @@
+# Experimental annotated identity objective on free-generated paired clips.
+# Ground-truth correspondences are used only after sampling, never as inputs.
+use "neural_motion_train.nex";
+use "neural_identity_correspondence.nex";
+fn nir_loss(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad) {
+  assert(appearance>=0 && appearance<=4 && reappear>=0 && reappear<=4 && contrast>=0 && contrast<=4);
+  let base=nms_loss(ck,bank,steps,method,spatial,temporal,pair,accel,mixed,grad);
+  let ident=array(3); let rows=list();
+  if appearance==0 && reappear==0 && contrast==0 {
+    let out=list(); push(out,base); push(out,base[0][0]); push(out,ident); push(out,base[1]); push(out,rows); return out;
+  }
+  let g=array(len(ck[3])); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let l=r[0]; let f=l[1]; let w=l[2]; let h=l[3];
+    let a=npt_rollout(ck,r[4],l,r[1],steps,method,1); let b=npt_rollout(ck,r[5],l,r[1],steps,method,1);
+    let x=npt_decode(ck[0][0],a[steps],l); let y=npt_decode(ck[0][0],b[steps],l);
+    let qa=nic_detail(x,r[2],ta,f,w,h,appearance,reappear,contrast);
+    let qb=nic_detail(y,r[3],tb,f,w,h,appearance,reappear,contrast);
+    assert(qa[3]>0 && qb[3]>0);
+    let k=0; while k<3 { ident[k]=ident[k]+(qa[0][k]+qb[0][k])/(2*len(bank)); k=k+1; }
+    let row=list(); push(row,qa[0]); push(row,qb[0]); push(rows,row);
+    if grad {
+      let da=npt_decode_back(ck[0][0],a[steps],qa[1],l);
+      let db=npt_decode_back(ck[0][0],b[steps],qb[1],l);
+      npt_reverse(ck,r[4],l,a,steps,method,da,g); npt_reverse(ck,r[5],l,b,steps,method,db,g);
+    }
+    i=i+1;
+  }
+  i=0; while i<len(g) { g[i]=base[1][i]+g[i]/(2*len(bank)); i=i+1; }
+  let total=base[0][0]+nic_total(ident,appearance,reappear,contrast);
+  let out=list(); push(out,base); push(out,total); push(out,ident); push(out,g); push(out,rows); return out;
+}
+fn nir_guard(before,after) {
+  if nms_guard(before[0],after[0],0)==0 { return 0; }
+  assert(len(before[4])==len(after[4])); let i=0;
+  while i<len(before[4]) {
+    let j=0; while j<2 {
+      let k=0; while k<3 {
+        if after[4][i][j][k]>before[4][i][j][k] { return 0; } k=k+1;
+      } j=j+1;
+    } i=i+1;
+  } return 1;
+}
+fn nir_history(q) {
+  let out=list(); push(out,q[1]); let base=nms_history(q[0]); let i=0;
+  while i<len(base) { push(out,base[i]); i=i+1; }
+  i=0; while i<3 { push(out,q[2][i]); i=i+1; } return out;
+}
+fn nir_train(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,updates,rate) {
+  nlf_int(updates,0,16); assert(rate>0 && rate<=0.1);
+  let w=ck[3]; let hist=list(); let rates=array(updates);
+  let state=nir_loss(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,1);
+  push(hist,nir_history(state)); let i=0;
+  while i<updates {
+    let direction=nro_scaled_direction(state[3]); let lr=rate; let attempt=0; let accepted=0;
+    while attempt<8 && accepted==0 {
+      let trial=nlf_step(w,direction,lr);
+      let q=nir_loss(npt_with_weights(ck,trial),bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,0);
+      if q[1]<state[1] && nir_guard(state,q) { w=trial; rates[i]=lr; accepted=1; }
+      lr=lr/2; attempt=attempt+1;
+    }
+    state=nir_loss(npt_with_weights(ck,w),bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,1);
+    push(hist,nir_history(state)); i=i+1;
+  }
+  let out=list(); push(out,w); push(out,hist); push(out,rates); return out;
+}
