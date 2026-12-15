@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Advance one modern image stage on an authorized executor; never a daemon."""
+import argparse
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+
+from klein_prompt import open_job,SOURCES as PROMPT_SOURCES
+from klein_prompt_assets import assets,require_unchanged
+from klein_stage_codec import spec,stream_to_tensor,inspect_tensor,stdout_limit,START,END
+from klein_stage_process import invoke_stage
+from vision_io import ROOT,canonical,check_image,digest,emit,exclusive,identity,parse,publish,read,require,save,sha,unchanged
+
+ENTRY="tools/creator_klein_stage.nex"
+SOURCES=[*PROMPT_SOURCES,ENTRY,"tools/klein_staged.py","tools/klein_stage_codec.py","tools/klein_stage_process.py"]
+RUN="staged-run.json"
+
+def sync_dir(path):
+    fd=os.open(path,os.O_RDONLY)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+
+def stage_name(i):return f"stage-{i:03}"
+def data_name(shape):return "tensor.f64" if shape else "image.png"
+
+def artifact(path,q,shape):
+    if shape:return inspect_tensor(path,shape)
+    png=read(path,q["budget"]["max_png_bytes"])
+    return dict(kind="png",bytes=len(png),sha256=check_image(png,q),width=q["width"],height=q["height"])
+
+def receipt(plan,run,i,previous,info):
+    return dict(schema="nex-klein-stage-receipt/1",plan_sha256=sha(canonical(plan)),
+                run_sha256=sha(canonical(run)),stage=i,previous_receipt_sha256=previous,
+                artifact=info,quality="unverified")
+
+def chain(out,q,job,plan):
+    require(all(not (out/name).exists() and not (out/name).is_symlink()
+                for name in ("run.json","image.png","result.json")),"monolithic and staged routes cannot share a job")
+    dirs=sorted(out.glob("stage-*"));steps=job["klein"]["steps"]
+    require(len(dirs)<=steps+2,"unexpected stage directory count")
+    target=out/RUN
+    if not target.exists():
+        require(not target.is_symlink() and not dirs,"stage run identity missing")
+        return None,[]
+    run=parse(read(target,2*1024*1024))
+    require(type(run) is dict and set(run)=={"schema","plan_sha256","runtime","assets","backend"} and
+            run["schema"]=="nex-klein-stage-run/1" and run["plan_sha256"]==sha(canonical(plan)) and
+            type(run["backend"]) is int and run["backend"] in (0,1),"invalid staged run")
+    unchanged(target,run)
+    previous=None;records=[]
+    for i,path in enumerate(dirs):
+        require(path.name==stage_name(i) and path.is_dir() and not path.is_symlink(),"noncontiguous or unsafe stage")
+        shape=spec(job,i);name=data_name(shape)
+        require({x.name for x in path.iterdir()}=={name,"receipt.json"},"unexpected committed stage files")
+        info=artifact(path/name,q,shape)
+        rec=receipt(plan,run,i,previous,info);unchanged(path/"receipt.json",rec)
+        previous=sha(canonical(rec));records.append(rec)
+    return run,records
+
+def status(out):
+    q,p,job,plan=open_job(out);run,records=chain(out,q,job,plan)
+    total=job["klein"]["steps"]+2;n=len(records)
+    if n==total:
+        return dict(state="rendered",completed=n,total=total,receipt=records[-1],
+                    image=stage_name(n-1)+"/image.png",quality="unverified")
+    return dict(state="paused" if n else "prepared",completed=n,total=total,
+                next_stage=n,attempts=len(list(out.glob("attempt-stage-*"))),plan_sha256=sha(canonical(plan)))
+
+def advance(out,binary,weights,manifest,vae_source,backend):
+    out=out.absolute();binary=binary.resolve(strict=True)
+    require(type(backend) is int and backend in (0,1),"invalid backend")
+    with exclusive(out,True):
+        q,p,job,plan=open_job(out);old,records=chain(out,q,job,plan)
+        stage=len(records);steps=job["klein"]["steps"]
+        if stage==steps+2:return status(out)
+        runtime=identity(binary,SOURCES)
+        paths,before,asset_report=assets(weights,manifest,vae_source)
+        run=dict(schema="nex-klein-stage-run/1",plan_sha256=sha(canonical(plan)),runtime=runtime,
+                 assets=asset_report,backend=backend)
+        target=out/RUN
+        if old is None:save(target,run)
+        else:require(old==run,"runtime, assets or backend differ from recorded run")
+        attempt=Path(tempfile.mkdtemp(dir=out,prefix="attempt-stage-"))
+        save(attempt/"klein-seeded.json",job);save(attempt/"run.json",run)
+        for name,path in paths.items():(attempt/name).symlink_to(path)
+        if 1<=stage<=steps:(attempt/"context.f64").symlink_to(out/stage_name(0)/"tensor.f64")
+        if stage>=2:(attempt/"latent.f64").symlink_to(out/stage_name(stage-1)/"tensor.f64")
+        require_unchanged(before)
+        shape=spec(job,stage)
+        proc=invoke_stage([str(binary),"run",str(ROOT/ENTRY),"1",str(backend),str(stage)],
+                          attempt,q["budget"]["wall_seconds"],stdout_limit(shape))
+        proc.update(stdout_sha256=digest(attempt/"stdout.txt"),stderr_sha256=digest(attempt/"stderr.txt"))
+        save(attempt/"metrics.json",proc)
+        if proc["reason"] or proc["exit_code"]!=0:
+            return dict(state="interrupted" if proc["reason"] else "failed",stage=stage,completed=stage,
+                        attempt=attempt.name,metrics=proc)
+        require_unchanged(before)
+        require(identity(binary,SOURCES)==runtime,"runtime changed during stage")
+        # Recheck all prior committed files, not just the most recent latent.
+        active,after=chain(out,q,job,plan)
+        require(active==run and after==records,"run identity or prior stages changed")
+        commit=attempt/"commit";commit.mkdir(mode=0o700)
+        name=data_name(shape)
+        if shape:
+            with (attempt/"stdout.txt").open("rb") as f:info=stream_to_tensor(f,commit/name,shape)
+        else:
+            require(read(attempt/"stdout.txt",4096)==START+END,"unexpected decoder completion record")
+            png=read(attempt/"flux2.png",q["budget"]["max_png_bytes"]);check_image(png,q);publish(commit/name,png)
+            info=artifact(commit/name,q,shape)
+        require(artifact(commit/name,q,shape)==info,"stage artifact differs")
+        previous=sha(canonical(records[-1])) if records else None
+        rec=receipt(plan,run,stage,previous,info);save(commit/"receipt.json",rec)
+        sync_dir(commit)
+        dest=out/stage_name(stage)
+        require(not dest.exists() and not dest.is_symlink(),"stage already exists")
+        # Same-filesystem directory rename is the commit boundary. No
+        # partial tensor/receipt pair appears in the committed prefix.
+        os.rename(commit,dest);sync_dir(out);sync_dir(attempt)
+        return dict(status(out),metrics=proc)
+
+def terminate(signum,frame):raise KeyboardInterrupt
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="mode",required=True)
+    s=sub.add_parser("status");s.add_argument("--out",type=Path,required=True)
+    s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True)
+    for k in ("nex","weights","qwen-manifest","vae-source"):s.add_argument("--"+k,type=Path,required=True)
+    s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true")
+    a=p.parse_args();signal.signal(signal.SIGTERM,terminate)
+    try:
+        if a.mode=="status":
+            with exclusive(a.out.absolute(),True):r=status(a.out)
+        else:
+            require(a.allow_render,"explicit operator render authorization required")
+            r=advance(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend)
+        emit("klein_staged",**r);return int(r.get("state") in ("failed","interrupted"))
+    except KeyboardInterrupt:emit("interrupted");return 130
+    except (OSError,ValueError,TypeError,KeyError,OverflowError,RuntimeError,RecursionError,subprocess.SubprocessError) as exc:
+        emit("error",detail=str(exc));return 1
+if __name__=="__main__":sys.exit(main())

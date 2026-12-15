@@ -47,7 +47,13 @@ def result_receipt(q,plan,run,png):
                 inference_executed=True,quality="unverified",
                 scope="BF16 reference route; no FP8/RNG parity or visual quality claim")
 
+def require_monolithic(out):
+    target=out/"staged-run.json"
+    require(not target.exists() and not target.is_symlink() and not any(out.glob("stage-*")),
+            "staged job; use tools/klein_staged.py status/advance")
+
 def inspect(out):
+    require_monolithic(out)
     q,p,job,plan=open_job(out)
     result=out/"result.json"
     if not result.exists():
@@ -66,6 +72,7 @@ def render(out,binary,weights,manifest,vae_source,backend):
     out=out.absolute();binary=binary.resolve(strict=True)
     require(type(backend) is int and backend in (0,1),"invalid backend")
     with exclusive(out,True):
+        require_monolithic(out)
         q,p,job,plan=open_job(out)
         for name in ("image.png","run.json","result.json"):
             path=out/name;require(not path.exists() and not path.is_symlink(),"output already exists; inspect existing job")
