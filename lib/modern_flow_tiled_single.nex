@@ -1,6 +1,7 @@
 # Fused single-stream block without the full QKV/MLP activation.
 use "modern_flow_tiled_attention.nex";
 use "modern_flow_single.nex";
+use "modern_flow_tiled_ff.nex";
 # cfg [n,heads,head_dim,hidden,tile,weight_panel,ff_panel,backend].
 # Names refer to this explicit synthetic OI checkpoint contract.
 fn mft_single(s,x,mod,phase,cfg,eps) {
@@ -23,15 +24,6 @@ fn mft_single(s,x,mod,phase,cfg,eps) {
     let z=mft_head_attention(mft_rotate_head(q,qgain,phase,n,hd,tile,eps),mft_rotate_head(k,kgain,phase,n,hd,tile,eps),v,n,hd,tile,backend);
     mft_accumulate(s,z,y,"linear2.weight",n,d+hidden,d,h*hd,hd,tile,panel,backend); h=h+1;
   }
-  let first=0;
-  while first<hidden {
-    let take=min(ff,hidden-first);
-    let gate=mft_project(s,a,"linear1.weight",n,d,width,3*d+first,take,tile,panel,backend);
-    let up=mft_project(s,a,"linear1.weight",n,d,width,3*d+hidden+first,take,tile,panel,backend);
-    let i=0; while i<len(gate) {
-      let g=gate[i]; let u=up[i]; let j=0;
-      while j<len(g) { g[j]=nx_silu(g[j])*u[j]; j=j+1; } i=i+1;
-    }
-    mft_accumulate(s,gate,y,"linear2.weight",n,d+hidden,d,d+first,take,tile,panel,backend); first=first+take;
-  } return mft_residual(x,y,mod,n,d,tile);
+  mft_ff_accumulate(s,a,y,"linear1.weight","linear2.weight",n,d,hidden,tile,panel,ff,backend,3*d,d);
+  return mft_residual(x,y,mod,n,d,tile);
 }
