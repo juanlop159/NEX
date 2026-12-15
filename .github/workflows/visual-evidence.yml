@@ -25,7 +25,7 @@ jobs:
           mkdir -p visual-evidence
           cd visual-evidence
           ../bin/nex-linux-amd64 run ../examples/image_lab.nex
-          ../bin/nex-linux-amd64 run ../examples/aurora.nex
+          ../bin/nex-linux-amd64 run ../examples/aurora.nex 640 400
           git rev-parse HEAD > revision.txt
           sha256sum *.png > SHA256SUMS
       - name: Preserve actual render files
