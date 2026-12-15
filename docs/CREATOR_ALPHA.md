@@ -66,6 +66,13 @@ Never edit a project in place: start a new gallery for changed prompt,
 dimensions, seed order or parameters.
 
 Inspect image-01/sd15.png, image-02/sd15.png and their result.json records.
+To compare results visually in a browser, create an offline review snapshot:
+
+    python3 -B tools/creator_alpha_review.py output/rain
+
+Open the reported review-<hash>.html file in your browser. It contains local
+thumbnails, seeds, progress and output links, with no scripts or remote requests.
+As rendering progresses, rerun the command to create a new immutable snapshot.
 Status checks stored job, token boundaries, prefix and final PNG integrity;
 it does not verify live weights, recompute output or assess aesthetics.
 An interruption before the initial per-variant identity/job files are fully
@@ -102,12 +109,14 @@ independently from numerical parity. Do not claim comparison to other
 models until there are actual outputs and a controlled comparison.
 
     python3 -B tests/creator_alpha_check.py
+    python3 -B tests/creator_alpha_probe_check.py
+    python3 -B tests/creator_alpha_review_check.py
     python3 -B tests/creator_alpha_motion_check.py /absolute/path/to/nex
 
-First test uses synthetic inference streams through real Vision file and
-resume logic; second uses a synthetic verified RGB still and the actual
-hosted NEX camera/movie commands. Neither tests pretrained image quality.
-The probe test checks real launcher logic with a synthetic tokenizer stream.
+Gallery, probe and review tests use synthetic inference/tokenizer streams
+through real Vision file, resume and verification logic. Motion test uses a
+synthetic verified RGB still and the actual hosted NEX camera/movie commands.
+None tests pretrained image quality.
 Physical M4 trial with pinned weights, 24-step gallery, independent visual
 inspection and exact-SHA full conformance remain required. No defaults or
 existing release changes.
