@@ -1,0 +1,27 @@
+# Explicit checkpoint evaluation on caller-supplied context and latent tokens.
+# Mode 0: synthetic geometry. Mode 1: fixed original Klein 4B geometry.
+use "../lib/modern_klein_velocity.nex";
+use "../lib/json.nex";
+fn mk_array(raw) {
+  let a=array(len(raw)); let i=0; while i<len(raw) { a[i]=raw[i]; i=i+1; } return a;
+}
+fn mk_tiles(raw) {
+  let a=list(); let i=0; while i<len(raw) { push(a,mk_array(raw[i])); i=i+1; } return a;
+}
+fn main() {
+  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,1);
+  let j=json_parse(read("klein-velocity.json")); assert(json_get(j,"schema")=="nex-klein-velocity/1");
+  let s=ne_open("klein-transformer.safetensors"); let g=mk_array(json_get(j,"geometry"));
+  let model=list();
+  if mode==1 {
+    model=mk_klein4b(s); assert(len(g)==7);
+    let i=0; while i<7 { assert(g[i]==model[4][i]); i=i+1; }
+    let a=json_get(j,"axes"); assert(len(a)==4 && a[0]==32 && a[1]==32 && a[2]==32 && a[3]==32);
+  } else { model=mk_model(s,g); }
+  let opts=mk_array(json_get(j,"opts")); assert(len(opts)==6); opts[5]=backend;
+  let out=mk_velocity(model,mk_tiles(json_get(j,"image")),mk_tiles(json_get(j,"context")),
+    mk_array(json_get(j,"ids")),mk_array(json_get(j,"axes")),json_get(j,"time"),opts);
+  print("NEX-KLEIN-VELOCITY/1"); let i=0;
+  while i<len(out) { print(out[i]); i=i+1; }
+  print("END NEX-KLEIN-VELOCITY/1");
+}

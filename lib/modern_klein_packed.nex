@@ -1,0 +1,29 @@
+# Optional two immutable publisher-named feature-major sidecars.
+# Verification against the original source is an external prerequisite.
+use "modern_klein_schedule.nex";
+fn mk_packed_session(original,side,entries) {
+  assert(len(original)==3); let out=list();
+  push(out,original[0]); push(out,original[1]); push(out,original[2]);
+  push(out,mk_session(side,entries)); return out;
+}
+fn mk_packed_dual(s,side,i,d,h) {
+  let root=concat(concat("double_blocks.",text(i)),"."); let a=list();
+  mk_alias(a,side,concat(root,"img_attn.proj.weight"),"image.proj.weight",ne_shape2(d,d));
+  mk_alias(a,side,concat(root,"img_mlp.2.weight"),"image.mlp_out.weight",ne_shape2(h,d));
+  mk_alias(a,side,concat(root,"txt_attn.proj.weight"),"text.proj.weight",ne_shape2(d,d));
+  mk_alias(a,side,concat(root,"txt_mlp.2.weight"),"text.mlp_out.weight",ne_shape2(h,d));
+  return mk_packed_session(s,side,a);
+}
+fn mk_packed_single(s,side,i,d,h) {
+  let root=concat(concat("single_blocks.",text(i)),"."); let a=list();
+  mk_alias(a,side,concat(root,"linear2.weight"),"linear2.weight",ne_shape2(d+h,d));
+  return mk_packed_session(s,side,a);
+}
+fn mk_attach_packed(model,double_side,single_side) {
+  let g=model[4]; let d=g[2]*g[3]; let h=g[4]; let a=list(); let b=list();
+  assert(len(double_side[2][1])==4*len(model[1]) && len(single_side[2][1])==len(model[2]));
+  let i=0;
+  while i<len(model[1]) { push(a,mk_packed_dual(model[1][i],double_side,i,d,h)); i=i+1; }
+  i=0; while i<len(model[2]) { push(b,mk_packed_single(model[2][i],single_side,i,d,h)); i=i+1; }
+  let out=list(); push(out,model[0]); push(out,a); push(out,b); push(out,model[3]); push(out,g); return out;
+}
