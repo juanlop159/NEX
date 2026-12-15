@@ -56,6 +56,9 @@ fn mk_model(s,g) {
   return model;
 }
 fn mk_klein4b(s) {
+  # Original publisher mode is BF16 only; this is not full SHA identity.
+  let entries=s[2][1]; let i=0;
+  while i<len(entries) { assert(entries[i][1]=="BF16"); i=i+1; }
   let g=array(7); g[0]=128; g[1]=7680; g[2]=24; g[3]=128; g[4]=9216; g[5]=5; g[6]=20;
   return mk_model(s,g);
 }

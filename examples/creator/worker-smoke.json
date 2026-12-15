@@ -1,0 +1,19 @@
+{
+  "schema": "nex-creator-worker/1",
+  "job": "fox-in-snow",
+  "request": {
+    "schema": "nex-creator-agent/1",
+    "kind": "image",
+    "prompt": "A red fox in snow, natural soft light, winter forest",
+    "negative": "blurry",
+    "preset": "smoke",
+    "seeds": [
+      17
+    ]
+  },
+  "budget": {
+    "wall_seconds_per_call": 900,
+    "max_matrix_mac": 1000000000000000000,
+    "max_png_bytes": 2097152
+  }
+}
