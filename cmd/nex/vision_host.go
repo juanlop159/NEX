@@ -65,11 +65,12 @@ func visMM(m, n, k int, x []float64, dx int, w []float64, dw int, y []float64, d
 func visionAffine(a []Val) Val {
 	x := visArray(a[0])
 	banks := *a[1].list()
+	dtype := a[2].str()
 	width := 2
-	if a[2].str() == "F32" {
+	if dtype == "F32" {
 		width = 4
 	} else {
-		visNeed(a[2].str() == "F16")
+		visNeed(dtype == "F16" || dtype == "BF16")
 	}
 	bias := visArray(a[3])
 	h, w := visInt(a[4], 1, 4096), visInt(a[5], 1, 4096)
@@ -98,7 +99,7 @@ func visionAffine(a []Val) Val {
 	for _, bank := range banks {
 		raw := bank.S
 		count := len(raw) / (width * k)
-		visNeed(visBackendPack(raw,width,count*k,weights))
+		visNeed(visDecodePanel(raw,dtype,count*k,weights))
 		if kernel == 1 {
 			visMM(rows, count, k, x, ci, weights, k, y[outFirst:], co, true)
 		} else {
@@ -323,4 +324,20 @@ func visionUp(a []Val) Val {
 		copy(row[2*w*c:], row[:2*w*c])
 	}
 	return visResult(y)
+}
+
+// BF16 is not IEEE binary16. Preserve every finite encoding including
+// subnormals and signed zeros; reject nonfinite values before conversion.
+// F16 and F32 keep the original backend-specific decoding path.
+func visDecodePanel(raw,dtype string,count int,dst []float64) bool {
+    width:=2
+    if dtype=="F32" {width=4} else if dtype!="F16" && dtype!="BF16" {return false}
+    if count<0 || count>len(dst) || len(raw)!=width*count {return false}
+    if dtype!="BF16" {return visBackendPack(raw,width,count,dst)}
+    for i:=0;i<count;i++ {
+        bits:=uint16(raw[2*i])|uint16(raw[2*i+1])<<8
+        if bits&0x7f80==0x7f80{return false}
+        dst[i]=float64(math.Float32frombits(uint32(bits)<<16))
+    }
+    return true
 }
