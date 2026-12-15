@@ -1,0 +1,83 @@
+# NIGHT PASSAGE — procedural optics study, not pretrained inference.
+# Perspective facade planes, mirrored wet pavement, rain, articulated coat silhouette.
+fn rs_sat(x) {return max(0,min(1,x));}
+fn rs_frac(x) {return x-floor(x);}
+fn rs_hash(x,y) {return rs_frac(sin(x*127.1+y*311.7)*43758.5453123);}
+fn rs_mix(a,b,t) {return a+(b-a)*t;}
+fn rs_smooth(a,b,x) {let t=rs_sat((x-a)/(b-a));return t*t*(3-2*t);}
+fn rs_gauss(x,y,a,b,r) {return exp(-((x-a)*(x-a)+(y-b)*(y-b))/(r*r));}
+fn rs_ellipse(x,y,a,b,rx,ry) {let u=(x-a)/rx;let v=(y-b)/ry;return u*u+v*v;}
+fn rs_segment(x,y,ax,ay,bx,by) {
+ let dx=bx-ax;let dy=by-ay;let t=rs_sat(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy));
+ return sqrt((x-ax-t*dx)*(x-ax-t*dx)+(y-ay-t*dy)*(y-ay-t*dy));
+}
+fn rs_person(x,y) {
+ if x<0.43 || x>0.61 || y<0.39 || y>0.87 {return 0;}
+ let head=1-rs_smooth(0.85,1.13,rs_ellipse(x,y,0.532,0.438,0.023,0.040));
+ let coat=0;
+ if y>=0.472 && y<=0.688 {let t=(y-0.472)/0.216;let half=0.037+0.014*sin(t*3.141592653589793)+0.009*t;
+  coat=(1-rs_smooth(half-0.002,half+0.002,abs(x-0.536+0.012*t)))*rs_smooth(0.471,0.488,y);}
+ let a=1-rs_smooth(0.012,0.016,rs_segment(x,y,0.505,0.504,0.474,0.625));
+ let b=1-rs_smooth(0.012,0.016,rs_segment(x,y,0.565,0.503,0.581,0.618));
+ let l=max(1-rs_smooth(0.014,0.018,rs_segment(x,y,0.509,0.674,0.484,0.780)),1-rs_smooth(0.010,0.013,rs_segment(x,y,0.484,0.780,0.471,0.854)));
+ let r=max(1-rs_smooth(0.014,0.018,rs_segment(x,y,0.539,0.673,0.563,0.771)),1-rs_smooth(0.010,0.013,rs_segment(x,y,0.563,0.771,0.550,0.845)));
+ let s=max(1-rs_smooth(0.78,1.13,rs_ellipse(x,y,0.465,0.855,0.021,0.010)),1-rs_smooth(0.78,1.13,rs_ellipse(x,y,0.555,0.847,0.020,0.009)));
+ return max(max(head,coat),max(max(a,b),max(max(l,r),s)));
+}
+# World-space facade, common color evaluation for incident/reflected rays.
+fn rs_wall(z,y,side) {
+ let bay=floor(z/4.2);let u=rs_frac(z/4.2);let level=floor(y/3.1);let v=rs_frac(y/3.1);
+ let n=rs_hash(floor(z*18),floor(y*19));let base=0.009+0.020*rs_hash(bay+side*7,level)+n*0.008;
+ if rs_frac(y*3.4)<0.06 || rs_frac(z*1.7+0.5*(floor(y*3.4)%2))<0.035 {base=base*0.45;}
+ let r=base*0.55;let g=base*0.8;let b=base*1.0;
+ if u>0.15 && u<0.84 && v>0.18 && v<0.80 {
+  let on=rs_hash(bay+17*side,level+3)>0.27;if level==0 {on=1;}
+  if on && abs(u-0.5)>0.019 && abs(v-0.50)>0.023 {
+   let warm=0.2+0.65*rs_hash(bay,level+side*5);if level==0 {warm=0.92;}
+   r=(0.14+0.52*warm)*(0.62+0.38*sin(v*3.141592653589793))*(0.73+0.27*rs_hash(floor(z*3),floor(y*4)));
+   g=r*(0.54+0.24*(1-warm));b=r*(0.22+0.60*(1-warm));
+  } else {r=0.004;g=0.012;b=0.020;}
+ }
+ if level==0 && v>0.89 && v<0.94 && u>0.10 && u<0.9 {r=0.45;g=0.25;b=0.09;}
+ if u<0.035 || v<0.035 {r=r*0.45;g=g*0.45;b=b*0.45;}
+ let out=array(3);out[0]=r;out[1]=g;out[2]=b;return out;
+}
+fn rs_tone(x) {return 255*sqrt(rs_sat(x/(0.8+x)));}
+fn main() {
+ let w=arg(0);let h=arg(1);assert(w>=64 && h>=64 && w<=1024 && h<=1024 && w*h*3<=1048576);
+ let img=array(w*h*3);let y=0;let horizon=0.425;let center=0.52;
+ while y<h {let x=0;while x<w {
+  let u=(x+0.5)/w;let v=(y+0.5)/h;let dx=(u-center)*1.9;let dy=(horizon-v)*1.2;
+  let z=4.3/max(abs(dx),0.0001);let hy=1.65+dy*z;let side=0;if dx>0 {side=1;}
+  let glow=rs_gauss(u,v,center,horizon,0.15);let grain=rs_hash(x+12,y+37);
+  let fog=exp(-z*0.029);let r=0.007+0.018*glow;let g=0.020+0.040*glow;let b=0.033+0.062*glow;
+  if hy>=0 && hy<17 && z<130 {let wall=rs_wall(z,hy,side);r=rs_mix(r,wall[0],fog);g=rs_mix(g,wall[1],fog);b=rs_mix(b,wall[2],fog);}
+  let ripple=sin(v*420+sin(u*37)*3)*0.006+sin(u*290+v*171)*0.002;
+  if dy<0 && hy<0 {
+   let zg=1.65/max(-dy,0.0001);let wet=0.37+0.40*rs_hash(floor(u*61+v*31),floor(v*151));
+   let broken=0.47+0.53*rs_smooth(0.1,0.8,rs_frac(sin((y+grain)*24.41)*2573.17));
+   let refl=rs_wall(z,max(0,-hy+ripple*z),side);let weight=fog*wet*broken*exp(-max(0,-hy)*0.018);
+   let road=0.004+0.013*exp(-zg*0.02)+0.008*grain;r=road+refl[0]*weight;g=road+0.009+refl[1]*weight;b=road+0.018+refl[2]*weight;
+   if abs(abs(dx)*zg-4.0)<0.11 {let curb=0.045*exp(-zg*0.05);r=r+curb;g=g+curb;b=b+curb;}
+   if v>0.856 {let s=1-0.62*rs_person(u+ripple*2,1.712-v)*exp(-(v-0.856)*5);r=r*s;g=g*s;b=b*s;}
+  }
+  let lamp=0;let pole=0;let j=0;
+  while j<4 {let depth=8+j*7;let lx=center+3.8/(1.9*depth);let ly=horizon-2/(1.2*depth);let bottom=horizon+1.65/(1.2*depth);let radius=0.10/(1+0.38*j);
+   lamp=lamp+0.19*rs_gauss(u,v,lx,ly,radius)+0.48*rs_gauss(u,v,lx,ly,radius*0.12);
+   if v>ly && v<bottom {pole=max(pole,1-rs_smooth(0.0015,0.0035,abs(u-lx)));}j=j+1;}
+  r=r*(1-0.68*pole)+lamp;g=g*(1-0.68*pole)+0.63*lamp;b=b*(1-0.68*pole)+0.27*lamp;
+  let red=rs_gauss(u,v,0.478,0.414,0.017)+0.35*rs_gauss(u,v,0.56,0.433,0.022);
+  let blue=rs_gauss(u,v,0.401,0.365,0.049)+0.45*rs_gauss(u,v,0.63,0.40,0.033);
+  r=r+0.22*red+0.025*blue;g=g+0.035*red+0.12*blue;b=b+0.022*red+0.23*blue;
+  let person=rs_person(u,v);
+  if person>0 {let rim=max(0,person-rs_person(u-0.0035,v));let cloth=0.004+0.002*(1+sin(u*122+v*16));r=rs_mix(r,cloth+rim*0.085,person);g=rs_mix(g,cloth+0.004+rim*0.058,person);b=rs_mix(b,cloth+0.008+rim*0.031,person);}
+  let rx=u*w+v*h*0.28;let cell=floor(rx/9);let ry=v*h;let phase=rs_hash(cell,17)*69;let drop=rs_frac((ry+phase)/69);let streak=0;
+  if rs_hash(cell,floor((ry+phase)/69))>0.42 && drop<0.31 {streak=(1-rs_smooth(0.025,0.105,abs(rs_frac(rx/9)-0.5)))*(1-drop/0.31);}
+  let rx2=u*w+v*h*0.39;let cell2=floor(rx2/21);let ph2=rs_hash(cell2,7)*113;let d2=rs_frac((ry+ph2)/113);
+  if rs_hash(cell2,floor((ry+ph2)/113)+91)>0.72 && d2<0.27 {streak=streak+3*(1-rs_smooth(0.005,0.055,abs(rs_frac(rx2/21)-0.5)))*(1-d2/0.27);}
+  r=r+0.015*streak;g=g+0.021*streak;b=b+0.027*streak;
+  let vig=1-0.48*rs_smooth(0.21,0.78,sqrt((u-0.5)*(u-0.5)+(v-0.5)*(v-0.5)));let grain2=(grain-0.5)*4;
+  let p=(y*w+x)*3;img[p]=rs_tone(max(0,r)*vig)+grain2;img[p+1]=rs_tone(max(0,g)*vig)+grain2;img[p+2]=rs_tone(max(0,b)*vig)+grain2;x=x+1;
+ }y=y+1;}
+ png("rain-study.png",w,h,img);print("NEX NIGHT PASSAGE / procedural RGB");
+}

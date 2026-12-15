@@ -46,10 +46,15 @@ def test(root,full):
         ("import time;time.sleep(8)",1,4096,"wall-budget"),
         ('print("x"*100000)',3,4096,"stdout-budget"),
         ('import sys;print("x"*2000000,file=sys.stderr)',3,4096,"stderr-budget"),
-        ('import subprocess,sys;subprocess.Popen([sys.executable,"-c","import time;time.sleep(8)"])',1,4096,"wall-budget"))):
+        ("import subprocess,sys;subprocess.Popen([sys.executable,'-c',\"import time;from pathlib import Path;time.sleep(2);Path('escaped').write_text('unexpected')\"])",1,4096,"wall-budget"))):
         work=root/f"process{i}";work.mkdir()
         r=invoke_stage([sys.executable,"-c",code],work,sec,limit)
-        assert r["reason"]==reason and r["exit_code"]!=0,r
+        assert r["reason"]==reason,r
+        if i<3:assert r["exit_code"]!=0,r
+        else:
+            # The parent may already have exited successfully.
+            time.sleep(2)
+            assert not (work/"escaped").exists(),"descendant survived timeout"
         assert r["stdout_bytes"]<=limit and r["stderr_bytes"]<=1024*1024
         assert (work/"stdout.txt").stat().st_size==r["stdout_bytes"]
         assert (work/"stderr.txt").stat().st_size==r["stderr_bytes"]
