@@ -1,0 +1,39 @@
+name: NEX procedural invariant parity
+on:
+  push:
+    branches: [research/procedural-loop-invariants]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [run, interpret]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - name: Build exact NEX runtime
+        run: sh build.sh
+      - name: Require baseline PNG byte equality
+        run: |
+          set -o pipefail
+          python3 -B tests/procedural_invariants_check.py "$PWD/bin/nex-linux-amd64" "${{ matrix.route }}" | tee procedural-parity.jsonl
+      - name: Preserve benchmark observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: procedural-parity-${{ matrix.route }}
+          path: procedural-parity.jsonl
+          if-no-files-found: warn
+          retention-days: 7
