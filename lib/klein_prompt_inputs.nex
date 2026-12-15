@@ -1,0 +1,24 @@
+# Initial image noise and four-axis position IDs for no-reference FLUX.2.
+# The RNG is NEX's existing Park-Miller/Box-Muller reference, not torch RNG.
+use "modern_flow_tiles.nex";
+use "image_model.nex";
+fn kp_positions(nt,ph,pw) {
+  mf_int(nt,1,512); mf_int(ph,1,32); mf_int(pw,1,32);
+  let ids=array(4*(nt+ph*pw)); let i=0;
+  while i<nt { ids[4*i+3]=i; i=i+1; }
+  i=0; while i<ph*pw {
+    let at=4*(nt+i); ids[at+1]=floor(i/pw); ids[at+2]=i%pw; i=i+1;
+  } return ids;
+}
+# Use channel-major random draws to match the publisher's latent tensor
+# layout, before mapping into pixel-major token tiles. Numerical draws
+# deliberately use a distinct, named deterministic RNG.
+fn kp_noise(ph,pw,d,tile,seed) {
+  mf_int(ph,1,32); mf_int(pw,1,32); mf_int(d,1,128);
+  let n=ph*pw; mft_config(n,d,tile); let noise=im_noise(n*d,seed);
+  let out=mft_zero(n,d,tile); let p=0;
+  while p<n {
+    let a=out[floor(p/tile)]; let j=0;
+    while j<d { a[(p%tile)*d+j]=noise[j*n+p]; j=j+1; } p=p+1;
+  } return out;
+}

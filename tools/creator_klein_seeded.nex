@@ -1,0 +1,50 @@
+# Seeded token-to-image route: no huge JSON noise payload required.
+use "../lib/qwen_klein_vae.nex";
+use "../lib/klein_prompt_inputs.nex";
+use "../lib/json.nex";
+fn kp_array(raw) {
+  let a=array(len(raw)); let i=0;
+  while i<len(raw) { a[i]=raw[i]; i=i+1; } return a;
+}
+fn kp_equal(a,b,n) {
+  nt_shape(a,n); nt_shape(b,n); let i=0;
+  while i<n { assert(a[i]==b[i]); i=i+1; } return 1;
+}
+fn main() {
+  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,1); let trace=mf_int(arg(2),0,1);
+  let j=json_parse(read("klein-seeded.json")); assert(json_get(j,"schema")=="nex-klein-seeded/1");
+  let q=json_get(j,"qwen"); let k=json_get(j,"klein"); let v=json_get(j,"vae");
+  let qg=kp_array(json_get(q,"geometry")); let taps=kp_array(json_get(q,"taps"));
+  let qopts=kp_array(json_get(q,"opts")); assert(len(qopts)==4); qopts[3]=backend;
+  let tokens=kp_array(json_get(q,"ids")); let valid=json_get(q,"valid"); let n=mf_int(len(tokens),1,512);
+  let positions=array(n); let i=0; while i<n { positions[i]=i; i=i+1; }
+  let kg=kp_array(json_get(k,"geometry")); let axes=kp_array(json_get(k,"axes"));
+  let kopts=kp_array(json_get(k,"opts")); assert(len(kopts)==6); kopts[5]=backend;
+  let steps=mf_int(json_get(k,"steps"),1,200);
+  let vg=kp_array(json_get(v,"geometry")); let vopts=kp_array(json_get(v,"opts"));
+  let ph=mf_int(json_get(v,"patch_height"),1,32); let pw=mf_int(json_get(v,"patch_width"),1,32);
+  let seed=mf_int(json_get(j,"seed"),1,2147483646);
+  assert(kopts[0]==ph*pw && kopts[1]==n && kg[0]==4*vg[0] && kg[1]==3*qg[1] && len(vopts)==2);
+  if mode==1 {
+    kp_equal(qg,qw4b_geometry(),7); kp_equal(taps,qw4b_taps(),3); assert(n==512);
+    kp_equal(vg,fv_flux2_geometry(),7); assert(steps==4);
+    assert(len(axes)==4 && axes[0]==32 && axes[1]==32 && axes[2]==32 && axes[3]==32);
+  }
+  let tile=min(mf_int(kopts[2],1,ph*pw+n),ph*pw);
+  fv_preflight(ph,pw,vg,tile,vopts[0],vopts[1],backend);
+  let shards=list(); let model=list(); let s=ne_open("klein-transformer.safetensors");
+  if mode==1 {
+    push(shards,ne_open("model-00001-of-00003.safetensors"));
+    push(shards,ne_open("model-00002-of-00003.safetensors"));
+    push(shards,ne_open("model-00003-of-00003.safetensors"));
+    model=mk_klein4b(s); kp_equal(kg,model[4],7);
+  } else {
+    push(shards,ne_open("qwen-0.safetensors")); push(shards,ne_open("qwen-1.safetensors"));
+    model=mk_model(s,kg);
+  }
+  let qmodel=qw_model(shards,qg,taps);
+  let out=qkv_image(qmodel,model,ne_open("flux2-decoder.safetensors"),tokens,positions,valid,qopts,
+    kp_noise(ph,pw,kg[0],tile,seed),kp_positions(n,ph,pw),axes,steps,kopts,ph,pw,vg,vopts);
+  png("flux2.png",16*pw,16*ph,fv_rgb8(out));
+  print("NEX-KLEIN-SEEDED/1"); if trace==1 { print(out); } print("END NEX-KLEIN-SEEDED/1");
+}

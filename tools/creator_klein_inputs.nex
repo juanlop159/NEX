@@ -1,0 +1,9 @@
+# Weight-free diagnostic of the exact native input constructors.
+use "../lib/klein_prompt_inputs.nex";
+fn main() {
+  let nt=arg(0); let ph=arg(1); let pw=arg(2); let d=arg(3);
+  let tile=arg(4); let seed=arg(5);
+  let ids=kp_positions(nt,ph,pw); let noise=kp_noise(ph,pw,d,tile,seed);
+  print("NEX-KLEIN-INPUTS/1"); print(ids); let i=0;
+  while i<len(noise) { print(noise[i]); i=i+1; } print("END NEX-KLEIN-INPUTS/1");
+}

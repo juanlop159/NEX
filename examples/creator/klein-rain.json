@@ -1,0 +1,11 @@
+{
+  "schema": "nex-klein-prompt/1",
+  "prompt": "A man in a charcoal coat walking under heavy rain at night, reflections on wet pavement, cinematic street photography, warm storefront lights",
+  "width": 512,
+  "height": 384,
+  "seed": 17,
+  "budget": {
+    "wall_seconds": 3600,
+    "max_png_bytes": 2097152
+  }
+}
