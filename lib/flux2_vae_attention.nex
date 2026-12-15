@@ -1,0 +1,38 @@
+# Global bottleneck attention with bounded query windows and full K/V.
+use "flux2_vae_conv.nex";
+use "online_attention.nex";
+fn fv_att_entry(s,name,c) {
+  fv_norm_entry(s,concat(name,".group_norm"),c);
+  fv_conv_entry(s,concat(name,".to_q"),c,c,1,2);
+  fv_conv_entry(s,concat(name,".to_k"),c,c,1,2);
+  fv_conv_entry(s,concat(name,".to_v"),c,c,1,2);
+  fv_conv_entry(s,concat(name,".to_out.0"),c,c,1,2); return 1;
+}
+fn fv_flat(x,h,w,c,tile) {
+  let n=fv_check(x,h,w,c,tile); nt_dim(h*w*c);
+  let out=array(h*w*c); let t=0;
+  while t<n {
+    let a=x[t]; let i=0;
+    while i<len(a) { out[t*tile*c+i]=a[i]; i=i+1; } t=t+1;
+  } return out;
+}
+fn fv_att(s,x,name,h,w,c,tile,panel,backend,groups) {
+  let n=h*w; nt_dim(n*c); assert(2*n*n*c<=250000000000);
+  let a=fv_norm(s,x,concat(name,".group_norm"),h,w,c,tile,groups);
+  let q=fv_conv(s,a,concat(name,".to_q"),h,w,c,c,1,2,tile,panel,backend);
+  let k=fv_flat(fv_conv(s,a,concat(name,".to_k"),h,w,c,c,1,2,tile,panel,backend),h,w,c,tile);
+  let v=fv_flat(fv_conv(s,a,concat(name,".to_v"),h,w,c,c,1,2,tile,panel,backend),h,w,c,tile);
+  let out=fv_zero(h,w,c,tile); let cap=min(tile,floor(50000000/(2*n*c))); assert(cap>=1);
+  let t=0;
+  while t<len(q) {
+    let rows=fv_count(h,w,tile,t); let start=0;
+    while start<rows {
+      let take=min(cap,rows-start); let hi=array(take); let j=0;
+      while j<take { hi[j]=n; j=j+1; }
+      let z=no_mha(mf_slice(q[t],start*c,take*c),k,v,array(take),hi,take,n,1,c,c,min(32,n));
+      let dest=out[t]; j=0;
+      while j<len(z) { dest[start*c+j]=z[j]; j=j+1; } start=start+take;
+    } t=t+1;
+  }
+  return fv_add(x,fv_conv(s,out,concat(name,".to_out.0"),h,w,c,c,1,2,tile,panel,backend),h,w,c,tile);
+}
