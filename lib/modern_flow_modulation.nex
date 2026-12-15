@@ -31,7 +31,7 @@ fn mf_swiglu(x,rows,hidden) {
 }
 fn mf_linear(x,w,rows,di,dout) {
   # Reference matrix layout [input,output]; no implicit bias.
-  return nt_matmul_fast(x,w,rows,di,dout);
+  return nt_matmul(x,w,rows,di,dout);
 }
 fn mf_modulation(vec,w,d,count) {
   mf_int(count,1,2); nt_shape(vec,d); let v=array(d); let i=0;
