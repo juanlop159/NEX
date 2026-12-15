@@ -6,9 +6,14 @@ contract, not a claim of delivered capabilities or a release schedule.
 ## North star
 
 NEX is a general-purpose open-source language and computational platform.
-Develop it so a coding agent (Claude, GPT, Kalel or any other) can write
-editable, reproducible NEX programs to generate, edit and compose images,
-video, graphics, physically modeled worlds, music and sound locally.
+Develop it so a user can ask an assistant in natural language to generate,
+edit or compose images, video, graphics, physically modeled worlds, music
+and sound using NEX locally. The assistant invokes stable jobs or writes
+editable, reproducible NEX programs as needed; the user should not need
+to learn NEX, write code, or buy a separate generation subscription.
+The assistant must actually have tool access to the runtime. Local
+compute and model licenses remain real constraints. See [Creator Agent](CREATOR_AGENT.md)
+for the experimental assistant-facing contract.
 Aim toward the usefulness and visual fidelity of leading creative AI
 services such as Seedance, Nano Banana and GPT Image, without requiring
 their proprietary inference APIs. These are quality targets, not parity
