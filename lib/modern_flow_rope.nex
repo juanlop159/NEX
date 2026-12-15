@@ -1,0 +1,36 @@
+# Multi-axis rotary phases, cached per token (not per head).
+use "modern_flow_layout.nex";
+fn mf_axes(axes,d) {
+  mf_int(len(axes),1,4); mf_int(d,2,256); let total=0; let i=0;
+  while i<len(axes) { mf_int(axes[i],2,256); assert(axes[i]%2==0); total=total+axes[i]; i=i+1; }
+  assert(total==d); return d;
+}
+fn mf_phases(ids,axes,n,d,theta) {
+  mf_axes(axes,d); mf_int(n,1,4096); assert(theta>1 && theta<=1e12);
+  nt_shape(ids,n*len(axes)); nt_finite(ids); nt_dim(n*d);
+  let out=array(n*d); let i=0;
+  while i<n {
+    let a=0; let off=0;
+    while a<len(axes) {
+      let p=ids[i*len(axes)+a]; assert(abs(p)<=1000000);
+      let j=0; while j<axes[a] {
+        let angle=p*exp((0-j/axes[a])*log(theta));
+        out[i*d+off+j]=cos(angle); out[i*d+off+j+1]=sin(angle); j=j+2;
+      } off=off+axes[a]; a=a+1;
+    } i=i+1;
+  } return out;
+}
+fn mf_rotate(x,phase,n,heads,d,inverse) {
+  mf_int(heads,1,32); mf_int(n,1,4096); mf_int(d,2,256); mf_int(inverse,0,1); assert(d%2==0);
+  nt_shape(x,n*heads*d); nt_shape(phase,n*d); nt_finite(x); nt_finite(phase);
+  let out=array(len(x)); let i=0;
+  while i<n {
+    let h=0; while h<heads {
+      let j=0; while j<d {
+        let cs=phase[i*d+j]; let sn=phase[i*d+j+1]; if inverse { sn=0-sn; }
+        let k=(i*heads+h)*d+j;
+        out[k]=x[k]*cs-x[k+1]*sn; out[k+1]=x[k]*sn+x[k+1]*cs; j=j+2;
+      } h=h+1;
+    } i=i+1;
+  } return out;
+}

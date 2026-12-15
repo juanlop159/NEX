@@ -1,0 +1,12 @@
+use "../lib/modern_flow_range.nex";
+use "../lib/json.nex";
+fn main() {
+  let j=json_parse(read("modern-range.json")); assert(json_get(j,"schema")=="nex-modern-flow-range/1");
+  let raw=json_get(j,"x"); let x=array(len(raw)); let i=0;
+  while i<len(raw) { x[i]=raw[i]; i=i+1; }
+  let y=mf_oi_window(ne_open("modern-weights.safetensors"),x,"fused.weight",json_get(j,"rows"),
+    json_get(j,"input"),json_get(j,"output"),json_get(j,"first"),json_get(j,"count"),json_get(j,"panel"),arg(0));
+  let s="["; i=0;
+  while i<len(y) { if i>0 { s=concat(s,","); } s=concat(s,text(y[i])); i=i+1; }
+  print(concat(s,"]"));
+}

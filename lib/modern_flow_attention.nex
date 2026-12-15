@@ -1,0 +1,29 @@
+# Head-normalized joint attention over text and visual tokens.
+use "modern_flow_rope.nex";
+use "modern_flow_modulation.nex";
+fn mf_columns(x,rows,width,start,count) {
+  nt_shape(x,rows*width); nt_dim(rows*count);
+  assert(start>=0 && floor(start)==start && count>=1 && floor(count)==count && start+count<=width);
+  let y=array(rows*count); let i=0;
+  while i<len(y) { y[i]=x[floor(i/count)*width+start+i%count]; i=i+1; } return y;
+}
+fn mf_join_columns(x,y,rows,d,e) {
+  nt_shape(x,rows*d); nt_shape(y,rows*e); nt_dim(rows*(d+e));
+  let out=array(rows*(d+e)); let i=0;
+  while i<rows {
+    let j=0; while j<d { out[i*(d+e)+j]=x[i*d+j]; j=j+1; }
+    j=0; while j<e { out[i*(d+e)+d+j]=y[i*e+j]; j=j+1; } i=i+1;
+  } return out;
+}
+fn mf_qkv(packed,qgain,kgain,rows,heads,hd,eps) {
+  let d=heads*hd; nt_shape(packed,rows*3*d); nt_shape(qgain,hd); nt_shape(kgain,hd);
+  let q=nx_rms(mf_columns(packed,rows,3*d,0,d),qgain,rows*heads,hd,eps);
+  let k=nx_rms(mf_columns(packed,rows,3*d,d,d),kgain,rows*heads,hd,eps);
+  let v=mf_columns(packed,rows,3*d,2*d,d); let out=list(); push(out,q); push(out,k); push(out,v); return out;
+}
+fn mf_attention(q,k,v,phase,n,heads,hd) {
+  let a=mf_rotate(q,phase,n,heads,hd,0); let b=mf_rotate(k,phase,n,heads,hd,0);
+  # Small independent reference cap. No causal mask: both streams attend jointly.
+  assert(n*n*heads*hd*2<=50000000);
+  return nx_mha(a,b,v,n,n,heads,hd,hd);
+}

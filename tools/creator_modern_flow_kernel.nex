@@ -1,0 +1,25 @@
+# Small synthetic model fixture. The format is a mathematical test contract.
+use "../lib/modern_flow_stack.nex";
+use "../lib/json.nex";
+fn mf_array_text(a) {
+  let s="["; let i=0;
+  while i<len(a) { if i>0 { s=concat(s,","); } s=concat(s,text(a[i])); i=i+1; }
+  return concat(s,"]");
+}
+fn main() {
+  let j=json_parse(read("modern-flow.json")); assert(json_get(j,"schema")=="nex-modern-flow-kernel/1");
+  let mode=json_get(j,"mode"); let y=array(1);
+  if mode=="stack" {
+    y=mf_stack(json_get(j,"img"),json_get(j,"txt"),json_get(j,"ids"),json_get(j,"axes"),json_get(j,"cfg"),
+      json_get(j,"double"),json_get(j,"single"),json_get(j,"imod"),json_get(j,"tmod"),json_get(j,"smod"),json_get(j,"lastmod"),json_get(j,"lastw"));
+  } else { if mode=="rope" {
+    let x=json_get(j,"x"); let n=json_get(j,"n"); let heads=json_get(j,"heads"); let d=json_get(j,"d");
+    let p=mf_phases(json_get(j,"ids"),json_get(j,"axes"),n,d,json_get(j,"theta"));
+    y=mf_rotate(x,p,n,heads,d,json_get(j,"inverse"));
+  } else { if mode=="pack" || mode=="unpack" {
+    let s=json_get(j,"shape"); assert(len(s)==7);
+    if mode=="pack" { y=mf_pack(json_get(j,"x"),s[0],s[1],s[2],s[3],s[4],s[5],s[6]); }
+    else { y=mf_unpack(json_get(j,"x"),s[0],s[1],s[2],s[3],s[4],s[5],s[6]); }
+  } else { assert(mode=="time"); y=mf_time(json_get(j,"t"),json_get(j,"d"),json_get(j,"scale"),json_get(j,"period")); } } }
+  print(concat(concat("{\"schema\":\"nex-modern-flow-result/1\",\"values\":",mf_array_text(y)),"}"));
+}
