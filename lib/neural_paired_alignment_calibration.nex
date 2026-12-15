@@ -1,0 +1,47 @@
+# Conservative semantic ablation in RGB8: a positive choice must beat
+# neutral, original and swapped captions on the same target/noise pairs.
+use "neural_paired_calibration.nex";
+fn npa_alignment(matched,swapped) {
+  assert(len(matched[1])==len(swapped[1]) && len(matched[1])>0);
+  let minmargin=1e100; let i=0;
+  while i<len(matched[1]) {
+    let margin=swapped[1][i][0][0]-matched[1][i][0][0]; minmargin=min(minmargin,margin); i=i+1;
+  }
+  let total=swapped[0][0]-matched[0][0]; let pass=0;
+  if minmargin>0 && total>0 && npt_guard(swapped[1],matched[1],0) { pass=1; }
+  let out=array(4); out[0]=pass; out[1]=total; out[2]=minmargin; out[3]=len(matched[1]); return out;
+}
+fn npa_select(base,fit,bank,steps,method,spatial,temporal,pair) {
+  npt_same_parent(base,fit); let swap=npt_swapped(bank);
+  let neutral=npt_score(base,bank,steps,method,spatial,temporal,pair,0);
+  let prior=npt_score(base,bank,steps,method,spatial,temporal,pair,1);
+  let wrong=npt_score(base,swap,steps,method,spatial,temporal,pair,1);
+  let align=npa_alignment(prior,wrong); let choice=0; let best=neutral[0][0]; let rows=list();
+  if align[0] && npt_guard(neutral[1],prior[1],0) && prior[0][0]<best { choice=0-1; best=prior[0][0]; }
+  let i=1;
+  while i<=4 {
+    let r=npt_score(fit,bank,steps,method,spatial,temporal,pair,i/4);
+    let s=npt_score(fit,swap,steps,method,spatial,temporal,pair,i/4);
+    let ag=npa_alignment(r,s); let ng=npt_guard(neutral[1],r[1],0); let pg=npt_guard(prior[1],r[1],0);
+    let row=list(); push(row,i*250); push(row,ng); push(row,pg); push(row,ag[0]); push(row,ag[1]); push(row,ag[2]);
+    let k=0; while k<13 { push(row,r[0][k]); k=k+1; }
+    k=0; while k<13 { push(row,s[0][k]); k=k+1; } push(rows,row);
+    if ng && pg && ag[0] && r[0][0]<best && r[0][0]<prior[0][0] { choice=i*250; best=r[0][0]; }
+    i=i+1;
+  }
+  let out=list(); push(out,choice); push(out,neutral[0]); push(out,prior[0]); push(out,wrong[0]); push(out,align); push(out,rows); return out;
+}
+fn npa_confirm(base,fit,bank,steps,method,spatial,temporal,pair,choice) {
+  npt_same_parent(base,fit); nlf_int(choice,0-1,1000); assert(choice==0-1 || choice%250==0);
+  let swap=npt_swapped(bank); let neutral=npt_score(base,bank,steps,method,spatial,temporal,pair,0);
+  let prior=npt_score(base,bank,steps,method,spatial,temporal,pair,1);
+  let chosen=neutral; let wrong=neutral;
+  if choice==0-1 { chosen=prior; wrong=npt_score(base,swap,steps,method,spatial,temporal,pair,1); }
+  else { if choice>0 {
+    chosen=npt_score(fit,bank,steps,method,spatial,temporal,pair,choice/1000);
+    wrong=npt_score(fit,swap,steps,method,spatial,temporal,pair,choice/1000);
+  } }
+  let flags=array(2); flags[0]=npt_guard(neutral[1],chosen[1],0); flags[1]=npt_guard(prior[1],chosen[1],0);
+  let out=list(); push(out,neutral[0]); push(out,prior[0]); push(out,chosen[0]); push(out,wrong[0]); push(out,flags);
+  push(out,npa_alignment(chosen,wrong)); return out;
+}
