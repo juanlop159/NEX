@@ -73,6 +73,30 @@ def main():
                     assert err<2e-7,(method,i,err)
                 print(route,method,'max parameter gradient error',maxerr,flush=True)
                 route_outputs.append(q)
+            # Actual guarded training: accept only an improving objective with no
+            # per-target or pair metric regression, or leave weights untouched.
+            fit=d/'motion-factorized-flow.json';report=d/'motion-training.json'
+            fit.unlink(missing_ok=True);report.unlink(missing_ok=True)
+            args=(211,1,1,750,1000,500,700,1250,1,25,1,1,0)
+            call('creator_motion_train.nex',-1,*args)
+            assert not fit.exists() and not report.exists()
+            call('creator_motion_train.nex',0,*args)
+            fitted=json.loads(fit.read_text());result=json.loads(report.read_text())
+            assert fitted['base']==visual and fitted['encoder']==meta and fitted['config']==c
+            params=(1,1,.75,1,.5,.7,1.25)
+            before,mb=motion_loss(ck,rows,*params);after,ma=motion_loss(fitted,rows,*params)
+            near(result['metrics'][0],before+mb);near(result['metrics'][1],after+ma)
+            assert after[0]<=before[0]+1e-10
+            for layout,start,x,y,ca,cb in rows:
+                dims=(layout['frames'],layout['width'],layout['height'],.7,1.25)
+                u=decode(ck,ca,layout,start,1,1,1);v=decode(ck,cb,layout,start,1,1,1)
+                p=decode(fitted,ca,layout,start,1,1,1);q=decode(fitted,cb,layout,start,1,1,1)
+                delta=lambda a,b:[i-j for i,j in zip(a,b)]
+                for old,new,target in ((u,p,x),(v,q,y),(delta(u,v),delta(p,q),delta(x,y))):
+                    prev=oracle(old,target,*dims)[0];cur=oracle(new,target,*dims)[0]
+                    assert all(a<=b+1e-10 for a,b in zip(cur,prev))
+            if result['accepted_rate']==[0]:assert fitted['weights']==w
+            route_outputs.append((fitted,result))
             outputs.append(route_outputs)
         if len(outputs)==2:assert outputs[0]==outputs[1]
         assert (model.read_bytes(),source.read_bytes())==original
