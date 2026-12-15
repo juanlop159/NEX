@@ -42,7 +42,7 @@ fn qw_layer(shards,g,i) {
 }
 fn qw_model(shards,g,taps) {
   qw_geometry(g); mf_int(len(shards),1,8);
-  assert(len(taps)==3 && taps[0]>=1 && taps[0]<taps[1] && taps[1]<taps[2] && taps[2]<=g[6]);
+  assert(len(taps)==3); mf_int(taps[0],1,g[6]-1); mf_int(taps[1],taps[0]+1,g[6]-1); mf_int(taps[2],taps[1]+1,g[6]-1);
   let emb=qw_find(shards,"model.embed_tokens.weight",ne_shape2(g[0],g[1]));
   let layers=list(); let i=0;
   while i<taps[2] { push(layers,qw_layer(shards,g,i)); i=i+1; }
