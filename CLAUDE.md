@@ -34,3 +34,13 @@ For a photo/cutout camera shot, see the layered camera section of docs/CREATOR.m
 For the supplied-depth route, optional harmonic completion is classical interpolation and does not create correct hidden surfaces. The separate masked CIFAR10 experiment is 32x32 and uses the full U-Net; never market it as high-resolution inpainting or a replacement for a production generator.
 
 The original-weight 64px two-step Creator route passed numerical/RGB parity at 09b2d00, but produced an abstract/blurry image. ASCII prompts, 128px and CFG routes are experimental; check exact-SHA evidence before claiming support or quality. Keep checkpoint hashes/licensing separate; no redistributed weights. See docs/CREATOR.md.
+
+## Assistant execution target
+
+The user device is a client, not the required inference host. Follow the
+execution-location contract in docs/DIRECTION.md: prefer authorized
+assistant-hosted/headless compute or a configured worker for generation.
+Local MCP and M4 tests are optional deployment routes, not prerequisites
+for the user or ceilings on model quality. Never infer that a provider
+chat has arbitrary runtime, GPU, or internal generation access. Report
+actual executor support, compute limits, asset licenses and artifacts.
