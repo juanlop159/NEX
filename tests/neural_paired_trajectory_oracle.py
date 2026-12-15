@@ -59,3 +59,29 @@ def evaluate(base,fit,bank,steps,method,spatial,temporal,pair_weight):
     neutral,n=loss(base,bank,*args,0);before,b=loss(base,bank,*args);after,a=loss(fit,bank,*args)
     swapped,_=loss(fit,[(l,s,x,y,c2,c1) for l,s,x,y,c1,c2 in bank],*args)
     return dict(neutral=neutral,before=before,after=after,swapped=swapped,guard_pass=[guard(b,a),guard(n,a)])
+
+def byte(x):
+    return math.floor(127.5*(1+max(-1,min(1,x)))+.5)
+def score(ck,bank,steps,method,spatial,temporal,pair_weight,gain):
+    result=[]
+    for layout,start,x,y,a,b in bank:
+        pa=decode(ck,a,layout,start,steps,method,gain);pb=decode(ck,b,layout,start,steps,method,gain)
+        result.append(objective(*[[byte(v) for v in r] for r in (pa,pb,x,y)],layout,spatial,temporal,pair_weight))
+    return [math.fsum(r[0][i] for r in result)/len(result) for i in range(13)],result
+def select(base,fit,bank,steps,method,spatial,temporal,pair_weight):
+    args=(steps,method,spatial,temporal,pair_weight)
+    n,nrows=score(base,bank,*args,0);p,prows=score(base,bank,*args,1)
+    best=n[0];choice=0;trials=[]
+    if guard(nrows,prows) and p[0]<best:choice,best=-1,p[0]
+    for i in range(1,5):
+        q,rows=score(fit,bank,*args,i/4)
+        ng,pg=guard(nrows,rows),guard(prows,rows);trials.append([250*i,ng,pg,*q])
+        if ng and pg and q[0]<best and q[0]<p[0]:choice,best=i*250,q[0]
+    return dict(choice_q1000=choice,neutral=n,prior=p,trials=trials)
+def confirm(base,fit,bank,steps,method,spatial,temporal,pair_weight,choice):
+    args=(steps,method,spatial,temporal,pair_weight)
+    n,nrows=score(base,bank,*args,0);p,prows=score(base,bank,*args,1)
+    if choice==-1:q,rows=p,prows
+    elif choice==0:q,rows=n,nrows
+    else:q,rows=score(fit,bank,*args,choice/1000)
+    return dict(choice_q1000=choice,neutral=n,prior=p,chosen=q,guard_pass=[guard(nrows,rows),guard(prows,rows)])
