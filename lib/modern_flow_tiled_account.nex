@@ -1,0 +1,18 @@
+# Structural accounting only, not an allocator or measured RSS.
+use "modern_flow_tiles.nex";
+fn mft_account(n,heads,hd,hidden,tile,panel,ff) {
+  mf_int(heads,1,32); mf_int(hd,2,256); mf_int(hidden,1,12288);
+  mf_int(panel,1,1024); mf_int(ff,1,hidden); assert(hd%2==0);
+  let d=heads*hd; let count=mft_config(n,d,tile);
+  mft_config(n,hd,tile); mft_config(n,ff,tile); nt_dim(n*hd);
+  let width=3*d+2*hidden; let out=array(12);
+  assert(width<=65536 && d+hidden<=65536);
+  out[0]=n; out[1]=d; out[2]=width; out[3]=count;
+  out[4]=n*width; out[5]=tile*d; out[6]=n*hd; out[7]=tile*ff;
+  out[8]=min(panel,min(floor(1048576/d),floor(50000000/(tile*d))))*d;
+  out[9]=n*d*width+n*d*(d+hidden)+2*n*n*d;
+  # Logical long-lived x, normalized x, residual accumulator.
+  # Temporary allocations, GC, host buffers and output are not included.
+  out[10]=3*n*d; out[11]=n*ff; assert(out[9]<=250000000000);
+  return out;
+}

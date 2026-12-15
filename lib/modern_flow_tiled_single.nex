@@ -1,0 +1,29 @@
+# Fused single-stream block without the full QKV/MLP activation.
+use "modern_flow_tiled_attention.nex";
+use "modern_flow_single.nex";
+use "modern_flow_tiled_ff.nex";
+# cfg [n,heads,head_dim,hidden,tile,weight_panel,ff_panel,backend].
+# Names refer to this explicit synthetic OI checkpoint contract.
+fn mft_single(s,x,mod,phase,cfg,eps) {
+  assert(len(cfg)==8); let n=mf_int(cfg[0],1,4096); let heads=mf_int(cfg[1],1,32);
+  let hd=mf_int(cfg[2],2,256); let hidden=mf_int(cfg[3],1,12288); let d=heads*hd;
+  let tile=mf_int(cfg[4],1,n); let panel=mf_int(cfg[5],1,1024); let ff=mf_int(cfg[6],1,hidden);
+  let backend=mf_int(cfg[7],0,1); let width=3*d+2*hidden;
+  assert(width<=65536 && d+hidden<=65536 && hd%2==0); nt_shape(mod,3*d);
+  mft_check(x,n,d,tile); mft_config(n,hd,tile); mft_config(n,ff,tile); nt_shape(phase,n*hd);
+  assert(n*d*width+n*d*(d+hidden)+2*n*n*d<=250000000000);
+  let qgain=ne_param(s,"q_norm.weight",ne_shape1(hd));
+  let kgain=ne_param(s,"k_norm.weight",ne_shape1(hd));
+  # Validate both complete matrix descriptors before any computation.
+  ne_entry(s,"linear1.weight",ne_shape2(width,d)); ne_entry(s,"linear2.weight",ne_shape2(d,d+hidden));
+  let a=mft_norm(x,mod,n,d,tile,eps); let y=mft_zero(n,d,tile); let h=0;
+  while h<heads {
+    let q=mft_project(s,a,"linear1.weight",n,d,width,h*hd,hd,tile,panel,backend);
+    let k=mft_project(s,a,"linear1.weight",n,d,width,d+h*hd,hd,tile,panel,backend);
+    let v=mft_project(s,a,"linear1.weight",n,d,width,2*d+h*hd,hd,tile,panel,backend);
+    let z=mft_head_attention(mft_rotate_head(q,qgain,phase,n,hd,tile,eps),mft_rotate_head(k,kgain,phase,n,hd,tile,eps),v,n,hd,tile,backend);
+    mft_accumulate(s,z,y,"linear2.weight",n,d+hidden,d,h*hd,hd,tile,panel,backend); h=h+1;
+  }
+  mft_ff_accumulate(s,a,y,"linear1.weight","linear2.weight",n,d,hidden,tile,panel,ff,backend,3*d,d);
+  return mft_residual(x,y,mod,n,d,tile);
+}

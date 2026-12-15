@@ -1,0 +1,17 @@
+# Shared panelled SwiGLU feed-forward residual for both block families.
+use "modern_flow_tiled_projection.nex";
+fn mft_ff_accumulate(s,a,y,input_name,output_name,n,d,hidden,tile,panel,ff,backend,ibase,obase) {
+  mf_int(ff,1,hidden); mft_check(a,n,d,tile); mft_check(y,n,d,tile);
+  let width=ibase+2*hidden; let first=0;
+  ne_entry(s,input_name,ne_shape2(width,d)); ne_entry(s,output_name,ne_shape2(d,obase+hidden));
+  while first<hidden {
+    let take=min(ff,hidden-first);
+    let gate=mft_project(s,a,input_name,n,d,width,ibase+first,take,tile,panel,backend);
+    let up=mft_project(s,a,input_name,n,d,width,ibase+hidden+first,take,tile,panel,backend);
+    let i=0; while i<len(gate) {
+      let g=gate[i]; let u=up[i]; let j=0;
+      while j<len(g) { g[j]=nx_silu(g[j])*u[j]; j=j+1; } i=i+1;
+    }
+    mft_accumulate(s,gate,y,output_name,n,obase+hidden,d,obase+first,take,tile,panel,backend); first=first+take;
+  } return 1;
+}

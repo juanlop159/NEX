@@ -1,0 +1,22 @@
+# Retile contiguous token intervals without ever flattening the full state.
+use "modern_flow_tiles.nex";
+fn mft_copy_rows(dst,at,dtile,src,first,stile,count,d) {
+  let i=0;
+  while i<count {
+    let from=first+i; let to=at+i;
+    let a=src[floor(from/stile)]; let b=dst[floor(to/dtile)];
+    let sa=(from%stile)*d; let da=(to%dtile)*d;
+    let k=0; while k<d { b[da+k]=a[sa+k]; k=k+1; } i=i+1;
+  } return 1;
+}
+fn mft_join_state(a,b,na,nb,d,ta,tb,tile) {
+  mft_check(a,na,d,ta); mft_check(b,nb,d,tb);
+  let out=mft_zero(na+nb,d,tile);
+  mft_copy_rows(out,0,tile,a,0,ta,na,d);
+  mft_copy_rows(out,na,tile,b,0,tb,nb,d); return out;
+}
+fn mft_substate(x,n,d,tile,first,count,target) {
+  mft_check(x,n,d,tile); mf_int(first,0,n-1); mf_int(count,1,n-first);
+  let out=mft_zero(count,d,target);
+  mft_copy_rows(out,0,target,x,first,tile,count,d); return out;
+}
