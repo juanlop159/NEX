@@ -1,5 +1,6 @@
 """Synthetic tests for the local stdio transport, using the real gallery orchestration."""
 import io
+import base64
 import json
 from pathlib import Path
 import sys
@@ -59,6 +60,16 @@ def main():
             png=Path(done["variants"][0]["local_path"])
             assert png==root/"fox/image-01/sd15.png" and png.is_file()
             assert call(b,"nex_status",{"job":"fox"})==done
+            call(b,"nex_preview",{"job":"fox","variant":"image-01"},True)
+            preview=m.Bridge(root,a.nex,root,root,allow_preview=True)
+            init(preview)
+            assert "nex_preview" in {t["name"] for t in rpc(preview,"tools/list")["result"]["tools"]}
+            request_preview={"name":"nex_preview","arguments":{"job":"fox","variant":"image-01"}}
+            result=rpc(preview,"tools/call",request_preview)["result"]
+            assert not result["isError"] and result["content"][1]["mimeType"]=="image/png"
+            assert base64.b64decode(result["content"][1]["data"])==png.read_bytes()
+            call(preview,"nex_preview",{"job":"fox","variant":"image-02"},True)
+            png.write_bytes(b"changed");call(preview,"nex_preview",{"job":"fox","variant":"image-01"},True)
         # Protocol stream preserves one response per request, no notifications.
         b=m.Bridge(root,a.nex,root,root)
         messages=[{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}},
