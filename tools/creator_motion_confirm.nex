@@ -1,0 +1,19 @@
+use "../lib/neural_motion_confirmation.nex";
+fn main() {
+  let seed=nlf_int(arg(0),1,2147483646); let steps=nlf_int(arg(1),1,8); let method=nlf_int(arg(2),0,1);
+  let spatial=nlf_int(arg(3),0,4000)/1000; let temporal=nlf_int(arg(4),0,4000)/1000;
+  let pair=nlf_int(arg(5),0,4000)/1000; let accel=nlf_int(arg(6),1,4000)/1000; let mixed=nlf_int(arg(7),1,4000)/1000;
+  let choice=nlf_int(arg(8),250,1000); assert(choice%250==0);
+  let base=nft_load(read("factorized-flow.json")); let fit=nft_load(read("motion-factorized-flow.json"));
+  let bank=npt_bank(base,ntc_data(read("token-confirmation.json")),seed,2);
+  let r=nmc_confirm(base,fit,bank,steps,method,spatial,temporal,pair,accel,mixed,choice);
+  let s=concat("{\"schema\":\"nex-motion-confirmation/1\",\"choice_q1000\":",text(choice));
+  s=concat(s,concat(",\"neutral\":",mpg_array(r[0][0]))); s=concat(s,concat(",\"prior\":",mpg_array(r[1][0])));
+  s=concat(s,concat(",\"chosen\":",mpg_array(r[2][0]))); s=concat(s,concat(",\"swapped\":",mpg_array(r[3][0])));
+  let motion=list(); let totals=array(4); let i=0;
+  while i<4 { push(motion,r[i][2]); totals[i]=r[i][4]; i=i+1; }
+  s=concat(s,concat(",\"motion\":",nra_rows_text(motion))); s=concat(s,concat(",\"joint\":",mpg_array(totals)));
+  s=concat(s,concat(",\"support\":",mpg_array(r[4]))); s=concat(s,concat(",\"flags\":",mpg_array(r[5][1])));
+  s=concat(s,concat(",\"alignment\":",mpg_array(r[5][2])));
+  s=concat(s,concat(",\"eligible\":",text(r[5][0]))); print(concat(s,"}"));
+}

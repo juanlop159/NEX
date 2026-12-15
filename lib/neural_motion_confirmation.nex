@@ -1,0 +1,76 @@
+# Independent RGB8 confirmation on free-generated trajectories.
+use "neural_paired_alignment_calibration.nex";
+use "neural_motion_rollout.nex";
+fn nmc_activity(a,f,w,h) {
+  let stride=w*h*3; assert(f>=3 && len(a)==f*stride);
+  let s=0; let i=stride;
+  while i<len(a) { let d=a[i]-a[i-stride]; s=s+d*d/((f-1)*stride); i=i+1; } return s;
+}
+fn nmc_support(bank) {
+  let m=array(3); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let l=r[0]; assert(l[1]>=3);
+    let x=npt_bytes(r[2]); let y=npt_bytes(r[3]);
+    let a=nmc_activity(x,l[1],l[2],l[3]); let b=nmc_activity(y,l[1],l[2],l[3]);
+    let d=nmc_activity(npt_difference(x,y),l[1],l[2],l[3]);
+    if i==0 { m[0]=a; m[1]=b; m[2]=d; }
+    else { m[0]=min(m[0],a); m[1]=min(m[1],b); m[2]=min(m[2],d); }
+    i=i+1;
+  } return m;
+}
+fn nmc_score(ck,bank,steps,method,spatial,temporal,pair,accel,mixed,gain) {
+  assert(len(bank)>0 && accel>0 && accel<=4 && mixed>0 && mixed<=4);
+  let rows=list(); let mr=list(); let metrics=array(13); let motion=array(6); let joint=0; let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let l=r[0];
+    assert(l[1]>=3 && l[2]>=2 && l[3]>=2);
+    let a=npt_rollout(ck,r[4],l,r[1],steps,method,gain);
+    let b=npt_rollout(ck,r[5],l,r[1],steps,method,gain);
+    let x=npt_bytes(npt_decode(ck[0][0],a[steps],l));
+    let y=npt_bytes(npt_decode(ck[0][0],b[steps],l));
+    let tx=npt_bytes(r[2]); let ty=npt_bytes(r[3]);
+    let q=npt_objective(x,y,tx,ty,l,spatial,temporal,pair);
+    let v=nms_pair(x,y,tx,ty,l,accel,mixed,pair);
+    let k=0; while k<13 { metrics[k]=metrics[k]+q[0][k]/len(bank); k=k+1; }
+    k=0; while k<6 { motion[k]=motion[k]+v[1][k]/len(bank); k=k+1; }
+    joint=joint+(q[0][0]+v[0])/len(bank);
+    let row=list(); push(row,q[0]); push(row,q[3]); push(row,q[4]); push(rows,row);
+    let mm=list(); push(mm,v[4]); push(mm,v[5]); push(mm,v[6]); push(mr,mm);
+    i=i+1;
+  }
+  let out=list(); push(out,metrics); push(out,rows); push(out,motion); push(out,mr); push(out,joint); return out;
+}
+fn nmc_guard(before,after) {
+  if npt_guard(before[1],after[1],0)==0 { return 0; }
+  assert(len(before[3])==len(after[3]));
+  let i=0; while i<len(before[3]) {
+    let j=0; while j<3 { let k=0; while k<3 {
+      if after[3][i][j][k]>before[3][i][j][k] { return 0; } k=k+1;
+    } j=j+1; } i=i+1;
+  } return 1;
+}
+fn nmc_energy(m,pair,accel,mixed) {
+  return accel*(m[0]+pair*m[3])+mixed*(m[1]+m[2]+pair*(m[4]+m[5]));
+}
+# Refuse a motion claim on static targets, even when caption alignment passes.
+fn nmc_decide(n,p,q,s,support,pair,accel,mixed) {
+  let a=npa_alignment(q,s); let flags=array(7);
+  if support[0]>0 && support[1]>0 && support[2]>0 { flags[0]=1; }
+  flags[1]=nmc_guard(n,q); flags[2]=nmc_guard(p,q); flags[3]=nmc_guard(s,q);
+  flags[4]=a[0];
+  if q[0][0]<n[0][0] && q[0][0]<p[0][0] { flags[5]=1; }
+  let e=nmc_energy(q[2],pair,accel,mixed);
+  if e<nmc_energy(n[2],pair,accel,mixed) && e<nmc_energy(p[2],pair,accel,mixed) && e<nmc_energy(s[2],pair,accel,mixed) { flags[6]=1; }
+  let ok=1; let i=0; while i<len(flags) { if flags[i]==0 { ok=0; } i=i+1; }
+  let out=list(); push(out,ok); push(out,flags); push(out,a); return out;
+}
+fn nmc_confirm(base,fit,bank,steps,method,spatial,temporal,pair,accel,mixed,choice) {
+  npt_same_parent(base,fit); nlf_int(choice,250,1000); assert(choice%250==0);
+  let support=nmc_support(bank);
+  let n=nmc_score(base,bank,steps,method,spatial,temporal,pair,accel,mixed,0);
+  let p=nmc_score(base,bank,steps,method,spatial,temporal,pair,accel,mixed,1);
+  let q=nmc_score(fit,bank,steps,method,spatial,temporal,pair,accel,mixed,choice/1000);
+  let s=nmc_score(fit,npt_swapped(bank),steps,method,spatial,temporal,pair,accel,mixed,choice/1000);
+  let d=nmc_decide(n,p,q,s,support,pair,accel,mixed);
+  let out=list(); push(out,n); push(out,p); push(out,q); push(out,s); push(out,support); push(out,d); return out;
+}
