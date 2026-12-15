@@ -107,9 +107,9 @@ def calibrate(exe,route,root,candidate,manifest,seed,policy):
              report_sha256=sha(raw),report_utf8=raw.decode('utf-8'))
     write_new(manifest,out);return out
 
-def confirm(exe,route,root,candidate,manifest,output,seed):
+def confirm(exe,route,root,candidate,manifest,output,seed,expected_manifest_sha256):
     need(not output.exists(),'confirmation report already exists')
-    mraw=manifest.read_bytes();m=load(mraw)
+    mraw=manifest.read_bytes();need(sha(mraw)==expected_manifest_sha256,'calibration manifest SHA-256 mismatch');m=load(mraw)
     need(m['schema']==SCHEMA and m['phase']=='calibration' and m['route']==route,'invalid calibration manifest or route')
     eid=executable_id(exe);sid=source_id()
     need(m['executable_sha256']==eid and m['source_sha256']==sid and m['timeout_seconds']==test_timeout(),'execution identity changed')
@@ -135,20 +135,21 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('phase',choices=('calibrate','confirm'));p.add_argument('nex',type=pathlib.Path)
     p.add_argument('directory',type=pathlib.Path);p.add_argument('manifest',type=pathlib.Path)
     p.add_argument('--candidate',type=pathlib.Path);p.add_argument('--route',choices=('run','interpret'),required=True)
-    p.add_argument('--seed',type=int,required=True);p.add_argument('--output',type=pathlib.Path)
+    p.add_argument('--seed',type=int,required=True);p.add_argument('--output',type=pathlib.Path);p.add_argument('--calibration-sha256')
     p.add_argument('--steps',type=int);p.add_argument('--method',type=int,choices=(0,1))
     for k in ('spatial','temporal','pair'):p.add_argument('--'+k,type=int)
     a=p.parse_args();exe=a.nex.resolve(strict=True);root=a.directory.resolve(strict=True)
     candidate=(a.candidate or root/'paired-factorized-flow.json').resolve(strict=True)
     need(1<=a.seed<=2147483646,'invalid seed')
     if a.phase=='calibrate':
-        need(a.output is None,'calibrate does not accept --output')
+        need(a.output is None and a.calibration_sha256 is None,'calibrate does not accept confirmation arguments')
         policy=[default if v is None else v for v,default in zip(settings(a),(1,1,750,1000,500))]
         need(1<=policy[0]<=8 and all(0<=v<=4000 for v in policy[2:]),'invalid policy')
         r=calibrate(exe,a.route,root,candidate,a.manifest,a.seed,policy)
+        r['manifest_sha256']=sha(a.manifest.read_bytes())
     else:
-        need(a.output is not None,'confirmation output required')
+        need(a.output is not None and a.calibration_sha256 is not None,'confirmation output and previously recorded calibration SHA-256 required')
         need(all(v is None for v in settings(a)),'confirmation uses sealed calibration policy, no overrides')
-        r=confirm(exe,a.route,root,candidate,a.manifest,a.output,a.seed)
+        r=confirm(exe,a.route,root,candidate,a.manifest,a.output,a.seed,a.calibration_sha256)
     print(json.dumps({k:v for k,v in r.items() if k!='report_utf8'},sort_keys=True))
 if __name__=='__main__':main()
