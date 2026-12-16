@@ -14,7 +14,13 @@ fn main() {
     mft_accumulate(s,mft_split(x,n,count,tile),dst,"weight",n,di,dout,first,count,tile,panel,backend);
     first=first+count;
   }
+  let full=array(n*di); let i=0;
+  while i<len(full) { full[i]=((floor(i/di)*13+i%di)%17-8)/8; i=i+1; }
+  let direct=mft_flat(mft_project(s,mft_split(full,n,di,tile),"weight",n,di,dout,0,dout,tile,panel,backend),n,dout,tile);
+  let window=mf_oi_window(s,full,"weight",n,di,dout,0,dout,panel,backend);
+  let accumulated=mft_flat(dst,n,dout,tile); i=0;
+  while i<len(accumulated) { assert(direct[i]==accumulated[i] && window[i]==accumulated[i]); i=i+1; }
   print("NEX-PACKED-PROJECTION/1");
-  print(mft_flat(dst,n,dout,tile));
+  print(accumulated);
   print("END NEX-PACKED-PROJECTION/1");
 }
