@@ -34,7 +34,7 @@ fn fv_validate(s,g) {
 # A pixel tile may be smaller than a row; its boundaries are not image edges.
 fn fv_preflight(ph,pw,g,itile,tile,panel,backend) {
   fv_geometry(g); mf_int(ph,1,32); mf_int(pw,1,32);
-  mf_int(panel,1,1024); mf_int(backend,0,1);
+  mf_int(panel,1,1024); mf_int(backend,0,2);
   fv_config(ph,pw,4*g[0],itile);
   let h=2*ph; let w=2*pw; let ci=g[2];
   fv_config(h,w,g[0],tile); fv_config(h,w,ci,tile);
