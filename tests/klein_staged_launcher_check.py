@@ -16,7 +16,7 @@ from klein_prompt_plan_check import FixtureTokenizer,refused
 from creator_alpha_check import png
 from vision_io import canonical,sha
 
-def check(fast_reader,valid_prefix,projected=False):
+def check(fast_reader,valid_prefix,projected=False,packed=False):
     q=dict(schema=plan.SCHEMA,prompt="Un zorro bajo la nieve",width=64,height=64,seed=17,
            budget=dict(wall_seconds=30,max_png_bytes=2097152))
     p=dict(schema=plan.PREPARED,**kt.encode(FixtureTokenizer(),q["prompt"]),asset_manifest_sha256="a"*64,
@@ -33,12 +33,18 @@ def check(fast_reader,valid_prefix,projected=False):
         for name in sorted(model_assets.SHARDS|{"klein-transformer.safetensors","flux2-decoder.safetensors"}):
             path=root/name;path.write_bytes(name.encode());paths[name]=path
         stamps={p:model_assets.stamp(p) for p in paths.values()}
-        report=dict(schema="fixture-assets",verified=False)
+        report=dict(schema="fixture-assets",verified=False,klein={"sha256":"a"*64})
+        sidepaths={}
+        if packed:
+            from klein_stage_packed import SIDECARS
+            for name in SIDECARS:
+                path=root/name;path.write_bytes(name.encode());sidepaths[name]=path
+        proof=dict(checkpoint=report["klein"],sidecars=[dict(verified=True,source_sha256="a"*64)]*2)
         ident=dict(binary_sha256=sha(runtime.read_bytes()),scope="fixture")
         def fake(command,cwd,seconds,limit):
-            i=int(command[-1]);assert command[:-1]==[str(runtime),"run",str(ROOT/staged.ENTRY),str(1+2*int(fast_reader)+4*int(valid_prefix)+8*int(projected)),"0"] and seconds==30
+            i=int(command[-1]);assert command[:-1]==[str(runtime),"run",str(ROOT/staged.ENTRY),str(1+2*int(fast_reader)+4*int(valid_prefix)+8*int(projected)+16*int(packed)),"0"] and seconds==30
             assert json.loads((cwd/"klein-seeded.json").read_bytes())==job
-            assert all((cwd/name).resolve()==path for name,path in paths.items())
+            assert all((cwd/name).resolve()==path for name,path in {**paths,**sidepaths}.items())
             if 1<=i<=4:assert (cwd/("projected.f64" if projected else "context.f64")).resolve()==out/"stage-000/tensor.f64"
             if i>=2:assert (cwd/"latent.f64").resolve()==out/staged.stage_name(i-1)/"tensor.f64"
             shape=spec(job,i,projected)
@@ -63,22 +69,25 @@ def check(fast_reader,valid_prefix,projected=False):
             result=staged.advance(*args,max_job_bytes=1)
             assert result["state"]=="storage-refused" and result["completed"]==0
             assert not (out/staged.RUN).exists() and not list(out.glob("attempt-stage-*"))
-        with patch.object(staged,"assets",return_value=(paths,stamps,report)),patch.object(staged,"identity",return_value=ident):
+        with patch.object(staged,"assets",return_value=(paths,stamps,report)),patch.object(staged,"identity",return_value=ident),patch.object(staged,"verify_packed",return_value=proof) as packaudit:
             with patch.object(staged,"invoke_stage",side_effect=interrupt):
-                r=staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected);assert r["state"]=="interrupted" and r["completed"]==0
+                r=staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected,packed=packed);assert r["state"]=="interrupted" and r["completed"]==0
             assert staged.status(out)["completed"]==0
             refused(prompt.inspect,out)
             refused(prompt.render,out,runtime,root,b"fixture",runtime,0)
             with patch.object(staged,"invoke_stage",side_effect=fake) as child:
-                r=staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected);assert r["state"]=="paused" and r["completed"]==1
-                refused(staged.advance,*args,None,not fast_reader,valid_prefix,projected)
-                refused(staged.advance,*args,None,fast_reader,not valid_prefix,projected)
-                refused(staged.advance,*args,None,fast_reader,valid_prefix,not projected)
-                refused(staged.advance,*args[:-1],1,None,fast_reader,valid_prefix,projected)
+                r=staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected,packed=packed);assert r["state"]=="paused" and r["completed"]==1
+                refused(staged.advance,*args,None,not fast_reader,valid_prefix,projected,packed)
+                refused(staged.advance,*args,None,fast_reader,not valid_prefix,projected,packed)
+                refused(staged.advance,*args,None,fast_reader,valid_prefix,not projected,packed)
+                refused(staged.advance,*args,None,fast_reader,valid_prefix,projected,not packed)
+                refused(staged.advance,*args[:-1],1,None,fast_reader,valid_prefix,projected,packed)
                 run=json.loads((out/staged.RUN).read_bytes())
                 assert run.get("reader")==("span-f64/1" if fast_reader else None)
                 assert run.get("attention")==("valid-prefix/1" if valid_prefix else None)
                 assert run.get("conditioning")==("projected-context/1" if projected else None)
+                assert run.get("weights_layout")==("feature-major/1" if packed else None)
+                assert ("packed" in run["assets"])==packed
                 assert child.call_count==1
                 tensor=out/"stage-000/tensor.f64";context_hash=staged.digest(tensor)
                 with tensor.open("r+b") as f:f.seek(24);v=f.read(1);f.seek(24);f.write(bytes([v[0]^1]))
@@ -87,18 +96,18 @@ def check(fast_reader,valid_prefix,projected=False):
                 assert staged.digest(tensor)==context_hash
                 if projected:
                     with patch.object(staged,"assets",return_value=(paths,stamps,report)) as audit:
-                        r=staged.advance_many(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected,max_stages=2)
+                        r=staged.advance_many(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected,packed=packed,max_stages=2)
                         assert r["state"]=="paused" and r["completed"]==3
                         assert r["batch"]["full_asset_audits"]==1 and audit.call_count==1
                         assert child.call_count==3
-                        r=staged.advance_many(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected,max_stages=6)
+                        r=staged.advance_many(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected,packed=packed,max_stages=6)
                         assert r["batch"]["full_asset_audits"]==1 and audit.call_count==2
                         assert len(r["batch"]["results"])==3
                 else:
                     for i in range(1,6):
-                        r=staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected);assert r["completed"]==i+1
+                        r=staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected,packed=packed);assert r["completed"]==i+1
                 assert r["state"]=="rendered" and r["image"]=="stage-005/image.png"
-                assert staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected)["receipt"]==r["receipt"] and child.call_count==6
+                assert staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected,packed=packed)["receipt"]==r["receipt"] and child.call_count==6
                 assert staged.digest(tensor)==context_hash
             image=out/r["image"];raw=image.read_bytes();image.write_bytes(raw[:-1]);refused(staged.status,out);image.write_bytes(raw)
             rec=out/"stage-003/receipt.json";raw=rec.read_bytes();obj=json.loads(raw);obj["previous_receipt_sha256"]="0"*64
@@ -110,5 +119,5 @@ def check(fast_reader,valid_prefix,projected=False):
 
 def main():
     if not __debug__:raise SystemExit("assertions required")
-    for fast_reader,valid_prefix,projected in ((False,False,False),(True,False,False),(True,True,False),(True,True,True)):check(fast_reader,valid_prefix,projected)
+    for fast_reader,valid_prefix,projected,packed in ((False,False,False,False),(True,False,False,False),(True,True,False,False),(True,True,True,False),(True,True,True,True)):check(fast_reader,valid_prefix,projected,packed)
 if __name__=="__main__":main()
