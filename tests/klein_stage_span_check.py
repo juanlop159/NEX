@@ -28,6 +28,7 @@ def main():
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path)
     p.add_argument("--route",choices=("run","interpret"));p.add_argument("--vision",action="store_true")
     p.add_argument("--full-context",action="store_true",help="optional 512x7680 reader stress; up to 900 seconds per route")
+    p.add_argument("--valid-prefix",action="store_true")
     a=p.parse_args();exe=a.nex.resolve(strict=True)
     vals=values();n=32;d=(len(vals)+n-1)//n;vals+= [0.]*(n*d-len(vals));shape=(1,n,d,0)
     raw=HEADER.pack(MAGIC,*shape)+struct.pack("<"+"d"*len(vals),*vals)
@@ -78,6 +79,6 @@ def main():
                 print(route,"full context reference/span seconds",samples,"ratio",samples[0]/samples[1],flush=True)
         for backend in ((0,1) if a.vision else (0,)):
             with tempfile.TemporaryDirectory() as tmp:
-                pipeline(exe,Path(tmp),route,backend,fast=True)
+                pipeline(exe,Path(tmp),route,backend,fast=True,prefix=a.valid_prefix)
     print("PASS span reader: exact nonzero binary64 bits, refusal, tiled stage PNG identity")
 if __name__=="__main__":main()
