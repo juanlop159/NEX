@@ -56,7 +56,7 @@ def transport(exe,work,route):
         assert run(exe,work,route,"creator_klein_stage_io.nex",*shape,3).returncode!=0
     src.unlink()
 
-def pipeline(exe,work,route,backend,fast=False,prefix=False):
+def pipeline(exe,work,route,backend,fast=False,prefix=False,projected=False):
     j,qd,qw,kw,vw,_=fixture();k=j["klein"];q=j["qwen"];v=j["vae"]
     ph,pw,d=v["patch_height"],v["patch_width"],k["geometry"][0];nt=len(q["ids"])
     seed=17;img=initial(ph,pw,d,seed);ids=coordinates(nt,ph,pw)
@@ -74,14 +74,22 @@ def pipeline(exe,work,route,backend,fast=False,prefix=False):
     assert monolithic.returncode==0,monolithic.stderr
     image=work/"flux2.png";want=image.read_bytes();image.unlink()
     def call(stage,ok=True):
-        r=run(exe,work,route,"creator_klein_stage.nex",2*int(fast)+4*int(prefix),backend,stage)
+        r=run(exe,work,route,"creator_klein_stage.nex",2*int(fast)+4*int(prefix)+8*int(projected),backend,stage)
         if not ok:assert r.returncode!=0 and not image.exists();return
         assert r.returncode==0,r.stderr
         return r
     call(1,False) # context cannot be skipped
-    r=call(0);shape=spec(seeded,0);ctx=work/"context.f64"
+    r=call(0);shape=spec(seeded,0,projected);ctx=work/("projected.f64" if projected else "context.f64")
     stream_to_tensor(io.BytesIO(r.stdout),ctx,shape)
-    near(read_values(ctx,shape),flat(context(q,qw)),1e-10)
+    expected_context=context(q,qw)
+    if projected:
+        import math
+        width=k["geometry"][2]*k["geometry"][3];ci=k["geometry"][1]
+        weight=kw["txt_in.weight"]
+        expected_context=[[math.fsum(v*weight[o*ci+i] for i,v in enumerate(row)) for o in range(width)] for row in expected_context]
+        raw=ctx.read_bytes();ctx.write_bytes(HEADER.pack(MAGIC,1,*shape[1:])+raw[24:])
+        call(1,False);ctx.write_bytes(raw)
+    near(read_values(ctx,shape),flat(expected_context),1e-10)
     latent=work/"latent.f64";steps=k["steps"]
     for i in range(1,steps+1):
         if i==2:
@@ -111,10 +119,10 @@ def pipeline(exe,work,route,backend,fast=False,prefix=False):
 def main():
     if not __debug__:raise SystemExit("assertions required")
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path)
-    p.add_argument("--vision",action="store_true");p.add_argument("--route",choices=("run","interpret"));a=p.parse_args()
+    p.add_argument("--projected-context",action="store_true");p.add_argument("--vision",action="store_true");p.add_argument("--route",choices=("run","interpret"));a=p.parse_args()
     exe=a.nex.resolve(strict=True)
     for route in ((a.route,) if a.route else ("run","interpret")):
         with tempfile.TemporaryDirectory() as tmp:transport(exe,Path(tmp),route)
         for backend in ((0,1) if a.vision else (0,)):
-            with tempfile.TemporaryDirectory() as tmp:pipeline(exe,Path(tmp),route,backend)
+            with tempfile.TemporaryDirectory() as tmp:pipeline(exe,Path(tmp),route,backend,fast=a.projected_context,prefix=a.projected_context,projected=a.projected_context)
 if __name__=="__main__":main()
