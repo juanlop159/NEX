@@ -6,11 +6,11 @@ from klein_stage_codec_check import VALUES
 from klein_stage_codec import HEADER,MAGIC,stream_to_tensor
 
 ROOT=Path(__file__).resolve().parents[1]
-def invoke(exe,route,work,shape,tile,fast,trace):
+def invoke(exe,route,work,shape,tile,fast,trace,timeout=180):
     start=time.monotonic()
     p=subprocess.run([str(exe),route,str(ROOT/"tools/creator_klein_stage_span_io.nex"),
                       *map(str,(*shape,tile,fast,trace))],cwd=work,capture_output=True,
-                     env=dict(os.environ,NEX_NO_UPDATE="1"),timeout=180)
+                     env=dict(os.environ,NEX_NO_UPDATE="1"),timeout=timeout)
     return p,time.monotonic()-start
 
 def values():
@@ -27,6 +27,7 @@ def main():
     if not __debug__:raise SystemExit("assertions required")
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path)
     p.add_argument("--route",choices=("run","interpret"));p.add_argument("--vision",action="store_true")
+    p.add_argument("--full-context",action="store_true",help="optional 512x7680 reader stress; up to 900 seconds per route")
     a=p.parse_args();exe=a.nex.resolve(strict=True)
     vals=values();n=32;d=(len(vals)+n-1)//n;vals+= [0.]*(n*d-len(vals));shape=(1,n,d,0)
     raw=HEADER.pack(MAGIC,*shape)+struct.pack("<"+"d"*len(vals),*vals)
@@ -62,6 +63,19 @@ def main():
                 samples[fast].append(elapsed)
             print(route,"reference seconds",samples[0],"span seconds",samples[1],
                   "median ratio",statistics.median(samples[0])/statistics.median(samples[1]),flush=True)
+            if a.full_context:
+                full=(1,512,7680,0);count=512*7680
+                block=struct.pack("<"+"d"*1024,*(i/1024 for i in range(1024)))
+                with src.open("wb") as output:
+                    output.write(HEADER.pack(MAGIC,*full))
+                    for _ in range(count//1024):output.write(block)
+                samples=[]
+                for fast in (0,1):
+                    q,elapsed=invoke(exe,route,work,full,32,fast,0,900)
+                    assert q.returncode==0,q.stderr
+                    assert float(q.stdout)==count*1023/2048
+                    samples.append(elapsed)
+                print(route,"full context reference/span seconds",samples,"ratio",samples[0]/samples[1],flush=True)
         for backend in ((0,1) if a.vision else (0,)):
             with tempfile.TemporaryDirectory() as tmp:
                 pipeline(exe,Path(tmp),route,backend,fast=True)
