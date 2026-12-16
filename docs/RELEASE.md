@@ -73,3 +73,18 @@ unchanged: older installed updaters reject tools/ entries. Do not add
 that directory to a signed ZIP without designing and testing backward
 compatible distribution (or an explicit staged migration). Creator is
 therefore not yet promised via the signed auto-update channel.
+
+## Version-bound preview promotion (candidate)
+
+The preview workflow now derives its immutable prerelease tag from
+the version declared in cmd/nex/main.go, rather than reusing the
+historical 0.0.12 tag. Each platform package must match the executable
+version and install directory; the publication job checks both exact
+source SHAs, both versions and archive checksums. The installed Creator
+smoke is a release gate. With source version 0.0.18 the candidate tag
+would be v0.0.18-preview.1, not a signed stable release. Publication
+still requires the explicit owner-authorized marker on official main
+and successful platform jobs. Existing tags are never overwritten.
+The owner-held Ed25519 key and signed-update compatibility requirements
+are unchanged. No signing key, signed archive or release is generated
+by this candidate.
