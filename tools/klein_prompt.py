@@ -68,9 +68,10 @@ def inspect(out):
     unchanged(result,receipt)
     return dict(state="rendered",receipt=receipt)
 
-def render(out,binary,weights,manifest,vae_source,backend):
+def render(out,binary,weights,manifest,vae_source,backend,reuse_static=False):
     out=out.absolute();binary=binary.resolve(strict=True)
     require(type(backend) is int and backend in (0,1),"invalid backend")
+    require(type(reuse_static) is bool,"invalid static reuse option")
     with exclusive(out,True):
         require_monolithic(out)
         q,p,job,plan=open_job(out)
@@ -80,11 +81,12 @@ def render(out,binary,weights,manifest,vae_source,backend):
         paths,before,asset_report=assets(weights,manifest,vae_source)
         run=dict(schema="nex-klein-prompt-run/1",plan_sha256=sha(canonical(plan)),runtime=runtime,
                  assets=asset_report,backend=backend)
+        if reuse_static:run["conditioning"]="static-projection/1"
         attempt=Path(tempfile.mkdtemp(dir=out,prefix="attempt-"))
         save(attempt/"run.json",run);save(attempt/"klein-seeded.json",job)
         for name,path in paths.items():(attempt/name).symlink_to(path)
         require_unchanged(before)
-        proc=invoke([str(binary),"run",str(ROOT/ENTRY),"1",str(backend),"0"],attempt,q["budget"]["wall_seconds"])
+        proc=invoke([str(binary),"run",str(ROOT/ENTRY),"3" if reuse_static else "1",str(backend),"0"],attempt,q["budget"]["wall_seconds"])
         metrics={k:v for k,v in proc.items() if k not in ("stdout","stderr")}
         metrics.update(stdout_sha256=sha(proc["stdout"]),stderr_sha256=sha(proc["stderr"]))
         publish(attempt/"stdout.txt",proc["stdout"]);publish(attempt/"stderr.txt",proc["stderr"])
@@ -111,7 +113,7 @@ def main():
     s=m.add_parser("status");s.add_argument("--out",type=Path,required=True)
     s=m.add_parser("render");s.add_argument("--out",type=Path,required=True)
     for k in ("nex","weights","qwen-manifest","vae-source"):s.add_argument("--"+k,type=Path,required=True)
-    s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true")
+    s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--reuse-static",action="store_true")
     a=p.parse_args();signal.signal(signal.SIGTERM,terminate)
     try:
         if a.mode=="prepare":
@@ -120,7 +122,7 @@ def main():
             with exclusive(a.out.absolute(),True):result=inspect(a.out)
         else:
             require(a.allow_render,"explicit operator render authorization required")
-            result=render(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend)
+            result=render(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.reuse_static)
         emit("klein_prompt",**result);return int(result.get("state") in ("failed","interrupted"))
     except KeyboardInterrupt:emit("interrupted");return 130
     except (OSError,ValueError,TypeError,KeyError,ImportError,OverflowError,RuntimeError,RecursionError,subprocess.SubprocessError) as exc:
