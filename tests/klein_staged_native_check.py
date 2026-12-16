@@ -18,7 +18,7 @@ from qwen_context_oracle import context
 from qwen_context_check import pack
 from modern_klein_velocity_check import checkpoint as klein_checkpoint
 from flux2_vae_check import checkpoint as vae_checkpoint,near,png_pixels
-from flux2_vae_oracle import flat
+from flux2_vae_oracle import flat,decode,rgb8
 from klein_stage_codec_check import VALUES
 from klein_native_evidence import export
 
@@ -122,7 +122,10 @@ def pipeline(exe,work,route,backend,fast=False,prefix=False,projected=False,pack
     try:
         r=call(steps+1);assert r.stdout==START+END
         assert image.read_bytes()==want,"staged PNG differs from uninterrupted PNG"
-        assert len(png_pixels(image,16*pw,16*ph))==16*ph*16*pw*3
+        # Independent RGB oracle, not merely parity between two native routes.
+        pixels=png_pixels(image,16*pw,16*ph)
+        assert len(pixels)==16*ph*16*pw*3
+        assert pixels==rgb8(decode(img,ph,pw,v["geometry"],vw)),"staged RGB8 differs from independent decoder"
     finally:
         for a,b in held:b.rename(a)
     assert all((work/name).read_bytes()==raw for name,raw in frozen.items())
