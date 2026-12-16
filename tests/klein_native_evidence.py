@@ -27,7 +27,7 @@ def check_receipt(receipt,shape):
             "invalid tensor receipt")
 
 def export(root,exe,route,backend,selector,job,weights,context_receipt,latent_receipts,png,png_reference,errors):
-    require(route in ("run","interpret") and type(backend) is int and backend in (0,1),"invalid test route")
+    require(route in ("run","interpret") and type(backend) is int and backend in (0,1,2),"invalid test route")
     require(type(selector) is int and 0<=selector<=30 and selector%2==0,"synthetic selector required")
     width=16*job["vae"]["patch_width"];height=16*job["vae"]["patch_height"]
     require(png==png_reference,"PNG does not match monolithic reference")
