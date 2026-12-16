@@ -15,11 +15,12 @@ from klein_stage_packed import augment
 from klein_stage_codec import spec,stream_to_tensor,inspect_tensor,stdout_limit,START,END
 from klein_stage_process import invoke_stage
 from klein_stage_storage import plan as storage_plan
+from klein_work_plan import plan as work_plan
 from klein_stage_session import AssetSession,run_batch
 from vision_io import ROOT,canonical,check_image,digest,emit,exclusive,identity,parse,publish,read,require,save,sha,unchanged
 
 ENTRY="tools/creator_klein_stage.nex"
-SOURCES=[*PROMPT_SOURCES,ENTRY,"tools/klein_staged.py","tools/klein_stage_codec.py","tools/klein_stage_process.py","tools/klein_stage_storage.py","tools/klein_stage_session.py","tools/klein_stage_packed.py","tools/klein_packed_assets.py"]
+SOURCES=[*PROMPT_SOURCES,ENTRY,"tools/klein_staged.py","tools/klein_stage_codec.py","tools/klein_stage_process.py","tools/klein_stage_storage.py","tools/klein_stage_session.py","tools/klein_stage_packed.py","tools/klein_packed_assets.py","tools/klein_work_plan.py"]
 RUN="staged-run.json"
 
 def sync_dir(path):
@@ -82,14 +83,14 @@ def audit_assets(weights,manifest,vae_source,packed):
     base=assets(weights,manifest,vae_source)
     return augment(weights,base,verify_packed,stamp,require_unchanged) if packed else base
 
-def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fast_reader=False,valid_prefix=False,projected=False,packed=False):
+def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fast_reader=False,valid_prefix=False,projected=False,packed=False,max_stage_macs=None):
     out=out.absolute();binary=binary.resolve(strict=True)
     require(type(backend) is int and backend in (0,1),"invalid backend")
     require(type(fast_reader) is bool and type(valid_prefix) is bool and type(projected) is bool and type(packed) is bool,"invalid optimization option")
     with exclusive(out,True):
-        return _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,packed,None)
+        return _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,packed,None,max_stage_macs)
 
-def _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,packed,session):
+def _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,packed,session,max_stage_macs=None):
     q,p,job,plan=open_job(out);old,records=chain(out,q,job,plan)
     stage=len(records);steps=job["klein"]["steps"]
     if stage==steps+2:return status(out)
@@ -102,6 +103,10 @@ def _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes
         budget=storage_plan(out,job,q,stage,max_job_bytes,projected)
         if not budget["next_stage_admitted"]:
             return dict(state="storage-refused",completed=stage,storage=budget)
+    if max_stage_macs is not None:
+        budget=work_plan(job,q["budget"]["wall_seconds"],stage,valid_prefix,projected,max_stage_macs)
+        if not budget["next_stage_admitted"]:
+            return dict(state="work-refused",completed=stage,work=budget)
     runtime=identity(binary,SOURCES)
     paths,before,asset_report=audit_assets(weights,manifest,vae_source,packed) if session is None else session.get()
     run=dict(schema="nex-klein-stage-run/1",plan_sha256=sha(canonical(plan)),runtime=runtime,
@@ -155,16 +160,16 @@ def _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes
     os.rename(commit,dest);sync_dir(out);sync_dir(attempt)
     return dict(status(out),metrics=proc)
 
-def advance_many(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fast_reader=False,valid_prefix=False,projected=False,max_stages=1,packed=False):
+def advance_many(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fast_reader=False,valid_prefix=False,projected=False,max_stages=1,packed=False,max_stage_macs=None):
     require(type(max_stages) is int and 1<=max_stages<=6,"batch stage count must be 1..6")
     if max_stages==1:
-        return advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,packed)
+        return advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,packed,max_stage_macs)
     out=out.absolute();binary=binary.resolve(strict=True)
     require(type(backend) is int and backend in (0,1),"invalid backend")
     require(type(fast_reader) is bool and type(valid_prefix) is bool and type(projected) is bool and type(packed) is bool,"invalid optimization option")
     session=AssetSession(weights,manifest,vae_source,lambda w,m,v:audit_assets(w,m,v,packed),require_unchanged)
     with exclusive(out,True):
-        return run_batch(max_stages,session,lambda:_advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,packed,session))
+        return run_batch(max_stages,session,lambda:_advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,packed,session,max_stage_macs))
 
 def terminate(signum,frame):raise KeyboardInterrupt
 
@@ -172,7 +177,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="mode",required=True)
     s=sub.add_parser("status");s.add_argument("--out",type=Path,required=True)
     s=sub.add_parser("storage-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int,required=True);s.add_argument("--projected-context",action="store_true")
-    s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int);s.add_argument("--max-stages",type=int,choices=range(1,7),default=1)
+    s=sub.add_parser("work-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-stage-macs",type=int);s.add_argument("--valid-prefix",action="store_true");s.add_argument("--projected-context",action="store_true")
+    s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int);s.add_argument("--max-stages",type=int,choices=range(1,7),default=1);s.add_argument("--max-stage-macs",type=int)
     for k in ("nex","weights","qwen-manifest","vae-source"):s.add_argument("--"+k,type=Path,required=True)
     s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--fast-reader",action="store_true");s.add_argument("--valid-prefix",action="store_true");s.add_argument("--projected-context",action="store_true");s.add_argument("--packed-weights",action="store_true")
     a=p.parse_args();signal.signal(signal.SIGTERM,terminate)
@@ -185,10 +191,17 @@ def main():
                 projected=("conditioning" in old) if old is not None else a.projected_context
                 require(not a.projected_context or projected,"projected context mode differs from recorded run")
                 r=storage_plan(a.out.absolute(),job,q,len(records),a.max_job_bytes,projected)
+        elif a.mode=="work-plan":
+            with exclusive(a.out.absolute(),True):
+                q,_,job,record=open_job(a.out.absolute());old,records=chain(a.out.absolute(),q,job,record)
+                prefix=("attention" in old) if old is not None else a.valid_prefix
+                projected=("conditioning" in old) if old is not None else a.projected_context
+                require((not a.valid_prefix or prefix) and (not a.projected_context or projected),"work plan modes differ from recorded run")
+                r=work_plan(job,q["budget"]["wall_seconds"],len(records),prefix,projected,a.max_stage_macs)
         else:
             require(a.allow_render,"explicit operator render authorization required")
-            r=advance_many(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.max_job_bytes,a.fast_reader,a.valid_prefix,a.projected_context,a.max_stages,a.packed_weights)
-        emit("klein_staged",**r);return int(r.get("state") in ("failed","interrupted","storage-refused"))
+            r=advance_many(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.max_job_bytes,a.fast_reader,a.valid_prefix,a.projected_context,a.max_stages,a.packed_weights,a.max_stage_macs)
+        emit("klein_staged",**r);return int(r.get("state") in ("failed","interrupted","storage-refused","work-refused"))
     except KeyboardInterrupt:emit("interrupted");return 130
     except (OSError,ValueError,TypeError,KeyError,OverflowError,RuntimeError,RecursionError,subprocess.SubprocessError) as exc:
         emit("error",detail=str(exc));return 1
