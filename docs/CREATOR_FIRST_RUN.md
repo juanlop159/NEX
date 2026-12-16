@@ -1,0 +1,62 @@
+# Creator first run / Primera prueba de Creator
+
+This source-checkout smoke is deliberately small and uses no neural model
+weights, credentials, or network service. It does not install or update
+NEX. It produces a procedural Aurora PNG, a six-frame motion-graphics
+clip, a silent PCM audio track and an MJPEG/PCM AVI. It is not a
+text-to-image or text-to-video model, and does not measure learned quality.
+
+## Run with a matching executable
+
+Use a reviewed checkout and an executable built and verified from the
+same revision. The source currently declares 0.0.18; that number alone
+does not prove an official downloadable 0.0.18 release exists. Consult
+[releases](https://github.com/juanlop159/NEX/releases) for published
+versions, and [release security](RELEASE.md) for signing and verification.
+A previous executable may not support the current source. CI artifacts
+are development evidence, not signed releases. Do not disable Gatekeeper.
+
+From the repository root, on Apple Silicon or Linux x86-64:
+
+```sh
+# Maintainers: source build requires Go; running a verified binary does not.
+sh build.sh
+# macOS ARM64:
+sh tools/creator-first-run.sh "$PWD/bin/nex-darwin-arm64" "$HOME/nex-first-run"
+# Linux x86-64 (instead):
+sh tools/creator-first-run.sh "$PWD/bin/nex-linux-amd64" "$HOME/nex-first-run"
+```
+
+The output directory must not exist. The script refuses to overwrite
+existing directories and stops if a stage fails. Partial outputs are
+retained for inspection. SUCCESS.txt is written only after all steps
+complete. It is a smoke marker, not an independent binary validation.
+
+Outputs: aurora.png (64x40), preview.png and six numbered 64x48 frames,
+resonance.wav (0.5 seconds at 48kHz stereo), first-run.avi, preflight and
+render manifests and version/numeric/image logs. The preview must be
+byte-identical to frame_002.png. The independent test additionally
+checks PNG geometry, nonstatic video, PCM and AVI packet structure:
+
+```sh
+python3 -Bu tests/creator_first_run_check.py /absolute/path/to/nex
+```
+
+CI is configured to produce downloadable, SHA-256-listed evidence with
+the exact source commit after successful tests on both supported runner
+types. Check the actual run status; artifacts expire and may require
+GitHub sign-in. They contain media evidence, not an installer.
+
+## En español
+
+Para probar Creator, utiliza una copia revisada del código y un binario
+verificado de esa misma revisión. Ejecuta el comando de tu plataforma
+en una carpeta de salida nueva. Obtendrás una imagen procedural, una
+animación corta de seis fotogramas y un AVI con audio silencioso. No
+necesitas descargar pesos de modelos ni dar acceso a cuentas externas.
+
+La versión del código fuente no equivale a una versión publicada.
+No instales binarios experimentales sin verificar y no desactives las
+protecciones del sistema. Las funciones neuronales avanzadas se validan
+por separado: este ejemplo no certifica generación realista por texto
+ni equivalencia con servicios comerciales de imágenes y video.
