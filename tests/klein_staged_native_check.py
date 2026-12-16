@@ -136,12 +136,12 @@ def pipeline(exe,work,route,backend,fast=False,prefix=False,projected=False,pack
 def main():
     if not __debug__:raise SystemExit("assertions required")
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path)
-    p.add_argument("--packed-weights",action="store_true");p.add_argument("--projected-context",action="store_true");p.add_argument("--vision",action="store_true");p.add_argument("--route",choices=("run","interpret"));
+    p.add_argument("--packed-weights",action="store_true");p.add_argument("--projected-context",action="store_true");p.add_argument("--vision",action="store_true");p.add_argument("--cpu-gemm",action="store_true",help="exercise standard-runtime backend 2");p.add_argument("--route",choices=("run","interpret"));
     p.add_argument("--evidence-dir",type=Path,help="new directory for completed synthetic diagnostic cases");a=p.parse_args()
     exe=a.nex.resolve(strict=True)
     if a.evidence_dir is not None:a.evidence_dir.mkdir(mode=0o700,parents=False,exist_ok=False)
     for route in ((a.route,) if a.route else ("run","interpret")):
         with tempfile.TemporaryDirectory() as tmp:transport(exe,Path(tmp),route)
-        for backend in ((0,1) if a.vision else (0,)):
+        for backend in ((0,1,2) if a.vision and a.cpu_gemm else (0,1) if a.vision else (0,2) if a.cpu_gemm else (0,)):
             with tempfile.TemporaryDirectory() as tmp:pipeline(exe,Path(tmp),route,backend,fast=a.projected_context,prefix=a.projected_context,projected=a.projected_context,packed=a.packed_weights,evidence=a.evidence_dir)
 if __name__=="__main__":main()
