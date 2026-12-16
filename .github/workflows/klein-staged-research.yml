@@ -12,6 +12,9 @@ on:
       - 'lib/tensor.nex'
       - 'tools/creator_cpu_gemm_check.nex'
       - 'tests/cpu_gemm_check.py'
+      - 'lib/cpu_attention.nex'
+      - 'tools/creator_cpu_attention*.nex'
+      - 'tests/cpu_attention_check.py'
       - 'lib/qwen_klein_vae.nex'
       - 'tools/creator_klein_seeded.nex'
       - 'tools/creator_klein_static_check.nex'
@@ -80,6 +83,16 @@ jobs:
         run: |
           sh build.sh
           python3 -B tests/cpu_gemm_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_attention_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          for route in run interpret; do
+            "$PWD/bin/nex-${{ matrix.target }}" "$route" tools/creator_cpu_attention_limits.nex 0
+            for mode in 1 2 3 4 5; do
+              if "$PWD/bin/nex-${{ matrix.target }}" "$route" tools/creator_cpu_attention_limits.nex "$mode"; then
+                echo "unexpected CPU attention acceptance: $route $mode" >&2
+                exit 1
+              fi
+            done
+          done
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context --packed-weights --cpu-gemm --evidence-dir "$RUNNER_TEMP/klein-native-evidence"
