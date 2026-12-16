@@ -30,7 +30,7 @@ fn fv_gather(x,h,w,ci,k,tile,first,rows) {
 }
 fn fv_conv(s,x,name,h,w,ci,co,k,rank,tile,panel,backend) {
   fv_check(x,h,w,ci,tile); fv_config(h,w,co,tile);
-  assert(k==1 || k==3); mf_int(panel,1,1024); mf_int(backend,0,1);
+  assert(k==1 || k==3); mf_int(panel,1,1024); mf_int(backend,0,2);
   let di=ci*k*k; assert(h*w*di*co<=250000000000);
   let e=fv_conv_entry(s,name,ci,co,k,rank);
   let bias=ne_param(s,concat(name,".bias"),ne_shape1(co));
