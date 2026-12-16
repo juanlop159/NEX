@@ -7,6 +7,11 @@ on:
       - 'lib/klein_stage*.nex'
       - 'lib/qwen3_context*.nex'
       - 'lib/modern_klein_velocity.nex'
+      - 'lib/modern_flow*.nex'
+      - 'lib/flux2_vae*.nex'
+      - 'lib/tensor.nex'
+      - 'tools/creator_cpu_gemm_check.nex'
+      - 'tests/cpu_gemm_check.py'
       - 'lib/qwen_klein_vae.nex'
       - 'tools/creator_klein_seeded.nex'
       - 'tools/creator_klein_static_check.nex'
@@ -74,15 +79,16 @@ jobs:
       - name: Native binary and staged-versus-monolithic PNG parity
         run: |
           sh build.sh
+          python3 -B tests/cpu_gemm_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context
-          python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context --packed-weights --evidence-dir "$RUNNER_TEMP/klein-native-evidence"
+          python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context --packed-weights --cpu-gemm --evidence-dir "$RUNNER_TEMP/klein-native-evidence"
           python3 -B tests/klein_stage_native_transport_check.py "$PWD/bin/nex-${{ matrix.target }}"
-          python3 -B tests/klein_native_packed_projection_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/klein_native_packed_projection_check.py "$PWD/bin/nex-${{ matrix.target }}" --cpu-gemm
           python3 -B tests/klein_stage_span_check.py "$PWD/bin/nex-${{ matrix.target }}" --valid-prefix
-          python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-${{ matrix.target }}"
-          python3 -B tests/klein_static_conditioning_check.py "$PWD/bin/nex-${{ matrix.target }}"
-          python3 -B tests/klein_seeded_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-${{ matrix.target }}" --cpu-gemm
+          python3 -B tests/klein_static_conditioning_check.py "$PWD/bin/nex-${{ matrix.target }}" --cpu-gemm
+          python3 -B tests/klein_seeded_check.py "$PWD/bin/nex-${{ matrix.target }}" --cpu-gemm
       - name: Optional Vision host parity
         run: |
           sh build_vision_portable.sh
