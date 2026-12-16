@@ -16,7 +16,7 @@ def refuse(fn,*args):
 
 def main():
     if not __debug__:raise SystemExit("assertions required")
-    job={"klein":{"steps":4,"opts":[768,512],"geometry":[128,7680,24,128,9216,5,20]}}
+    job={"klein":{"steps":4,"opts":[768,512],"geometry":[128,7680,24,128,9216,5,20]},"vae":{}}
     q={"budget":{"max_png_bytes":2097152}}
     raw=spec(job,0);projected=spec(job,0,True)
     assert raw==(1,512,7680,0) and projected==(3,512,3072,0)
