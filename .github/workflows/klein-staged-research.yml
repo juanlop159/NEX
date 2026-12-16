@@ -23,6 +23,7 @@ on:
       - 'tests/feature_major_*check.py'
       - 'tests/klein_stage*.py'
       - 'tests/klein_native_packed_projection_check.py'
+      - 'tests/klein_native_evidence*.py'
       - 'tools/creator_klein_packed_projection_check.nex'
       - 'lib/modern_flow_feature_major.nex'
       - '.github/workflows/klein-staged-research.yml'
@@ -67,7 +68,7 @@ jobs:
           sh build.sh
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context
-          python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context --packed-weights
+          python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context --packed-weights --evidence-dir "$RUNNER_TEMP/klein-native-evidence"
           python3 -B tests/klein_stage_native_transport_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_native_packed_projection_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_stage_span_check.py "$PWD/bin/nex-${{ matrix.target }}" --valid-prefix
@@ -81,3 +82,11 @@ jobs:
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision --projected-context --packed-weights
           python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/klein_static_conditioning_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+      - name: Retain completed synthetic PNG evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: klein-native-evidence-${{ matrix.target }}
+          path: ${{ runner.temp }}/klein-native-evidence/
+          if-no-files-found: warn
+          retention-days: 14
