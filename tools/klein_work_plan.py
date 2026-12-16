@@ -12,15 +12,21 @@ def integer(x,lo,hi):
     need(type(x) is int and lo<=x<=hi,"invalid work plan dimension")
     return x
 
-def qwen_work(g,n,valid,depth,prefix):
+def qwen_work(g,n,valid,depth,prefix,backend=0):
+    integer(backend,0,2)
     _,d,heads,kv,hd,h,layers=g
     integer(valid,1,n);integer(depth,1,layers)
     need(type(prefix) is bool,"invalid prefix mode")
     pairs=valid*(valid+1)//2+(n-valid)*valid
-    return dict(query_output=depth*2*n*d*heads*hd,
+    out=dict(query_output=depth*2*n*d*heads*hd,
                 key_value=depth*2*(valid if prefix else n)*d*kv*hd,
                 feedforward=depth*3*n*d*h,
                 attention=depth*2*pairs*heads*hd)
+    if backend==2:
+        # GEMM computes rectangular panels over the valid keys; masked future
+        # entries are zeroed before PV but their matrix MACs still count.
+        out['attention_masked_overhead']=depth*2*(n*valid-pairs)*heads*hd
+    return out
 
 def klein_work(g,ni,nt,projected):
     v,c,heads,hd,h,nd,ns=g;d=heads*hd;n=ni+nt
@@ -49,7 +55,8 @@ def vae_work(g,ph,pw):
     conv+=cv(ci,3)
     return dict(convolution=conv,attention=attention)
 
-def plan(job,wall_seconds,next_stage=0,prefix=False,projected=False,max_stage_macs=None):
+def plan(job,wall_seconds,next_stage=0,prefix=False,projected=False,max_stage_macs=None,backend=0):
+    integer(backend,0,2)
     need(type(prefix) is bool and type(projected) is bool,"invalid work plan modes")
     integer(wall_seconds,1,3600)
     if max_stage_macs is not None:integer(max_stage_macs,1,10**16)
@@ -61,7 +68,7 @@ def plan(job,wall_seconds,next_stage=0,prefix=False,projected=False,max_stage_ma
     ni=ph*pw;nt=512;steps=integer(k["steps"],4,4)
     need(k["opts"][:2]==[ni,nt] and len(q["ids"])==nt,"invalid original job geometry")
     valid=integer(q["valid"],1,nt);integer(next_stage,0,steps+2)
-    context=qwen_work(q["geometry"],nt,valid,q["taps"][-1],prefix)
+    context=qwen_work(q["geometry"],nt,valid,q["taps"][-1],prefix,backend)
     if projected:context["klein_text_projection"]=nt*k["geometry"][1]*k["geometry"][2]*k["geometry"][3]
     flow=klein_work(k["geometry"],ni,nt,projected)
     counts=[context]+[flow]*steps+[vae_work(v["geometry"],ph,pw)]
@@ -73,7 +80,7 @@ def plan(job,wall_seconds,next_stage=0,prefix=False,projected=False,max_stage_ma
                          admitted=max_stage_macs is None or macs<=max_stage_macs))
     remaining=rows[next_stage:]
     return dict(schema="nex-klein-work-plan/1",width=16*pw,height=16*ph,valid_tokens=valid,
-                prefix=prefix,projected=projected,wall_seconds_per_child=wall_seconds,
+                prefix=prefix,projected=projected,backend=backend,wall_seconds_per_child=wall_seconds,
                 max_stage_macs=max_stage_macs,next_stage=next_stage if remaining else None,
                 next_stage_admitted=not remaining or remaining[0]["admitted"],
                 remaining_admitted=all(x["admitted"] for x in remaining),
