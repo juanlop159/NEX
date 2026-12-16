@@ -19,6 +19,9 @@ on:
       - 'tools/klein_stage*.py'
       - 'tools/klein_prompt.py'
       - 'tools/klein_work_plan.py'
+      - 'tools/klein_asset_inventory.py'
+      - 'tests/klein_asset_inventory_check.py'
+      - 'examples/creator/qwen3-4b-bf16-manifest.json'
       - 'tests/klein_work_plan_check.py'
       - 'tools/pack_feature_major.py'
       - 'tools/feature_major_bytes.py'
@@ -58,6 +61,7 @@ jobs:
           python3 -B tests/klein_stage_span_formula_check.py
           python3 -B tests/klein_stage_storage_check.py
           python3 -B tests/klein_work_plan_check.py
+          python3 -B tests/klein_asset_inventory_check.py
           python3 -B tests/klein_persistent_projection_check.py
           python3 -B tests/klein_stage_session_check.py
           python3 -B tests/klein_native_evidence_check.py
