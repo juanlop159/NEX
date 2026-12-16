@@ -11,7 +11,7 @@ fn mft_rotate_head(x,gain,phase,n,hd,tile,eps) {
 }
 fn mft_head_attention(q,k,v,n,hd,tile,backend) {
   mft_check(q,n,hd,tile); mft_check(k,n,hd,tile); mft_check(v,n,hd,tile);
-  nt_dim(n*hd); mf_int(backend,0,1);
+  nt_dim(n*hd); mf_int(backend,0,2);
   let keys=mft_flat(k,n,hd,tile); let vals=mft_flat(v,n,hd,tile);
   let out=list(); let t=0; let cap=floor(50000000/(2*n*hd)); assert(cap>=1);
   while t<len(q) {
