@@ -57,6 +57,7 @@ jobs:
           python3 -B tests/klein_stage_storage_check.py
           python3 -B tests/klein_persistent_projection_check.py
           python3 -B tests/klein_stage_session_check.py
+          python3 -B tests/klein_native_evidence_check.py
           python3 -B tests/klein_stage_packed_check.py
           python3 -B tests/feature_major_bytes_check.py
           python3 -B tests/feature_major_pack_integration_check.py
