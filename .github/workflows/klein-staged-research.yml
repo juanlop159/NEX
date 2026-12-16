@@ -1,10 +1,12 @@
 name: Klein staged research
 on:
   push:
-    branches: [research/modern-resumable-stages, research/klein-stage-storage-budget, research/klein-stage-span-decode]
+    branches: [research/modern-resumable-stages, research/klein-stage-storage-budget, research/klein-stage-span-decode, research/qwen-valid-prefix]
   pull_request:
     paths:
       - 'lib/klein_stage*.nex'
+      - 'lib/qwen3_context*.nex'
+      - 'tests/qwen_valid_prefix_check.py'
       - 'tools/creator_klein_stage*.nex'
       - 'tools/klein_stage*.py'
       - 'tools/klein_prompt.py'
@@ -44,8 +46,10 @@ jobs:
         run: |
           sh build.sh
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}"
-          python3 -B tests/klein_stage_span_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/klein_stage_span_check.py "$PWD/bin/nex-${{ matrix.target }}" --valid-prefix
+          python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-${{ matrix.target }}"
       - name: Optional Vision host parity
         run: |
           sh build_vision_portable.sh
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+          python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
