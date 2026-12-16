@@ -17,7 +17,8 @@ fn ks_f64(raw,at,powers) {
   assert(abs(v)<=1e100); return v;
 }
 # Same exact unsigned words, but no per-word loop or repeated bounds checks.
-# The span length is checked once; all integer intermediates are <= 2^32-1.
+# The span length is checked once; assembled words are <= 2^32-1.
+# The assembled mantissa integer is <= 2^52-1, also exactly representable.
 fn ks_decode_span(raw,size,powers) {
   assert(size>=1 && size<=1048576 && floor(size)==size && len(raw)==8*size);
   let a=array(size); let i=0;
