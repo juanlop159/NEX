@@ -1,8 +1,8 @@
 # Standard-runtime CPU GEMM diagnostic; no Vision host, weights or model.
 use "../lib/tensor.nex";
 fn main() {
-  let mode=i64(arg(0)); assert(mode==0 || mode==2);
-  let m=i64(arg(1)); let k=i64(arg(2)); let n=i64(arg(3)); let exact=i64(arg(4));
+  let mode=arg(0); assert(mode==0 || mode==2);
+  let m=arg(1); let k=arg(2); let n=arg(3); let exact=arg(4);
   nt_dim(m); nt_dim(k); nt_dim(n); assert(m*k*n<=50000000);
   nt_dim(m*k); nt_dim(k*n); nt_dim(m*n); assert(exact==0 || exact==1);
   if mode==2 { assert(arity("tensor_gemm")==5); }
