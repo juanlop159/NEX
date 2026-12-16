@@ -11,6 +11,7 @@ on:
       - 'tools/creator_klein_seeded.nex'
       - 'tools/creator_klein_static_check.nex'
       - 'tests/klein_static_conditioning_check.py'
+      - 'tests/klein_static_formula_check.py'
       - 'tests/klein_seeded_check.py'
       - 'tests/qwen_valid_prefix_check.py'
       - 'tools/creator_klein_stage*.nex'
@@ -43,6 +44,7 @@ jobs:
           go-version: '1.23.x'
       - name: Full-shape transport and immutable staged host
         run: |
+          python3 -B tests/klein_static_formula_check.py
           python3 -B tests/klein_stage_span_formula_check.py
           python3 -B tests/klein_stage_storage_check.py
           python3 -B tests/klein_stage_codec_check.py --full
