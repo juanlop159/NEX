@@ -13,7 +13,7 @@ from klein_prompt_assets import assets,require_unchanged
 from klein_stage_codec import spec,stream_to_tensor,inspect_tensor,stdout_limit,START,END
 from klein_stage_process import invoke_stage
 from klein_stage_storage import plan as storage_plan
-from klein_stage_session import AssetSession
+from klein_stage_session import AssetSession,run_batch
 from vision_io import ROOT,canonical,check_image,digest,emit,exclusive,identity,parse,publish,read,require,save,sha,unchanged
 
 ENTRY="tools/creator_klein_stage.nex"
@@ -153,13 +153,8 @@ def advance_many(out,binary,weights,manifest,vae_source,backend,max_job_bytes=No
     require(type(backend) is int and backend in (0,1),"invalid backend")
     require(type(fast_reader) is bool and type(valid_prefix) is bool and type(projected) is bool,"invalid optimization option")
     session=AssetSession(weights,manifest,vae_source,assets,require_unchanged)
-    results=[]
     with exclusive(out,True):
-        for _ in range(max_stages):
-            result=_advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,session)
-            results.append({k:result[k] for k in ("state","completed","stage","metrics") if k in result})
-            if result["state"]!="paused":break
-    return dict(result,batch=dict(max_stages=max_stages,full_asset_audits=session.audits,results=results))
+        return run_batch(max_stages,session,lambda:_advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,session))
 
 def terminate(signum,frame):raise KeyboardInterrupt
 
