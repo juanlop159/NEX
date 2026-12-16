@@ -35,6 +35,7 @@ jobs:
           go-version: '1.23.x'
       - name: Full-shape transport and immutable staged host
         run: |
+          python3 -B tests/klein_stage_span_formula_check.py
           python3 -B tests/klein_stage_storage_check.py
           python3 -B tests/klein_stage_codec_check.py --full
           python3 -B tests/klein_staged_launcher_check.py
