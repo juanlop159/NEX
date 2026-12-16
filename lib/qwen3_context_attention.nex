@@ -1,6 +1,7 @@
 # Qwen3 uses split-half RoPE, not FLUX adjacent-pair rotation.
 use "qwen3_context_weights.nex";
 use "online_attention.nex";
+use "cpu_causal_attention.nex";
 fn qw_phases(pos,n,hd,theta) {
   nt_shape(pos,n); mf_int(hd,2,256); assert(hd%2==0 && theta>1 && theta<=1e12);
   let p=array(n*hd); let i=0;
@@ -42,6 +43,19 @@ fn qw_causal(q,k,v,n,hd,tile,valid) {
     } nt_finite(y); push(out,y); t=t+1;
   } return out;
 }
+# Native CPU route shares prepared K/V across all queries of a group.
+fn qw_causal_cpu(q,prepared,n,hd,tile,valid) {
+  mf_int(valid,1,n); mft_check(q,n,hd,tile); assert(len(prepared)==2);
+  let cap=nc_query_cap(valid,hd,hd); let out=list(); let t=0;
+  while t<len(q) {
+    let rows=mft_rows(n,tile,t); let y=array(rows*hd); let first=0;
+    while first<rows {
+      let take=min(cap,rows-first);
+      let z=nc_causal_prepared(mf_slice(q[t],first*hd,take*hd),prepared[0],prepared[1],take,valid,hd,hd,t*tile+first);
+      let j=0; while j<len(z) { y[first*hd+j]=z[j]; j=j+1; } first=first+take;
+    } nt_finite(y); push(out,y); t=t+1;
+  } return out;
+}
 # Grouped-query attention shares each K/V head across its query group.
 # The output projection accumulates in increasing query-head order.
 fn qw_attention(x,p,g,n,tile,panel,backend,phase,valid,eps) {
@@ -52,12 +66,16 @@ fn qw_attention(x,p,g,n,tile,panel,backend,phase,valid,eps) {
     let k=qw_project(p[2],x,n,d,kwidth,h*hd,hd,tile,panel,backend);
     k=qw_rotate(k,kgain,phase,n,hd,tile,eps);
     let v=qw_project(p[3],x,n,d,kwidth,h*hd,hd,tile,panel,backend);
+    let prepared=list();
+    if backend==2 { prepared=nc_causal_prepare(mft_flat(k,n,hd,tile),mft_flat(v,n,hd,tile),n,valid,hd,hd); }
     let j=0;
     while j<group {
       let head=h*group+j;
       let q=qw_project(p[1],x,n,d,qwidth,head*hd,hd,tile,panel,backend);
       q=qw_rotate(q,qgain,phase,n,hd,tile,eps);
-      let z=qw_causal(q,k,v,n,hd,tile,valid);
+      let z=list();
+      if backend==2 { z=qw_causal_cpu(q,prepared,n,hd,tile,valid); }
+      else { z=qw_causal(q,k,v,n,hd,tile,valid); }
       qw_accumulate(p[6],z,y,n,qwidth,d,head*hd,hd,tile,panel,backend);
       j=j+1;
     } h=h+1;
@@ -106,12 +124,16 @@ fn qw_attention_prefix(x,p,g,n,tile,panel,backend,phase,valid,eps) {
     k=qw_rotate(k,kgain,keyphase,valid,hd,vt,eps);
     let v=qw_project(p[3],prefix,valid,d,kwidth,h*hd,hd,vt,panel,backend);
     let keys=mft_flat(k,valid,hd,vt); let vals=mft_flat(v,valid,hd,vt);
+    let prepared=list();
+    if backend==2 { prepared=nc_causal_prepare(keys,vals,valid,valid,hd,hd); }
     let j=0;
     while j<group {
       let head=h*group+j;
       let q=qw_project(p[1],x,n,d,qwidth,head*hd,hd,tile,panel,backend);
       q=qw_rotate(q,qgain,phase,n,hd,tile,eps);
-      let z=qw_causal_prefix(q,keys,vals,n,hd,tile,valid);
+      let z=list();
+      if backend==2 { z=qw_causal_cpu(q,prepared,n,hd,tile,valid); }
+      else { z=qw_causal_prefix(q,keys,vals,n,hd,tile,valid); }
       qw_accumulate(p[6],z,y,n,qwidth,d,head*hd,hd,tile,panel,backend);
       j=j+1;
     } h=h+1;
