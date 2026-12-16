@@ -107,7 +107,7 @@ def _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes
         if not budget["next_stage_admitted"]:
             return dict(state="storage-refused",completed=stage,storage=budget)
     if max_stage_macs is not None:
-        budget=work_plan(job,q["budget"]["wall_seconds"],stage,valid_prefix,projected,max_stage_macs)
+        budget=work_plan(job,q["budget"]["wall_seconds"],stage,valid_prefix,projected,max_stage_macs,backend)
         if not budget["next_stage_admitted"]:
             return dict(state="work-refused",completed=stage,work=budget)
     runtime=identity(binary,SOURCES)
@@ -180,7 +180,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="mode",required=True)
     s=sub.add_parser("status");s.add_argument("--out",type=Path,required=True)
     s=sub.add_parser("storage-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int,required=True);s.add_argument("--projected-context",action="store_true")
-    s=sub.add_parser("work-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-stage-macs",type=int);s.add_argument("--valid-prefix",action="store_true");s.add_argument("--projected-context",action="store_true")
+    s=sub.add_parser("work-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-stage-macs",type=int);s.add_argument("--backend",type=int,choices=(0,1,2));s.add_argument("--valid-prefix",action="store_true");s.add_argument("--projected-context",action="store_true")
     s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int);s.add_argument("--max-stages",type=int,choices=range(1,7),default=1);s.add_argument("--max-stage-macs",type=int)
     for k in ("nex","weights","qwen-manifest","vae-source"):s.add_argument("--"+k,type=Path,required=True)
     s.add_argument("--backend",type=int,choices=(0,1,2),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--fast-reader",action="store_true");s.add_argument("--valid-prefix",action="store_true");s.add_argument("--projected-context",action="store_true");s.add_argument("--packed-weights",action="store_true")
@@ -200,7 +200,9 @@ def main():
                 prefix=("attention" in old) if old is not None else a.valid_prefix
                 projected=("conditioning" in old) if old is not None else a.projected_context
                 require((not a.valid_prefix or prefix) and (not a.projected_context or projected),"work plan modes differ from recorded run")
-                r=work_plan(job,q["budget"]["wall_seconds"],len(records),prefix,projected,a.max_stage_macs)
+                backend=old["backend"] if old is not None else (0 if a.backend is None else a.backend)
+                require(a.backend is None or a.backend==backend,"work plan backend differs from recorded run")
+                r=work_plan(job,q["budget"]["wall_seconds"],len(records),prefix,projected,a.max_stage_macs,backend)
         else:
             require(a.allow_render,"explicit operator render authorization required")
             r=advance_many(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.max_job_bytes,a.fast_reader,a.valid_prefix,a.projected_context,a.max_stages,a.packed_weights,a.max_stage_macs)
