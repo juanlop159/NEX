@@ -1,0 +1,28 @@
+# Exercise the actual tiled Qwen dispatcher at the enabled long-context shape.
+# No model checkpoint or external weights are required.
+use "../lib/qwen3_context_attention.nex";
+fn main() {
+  let valid=mf_int(arg(0),255,512); let n=512; let hd=128; let tile=32;
+  let k=array(n*hd); let v=array(n*hd); let i=0;
+  while i<len(k) { k[i]=((i*17)%37-18)/19; v[i]=((i*11)%23-11)/13; i=i+1; }
+  let prepared=nc_causal_prepare(k,v,n,valid,hd,hd);
+  let plan=qw_cpu_group_plan(prepared,n,hd,tile,valid,4);
+  if valid==255 { assert(len(plan)==0); }
+  else { assert(len(plan)==2 && plan[1]>0 && plan[1]<=1048576); }
+  let head=0;
+  while head<4 {
+    let flat=array(n*hd); i=0;
+    while i<len(flat) { flat[i]=(((i+head*7)*13)%31-15)/7; i=i+1; }
+    let q=mft_split(flat,n,hd,tile);
+    let a=qw_causal_cpu(q,prepared,n,hd,tile,valid);
+    let b=qw_causal_cpu_plan(q,prepared,n,hd,tile,valid,plan);
+    mft_check(a,n,hd,tile); mft_check(b,n,hd,tile);
+    let t=0;
+    while t<len(a) {
+      i=0; while i<len(a[t]) { assert(abs(a[t][i]-b[t][i])<=1e-10); i=i+1; }
+      t=t+1;
+    }
+    head=head+1;
+  }
+  print("PASS Qwen production group panel dispatch");
+}
