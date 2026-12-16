@@ -13,6 +13,9 @@ on:
       - 'tools/creator_cpu_gemm_check.nex'
       - 'tests/cpu_gemm_check.py'
       - 'lib/cpu_attention.nex'
+      - 'lib/cpu_projection_pack.nex'
+      - 'tools/creator_projection_*check.nex'
+      - 'tests/cpu_projection_*check.py'
       - 'lib/cpu_causal_attention.nex'
       - 'lib/cpu_causal_panel.nex'
       - 'tools/creator_cpu_causal_group_check.nex'
@@ -94,6 +97,8 @@ jobs:
         run: |
           sh build.sh
           python3 -B tests/cpu_gemm_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_projection_tile_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_projection_range_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/cpu_attention_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/cpu_causal_attention_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/cpu_causal_group_check.py "$PWD/bin/nex-${{ matrix.target }}" --representative
