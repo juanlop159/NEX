@@ -12,10 +12,11 @@ from klein_prompt import open_job,SOURCES as PROMPT_SOURCES
 from klein_prompt_assets import assets,require_unchanged
 from klein_stage_codec import spec,stream_to_tensor,inspect_tensor,stdout_limit,START,END
 from klein_stage_process import invoke_stage
+from klein_stage_storage import plan as storage_plan
 from vision_io import ROOT,canonical,check_image,digest,emit,exclusive,identity,parse,publish,read,require,save,sha,unchanged
 
 ENTRY="tools/creator_klein_stage.nex"
-SOURCES=[*PROMPT_SOURCES,ENTRY,"tools/klein_staged.py","tools/klein_stage_codec.py","tools/klein_stage_process.py"]
+SOURCES=[*PROMPT_SOURCES,ENTRY,"tools/klein_staged.py","tools/klein_stage_codec.py","tools/klein_stage_process.py","tools/klein_stage_storage.py"]
 RUN="staged-run.json"
 
 def sync_dir(path):
@@ -69,13 +70,19 @@ def status(out):
     return dict(state="paused" if n else "prepared",completed=n,total=total,
                 next_stage=n,attempts=len(list(out.glob("attempt-stage-*"))),plan_sha256=sha(canonical(plan)))
 
-def advance(out,binary,weights,manifest,vae_source,backend):
+def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None):
     out=out.absolute();binary=binary.resolve(strict=True)
     require(type(backend) is int and backend in (0,1),"invalid backend")
     with exclusive(out,True):
         q,p,job,plan=open_job(out);old,records=chain(out,q,job,plan)
         stage=len(records);steps=job["klein"]["steps"]
         if stage==steps+2:return status(out)
+        # Admission is an operator-side resource control, not model identity.
+        # Refuse before hashing gigabytes of assets or creating an attempt.
+        if max_job_bytes is not None:
+            budget=storage_plan(out,job,q,stage,max_job_bytes)
+            if not budget["next_stage_admitted"]:
+                return dict(state="storage-refused",completed=stage,storage=budget)
         runtime=identity(binary,SOURCES)
         paths,before,asset_report=assets(weights,manifest,vae_source)
         run=dict(schema="nex-klein-stage-run/1",plan_sha256=sha(canonical(plan)),runtime=runtime,
@@ -126,17 +133,22 @@ def terminate(signum,frame):raise KeyboardInterrupt
 def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="mode",required=True)
     s=sub.add_parser("status");s.add_argument("--out",type=Path,required=True)
-    s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True)
+    s=sub.add_parser("storage-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int,required=True)
+    s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int)
     for k in ("nex","weights","qwen-manifest","vae-source"):s.add_argument("--"+k,type=Path,required=True)
     s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true")
     a=p.parse_args();signal.signal(signal.SIGTERM,terminate)
     try:
         if a.mode=="status":
             with exclusive(a.out.absolute(),True):r=status(a.out)
+        elif a.mode=="storage-plan":
+            with exclusive(a.out.absolute(),True):
+                q,_,job,record=open_job(a.out.absolute());_,records=chain(a.out.absolute(),q,job,record)
+                r=storage_plan(a.out.absolute(),job,q,len(records),a.max_job_bytes)
         else:
             require(a.allow_render,"explicit operator render authorization required")
-            r=advance(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend)
-        emit("klein_staged",**r);return int(r.get("state") in ("failed","interrupted"))
+            r=advance(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.max_job_bytes)
+        emit("klein_staged",**r);return int(r.get("state") in ("failed","interrupted","storage-refused"))
     except KeyboardInterrupt:emit("interrupted");return 130
     except (OSError,ValueError,TypeError,KeyError,OverflowError,RuntimeError,RecursionError,subprocess.SubprocessError) as exc:
         emit("error",detail=str(exc));return 1
