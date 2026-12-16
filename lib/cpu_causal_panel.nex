@@ -1,0 +1,49 @@
+# Remove key columns that are invisible to every query in a panel.
+# The original rectangular kernel remains the independent native control.
+use "cpu_causal_attention.nex";
+fn nc_visible_width(valid,first,queries) {
+  nt_dim(valid); nt_dim(queries);
+  assert(first>=0 && floor(first)==first && first+queries<=1048576);
+  return min(valid,first+queries);
+}
+fn nc_causal_trimmed(q,kt,v,queries,valid,d,dv,first) {
+  let width=nc_visible_width(valid,first,queries);
+  assert(queries<=nc_query_cap(valid,d,dv));
+  nt_shape(kt,valid*d); nt_shape(v,valid*dv); nt_finite(kt); nt_finite(v);
+  if width==valid { return nc_causal_prepared(q,kt,v,queries,valid,d,dv,first); }
+  let narrow=array(width*d); let vals=array(width*dv); let i=0;
+  while i<d {
+    let j=0; while j<width { narrow[i*width+j]=kt[i*valid+j]; j=j+1; } i=i+1;
+  }
+  i=0; while i<len(vals) { vals[i]=v[i]; i=i+1; }
+  return nc_causal_prepared(q,narrow,vals,queries,width,d,dv,first);
+}
+# Plan once per group; bounded additional cached prefix payload.
+# If the aggregate budget cannot accommodate a prefix, retain full width.
+fn nc_panel_plan(prepared,n,valid,d,dv,tile,budget) {
+  nt_dim(n); nt_dim(valid); nt_dim(tile); assert(valid<=n && tile<=n && n<=512);
+  assert(budget>=0 && budget<=1048576 && floor(budget)==budget);
+  assert(len(prepared)==2); let kt=prepared[0]; let v=prepared[1];
+  nt_shape(kt,valid*d); nt_shape(v,valid*dv); nt_finite(kt); nt_finite(v);
+  let cap=nc_query_cap(valid,d,dv); let panels=list(); let first=0; let used=0;
+  while first<n {
+    let take=min(min(tile-first%tile,cap),n-first); let width=nc_visible_width(valid,first,take);
+    let narrow=kt; let vals=v;
+    if width<valid && used+width*(d+dv)<=budget {
+      narrow=array(width*d); vals=array(width*dv); let i=0;
+      while i<d {
+        let j=0; while j<width { narrow[i*width+j]=kt[i*valid+j]; j=j+1; } i=i+1;
+      }
+      i=0; while i<len(vals) { vals[i]=v[i]; i=i+1; }
+      used=used+width*(d+dv);
+    } else { width=valid; }
+    let entry=list(); push(entry,first); push(entry,take); push(entry,width); push(entry,narrow); push(entry,vals);
+    push(panels,entry); first=first+take;
+  }
+  let out=list(); push(out,panels); push(out,used); return out;
+}
+# Narrow initial policy: measured long-context four-head geometry only.
+fn nc_panel_enabled(n,valid,d,dv,tile,group) {
+  if n==512 && valid>=256 && valid<=512 && d==128 && dv==128 && tile==32 && group==4 { return 1; }
+  return 0;
+}
