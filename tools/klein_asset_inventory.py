@@ -24,7 +24,7 @@ def inspect_files(files):
                 seen[(s.st_dev,s.st_ino)]=name
                 row["state"]="wrong-size" if (expected is not None and s.st_size!=expected) or s.st_size==0 else "present"
         rows.append(row)
-    return dict(files=rows,all_present_and_sizes_match=all(r["state"]=="present" for r in rows),
+    return dict(files=rows,all_present_and_known_sizes_match=all(r["state"]=="present" for r in rows),
                 known_expected_bytes=sum(r["expected_bytes"] or 0 for r in rows),
                 known_missing_or_wrong_bytes=sum(r["expected_bytes"] or 0 for r in rows if r["state"]!="present"),
                 unbounded_files=[r["name"] for r in rows if r["expected_bytes"] is None],
@@ -60,6 +60,6 @@ def main():
     try:
         r=inventory(a.weights,read(a.qwen_manifest,16384),a.vae_source,a.packed_weights)
         print(json.dumps(r,sort_keys=True,allow_nan=False))
-        return 0 if r["all_present_and_sizes_match"] else 1
+        return 0 if r["all_present_and_known_sizes_match"] else 1
     except (OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError) as exc:p.exit(1,str(exc)+"\n")
 if __name__=="__main__":sys.exit(main())
