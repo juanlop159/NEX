@@ -60,3 +60,28 @@ No instales binarios experimentales sin verificar y no desactives las
 protecciones del sistema. Las funciones neuronales avanzadas se validan
 por separado: este ejemplo no certifica generación realista por texto
 ni equivalencia con servicios comerciales de imágenes y video.
+
+## Installed-package regression
+
+The first Linux archive trial (previously audited runtime 0.0.18,
+artifact 16726717902, binary SHA-256
+63c9bb650cb809fa8c646cfb023d44993959f96bfb0a50319e7a2f82cba2b854)
+generated Aurora but failed on the historical artwork font import.
+The same stroke font is now in lib/stroke_font.nex, byte-identical
+to original Git blob ea3cf9375885072df374fca6dab752c44b404494.
+The original art path remains a compatibility import.
+
+With the corrected library and exact first-run fixture/launcher
+and test blobs, the extracted Linux package generated all media
+in 0.80 s. The independent PNG geometry, changing frames, preview
+parity, PCM, AVI packet and no-overwrite test passed. Installation
+into a fresh HOME with a Go-free PATH and no installed art/ tree
+also passed the complete first-run check.
+
+This is actual author-side execution with an earlier audited
+binary, not full CI of the new candidate. Apple Silicon and
+exact-source package CI remain required. The PNG and AVI SHA-256:
+- aurora.png: 8df578412de095f5aa79b14cfa995f9270d328f8e561275dc4212b1853dc2deb
+- first-run.avi: bceb47ed3a797ca175eca3aa6c04aaddf9e3522fb350d5935aed2bab7f11dc62
+
+No pretrained inference or signed release is claimed.
