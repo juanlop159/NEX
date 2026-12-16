@@ -7,7 +7,7 @@ fn qw_array(raw) {
   while i<len(raw) { a[i]=raw[i]; i=i+1; } return a;
 }
 fn main() {
-  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,1);
+  let selection=mf_int(arg(0),0,3); let mode=selection%2; let prefix=floor(selection/2); let backend=mf_int(arg(1),0,1);
   let j=json_parse(read("qwen-context.json")); assert(json_get(j,"schema")=="nex-qwen-context/1");
   let g=qw_array(json_get(j,"geometry")); let taps=qw_array(json_get(j,"taps"));
   let opts=qw_array(json_get(j,"opts")); assert(len(opts)==4); opts[3]=backend;
@@ -27,7 +27,7 @@ fn main() {
     push(shards,ne_open("qwen-1.safetensors"));
   }
   let model=qw_model(shards,g,taps);
-  let context=qw_context(model,ids,pos,valid,opts);
+  let context=qw_context_mode(model,ids,pos,valid,opts,prefix);
   print("NEX-QWEN-CONTEXT/1"); let i=0;
   while i<len(context) { print(context[i]); i=i+1; }
   print("END NEX-QWEN-CONTEXT/1");

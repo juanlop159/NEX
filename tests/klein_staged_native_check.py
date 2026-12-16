@@ -56,7 +56,7 @@ def transport(exe,work,route):
         assert run(exe,work,route,"creator_klein_stage_io.nex",*shape,3).returncode!=0
     src.unlink()
 
-def pipeline(exe,work,route,backend,fast=False):
+def pipeline(exe,work,route,backend,fast=False,prefix=False):
     j,qd,qw,kw,vw,_=fixture();k=j["klein"];q=j["qwen"];v=j["vae"]
     ph,pw,d=v["patch_height"],v["patch_width"],k["geometry"][0];nt=len(q["ids"])
     seed=17;img=initial(ph,pw,d,seed);ids=coordinates(nt,ph,pw)
@@ -74,7 +74,7 @@ def pipeline(exe,work,route,backend,fast=False):
     assert monolithic.returncode==0,monolithic.stderr
     image=work/"flux2.png";want=image.read_bytes();image.unlink()
     def call(stage,ok=True):
-        r=run(exe,work,route,"creator_klein_stage.nex",2 if fast else 0,backend,stage)
+        r=run(exe,work,route,"creator_klein_stage.nex",2*int(fast)+4*int(prefix),backend,stage)
         if not ok:assert r.returncode!=0 and not image.exists();return
         assert r.returncode==0,r.stderr
         return r
