@@ -2,6 +2,7 @@
 use "modern_flow_tiled_projection.nex";
 use "modern_flow_rope.nex";
 use "online_attention.nex";
+use "cpu_attention.nex";
 fn mft_rotate_head(x,gain,phase,n,hd,tile,eps) {
   let count=mft_check(x,n,hd,tile); nt_shape(phase,n*hd); let out=list(); let i=0;
   while i<count {
@@ -13,7 +14,9 @@ fn mft_head_attention(q,k,v,n,hd,tile,backend) {
   mft_check(q,n,hd,tile); mft_check(k,n,hd,tile); mft_check(v,n,hd,tile);
   nt_dim(n*hd); mf_int(backend,0,2);
   let keys=mft_flat(k,n,hd,tile); let vals=mft_flat(v,n,hd,tile);
-  let out=list(); let t=0; let cap=floor(50000000/(2*n*hd)); assert(cap>=1);
+  let kt=array(0); let cap=floor(50000000/(2*n*hd)); assert(cap>=1);
+  if backend==2 { assert(arity("tensor_gemm")==5); kt=nc_key_transpose(keys,n,hd); cap=min(cap,nc_query_cap(n,hd,hd)); }
+  let out=list(); let t=0;
   while t<len(q) {
     let rows=mft_rows(n,tile,t); let y=array(rows*hd); let first=0;
     while first<rows {
@@ -21,7 +24,10 @@ fn mft_head_attention(q,k,v,n,hd,tile,backend) {
       if backend==1 {
         assert(arity("vision_attention")==6); let args=list(); push(args,a); push(args,keys); push(args,vals);
         push(args,1); push(args,hd); push(args,0); b=primitive("vision_attention",args);
-      } else { b=nt_cross_attention(a,keys,vals,take,n,hd,hd); }
+      } else {
+        if backend==2 { b=nc_cross_prepared(a,kt,vals,take,n,hd,hd); }
+        else { b=nt_cross_attention(a,keys,vals,take,n,hd,hd); }
+      }
       let j=0; while j<len(b) { y[first*hd+j]=b[j]; j=j+1; } first=first+take;
     }
     push(out,y); t=t+1;
