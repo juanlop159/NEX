@@ -19,6 +19,9 @@ on:
       - 'tools/klein_stage*.py'
       - 'tools/klein_prompt.py'
       - 'tests/klein_stage*.py'
+      - 'tests/klein_native_packed_projection_check.py'
+      - 'tools/creator_klein_packed_projection_check.nex'
+      - 'lib/modern_flow_feature_major.nex'
       - '.github/workflows/klein-staged-research.yml'
 permissions:
   contents: read
@@ -60,6 +63,8 @@ jobs:
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context --packed-weights
+          python3 -B tests/klein_stage_native_transport_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/klein_native_packed_projection_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_stage_span_check.py "$PWD/bin/nex-${{ matrix.target }}" --valid-prefix
           python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_static_conditioning_check.py "$PWD/bin/nex-${{ matrix.target }}"
