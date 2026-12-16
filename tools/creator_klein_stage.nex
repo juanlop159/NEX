@@ -14,7 +14,8 @@ fn ks_equal(a,b,n) {
   while i<n { assert(a[i]==b[i]); i=i+1; } return 1;
 }
 fn main() {
-  let selection=mf_int(arg(0),0,31); let mode=selection%2; let fast=floor(selection/2)%2; let prefix=floor(selection/4)%2; let projected=floor(selection/8)%2; let packed=floor(selection/16); let backend=mf_int(arg(1),0,1);
+  let selection=mf_int(arg(0),0,31); let mode=selection%2; let fast=floor(selection/2)%2; let prefix=floor(selection/4)%2; let projected=floor(selection/8)%2; let packed=floor(selection/16); let backend=mf_int(arg(1),0,2);
+  if backend==2 { assert(arity("tensor_gemm")==5); }
   let j=json_parse(read("klein-seeded.json")); assert(json_get(j,"schema")=="nex-klein-seeded/1");
   let q=json_get(j,"qwen"); let k=json_get(j,"klein"); let v=json_get(j,"vae");
   let qg=ks_array(json_get(q,"geometry")); let taps=ks_array(json_get(q,"taps"));
