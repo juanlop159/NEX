@@ -2,7 +2,7 @@
 # Selector is explicit; trace=0 avoids text output dominating timings.
 use "../lib/klein_stage_io.nex";
 fn main() {
-  let kind=mf_int(arg(0),1,2); let n=mf_int(arg(1),1,512);
+  let kind=mf_int(arg(0),1,3); let n=mf_int(arg(1),1,512);
   let d=mf_int(arg(2),1,7680); let step=mf_int(arg(3),0,200);
   let tile=mf_int(arg(4),1,n); let fast=mf_int(arg(5),0,1);
   let trace=mf_int(arg(6),0,1);
