@@ -85,8 +85,18 @@ def check(fast_reader,valid_prefix,projected=False):
                 refused(staged.status,out)
                 with tensor.open("r+b") as f:f.seek(24);f.write(v)
                 assert staged.digest(tensor)==context_hash
-                for i in range(1,6):
-                    r=staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected);assert r["completed"]==i+1
+                if projected:
+                    with patch.object(staged,"assets",return_value=(paths,stamps,report)) as audit:
+                        r=staged.advance_many(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected,max_stages=2)
+                        assert r["state"]=="paused" and r["completed"]==3
+                        assert r["batch"]["full_asset_audits"]==1 and audit.call_count==1
+                        assert child.call_count==3
+                        r=staged.advance_many(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected,max_stages=6)
+                        assert r["batch"]["full_asset_audits"]==1 and audit.call_count==2
+                        assert len(r["batch"]["results"])==3
+                else:
+                    for i in range(1,6):
+                        r=staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected);assert r["completed"]==i+1
                 assert r["state"]=="rendered" and r["image"]=="stage-005/image.png"
                 assert staged.advance(*args,fast_reader=fast_reader,valid_prefix=valid_prefix,projected=projected)["receipt"]==r["receipt"] and child.call_count==6
                 assert staged.digest(tensor)==context_hash
