@@ -33,7 +33,7 @@ def values(line):
 def main():
     if not __debug__:raise SystemExit("assertions required")
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path,nargs="?")
-    p.add_argument("--vision",action="store_true");p.add_argument("--route",choices=("run","interpret"));a=p.parse_args()
+    p.add_argument("--vision",action="store_true");p.add_argument("--cpu-gemm",action="store_true",help="exercise standard-runtime backend 2");p.add_argument("--route",choices=("run","interpret"));a=p.parse_args()
     j,qd,qw,kw,vw,_=fixture();k=j["klein"];q=j["qwen"];v=j["vae"]
     ph,pw,d=v["patch_height"],v["patch_width"],k["geometry"][0];nt=len(q["ids"])
     seed=17;img=initial(ph,pw,d,seed);ids=coordinates(nt,ph,pw)
@@ -63,7 +63,7 @@ def main():
                 assert values(ls[1])==ids
                 near([x for l in ls[2:-1] for x in values(l)],img,1e-12)
             assert run(route,"creator_klein_inputs.nex",nt,ph,pw,d,1,0).returncode!=0
-            for backend in ((0,1) if a.vision else (0,)):
+            for backend in ((0,1,2) if a.vision and a.cpu_gemm else (0,1) if a.vision else (0,2) if a.cpu_gemm else (0,)):
                 for s,y in ((17,want),(73,alternate)):
                     (work/"klein-seeded.json").write_text(json.dumps(dict(seeded,seed=s)))
                     r=run(route,"creator_klein_seeded.nex",0,backend,1)
