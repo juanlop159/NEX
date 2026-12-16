@@ -70,7 +70,7 @@ def inspect(out):
 
 def render(out,binary,weights,manifest,vae_source,backend,reuse_static=False):
     out=out.absolute();binary=binary.resolve(strict=True)
-    require(type(backend) is int and backend in (0,1),"invalid backend")
+    require(type(backend) is int and backend in (0,1,2),"invalid backend")
     require(type(reuse_static) is bool,"invalid static reuse option")
     with exclusive(out,True):
         require_monolithic(out)
@@ -113,7 +113,7 @@ def main():
     s=m.add_parser("status");s.add_argument("--out",type=Path,required=True)
     s=m.add_parser("render");s.add_argument("--out",type=Path,required=True)
     for k in ("nex","weights","qwen-manifest","vae-source"):s.add_argument("--"+k,type=Path,required=True)
-    s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--reuse-static",action="store_true")
+    s.add_argument("--backend",type=int,choices=(0,1,2),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--reuse-static",action="store_true")
     a=p.parse_args();signal.signal(signal.SIGTERM,terminate)
     try:
         if a.mode=="prepare":
