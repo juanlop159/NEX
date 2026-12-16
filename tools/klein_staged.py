@@ -85,7 +85,7 @@ def audit_assets(weights,manifest,vae_source,packed):
 
 def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fast_reader=False,valid_prefix=False,projected=False,packed=False,max_stage_macs=None):
     out=out.absolute();binary=binary.resolve(strict=True)
-    require(type(backend) is int and backend in (0,1),"invalid backend")
+    require(type(backend) is int and backend in (0,1,2),"invalid backend")
     require(type(fast_reader) is bool and type(valid_prefix) is bool and type(projected) is bool and type(packed) is bool,"invalid optimization option")
     with exclusive(out,True):
         return _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,packed,None,max_stage_macs)
@@ -168,7 +168,7 @@ def advance_many(out,binary,weights,manifest,vae_source,backend,max_job_bytes=No
     if max_stages==1:
         return advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,packed,max_stage_macs)
     out=out.absolute();binary=binary.resolve(strict=True)
-    require(type(backend) is int and backend in (0,1),"invalid backend")
+    require(type(backend) is int and backend in (0,1,2),"invalid backend")
     require(type(fast_reader) is bool and type(valid_prefix) is bool and type(projected) is bool and type(packed) is bool,"invalid optimization option")
     session=AssetSession(weights,manifest,vae_source,lambda w,m,v:audit_assets(w,m,v,packed),require_unchanged)
     with exclusive(out,True):
@@ -183,7 +183,7 @@ def main():
     s=sub.add_parser("work-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-stage-macs",type=int);s.add_argument("--valid-prefix",action="store_true");s.add_argument("--projected-context",action="store_true")
     s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int);s.add_argument("--max-stages",type=int,choices=range(1,7),default=1);s.add_argument("--max-stage-macs",type=int)
     for k in ("nex","weights","qwen-manifest","vae-source"):s.add_argument("--"+k,type=Path,required=True)
-    s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--fast-reader",action="store_true");s.add_argument("--valid-prefix",action="store_true");s.add_argument("--projected-context",action="store_true");s.add_argument("--packed-weights",action="store_true")
+    s.add_argument("--backend",type=int,choices=(0,1,2),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--fast-reader",action="store_true");s.add_argument("--valid-prefix",action="store_true");s.add_argument("--projected-context",action="store_true");s.add_argument("--packed-weights",action="store_true")
     a=p.parse_args();signal.signal(signal.SIGTERM,terminate)
     try:
         if a.mode=="status":
