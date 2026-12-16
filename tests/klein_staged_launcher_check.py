@@ -16,7 +16,7 @@ from klein_prompt_plan_check import FixtureTokenizer,refused
 from creator_alpha_check import png
 from vision_io import canonical,sha
 
-def check(fast_reader,valid_prefix,projected=False,packed=False):
+def check(fast_reader,valid_prefix,projected=False,packed=False,backend=0):
     q=dict(schema=plan.SCHEMA,prompt="Un zorro bajo la nieve",width=64,height=64,seed=17,
            budget=dict(wall_seconds=30,max_png_bytes=2097152))
     p=dict(schema=plan.PREPARED,**kt.encode(FixtureTokenizer(),q["prompt"]),asset_manifest_sha256="a"*64,
@@ -42,7 +42,7 @@ def check(fast_reader,valid_prefix,projected=False,packed=False):
         proof=dict(checkpoint=report["klein"],sidecars=[dict(verified=True,source_sha256="a"*64)]*2)
         ident=dict(binary_sha256=sha(runtime.read_bytes()),scope="fixture")
         def fake(command,cwd,seconds,limit):
-            i=int(command[-1]);assert command[:-1]==[str(runtime),"run",str(ROOT/staged.ENTRY),str(1+2*int(fast_reader)+4*int(valid_prefix)+8*int(projected)+16*int(packed)),"0"] and seconds==30
+            i=int(command[-1]);assert command[:-1]==[str(runtime),"run",str(ROOT/staged.ENTRY),str(1+2*int(fast_reader)+4*int(valid_prefix)+8*int(projected)+16*int(packed)),str(backend)] and seconds==30
             assert json.loads((cwd/"klein-seeded.json").read_bytes())==job
             assert all((cwd/name).resolve()==path for name,path in {**paths,**sidepaths}.items())
             if 1<=i<=4:assert (cwd/("projected.f64" if projected else "context.f64")).resolve()==out/"stage-000/tensor.f64"
@@ -63,7 +63,7 @@ def check(fast_reader,valid_prefix,projected=False,packed=False):
             (cwd/"stdout.txt").write_bytes(START+b"[1")
             (cwd/"stderr.txt").write_bytes(b"timeout")
             return dict(reason="wall-budget",exit_code=-9,seconds=30,stdout_bytes=len(START)+2,stderr_bytes=7)
-        args=(out,runtime,root,b"fixture",runtime,0)
+        args=(out,runtime,root,b"fixture",runtime,backend)
         # Refusal happens before model hashing, run creation, or child execution.
         with patch.object(staged,"assets",side_effect=AssertionError("asset audit must not run")),patch.object(staged,"invoke_stage",side_effect=AssertionError("child must not run")):
             result=staged.advance(*args,max_job_bytes=1)
@@ -87,7 +87,9 @@ def check(fast_reader,valid_prefix,projected=False,packed=False):
                 refused(staged.advance,*args,None,fast_reader,valid_prefix,not projected,packed)
                 refused(staged.advance,*args,None,fast_reader,valid_prefix,projected,not packed)
                 refused(staged.advance,*args[:-1],1,None,fast_reader,valid_prefix,projected,packed)
+                refused(staged.advance,*args[:-1],2 if backend==0 else 0,None,fast_reader,valid_prefix,projected,packed)
                 run=json.loads((out/staged.RUN).read_bytes())
+                assert run["backend"]==backend
                 assert run.get("reader")==("span-f64/1" if fast_reader else None)
                 assert run.get("attention")==("valid-prefix/1" if valid_prefix else None)
                 assert run.get("conditioning")==("projected-context/1" if projected else None)
@@ -125,4 +127,5 @@ def check(fast_reader,valid_prefix,projected=False,packed=False):
 def main():
     if not __debug__:raise SystemExit("assertions required")
     for fast_reader,valid_prefix,projected,packed in ((False,False,False,False),(True,False,False,False),(True,True,False,False),(True,True,True,False),(True,True,True,True)):check(fast_reader,valid_prefix,projected,packed)
+    check(True,True,True,True,backend=2)
 if __name__=="__main__":main()
