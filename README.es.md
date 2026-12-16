@@ -2,7 +2,7 @@
 
 <h1 align="center">NEX</h1>
 <p align="center"><b>Programa más allá de los límites.</b></p>
-<p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — versión de desarrollo</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">Versiones publicadas</a></p>
 
 Para probar imágenes y video con el código fuente, consulta la [primera prueba de Creator](docs/CREATOR_FIRST_RUN.md). La versión del código no equivale a una publicación descargable; consulta las [versiones publicadas](https://github.com/juanlop159/NEX/releases) y su [verificación](docs/RELEASE.md).
 
@@ -138,7 +138,7 @@ Consulta los [ejemplos](examples/). Son prototipos de investigación, no sustitu
 
 ## Instalación
 
-Descarga el paquete de tu plataforma y su archivo de verificación desde la [versión 0.0.11](https://github.com/juanlop159/NEX/releases/tag/v0.0.11-preview.1). Hay paquetes para Apple Silicon y Linux x86-64. No necesitas instalar Go para utilizarlos.
+Descarga un paquete publicado para tu plataforma y su checksum desde [GitHub Releases](https://github.com/juanlop159/NEX/releases). Hay paquetes para Apple Silicon y Linux x86-64; no necesitas Go para utilizarlos. La versión declarada en este código fuente puede ser posterior a la versión publicada. Consulta [la seguridad de distribución](docs/RELEASE.md) para las actualizaciones firmadas.
 
 En Apple Silicon, después de descargar ambos archivos:
 
