@@ -1,0 +1,33 @@
+# Synthetic grouped query attention: preserve panel preparation across heads.
+use "../lib/cpu_causal_panel.nex";
+fn main() {
+  let mode=arg(0); let n=arg(1); let valid=arg(2); let d=arg(3); let dv=arg(4); let tile=arg(5); let heads=arg(6); let budget=arg(7);
+  assert(mode==2 || mode==3 || mode==4 || mode==5); nt_dim(n); nt_dim(valid); nt_dim(d); nt_dim(dv); nt_dim(tile); nt_dim(heads);
+  assert(valid<=n && tile<=n && heads<=8); nt_dim(n*d); nt_dim(n*dv); nt_dim(n*dv*heads);
+  let k=array(n*d); let v=array(n*dv); let i=0;
+  while i<len(k) { k[i]=((i*17)%37-18)/19; i=i+1; }
+  i=0; while i<len(v) { v[i]=((i*11)%23-11)/13; i=i+1; }
+  if mode==5 { if nc_panel_enabled(n,valid,d,dv,tile,heads)==1 { mode=4; } else { mode=2; } }
+  let prep=nc_causal_prepare(k,v,n,valid,d,dv); let plan=list(); let used=0;
+  if mode==4 { plan=nc_panel_plan(prep,n,valid,d,dv,tile,budget); used=plan[1]; }
+  let cap=nc_query_cap(valid,d,dv); let out=array(n*dv*heads); let head=0;
+  while head<heads {
+    let q=array(n*d); i=0; while i<len(q) { q[i]=(((i+head*7)*13)%31-15)/7; i=i+1; }
+    let first=0; let panel=0;
+    while first<n {
+      let take=min(min(tile-first%tile,cap),n-first); let a=array(take*d); i=0;
+      while i<len(a) { a[i]=q[first*d+i]; i=i+1; }
+      let z=array(0);
+      if mode==2 { z=nc_causal_prepared(a,prep[0],prep[1],take,valid,d,dv,first); }
+      else { if mode==3 { z=nc_causal_trimmed(a,prep[0],prep[1],take,valid,d,dv,first); }
+      else {
+        let p=plan[0][panel]; assert(p[0]==first && p[1]==take);
+        z=nc_causal_prepared(a,p[3],p[4],take,p[2],d,dv,first);
+      } }
+      i=0; while i<len(z) { out[head*n*dv+first*dv+i]=z[i]; i=i+1; }
+      first=first+take; panel=panel+1;
+    }
+    head=head+1;
+  }
+  print("NEX-CPU-CAUSAL-GROUP/1"); print(used); print(out); print("END NEX-CPU-CAUSAL-GROUP/1");
+}
