@@ -73,6 +73,14 @@ def main():
                     r=run(route,"creator_klein_seeded.nex",0,backend,0)
                     assert r.returncode==0 and r.stdout.splitlines()==[b"NEX-KLEIN-SEEDED/1",b"END NEX-KLEIN-SEEDED/1"]
                     assert image.read_bytes()==before;image.unlink()
+                    # Cache must not alter complete decoded RGB or final PNG.
+                    r=run(route,"creator_klein_seeded.nex",2,backend,1)
+                    cached=parse_rgb(r,"NEX-KLEIN-SEEDED/1")
+                    near(cached,y);assert cached==actual and image.read_bytes()==before
+                    image.unlink()
+                    r=run(route,"creator_klein_seeded.nex",2,backend,0)
+                    assert r.returncode==0 and r.stdout.splitlines()==[b"NEX-KLEIN-SEEDED/1",b"END NEX-KLEIN-SEEDED/1"]
+                    assert image.read_bytes()==before;image.unlink()
         assert all((work/name).read_bytes()==raw for name,raw in frozen.items())
     print("PASS native seeded preparation and complete tiny synthetic image route")
 if __name__=="__main__":main()
