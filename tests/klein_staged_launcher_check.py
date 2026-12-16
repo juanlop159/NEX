@@ -16,8 +16,7 @@ from klein_prompt_plan_check import FixtureTokenizer,refused
 from creator_alpha_check import png
 from vision_io import canonical,sha
 
-def main():
-    if not __debug__:raise SystemExit("assertions required")
+def check(fast_reader):
     q=dict(schema=plan.SCHEMA,prompt="Un zorro bajo la nieve",width=64,height=64,seed=17,
            budget=dict(wall_seconds=30,max_png_bytes=2097152))
     p=dict(schema=plan.PREPARED,**kt.encode(FixtureTokenizer(),q["prompt"]),asset_manifest_sha256="a"*64,
@@ -37,7 +36,7 @@ def main():
         report=dict(schema="fixture-assets",verified=False)
         ident=dict(binary_sha256=sha(runtime.read_bytes()),scope="fixture")
         def fake(command,cwd,seconds,limit):
-            i=int(command[-1]);assert command[:-1]==[str(runtime),"run",str(ROOT/staged.ENTRY),"3","0"] and seconds==30
+            i=int(command[-1]);assert command[:-1]==[str(runtime),"run",str(ROOT/staged.ENTRY),"3" if fast_reader else "1","0"] and seconds==30
             assert json.loads((cwd/"klein-seeded.json").read_bytes())==job
             assert all((cwd/name).resolve()==path for name,path in paths.items())
             if 1<=i<=4:assert (cwd/"context.f64").resolve()==out/"stage-000/tensor.f64"
@@ -66,15 +65,16 @@ def main():
             assert not (out/staged.RUN).exists() and not list(out.glob("attempt-stage-*"))
         with patch.object(staged,"assets",return_value=(paths,stamps,report)),patch.object(staged,"identity",return_value=ident):
             with patch.object(staged,"invoke_stage",side_effect=interrupt):
-                r=staged.advance(*args,fast_reader=True);assert r["state"]=="interrupted" and r["completed"]==0
+                r=staged.advance(*args,fast_reader=fast_reader);assert r["state"]=="interrupted" and r["completed"]==0
             assert staged.status(out)["completed"]==0
             refused(prompt.inspect,out)
             refused(prompt.render,out,runtime,root,b"fixture",runtime,0)
             with patch.object(staged,"invoke_stage",side_effect=fake) as child:
-                r=staged.advance(*args,fast_reader=True);assert r["state"]=="paused" and r["completed"]==1
-                refused(staged.advance,*args)
-                refused(staged.advance,*args[:-1],1,None,True)
-                assert json.loads((out/staged.RUN).read_bytes())["reader"]=="span-f64/1"
+                r=staged.advance(*args,fast_reader=fast_reader);assert r["state"]=="paused" and r["completed"]==1
+                refused(staged.advance,*args,None,not fast_reader)
+                refused(staged.advance,*args[:-1],1,None,fast_reader)
+                run=json.loads((out/staged.RUN).read_bytes())
+                assert run.get("reader")==("span-f64/1" if fast_reader else None)
                 assert child.call_count==1
                 tensor=out/"stage-000/tensor.f64";context_hash=staged.digest(tensor)
                 with tensor.open("r+b") as f:f.seek(24);v=f.read(1);f.seek(24);f.write(bytes([v[0]^1]))
@@ -82,9 +82,9 @@ def main():
                 with tensor.open("r+b") as f:f.seek(24);f.write(v)
                 assert staged.digest(tensor)==context_hash
                 for i in range(1,6):
-                    r=staged.advance(*args,fast_reader=True);assert r["completed"]==i+1
+                    r=staged.advance(*args,fast_reader=fast_reader);assert r["completed"]==i+1
                 assert r["state"]=="rendered" and r["image"]=="stage-005/image.png"
-                assert staged.advance(*args,fast_reader=True)["receipt"]==r["receipt"] and child.call_count==6
+                assert staged.advance(*args,fast_reader=fast_reader)["receipt"]==r["receipt"] and child.call_count==6
                 assert staged.digest(tensor)==context_hash
             image=out/r["image"];raw=image.read_bytes();image.write_bytes(raw[:-1]);refused(staged.status,out);image.write_bytes(raw)
             rec=out/"stage-003/receipt.json";raw=rec.read_bytes();obj=json.loads(raw);obj["previous_receipt_sha256"]="0"*64
@@ -92,5 +92,9 @@ def main():
             missing=out/"stage-002";held=out/"held";missing.rename(held);refused(staged.status,out);held.rename(missing)
             assert staged.status(out)["state"]=="rendered"
         assert all(model_assets.stamp(path)==s for path,s in stamps.items())
-    print("PASS staged host recovery, immutable prefix, cross-route refusal and final PNG integrity (mocked inference)")
+    print("PASS staged host recovery, immutable prefix, cross-route refusal and final PNG integrity (mocked inference)",fast_reader)
+
+def main():
+    if not __debug__:raise SystemExit("assertions required")
+    for fast_reader in (False,True):check(fast_reader)
 if __name__=="__main__":main()
