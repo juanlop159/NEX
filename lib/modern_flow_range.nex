@@ -5,7 +5,7 @@ use "modern_flow_layout.nex";
 fn mf_oi_window(s,x,name,rows,di,dout,first,count,panel,backend) {
   mf_int(rows,1,4096); mf_int(di,1,8192); mf_int(dout,1,65536);
   mf_int(first,0,dout-1); mf_int(count,1,dout-first); mf_int(panel,1,1024);
-  mf_int(backend,0,1); nt_shape(x,rows*di); nt_finite(x); nt_dim(rows*count);
+  mf_int(backend,0,2); nt_shape(x,rows*di); nt_finite(x); nt_dim(rows*count);
   assert(rows*di*count<=2000000000);
   let e=ne_entry(s,name,ne_shape2(dout,di)); let width=nw_width(e[1]);
   let block=min(panel,floor(1048576/di));
@@ -24,7 +24,8 @@ fn mf_oi_window(s,x,name,rows,di,dout,first,count,panel,backend) {
     } else {
       let raw=ne_slice(s,e,(first+done)*di,take*di); let w=array(di*take); let i=0;
       while i<len(w) { w[i]=raw[(i%take)*di+floor(i/take)]; i=i+1; }
-      y=nt_matmul(x,w,rows,di,take);
+      if backend==2 { assert(arity("tensor_gemm")==5); y=nt_matmul_fast(x,w,rows,di,take); }
+      else { y=nt_matmul(x,w,rows,di,take); }
     }
     let i=0; while i<len(y) { out[floor(i/take)*count+done+i%take]=y[i]; i=i+1; }
     done=done+take;
