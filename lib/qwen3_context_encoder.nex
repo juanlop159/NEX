@@ -56,7 +56,7 @@ fn qw_context_mode(model,ids,pos,valid,opts,prefix) {
   assert(prefix==0 || prefix==1);
   assert(len(opts)==4); let g=model[2]; let taps=model[3]; let d=g[1]; let n=mf_int(len(ids),1,512);
   mf_int(valid,1,n); let tile=mf_int(opts[0],1,n); let panel=mf_int(opts[1],1,1024);
-  let ff=mf_int(opts[2],1,g[5]); let backend=mf_int(opts[3],0,1);
+  let ff=mf_int(opts[2],1,g[5]); let backend=mf_int(opts[3],0,2);
   mft_config(n,d,tile); mft_config(n,3*d,tile); mft_config(n,ff,tile);
   assert(n*d*(2*g[2]*g[4]+2*g[3]*g[4]+3*g[5])+2*n*n*g[2]*g[4]<=250000000000);
   let phase=qw_phases(pos,n,g[4],1000000);
