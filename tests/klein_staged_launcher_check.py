@@ -37,7 +37,7 @@ def main():
         report=dict(schema="fixture-assets",verified=False)
         ident=dict(binary_sha256=sha(runtime.read_bytes()),scope="fixture")
         def fake(command,cwd,seconds,limit):
-            i=int(command[-1]);assert command[:-1]==[str(runtime),"run",str(ROOT/staged.ENTRY),"1","0"] and seconds==30
+            i=int(command[-1]);assert command[:-1]==[str(runtime),"run",str(ROOT/staged.ENTRY),"3","0"] and seconds==30
             assert json.loads((cwd/"klein-seeded.json").read_bytes())==job
             assert all((cwd/name).resolve()==path for name,path in paths.items())
             if 1<=i<=4:assert (cwd/"context.f64").resolve()==out/"stage-000/tensor.f64"
@@ -66,13 +66,15 @@ def main():
             assert not (out/staged.RUN).exists() and not list(out.glob("attempt-stage-*"))
         with patch.object(staged,"assets",return_value=(paths,stamps,report)),patch.object(staged,"identity",return_value=ident):
             with patch.object(staged,"invoke_stage",side_effect=interrupt):
-                r=staged.advance(*args);assert r["state"]=="interrupted" and r["completed"]==0
+                r=staged.advance(*args,fast_reader=True);assert r["state"]=="interrupted" and r["completed"]==0
             assert staged.status(out)["completed"]==0
             refused(prompt.inspect,out)
             refused(prompt.render,out,runtime,root,b"fixture",runtime,0)
             with patch.object(staged,"invoke_stage",side_effect=fake) as child:
-                r=staged.advance(*args);assert r["state"]=="paused" and r["completed"]==1
-                refused(staged.advance,*args[:-1],1)
+                r=staged.advance(*args,fast_reader=True);assert r["state"]=="paused" and r["completed"]==1
+                refused(staged.advance,*args)
+                refused(staged.advance,*args[:-1],1,None,True)
+                assert json.loads((out/staged.RUN).read_bytes())["reader"]=="span-f64/1"
                 assert child.call_count==1
                 tensor=out/"stage-000/tensor.f64";context_hash=staged.digest(tensor)
                 with tensor.open("r+b") as f:f.seek(24);v=f.read(1);f.seek(24);f.write(bytes([v[0]^1]))
@@ -80,9 +82,9 @@ def main():
                 with tensor.open("r+b") as f:f.seek(24);f.write(v)
                 assert staged.digest(tensor)==context_hash
                 for i in range(1,6):
-                    r=staged.advance(*args);assert r["completed"]==i+1
+                    r=staged.advance(*args,fast_reader=True);assert r["completed"]==i+1
                 assert r["state"]=="rendered" and r["image"]=="stage-005/image.png"
-                assert staged.advance(*args)["receipt"]==r["receipt"] and child.call_count==6
+                assert staged.advance(*args,fast_reader=True)["receipt"]==r["receipt"] and child.call_count==6
                 assert staged.digest(tensor)==context_hash
             image=out/r["image"];raw=image.read_bytes();image.write_bytes(raw[:-1]);refused(staged.status,out);image.write_bytes(raw)
             rec=out/"stage-003/receipt.json";raw=rec.read_bytes();obj=json.loads(raw);obj["previous_receipt_sha256"]="0"*64
