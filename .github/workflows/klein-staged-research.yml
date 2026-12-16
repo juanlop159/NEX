@@ -1,7 +1,7 @@
 name: Klein staged research
 on:
   push:
-    branches: [research/modern-resumable-stages, research/klein-stage-storage-budget]
+    branches: [research/modern-resumable-stages, research/klein-stage-storage-budget, research/klein-stage-span-decode]
   pull_request:
     paths:
       - 'lib/klein_stage*.nex'
@@ -35,6 +35,7 @@ jobs:
           go-version: '1.23.x'
       - name: Full-shape transport and immutable staged host
         run: |
+          python3 -B tests/klein_stage_span_formula_check.py
           python3 -B tests/klein_stage_storage_check.py
           python3 -B tests/klein_stage_codec_check.py --full
           python3 -B tests/klein_staged_launcher_check.py
@@ -43,6 +44,7 @@ jobs:
         run: |
           sh build.sh
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/klein_stage_span_check.py "$PWD/bin/nex-${{ matrix.target }}"
       - name: Optional Vision host parity
         run: |
           sh build_vision_portable.sh

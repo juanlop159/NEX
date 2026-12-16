@@ -16,7 +16,26 @@ fn ks_f64(raw,at,powers) {
   if hi>=2147483648 { v=(0-1)*v; }
   assert(abs(v)<=1e100); return v;
 }
-fn ks_read(path,kind,n,d,step,tile) {
+# Same exact unsigned words, but no per-word loop or repeated bounds checks.
+# The span length is checked once; assembled words are <= 2^32-1.
+# The assembled mantissa integer is <= 2^52-1, also exactly representable.
+fn ks_decode_span(raw,size,powers) {
+  assert(size>=1 && size<=1048576 && floor(size)==size && len(raw)==8*size);
+  let a=array(size); let i=0;
+  while i<size {
+    let at=8*i;
+    let lo=raw[at]+256*raw[at+1]+65536*raw[at+2]+16777216*raw[at+3];
+    let hi=raw[at+4]+256*raw[at+5]+65536*raw[at+6]+16777216*raw[at+7];
+    let ex=floor(hi/1048576)%2048; assert(ex<2047);
+    let fraction=((hi%1048576)*4294967296+lo)/4503599627370496;
+    if ex>0 { fraction=1+fraction; }
+    let v=fraction*powers[ex];
+    if hi>=2147483648 { v=(0-1)*v; }
+    assert(abs(v)<=1e100); a[i]=v; i=i+1;
+  } return a;
+}
+fn ks_read_mode(path,kind,n,d,step,tile,fast) {
+  assert(fast==0 || fast==1);
   let count=mft_config(n,d,tile); let bytes=24+8*n*d;
   assert(file_size(path)==bytes);
   let header=read_range(path,0,24);
@@ -27,12 +46,18 @@ fn ks_read(path,kind,n,d,step,tile) {
   while t<count {
     let size=mft_rows(n,tile,t)*d;
     let raw=read_range(path,24+8*t*tile*d,8*size);
-    assert(len(raw)==8*size); let a=array(size); let i=0;
-    while i<size { a[i]=ks_f64(raw,8*i,powers); i=i+1; }
-    push(out,a); t=t+1;
+    assert(len(raw)==8*size);
+    if fast==1 { push(out,ks_decode_span(raw,size,powers)); }
+    else {
+      let a=array(size); let i=0;
+      while i<size { a[i]=ks_f64(raw,8*i,powers); i=i+1; }
+      push(out,a);
+    }
+    t=t+1;
   }
   assert(file_size(path)==bytes); return out;
 }
+fn ks_read(path,kind,n,d,step,tile) { return ks_read_mode(path,kind,n,d,step,tile,0); }
 # Print short records in canonical flat row order. The host must parse,
 # bound and check every value before committing an immutable f64 file.
 # The exact-NEX round-trip is a required test, not presumed here.
