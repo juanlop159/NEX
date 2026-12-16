@@ -49,6 +49,7 @@ jobs:
           python3 -B tests/klein_stage_span_formula_check.py
           python3 -B tests/klein_stage_storage_check.py
           python3 -B tests/klein_persistent_projection_check.py
+          python3 -B tests/klein_stage_session_check.py
           python3 -B tests/klein_stage_codec_check.py --full
           python3 -B tests/klein_staged_launcher_check.py
           python3 -B tests/klein_prompt_launcher_check.py
