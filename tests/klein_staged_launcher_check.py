@@ -59,6 +59,11 @@ def main():
             (cwd/"stderr.txt").write_bytes(b"timeout")
             return dict(reason="wall-budget",exit_code=-9,seconds=30,stdout_bytes=len(START)+2,stderr_bytes=7)
         args=(out,runtime,root,b"fixture",runtime,0)
+        # Refusal happens before model hashing, run creation, or child execution.
+        with patch.object(staged,"assets",side_effect=AssertionError("asset audit must not run")),patch.object(staged,"invoke_stage",side_effect=AssertionError("child must not run")):
+            result=staged.advance(*args,max_job_bytes=1)
+            assert result["state"]=="storage-refused" and result["completed"]==0
+            assert not (out/staged.RUN).exists() and not list(out.glob("attempt-stage-*"))
         with patch.object(staged,"assets",return_value=(paths,stamps,report)),patch.object(staged,"identity",return_value=ident):
             with patch.object(staged,"invoke_stage",side_effect=interrupt):
                 r=staged.advance(*args);assert r["state"]=="interrupted" and r["completed"]==0
