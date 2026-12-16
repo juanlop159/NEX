@@ -25,7 +25,7 @@ def main():
         pack(f0,names[::2],dims,w);pack(f1,names[1::2],dims,w)
         frozen=(f0.read_bytes(),f1.read_bytes())
         for route in ((a.route,) if a.route else ("run","interpret")):
-            components=0;error=0.
+            components=0;error=0.;baseline={};cpu_delta=0.
             for backend in ((0,1,2) if a.vision and a.cpu_gemm else (0,1) if a.vision else (0,2) if a.cpu_gemm else (0,)):
                 for valid,tile in cases:
                     obj=dict(job,valid=valid,opts=[tile,3,4,backend],
@@ -48,11 +48,16 @@ def main():
                             rows.extend(z[i:i+18] for i in range(0,len(z),18))
                         assert len(rows)==5;error=max(error,near(rows,want));components+=sum(map(len,rows))
                         out.append((q.stdout,rows))
-                    if backend==0:assert out[0][0]==out[1][0],"scalar prefix changes context bits"
-                    else:near(out[0][1],out[1][1])
+                    if backend==0:
+                        assert out[0][0]==out[1][0],"scalar prefix changes context bits"
+                        baseline[(valid,tile)]=out[0][1]
+                    else:
+                        near(out[0][1],out[1][1])
+                        if backend==2:
+                            for _,rows in out:cpu_delta=max(cpu_delta,near(rows,baseline[(valid,tile)]))
                     print(route,backend,valid,tile,elapsed,flush=True)
                 assert (f0.read_bytes(),f1.read_bytes())==frozen
-            print(route,"components",components,"max absolute error",error,flush=True)
+            print(route,"components",components,"max absolute error",error,"CPU versus scalar",cpu_delta,flush=True)
     old,new=work([151936,2560,32,8,128,9728,36],512,64,27)
     print("Qwen K/V projection MACs only",old,new,"removed",old-new)
     print("PASS prefix context and all padded query outputs")
