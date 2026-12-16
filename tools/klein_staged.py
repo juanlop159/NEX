@@ -47,7 +47,8 @@ def chain(out,q,job,plan):
         require(not target.is_symlink() and not dirs,"stage run identity missing")
         return None,[]
     run=parse(read(target,2*1024*1024))
-    require(type(run) is dict and set(run)=={"schema","plan_sha256","runtime","assets","backend"} and
+    keys={"schema","plan_sha256","runtime","assets","backend"}
+    require(type(run) is dict and (set(run)==keys or (set(run)==keys|{"reader"} and run["reader"]=="span-f64/1")) and
             run["schema"]=="nex-klein-stage-run/1" and run["plan_sha256"]==sha(canonical(plan)) and
             type(run["backend"]) is int and run["backend"] in (0,1),"invalid staged run")
     unchanged(target,run)
@@ -70,9 +71,10 @@ def status(out):
     return dict(state="paused" if n else "prepared",completed=n,total=total,
                 next_stage=n,attempts=len(list(out.glob("attempt-stage-*"))),plan_sha256=sha(canonical(plan)))
 
-def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None):
+def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fast_reader=False):
     out=out.absolute();binary=binary.resolve(strict=True)
     require(type(backend) is int and backend in (0,1),"invalid backend")
+    require(type(fast_reader) is bool,"invalid span reader option")
     with exclusive(out,True):
         q,p,job,plan=open_job(out);old,records=chain(out,q,job,plan)
         stage=len(records);steps=job["klein"]["steps"]
@@ -87,6 +89,7 @@ def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None):
         paths,before,asset_report=assets(weights,manifest,vae_source)
         run=dict(schema="nex-klein-stage-run/1",plan_sha256=sha(canonical(plan)),runtime=runtime,
                  assets=asset_report,backend=backend)
+        if fast_reader:run["reader"]="span-f64/1"
         target=out/RUN
         if old is None:save(target,run)
         else:require(old==run,"runtime, assets or backend differ from recorded run")
@@ -97,7 +100,7 @@ def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None):
         if stage>=2:(attempt/"latent.f64").symlink_to(out/stage_name(stage-1)/"tensor.f64")
         require_unchanged(before)
         shape=spec(job,stage)
-        proc=invoke_stage([str(binary),"run",str(ROOT/ENTRY),"1",str(backend),str(stage)],
+        proc=invoke_stage([str(binary),"run",str(ROOT/ENTRY),"3" if fast_reader else "1",str(backend),str(stage)],
                           attempt,q["budget"]["wall_seconds"],stdout_limit(shape))
         proc.update(stdout_sha256=digest(attempt/"stdout.txt"),stderr_sha256=digest(attempt/"stderr.txt"))
         save(attempt/"metrics.json",proc)
@@ -136,7 +139,7 @@ def main():
     s=sub.add_parser("storage-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int,required=True)
     s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int)
     for k in ("nex","weights","qwen-manifest","vae-source"):s.add_argument("--"+k,type=Path,required=True)
-    s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true")
+    s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--fast-reader",action="store_true")
     a=p.parse_args();signal.signal(signal.SIGTERM,terminate)
     try:
         if a.mode=="status":
@@ -147,7 +150,7 @@ def main():
                 r=storage_plan(a.out.absolute(),job,q,len(records),a.max_job_bytes)
         else:
             require(a.allow_render,"explicit operator render authorization required")
-            r=advance(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.max_job_bytes)
+            r=advance(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.max_job_bytes,a.fast_reader)
         emit("klein_staged",**r);return int(r.get("state") in ("failed","interrupted","storage-refused"))
     except KeyboardInterrupt:emit("interrupted");return 130
     except (OSError,ValueError,TypeError,KeyError,OverflowError,RuntimeError,RecursionError,subprocess.SubprocessError) as exc:
