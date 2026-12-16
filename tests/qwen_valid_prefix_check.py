@@ -15,7 +15,7 @@ def work(g,n,valid,depth):
 def main():
     if not __debug__:raise SystemExit("assertions required")
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path)
-    p.add_argument("--route",choices=("run","interpret"));p.add_argument("--vision",action="store_true")
+    p.add_argument("--route",choices=("run","interpret"));p.add_argument("--vision",action="store_true");p.add_argument("--cpu-gemm",action="store_true",help="exercise standard-runtime backend 2")
     p.add_argument("--quick",action="store_true",help="three diagnostic cases; full CI remains the default")
     a=p.parse_args();exe=a.nex.resolve(strict=True)
     cases=((1,5),(3,2),(5,1)) if a.quick else tuple((valid,tile) for valid in (1,2,3,4,5) for tile in (1,2,5))
@@ -26,7 +26,7 @@ def main():
         frozen=(f0.read_bytes(),f1.read_bytes())
         for route in ((a.route,) if a.route else ("run","interpret")):
             components=0;error=0.
-            for backend in ((0,1) if a.vision else (0,)):
+            for backend in ((0,1,2) if a.vision and a.cpu_gemm else (0,1) if a.vision else (0,2) if a.cpu_gemm else (0,)):
                 for valid,tile in cases:
                     obj=dict(job,valid=valid,opts=[tile,3,4,backend],
                              ids=[1,4,8,9,13],positions=[2,5,9,10,17])
