@@ -30,6 +30,18 @@ jobs:
         run: sh build.sh
       - name: Verify actual image and video artifacts
         run: python3 -Bu tests/creator_first_run_check.py "$PWD/bin/nex-${{ matrix.target }}"
+      - name: Verify installed media without the source checkout or Go
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$(mktemp -d)"
+          sh install.sh
+          export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+          data="$("$HOME/.local/bin/nex" home)"
+          test ! -e "$data/art"
+          test -f "$data/lib/stroke_font.nex"
+          cd "$HOME"
+          python3 -Bu "$data/tests/creator_first_run_check.py" "$HOME/.local/bin/nex"
       - name: Produce downloadable evidence
         run: |
           sh tools/creator-first-run.sh "$PWD/bin/nex-${{ matrix.target }}" "$RUNNER_TEMP/nex-first-run"
