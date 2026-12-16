@@ -1,0 +1,28 @@
+# Actual range-backed projection, including eligible and ineligible tiles.
+use "../lib/modern_flow_tiled_projection.nex";
+fn main() {
+  let n=mf_int(arg(0),1,128); let di=mf_int(arg(1),1,3072); let dout=mf_int(arg(2),1,512);
+  let first=mf_int(arg(3),0,dout-1); let count=mf_int(arg(4),1,dout-first);
+  let tile=mf_int(arg(5),1,n); let panel=mf_int(arg(6),1,64);
+  nt_dim(n*di); nt_dim(n*count);
+  let x=array(n*di); let i=0;
+  while i<len(x) { x[i]=((i*13)%31-15)/8; i=i+1; }
+  let session=ne_open("weight.safetensors"); let a=mft_split(x,n,di,tile);
+  let block=mft_panel(tile,di,panel);
+  let got=mft_flat(mft_project(session,a,"weight",n,di,dout,first,count,tile,panel,2),n,count,tile);
+  let e=ne_entry(session,"weight",ne_shape2(dout,di)); let done=0;
+  while done<count {
+    let take=min(block,count-done); let raw=ne_slice(session,e,(first+done)*di,take*di); let w=array(di*take); i=0;
+    while i<len(w) { w[i]=raw[(i%take)*di+floor(i/take)]; i=i+1; }
+    let t=0;
+    while t<len(a) {
+      let rows=mft_rows(n,tile,t); let y=nt_matmul_fast(a[t],w,rows,di,take); i=0;
+      while i<len(y) {
+        assert(got[(t*tile+floor(i/take))*count+done+i%take]==y[i]); i=i+1;
+      }
+      t=t+1;
+    }
+    done=done+take;
+  }
+  print("NEX-RANGE-PROJECTION/1"); print(np_projection_policy(n,di,count,tile,block,2)); print(got); print("END NEX-RANGE-PROJECTION/1");
+}
