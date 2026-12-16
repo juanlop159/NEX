@@ -33,3 +33,15 @@ class AssetSession:
             self.audits+=1
         self.check()
         return self.snapshot
+
+
+def run_batch(max_stages,session,step):
+    """Caller holds the job lock; stop at completion, refusal or failure."""
+    if type(max_stages) is not int or not 1<=max_stages<=6:
+        raise ValueError("batch stage count must be 1..6")
+    results=[]
+    for _ in range(max_stages):
+        result=step()
+        results.append({k:result[k] for k in ("state","completed","stage","metrics") if k in result})
+        if result["state"]!="paused":break
+    return dict(result,batch=dict(max_stages=max_stages,full_asset_audits=session.audits,results=results))
