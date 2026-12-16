@@ -58,7 +58,7 @@ def chain(out,q,job,plan):
             ("conditioning" not in run or run["conditioning"]=="projected-context/1") and
             ("weights_layout" not in run or run["weights_layout"]=="feature-major/1") and
             run["schema"]=="nex-klein-stage-run/1" and run["plan_sha256"]==sha(canonical(plan)) and
-            type(run["backend"]) is int and run["backend"] in (0,1),"invalid staged run")
+            type(run["backend"]) is int and run["backend"] in (0,1,2),"invalid staged run")
     unchanged(target,run)
     previous=None;records=[]
     for i,path in enumerate(dirs):
