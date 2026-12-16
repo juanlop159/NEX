@@ -1,0 +1,18 @@
+# Weight-free diagnostic: exact decode and sum of decoded values.
+# Selector is explicit; trace=0 avoids text output dominating timings.
+use "../lib/klein_stage_io.nex";
+fn main() {
+  let kind=mf_int(arg(0),1,2); let n=mf_int(arg(1),1,512);
+  let d=mf_int(arg(2),1,7680); let step=mf_int(arg(3),0,200);
+  let tile=mf_int(arg(4),1,n); let fast=mf_int(arg(5),0,1);
+  let trace=mf_int(arg(6),0,1);
+  let x=ks_read_mode("stage-input.f64",kind,n,d,step,tile,fast);
+  if trace==1 {
+    print("NEX-KLEIN-STAGE/1"); ks_emit(x,n,d,tile); print("END NEX-KLEIN-STAGE/1");
+  } else {
+    let sum=0; let i=0; while i<len(x) {
+      let a=x[i]; let j=0; while j<len(a) { sum=sum+a[j]; j=j+1; } i=i+1;
+    }
+    print(sum);
+  }
+}
