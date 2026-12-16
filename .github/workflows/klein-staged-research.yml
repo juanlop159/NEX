@@ -50,6 +50,7 @@ jobs:
           python3 -B tests/klein_stage_storage_check.py
           python3 -B tests/klein_persistent_projection_check.py
           python3 -B tests/klein_stage_session_check.py
+          python3 -B tests/klein_stage_packed_check.py
           python3 -B tests/klein_stage_codec_check.py --full
           python3 -B tests/klein_staged_launcher_check.py
           python3 -B tests/klein_prompt_launcher_check.py
@@ -58,6 +59,7 @@ jobs:
           sh build.sh
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context
+          python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context --packed-weights
           python3 -B tests/klein_stage_span_check.py "$PWD/bin/nex-${{ matrix.target }}" --valid-prefix
           python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/klein_static_conditioning_check.py "$PWD/bin/nex-${{ matrix.target }}"
@@ -66,5 +68,6 @@ jobs:
         run: |
           sh build_vision_portable.sh
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+          python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision --projected-context --packed-weights
           python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/klein_static_conditioning_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
