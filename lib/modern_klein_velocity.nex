@@ -25,24 +25,54 @@ fn mk_condition(model,t,panel,backend) {
 # opts [image token count,text token count,tile,panel,FF window,backend].
 # IDs are caller-supplied [text first, image second] with four axes.
 # No automatic guess of publisher tokenizer, patch packing or latent scale.
-fn mk_velocity(model,img,txt,ids,axes,t,opts) {
+fn mk_velocity_cfg(model,axes,opts) {
   assert(len(opts)==6 && len(axes)==4);
   let g=model[4]; let d=g[2]*g[3]; let ni=mf_int(opts[0],1,4095);
   let nt=mf_int(opts[1],1,4095); let n=mf_int(ni+nt,2,4096);
   let tile=mf_int(opts[2],1,n); let panel=mf_int(opts[3],1,1024);
   let ff=mf_int(opts[4],1,g[4]); let backend=mf_int(opts[5],0,1);
   let ti=min(tile,ni); let tt=min(tile,nt);
-  mft_check(img,ni,g[0],ti); mft_check(txt,nt,g[1],tt);
   assert(g[3]%2==0 && (axes[0]+axes[1]+axes[2]+axes[3])==g[3]);
   mft_config(n,d,tile); mft_config(ni,d,ti); mft_config(nt,d,tt);
   mft_config(ni,ff,ti); mft_config(nt,ff,tt); mft_config(n,ff,tile);
   assert(n*(4*d*d+3*d*g[4])+2*n*n*d<=250000000000);
   assert(n*d*(3*d+2*g[4])+n*d*(d+g[4])+2*n*n*d<=250000000000);
-  let phase=mf_phases(ids,axes,n,g[3],2000);
-  let s=model[0]; let a=mft_project(s,img,"img_in.weight",ni,g[0],d,0,d,ti,panel,backend);
-  let b=mft_project(s,txt,"txt_in.weight",nt,g[1],d,0,d,tt,panel,backend);
-  let mods=mk_condition(model,t,panel,backend);
   let cfg=array(9); cfg[0]=ni; cfg[1]=nt; cfg[2]=g[2]; cfg[3]=g[3]; cfg[4]=g[4];
-  cfg[5]=tile; cfg[6]=panel; cfg[7]=ff; cfg[8]=backend;
-  return mft_stack(a,b,phase,cfg,0.000001,model[1],model[2],model[3],mods[0],mods[1],mods[2],mods[3],g[0]);
+  cfg[5]=tile; cfg[6]=panel; cfg[7]=ff; cfg[8]=backend; return cfg;
+}
+# Internal shared core. All projected inputs are read-only; mft_stack
+# allocates its residual outputs rather than mutating these states.
+fn mk_velocity_projected(model,a,b,phase,t,cfg) {
+  let mods=mk_condition(model,t,cfg[6],cfg[8]);
+  return mft_stack(a,b,phase,cfg,0.000001,model[1],model[2],model[3],mods[0],mods[1],mods[2],mods[3],model[4][0]);
+}
+fn mk_velocity(model,img,txt,ids,axes,t,opts) {
+  let cfg=mk_velocity_cfg(model,axes,opts);
+  let g=model[4]; let d=g[2]*g[3]; let ni=cfg[0]; let nt=cfg[1];
+  let tile=cfg[5]; let ti=min(tile,ni); let tt=min(tile,nt);
+  mft_check(img,ni,g[0],ti); mft_check(txt,nt,g[1],tt);
+  let phase=mf_phases(ids,axes,ni+nt,g[3],2000);
+  let s=model[0]; let a=mft_project(s,img,"img_in.weight",ni,g[0],d,0,d,ti,cfg[6],cfg[8]);
+  let b=mft_project(s,txt,"txt_in.weight",nt,g[1],d,0,d,tt,cfg[6],cfg[8]);
+  return mk_velocity_projected(model,a,b,phase,t,cfg);
+}
+# Private in-process state, only for a fixed model/context/geometry/options.
+# Never cache time-dependent modulation or the text states produced by
+# transformer blocks, which depend on both the current image and time.
+fn mk_static_prepare(model,txt,ids,axes,opts) {
+  let cfg=mk_velocity_cfg(model,axes,opts);
+  let g=model[4]; let d=g[2]*g[3]; let ni=cfg[0]; let nt=cfg[1];
+  let tt=min(cfg[5],nt);
+  mft_check(txt,nt,g[1],tt);
+  let phase=mf_phases(ids,axes,ni+nt,g[3],2000);
+  let b=mft_project(model[0],txt,"txt_in.weight",nt,g[1],d,0,d,tt,cfg[6],cfg[8]);
+  let out=list(); push(out,cfg); push(out,b); push(out,phase); return out;
+}
+fn mk_velocity_static(model,img,t,prepared) {
+  assert(len(prepared)==3); let cfg=prepared[0]; let g=model[4]; let d=g[2]*g[3];
+  let ni=cfg[0]; let ti=min(cfg[5],ni);
+  assert(cfg[2]==g[2] && cfg[3]==g[3] && cfg[4]==g[4]);
+  mft_check(img,ni,g[0],ti);
+  let a=mft_project(model[0],img,"img_in.weight",ni,g[0],d,0,d,ti,cfg[6],cfg[8]);
+  return mk_velocity_projected(model,a,prepared[1],prepared[2],t,cfg);
 }
