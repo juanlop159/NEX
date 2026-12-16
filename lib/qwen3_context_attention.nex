@@ -63,3 +63,57 @@ fn qw_attention(x,p,g,n,tile,panel,backend,phase,valid,eps) {
     } h=h+1;
   } return y;
 }
+
+# Only valid earlier keys participate; padded queries are still evaluated.
+# Retain whole input tiles by reference; copy only the final partial tile.
+fn qw_prefix(x,n,d,tile,valid) {
+  mft_check(x,n,d,tile); mf_int(valid,1,n);
+  let vt=min(tile,valid); let out=list(); let i=0;
+  while i*vt<valid {
+    let take=min(vt,valid-i*vt)*d;
+    if len(x[i])==take { push(out,x[i]); }
+    else { push(out,mf_slice(x[i],0,take)); }
+    i=i+1;
+  } mft_check(out,valid,d,vt); return out;
+}
+# Flat K/V are validated before sharing across the query heads.
+# Retain reference query chunk and score block boundaries.
+fn qw_causal_prefix(q,keys,vals,n,hd,tile,valid) {
+  mf_int(valid,1,n); mft_check(q,n,hd,tile);
+  nt_shape(keys,valid*hd); nt_shape(vals,valid*hd);
+  let out=list(); let cap=floor(50000000/(2*n*hd)); assert(cap>=1);
+  let t=0;
+  while t<len(q) {
+    let rows=mft_rows(n,tile,t); let y=array(rows*hd); let first=0;
+    while first<rows {
+      let take=min(cap,rows-first); let lo=array(take); let hi=array(take); let j=0;
+      while j<take { hi[j]=min(valid,t*tile+first+j+1); j=j+1; }
+      let z=no_mha(mf_slice(q[t],first*hd,take*hd),keys,vals,lo,hi,take,valid,1,hd,hd,min(32,n));
+      j=0; while j<len(z) { y[first*hd+j]=z[j]; j=j+1; }
+      first=first+take;
+    } nt_finite(y); push(out,y); t=t+1;
+  } return out;
+}
+fn qw_attention_prefix(x,p,g,n,tile,panel,backend,phase,valid,eps) {
+  mf_int(valid,1,n);
+  let d=g[1]; let heads=g[2]; let kv=g[3]; let hd=g[4]; let qwidth=heads*hd; let kwidth=kv*hd;
+  let vt=min(tile,valid); let prefix=qw_prefix(x,n,d,tile,valid);
+  let keyphase=mf_slice(phase,0,valid*hd);
+  let qgain=qw_param(p[4]); let kgain=qw_param(p[5]); let y=mft_zero(n,d,tile);
+  let group=heads/kv; let h=0;
+  while h<kv {
+    let k=qw_project(p[2],prefix,valid,d,kwidth,h*hd,hd,vt,panel,backend);
+    k=qw_rotate(k,kgain,keyphase,valid,hd,vt,eps);
+    let v=qw_project(p[3],prefix,valid,d,kwidth,h*hd,hd,vt,panel,backend);
+    let keys=mft_flat(k,valid,hd,vt); let vals=mft_flat(v,valid,hd,vt);
+    let j=0;
+    while j<group {
+      let head=h*group+j;
+      let q=qw_project(p[1],x,n,d,qwidth,head*hd,hd,tile,panel,backend);
+      q=qw_rotate(q,qgain,phase,n,hd,tile,eps);
+      let z=qw_causal_prefix(q,keys,vals,n,hd,tile,valid);
+      qw_accumulate(p[6],z,y,n,qwidth,d,head*hd,hd,tile,panel,backend);
+      j=j+1;
+    } h=h+1;
+  } return y;
+}
