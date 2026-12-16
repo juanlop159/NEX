@@ -13,7 +13,7 @@ fn ks_equal(a,b,n) {
   while i<n { assert(a[i]==b[i]); i=i+1; } return 1;
 }
 fn main() {
-  let selection=mf_int(arg(0),0,7); let mode=selection%2; let fast=floor(selection/2)%2; let prefix=floor(selection/4); let backend=mf_int(arg(1),0,1);
+  let selection=mf_int(arg(0),0,15); let mode=selection%2; let fast=floor(selection/2)%2; let prefix=floor(selection/4)%2; let projected=floor(selection/8); let backend=mf_int(arg(1),0,1);
   let j=json_parse(read("klein-seeded.json")); assert(json_get(j,"schema")=="nex-klein-seeded/1");
   let q=json_get(j,"qwen"); let k=json_get(j,"klein"); let v=json_get(j,"vae");
   let qg=ks_array(json_get(q,"geometry")); let taps=ks_array(json_get(q,"taps"));
@@ -48,7 +48,14 @@ fn main() {
     }
     let positions=array(n); let i=0; while i<n { positions[i]=i; i=i+1; }
     let ctx=qw_context_mode(qw_model(shards,qg,taps),tokens,positions,valid,qopts,prefix);
-    ks_emit(ctx,n,kg[1],qopts[0]);
+    if projected==1 {
+      let model=list(); let s=ne_open("klein-transformer.safetensors");
+      if mode==1 { model=mk_klein4b(s); ks_equal(kg,model[4],7); }
+      else { model=mk_model(s,kg); }
+      if qopts[0]!=ctile { ctx=mft_substate(ctx,n,kg[1],qopts[0],0,n,ctile); }
+      let prepared=mk_static_prepare(model,ctx,kp_positions(n,ph,pw),axes,kopts);
+      ks_emit(prepared[1],n,kg[2]*kg[3],ctile);
+    } else { ks_emit(ctx,n,kg[1],qopts[0]); }
   } else {
     let img=list();
     if stage==1 { img=kp_noise(ph,pw,kg[0],tile,seed); }
@@ -57,8 +64,19 @@ fn main() {
       let s=ne_open("klein-transformer.safetensors"); let model=list();
       if mode==1 { model=mk_klein4b(s); ks_equal(kg,model[4],7); }
       else { model=mk_model(s,kg); }
-      let ctx=ks_read_mode("context.f64",1,n,kg[1],0,ctile,fast);
-      let next=mk_denoise_step(model,img,ctx,kp_positions(n,ph,pw),axes,steps,stage-1,kopts);
+      let next=list(); let ids=kp_positions(n,ph,pw);
+      if projected==1 {
+        let cfg=mk_velocity_cfg(model,axes,kopts); let prepared=list();
+        push(prepared,cfg);
+        push(prepared,ks_read_mode("projected.f64",3,n,kg[2]*kg[3],0,ctile,fast));
+        push(prepared,mf_phases(ids,axes,ni+n,kg[3],2000));
+        let ts=mk_schedule(ni,steps);
+        let vel=mk_velocity_static(model,img,ts[stage-1],prepared);
+        next=mk_euler(img,vel,ni,kg[0],tile,ts[stage-1],ts[stage]);
+      } else {
+        let ctx=ks_read_mode("context.f64",1,n,kg[1],0,ctile,fast);
+        next=mk_denoise_step(model,img,ctx,ids,axes,steps,stage-1,kopts);
+      }
       ks_emit(next,ni,kg[0],tile);
     } else {
       let rgb=fv_decode(ne_open("flux2-decoder.safetensors"),img,ph,pw,vg,tile,vopts[0],vopts[1],backend);
