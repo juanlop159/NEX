@@ -13,10 +13,11 @@ from klein_prompt_assets import assets,require_unchanged
 from klein_stage_codec import spec,stream_to_tensor,inspect_tensor,stdout_limit,START,END
 from klein_stage_process import invoke_stage
 from klein_stage_storage import plan as storage_plan
+from klein_stage_session import AssetSession
 from vision_io import ROOT,canonical,check_image,digest,emit,exclusive,identity,parse,publish,read,require,save,sha,unchanged
 
 ENTRY="tools/creator_klein_stage.nex"
-SOURCES=[*PROMPT_SOURCES,ENTRY,"tools/klein_staged.py","tools/klein_stage_codec.py","tools/klein_stage_process.py","tools/klein_stage_storage.py"]
+SOURCES=[*PROMPT_SOURCES,ENTRY,"tools/klein_staged.py","tools/klein_stage_codec.py","tools/klein_stage_process.py","tools/klein_stage_storage.py","tools/klein_stage_session.py"]
 RUN="staged-run.json"
 
 def sync_dir(path):
@@ -79,63 +80,86 @@ def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fa
     require(type(backend) is int and backend in (0,1),"invalid backend")
     require(type(fast_reader) is bool and type(valid_prefix) is bool and type(projected) is bool,"invalid optimization option")
     with exclusive(out,True):
-        q,p,job,plan=open_job(out);old,records=chain(out,q,job,plan)
-        stage=len(records);steps=job["klein"]["steps"]
-        if stage==steps+2:return status(out)
-        if old is not None:require(projected==("conditioning" in old),"projected context mode differs from recorded run")
-        # Admission is an operator-side resource control, not model identity.
-        # Refuse before hashing gigabytes of assets or creating an attempt.
-        if max_job_bytes is not None:
-            budget=storage_plan(out,job,q,stage,max_job_bytes,projected)
-            if not budget["next_stage_admitted"]:
-                return dict(state="storage-refused",completed=stage,storage=budget)
-        runtime=identity(binary,SOURCES)
-        paths,before,asset_report=assets(weights,manifest,vae_source)
-        run=dict(schema="nex-klein-stage-run/1",plan_sha256=sha(canonical(plan)),runtime=runtime,
-                 assets=asset_report,backend=backend)
-        if fast_reader:run["reader"]="span-f64/1"
-        if valid_prefix:run["attention"]="valid-prefix/1"
-        if projected:run["conditioning"]="projected-context/1"
-        target=out/RUN
-        if old is None:save(target,run)
-        else:require(old==run,"runtime, assets or backend differ from recorded run")
-        attempt=Path(tempfile.mkdtemp(dir=out,prefix="attempt-stage-"))
-        save(attempt/"klein-seeded.json",job);save(attempt/"run.json",run)
-        for name,path in paths.items():(attempt/name).symlink_to(path)
-        if 1<=stage<=steps:(attempt/("projected.f64" if projected else "context.f64")).symlink_to(out/stage_name(0)/"tensor.f64")
-        if stage>=2:(attempt/"latent.f64").symlink_to(out/stage_name(stage-1)/"tensor.f64")
-        require_unchanged(before)
-        shape=spec(job,stage,projected)
-        proc=invoke_stage([str(binary),"run",str(ROOT/ENTRY),str(1+2*int(fast_reader)+4*int(valid_prefix)+8*int(projected)),str(backend),str(stage)],
-                          attempt,q["budget"]["wall_seconds"],stdout_limit(shape))
-        proc.update(stdout_sha256=digest(attempt/"stdout.txt"),stderr_sha256=digest(attempt/"stderr.txt"))
-        save(attempt/"metrics.json",proc)
-        if proc["reason"] or proc["exit_code"]!=0:
-            return dict(state="interrupted" if proc["reason"] else "failed",stage=stage,completed=stage,
-                        attempt=attempt.name,metrics=proc)
-        require_unchanged(before)
-        require(identity(binary,SOURCES)==runtime,"runtime changed during stage")
-        # Recheck all prior committed files, not just the most recent latent.
-        active,after=chain(out,q,job,plan)
-        require(active==run and after==records,"run identity or prior stages changed")
-        commit=attempt/"commit";commit.mkdir(mode=0o700)
-        name=data_name(shape)
-        if shape:
-            with (attempt/"stdout.txt").open("rb") as f:info=stream_to_tensor(f,commit/name,shape)
-        else:
-            require(read(attempt/"stdout.txt",4096)==START+END,"unexpected decoder completion record")
-            png=read(attempt/"flux2.png",q["budget"]["max_png_bytes"]);check_image(png,q);publish(commit/name,png)
-            info=artifact(commit/name,q,shape)
-        require(artifact(commit/name,q,shape)==info,"stage artifact differs")
-        previous=sha(canonical(records[-1])) if records else None
-        rec=receipt(plan,run,stage,previous,info);save(commit/"receipt.json",rec)
-        sync_dir(commit)
-        dest=out/stage_name(stage)
-        require(not dest.exists() and not dest.is_symlink(),"stage already exists")
-        # Same-filesystem directory rename is the commit boundary. No
-        # partial tensor/receipt pair appears in the committed prefix.
-        os.rename(commit,dest);sync_dir(out);sync_dir(attempt)
-        return dict(status(out),metrics=proc)
+        return _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,None)
+
+def _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,session):
+    q,p,job,plan=open_job(out);old,records=chain(out,q,job,plan)
+    stage=len(records);steps=job["klein"]["steps"]
+    if stage==steps+2:return status(out)
+    if old is not None:require(projected==("conditioning" in old),"projected context mode differs from recorded run")
+    # Admission is an operator-side resource control, not model identity.
+    # Refuse before hashing gigabytes of assets or creating an attempt.
+    if max_job_bytes is not None:
+        budget=storage_plan(out,job,q,stage,max_job_bytes,projected)
+        if not budget["next_stage_admitted"]:
+            return dict(state="storage-refused",completed=stage,storage=budget)
+    runtime=identity(binary,SOURCES)
+    paths,before,asset_report=assets(weights,manifest,vae_source) if session is None else session.get()
+    run=dict(schema="nex-klein-stage-run/1",plan_sha256=sha(canonical(plan)),runtime=runtime,
+             assets=asset_report,backend=backend)
+    if fast_reader:run["reader"]="span-f64/1"
+    if valid_prefix:run["attention"]="valid-prefix/1"
+    if projected:run["conditioning"]="projected-context/1"
+    target=out/RUN
+    if old is None:save(target,run)
+    else:require(old==run,"runtime, assets or backend differ from recorded run")
+    attempt=Path(tempfile.mkdtemp(dir=out,prefix="attempt-stage-"))
+    save(attempt/"klein-seeded.json",job);save(attempt/"run.json",run)
+    for name,path in paths.items():(attempt/name).symlink_to(path)
+    if 1<=stage<=steps:(attempt/("projected.f64" if projected else "context.f64")).symlink_to(out/stage_name(0)/"tensor.f64")
+    if stage>=2:(attempt/"latent.f64").symlink_to(out/stage_name(stage-1)/"tensor.f64")
+    require_unchanged(before)
+    if session is not None:session.check()
+    shape=spec(job,stage,projected)
+    proc=invoke_stage([str(binary),"run",str(ROOT/ENTRY),str(1+2*int(fast_reader)+4*int(valid_prefix)+8*int(projected)),str(backend),str(stage)],
+                      attempt,q["budget"]["wall_seconds"],stdout_limit(shape))
+    proc.update(stdout_sha256=digest(attempt/"stdout.txt"),stderr_sha256=digest(attempt/"stderr.txt"))
+    save(attempt/"metrics.json",proc)
+    if proc["reason"] or proc["exit_code"]!=0:
+        return dict(state="interrupted" if proc["reason"] else "failed",stage=stage,completed=stage,
+                    attempt=attempt.name,metrics=proc)
+    require_unchanged(before)
+    if session is not None:session.check()
+    require(identity(binary,SOURCES)==runtime,"runtime changed during stage")
+    # Recheck all prior committed files, not just the most recent latent.
+    active,after=chain(out,q,job,plan)
+    require(active==run and after==records,"run identity or prior stages changed")
+    commit=attempt/"commit";commit.mkdir(mode=0o700)
+    name=data_name(shape)
+    if shape:
+        with (attempt/"stdout.txt").open("rb") as f:info=stream_to_tensor(f,commit/name,shape)
+    else:
+        require(read(attempt/"stdout.txt",4096)==START+END,"unexpected decoder completion record")
+        png=read(attempt/"flux2.png",q["budget"]["max_png_bytes"]);check_image(png,q);publish(commit/name,png)
+        info=artifact(commit/name,q,shape)
+    require(artifact(commit/name,q,shape)==info,"stage artifact differs")
+    previous=sha(canonical(records[-1])) if records else None
+    rec=receipt(plan,run,stage,previous,info);save(commit/"receipt.json",rec)
+    sync_dir(commit)
+    require_unchanged(before)
+    if session is not None:session.check()
+    dest=out/stage_name(stage)
+    require(not dest.exists() and not dest.is_symlink(),"stage already exists")
+    # Same-filesystem directory rename is the commit boundary. No
+    # partial tensor/receipt pair appears in the committed prefix.
+    os.rename(commit,dest);sync_dir(out);sync_dir(attempt)
+    return dict(status(out),metrics=proc)
+
+def advance_many(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fast_reader=False,valid_prefix=False,projected=False,max_stages=1):
+    require(type(max_stages) is int and 1<=max_stages<=6,"batch stage count must be 1..6")
+    if max_stages==1:
+        return advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected)
+    out=out.absolute();binary=binary.resolve(strict=True)
+    require(type(backend) is int and backend in (0,1),"invalid backend")
+    require(type(fast_reader) is bool and type(valid_prefix) is bool and type(projected) is bool,"invalid optimization option")
+    session=AssetSession(weights,manifest,vae_source,assets,require_unchanged)
+    results=[]
+    with exclusive(out,True):
+        for _ in range(max_stages):
+            result=_advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes,fast_reader,valid_prefix,projected,session)
+            results.append({k:result[k] for k in ("state","completed","stage","metrics") if k in result})
+            if result["state"]!="paused":break
+    return dict(result,batch=dict(max_stages=max_stages,full_asset_audits=session.audits,results=results))
 
 def terminate(signum,frame):raise KeyboardInterrupt
 
@@ -143,7 +167,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="mode",required=True)
     s=sub.add_parser("status");s.add_argument("--out",type=Path,required=True)
     s=sub.add_parser("storage-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int,required=True);s.add_argument("--projected-context",action="store_true")
-    s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int)
+    s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int);s.add_argument("--max-stages",type=int,choices=range(1,7),default=1)
     for k in ("nex","weights","qwen-manifest","vae-source"):s.add_argument("--"+k,type=Path,required=True)
     s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--fast-reader",action="store_true");s.add_argument("--valid-prefix",action="store_true");s.add_argument("--projected-context",action="store_true")
     a=p.parse_args();signal.signal(signal.SIGTERM,terminate)
@@ -158,7 +182,7 @@ def main():
                 r=storage_plan(a.out.absolute(),job,q,len(records),a.max_job_bytes,projected)
         else:
             require(a.allow_render,"explicit operator render authorization required")
-            r=advance(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.max_job_bytes,a.fast_reader,a.valid_prefix,a.projected_context)
+            r=advance_many(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.max_job_bytes,a.fast_reader,a.valid_prefix,a.projected_context,a.max_stages)
         emit("klein_staged",**r);return int(r.get("state") in ("failed","interrupted","storage-refused"))
     except KeyboardInterrupt:emit("interrupted");return 130
     except (OSError,ValueError,TypeError,KeyError,OverflowError,RuntimeError,RecursionError,subprocess.SubprocessError) as exc:
