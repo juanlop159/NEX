@@ -7,7 +7,8 @@ fn qw_array(raw) {
   while i<len(raw) { a[i]=raw[i]; i=i+1; } return a;
 }
 fn main() {
-  let selection=mf_int(arg(0),0,3); let mode=selection%2; let prefix=floor(selection/2); let backend=mf_int(arg(1),0,1);
+  let selection=mf_int(arg(0),0,3); let mode=selection%2; let prefix=floor(selection/2); let backend=mf_int(arg(1),0,2);
+  if backend==2 { assert(arity("tensor_gemm")==5); }
   let j=json_parse(read("qwen-context.json")); assert(json_get(j,"schema")=="nex-qwen-context/1");
   let g=qw_array(json_get(j,"geometry")); let taps=qw_array(json_get(j,"taps"));
   let opts=qw_array(json_get(j,"opts")); assert(len(opts)==4); opts[3]=backend;
