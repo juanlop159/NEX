@@ -21,7 +21,7 @@ from vision_io import ROOT,canonical,check_image,emit,exclusive,identity,parse,p
 ENTRY="tools/creator_klein_seeded.nex"
 SOURCES=[ENTRY,"tools/klein_prompt.py","tools/klein_prompt_plan.py","tools/klein_prompt_assets.py",
          "tools/klein_tokenizer.py","tools/klein_checkpoint_audit.py","tools/flux2_vae_assets.py",
-         "tools/pack_feature_major.py","tools/creator_worker_process.py"]
+         "tools/pack_feature_major.py","tools/feature_major_bytes.py","tools/creator_worker_process.py"]
 
 def prepare_job(out,raw,tokenizer,manifest):
     q=request(raw)
