@@ -1,0 +1,33 @@
+# Single-head causal attention with a right-padded valid prefix.
+# Share immutable transposed keys and values across grouped query heads.
+use "cpu_attention.nex";
+fn nc_causal_prepare(k,v,n,valid,d,dv) {
+  nt_dim(n); nt_dim(valid); nt_dim(d); nt_dim(dv); assert(valid<=n);
+  nt_shape(k,n*d); nt_shape(v,n*dv); nt_finite(k); nt_finite(v);
+  let kt=array(valid*d); let vv=array(valid*dv); let i=0;
+  while i<len(kt) { kt[i]=k[(i%valid)*d+floor(i/valid)]; i=i+1; }
+  i=0; while i<len(vv) { vv[i]=v[i]; i=i+1; }
+  let out=list(); push(out,kt); push(out,vv); return out;
+}
+# first is the absolute query index in the original padded sequence.
+# Future logits never participate in maximum, denominator or value sum.
+fn nc_causal_prepared(q,kt,v,queries,valid,d,dv,first) {
+  assert(arity("tensor_gemm")==5);
+  nt_dim(queries); assert(queries<=nc_query_cap(valid,d,dv));
+  assert(first>=0 && floor(first)==first && first+queries<=1048576);
+  nt_shape(q,queries*d); nt_shape(kt,valid*d); nt_shape(v,valid*dv);
+  nt_finite(q); nt_finite(kt); nt_finite(v);
+  if first+1>=valid { return nc_cross_prepared(q,kt,v,queries,valid,d,dv); }
+  let scores=nt_matmul_fast(q,kt,queries,d,valid); let scale=sqrt(d); let r=0;
+  while r<queries {
+    let end=min(valid,first+r+1); let at=r*valid; let peak=0-1e300; let j=0;
+    while j<end { scores[at+j]=scores[at+j]/scale; peak=max(peak,scores[at+j]); j=j+1; }
+    let den=0; j=0;
+    while j<end { let p=exp(scores[at+j]-peak); scores[at+j]=p; den=den+p; j=j+1; }
+    assert(den>=1 && den<=end); j=0;
+    while j<end { scores[at+j]=scores[at+j]/den; j=j+1; }
+    while j<valid { scores[at+j]=0; j=j+1; }
+    r=r+1;
+  }
+  let out=nt_matmul_fast(scores,v,queries,valid,dv); nt_shape(out,queries*dv); nt_finite(out); return out;
+}
