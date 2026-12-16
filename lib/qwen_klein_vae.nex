@@ -13,7 +13,12 @@ fn qkv_image_mode(qmodel,kmodel,vae,tokens,positions,valid,qopts,img,ids,axes,st
   let ctx=qk_context(qmodel,kmodel,tokens,positions,valid,qopts,kopts);
   let ts=mk_schedule(kopts[0],steps); let i=0;
   let prepared=list();
-  if reuse==1 { prepared=mk_static_prepare(kmodel,ctx,ids,axes,kopts); }
+  if reuse==1 {
+    prepared=mk_static_prepare(kmodel,ctx,ids,axes,kopts);
+    # No further raw-context reads on this route. Drop this reference;
+    # collector timing and process RSS are still runtime-dependent.
+    ctx=list();
+  }
   while i<steps {
     let vel=list();
     if reuse==1 { vel=mk_velocity_static(kmodel,img,ts[i],prepared); }
