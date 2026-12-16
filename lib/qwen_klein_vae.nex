@@ -3,7 +3,8 @@
 # support or a claim of exact publisher inference/quality.
 use "qwen_klein_bridge.nex";
 use "flux2_vae_decoder.nex";
-fn qkv_image(qmodel,kmodel,vae,tokens,positions,valid,qopts,img,ids,axes,steps,kopts,ph,pw,vg,vopts) {
+fn qkv_image_mode(qmodel,kmodel,vae,tokens,positions,valid,qopts,img,ids,axes,steps,kopts,ph,pw,vg,vopts,reuse) {
+  assert(reuse==0 || reuse==1);
   assert(len(vopts)==2 && len(kopts)==6);
   assert(kopts[0]==ph*pw && kmodel[4][0]==4*vg[0]);
   let tile=min(kopts[2],kopts[0]); let backend=kopts[5];
@@ -11,9 +12,17 @@ fn qkv_image(qmodel,kmodel,vae,tokens,positions,valid,qopts,img,ids,axes,steps,k
   mft_check(img,kopts[0],kmodel[4][0],tile);
   let ctx=qk_context(qmodel,kmodel,tokens,positions,valid,qopts,kopts);
   let ts=mk_schedule(kopts[0],steps); let i=0;
+  let prepared=list();
+  if reuse==1 { prepared=mk_static_prepare(kmodel,ctx,ids,axes,kopts); }
   while i<steps {
-    let vel=mk_velocity(kmodel,img,ctx,ids,axes,ts[i],kopts);
+    let vel=list();
+    if reuse==1 { vel=mk_velocity_static(kmodel,img,ts[i],prepared); }
+    else { vel=mk_velocity(kmodel,img,ctx,ids,axes,ts[i],kopts); }
     img=mk_euler(img,vel,kopts[0],kmodel[4][0],tile,ts[i],ts[i+1]); i=i+1;
   }
   return fv_decode(vae,img,ph,pw,vg,tile,vopts[0],vopts[1],backend);
+}
+
+fn qkv_image(qmodel,kmodel,vae,tokens,positions,valid,qopts,img,ids,axes,steps,kopts,ph,pw,vg,vopts) {
+  return qkv_image_mode(qmodel,kmodel,vae,tokens,positions,valid,qopts,img,ids,axes,steps,kopts,ph,pw,vg,vopts,0);
 }
