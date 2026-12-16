@@ -95,6 +95,9 @@ def _advance_locked(out,binary,weights,manifest,vae_source,backend,max_job_bytes
     stage=len(records);steps=job["klein"]["steps"]
     if stage==steps+2:return status(out)
     if old is not None:
+        require(backend==old["backend"],"backend differs from recorded run")
+        require(fast_reader==("reader" in old),"reader differs from recorded run")
+        require(valid_prefix==("attention" in old),"attention differs from recorded run")
         require(projected==("conditioning" in old),"projected context mode differs from recorded run")
         require(packed==("weights_layout" in old),"packed weight mode differs from recorded run")
     # Admission is an operator-side resource control, not model identity.
