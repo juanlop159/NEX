@@ -13,7 +13,7 @@ fn mft_io_accumulate(s,x,dst,name,n,di,dout,first,count,tile,panel,backend) {
   assert(len(s)==4);
   let tiles=mft_check(x,n,count,tile); mft_check(dst,n,dout,tile);
   mf_int(di,1,65536); mf_int(first,0,di-1); mf_int(count,1,di-first);
-  mf_int(dout,1,8192); mf_int(panel,1,1024); mf_int(backend,0,1);
+  mf_int(dout,1,8192); mf_int(panel,1,1024); mf_int(backend,0,2);
   let original=ne_entry(s,name,ne_shape2(dout,di));
   let packed=s[3]; let e=ne_entry(packed,name,ne_shape2(di,dout));
   assert(original[1]==e[1] && count*dout<=1048576);
@@ -27,7 +27,7 @@ fn mft_io_accumulate(s,x,dst,name,n,di,dout,first,count,tile,panel,backend) {
     while i<len(w) { w[i]=raw[floor(i/take)*dout+done+i%take]; i=i+1; }
     let t=0; while t<tiles {
       let rows=mft_rows(n,tile,t); let y=array(1);
-      if backend==1 {
+      if backend!=0 {
         assert(arity("tensor_gemm")==5); y=nt_matmul_fast(x[t],w,rows,count,take);
       } else { y=nt_matmul(x[t],w,rows,count,take); }
       let z=dst[t]; i=0;
