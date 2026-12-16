@@ -35,7 +35,7 @@ def error(a,b):return max(abs(x-y) for x,y in zip(a,b))
 
 def main():
     if not __debug__:raise SystemExit('assertions required')
-    p=argparse.ArgumentParser();p.add_argument('nex',type=Path);p.add_argument('--route',choices=('run','interpret'));a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('nex',type=Path);p.add_argument('--route',choices=('run','interpret'));p.add_argument('--representative',action='store_true',help='additional 512-key, head-width 128 benchmark on run');a=p.parse_args()
     exe=a.nex.resolve(strict=True)
     for route in ((a.route,) if a.route else ('run','interpret')):
         count=0;worst=0.;delta=0.
@@ -49,8 +49,14 @@ def main():
                     count+=2*len(got)
         print(route,'PASS',count,'components; oracle max error',worst,'backend max difference',delta,flush=True)
         if route=='run':
-            shape=(24,128,32,32);want=oracle(*shape,0);times={0:[],2:[]}
-            for mode in (0,2,2,0,0,2):
-                got,elapsed=run(exe,route,shape,12,0,mode);assert error(got,want)<=1e-10;times[mode].append(elapsed)
-            print('run attention wall seconds',times,'median ratio',statistics.median(times[0])/statistics.median(times[2]),flush=True)
+            shapes=[((24,128,32,32),12)]
+            if a.representative:shapes.append(((16,512,128,128),8))
+            for shape,tile in shapes:
+                want=oracle(*shape,0);times={0:[],2:[]};outputs={};worst=0.
+                for mode in (0,2,2,0,0,2):
+                    got,elapsed=run(exe,route,shape,tile,0,mode)
+                    e=error(got,want);assert e<=1e-10;worst=max(worst,e)
+                    times[mode].append(elapsed);outputs[mode]=got
+                delta=error(outputs[0],outputs[2]);assert delta<=1e-10
+                print('run attention',shape,'wall seconds',times,'median ratio',statistics.median(times[0])/statistics.median(times[2]),'max oracle error',worst,'backend delta',delta,flush=True)
 if __name__=='__main__':main()
