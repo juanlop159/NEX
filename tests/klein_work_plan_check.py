@@ -6,7 +6,7 @@ sys.path.insert(0,str(ROOT/"tools"))
 from klein_work_plan import qwen_work,klein_work,vae_work,plan
 
 def job(w,h,valid):
-    return dict(qwen=dict(geometry=[151936,2560,32,8,128,9728,36],taps=[9,18,27],ids=[0]*512,valid=valid),
+    return dict(qwen=dict(geometry=[151936,2560,32,8,128,9728,36],taps=[9,18,27],opts=[32,64,128,0],ids=[0]*512,valid=valid),
                 klein=dict(geometry=[128,7680,24,128,9216,5,20],steps=4,opts=[w*h//256,512,16,64,128,0]),
                 vae=dict(geometry=[32,32,512,512,256,128,3],patch_width=w//16,patch_height=h//16))
 
