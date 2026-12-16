@@ -56,7 +56,7 @@ def transport(exe,work,route):
         assert run(exe,work,route,"creator_klein_stage_io.nex",*shape,3).returncode!=0
     src.unlink()
 
-def pipeline(exe,work,route,backend,fast=False,prefix=False,projected=False):
+def pipeline(exe,work,route,backend,fast=False,prefix=False,projected=False,packed=False):
     j,qd,qw,kw,vw,_=fixture();k=j["klein"];q=j["qwen"];v=j["vae"]
     ph,pw,d=v["patch_height"],v["patch_width"],k["geometry"][0];nt=len(q["ids"])
     seed=17;img=initial(ph,pw,d,seed);ids=coordinates(nt,ph,pw)
@@ -68,13 +68,19 @@ def pipeline(exe,work,route,backend,fast=False,prefix=False,projected=False):
     pack(work/"qwen-1.safetensors",names[1::2],qd,qw)
     (work/"klein-transformer.safetensors").write_bytes(klein_checkpoint(kw,k["geometry"]))
     vae_checkpoint(work/"flux2-decoder.safetensors",v["geometry"],vw)
+    if packed:
+        from klein_packed_assets import groups
+        from pack_feature_major import run as pack_weights
+        original=work/"klein-transformer.safetensors"
+        for name,names in zip(("klein-double-io.safetensors","klein-single-io.safetensors"),groups(k["geometry"])):
+            assert pack_weights("pack",original,work/name,names)["verified"]
     frozen={p.name:p.read_bytes() for p in work.glob("*.safetensors")}
     (work/"klein-seeded.json").write_text(json.dumps(seeded))
     monolithic=run(exe,work,route,"creator_klein_seeded.nex",0,backend,0)
     assert monolithic.returncode==0,monolithic.stderr
     image=work/"flux2.png";want=image.read_bytes();image.unlink()
     def call(stage,ok=True):
-        r=run(exe,work,route,"creator_klein_stage.nex",2*int(fast)+4*int(prefix)+8*int(projected),backend,stage)
+        r=run(exe,work,route,"creator_klein_stage.nex",2*int(fast)+4*int(prefix)+8*int(projected)+16*int(packed),backend,stage)
         if not ok:assert r.returncode!=0 and not image.exists();return
         assert r.returncode==0,r.stderr
         return r
@@ -90,6 +96,11 @@ def pipeline(exe,work,route,backend,fast=False,prefix=False,projected=False):
         raw=ctx.read_bytes();ctx.write_bytes(HEADER.pack(MAGIC,1,*shape[1:])+raw[24:])
         call(1,False);ctx.write_bytes(raw)
     near(read_values(ctx,shape),flat(expected_context),1e-10)
+    if packed:
+        path=work/"klein-double-io.safetensors";held=work/"double.hold"
+        path.rename(held)
+        try:call(1,False)
+        finally:held.rename(path)
     latent=work/"latent.f64";steps=k["steps"]
     for i in range(1,steps+1):
         if i==2:
@@ -119,10 +130,10 @@ def pipeline(exe,work,route,backend,fast=False,prefix=False,projected=False):
 def main():
     if not __debug__:raise SystemExit("assertions required")
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path)
-    p.add_argument("--projected-context",action="store_true");p.add_argument("--vision",action="store_true");p.add_argument("--route",choices=("run","interpret"));a=p.parse_args()
+    p.add_argument("--packed-weights",action="store_true");p.add_argument("--projected-context",action="store_true");p.add_argument("--vision",action="store_true");p.add_argument("--route",choices=("run","interpret"));a=p.parse_args()
     exe=a.nex.resolve(strict=True)
     for route in ((a.route,) if a.route else ("run","interpret")):
         with tempfile.TemporaryDirectory() as tmp:transport(exe,Path(tmp),route)
         for backend in ((0,1) if a.vision else (0,)):
-            with tempfile.TemporaryDirectory() as tmp:pipeline(exe,Path(tmp),route,backend,fast=a.projected_context,prefix=a.projected_context,projected=a.projected_context)
+            with tempfile.TemporaryDirectory() as tmp:pipeline(exe,Path(tmp),route,backend,fast=a.projected_context,prefix=a.projected_context,projected=a.projected_context,packed=a.packed_weights)
 if __name__=="__main__":main()
