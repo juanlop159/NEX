@@ -11,7 +11,7 @@ fn kp_equal(a,b,n) {
   while i<n { assert(a[i]==b[i]); i=i+1; } return 1;
 }
 fn main() {
-  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,1); let trace=mf_int(arg(2),0,1);
+  let selection=mf_int(arg(0),0,3); let mode=selection%2; let reuse=floor(selection/2); let backend=mf_int(arg(1),0,1); let trace=mf_int(arg(2),0,1);
   let j=json_parse(read("klein-seeded.json")); assert(json_get(j,"schema")=="nex-klein-seeded/1");
   let q=json_get(j,"qwen"); let k=json_get(j,"klein"); let v=json_get(j,"vae");
   let qg=kp_array(json_get(q,"geometry")); let taps=kp_array(json_get(q,"taps"));
@@ -43,8 +43,8 @@ fn main() {
     model=mk_model(s,kg);
   }
   let qmodel=qw_model(shards,qg,taps);
-  let out=qkv_image(qmodel,model,ne_open("flux2-decoder.safetensors"),tokens,positions,valid,qopts,
-    kp_noise(ph,pw,kg[0],tile,seed),kp_positions(n,ph,pw),axes,steps,kopts,ph,pw,vg,vopts);
+  let out=qkv_image_mode(qmodel,model,ne_open("flux2-decoder.safetensors"),tokens,positions,valid,qopts,
+    kp_noise(ph,pw,kg[0],tile,seed),kp_positions(n,ph,pw),axes,steps,kopts,ph,pw,vg,vopts,reuse);
   png("flux2.png",16*pw,16*ph,fv_rgb8(out));
   print("NEX-KLEIN-SEEDED/1"); if trace==1 { print(out); } print("END NEX-KLEIN-SEEDED/1");
 }
