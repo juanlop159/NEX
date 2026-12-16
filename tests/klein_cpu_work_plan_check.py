@@ -6,7 +6,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 from klein_work_plan import qwen_work,plan
 
 def job(w,h,valid):
-    return dict(qwen=dict(geometry=[151936,2560,32,8,128,9728,36],taps=[9,18,27],ids=[0]*512,valid=valid),
+    return dict(qwen=dict(geometry=[151936,2560,32,8,128,9728,36],taps=[9,18,27],opts=[32,64,128,0],ids=[0]*512,valid=valid),
                 klein=dict(geometry=[128,7680,24,128,9216,5,20],steps=4,opts=[w*h//256,512,16,64,128,0]),
                 vae=dict(geometry=[32,32,512,512,256,128,3],patch_width=w//16,patch_height=h//16))
 
@@ -29,7 +29,10 @@ def main():
     for w,h in ((64,64),(128,128),(512,384),(512,512)):
         for valid in (1,64,512):
             j=job(w,h,valid);base=plan(j,3600,0,True,True);cpu=plan(j,3600,0,True,True,backend=2)
-            overhead=27*2*32*128*valid*(valid-1)//2
+            # Independent per-query count of columns in its enclosing panel.
+            executed=sum(min(valid,32*(r//32+1)) if valid>=256 else valid for r in range(512))
+            logical=sum(min(valid,r+1) for r in range(512))
+            overhead=27*2*32*128*(executed-logical)
             assert cpu['backend']==2 and cpu['total_macs']-base['total_macs']==overhead
             assert cpu['stages'][1:]==base['stages'][1:]
             cap=cpu['stages'][0]['macs']
