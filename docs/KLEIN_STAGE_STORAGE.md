@@ -53,3 +53,12 @@ The first verifies boundary arithmetic, symlink accounting, retained
 attempts, available space, and invalid entries. The second checks that
 a budget refusal cannot audit assets or start inference. Native stage
 parity remains a separate exact-SHA gate. No quality or speed claim.
+
+Author-side Linux execution: PASS staged logical storage (boundary,
+prior attempts, linked assets, disk availability, invalid entries).
+Verified byte-identical Git blobs before execution: storage module
+837c21545c5453b1f9189e1cb5294f15406f5d07, parent codec
+d597cd46542f9a6102e619fa98946986a8009ae2, test
+1ee84d3b0b217f0630b559d734aac1ae3a905358. This verifies host budget
+logic only. Full launcher, native staged execution and real model
+inference are not covered by this isolated test.
