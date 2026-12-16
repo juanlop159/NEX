@@ -1,0 +1,18 @@
+# Standard-runtime CPU GEMM diagnostic; no Vision host, weights or model.
+use "../lib/tensor.nex";
+fn main() {
+  let mode=i64(arg(0)); assert(mode==0 || mode==2);
+  let m=i64(arg(1)); let k=i64(arg(2)); let n=i64(arg(3)); let exact=i64(arg(4));
+  nt_dim(m); nt_dim(k); nt_dim(n); assert(m*k*n<=50000000);
+  nt_dim(m*k); nt_dim(k*n); nt_dim(m*n); assert(exact==0 || exact==1);
+  if mode==2 { assert(arity("tensor_gemm")==5); }
+  let a=array(m*k); let b=array(k*n); let i=0;
+  let da=7; let db=19; if exact==1 { da=8; db=16; }
+  while i<len(a) { a[i]=((i*13)%31-15)/da; i=i+1; }
+  i=0; while i<len(b) { b[i]=((i*17)%37-18)/db; i=i+1; }
+  let out=array(0);
+  if mode==2 { out=nt_matmul_fast(a,b,m,k,n); }
+  else { out=nt_matmul(a,b,m,k,n); }
+  nt_shape(out,m*n); nt_finite(out);
+  print("NEX-CPU-GEMM/1"); print(out); print("END NEX-CPU-GEMM/1");
+}
