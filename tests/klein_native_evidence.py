@@ -29,7 +29,7 @@ def export(root,exe,route,backend,selector,job,weights,context_receipt,latent_re
                 runtime=identity(exe,ENTRIES),weights={k:sha(v) for k,v in sorted(weights.items())},
                 context=context_receipt,latents=latent_receipts,max_abs_error=max(errors),
                 image=dict(width=width,height=height,sha256=digest,bytes=len(png),name="fixture.png"),
-                checks=dict(monolithic_png_equal=True,independent_context_and_latents=True,original_assets_unchanged=True))
+                checks=dict(monolithic_png_equal=True,independent_context_and_latents=True,independent_rgb8_equal=True,original_assets_unchanged=True))
     require(root.is_dir() and not root.is_symlink(),"invalid evidence root")
     dest=root/f"{route}-backend-{backend}-selector-{selector}"
     dest.mkdir(mode=0o700,exist_ok=False)
