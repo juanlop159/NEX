@@ -1,0 +1,33 @@
+# Exact dense softmax semantics over bounded query panels.
+# Backend 2 requires standard runtime tensor_gemm; never silently falls back.
+use "tensor.nex";
+fn nc_key_transpose(k,keys,d) {
+  nt_dim(keys); nt_dim(d); nt_shape(k,keys*d); nt_finite(k);
+  let kt=array(keys*d); let i=0;
+  while i<len(kt) { kt[i]=k[(i%keys)*d+floor(i/keys)]; i=i+1; }
+  return kt;
+}
+fn nc_query_cap(keys,d,dv) {
+  nt_dim(keys); nt_dim(d); nt_dim(dv);
+  let cap=min(floor(1048576/keys),min(floor(1048576/d),floor(1048576/dv)));
+  cap=min(cap,floor(50000000/(keys*(d+dv)))); assert(cap>=1); return cap;
+}
+# kt is [d,keys]. Caller prepares it once per head. Softmax still uses
+# increasing key order, and only one bounded query score panel is held.
+fn nc_cross_prepared(q,kt,v,queries,keys,d,dv) {
+  assert(arity("tensor_gemm")==5);
+  nt_dim(queries); assert(queries<=nc_query_cap(keys,d,dv));
+  nt_shape(q,queries*d); nt_shape(kt,d*keys); nt_shape(v,keys*dv);
+  nt_finite(q); nt_finite(kt); nt_finite(v);
+  let score=nt_matmul_fast(q,kt,queries,d,keys); let scale=sqrt(d); let r=0;
+  while r<queries {
+    let peak=0-1e300; let j=0; let at=r*keys;
+    while j<keys { score[at+j]=score[at+j]/scale; peak=max(peak,score[at+j]); j=j+1; }
+    let den=0; j=0;
+    while j<keys { let p=exp(score[at+j]-peak); score[at+j]=p; den=den+p; j=j+1; }
+    assert(den>=1 && den<=keys); j=0;
+    while j<keys { score[at+j]=score[at+j]/den; j=j+1; }
+    r=r+1;
+  }
+  let out=nt_matmul_fast(score,v,queries,keys,dv); nt_shape(out,queries*dv); nt_finite(out); return out;
+}
