@@ -48,16 +48,17 @@ def chain(out,q,job,plan):
         return None,[]
     run=parse(read(target,2*1024*1024))
     keys={"schema","plan_sha256","runtime","assets","backend"}
-    require(type(run) is dict and keys<=set(run)<=keys|{"reader","attention"} and
+    require(type(run) is dict and keys<=set(run)<=keys|{"reader","attention","conditioning"} and
             ("reader" not in run or run["reader"]=="span-f64/1") and
             ("attention" not in run or run["attention"]=="valid-prefix/1") and
+            ("conditioning" not in run or run["conditioning"]=="projected-context/1") and
             run["schema"]=="nex-klein-stage-run/1" and run["plan_sha256"]==sha(canonical(plan)) and
             type(run["backend"]) is int and run["backend"] in (0,1),"invalid staged run")
     unchanged(target,run)
     previous=None;records=[]
     for i,path in enumerate(dirs):
         require(path.name==stage_name(i) and path.is_dir() and not path.is_symlink(),"noncontiguous or unsafe stage")
-        shape=spec(job,i);name=data_name(shape)
+        shape=spec(job,i,"conditioning" in run);name=data_name(shape)
         require({x.name for x in path.iterdir()}=={name,"receipt.json"},"unexpected committed stage files")
         info=artifact(path/name,q,shape)
         rec=receipt(plan,run,i,previous,info);unchanged(path/"receipt.json",rec)
@@ -73,18 +74,19 @@ def status(out):
     return dict(state="paused" if n else "prepared",completed=n,total=total,
                 next_stage=n,attempts=len(list(out.glob("attempt-stage-*"))),plan_sha256=sha(canonical(plan)))
 
-def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fast_reader=False,valid_prefix=False):
+def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fast_reader=False,valid_prefix=False,projected=False):
     out=out.absolute();binary=binary.resolve(strict=True)
     require(type(backend) is int and backend in (0,1),"invalid backend")
-    require(type(fast_reader) is bool and type(valid_prefix) is bool,"invalid optimization option")
+    require(type(fast_reader) is bool and type(valid_prefix) is bool and type(projected) is bool,"invalid optimization option")
     with exclusive(out,True):
         q,p,job,plan=open_job(out);old,records=chain(out,q,job,plan)
         stage=len(records);steps=job["klein"]["steps"]
         if stage==steps+2:return status(out)
+        if old is not None:require(projected==("conditioning" in old),"projected context mode differs from recorded run")
         # Admission is an operator-side resource control, not model identity.
         # Refuse before hashing gigabytes of assets or creating an attempt.
         if max_job_bytes is not None:
-            budget=storage_plan(out,job,q,stage,max_job_bytes)
+            budget=storage_plan(out,job,q,stage,max_job_bytes,projected)
             if not budget["next_stage_admitted"]:
                 return dict(state="storage-refused",completed=stage,storage=budget)
         runtime=identity(binary,SOURCES)
@@ -93,17 +95,18 @@ def advance(out,binary,weights,manifest,vae_source,backend,max_job_bytes=None,fa
                  assets=asset_report,backend=backend)
         if fast_reader:run["reader"]="span-f64/1"
         if valid_prefix:run["attention"]="valid-prefix/1"
+        if projected:run["conditioning"]="projected-context/1"
         target=out/RUN
         if old is None:save(target,run)
         else:require(old==run,"runtime, assets or backend differ from recorded run")
         attempt=Path(tempfile.mkdtemp(dir=out,prefix="attempt-stage-"))
         save(attempt/"klein-seeded.json",job);save(attempt/"run.json",run)
         for name,path in paths.items():(attempt/name).symlink_to(path)
-        if 1<=stage<=steps:(attempt/"context.f64").symlink_to(out/stage_name(0)/"tensor.f64")
+        if 1<=stage<=steps:(attempt/("projected.f64" if projected else "context.f64")).symlink_to(out/stage_name(0)/"tensor.f64")
         if stage>=2:(attempt/"latent.f64").symlink_to(out/stage_name(stage-1)/"tensor.f64")
         require_unchanged(before)
-        shape=spec(job,stage)
-        proc=invoke_stage([str(binary),"run",str(ROOT/ENTRY),str(1+2*int(fast_reader)+4*int(valid_prefix)),str(backend),str(stage)],
+        shape=spec(job,stage,projected)
+        proc=invoke_stage([str(binary),"run",str(ROOT/ENTRY),str(1+2*int(fast_reader)+4*int(valid_prefix)+8*int(projected)),str(backend),str(stage)],
                           attempt,q["budget"]["wall_seconds"],stdout_limit(shape))
         proc.update(stdout_sha256=digest(attempt/"stdout.txt"),stderr_sha256=digest(attempt/"stderr.txt"))
         save(attempt/"metrics.json",proc)
@@ -139,21 +142,23 @@ def terminate(signum,frame):raise KeyboardInterrupt
 def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="mode",required=True)
     s=sub.add_parser("status");s.add_argument("--out",type=Path,required=True)
-    s=sub.add_parser("storage-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int,required=True)
+    s=sub.add_parser("storage-plan");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int,required=True);s.add_argument("--projected-context",action="store_true")
     s=sub.add_parser("advance");s.add_argument("--out",type=Path,required=True);s.add_argument("--max-job-bytes",type=int)
     for k in ("nex","weights","qwen-manifest","vae-source"):s.add_argument("--"+k,type=Path,required=True)
-    s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--fast-reader",action="store_true");s.add_argument("--valid-prefix",action="store_true")
+    s.add_argument("--backend",type=int,choices=(0,1),required=True);s.add_argument("--allow-render",action="store_true");s.add_argument("--fast-reader",action="store_true");s.add_argument("--valid-prefix",action="store_true");s.add_argument("--projected-context",action="store_true")
     a=p.parse_args();signal.signal(signal.SIGTERM,terminate)
     try:
         if a.mode=="status":
             with exclusive(a.out.absolute(),True):r=status(a.out)
         elif a.mode=="storage-plan":
             with exclusive(a.out.absolute(),True):
-                q,_,job,record=open_job(a.out.absolute());_,records=chain(a.out.absolute(),q,job,record)
-                r=storage_plan(a.out.absolute(),job,q,len(records),a.max_job_bytes)
+                q,_,job,record=open_job(a.out.absolute());old,records=chain(a.out.absolute(),q,job,record)
+                projected=("conditioning" in old) if old is not None else a.projected_context
+                require(not a.projected_context or projected,"projected context mode differs from recorded run")
+                r=storage_plan(a.out.absolute(),job,q,len(records),a.max_job_bytes,projected)
         else:
             require(a.allow_render,"explicit operator render authorization required")
-            r=advance(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.max_job_bytes,a.fast_reader,a.valid_prefix)
+            r=advance(a.out,a.nex,a.weights,read(a.qwen_manifest,16384),a.vae_source,a.backend,a.max_job_bytes,a.fast_reader,a.valid_prefix,a.projected_context)
         emit("klein_staged",**r);return int(r.get("state") in ("failed","interrupted","storage-refused"))
     except KeyboardInterrupt:emit("interrupted");return 130
     except (OSError,ValueError,TypeError,KeyError,OverflowError,RuntimeError,RecursionError,subprocess.SubprocessError) as exc:
