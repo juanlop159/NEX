@@ -18,7 +18,7 @@ def write(path,shape,values):
 def main():
     if not __debug__:raise SystemExit("assertions required")
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path)
-    p.add_argument("--route",choices=("run","interpret"));a=p.parse_args()
+    p.add_argument("--route",choices=("run","interpret"));p.add_argument("--cpu-gemm",action="store_true");a=p.parse_args()
     exe=a.nex.resolve(strict=True);entry=ROOT/"tools/creator_klein_packed_projection_check.nex"
     n,di,dout=5,9,7
     weights=[((i*7)%19-9)/16 for i in range(di*dout)]
@@ -32,16 +32,17 @@ def main():
         for route in ((a.route,) if a.route else ("run","interpret")):
             for tile,panel in ((1,1),(2,3),(5,7)):
                 outputs=[]
-                for mode in (0,1):
-                    result=subprocess.run([str(exe),route,str(entry),str(tile),str(panel),str(mode)],
-                                          cwd=work,capture_output=True,env=dict(os.environ,NEX_NO_UPDATE="1"),timeout=120)
-                    assert result.returncode==0,result.stderr
-                    lines=result.stdout.decode().splitlines()
-                    assert len(lines)==3 and lines[0]=="NEX-PACKED-PROJECTION/1" and lines[-1]=="END NEX-PACKED-PROJECTION/1"
-                    got=[float(v) for v in lines[1][1:-1].split()]
-                    assert got==expected,(route,tile,panel,mode,got,expected)
-                    outputs.append(result.stdout);count+=len(got)
-                assert outputs[0]==outputs[1] and (original.read_bytes(),packed.read_bytes())==frozen
+                for backend in ((0,2) if a.cpu_gemm else (0,)):
+                    for mode in (0,1):
+                        result=subprocess.run([str(exe),route,str(entry),str(tile),str(panel),str(mode),str(backend)],
+                                              cwd=work,capture_output=True,env=dict(os.environ,NEX_NO_UPDATE="1"),timeout=120)
+                        assert result.returncode==0,result.stderr
+                        lines=result.stdout.decode().splitlines()
+                        assert len(lines)==3 and lines[0]=="NEX-PACKED-PROJECTION/1" and lines[-1]=="END NEX-PACKED-PROJECTION/1"
+                        got=[float(v) for v in lines[1][1:-1].split()]
+                        assert got==expected,(route,tile,panel,mode,got,expected)
+                        outputs.append(result.stdout);count+=len(got)
+                assert all(row==outputs[0] for row in outputs) and (original.read_bytes(),packed.read_bytes())==frozen
             print(route,"PASS original/packed projection, exact independent dyadic oracle",flush=True)
-        print("PASS",count,"scalar component comparisons")
+        print("PASS",count,"component comparisons")
 if __name__=="__main__":main()
