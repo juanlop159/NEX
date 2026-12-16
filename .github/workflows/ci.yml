@@ -151,6 +151,8 @@ jobs:
           data="$("$HOME/.local/bin/nex" home)"
           test -f "$data/docs/LAB.md"
           test -f "$data/tools/creator_sd15_prompt.nex"
+          test -f "$data/lib/stroke_font.nex"
+          (cd "$HOME"; python3 -Bu "$data/tests/creator_first_run_check.py" "$HOME/.local/bin/nex")
           creator_job=$(mktemp -d)
           cp "$data/examples/creator/sd15.json" "$creator_job/sd15.json"
           (cd "$creator_job"; NEX_NO_UPDATE=1 "$HOME/.local/bin/nex" run "$data/tools/creator_sd15.nex" -1 > manifest.json; grep -F '"width":64' manifest.json; test ! -e sd15.png)
