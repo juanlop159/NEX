@@ -8,7 +8,7 @@ fn mft_single(s,x,mod,phase,cfg,eps) {
   assert(len(cfg)==8); let n=mf_int(cfg[0],1,4096); let heads=mf_int(cfg[1],1,32);
   let hd=mf_int(cfg[2],2,256); let hidden=mf_int(cfg[3],1,12288); let d=heads*hd;
   let tile=mf_int(cfg[4],1,n); let panel=mf_int(cfg[5],1,1024); let ff=mf_int(cfg[6],1,hidden);
-  let backend=mf_int(cfg[7],0,1); let width=3*d+2*hidden;
+  let backend=mf_int(cfg[7],0,2); let width=3*d+2*hidden;
   assert(width<=65536 && d+hidden<=65536 && hd%2==0); nt_shape(mod,3*d);
   mft_check(x,n,d,tile); mft_config(n,hd,tile); mft_config(n,ff,tile); nt_shape(phase,n*hd);
   assert(n*d*width+n*d*(d+hidden)+2*n*n*d<=250000000000);
