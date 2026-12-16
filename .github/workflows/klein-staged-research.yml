@@ -13,6 +13,10 @@ on:
       - 'tools/creator_cpu_gemm_check.nex'
       - 'tests/cpu_gemm_check.py'
       - 'lib/cpu_attention.nex'
+      - 'lib/cpu_causal_attention.nex'
+      - 'tools/creator_cpu_causal_check.nex'
+      - 'tests/cpu_causal_attention_check.py'
+      - 'tests/klein_cpu_work_plan_check.py'
       - 'tools/creator_cpu_attention*.nex'
       - 'tests/cpu_attention_check.py'
       - 'lib/qwen_klein_vae.nex'
@@ -69,6 +73,7 @@ jobs:
           python3 -B tests/klein_stage_span_formula_check.py
           python3 -B tests/klein_stage_storage_check.py
           python3 -B tests/klein_work_plan_check.py
+          python3 -B tests/klein_cpu_work_plan_check.py
           python3 -B tests/klein_asset_inventory_check.py
           python3 -B tests/klein_persistent_projection_check.py
           python3 -B tests/klein_stage_session_check.py
@@ -84,6 +89,7 @@ jobs:
           sh build.sh
           python3 -B tests/cpu_gemm_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/cpu_attention_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_causal_attention_check.py "$PWD/bin/nex-${{ matrix.target }}"
           for route in run interpret; do
             "$PWD/bin/nex-${{ matrix.target }}" "$route" tools/creator_cpu_attention_limits.nex 0
             for mode in 1 2 3 4 5; do
