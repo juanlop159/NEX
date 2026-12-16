@@ -137,6 +137,13 @@ jobs:
           cp assets/forge.svg assets/forge-graphite.svg dist/anvil-study.svg "$stage/nex/assets/"
           COPYFILE_DISABLE=1 tar -C "$stage" -czf "dist/nex-$TARGET.tar.gz" nex
           (cd dist; shasum -a 256 "nex-$TARGET.tar.gz" > "nex-$TARGET.tar.gz.sha256")
+          # Bind release artifacts to the exact built version and commit.
+          version=$(sed -n 's/^const version = "\([0-9][0-9.]*\)"$/\1/p' cmd/nex/main.go)
+          test -n "$version"
+          test "$(NEX_NO_UPDATE=1 "bin/nex-$TARGET" version)" = "NEX $version bytecode NEXBC1"
+          grep -Fx "DATA=\"\$BASE/$version\"" install.sh
+          printf '%s\n' "$version" > "dist/nex-$TARGET.version.txt"
+          git rev-parse HEAD > "dist/nex-$TARGET.source.txt"
           if [ "$TARGET" = linux-amd64 ]; then
             (cd dist; shasum -a 256 anvil-study.svg > anvil-study.svg.sha256)
           fi
@@ -175,6 +182,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: nex-*
@@ -186,9 +196,19 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -eu
-          tag=v0.0.12-preview.1
+          version=$(sed -n 's/^const version = "\([0-9][0-9.]*\)"$/\1/p' cmd/nex/main.go)
+          printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+          grep -Fx "DATA=\"\$BASE/$version\"" install.sh
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          for target in linux-amd64 darwin-arm64; do
+            test "$(cat "dist/nex-$target.version.txt")" = "$version"
+            test "$(cat "dist/nex-$target.source.txt")" = "$GITHUB_SHA"
+            (cd dist; shasum -a 256 -c "nex-$target.tar.gz.sha256")
+          done
+          (cd dist; shasum -a 256 -c anvil-study.svg.sha256)
+          tag="v$version-preview.1"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo 'Preview already exists; immutable, refusing replacement.'
             exit 1
           fi
-          gh release create "$tag" dist/*.tar.gz dist/*.svg dist/*.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title 'NEX 0.0.12 — ANVIL' --notes 'Experimental CI-built distribution. Includes NEX Lab, direct ARM64 Mach-O and ELF generation, local ad-hoc executable signatures, bounded native collections and byte strings. Includes the verified ANVIL executable study and its checksum. No Go needed for installation. Not Apple-notarized and not an Ed25519-signed auto-update release. Review source and verify SHA-256 before installation.'
+          gh release create "$tag" dist/*.tar.gz dist/*.svg dist/*.sha256 dist/*.version.txt dist/*.source.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "NEX $version — development preview" --notes "CI-built experimental distribution from $GITHUB_SHA. Both platform package tests passed, including installed Creator image and video smoke. No Go needed to install. Not Apple-notarized or signed for automatic updates; review source and verify SHA-256. No claim of pretrained generative parity."
