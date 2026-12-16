@@ -12,10 +12,28 @@ def integer(x,lo,hi):
     need(type(x) is int and lo<=x<=hi,"invalid work plan dimension")
     return x
 
-def qwen_work(g,n,valid,depth,prefix,backend=0):
+def qwen_cpu_panel_census(n,valid,heads,kv,hd,tile):
+    """Match the bounded NEX policy; count GEMM pairs and additional cached elements."""
+    if not (n==512 and 256<=valid<=512 and hd==128 and tile==32 and heads==4*kv):
+        return n*valid,0
+    cap=min(1048576//valid,1048576//hd,50000000//(2*valid*hd))
+    need(cap>=1,"invalid CPU query cap")
+    first=used=pairs=0
+    while first<n:
+        take=min(tile-first%tile,cap,n-first)
+        width=min(valid,first+take)
+        cost=width*2*hd
+        if width<valid and used+cost<=1048576:used+=cost
+        else:width=valid
+        pairs+=take*width
+        first+=take
+    return pairs,used
+
+def qwen_work(g,n,valid,depth,prefix,backend=0,tile=None):
     integer(backend,0,2)
     _,d,heads,kv,hd,h,layers=g
     integer(valid,1,n);integer(depth,1,layers)
+    tile=integer(min(32,n) if tile is None else tile,1,n)
     need(type(prefix) is bool,"invalid prefix mode")
     pairs=valid*(valid+1)//2+(n-valid)*valid
     out=dict(query_output=depth*2*n*d*heads*hd,
@@ -23,9 +41,10 @@ def qwen_work(g,n,valid,depth,prefix,backend=0):
                 feedforward=depth*3*n*d*h,
                 attention=depth*2*pairs*heads*hd)
     if backend==2:
-        # GEMM computes rectangular panels over the valid keys; masked future
-        # entries are zeroed before PV but their matrix MACs still count.
-        out['attention_masked_overhead']=depth*2*(n*valid-pairs)*heads*hd
+        # Count only executed rectangular panel columns, including masked
+        # future entries inside each panel. Cropped columns are not computed.
+        executed,_=qwen_cpu_panel_census(n,valid,heads,kv,hd,tile)
+        out['attention_masked_overhead']=depth*2*(executed-pairs)*heads*hd
     return out
 
 def klein_work(g,ni,nt,projected):
@@ -68,7 +87,8 @@ def plan(job,wall_seconds,next_stage=0,prefix=False,projected=False,max_stage_ma
     ni=ph*pw;nt=512;steps=integer(k["steps"],4,4)
     need(k["opts"][:2]==[ni,nt] and len(q["ids"])==nt,"invalid original job geometry")
     valid=integer(q["valid"],1,nt);integer(next_stage,0,steps+2)
-    context=qwen_work(q["geometry"],nt,valid,q["taps"][-1],prefix,backend)
+    tile=integer(q["opts"][0],1,nt)
+    context=qwen_work(q["geometry"],nt,valid,q["taps"][-1],prefix,backend,tile)
     if projected:context["klein_text_projection"]=nt*k["geometry"][1]*k["geometry"][2]*k["geometry"][3]
     flow=klein_work(k["geometry"],ni,nt,projected)
     counts=[context]+[flow]*steps+[vae_work(v["geometry"],ph,pw)]
