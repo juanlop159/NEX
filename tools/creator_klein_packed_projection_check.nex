@@ -2,14 +2,16 @@
 use "../lib/modern_flow_tiled_projection.nex";
 fn main() {
   let tile=mf_int(arg(0),1,5); let panel=mf_int(arg(1),1,7);
-  let mode=mf_int(arg(2),0,1); let n=5; let di=9; let dout=7;
+  let mode=mf_int(arg(2),0,1); let backend=mf_int(arg(3),0,2); assert(backend!=1);
+  if backend==2 { assert(arity("tensor_gemm")==5); }
+  let n=5; let di=9; let dout=7;
   let s=ne_open("original.safetensors");
   if mode==1 { s=mft_bind_io(s,"packed.safetensors"); }
   let dst=mft_zero(n,dout,tile); let first=0;
   while first<di {
     let count=min(4,di-first); let x=array(n*count); let i=0;
     while i<len(x) { x[i]=((floor(i/count)*13+first+i%count)%17-8)/8; i=i+1; }
-    mft_accumulate(s,mft_split(x,n,count,tile),dst,"weight",n,di,dout,first,count,tile,panel,0);
+    mft_accumulate(s,mft_split(x,n,count,tile),dst,"weight",n,di,dout,first,count,tile,panel,backend);
     first=first+count;
   }
   print("NEX-PACKED-PROJECTION/1");
