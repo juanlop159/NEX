@@ -68,6 +68,11 @@ def check(fast_reader,valid_prefix,projected=False,packed=False):
         with patch.object(staged,"assets",side_effect=AssertionError("asset audit must not run")),patch.object(staged,"invoke_stage",side_effect=AssertionError("child must not run")):
             result=staged.advance(*args,max_job_bytes=1)
             assert result["state"]=="storage-refused" and result["completed"]==0
+            result=staged.advance(*args,max_stage_macs=1)
+            assert result["state"]=="work-refused" and result["completed"]==0
+            result=staged.advance_many(*args,max_stages=6,max_stage_macs=1)
+            assert result["state"]=="work-refused" and result["batch"]["full_asset_audits"]==0
+            assert len(result["batch"]["results"])==1
             assert not (out/staged.RUN).exists() and not list(out.glob("attempt-stage-*"))
         with patch.object(staged,"assets",return_value=(paths,stamps,report)),patch.object(staged,"identity",return_value=ident),patch.object(staged,"verify_packed",return_value=proof) as packaudit:
             with patch.object(staged,"invoke_stage",side_effect=interrupt):
