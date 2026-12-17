@@ -34,12 +34,21 @@ fn nic_detail(pred,target,tracks,f,w,h,appearance,reappear,contrast) {
   let count=nic_geometry(tracks,f,w,h); let stride=w*h*3; let n=f*stride;
   assert(len(pred)==n && len(target)==n);
   let g=array(n); let m=array(3); let distinct=0; let k=len(tracks)/f; let i=0;
+  # Reuse one bounded scratch panel of earlier visible pixel offsets.
+  # Pair order remains ascending track index for every RGB component.
+  let pairs=array(k);
   while i<k {
     let prev=0-1; let t=0;
     while t<f {
       let p=tracks[i*f+t];
       if p>=0 {
-        let base=t*stride+p*3; let c=0;
+        let base=t*stride+p*3; let pair_count=0; let j=0;
+        while j<i {
+          let other=tracks[j*f+t];
+          if other>=0 { pairs[pair_count]=t*stride+other*3; pair_count=pair_count+1; }
+          j=j+1;
+        }
+        let c=0;
         while c<3 {
           let a=base+c; let e=pred[a]-target[a]; assert(abs(e)<=1e6);
           m[0]=m[0]+e*e/(3*count[0]); g[a]=g[a]+2*appearance*e/(3*count[0]);
@@ -49,15 +58,12 @@ fn nic_detail(pred,target,tracks,f,w,h,appearance,reappear,contrast) {
             m[1]=m[1]+d*d/(3*count[1]); let q=2*reappear*d/(3*count[1]);
             g[a]=g[a]+q; g[b]=g[b]-q;
           }
-          let j=0; while j<i {
-            let other=tracks[j*f+t];
-            if other>=0 {
-              let b=t*stride+other*3+c; let td=target[a]-target[b];
-              let d=(pred[a]-pred[b])-td; assert(abs(d)<=2e6 && abs(td)<=1e6);
-              distinct=distinct+td*td/(3*count[2]);
-              m[2]=m[2]+d*d/(3*count[2]); let q=2*contrast*d/(3*count[2]);
-              g[a]=g[a]+q; g[b]=g[b]-q;
-            }
+          let j=0; while j<pair_count {
+            let b=pairs[j]+c; let td=target[a]-target[b];
+            let d=(pred[a]-pred[b])-td; assert(abs(d)<=2e6 && abs(td)<=1e6);
+            distinct=distinct+td*td/(3*count[2]);
+            m[2]=m[2]+d*d/(3*count[2]); let q=2*contrast*d/(3*count[2]);
+            g[a]=g[a]+q; g[b]=g[b]-q;
             j=j+1;
           }
           c=c+1;
