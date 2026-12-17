@@ -2,7 +2,7 @@
 # Ground-truth correspondences are used only after sampling, never as inputs.
 use "neural_motion_train.nex";
 use "neural_identity_correspondence.nex";
-fn nir_loss(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad) {
+fn nir_loss_reference(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad) {
   assert(appearance>=0 && appearance<=4 && reappear>=0 && reappear<=4 && contrast>=0 && contrast<=4);
   let base=nms_loss(ck,bank,steps,method,spatial,temporal,pair,accel,mixed,grad);
   let ident=array(3); let rows=list();
@@ -29,6 +29,65 @@ fn nir_loss(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appeara
   i=0; while i<len(g) { g[i]=base[1][i]+g[i]/(2*len(bank)); i=i+1; }
   let total=base[0][0]+nic_total(ident,appearance,reappear,contrast);
   let out=list(); push(out,base); push(out,total); push(out,ident); push(out,g); push(out,rows); return out;
+}
+# Share the exact forward trajectories and decoded frames across objectives.
+# Keep separate adjoint accumulations to preserve the public nested base
+# gradient and the reference's per-bank normalization/reduction order.
+fn nir_loss_shared(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad) {
+  assert(len(bank)>0 && (grad==0 || grad==1));
+  assert(appearance>=0 && appearance<=4 && reappear>=0 && reappear<=4);
+  assert(contrast>=0 && contrast<=4 && accel>=0 && accel<=4 && mixed>=0 && mixed<=4);
+  if appearance==0 && reappear==0 && contrast==0 {
+    return nir_loss_reference(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad);
+  }
+  let metrics=array(13); let motion=array(6); let rows=list(); let motion_rows=list();
+  let ident=array(3); let ids=list(); let base_grad=array(len(ck[3])); let id_grad=array(len(ck[3]));
+  let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let l=r[0]; let f=l[1]; let w=l[2]; let h=l[3];
+    let a=npt_rollout(ck,r[4],l,r[1],steps,method,1); let b=npt_rollout(ck,r[5],l,r[1],steps,method,1);
+    let x=npt_decode(ck[0][0],a[steps],l); let y=npt_decode(ck[0][0],b[steps],l);
+    let q=npt_objective(x,y,r[2],r[3],l,spatial,temporal,pair);
+    let k=0; while k<13 { metrics[k]=metrics[k]+q[0][k]/len(bank); k=k+1; }
+    let row=list(); push(row,q[0]); push(row,q[3]); push(row,q[4]); push(rows,row);
+    let ga=q[1]; let gb=q[2];
+    if accel!=0 || mixed!=0 {
+      let v=nms_pair(x,y,r[2],r[3],l,accel,mixed,pair);
+      metrics[0]=metrics[0]+v[0]/len(bank);
+      k=0; while k<6 { motion[k]=motion[k]+v[1][k]/len(bank); k=k+1; }
+      let mr=list(); push(mr,v[4]); push(mr,v[5]); push(mr,v[6]); push(motion_rows,mr);
+      if grad {
+        k=0; while k<len(x) { ga[k]=ga[k]+v[2][k]; gb[k]=gb[k]+v[3][k]; k=k+1; }
+      }
+    }
+    let qa=nic_detail(x,r[2],ta,f,w,h,appearance,reappear,contrast);
+    let qb=nic_detail(y,r[3],tb,f,w,h,appearance,reappear,contrast);
+    assert(qa[3]>0 && qb[3]>0);
+    k=0; while k<3 { ident[k]=ident[k]+(qa[0][k]+qb[0][k])/(2*len(bank)); k=k+1; }
+    let ir=list(); push(ir,qa[0]); push(ir,qb[0]); push(ids,ir);
+    if grad {
+      let da=npt_decode_back(ck[0][0],a[steps],ga,l);
+      let db=npt_decode_back(ck[0][0],b[steps],gb,l);
+      npt_reverse(ck,r[4],l,a,steps,method,da,base_grad); npt_reverse(ck,r[5],l,b,steps,method,db,base_grad);
+      let ia=npt_decode_back(ck[0][0],a[steps],qa[1],l);
+      let ib=npt_decode_back(ck[0][0],b[steps],qb[1],l);
+      npt_reverse(ck,r[4],l,a,steps,method,ia,id_grad); npt_reverse(ck,r[5],l,b,steps,method,ib,id_grad);
+    }
+    i=i+1;
+  }
+  i=0;
+  while i<len(base_grad) {
+    base_grad[i]=base_grad[i]/len(bank);
+    id_grad[i]=base_grad[i]+id_grad[i]/(2*len(bank)); i=i+1;
+  }
+  let base=list(); push(base,metrics); push(base,base_grad); push(base,rows); push(base,motion); push(base,motion_rows);
+  let out=list(); push(out,base); push(out,metrics[0]+nic_total(ident,appearance,reappear,contrast));
+  push(out,ident); push(out,id_grad); push(out,ids); return out;
+}
+# Keep the original route as the training default until full trajectory
+# parity is independently validated on this branch.
+fn nir_loss(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad) {
+  return nir_loss_reference(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad);
 }
 fn nir_guard(before,after) {
   if nms_guard(before[0],after[0],0)==0 { return 0; }
