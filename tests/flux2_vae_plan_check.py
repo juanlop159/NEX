@@ -21,7 +21,7 @@ def geometry(mode):
 def oracle(ph,pw,itile,tile,panel,mode,allow):
     g=geometry(mode);z,groups,*rest=g
     stages=rest[:4];blocks=rest[4]
-    a=[0]*11
+    a=[0]*12
     def conv(n,ci,co,k):
         di=ci*k*k
         block=min(panel,1048576//di)
@@ -36,7 +36,21 @@ def oracle(ph,pw,itile,tile,panel,mode,allow):
         if reuse:
             a[10]=max(a[10],n*di)
             a[7]+=n*di+sum(rows*di for ws in windows if ws!=windows[0] for _,rows in ws)
-        else:a[7]+=sum(rows*di for ws in windows for _,rows in ws)
+        else:
+            # Independently partition equal-width full panels into banks.
+            banks=[];bank=[];used=0
+            for width,ws in zip(widths,windows):
+                if width!=block or not allow:
+                    if bank:banks.append(bank);bank=[];used=0
+                    banks.append([(width,ws)]);continue
+                if used+width*di>1048576:
+                    banks.append(bank);bank=[];used=0
+                bank.append((width,ws));used+=width*di
+            if bank:banks.append(bank)
+            for bank in banks:
+                a[7]+=sum(rows*di for _,rows in bank[0][1])
+                if len(bank)>1:
+                    a[11]=max(a[11],sum(width*di for width,_ in bank))
     def res(n,ci,co):
         conv(n,ci,co,3);conv(n,co,co,3)
         if ci!=co:conv(n,ci,co,1)
@@ -68,7 +82,7 @@ def main():
         for case in CASES:
             old=oracle(*case,0);new=oracle(*case,1)
             assert old[:7]==new[:7] and old[8]==new[8]
-            assert new[7]<=old[7] and new[9]<=old[9] and new[10]<=262144
+            assert new[7]<=old[7] and new[9]<=old[9] and new[10]<=262144 and new[11]<=1048576
             print(case,new)
         print("PASS independent planning reference only; no native execution");return
     exe=a.nex.resolve(strict=True)
