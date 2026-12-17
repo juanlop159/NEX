@@ -194,6 +194,6 @@ fn fv_res(s,x,name,h,w,ci,co,tile,panel,backend,groups) {
   let y=fv_conv(s,a,concat(name,".conv1"),h,w,ci,co,3,4,tile,panel,backend);
   let b=fv_norm_silu(s,y,concat(name,".norm2"),h,w,co,tile,groups);
   y=fv_conv(s,b,concat(name,".conv2"),h,w,co,co,3,4,tile,panel,backend);
-  if ci!=co { return fv_add(y,fv_conv(s,x,concat(name,".conv_shortcut"),h,w,ci,co,1,4,tile,panel,backend),h,w,co,tile); }
-  return fv_add(y,x,h,w,co,tile);
+  if ci!=co { return fv_add_owned(y,fv_conv(s,x,concat(name,".conv_shortcut"),h,w,ci,co,1,4,tile,panel,backend),h,w,co,tile,1); }
+  return fv_add_owned(y,x,h,w,co,tile,1);
 }
