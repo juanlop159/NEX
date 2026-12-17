@@ -12,6 +12,11 @@ fn fv_conv_entry(s,name,ci,co,k,rank) {
   ne_entry(s,concat(name,".bias"),ne_shape1(co)); return e;
 }
 fn fv_gather(x,h,w,ci,k,tile,first,rows) {
+  return fv_gather_view(x,h,w,ci,k,tile,first,rows,1);
+}
+# h,w describe the logical output grid; x retains the smaller physical
+# grid for scale 2. Check padding on the logical grid BEFORE mapping.
+fn fv_gather_view(x,h,w,ci,k,tile,first,rows,scale) {
   let di=k*k*ci; nt_dim(rows*di); let out=array(rows*di); let r=0; let pad=floor(k/2);
   while r<rows {
     let p=first+r; let y=floor(p/w); let xx=p%w;
@@ -20,7 +25,9 @@ fn fv_gather(x,h,w,ci,k,tile,first,rows) {
       while kx<k {
         let sx=xx+kx-pad;
         if sy>=0 && sy<h && sx>=0 && sx<w {
-          let src=sy*w+sx; let a=x[floor(src/tile)]; let base=(src%tile)*ci;
+          let src=sy*w+sx;
+          if scale==2 { src=floor(sy/2)*(w/2)+floor(sx/2); }
+          let a=x[floor(src/tile)]; let base=(src%tile)*ci;
           let j=0; let at=r*di+(ky*k+kx)*ci;
           while j<ci { out[at+j]=a[base+j]; j=j+1; }
         } kx=kx+1;
@@ -81,7 +88,7 @@ fn fv_weight_group(n,di,co,block,cached,allow) {
   if allow==0 || cached==1 || floor(co/block)<2 { return 1; }
   return max(1,min(floor(co/block),floor(1048576/(di*block))));
 }
-fn fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group) {
+fn fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group,scale) {
   let di=ci*k*k; let first=0; let full=floor(co/block)*block;
   let cap=min(h*w,fv_conv_rows_cap(tile,di,block)); assert(cap>=1);
   while first<full {
@@ -92,7 +99,7 @@ fn fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group) {
     }
     let start=0;
     while start<h*w {
-      let rows=min(cap,h*w-start); let patch=fv_gather(x,h,w,ci,k,tile,start,rows); j=0;
+      let rows=min(cap,h*w-start); let patch=fv_gather_view(x,h,w,ci,k,tile,start,rows,scale); j=0;
       while j<count {
         let y=mft_mm(patch,bank[j],rows,di,block,backend);
         fv_scatter_panel(out,y,bias,start,rows,co,first+j*block,block,tile); j=j+1;
@@ -105,7 +112,7 @@ fn fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group) {
     let weight=fv_pack_conv_weights(raw,ci,k,take);
     let cap=min(h*w,fv_conv_rows_cap(tile,di,take)); assert(cap>=1); let start=0;
     while start<h*w {
-      let rows=min(cap,h*w-start); let patch=fv_gather(x,h,w,ci,k,tile,start,rows);
+      let rows=min(cap,h*w-start); let patch=fv_gather_view(x,h,w,ci,k,tile,start,rows,scale);
       let y=mft_mm(patch,weight,rows,di,take,backend);
       fv_scatter_panel(out,y,bias,start,rows,co,first,take,tile); start=start+rows;
     }
@@ -115,7 +122,16 @@ fn fv_conv(s,x,name,h,w,ci,co,k,rank,tile,panel,backend) {
   return fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,1);
 }
 fn fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache) {
-  fv_check(x,h,w,ci,tile); fv_config(h,w,co,tile);
+  return fv_conv_view(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache,1);
+}
+fn fv_up_conv(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache) {
+  return fv_conv_view(s,x,name,2*h,2*w,ci,co,k,rank,tile,panel,backend,allow_cache,2);
+}
+fn fv_conv_view(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache,scale) {
+  assert(scale==1 || scale==2);
+  assert(h%scale==0 && w%scale==0);
+  fv_check(x,h/scale,w/scale,ci,tile);
+  fv_config(h,w,ci,tile); fv_config(h,w,co,tile);
   assert(k==1 || k==3); mf_int(panel,1,1024); mf_int(backend,0,2);
   let di=ci*k*k; assert(h*w*di*co<=250000000000);
   let e=fv_conv_entry(s,name,ci,co,k,rank);
@@ -125,14 +141,14 @@ fn fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache) {
   let block=schedule[0]; let cache_cap=schedule[1]; let cached=schedule[2]; let bank=list();
   let group=fv_weight_group(h*w,di,co,block,cached,allow_cache);
   if group>1 {
-    fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group);
+    fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group,scale);
     fv_check(out,h,w,co,tile); return out;
   }
   if cached==1 {
     let start=0;
     while start<h*w {
       let rows=min(cache_cap,h*w-start);
-      push(bank,fv_gather(x,h,w,ci,k,tile,start,rows)); start=start+rows;
+      push(bank,fv_gather_view(x,h,w,ci,k,tile,start,rows,scale)); start=start+rows;
     }
   }
   let first=0;
@@ -146,7 +162,7 @@ fn fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache) {
     while start<h*w {
       let rows=min(rows_cap,h*w-start); let patch=array(0);
       if cached==1 && rows_cap==cache_cap { patch=bank[floor(start/cache_cap)]; }
-      else { patch=fv_gather(x,h,w,ci,k,tile,start,rows); }
+      else { patch=fv_gather_view(x,h,w,ci,k,tile,start,rows,scale); }
       let y=mft_mm(patch,weight,rows,di,take,backend);
       fv_scatter_panel(out,y,bias,start,rows,co,first,take,tile);
       start=start+rows;
