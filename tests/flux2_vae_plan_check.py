@@ -21,7 +21,7 @@ def geometry(mode):
 def oracle(ph,pw,itile,tile,panel,mode,allow):
     g=geometry(mode);z,groups,*rest=g
     stages=rest[:4];blocks=rest[4]
-    a=[0]*12
+    a=[0]*14
     def conv(n,ci,co,k):
         di=ci*k*k
         block=min(panel,1048576//di)
@@ -69,7 +69,10 @@ def oracle(ph,pw,itile,tile,panel,mode,allow):
     res(n,ci,ci)
     for stage,co in enumerate(stages):
         for _ in range(blocks):res(n,ci,co);ci=co
-        if stage<3:n*=4;conv(n,ci,ci,3)
+        if stage<3:
+            n*=4
+            a[12]+=n*ci;a[13]=max(a[13],n*ci)
+            conv(n,ci,ci,3)
     conv(n,ci,3,3)
     assert (a[1],a[2])==tuple(vae_work(g,ph,pw)[k] for k in ("convolution","attention"))
     return a
@@ -81,7 +84,7 @@ def main():
     if a.nex is None:
         for case in CASES:
             old=oracle(*case,0);new=oracle(*case,1)
-            assert old[:7]==new[:7] and old[8]==new[8]
+            assert old[:7]==new[:7] and old[8]==new[8] and old[12:]==new[12:]
             assert new[7]<=old[7] and new[9]<=old[9] and new[10]<=262144 and new[11]<=1048576
             print(case,new)
         print("PASS independent planning reference only; no native execution");return
@@ -99,7 +102,7 @@ def main():
                     q=run(route,(ph,pw,itile,tile,panel,0,mode,allow))
                     assert q.returncode==0,q.stderr
                     lines=q.stdout.strip().splitlines()
-                    assert len(lines)==3 and lines[0]=="NEX-FLUX2-PLAN/2" and lines[2]=="END NEX-FLUX2-PLAN/2"
+                    assert len(lines)==3 and lines[0]=="NEX-FLUX2-PLAN/3" and lines[2]=="END NEX-FLUX2-PLAN/3"
                     fields=[Decimal(v) for v in lines[1][1:-1].replace(","," ").split()]
                     assert all(v.is_finite() and v==v.to_integral_value() for v in fields)
                     values=[int(v) for v in fields]
@@ -108,7 +111,7 @@ def main():
         for route in ("run","interpret"):
             # Too many spatial tiles at the final resolution; reject without assets.
             q=run(route,(32,32,32,1,128,0,1,1))
-            assert q.returncode!=0 and "NEX-FLUX2-PLAN/2" not in q.stdout
+            assert q.returncode!=0 and "NEX-FLUX2-PLAN/3" not in q.stdout
         assert not list(Path(tmp).iterdir())
     print("PASS native weight-free plan, independent MAC census and invalid geometry refusal")
 if __name__=="__main__":main()
