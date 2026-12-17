@@ -26,6 +26,8 @@ jobs:
         run: go test ./...
       - name: Build platform executable
         run: sh build.sh
+      - name: Bootstrap source-path argument regression
+        run: python3 -B tests/bootstrap_paths_check.py
       - name: Early native runtime and tensor fixture compilation
         run: python3 tests/native_image_preflight.py
       - name: Language regression suite
@@ -120,6 +122,8 @@ jobs:
         run: sh tests/forge_art.sh
       - name: Generate and verify ANVIL executable study
         run: python3 tests/anvil_art.py
+      - name: Verify release provenance refusal controls
+        run: python3 -Bu tests/preview_release_check.py
       - name: Package and validate a Go-free installation
         env:
           TARGET: ${{ matrix.target }}
@@ -137,6 +141,13 @@ jobs:
           cp assets/forge.svg assets/forge-graphite.svg dist/anvil-study.svg "$stage/nex/assets/"
           COPYFILE_DISABLE=1 tar -C "$stage" -czf "dist/nex-$TARGET.tar.gz" nex
           (cd dist; shasum -a 256 "nex-$TARGET.tar.gz" > "nex-$TARGET.tar.gz.sha256")
+          # Bind release artifacts to the exact built version and commit.
+          version=$(sed -n 's/^const version = "\([0-9][0-9.]*\)"$/\1/p' cmd/nex/main.go)
+          test -n "$version"
+          test "$(NEX_NO_UPDATE=1 "bin/nex-$TARGET" version)" = "NEX $version bytecode NEXBC1"
+          grep -Fx "DATA=\"\$BASE/$version\"" install.sh
+          printf '%s\n' "$version" > "dist/nex-$TARGET.version.txt"
+          git rev-parse HEAD > "dist/nex-$TARGET.source.txt"
           if [ "$TARGET" = linux-amd64 ]; then
             (cd dist; shasum -a 256 anvil-study.svg > anvil-study.svg.sha256)
           fi
@@ -151,6 +162,8 @@ jobs:
           data="$("$HOME/.local/bin/nex" home)"
           test -f "$data/docs/LAB.md"
           test -f "$data/tools/creator_sd15_prompt.nex"
+          test -f "$data/lib/stroke_font.nex"
+          (cd "$HOME"; python3 -Bu "$data/tests/creator_first_run_check.py" "$HOME/.local/bin/nex")
           creator_job=$(mktemp -d)
           cp "$data/examples/creator/sd15.json" "$creator_job/sd15.json"
           (cd "$creator_job"; NEX_NO_UPDATE=1 "$HOME/.local/bin/nex" run "$data/tools/creator_sd15.nex" -1 > manifest.json; grep -F '"width":64' manifest.json; test ! -e sd15.png)
@@ -173,6 +186,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: nex-*
@@ -184,9 +200,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -eu
-          tag=v0.0.12-preview.1
+          version=$(sed -n 's/^const version = "\([0-9][0-9.]*\)"$/\1/p' cmd/nex/main.go)
+          printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+          grep -Fx "DATA=\"\$BASE/$version\"" install.sh
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          tag=$(python3 -B tools/preview_release_check.py --dist dist --version "$version" --source "$GITHUB_SHA")
           if gh release view "$tag" >/dev/null 2>&1; then
             echo 'Preview already exists; immutable, refusing replacement.'
             exit 1
           fi
-          gh release create "$tag" dist/*.tar.gz dist/*.svg dist/*.sha256 --target "$GITHUB_SHA" --prerelease --latest=false --title 'NEX 0.0.12 — ANVIL' --notes 'Experimental CI-built distribution. Includes NEX Lab, direct ARM64 Mach-O and ELF generation, local ad-hoc executable signatures, bounded native collections and byte strings. Includes the verified ANVIL executable study and its checksum. No Go needed for installation. Not Apple-notarized and not an Ed25519-signed auto-update release. Review source and verify SHA-256 before installation.'
+          # Creation is atomic and fails if a Git tag already exists (even
+          # without a release). Never replace a ref or infer its target.
+          gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --jq '.object.sha' > "$RUNNER_TEMP/preview-tag-sha"
+          test "$(cat "$RUNNER_TEMP/preview-tag-sha")" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
+          gh release create "$tag" dist/*.tar.gz dist/*.svg dist/*.sha256 dist/*.version.txt dist/*.source.txt --verify-tag --prerelease --latest=false --title "NEX $version — development preview" --notes "CI-built experimental distribution from $GITHUB_SHA. Both platform package tests passed, including installed Creator image and video smoke. No Go needed to install. Not Apple-notarized or signed for automatic updates; review source and verify SHA-256. No claim of pretrained generative parity."

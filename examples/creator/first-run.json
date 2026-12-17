@@ -1,0 +1,33 @@
+{
+  "w": 64,
+  "h": 48,
+  "fps": 12,
+  "scenes": [
+    {
+      "start": 0,
+      "dur": 0.5,
+      "clips": [
+        {
+          "kind": "solid",
+          "color": "#101B25"
+        },
+        {
+          "kind": "orb",
+          "x": 0.5,
+          "y": 0.45,
+          "r": 18,
+          "color": "#436A70",
+          "swell": 1
+        },
+        {
+          "kind": "text",
+          "text": "NEX",
+          "cap": 10,
+          "y": 0.55,
+          "reveal": 0.25,
+          "color": "#F5EBDD"
+        }
+      ]
+    }
+  ]
+}

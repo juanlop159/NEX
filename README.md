@@ -2,7 +2,7 @@
 
 <h1 align="center">NEX</h1>
 <p align="center"><b>Program beyond limits.</b></p>
-<p align="center"><a href="README.es.md">Español</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — development preview</a></p>
+<p align="center"><a href="README.es.md">Español</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">Published releases</a></p>
 
 ## Development atlas
 
@@ -138,13 +138,13 @@ The current source includes an interactive environment: `nex repl`. Try expressi
 | Space 2 | A gate with lookahead and a filtered key, convolution with an impulse response by partitioned FFT (equal to the exact sum to rounding), chorus and flanger, and rooms built from their mirror images with the differences from Sabine and Eyring measured and shown ([studio](docs/STUDIO.md)). Perfect boxes, no air, no frequency dependence, no recorded room. |
 | Safer code | Types, units of measure and exhaustive `match` are checked before the program runs ([types](docs/TYPES.md)). |
 
-For experimental code-assisted media workflows, see [NEX Creator](docs/CREATOR.md). These source-branch entrypoints are not necessarily in the downloadable release.
+For experimental code-assisted media workflows, see [NEX Creator](docs/CREATOR.md) and the [first-run image and video smoke](docs/CREATOR_FIRST_RUN.md). These source-branch entrypoints are not necessarily in the downloadable release. Source versions and published packages are separate; see [releases](https://github.com/juanlop159/NEX/releases) and [release security](docs/RELEASE.md).
 
 Explore the [examples](examples/) for working research prototypes. NEX does not yet replace mature numerical, graphics or machine-learning frameworks.
 
 ## Get started
 
-Download the archive for your platform and its matching checksum from the [0.0.11 preview release](https://github.com/juanlop159/NEX/releases/tag/v0.0.11-preview.1). Prebuilt packages are available for Apple Silicon and Linux x86-64. You do not need Go to install or run them.
+Download a published archive for your platform and its matching checksum from [GitHub Releases](https://github.com/juanlop159/NEX/releases). Prebuilt packages are available for Apple Silicon and Linux x86-64; end users do not need Go. The version declared in this source tree may be newer than the published release. For signed updates, see [release security](docs/RELEASE.md).
 
 ### Apple Silicon
 
