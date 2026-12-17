@@ -66,7 +66,7 @@ Prior audited NEX 0.0.18 Linux binary SHA-256
 
 All eight configurations passed (two geometries, dyadic/non-dyadic,
 one/eight repetitions), including 32 processes (one warm-up plus
-three timed trials per case), 147,456 full matrix component checks
+three timed trials per case), 73,728 full matrix component checks
 and sampled checksums. Max matrix error 2.1316282072803006e-14,
 max checksum error 1.0658141036401503e-14; all dyadic errors zero.
 For dyadic 32x768x128, median single-process 0.115504848 s,
