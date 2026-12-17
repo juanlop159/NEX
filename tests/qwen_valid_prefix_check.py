@@ -17,8 +17,15 @@ def main():
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path)
     p.add_argument("--route",choices=("run","interpret"));p.add_argument("--vision",action="store_true");p.add_argument("--cpu-gemm",action="store_true",help="exercise standard-runtime backend 2")
     p.add_argument("--quick",action="store_true",help="three diagnostic cases; full CI remains the default")
+    p.add_argument("--case",nargs=2,type=int,action="append",metavar=("VALID","TILE"),
+                   help="repeat to select exact cases on a time-limited executor")
     a=p.parse_args();exe=a.nex.resolve(strict=True)
-    cases=((1,5),(3,2),(5,1)) if a.quick else tuple((valid,tile) for valid in (1,2,3,4,5) for tile in (1,2,5))
+    full=tuple((valid,tile) for valid in (1,2,3,4,5) for tile in (1,2,5))
+    if a.case:
+        cases=tuple(map(tuple,a.case))
+        if a.quick or len(set(cases))!=len(cases) or any(x not in full for x in cases):
+            p.error("--case must select distinct full-matrix cases and cannot combine with --quick")
+    else:cases=((1,5),(3,2),(5,1)) if a.quick else full
     job,dims,w=fixture();names=list(dims)
     with tempfile.TemporaryDirectory() as tmp:
         cwd=Path(tmp);f0=cwd/"qwen-0.safetensors";f1=cwd/"qwen-1.safetensors"
