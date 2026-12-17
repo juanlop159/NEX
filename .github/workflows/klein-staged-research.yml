@@ -19,6 +19,8 @@ on:
       - 'tools/creator_cpu_swiglu_check.nex'
       - 'tools/creator_swiglu_range_check.nex'
       - 'tests/cpu_swiglu_*check.py'
+      - 'tools/creator_ff_complete_check.nex'
+      - 'tests/cpu_ff_complete_check.py'
       - 'tools/creator_projection_*check.nex'
       - 'tests/cpu_projection_*check.py'
       - 'lib/cpu_causal_attention.nex'
@@ -106,6 +108,7 @@ jobs:
           python3 -B tests/cpu_projection_range_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/cpu_swiglu_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/cpu_swiglu_range_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_ff_complete_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/cpu_attention_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/cpu_causal_attention_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/cpu_causal_group_check.py "$PWD/bin/nex-${{ matrix.target }}" --representative
