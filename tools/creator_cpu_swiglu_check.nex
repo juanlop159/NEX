@@ -1,0 +1,41 @@
+use "../lib/cpu_swiglu.nex";
+fn main() {
+  let mode=arg(0); let n=arg(1); let d=arg(2); let h=arg(3); let tile=arg(4); let ff=arg(5); let panel=arg(6); let exact=arg(7);
+  assert(mode>=0 && mode<=2 && floor(mode)==mode && (exact==0 || exact==1));
+  nt_dim(n*d); nt_dim(n*h); nt_dim(d*h); assert(tile>=1 && tile<=n && ff>=1 && ff<=h && panel>=1 && panel<=ff);
+  let block=min(panel,min(floor(1048576/d),floor(50000000/(tile*d)))); assert(block>=1);
+  let selected=mode; if mode==2 { selected=np_ff_policy(n,d,h,tile,ff,block,2); }
+  let x=list(); let xt=list(); let out=list(); let first=0; let da=7; let db=19; if exact==1 { da=8; db=16; }
+  while first<n {
+    let rows=min(tile,n-first); let a=array(rows*d); let i=0;
+    while i<len(a) { a[i]=(((first*d+i)*13)%31-15)/da; i=i+1; }
+    push(x,a); push(out,array(rows*h));
+    if selected==1 { push(xt,np_activation_transpose(a,rows,d)); }
+    first=first+rows;
+  }
+  first=0;
+  while first<h {
+    let width=min(ff,h-first); let done=0;
+    while done<width {
+      let take=min(block,width-done); let g=array(take*d); let u=array(take*d); let i=0;
+      while i<len(g) { let at=(first+done)*d+i; g[i]=((at*17)%37-18)/db; u[i]=((at*11)%23-11)/db; i=i+1; }
+      let wg=array(0); let wu=array(0);
+      if selected==0 { wg=np_oi_transpose(g,take,d); wu=np_oi_transpose(u,take,d); }
+      let t=0;
+      while t<len(x) {
+        let rows=min(tile,n-t*tile);
+        if selected==1 { np_write_transposed(out[t],np_swiglu_tile(g,u,xt[t],rows,d,take),rows,h,first+done,take); }
+        else {
+          let a=nt_matmul_fast(x[t],wg,rows,d,take); let b=nt_matmul_fast(x[t],wu,rows,d,take);
+          i=0; while i<len(a) { out[t][floor(i/take)*h+first+done+i%take]=nx_silu(a[i])*b[i]; i=i+1; }
+        }
+        t=t+1;
+      }
+      done=done+take;
+    }
+    first=first+width;
+  }
+  let result=array(n*h); let t=0;
+  while t<len(out) { let i=0; while i<len(out[t]) { result[t*tile*h+i]=out[t][i]; i=i+1; } t=t+1; }
+  print("NEX-CPU-SWIGLU/1"); print(selected); print(result); print("END NEX-CPU-SWIGLU/1");
+}
