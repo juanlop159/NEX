@@ -1,7 +1,12 @@
 name: NEX motion research
 on:
   push:
-    branches: [research/video-motion-stencil, research/video-motion-confirmation, research/video-identity-correspondence]
+    branches: [research/video-motion-stencil, research/video-motion-confirmation, research/video-identity-correspondence, research/video-sparse-identity-pairs]
+  pull_request:
+    paths:
+      - 'lib/neural_identity_correspondence.nex'
+      - 'tests/neural_identity_correspondence_check.py'
+      - '.github/workflows/neural-motion-research.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +16,10 @@ jobs:
       fail-fast: false
       matrix:
         route: [run, interpret]
-    runs-on: ubuntu-24.04
+        platform:
+          - {os: ubuntu-24.04, target: linux-amd64}
+          - {os: macos-15, target: darwin-arm64}
+    runs-on: ${{ matrix.platform.os }}
     timeout-minutes: 45
     env:
       NEX_NO_UPDATE: '1'
@@ -25,18 +33,18 @@ jobs:
       - name: Build exact source
         run: sh build.sh
       - name: Check independent motion stencil
-        run: python3 -Bu tests/neural_motion_stencil_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+        run: python3 -Bu tests/neural_motion_stencil_check.py "$PWD/bin/nex-${{ matrix.platform.target }}" --route "${{ matrix.route }}"
       - name: Check full paired motion adjoint and guarded training
-        run: python3 -Bu tests/neural_motion_rollout_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+        run: python3 -Bu tests/neural_motion_rollout_check.py "$PWD/bin/nex-${{ matrix.platform.target }}" --route "${{ matrix.route }}"
       - name: Check motion confirmation and host audit
         run: |
           python3 -Bu tests/motion_confirmation_audit_check.py
-          python3 -Bu tests/neural_motion_confirmation_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+          python3 -Bu tests/neural_motion_confirmation_check.py "$PWD/bin/nex-${{ matrix.platform.target }}" --route "${{ matrix.route }}"
       - name: Check isolated shared-forward exact parity and call counts
-        run: python3 -Bu tests/neural_identity_shared_surrogate_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+        run: python3 -Bu tests/neural_identity_shared_surrogate_check.py "$PWD/bin/nex-${{ matrix.platform.target }}" --route "${{ matrix.route }}"
       - name: Check nonlinear joint trajectory and decoder adjoints
-        run: python3 -Bu tests/neural_identity_joint_nonlinear_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+        run: python3 -Bu tests/neural_identity_joint_nonlinear_check.py "$PWD/bin/nex-${{ matrix.platform.target }}" --route "${{ matrix.route }}"
       - name: Check annotated identity correspondence and full rollout
         run: |
-          python3 -Bu tests/neural_identity_correspondence_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
-          python3 -Bu tests/neural_identity_rollout_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+          python3 -Bu tests/neural_identity_correspondence_check.py "$PWD/bin/nex-${{ matrix.platform.target }}" --route "${{ matrix.route }}"
+          python3 -Bu tests/neural_identity_rollout_check.py "$PWD/bin/nex-${{ matrix.platform.target }}" --route "${{ matrix.route }}"
