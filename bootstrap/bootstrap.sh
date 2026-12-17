@@ -31,16 +31,16 @@ mkdir -p "$OUT"
 cd "$OUT"
 rm -f nexc1 nexc2 nexc3
 
-{ echo nexc0; echo "$TARGET"; echo nexc1; for f in $SRC; do echo "$f"; done; } > nexc0.args
+printf '%s\n' nexc0 "$TARGET" nexc1 "$SRC" > nexc0.args
 start=$(date +%s)
 NEX_NO_UPDATE=1 "$NEX" run "$ROOT/bootstrap/stage0.nex"
 chmod +x nexc1
 echo "stage 0 (hosted VM): $(( $(date +%s) - start ))s"
 
 # shellcheck disable=SC2086
-$RUN ./nexc1 "$TARGET" nexc2 $SRC
+$RUN ./nexc1 "$TARGET" nexc2 "$SRC"
 # shellcheck disable=SC2086
-$RUN ./nexc2 "$TARGET" nexc3 $SRC
+$RUN ./nexc2 "$TARGET" nexc3 "$SRC"
 
 if command -v shasum >/dev/null 2>&1; then SUM="shasum -a 256"; else SUM=sha256sum; fi
 $SUM nexc1 nexc2 nexc3
