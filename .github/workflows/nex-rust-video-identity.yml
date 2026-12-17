@@ -1,0 +1,61 @@
+name: NEX versus Rust video identity
+on:
+  push:
+    branches: [research/video-rust-identity-benchmark]
+  pull_request:
+    paths:
+      - 'tools/creator_video_identity_bench.nex'
+      - 'tests/rust/video_identity.rs'
+      - 'tests/nex_rust_video_identity_benchmark.py'
+      - 'lib/neural_identity_correspondence.nex'
+      - 'lib/neural_identity_moments.nex'
+      - 'tools/creator_identity_moments_check.nex'
+      - 'tests/neural_identity_moments_check.py'
+      - 'tests/nex_rust_video_identity_harness_check.py'
+      - 'tests/neural_identity_correspondence_check.py'
+      - 'tests/film_test_io.py'
+      - '.github/workflows/nex-rust-video-identity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparison:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: macos-15
+            target: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - name: Host-only oracle and benchmark acceptance checks
+        run: |
+          python3 -Bu tests/nex_rust_video_identity_harness_check.py
+          python3 -Bu tests/neural_identity_moments_check.py
+      - name: Build exact source
+        run: sh build.sh
+      - name: Verify native correspondence on both execution routes
+        run: python3 -Bu tests/neural_identity_correspondence_check.py "$PWD/bin/nex-${{ matrix.target }}"
+      - name: Validate experimental centered moments against native reference
+        run: python3 -Bu tests/neural_identity_moments_check.py "$PWD/bin/nex-${{ matrix.target }}"
+      - name: Run independent full-objective comparison
+        run: |
+          rustc -Vv
+          python3 -Bu tests/nex_rust_video_identity_benchmark.py "$PWD/bin/nex-${{ matrix.target }}" --out "$RUNNER_TEMP/nex-rust-video-identity.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nex-rust-video-identity-${{ matrix.target }}-${{ github.sha }}
+          path: ${{ runner.temp }}/nex-rust-video-identity.json
+          if-no-files-found: error
+          retention-days: 14
