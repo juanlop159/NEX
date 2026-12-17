@@ -28,6 +28,23 @@ fn fv_add(a,b,h,w,c,tile) {
   let n=fv_check(a,h,w,c,tile); fv_check(b,h,w,c,tile); let out=list(); let i=0;
   while i<n { push(out,nx_add(a[i],b[i])); i=i+1; } return out;
 }
+# Private fresh convolution result only. Never pass shared/aliased tiles.
+# Both operands are fully checked before mutation, as in fv_add.
+# Preserve left/right addition order even when the right operand is reused.
+fn fv_add_owned(dst,other,h,w,c,tile,owned_left) {
+  mf_int(owned_left,0,1);
+  let n=fv_check(dst,h,w,c,tile); fv_check(other,h,w,c,tile);
+  let t=0;
+  while t<n {
+    let a=dst[t]; let b=other[t]; let j=0;
+    if owned_left==1 {
+      while j<len(a) { a[j]=a[j]+b[j]; j=j+1; }
+    } else {
+      while j<len(a) { a[j]=b[j]+a[j]; j=j+1; }
+    }
+    t=t+1;
+  } return dst;
+}
 fn fv_silu(a,h,w,c,tile) {
   let n=fv_check(a,h,w,c,tile); let out=list(); let i=0;
   while i<n {
