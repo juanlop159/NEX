@@ -35,14 +35,21 @@ def expected(f,k,repeats,mode):
         checksum=checksum+g[i*17%n]+m[i%3]
     return dict(metrics=m,grad=g,counts=counts,distinct=distinct,checksum=checksum)
 
-def execute(cmd,want):
-    start=time.perf_counter()
-    proc=subprocess.run(cmd,cwd=ROOT,env=ENV,capture_output=True,text=True,timeout=180)
-    elapsed=time.perf_counter()-start
-    if proc.returncode:
-        raise RuntimeError(proc.stderr)
-    got=json.loads(proc.stdout)
+def unique_object(items):
+    out={}
+    for key,value in items:
+        if key in out:raise ValueError("duplicate JSON key: "+key)
+        out[key]=value
+    return out
+
+def reject_constant(value):
+    raise ValueError("non-finite JSON constant: "+value)
+
+def validate_payload(raw,want):
+    got=json.loads(raw,object_pairs_hook=unique_object,parse_constant=reject_constant)
+    assert isinstance(got,dict)
     assert set(got)==set(want)|{"schema"} and got["schema"]=="nex-video-identity-bench/1"
+    assert isinstance(got["counts"],list) and all(type(x) is int for x in got["counts"])
     assert got["counts"]==want["counts"]
     errors={}
     for key in ("metrics","grad","distinct","checksum"):
@@ -52,7 +59,15 @@ def execute(cmd,want):
         for x,y in zip(a,b):
             assert type(x) in (float,int) and math.isfinite(x) and abs(x-y)<=1e-10*(1+abs(y)),(key,x,y)
         errors[key]=max(abs(x-y) for x,y in zip(a,b))
-    return elapsed,errors
+    return errors
+
+def execute(cmd,want):
+    start=time.perf_counter()
+    proc=subprocess.run(cmd,cwd=ROOT,env=ENV,capture_output=True,text=True,timeout=180)
+    elapsed=time.perf_counter()-start
+    if proc.returncode:
+        raise RuntimeError(proc.stderr)
+    return elapsed,validate_payload(proc.stdout,want)
 
 def main():
     if not __debug__:raise SystemExit("assertions required")
