@@ -7,9 +7,12 @@ fn main() {
   let rank=mf_int(arg(5),2,4); assert(rank==2 || rank==4);
   let tile=mf_int(arg(6),1,1024); let panel=mf_int(arg(7),1,1024);
   let backend=mf_int(arg(8),0,2);
-  assert(fv_patch_cache_policy(512,512,4,2)==1);
-  assert(fv_patch_cache_policy(513,512,4,2)==0);
-  assert(fv_patch_cache_policy(16,4,4,4)==0);
+  assert(fv_patch_cache_policy(512,512,4,2,1024)==1);
+  assert(fv_patch_cache_policy(513,512,4,2,1024)==0);
+  assert(fv_patch_cache_policy(16,4,4,4,16)==0);
+  assert(fv_patch_cache_policy(512,512,257,256,1024)==0);
+  assert(fv_patch_cache_policy(512,512,257,256,128)==1);
+  assert(fv_patch_cache_policy(128,512,257,256,1024)==1);
   assert(fv_conv_rows_cap(1024,512,256)==381);
   assert(fv_conv_rows_cap(1024,512,1)==1024);
   let x=fv_zero(h,w,ci,tile); let i=0;
