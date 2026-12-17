@@ -12,7 +12,7 @@ from flux2_vae_oracle import conv
 ROOT=Path(__file__).resolve().parents[1]
 CASES=((1,1,2,3,1,2,1,3),(2,3,3,7,1,4,4,2),
        (3,5,4,5,3,4,4,2),(5,7,3,8,3,4,7,2),
-       (4,9,7,4,3,4,11,4))
+       (4,9,7,4,3,4,11,4),(32,32,32,5,3,4,32,2))
 
 def checkpoint(path,ci,co,k,rank):
     weight=[((i*17)%41-20)/32 for i in range(ci*co*k*k)]
