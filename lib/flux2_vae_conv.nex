@@ -110,9 +110,9 @@ fn fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group,scale) {
   if first<co {
     let take=co-first; let raw=ne_slice(s,e,first*di,take*di);
     let weight=fv_pack_conv_weights(raw,ci,k,take);
-    let cap=min(h*w,fv_conv_rows_cap(tile,di,take)); assert(cap>=1); let start=0;
+    let tail_cap=min(h*w,fv_conv_rows_cap(tile,di,take)); assert(tail_cap>=1); let start=0;
     while start<h*w {
-      let rows=min(cap,h*w-start); let patch=fv_gather_view(x,h,w,ci,k,tile,start,rows,scale);
+      let rows=min(tail_cap,h*w-start); let patch=fv_gather_view(x,h,w,ci,k,tile,start,rows,scale);
       let y=mft_mm(patch,weight,rows,di,take,backend);
       fv_scatter_panel(out,y,bias,start,rows,co,first,take,tile); start=start+rows;
     }
