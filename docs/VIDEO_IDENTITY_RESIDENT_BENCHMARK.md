@@ -1,0 +1,16 @@
+# Resident video identity: equivalent NEX and Rust algorithms
+
+This follow-up is based on the exact #156 candidate d6cc0d201e2eff2e78c88549802fcba643252bac, leaving the audited #152 and #154 candidates and #156 unchanged. Kalel's Linux source-process result on #152 found a median case ratio of 519.3x in Rust's favor. That result remains in the record. #156 separates compilation and cached-bytecode process times; this branch adds internal timing of repeated complete objective calls.
+
+The new NEX entry uses the existing production pairwise and experimental anchored centered moments implementations, with a local integer argument check and numeric JSON formatting. Rust retains the optimized pairwise baseline and adds an equivalent two-pass anchored moment formulation, preserving its specialized occupancy bitset. It uses the same fixtures, objective weights, complete dense gradient, metrics, visible/gap/pair counts, distinctness and repeated-result checksum. No production defaults, tolerances or goldens are changed.
+
+Each process prepares inputs and executes one untimed warm-up. The measured interval spans repeated calls (including geometry validation, allocation, gradient computation, result construction and sampled checksum) using NEX seconds() and Rust Instant. Compilation and serialization are outside the internal interval; the harness records full process wall time separately. This is warmed objective timing within one process, not a long-lived service, isolated arithmetic kernel, or end-to-end video-generation benchmark. NEX uses prebuilt bytecode, with small-case interpret-bc checks. Rust uses edition 2021, opt-level=3 and target-cpu=native. Every warmup and measured payload must pass the same independent oracle and have a finite strictly positive internal duration no greater than the observed process wall time. Reports retain all four routes, errors, samples, medians, ratios, hashes, platform and available CPU affinity. A run on an otherwise idle host is preferred.
+
+Eight cases cover sparse and dense visibility, 7/16/32/64 frames, 8/16/32 tracks and 8/16 repeated calls. The four routes are NEX pairwise, NEX moments, Rust pairwise and Rust moments. Within-language pairwise/moments ratios above one favor moments; NEX/Rust ratios above one favor Rust. No claim about speed until real measurements pass. The moments variant is algebraically equivalent in its declared bounded domain, not bitwise equivalent. The exact pairwise production route is retained.
+
+    python3 -Bu tests/nex_video_identity_resident_check.py
+    sh build.sh
+    python3 -Bu tests/nex_video_identity_resident.py /absolute/nex --quick --out /new/quick.json
+    python3 -Bu tests/nex_video_identity_resident.py /absolute/nex --out /new/full.json
+
+The host-only harness test covers nine invalid timing payloads, four invalid objective positions, balanced sample ordering and ratio direction. It is committed, not yet executed in this author session. Native compiler, Rust compiler and host audit remain pending; local environment has neither NEX nor rustc and git checkout fails DNS. The workflow runs independent native correspondence and moments gates before timing on Linux and Apple Silicon. No merge or benchmark improvement claimed.
