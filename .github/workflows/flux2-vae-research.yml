@@ -54,3 +54,11 @@ jobs:
           python3 -B tests/flux2_vae_key_cache_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/flux2_vae_patch_cache_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/qwen_klein_vae_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+      - name: Paired normalization performance evidence
+        run: python3 -Bu tests/flux2_vae_norm_benchmark.py "$PWD/bin/nex-${{ matrix.target }}" --out "$RUNNER_TEMP/flux2-norm-bench.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: flux2-norm-bench-${{ matrix.target }}-${{ github.sha }}
+          path: ${{ runner.temp }}/flux2-norm-bench.json
+          if-no-files-found: error
+          retention-days: 14
