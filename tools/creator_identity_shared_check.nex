@@ -1,0 +1,36 @@
+# Compare complete shared and historical rollout results before promotion.
+use "../lib/neural_identity_rollout.nex";
+fn nis_vec(a,b) {
+  assert(len(a)==len(b)); let i=0;
+  while i<len(a) { assert(a[i]==b[i]); i=i+1; }
+  return len(a);
+}
+fn nis_rows(a,b) {
+  assert(len(a)==len(b)); let i=0; let count=0;
+  while i<len(a) {
+    assert(len(a[i])==len(b[i])); let j=0;
+    while j<len(a[i]) { count=count+nis_vec(a[i][j],b[i][j]); j=j+1; }
+    i=i+1;
+  }
+  return count;
+}
+fn nis_compare(a,b) {
+  assert(a[1]==b[1]); let count=1;
+  count=count+nis_vec(a[0][0],b[0][0])+nis_vec(a[0][1],b[0][1]);
+  count=count+nis_rows(a[0][2],b[0][2])+nis_vec(a[0][3],b[0][3])+nis_rows(a[0][4],b[0][4]);
+  count=count+nis_vec(a[2],b[2])+nis_vec(a[3],b[3])+nis_rows(a[4],b[4]); return count;
+}
+fn main() {
+  let seed=nlf_int(arg(0),1,2147483646); let steps=nlf_int(arg(1),1,8); let method=nlf_int(arg(2),0,1);
+  let spatial=nlf_int(arg(3),0,4000)/1000; let temporal=nlf_int(arg(4),0,4000)/1000; let pair=nlf_int(arg(5),0,4000)/1000;
+  let accel=nlf_int(arg(6),0,4000)/1000; let mixed=nlf_int(arg(7),0,4000)/1000;
+  let appearance=nlf_int(arg(8),0,4000)/1000; let reappear=nlf_int(arg(9),0,4000)/1000; let contrast=nlf_int(arg(10),0,4000)/1000;
+  let grad=nlf_int(arg(11),0,1); let repeats=nlf_int(arg(12),1,2);
+  let ck=nft_load(read("factorized-flow.json")); let data=ntc_data(read("token-training.json")); assert(data[1][0]==2);
+  let j=json_parse(read("identity-tracks.json")); assert(json_get(j,"schema")=="nex-identity-tracks/1");
+  let bank=npt_bank(ck,data,seed,repeats); let ta=json_get(j,"a"); let tb=json_get(j,"b");
+  let a=nir_loss_reference(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad);
+  let b=nir_loss_shared(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad);
+  let count=nis_compare(a,b); assert(nir_guard(a,b)==1 && nir_guard(b,a)==1);
+  print(concat("{\"schema\":\"nex-identity-shared-check/1\",\"comparisons\":",concat(text(count),"}")));
+}
