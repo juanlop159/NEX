@@ -1,0 +1,13 @@
+use "../lib/neural_identity_correspondence.nex";
+use "../lib/neural_paired_train.nex";
+fn main() {
+  let f=nlf_int(arg(0),3,64); let w=nlf_int(arg(1),2,512); let h=nlf_int(arg(2),2,512);
+  let appearance=nlf_int(arg(3),0,4000)/1000; let reappear=nlf_int(arg(4),0,4000)/1000;
+  let contrast=nlf_int(arg(5),0,4000)/1000;
+  let raw=read("identity-fixture.json"); assert(len(raw)<=16777216);
+  let j=json_parse(raw); assert(json_get(j,"schema")=="nex-identity-fixture/1");
+  let r=nic_detail(json_get(j,"pred"),json_get(j,"target"),json_get(j,"tracks"),f,w,h,appearance,reappear,contrast);
+  let s=concat("{\"schema\":\"nex-identity-correspondence/1\",\"metrics\":",mpg_array(r[0]));
+  s=concat(s,concat(",\"grad\":",mpg_array(r[1]))); s=concat(s,concat(",\"counts\":",mpg_array(r[2])));
+  s=concat(s,concat(",\"distinct\":",text(r[3]))); print(concat(s,"}"));
+}

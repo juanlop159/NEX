@@ -1,0 +1,73 @@
+# Annotated identity correspondence, not a tracker.
+# tracks[k*f+t] is a frame-local pixel index or -1 (not visible).
+# The same row always denotes the same annotated material point.
+fn nic_geometry(tracks,f,w,h) {
+  assert(f>=3 && f<=64 && floor(f)==f && w>=2 && h>=2 && floor(w)==w && floor(h)==h);
+  assert(f*w*h*3<=1048576 && len(tracks)%f==0);
+  let k=len(tracks)/f; assert(k>=2 && k<=32);
+  let counts=array(3); let i=0;
+  while i<k {
+    let prev=0-1; let gaps=0; let t=0;
+    while t<f {
+      let p=tracks[i*f+t]; assert(floor(p)==p && p>=0-1 && p<w*h);
+      if p>=0 {
+        counts[0]=counts[0]+1;
+        if prev>=0 && t-prev>1 { counts[1]=counts[1]+1; gaps=gaps+1; }
+        prev=t;
+        let j=0; while j<i {
+          let other=tracks[j*f+t];
+          if other>=0 { assert(p!=other); counts[2]=counts[2]+1; }
+          j=j+1;
+        }
+      }
+      t=t+1;
+    }
+    assert(gaps>0); i=i+1;
+  }
+  assert(counts[0]>0 && counts[1]>0 && counts[2]>0); return counts;
+}
+fn nic_total(m,appearance,reappear,contrast) {
+  return appearance*m[0]+reappear*m[1]+contrast*m[2];
+}
+fn nic_detail(pred,target,tracks,f,w,h,appearance,reappear,contrast) {
+  assert(appearance>=0 && appearance<=4 && reappear>=0 && reappear<=4 && contrast>=0 && contrast<=4);
+  let count=nic_geometry(tracks,f,w,h); let stride=w*h*3; let n=f*stride;
+  assert(len(pred)==n && len(target)==n);
+  let g=array(n); let m=array(3); let distinct=0; let k=len(tracks)/f; let i=0;
+  while i<k {
+    let prev=0-1; let t=0;
+    while t<f {
+      let p=tracks[i*f+t];
+      if p>=0 {
+        let base=t*stride+p*3; let c=0;
+        while c<3 {
+          let a=base+c; let e=pred[a]-target[a]; assert(abs(e)<=1e6);
+          m[0]=m[0]+e*e/(3*count[0]); g[a]=g[a]+2*appearance*e/(3*count[0]);
+          if prev>=0 && t-prev>1 {
+            let b=prev*stride+tracks[i*f+prev]*3+c;
+            let d=e-(pred[b]-target[b]); assert(abs(d)<=2e6);
+            m[1]=m[1]+d*d/(3*count[1]); let q=2*reappear*d/(3*count[1]);
+            g[a]=g[a]+q; g[b]=g[b]-q;
+          }
+          let j=0; while j<i {
+            let other=tracks[j*f+t];
+            if other>=0 {
+              let b=t*stride+other*3+c; let td=target[a]-target[b];
+              let d=(pred[a]-pred[b])-td; assert(abs(d)<=2e6 && abs(td)<=1e6);
+              distinct=distinct+td*td/(3*count[2]);
+              m[2]=m[2]+d*d/(3*count[2]); let q=2*contrast*d/(3*count[2]);
+              g[a]=g[a]+q; g[b]=g[b]-q;
+            }
+            j=j+1;
+          }
+          c=c+1;
+        }
+        prev=t;
+      }
+      t=t+1;
+    }
+    i=i+1;
+  }
+  # Identical target appearance cannot certify identity discrimination.
+  let out=list(); push(out,m); push(out,g); push(out,count); push(out,distinct); return out;
+}

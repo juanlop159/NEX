@@ -1,0 +1,94 @@
+# Diagnostic-only analytical surrogate. Not the production transformer.
+fn nlf_int(x,lo,hi) { assert(floor(x)==x && x>=lo && x<=hi); return x; }
+fn npt_difference(a,b) { assert(len(a)==len(b)); let z=array(len(a)); let i=0; while i<len(a) { z[i]=a[i]-b[i]; i=i+1; } return z; }
+# Nonlinear diagonal velocity and decoder: independent analytic adjoints.
+fn nvq_velocity(x,w,c) { return c*w*(1+x*x/4); }
+fn npt_rollout(ck,ctx,layout,start,steps,method,gain) {
+  print("rollout"); let states=list(); push(states,start); let x=start; let k=0;
+  while k<steps {
+    let z=array(len(x)); let i=0; let dt=(k+1)/steps-k/steps;
+    while i<len(x) {
+      let w=ck[3][i%len(ck[3])]; let c=ctx[0]*gain; let v=nvq_velocity(x[i],w,c);
+      let y=x[i]+dt*v;
+      if method==0 { z[i]=y; } else { z[i]=x[i]+dt*(v+nvq_velocity(y,w,c))/2; }
+      i=i+1;
+    }
+    push(states,z); x=z; k=k+1;
+  } return states;
+}
+fn npt_decode(base,lat,layout) {
+  print("decode"); let z=array(len(lat)); let i=0;
+  while i<len(lat) { z[i]=lat[i]+lat[i]*lat[i]/4; i=i+1; } return z;
+}
+fn npt_decode_back(base,lat,dy,layout) {
+  print("decode_back"); let z=array(len(lat)); let i=0;
+  while i<len(lat) { z[i]=dy[i]*(1+lat[i]/2); i=i+1; } return z;
+}
+fn npt_reverse(ck,ctx,layout,states,steps,method,terminal,g) {
+  print("reverse"); let dx=terminal; let k=steps-1; let c=ctx[0];
+  while k>=0 {
+    let x=states[k]; let prior=array(len(dx)); let i=0; let dt=(k+1)/steps-k/steps;
+    while i<len(dx) {
+      let j=i%len(g); let w=ck[3][j]; let v=nvq_velocity(x[i],w,c); let dv=dt*dx[i]; let via=0;
+      if method==1 {
+        let y=x[i]+dt*v; let dv1=dt*dx[i]/2;
+        g[j]=g[j]+dv1*c*(1+y*y/4); via=dv1*c*w*y/2;
+        dv=dt*dx[i]/2+dt*via;
+      }
+      g[j]=g[j]+dv*c*(1+x[i]*x[i]/4);
+      prior[i]=dx[i]+via+dv*c*w*x[i]/2; i=i+1;
+    }
+    dx=prior; k=k-1;
+  } return dx;
+}
+fn nhd_detail(a,b,f,h,w,spatial,temporal) {
+  let m=array(6); let d=array(len(a)); let i=0;
+  while i<len(a) { let e=a[i]-b[i]; m[1]=m[1]+e*e/len(a); d[i]=2*e/len(a); i=i+1; }
+  m[0]=m[1]; let out=list(); push(out,m); push(out,d); return out;
+}
+fn npt_objective(a,b,x,y,layout,spatial,temporal,pair_weight) {
+  assert(pair_weight>=0 && pair_weight<=4);
+  let f=layout[1]; let w=layout[2]; let h=layout[3];
+  let qa=nhd_detail(a,x,f,h,w,spatial,temporal);
+  let qb=nhd_detail(b,y,f,h,w,spatial,temporal);
+  let qd=nhd_detail(npt_difference(a,b),npt_difference(x,y),f,h,w,spatial,temporal);
+  let m=array(13); let i=0;
+  while i<6 { m[1+i]=(qa[0][i]+qb[0][i])/2; m[7+i]=qd[0][i]; i=i+1; }
+  m[0]=m[1]+pair_weight*m[7];
+  let da=array(len(a)); let db=array(len(b)); i=0;
+  while i<len(a) {
+    da[i]=qa[1][i]/2+pair_weight*qd[1][i]; db[i]=qb[1][i]/2-pair_weight*qd[1][i]; i=i+1;
+  }
+  let out=list(); push(out,m); push(out,da); push(out,db); push(out,qa[0]); push(out,qb[0]); return out;
+}
+fn npt_loss(ck,bank,steps,method,spatial,temporal,pair_weight,gain,grad) {
+  assert(len(bank)>0 && (grad==0 || gain==1)); let g=array(len(ck[3])); let metrics=array(13); let rows=list(); let i=0;
+  while i<len(bank) {
+    let r=bank[i]; let a=npt_rollout(ck,r[4],r[0],r[1],steps,method,gain);
+    let b=npt_rollout(ck,r[5],r[0],r[1],steps,method,gain);
+    let x=npt_decode(ck[0][0],a[steps],r[0]); let y=npt_decode(ck[0][0],b[steps],r[0]);
+    let q=npt_objective(x,y,r[2],r[3],r[0],spatial,temporal,pair_weight);
+    let k=0; while k<13 { metrics[k]=metrics[k]+q[0][k]/len(bank); k=k+1; }
+    let row=list(); push(row,q[0]); push(row,q[3]); push(row,q[4]); push(rows,row);
+    if grad {
+      let da=npt_decode_back(ck[0][0],a[steps],q[1],r[0]);
+      let db=npt_decode_back(ck[0][0],b[steps],q[2],r[0]);
+      npt_reverse(ck,r[4],r[0],a,steps,method,da,g); npt_reverse(ck,r[5],r[0],b,steps,method,db,g);
+    } i=i+1;
+  }
+  i=0; while i<len(g) { g[i]=g[i]/len(bank); i=i+1; }
+  let out=list(); push(out,metrics); push(out,g); push(out,rows); return out;
+}
+fn npt_guard(before,after,budget) {
+  assert(len(before)==len(after) && budget>=0 && budget<=1); let i=0;
+  while i<len(before) {
+    let j=1; while j<3 {
+      let k=1; while k<6 { if after[i][j][k]>before[i][j][k]+budget { return 0; } k=k+1; } j=j+1;
+    }
+    let k2=7; while k2<13 { if after[i][0][k2]>before[i][0][k2]+budget { return 0; } k2=k2+1; }
+    i=i+1;
+  } return 1;
+}
+fn npt_with_weights(ck,w) { let out=list(); push(out,ck[0]); push(out,ck[1]); push(out,ck[2]); push(out,w); return out; }
+fn nro_scaled_direction(g) { return g; }
+fn nlf_step(w,direction,rate) { let x=array(len(w)); let i=0; while i<len(w) { x[i]=w[i]-rate*direction[i]; i=i+1; } return x; }

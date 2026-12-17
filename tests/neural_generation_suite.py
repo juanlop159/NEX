@@ -5,7 +5,9 @@ from film_test_io import test_timeout
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 CURRENT=('neural_semantic_anchor_check.py','neural_paired_positive_calibration_check.py',
          'neural_paired_alignment_calibration_check.py','neural_paired_promotion_audit_check.py',
-         'neural_motion_stencil_check.py','neural_motion_rollout_check.py')
+         'neural_motion_stencil_check.py','neural_motion_rollout_check.py',
+         'neural_motion_confirmation_check.py','neural_identity_correspondence_check.py',
+         'neural_identity_rollout_check.py')
 PARENTS=('neural_latent_flow_check.py','neural_latent_joint_check.py',
          'neural_residual_attention_grad_check.py','neural_residual_attention_check.py',
          'neural_residual_attention_quality_check.py','neural_attention_rollout_check.py',

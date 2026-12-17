@@ -1,0 +1,56 @@
+use "../lib/neural_identity_rollout.nex";
+fn nis_vec(a,b) {
+  assert(len(a)==len(b)); let i=0;
+  while i<len(a) { assert(a[i]==b[i]); i=i+1; }
+  return len(a);
+}
+fn nis_rows(a,b) {
+  assert(len(a)==len(b)); let i=0; let count=0;
+  while i<len(a) {
+    assert(len(a[i])==len(b[i])); let j=0;
+    while j<len(a[i]) { count=count+nis_vec(a[i][j],b[i][j]); j=j+1; }
+    i=i+1;
+  }
+  return count;
+}
+fn nis_compare(a,b) {
+  assert(a[1]==b[1]); let count=1;
+  assert(len(b[0][1])==0); count=count+nis_vec(a[0][0],b[0][0]);
+  count=count+nis_rows(a[0][2],b[0][2])+nis_vec(a[0][3],b[0][3])+nis_rows(a[0][4],b[0][4]);
+  count=count+nis_vec(a[2],b[2])+nis_rows(a[4],b[4]); assert(len(a[3])==len(b[3])); let i=0; let err=0;
+  while i<len(a[3]) { err=max(err,abs(a[3][i]-b[3][i])); assert(abs(a[3][i]-b[3][i])<=1e-10*(1+abs(a[3][i]))); i=i+1; }
+  print(err); return count+len(a[3]);
+}
+fn main() {
+  let repeats=arg(0); let grad=arg(1); let motion=arg(2); let identity=arg(3); let steps=arg(4); let method=arg(5);
+  let ck=list(); let base=list(); push(base,array(1)); push(ck,base); push(ck,array(1)); push(ck,array(1));
+  let weights=array(3); weights[0]=0.125; weights[1]=0-0.25; weights[2]=0.0625; push(ck,weights);
+  let l=array(4); l[1]=4; l[2]=4; l[3]=2;
+  let tracks=array(8); tracks[0]=0; tracks[1]=0-1; tracks[2]=0-1; tracks[3]=3; tracks[4]=7; tracks[5]=0-1; tracks[6]=4; tracks[7]=0;
+  let bank=list(); let j=0;
+  while j<repeats {
+    let start=array(96); let x=array(96); let y=array(96); let i=0;
+    while i<96 { start[i]=((i*13+j*3)%31-15)/32; x[i]=((i*11+1)%29-14)/32; y[i]=((i*17+3)%23-11)/32; i=i+1; }
+    let ca=array(1); ca[0]=1; let cb=array(1); cb[0]=0-0.5;
+    let r=list(); push(r,l); push(r,start); push(r,x); push(r,y); push(r,ca); push(r,cb); push(bank,r); j=j+1;
+  }
+  print("reference");
+  let a=nir_loss_reference(ck,bank,tracks,tracks,steps,method,0.75,1,0.5,motion*0.7,motion*1.25,identity*0.5,identity*0.75,identity*1.25,grad);
+  print("shared");
+  let b=nir_loss_joint(ck,bank,tracks,tracks,steps,method,0.75,1,0.5,motion*0.7,motion*1.25,identity*0.5,identity*0.75,identity*1.25,grad);
+  print("checked"); let count=nis_compare(a,b); assert(nir_guard(a,b)==1 && nir_guard(b,a)==1);
+  print(count);
+  if grad==1 {
+    let k=0; let worst=0; let eps=0.00001;
+    while k<len(weights) {
+      let old=weights[k]; weights[k]=old+eps;
+      let plus=nir_loss_reference(ck,bank,tracks,tracks,steps,method,0.75,1,0.5,motion*0.7,motion*1.25,identity*0.5,identity*0.75,identity*1.25,0)[1];
+      weights[k]=old-eps;
+      let minus=nir_loss_reference(ck,bank,tracks,tracks,steps,method,0.75,1,0.5,motion*0.7,motion*1.25,identity*0.5,identity*0.75,identity*1.25,0)[1];
+      weights[k]=old;
+      let num=(plus-minus)/(2*eps); let delta=abs(num-b[3][k]);
+      assert(delta<2e-7); worst=max(worst,delta); k=k+1;
+    }
+    print("finite"); print(worst);
+  }
+}
