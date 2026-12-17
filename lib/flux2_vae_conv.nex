@@ -74,6 +74,43 @@ fn fv_scatter_panel(out,y,bias,start,rows,co,first,take,tile) {
     } r=r+1;
   } return 1;
 }
+# Group full-width output panels only, keeping every GEMM shape.
+# Retain at most 1048576 packed weight elements (8 MiB binary64).
+# Prefer the smaller full patch bank when already admitted.
+fn fv_weight_group(n,di,co,block,cached,allow) {
+  if allow==0 || cached==1 || floor(co/block)<2 { return 1; }
+  return max(1,min(floor(co/block),floor(1048576/(di*block))));
+}
+fn fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group) {
+  let di=ci*k*k; let first=0; let full=floor(co/block)*block;
+  let cap=min(h*w,fv_conv_rows_cap(tile,di,block)); assert(cap>=1);
+  while first<full {
+    let count=min(group,(full-first)/block); let bank=list(); let j=0;
+    while j<count {
+      let raw=ne_slice(s,e,(first+j*block)*di,block*di);
+      push(bank,fv_pack_conv_weights(raw,ci,k,block)); j=j+1;
+    }
+    let start=0;
+    while start<h*w {
+      let rows=min(cap,h*w-start); let patch=fv_gather(x,h,w,ci,k,tile,start,rows); j=0;
+      while j<count {
+        let y=mft_mm(patch,bank[j],rows,di,block,backend);
+        fv_scatter_panel(out,y,bias,start,rows,co,first+j*block,block,tile); j=j+1;
+      } start=start+rows;
+    } first=first+count*block;
+  }
+  # The short tail retains its original, possibly different row cap.
+  if first<co {
+    let take=co-first; let raw=ne_slice(s,e,first*di,take*di);
+    let weight=fv_pack_conv_weights(raw,ci,k,take);
+    let cap=min(h*w,fv_conv_rows_cap(tile,di,take)); assert(cap>=1); let start=0;
+    while start<h*w {
+      let rows=min(cap,h*w-start); let patch=fv_gather(x,h,w,ci,k,tile,start,rows);
+      let y=mft_mm(patch,weight,rows,di,take,backend);
+      fv_scatter_panel(out,y,bias,start,rows,co,first,take,tile); start=start+rows;
+    }
+  } return 1;
+}
 fn fv_conv(s,x,name,h,w,ci,co,k,rank,tile,panel,backend) {
   return fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,1);
 }
@@ -86,6 +123,11 @@ fn fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache) {
   let out=fv_zero(h,w,co,tile);
   let schedule=fv_conv_schedule(h*w,di,co,tile,panel,allow_cache);
   let block=schedule[0]; let cache_cap=schedule[1]; let cached=schedule[2]; let bank=list();
+  let group=fv_weight_group(h*w,di,co,block,cached,allow_cache);
+  if group>1 {
+    fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group);
+    fv_check(out,h,w,co,tile); return out;
+  }
   if cached==1 {
     let start=0;
     while start<h*w {
