@@ -96,6 +96,10 @@ fn fv_norm(s,x,name,h,w,c,tile,groups) {
   return fv_groupnorm(x,ne_param(s,concat(name,".weight"),ne_shape1(c)),
     ne_param(s,concat(name,".bias"),ne_shape1(c)),h,w,c,tile,groups,0.000001);
 }
+fn fv_norm_silu(s,x,name,h,w,c,tile,groups) {
+  return fv_groupnorm_silu(x,ne_param(s,concat(name,".weight"),ne_shape1(c)),
+    ne_param(s,concat(name,".bias"),ne_shape1(c)),h,w,c,tile,groups,0.000001);
+}
 fn fv_res_entry(s,name,ci,co) {
   fv_norm_entry(s,concat(name,".norm1"),ci);
   fv_conv_entry(s,concat(name,".conv1"),ci,co,3,4);
@@ -105,9 +109,9 @@ fn fv_res_entry(s,name,ci,co) {
   return 1;
 }
 fn fv_res(s,x,name,h,w,ci,co,tile,panel,backend,groups) {
-  let a=fv_silu(fv_norm(s,x,concat(name,".norm1"),h,w,ci,tile,groups),h,w,ci,tile);
+  let a=fv_norm_silu(s,x,concat(name,".norm1"),h,w,ci,tile,groups);
   let y=fv_conv(s,a,concat(name,".conv1"),h,w,ci,co,3,4,tile,panel,backend);
-  let b=fv_silu(fv_norm(s,y,concat(name,".norm2"),h,w,co,tile,groups),h,w,co,tile);
+  let b=fv_norm_silu(s,y,concat(name,".norm2"),h,w,co,tile,groups);
   y=fv_conv(s,b,concat(name,".conv2"),h,w,co,co,3,4,tile,panel,backend);
   if ci!=co { return fv_add(y,fv_conv(s,x,concat(name,".conv_shortcut"),h,w,ci,co,1,4,tile,panel,backend),h,w,co,tile); }
   return fv_add(y,x,h,w,co,tile);
