@@ -61,11 +61,15 @@ def main():
                     for motion,identity in ((qpolicy[3:5],qpolicy[5:]),((0,0),qpolicy[5:]),(qpolicy[3:5],(0,0,0))):
                         shared=call('creator_identity_shared_check.nex',211,2,method,*qpolicy[:3],*motion,*identity,grad,1)
                         assert shared['schema']=='nex-identity-shared-check/1' and shared['comparisons']>0
+                        assert shared['joint_comparisons']>0 and len(shared['joint_grad'])==len(weights)
+                        if not grad:assert shared['joint_grad']==[0]*len(weights)
                 shared=call('creator_identity_shared_check.nex',211,1,method,*qpolicy,1,2)
-                assert shared['comparisons']>0
+                assert shared['comparisons']>0 and shared['joint_comparisons']>0
             for method in (0,1):
                 args=(211,2,method,*qpolicy)
                 q=call('creator_identity_rollout_gradient.nex',*args)
+                joint=call('creator_identity_shared_check.nex',*args,1,1)['joint_grad']
+                near(joint,q['grad'])
                 want,_=objective(ck,rows,tracks,tracks,2,method,policy)
                 near(q['metrics'],want);assert len(q['grad'])==len(weights)
                 zero=call('creator_identity_rollout_gradient.nex',*args[:-3],0,0,0)
@@ -80,7 +84,9 @@ def main():
                         weights[i]=v+eps;plus=objective(ck,rows,tracks,tracks,2,method,policy)[0][0]
                         weights[i]=v-eps;minus=objective(ck,rows,tracks,tracks,2,method,policy)[0][0]
                     finally:weights[i]=v
-                    assert abs(q['grad'][i]-(plus-minus)/(2*eps))<2e-7,(method,i)
+                    numeric=(plus-minus)/(2*eps)
+                    assert abs(q['grad'][i]-numeric)<2e-7,(method,i)
+                    assert abs(joint[i]-numeric)<2e-7,('joint',method,i)
                 out.append(q)
             fit=d/'identity-factorized-flow.json';report=d/'identity-training.json'
             fit.unlink(missing_ok=True);report.unlink(missing_ok=True)
