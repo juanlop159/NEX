@@ -46,6 +46,7 @@ jobs:
           python3 -B tests/flux2_vae_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_key_cache_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_patch_cache_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/flux2_vae_virtual_up_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_spatial_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_plan_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/qwen_klein_vae_check.py "$PWD/bin/nex-${{ matrix.target }}"
@@ -55,6 +56,7 @@ jobs:
           python3 -B tests/flux2_vae_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/flux2_vae_key_cache_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/flux2_vae_patch_cache_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+          python3 -B tests/flux2_vae_virtual_up_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/qwen_klein_vae_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
       - name: Paired normalization performance evidence
         run: python3 -Bu tests/flux2_vae_norm_benchmark.py "$PWD/bin/nex-${{ matrix.target }}" --out "$RUNNER_TEMP/flux2-norm-bench.json"
