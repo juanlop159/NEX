@@ -1,0 +1,26 @@
+# Measure separated versus fused normalization with equivalent observable work.
+use "../lib/flux2_vae_attention.nex";
+fn main() {
+  let h=mf_int(arg(0),1,32); let w=mf_int(arg(1),1,32);
+  let c=mf_int(arg(2),1,64); let tile=mf_int(arg(3),1,1024);
+  let groups=mf_int(arg(4),1,c); assert(c%groups==0);
+  let mode=mf_int(arg(5),0,1); let repeats=mf_int(arg(6),1,8);
+  let x=fv_zero(h,w,c,tile); let gain=array(c); let bias=array(c);
+  let i=0; while i<h*w*c {
+    fv_set(x,floor(i/c),c,i%c,tile,((i*13)%37-18)/16); i=i+1;
+  }
+  i=0; while i<c { gain[i]=1+((i*7)%13-6)/16; bias[i]=((i*11)%17-8)/32; i=i+1; }
+  let result=list(); let sum=0; let r=0;
+  while r<repeats {
+    if mode==0 {
+      result=fv_silu(fv_groupnorm(x,gain,bias,h,w,c,tile,groups,0.000001),h,w,c,tile);
+    } else {
+      result=fv_groupnorm_silu(x,gain,bias,h,w,c,tile,groups,0.000001);
+    }
+    let at=(r*17)%(h*w*c);
+    sum=sum+fv_get(result,floor(at/c),c,at%c,tile); r=r+1;
+  }
+  let checksum=array(1); checksum[0]=sum;
+  print("NEX-FLUX2-NORM-BENCH/1"); print(checksum);
+  print(fv_flat(result,h,w,c,tile)); print("END NEX-FLUX2-NORM-BENCH/1");
+}

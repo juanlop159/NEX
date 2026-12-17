@@ -1,7 +1,7 @@
 name: Flux2 decoder research
 on:
   push:
-    branches: [research/flux2-vae-decoder, research/flux2-vae-key-cache]
+    branches: [research/flux2-vae-decoder, research/flux2-vae-key-cache, research/flux2-vae-patch-cache]
   pull_request:
     paths:
       - 'lib/flux2_vae*.nex'
@@ -38,16 +38,33 @@ jobs:
       - name: Asset extraction and independent reference checks
         run: |
           python3 -B tests/flux2_vae_check.py
+          python3 -B tests/flux2_vae_plan_check.py
+          python3 -B tests/flux2_vae_owned_map_reference.py
           python3 -B tests/qwen_klein_vae_check.py
       - name: Scalar runtime
         run: |
           sh build.sh
           python3 -B tests/flux2_vae_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_key_cache_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/flux2_vae_patch_cache_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/flux2_vae_virtual_up_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/flux2_vae_owned_add_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/flux2_vae_spatial_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/flux2_vae_plan_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/qwen_klein_vae_check.py "$PWD/bin/nex-${{ matrix.target }}"
       - name: Optional Vision host
         run: |
           sh build_vision_portable.sh
           python3 -B tests/flux2_vae_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/flux2_vae_key_cache_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+          python3 -B tests/flux2_vae_patch_cache_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+          python3 -B tests/flux2_vae_virtual_up_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/qwen_klein_vae_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+      - name: Paired normalization performance evidence
+        run: python3 -Bu tests/flux2_vae_norm_benchmark.py "$PWD/bin/nex-${{ matrix.target }}" --out "$RUNNER_TEMP/flux2-norm-bench.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: flux2-norm-bench-${{ matrix.target }}-${{ github.sha }}
+          path: ${{ runner.temp }}/flux2-norm-bench.json
+          if-no-files-found: error
+          retention-days: 14

@@ -28,6 +28,23 @@ fn fv_add(a,b,h,w,c,tile) {
   let n=fv_check(a,h,w,c,tile); fv_check(b,h,w,c,tile); let out=list(); let i=0;
   while i<n { push(out,nx_add(a[i],b[i])); i=i+1; } return out;
 }
+# Private fresh convolution result only. Never pass shared/aliased tiles.
+# Both operands are fully checked before mutation, as in fv_add.
+# Preserve left/right addition order even when the right operand is reused.
+fn fv_add_owned(dst,other,h,w,c,tile,owned_left) {
+  mf_int(owned_left,0,1);
+  let n=fv_check(dst,h,w,c,tile); fv_check(other,h,w,c,tile);
+  let t=0;
+  while t<n {
+    let a=dst[t]; let b=other[t]; let j=0;
+    if owned_left==1 {
+      while j<len(a) { a[j]=a[j]+b[j]; j=j+1; }
+    } else {
+      while j<len(a) { a[j]=b[j]+a[j]; j=j+1; }
+    }
+    t=t+1;
+  } return dst;
+}
 fn fv_silu(a,h,w,c,tile) {
   let n=fv_check(a,h,w,c,tile); let out=list(); let i=0;
   while i<n {
@@ -38,32 +55,57 @@ fn fv_silu(a,h,w,c,tile) {
 # One set of group statistics for the entire feature map, never per tile.
 # Two passes, population variance, then affine transform.
 fn fv_groupnorm(x,gain,bias,h,w,c,tile,groups,eps) {
+  return fv_groupnorm_impl(x,gain,bias,h,w,c,tile,groups,eps,0);
+}
+fn fv_groupnorm_silu(x,gain,bias,h,w,c,tile,groups,eps) {
+  return fv_groupnorm_impl(x,gain,bias,h,w,c,tile,groups,eps,1);
+}
+# Fuse only the final affine/activation pass. Global statistics and
+# floating-point evaluation order are unchanged. Validate each normalized
+# value before applying the same activation as the separated route.
+fn fv_groupnorm_impl(x,gain,bias,h,w,c,tile,groups,eps,activate) {
+  mf_int(activate,0,1);
   let n=fv_check(x,h,w,c,tile); mf_int(groups,1,c); assert(c%groups==0 && eps>0 && eps<=1);
   nt_shape(gain,c); nt_shape(bias,c); nt_finite(gain); nt_finite(bias);
   let width=c/groups; let mean=array(groups); let var=array(groups);
+  # Channel-to-group map shared across the three passes, at most 512 slots.
+  let channel_group=array(c); let map_ch=0;
+  while map_ch<c { channel_group[map_ch]=floor(map_ch/width); map_ch=map_ch+1; }
   let t=0; while t<n {
-    let a=x[t]; let j=0;
-    while j<len(a) { let g=floor((j%c)/width); mean[g]=mean[g]+a[j]; j=j+1; } t=t+1;
+    let a=x[t]; let j=0; let ch=0;
+    while j<len(a) {
+      let g=channel_group[ch]; mean[g]=mean[g]+a[j];
+      j=j+1; ch=ch+1; if ch==c { ch=0; }
+    } t=t+1;
   }
   let i=0; while i<groups { mean[i]=mean[i]/(h*w*width); i=i+1; }
   t=0; while t<n {
-    let a=x[t]; let j=0;
-    while j<len(a) { let g=floor((j%c)/width); let v=a[j]-mean[g]; var[g]=var[g]+v*v; j=j+1; } t=t+1;
+    let a=x[t]; let j=0; let ch=0;
+    while j<len(a) {
+      let g=channel_group[ch]; let v=a[j]-mean[g]; var[g]=var[g]+v*v;
+      j=j+1; ch=ch+1; if ch==c { ch=0; }
+    } t=t+1;
   }
   i=0; while i<groups { var[i]=sqrt(var[i]/(h*w*width)+eps); i=i+1; }
   let out=list(); t=0;
   while t<n {
-    let a=x[t]; let b=array(len(a)); let j=0;
+    let a=x[t]; let b=array(len(a)); let j=0; let ch=0;
     while j<len(a) {
-      let ch=j%c; let g=floor(ch/width); b[j]=(a[j]-mean[g])/var[g]*gain[ch]+bias[ch]; j=j+1;
-    } nt_finite(b); push(out,b); t=t+1;
+      let g=channel_group[ch];
+      let v=(a[j]-mean[g])/var[g]*gain[ch]+bias[ch];
+      assert(abs(v)<=1e100);
+      if activate==1 { v=nx_silu(v); }
+      b[j]=v; j=j+1; ch=ch+1; if ch==c { ch=0; }
+    } push(out,b); t=t+1;
   } return out;
 }
 fn fv_up(x,h,w,c,tile) {
   fv_check(x,h,w,c,tile); let out=fv_zero(2*h,2*w,c,tile); let p=0;
   while p<4*h*w {
-    let src=floor(floor(p/(2*w))/2)*w+floor((p%(2*w))/2); let j=0;
-    while j<c { fv_set(out,p,c,j,tile,fv_get(x,src,c,j,tile)); j=j+1; } p=p+1;
+    let src=floor(floor(p/(2*w))/2)*w+floor((p%(2*w))/2);
+    let a=x[floor(src/tile)]; let b=out[floor(p/tile)];
+    let from=(src%tile)*c; let dest=(p%tile)*c; let j=0;
+    while j<c { b[dest+j]=a[from+j]; j=j+1; } p=p+1;
   } return out;
 }
 # Normalized packed tokens: channel, patch row, patch col.
@@ -76,9 +118,12 @@ fn fv_unpatch(x,ph,pw,z,itile,tile,mean,var) {
   let out=fv_zero(2*ph,2*pw,z,tile); let p=0;
   while p<4*ph*pw {
     let y=floor(p/(2*pw)); let xx=p%(2*pw); let src=floor(y/2)*pw+floor(xx/2);
+    let a=x[floor(src/itile)]; let b=out[floor(p/tile)];
+    let from=(src%itile)*4*z; let dest=(p%tile)*z;
+    let offset=2*(y%2)+xx%2;
     j=0; while j<z {
-      let ch=4*j+2*(y%2)+xx%2;
-      fv_set(out,p,z,j,tile,fv_get(x,src,4*z,ch,itile)*scale[ch]+mean[ch]); j=j+1;
+      let ch=4*j+offset;
+      b[dest+j]=a[from+ch]*scale[ch]+mean[ch]; j=j+1;
     } p=p+1;
   } return out;
 }

@@ -1,0 +1,61 @@
+# Exact separated/fused normalization and spatial layout diagnostics.
+use "../lib/flux2_vae_attention.nex";
+# Historical element-wise channel routing, independent of the new map.
+fn fvs_norm_reference(x,gain,bias,h,w,c,tile,groups) {
+  let width=c/groups; let mean=array(groups); let var=array(groups);
+  let t=0;
+  while t<len(x) {
+    let a=x[t]; let j=0;
+    while j<len(a) {
+      let g=floor((j%c)/width); mean[g]=mean[g]+a[j]; j=j+1;
+    } t=t+1;
+  }
+  let i=0; while i<groups { mean[i]=mean[i]/(h*w*width); i=i+1; }
+  t=0;
+  while t<len(x) {
+    let a=x[t]; let j=0;
+    while j<len(a) {
+      let g=floor((j%c)/width); let v=a[j]-mean[g];
+      var[g]=var[g]+v*v; j=j+1;
+    } t=t+1;
+  }
+  i=0; while i<groups { var[i]=sqrt(var[i]/(h*w*width)+0.000001); i=i+1; }
+  let out=array(h*w*c); t=0;
+  while t<len(x) {
+    let a=x[t]; let j=0;
+    while j<len(a) {
+      let ch=j%c; let g=floor(ch/width);
+      let v=(a[j]-mean[g])/var[g]*gain[ch]+bias[ch];
+      assert(abs(v)<=1e100);
+      out[t*tile*c+j]=nx_silu(v); j=j+1;
+    } t=t+1;
+  } return out;
+}
+fn main() {
+  let h=mf_int(arg(0),1,16); let w=mf_int(arg(1),1,16);
+  let c=mf_int(arg(2),1,32); let tile=mf_int(arg(3),1,1024);
+  let groups=mf_int(arg(4),1,c); assert(c%groups==0);
+  let mode=mf_int(arg(5),0,2);
+  let x=fv_zero(h,w,c,tile); let gain=array(c); let bias=array(c); let i=0;
+  while i<h*w*c {
+    fv_set(x,floor(i/c),c,i%c,tile,((i*13)%37-18)/16); i=i+1;
+  }
+  i=0; while i<c { gain[i]=1+((i*7)%13-6)/16; bias[i]=((i*11)%17-8)/32; i=i+1; }
+  if mode==1 { gain[0]=1e100; bias[0]=1e100; }
+  if mode==2 { groups=0; }
+  let original=fv_flat(x,h,w,c,tile);
+  let fused=fv_groupnorm_silu(x,gain,bias,h,w,c,tile,groups,0.000001);
+  let separate=fv_silu(fv_groupnorm(x,gain,bias,h,w,c,tile,groups,0.000001),h,w,c,tile);
+  let a=fv_flat(fused,h,w,c,tile); let b=fv_flat(separate,h,w,c,tile);
+  let after=fv_flat(x,h,w,c,tile);
+  let ref=fvs_norm_reference(x,gain,bias,h,w,c,tile,groups);
+  i=0; while i<len(a) { assert(a[i]==b[i] && a[i]==ref[i]); assert(original[i]==after[i]); i=i+1; }
+  let up=fv_flat(fv_up(x,h,w,c,tile),2*h,2*w,c,tile);
+  let p=fv_zero(h,w,4*c,tile); let mean=array(4*c); let var=array(4*c);
+  i=0; while i<h*w*4*c {
+    fv_set(p,floor(i/(4*c)),4*c,i%(4*c),tile,((i*17)%41-20)/32); i=i+1;
+  }
+  i=0; while i<4*c { mean[i]=((i*3)%11-5)/16; var[i]=(i%7)/8; i=i+1; }
+  let un=fv_flat(fv_unpatch(p,h,w,c,tile,tile,mean,var),2*h,2*w,c,tile);
+  print("NEX-FLUX2-SPATIAL/1"); print(a); print(up); print(un); print("END NEX-FLUX2-SPATIAL/1");
+}

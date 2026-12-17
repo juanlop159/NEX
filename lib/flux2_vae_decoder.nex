@@ -66,11 +66,11 @@ fn fv_decode(s,x,ph,pw,g,itile,tile,panel,backend) {
       a=fv_res(s,a,fv_res_name(base,j),h,w,ci,co,tile,panel,backend,groups); ci=co; j=j+1;
     }
     if i<3 {
-      a=fv_up(a,h,w,ci,tile); h=2*h; w=2*w;
-      a=fv_conv(s,a,concat(base,"upsamplers.0.conv"),h,w,ci,ci,3,4,tile,panel,backend);
+      a=fv_up_conv(s,a,concat(base,"upsamplers.0.conv"),h,w,ci,ci,3,4,tile,panel,backend,1);
+      h=2*h; w=2*w;
     } i=i+1;
   }
-  a=fv_silu(fv_norm(s,a,"decoder.conv_norm_out",h,w,ci,tile,groups),h,w,ci,tile);
+  a=fv_norm_silu(s,a,"decoder.conv_norm_out",h,w,ci,tile,groups);
   return fv_flat(fv_conv(s,a,"decoder.conv_out",h,w,ci,3,3,4,tile,panel,backend),h,w,3,tile);
 }
 fn fv_rgb8(x) {

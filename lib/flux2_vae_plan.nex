@@ -1,0 +1,77 @@
+# Exact logical operation census; no weights, activations or timers.
+use "flux2_vae_decoder.nex";
+# Fields: conv calls, conv MACs, attention MACs, weight elements,
+# conv GEMM calls, attention GEMM calls, direct patch elements,
+# scheduled patch elements, direct transpose elements, scheduled
+# transpose elements, maximum single patch/key cache payload,
+# maximum grouped packed-weight payload, cumulative avoided expanded
+# input elements, maximum single avoided expanded input, cumulative
+# avoided residual result elements, maximum single residual result elements.
+fn fvp_conv(a,n,ci,co,k,tile,panel,allow) {
+  let di=ci*k*k; let s=fv_conv_schedule(n,di,co,tile,panel,allow);
+  let block=s[0]; let cap=s[1]; let cached=s[2]; let first=0;
+  a[0]=a[0]+1; a[1]=a[1]+n*di*co; a[3]=a[3]+di*co;
+  let group=fv_weight_group(n,di,co,block,cached,allow);
+  if cached==1 { a[7]=a[7]+n*di; a[10]=max(a[10],n*di); }
+  if group>1 {
+    let full=floor(co/block); let batches=floor((full+group-1)/group);
+    if co%block!=0 { batches=batches+1; }
+    a[7]=a[7]+batches*n*di;
+    a[11]=max(a[11],group*di*block);
+  }
+  while first<co {
+    let take=min(block,co-first); let rows=min(n,fv_conv_rows_cap(tile,di,take));
+    assert(rows>=1);
+    a[4]=a[4]+floor((n+rows-1)/rows); a[6]=a[6]+n*di;
+    if group==1 && (cached==0 || rows!=cap) { a[7]=a[7]+n*di; }
+    first=first+take;
+  } return 1;
+}
+fn fvp_owned_residual(a,n,c) {
+  a[14]=a[14]+n*c; a[15]=max(a[15],n*c); return 1;
+}
+fn fvp_res(a,n,ci,co,tile,panel,allow) {
+  fvp_owned_residual(a,n,co);
+  fvp_conv(a,n,ci,co,3,tile,panel,allow);
+  fvp_conv(a,n,co,co,3,tile,panel,allow);
+  if ci!=co { fvp_conv(a,n,ci,co,1,tile,panel,allow); }
+  return 1;
+}
+fn fvp_attention(a,n,c,tile,allow) {
+  let s=fv_attention_schedule(n,c,tile,allow); let cap=s[0]; let cached=s[1];
+  let windows=0; let first=0;
+  while first<n {
+    let rows=min(tile,n-first); windows=windows+floor((rows+cap-1)/cap);
+    first=first+rows;
+  }
+  let tiles=floor((n+tile-1)/tile);
+  a[2]=a[2]+2*n*n*c; a[5]=a[5]+2*windows*tiles;
+  a[8]=a[8]+windows*n*c;
+  if cached==1 { a[9]=a[9]+n*c; a[10]=max(a[10],n*c); }
+  else { a[9]=a[9]+windows*n*c; }
+  return 1;
+}
+fn fv_plan(ph,pw,g,itile,tile,panel,backend,allow) {
+  fv_preflight(ph,pw,g,itile,tile,panel,backend); mf_int(allow,0,1);
+  let a=array(16); let n=4*ph*pw; let z=g[0]; let ci=g[2];
+  fvp_conv(a,n,z,z,1,tile,panel,allow);
+  fvp_conv(a,n,z,ci,3,tile,panel,allow);
+  fvp_res(a,n,ci,ci,tile,panel,allow);
+  let i=0; while i<4 { fvp_conv(a,n,ci,ci,1,tile,panel,allow); i=i+1; }
+  fvp_attention(a,n,ci,tile,allow);
+  fvp_owned_residual(a,n,ci);
+  fvp_res(a,n,ci,ci,tile,panel,allow);
+  i=0; while i<4 {
+    let co=g[i+2]; let j=0;
+    while j<g[6] { fvp_res(a,n,ci,co,tile,panel,allow); ci=co; j=j+1; }
+    if i<3 {
+      n=n*4;
+      a[12]=a[12]+n*ci; a[13]=max(a[13],n*ci);
+      fvp_conv(a,n,ci,ci,3,tile,panel,allow);
+    }
+    i=i+1;
+  }
+  fvp_conv(a,n,ci,3,3,tile,panel,allow);
+  assert(a[7]<=a[6] && a[9]<=a[8] && a[10]<=262144 && a[11]<=1048576);
+  return a;
+}
