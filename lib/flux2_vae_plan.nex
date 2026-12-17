@@ -5,7 +5,8 @@ use "flux2_vae_decoder.nex";
 # scheduled patch elements, direct transpose elements, scheduled
 # transpose elements, maximum single patch/key cache payload,
 # maximum grouped packed-weight payload, cumulative avoided expanded
-# input elements, maximum single avoided expanded input (numeric slots).
+# input elements, maximum single avoided expanded input, cumulative
+# avoided residual result elements, maximum single residual result elements.
 fn fvp_conv(a,n,ci,co,k,tile,panel,allow) {
   let di=ci*k*k; let s=fv_conv_schedule(n,di,co,tile,panel,allow);
   let block=s[0]; let cap=s[1]; let cached=s[2]; let first=0;
@@ -26,7 +27,11 @@ fn fvp_conv(a,n,ci,co,k,tile,panel,allow) {
     first=first+take;
   } return 1;
 }
+fn fvp_owned_residual(a,n,c) {
+  a[14]=a[14]+n*c; a[15]=max(a[15],n*c); return 1;
+}
 fn fvp_res(a,n,ci,co,tile,panel,allow) {
+  fvp_owned_residual(a,n,co);
   fvp_conv(a,n,ci,co,3,tile,panel,allow);
   fvp_conv(a,n,co,co,3,tile,panel,allow);
   if ci!=co { fvp_conv(a,n,ci,co,1,tile,panel,allow); }
@@ -48,12 +53,13 @@ fn fvp_attention(a,n,c,tile,allow) {
 }
 fn fv_plan(ph,pw,g,itile,tile,panel,backend,allow) {
   fv_preflight(ph,pw,g,itile,tile,panel,backend); mf_int(allow,0,1);
-  let a=array(14); let n=4*ph*pw; let z=g[0]; let ci=g[2];
+  let a=array(16); let n=4*ph*pw; let z=g[0]; let ci=g[2];
   fvp_conv(a,n,z,z,1,tile,panel,allow);
   fvp_conv(a,n,z,ci,3,tile,panel,allow);
   fvp_res(a,n,ci,ci,tile,panel,allow);
   let i=0; while i<4 { fvp_conv(a,n,ci,ci,1,tile,panel,allow); i=i+1; }
   fvp_attention(a,n,ci,tile,allow);
+  fvp_owned_residual(a,n,ci);
   fvp_res(a,n,ci,ci,tile,panel,allow);
   i=0; while i<4 {
     let co=g[i+2]; let j=0;
