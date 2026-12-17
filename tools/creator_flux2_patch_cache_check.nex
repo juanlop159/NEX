@@ -15,6 +15,11 @@ fn main() {
   assert(fv_patch_cache_policy(128,512,257,256,1024)==1);
   assert(fv_conv_rows_cap(1024,512,256)==381);
   assert(fv_conv_rows_cap(1024,512,1)==1024);
+  assert(fv_weight_group(1024,288,5,2,0,1)==2);
+  assert(fv_weight_group(1024,4608,512,128,0,1)==1);
+  assert(fv_weight_group(1024,1152,128,32,0,1)==4);
+  assert(fv_weight_group(1024,288,5,2,1,1)==1);
+  assert(fv_weight_group(1024,288,5,2,0,0)==1);
   let x=fv_zero(h,w,ci,tile); let i=0;
   while i<h*w*ci {
     fv_set(x,floor(i/ci),ci,i%ci,tile,((i*13)%37-18)/16);
