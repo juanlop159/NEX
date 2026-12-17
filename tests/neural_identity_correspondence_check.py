@@ -58,6 +58,15 @@ def crowded_fixture():
     pred=[x+((i*11)%29-14)/128 for i,x in enumerate(target)]
     return f,w,h,tracks,target,pred
 
+def collision_fixture():
+    # Every visible pixel hashes to the same slot. Includes wraparound
+    # from slot 63, maximal occupancy, and distinct epochs per frame.
+    f,w,h=4,64,32
+    tracks=[k*64+63 if t!=1 else -1 for k in range(32) for t in range(f)]
+    target=[((i*13)%67-33)/64 for i in range(f*w*h*3)]
+    pred=[x+((i*5)%17-8)/128 for i,x in enumerate(target)]
+    return f,w,h,tracks,target,pred
+
 def near(a,b):
     assert len(a)==len(b)
     for x,y in zip(a,b):assert abs(x-y)<=1e-10*(1+abs(y)),(x,y)
@@ -111,6 +120,19 @@ def main():
                 near(got['metrics'],want[0]);near(got['grad'],want[1]);assert got['counts']==want[2]
                 assert abs(got['distinct']-want[3])<1e-10 and file.read_bytes()==raw
                 actual.append(q.stdout)
+            cf,cw,ch,ct,cy,cp=collision_fixture()
+            file.write_text(json.dumps(dict(schema='nex-identity-fixture/1',pred=cp,target=cy,tracks=ct)))
+            raw=file.read_bytes()
+            q=run(exe,route,'creator_identity_correspondence_check.nex',d,cf,cw,ch,500,750,1250)
+            assert q.returncode==0,q.stderr
+            got=json.loads(q.stdout);want=oracle(cp,cy,ct,cf,cw,ch,weights)
+            near(got['metrics'],want[0]);near(got['grad'],want[1]);assert got['counts']==want[2]==[96,32,1488]
+            assert abs(got['distinct']-want[3])<1e-10 and file.read_bytes()==raw
+            actual.append(q.stdout)
+            duplicate=ct.copy();duplicate[31*cf+3]=duplicate[3]
+            file.write_text(json.dumps(dict(schema='nex-identity-fixture/1',pred=cp,target=cy,tracks=duplicate)))
+            q=run(exe,route,'creator_identity_correspondence_check.nex',d,cf,cw,ch,500,750,1250)
+            assert q.returncode!=0
             outputs.append(actual)
         if len(outputs)==2:assert outputs[0]==outputs[1]
     print('PASS identity correspondence: occlusion gap, swap sensitivity, masked gradient, invalid tracks')
