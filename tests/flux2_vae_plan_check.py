@@ -1,5 +1,6 @@
 """Independent enumeration of decoder operations, cache reuse and MAC totals."""
 import argparse
+from decimal import Decimal
 import os
 from pathlib import Path
 import subprocess
@@ -85,7 +86,9 @@ def main():
                     assert q.returncode==0,q.stderr
                     lines=q.stdout.strip().splitlines()
                     assert len(lines)==3 and lines[0]=="NEX-FLUX2-PLAN/1" and lines[2]=="END NEX-FLUX2-PLAN/1"
-                    values=[int(v) for v in lines[1][1:-1].replace(","," ").split()]
+                    fields=[Decimal(v) for v in lines[1][1:-1].replace(","," ").split()]
+                    assert all(v.is_finite() and v==v.to_integral_value() for v in fields)
+                    values=[int(v) for v in fields]
                     assert values==expected,(case,allow,route,values,expected)
             print(case,"PASS",flush=True)
         for route in ("run","interpret"):
