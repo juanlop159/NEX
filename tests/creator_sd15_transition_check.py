@@ -139,8 +139,56 @@ def main():
                         (dict(pan,hold_frame=0),-1),(dict(pan,hold_frame=0),5)):
             r=run(1,frame,j)
             assert r.returncode!=0 and not r.stdout,(r.stdout,r.stderr)
+        # Exact full-cache payload from the 16 cross-attention widths.
+        # The cached projection is independent of the latent and timestep.
+        for side in (8,16):
+            for scale in (0,1,7.5):
+                j=dict(job,latent_side=side,guidance=scale,kv_cache_bytes=67108864,
+                       kv_cache_policy=1,kv_across_frames=1)
+                contexts=1 if scale in (0,1) else 2
+                tokens=(len(j["negative_ids"]) if scale==0 else len(j["positive_ids"]))
+                if contexts==2: tokens+=len(j["negative_ids"])
+                for mode,frame in ((-1,0),(-2,12)):
+                    r=run(mode,frame,j); assert r.returncode==0,r.stderr
+                    m=json.loads(r.stdout)
+                    assert m["planned_kv_bytes"]==199680*tokens
+                    assert m["planned_kv_pairs"]==16*contexts
+                    assert m["planned_extra_avoided_kv_pairs"]==64*contexts
+                    assert m["sequence_unet_calls"]==10*contexts
+                hold=dict(j,pan=[0,1],hold_frame=0,reuse_identical=1,end_seed=j["seed"])
+                r=run(-2,12,hold); assert r.returncode==0,r.stderr
+                m=json.loads(r.stdout)
+                assert m["planned_extra_avoided_kv_pairs"]==0 and m["evaluated_frames"]==1
+        for j in (dict(job,kv_across_frames=1),dict(job,kv_across_frames=2),
+                  dict(job,kv_across_frames=.5,kv_cache_bytes=65536)):
+            r=run(-2,12,j); assert r.returncode!=0 and not r.stdout
+        for side in (8,16):
+            for scale in (0,1,7.5):
+                j=dict(job,latent_side=side,guidance=scale)
+                for mode,frame in ((-1,0),(-2,12)):
+                    base=run(mode,frame,j); opt=run(mode,frame,dict(j,linear_policy=1))
+                    assert base.returncode==opt.returncode==0,(base.stderr,opt.stderr)
+                    assert json.loads(opt.stdout)==dict(json.loads(base.stdout),linear_policy=1)
+                    zero=run(mode,frame,dict(j,linear_policy=0))
+                    assert zero.returncode==0 and zero.stdout==base.stdout
+        for invalid in (-1,2,.5):
+            r=run(-2,12,dict(job,linear_policy=invalid))
+            assert r.returncode!=0 and not r.stdout
+        for side in (8,16):
+            for policy in (0,1):
+                j=dict(job,latent_side=side,linear_policy=policy)
+                base=run(-2,12,j); assert base.returncode==0,base.stderr
+                for budget in (1,1048576,268435456):
+                    r=run(-2,12,dict(j,weight_cache_bytes=budget))
+                    assert r.returncode==0,r.stderr
+                    assert json.loads(r.stdout)==dict(json.loads(base.stdout),weight_cache_bytes=budget)
+                zero=run(-2,12,dict(j,weight_cache_bytes=0))
+                assert zero.returncode==0 and zero.stdout==base.stdout
+        for invalid in (-1,.5,268435457):
+            r=run(-2,12,dict(job,weight_cache_bytes=invalid))
+            assert r.returncode!=0 and not r.stdout
         assert not list(d.glob("*.png")) and not list(d.glob("*.wav"))
-    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals, 54 matched crops, 42 reuse/control manifests, 8 additional refusals; no weights accessed")
+    print("PASS SD15 transition: 10 Gaussian bridges, 14 single and 24 batch preflights, 17 bridge/batch refusals, 40 world crops, 8 pan preflights, 4 pan refusals, 54 matched crops, 42 reuse/control manifests, 8 additional refusals, 18 cross-frame KV manifests, 3 KV refusals, 12 shared-backend/legacy manifest comparisons and 3 policy refusals, 16 weight-cache manifest checks and 3 cache refusals; no weights accessed")
 
 if __name__ == "__main__":
     main()
