@@ -24,7 +24,7 @@ fn nic_geometry(tracks,f,w,h) {
   # Pair counts depend only on the number already visible in this frame.
   let pixels=array(64); let epochs=array(64); let t=0;
   while t<f {
-    let visible=0; let i=0; let epoch=t+1;
+    let visible=0; i=0; let epoch=t+1;
     while i<k {
       let p=tracks[i*f+t];
       if p>=0 {
