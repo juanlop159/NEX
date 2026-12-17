@@ -76,8 +76,10 @@ fn fv_groupnorm_impl(x,gain,bias,h,w,c,tile,groups,eps,activate) {
 fn fv_up(x,h,w,c,tile) {
   fv_check(x,h,w,c,tile); let out=fv_zero(2*h,2*w,c,tile); let p=0;
   while p<4*h*w {
-    let src=floor(floor(p/(2*w))/2)*w+floor((p%(2*w))/2); let j=0;
-    while j<c { fv_set(out,p,c,j,tile,fv_get(x,src,c,j,tile)); j=j+1; } p=p+1;
+    let src=floor(floor(p/(2*w))/2)*w+floor((p%(2*w))/2);
+    let a=x[floor(src/tile)]; let b=out[floor(p/tile)];
+    let from=(src%tile)*c; let dest=(p%tile)*c; let j=0;
+    while j<c { b[dest+j]=a[from+j]; j=j+1; } p=p+1;
   } return out;
 }
 # Normalized packed tokens: channel, patch row, patch col.
@@ -90,9 +92,12 @@ fn fv_unpatch(x,ph,pw,z,itile,tile,mean,var) {
   let out=fv_zero(2*ph,2*pw,z,tile); let p=0;
   while p<4*ph*pw {
     let y=floor(p/(2*pw)); let xx=p%(2*pw); let src=floor(y/2)*pw+floor(xx/2);
+    let a=x[floor(src/itile)]; let b=out[floor(p/tile)];
+    let from=(src%itile)*4*z; let dest=(p%tile)*z;
+    let offset=2*(y%2)+xx%2;
     j=0; while j<z {
-      let ch=4*j+2*(y%2)+xx%2;
-      fv_set(out,p,z,j,tile,fv_get(x,src,4*z,ch,itile)*scale[ch]+mean[ch]); j=j+1;
+      let ch=4*j+offset;
+      b[dest+j]=a[from+ch]*scale[ch]+mean[ch]; j=j+1;
     } p=p+1;
   } return out;
 }
