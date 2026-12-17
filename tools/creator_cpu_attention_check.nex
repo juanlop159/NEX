@@ -1,0 +1,25 @@
+# Deterministic full-context attention with a separately selectable query panel.
+use "../lib/cpu_attention.nex";
+fn main() {
+  let mode=arg(0); assert(mode==0 || mode==2);
+  let nq=arg(1); let nk=arg(2); let d=arg(3); let dv=arg(4); let tile=arg(5); let wide=arg(6);
+  nt_dim(nq); nt_dim(nk); nt_dim(d); nt_dim(dv); nt_dim(tile);
+  assert(tile<=nq && (wide==0 || wide==1));
+  nt_dim(nq*d); nt_dim(nk*d); nt_dim(nk*dv); nt_dim(nq*dv);
+  let q=array(nq*d); let k=array(nk*d); let v=array(nk*dv); let i=0; let scale=1;
+  if wide==1 { scale=256; }
+  while i<len(q) { q[i]=scale*((i*13)%31-15)/7; i=i+1; }
+  i=0; while i<len(k) { k[i]=scale*((i*17)%37-18)/19; i=i+1; }
+  i=0; while i<len(v) { v[i]=((i*11)%23-11)/13; i=i+1; }
+  let kt=array(0); if mode==2 { kt=nc_key_transpose(k,nk,d); }
+  let cap=nc_query_cap(nk,d,dv); let first=0; let out=array(nq*dv);
+  while first<nq {
+    let take=min(min(tile,cap),nq-first); let a=array(take*d); i=0;
+    while i<len(a) { a[i]=q[first*d+i]; i=i+1; }
+    let z=array(0);
+    if mode==2 { z=nc_cross_prepared(a,kt,v,take,nk,d,dv); }
+    else { z=nt_cross_attention(a,k,v,take,nk,d,dv); }
+    i=0; while i<len(z) { out[first*dv+i]=z[i]; i=i+1; } first=first+take;
+  }
+  print("NEX-CPU-ATTENTION/1"); print(out); print("END NEX-CPU-ATTENTION/1");
+}

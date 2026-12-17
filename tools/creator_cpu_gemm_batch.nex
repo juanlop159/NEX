@@ -1,0 +1,19 @@
+# Repeated GEMM with one input construction and one output serialization.
+# Each operation has an observable sampled contribution to the checksum.
+use "../lib/tensor.nex";
+fn main() {
+  let m=arg(0); let k=arg(1); let n=arg(2); let exact=arg(3); let repeats=arg(4);
+  nt_dim(m); nt_dim(k); nt_dim(n); nt_dim(m*k); nt_dim(k*n); nt_dim(m*n);
+  assert(m*k*n<=50000000 && repeats>=1 && repeats<=32 && floor(repeats)==repeats);
+  assert(exact==0 || exact==1); assert(arity("tensor_gemm")==5);
+  let a=array(m*k); let b=array(k*n); let i=0;
+  let da=7; let db=19; if exact==1 { da=8; db=16; }
+  while i<len(a) { a[i]=((i*13)%31-15)/da; i=i+1; }
+  i=0; while i<len(b) { b[i]=((i*17)%37-18)/db; i=i+1; }
+  let out=array(0); let check=0; let step=0;
+  while step<repeats {
+    out=nt_matmul_fast(a,b,m,k,n); nt_shape(out,m*n); nt_finite(out);
+    check=check+out[(step*17)%len(out)]; step=step+1;
+  }
+  print("NEX-CPU-GEMM-BATCH/1"); print(check); print(out); print("END NEX-CPU-GEMM-BATCH/1");
+}

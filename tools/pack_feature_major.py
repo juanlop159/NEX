@@ -9,6 +9,7 @@ import re
 import stat
 import struct
 import tempfile
+from feature_major_bytes import finite_lanes,row_matches
 
 WIDTH={"F32":4,"F16":2,"BF16":2}
 MAX_FILE=274877906944
@@ -79,9 +80,7 @@ def digest(f):
         h.update(data)
 
 def finite(raw,dtype):
-    fmt="<I" if dtype=="F32" else "<H"
-    mask={"F32":0x7f800000,"BF16":0x7f80,"F16":0x7c00}[dtype]
-    need(all(bits&mask!=mask for (bits,) in struct.iter_unpack(fmt,raw)),"nonfinite selected weight")
+    need(finite_lanes(raw,dtype),"nonfinite selected weight")
 
 def header(entries):
     pos=0;out={}
@@ -122,8 +121,7 @@ def verify_bytes(src,packed,entries):
             # from feature-major bytes, rather than reusing the pack routine.
             for j in range(o):
                 want=exact(src,at+(j*i+first)*w,take*w)
-                got=b"".join(data[(k*o+j)*w:(k*o+j+1)*w] for k in range(take))
-                need(got==want,"sidecar differs from original: "+name)
+                need(row_matches(data,want,w,o,j),"sidecar differs from original: "+name)
 
 def report(src,packed,entries,before,other):
     verify_bytes(src,packed,entries)

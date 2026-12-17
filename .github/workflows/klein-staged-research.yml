@@ -1,23 +1,63 @@
 name: Klein staged research
 on:
   push:
-    branches: [research/modern-resumable-stages, research/klein-stage-storage-budget, research/klein-stage-span-decode, research/qwen-valid-prefix, research/klein-static-conditioning]
+    branches: [research/modern-resumable-stages, research/klein-stage-storage-budget, research/klein-stage-span-decode, research/qwen-valid-prefix, research/klein-static-conditioning, research/klein-persistent-projection]
   pull_request:
     paths:
       - 'lib/klein_stage*.nex'
       - 'lib/qwen3_context*.nex'
       - 'lib/modern_klein_velocity.nex'
+      - 'lib/modern_flow*.nex'
+      - 'lib/flux2_vae*.nex'
+      - 'lib/tensor.nex'
+      - 'tools/creator_cpu_gemm_check.nex'
+      - 'tests/cpu_gemm_check.py'
+      - 'lib/cpu_attention.nex'
+      - 'lib/cpu_projection_pack.nex'
+      - 'lib/cpu_swiglu.nex'
+      - 'lib/modern_flow_tiled_ff.nex'
+      - 'tools/creator_cpu_swiglu_check.nex'
+      - 'tools/creator_swiglu_range_check.nex'
+      - 'tests/cpu_swiglu_*check.py'
+      - 'tools/creator_ff_complete_check.nex'
+      - 'tests/cpu_ff_complete_check.py'
+      - 'tools/creator_projection_*check.nex'
+      - 'tests/cpu_projection_*check.py'
+      - 'lib/cpu_causal_attention.nex'
+      - 'lib/cpu_causal_panel.nex'
+      - 'tools/creator_cpu_causal_group_check.nex'
+      - 'tools/creator_qwen_group_panel_check.nex'
+      - 'tests/cpu_causal_group_check.py'
+      - 'tests/klein_panel_census_check.py'
+      - 'tools/creator_cpu_causal_check.nex'
+      - 'tests/cpu_causal_attention_check.py'
+      - 'tests/klein_cpu_work_plan_check.py'
+      - 'tools/creator_cpu_attention*.nex'
+      - 'tests/cpu_attention_check.py'
       - 'lib/qwen_klein_vae.nex'
       - 'tools/creator_klein_seeded.nex'
       - 'tools/creator_klein_static_check.nex'
       - 'tests/klein_static_conditioning_check.py'
       - 'tests/klein_static_formula_check.py'
+      - 'tests/klein_persistent_projection_check.py'
       - 'tests/klein_seeded_check.py'
       - 'tests/qwen_valid_prefix_check.py'
       - 'tools/creator_klein_stage*.nex'
       - 'tools/klein_stage*.py'
       - 'tools/klein_prompt.py'
+      - 'tools/klein_work_plan.py'
+      - 'tools/klein_asset_inventory.py'
+      - 'tests/klein_asset_inventory_check.py'
+      - 'examples/creator/qwen3-4b-bf16-manifest.json'
+      - 'tests/klein_work_plan_check.py'
+      - 'tools/pack_feature_major.py'
+      - 'tools/feature_major_bytes.py'
+      - 'tests/feature_major_*check.py'
       - 'tests/klein_stage*.py'
+      - 'tests/klein_native_packed_projection_check.py'
+      - 'tests/klein_native_evidence*.py'
+      - 'tools/creator_klein_packed_projection_check.nex'
+      - 'lib/modern_flow_feature_major.nex'
       - '.github/workflows/klein-staged-research.yml'
 permissions:
   contents: read
@@ -47,20 +87,64 @@ jobs:
           python3 -B tests/klein_static_formula_check.py
           python3 -B tests/klein_stage_span_formula_check.py
           python3 -B tests/klein_stage_storage_check.py
+          python3 -B tests/klein_work_plan_check.py
+          python3 -B tests/klein_cpu_work_plan_check.py
+          python3 -B tests/klein_panel_census_check.py
+          python3 -B tests/klein_asset_inventory_check.py
+          python3 -B tests/klein_persistent_projection_check.py
+          python3 -B tests/klein_stage_session_check.py
+          python3 -B tests/klein_native_evidence_check.py
+          python3 -B tests/klein_stage_packed_check.py
+          python3 -B tests/feature_major_bytes_check.py
+          python3 -B tests/feature_major_pack_integration_check.py
           python3 -B tests/klein_stage_codec_check.py --full
           python3 -B tests/klein_staged_launcher_check.py
           python3 -B tests/klein_prompt_launcher_check.py
       - name: Native binary and staged-versus-monolithic PNG parity
         run: |
           sh build.sh
+          python3 -B tests/cpu_gemm_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_projection_tile_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_projection_range_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_swiglu_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_swiglu_range_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_ff_complete_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_attention_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_causal_attention_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/cpu_causal_group_check.py "$PWD/bin/nex-${{ matrix.target }}" --representative
+          for valid in 255 256 512; do
+            "$PWD/bin/nex-${{ matrix.target }}" run tools/creator_qwen_group_panel_check.nex "$valid"
+          done
+          for route in run interpret; do
+            "$PWD/bin/nex-${{ matrix.target }}" "$route" tools/creator_cpu_attention_limits.nex 0
+            for mode in 1 2 3 4 5; do
+              if "$PWD/bin/nex-${{ matrix.target }}" "$route" tools/creator_cpu_attention_limits.nex "$mode"; then
+                echo "unexpected CPU attention acceptance: $route $mode" >&2
+                exit 1
+              fi
+            done
+          done
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context
+          python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-${{ matrix.target }}" --projected-context --packed-weights --cpu-gemm --evidence-dir "$RUNNER_TEMP/klein-native-evidence"
+          python3 -B tests/klein_stage_native_transport_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/klein_native_packed_projection_check.py "$PWD/bin/nex-${{ matrix.target }}" --cpu-gemm
           python3 -B tests/klein_stage_span_check.py "$PWD/bin/nex-${{ matrix.target }}" --valid-prefix
-          python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-${{ matrix.target }}"
-          python3 -B tests/klein_static_conditioning_check.py "$PWD/bin/nex-${{ matrix.target }}"
-          python3 -B tests/klein_seeded_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-${{ matrix.target }}" --cpu-gemm
+          python3 -B tests/klein_static_conditioning_check.py "$PWD/bin/nex-${{ matrix.target }}" --cpu-gemm
+          python3 -B tests/klein_seeded_check.py "$PWD/bin/nex-${{ matrix.target }}" --cpu-gemm
       - name: Optional Vision host parity
         run: |
           sh build_vision_portable.sh
           python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+          python3 -B tests/klein_staged_native_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision --projected-context --packed-weights
           python3 -B tests/qwen_valid_prefix_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/klein_static_conditioning_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+      - name: Retain completed synthetic PNG evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: klein-native-evidence-${{ matrix.target }}
+          path: ${{ runner.temp }}/klein-native-evidence/
+          if-no-files-found: warn
+          retention-days: 14

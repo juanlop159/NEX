@@ -21,7 +21,7 @@ fn fv_flat(x,h,w,c,tile) {
 # is also valid. No flattened K/V allocation or full score matrix.
 fn fv_attention_tiles(q,k,v,h,w,c,tile,backend) {
   let nt=fv_check(q,h,w,c,tile); fv_check(k,h,w,c,tile); fv_check(v,h,w,c,tile);
-  let n=h*w; assert(2*n*n*c<=250000000000); mf_int(backend,0,1);
+  let n=h*w; assert(2*n*n*c<=250000000000); mf_int(backend,0,2);
   let out=fv_zero(h,w,c,tile); let keymax=min(tile,n);
   let cap=min(tile,min(floor(1048576/keymax),floor(50000000/(c*keymax))));
   assert(cap>=1); let scale=sqrt(c); let t=0;

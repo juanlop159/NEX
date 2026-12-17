@@ -20,13 +20,13 @@ def accounting(tokens,image_tokens,context_width,width,head_width,steps):
 def main():
     if not __debug__:raise SystemExit("assertions required")
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path)
-    p.add_argument("--route",choices=("run","interpret"));p.add_argument("--vision",action="store_true")
+    p.add_argument("--route",choices=("run","interpret"));p.add_argument("--vision",action="store_true");p.add_argument("--cpu-gemm",action="store_true",help="exercise standard-runtime backend 2")
     a=p.parse_args();exe=a.nex.resolve(strict=True)
     j,w,img,txt=fixture();g=j["geometry"];v,c,*_=g
     with tempfile.TemporaryDirectory() as tmp:
         work=Path(tmp);asset=work/"klein-transformer.safetensors";raw=checkpoint(w,g);asset.write_bytes(raw)
         for route in ((a.route,) if a.route else ("run","interpret")):
-            for backend in ((0,1) if a.vision else (0,)):
+            for backend in ((0,1,2) if a.vision and a.cpu_gemm else (0,1) if a.vision else (0,2) if a.cpu_gemm else (0,)):
                 for steps,tile,panel,ff in ((1,1,3,4),(2,2,3,4),(4,3,7,5)):
                     obj=dict(j,opts=[3,2,tile,panel,ff,backend],
                              image=rows(img,min(tile,3)*v),context=rows(txt,min(tile,2)*c))

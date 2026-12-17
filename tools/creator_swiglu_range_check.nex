@@ -1,0 +1,43 @@
+# Exercise actual checkpoint-backed FF gate/up projections.
+use "../lib/modern_flow_tiled_ff.nex";
+fn main() {
+  let n=mf_int(arg(0),1,128); let d=mf_int(arg(1),1,3072);
+  let h=mf_int(arg(2),1,1024); let tile=mf_int(arg(3),1,n);
+  let ff=mf_int(arg(4),1,h); let panel=mf_int(arg(5),1,64);
+  let mode=mf_int(arg(6),0,2);
+  let x=array(n*d); let i=0;
+  while i<len(x) { x[i]=((i*13)%31-15)/8; i=i+1; }
+  let a=mft_split(x,n,d,tile);
+  let gs=ne_open("gate.safetensors"); let us=ne_open("up.safetensors"); let both=ne_open("fused.safetensors");
+  let ge=ne_entry(gs,"gate",ne_shape2(h,d)); let ue=ne_entry(us,"up",ne_shape2(h,d));
+  # Two sentinel rows precede the gate weights and separate gate from up.
+  let fe=ne_entry(both,"fused",ne_shape2(2*h+4,d));
+  let xt=mft_ff_prepare(a,n,d,h,tile,panel,ff,2); let selected=0;
+  if len(xt)>0 { selected=1; }
+  else {
+    let t=0; while t<len(a) { push(xt,np_activation_transpose(a[t],mft_rows(n,tile,t),d)); t=t+1; }
+  }
+  if mode==2 {
+    mft_ff_gate_window(gs,ge,us,ue,xt,n,d,h,h,1,tile,panel); return 0;
+  }
+  let out=array(n*h); let first=0;
+  while first<h {
+    let take=min(ff,h-first);
+    let g=mft_project(gs,a,"gate",n,d,h,first,take,tile,panel,2);
+    let u=mft_project(us,a,"up",n,d,h,first,take,tile,panel,2);
+    let z=list();
+    if mode==0 { z=mft_ff_gate_window(gs,ge,us,ue,xt,n,d,first,first,take,tile,panel); }
+    else { z=mft_ff_gate_window(both,fe,both,fe,xt,n,d,2+first,h+4+first,take,tile,panel); }
+    let t=0;
+    while t<len(z) {
+      i=0;
+      while i<len(z[t]) {
+        let ref=nx_silu(g[t][i])*u[t][i]; assert(abs(ref-z[t][i])<=1e-10);
+        out[(t*tile+floor(i/take))*h+first+i%take]=z[t][i]; i=i+1;
+      }
+      t=t+1;
+    }
+    first=first+take;
+  }
+  print("NEX-SWIGLU-RANGE/1"); print(selected); print(out); print("END NEX-SWIGLU-RANGE/1");
+}

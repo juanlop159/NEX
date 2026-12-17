@@ -3,9 +3,10 @@
 use "modern_flow_tiles.nex";
 use "modern_flow_range.nex";
 use "modern_flow_feature_major.nex";
+use "cpu_projection_pack.nex";
 fn mft_mm(x,w,rows,di,co,backend) {
-  mf_int(backend,0,1); assert(rows*di*co<=50000000);
-  if backend==1 { assert(arity("tensor_gemm")==5); return nt_matmul_fast(x,w,rows,di,co); }
+  mf_int(backend,0,2); assert(rows*di*co<=50000000);
+  if backend!=0 { assert(arity("tensor_gemm")==5); return nt_matmul_fast(x,w,rows,di,co); }
   return nt_matmul(x,w,rows,di,co);
 }
 fn mft_panel(tile,di,panel) {
@@ -18,15 +19,25 @@ fn mft_project(s,x,name,n,di,dout,first,count,tile,panel,backend) {
   mf_int(first,0,dout-1); mf_int(count,1,dout-first);
   let e=ne_entry(s,name,ne_shape2(dout,di)); let block=mft_panel(tile,di,panel);
   let out=mft_zero(n,count,tile); let done=0;
+  let transposed=np_projection_policy(n,di,count,tile,block,backend); let xt=list();
+  if transposed==1 {
+    let t=0;
+    while t<tiles { push(xt,np_activation_transpose(x[t],mft_rows(n,tile,t),di)); t=t+1; }
+  }
   while done<count {
-    let take=min(block,count-done); let w=array(0); let banks=list(); let i=0;
+    let take=min(block,count-done); let w=array(0); let raw=array(0); let banks=list(); let i=0;
     if backend==1 {
       assert(arity("vision_affine")==10); let width=nw_width(e[1]);
       push(banks,read_range(s[0],s[2][0]+e[3]+(first+done)*di*width,take*di*width));
       assert(file_size(s[0])==s[1]);
     } else {
-      let raw=ne_slice(s,e,(first+done)*di,take*di); w=array(di*take);
-      while i<len(w) { w[i]=raw[(i%take)*di+floor(i/take)]; i=i+1; }
+      raw=ne_slice(s,e,(first+done)*di,take*di);
+      if transposed==0 {
+        if backend==2 { w=np_oi_transpose(raw,take,di); }
+        else {
+          w=array(di*take); while i<len(w) { w[i]=raw[(i%take)*di+floor(i/take)]; i=i+1; }
+        }
+      }
     }
     let t=0; while t<tiles {
       let rows=mft_rows(n,tile,t); let y=array(1);
@@ -34,9 +45,14 @@ fn mft_project(s,x,name,n,di,dout,first,count,tile,panel,backend) {
         let args=list(); push(args,x[t]); push(args,banks); push(args,e[1]); push(args,array(take));
         push(args,rows); push(args,1); push(args,di); push(args,take); push(args,1); push(args,1);
         y=primitive("vision_affine",args);
-      } else { y=mft_mm(x[t],w,rows,di,take,0); }
+      } else {
+        if transposed==1 { y=np_project_transposed(raw,xt[t],rows,di,take); }
+        else { y=mft_mm(x[t],w,rows,di,take,backend); }
+      }
       let dst=out[t]; i=0;
-      while i<len(y) { dst[floor(i/take)*count+done+i%take]=y[i]; i=i+1; } t=t+1;
+      if transposed==1 { np_write_transposed(dst,y,rows,count,done,take); }
+      else { while i<len(y) { dst[floor(i/take)*count+done+i%take]=y[i]; i=i+1; } }
+      t=t+1;
     } done=done+take;
   } mft_check(out,n,count,tile); return out;
 }

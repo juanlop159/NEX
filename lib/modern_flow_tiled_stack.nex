@@ -7,7 +7,7 @@ use "modern_flow_tiled_state.nex";
 fn mft_stack(img,txt,phase,cfg,eps,doubles,singles,readout,imod,tmod,smod,lastmod,outwidth) {
   assert(len(cfg)==9); let ni=mf_int(cfg[0],1,4095); let nt=mf_int(cfg[1],1,4095); let n=ni+nt;
   mf_int(n,2,4096); let heads=mf_int(cfg[2],1,32); let hd=mf_int(cfg[3],2,256); let d=heads*hd;
-  let tile=mf_int(cfg[5],1,n); let panel=mf_int(cfg[6],1,1024); let backend=mf_int(cfg[8],0,1);
+  let tile=mf_int(cfg[5],1,n); let panel=mf_int(cfg[6],1,1024); let backend=mf_int(cfg[8],0,2);
   let ti=min(tile,ni); let tt=min(tile,nt); mft_check(img,ni,d,ti); mft_check(txt,nt,d,tt);
   mft_config(n,d,tile); nt_shape(phase,n*hd); nt_shape(lastmod,2*d); mf_int(outwidth,1,128);
   mf_int(len(doubles),0,8); mf_int(len(singles),0,32);

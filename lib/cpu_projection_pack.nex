@@ -1,0 +1,43 @@
+# Transpose a bounded output-major weight panel into input-major GEMM order.
+use "tensor.nex";
+fn np_oi_transpose(raw,rows,di) {
+  nt_dim(rows); nt_dim(di); nt_shape(raw,rows*di); nt_finite(raw);
+  let w=array(rows*di); let j=0;
+  while j<di {
+    let i=0; let dst=j*rows; let src=j;
+    while i<rows { w[dst+i]=raw[src]; src=src+di; i=i+1; }
+    j=j+1;
+  }
+  return w;
+}
+# Prepare only a bounded activation tile. Reuse across output-weight panels.
+fn np_activation_transpose(x,rows,di) {
+  return np_oi_transpose(x,rows,di);
+}
+# Weight rows remain output-major; W X^T gives output-major results.
+fn np_project_transposed(raw,xt,rows,di,outputs) {
+  assert(arity("tensor_gemm")==5);
+  nt_shape(raw,outputs*di); nt_shape(xt,di*rows);
+  assert(rows*di*outputs<=50000000);
+  return nt_matmul_fast(raw,xt,outputs,di,rows);
+}
+# Use the alternative only when the activation payload is at most half
+# the weights being projected and there are at least four weight panels.
+# This is a bounded heuristic, not a guarantee of speed on every CPU.
+fn np_projection_policy(n,di,count,tile,block,backend) {
+  if backend!=2 { return 0; }
+  if di>=768 && tile>=1 && tile<=64 && count>=4*block && count>=2*n && n*di<=4194304 && tile*di<=1048576 { return 1; }
+  return 0;
+}
+# Scatter output-major product into a private token-major output tile.
+fn np_write_transposed(dst,y,rows,count,first,take) {
+  nt_shape(dst,rows*count); nt_shape(y,rows*take);
+  assert(first>=0 && floor(first)==first && first+take<=count);
+  let o=0;
+  while o<take {
+    let r=0; let src=o*rows; let at=first+o;
+    while r<rows { dst[at]=y[src+r]; at=at+count; r=r+1; }
+    o=o+1;
+  }
+  return 1;
+}

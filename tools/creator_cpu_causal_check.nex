@@ -1,0 +1,35 @@
+use "../lib/cpu_causal_attention.nex";
+use "../lib/online_attention.nex";
+fn main() {
+  let mode=arg(0); let n=arg(1); let valid=arg(2); let d=arg(3); let dv=arg(4); let tile=arg(5); let variant=arg(6);
+  assert(mode==0 || mode==2); nt_dim(n); nt_dim(valid); nt_dim(d); nt_dim(dv); nt_dim(tile);
+  assert(valid<=n && tile<=n && variant>=0 && variant<=3 && floor(variant)==variant);
+  nt_dim(n*d); nt_dim(n*dv);
+  let q=array(n*d); let k=array(n*d); let v=array(n*dv); let i=0; let scale=1;
+  if variant==1 { scale=128; }
+  while i<len(q) { q[i]=scale*((i*13)%31-15)/7; k[i]=scale*((i*17)%37-18)/19; i=i+1; }
+  i=0; while i<len(v) { v[i]=((i*11)%23-11)/13; i=i+1; }
+  if variant==2 {
+    i=valid*d; while i<len(k) { k[i]=1000000; i=i+1; }
+    i=valid*dv; while i<len(v) { v[i]=1000000; i=i+1; }
+  }
+  if variant==3 {
+    i=(valid-1)*d; while i<valid*d { k[i]=k[i]+10; i=i+1; }
+    i=(valid-1)*dv; while i<valid*dv { v[i]=v[i]+10; i=i+1; }
+  }
+  let prep=list(); if mode==2 { prep=nc_causal_prepare(k,v,n,valid,d,dv); }
+  let cap=nc_query_cap(valid,d,dv); let out=array(n*dv); let first=0;
+  while first<n {
+    let take=min(min(tile,cap),n-first); let a=array(take*d); i=0;
+    while i<len(a) { a[i]=q[first*d+i]; i=i+1; }
+    let z=array(0);
+    if mode==2 { z=nc_causal_prepared(a,prep[0],prep[1],take,valid,d,dv,first); }
+    else {
+      let lo=array(take); let hi=array(take); i=0;
+      while i<take { hi[i]=min(valid,first+i+1); i=i+1; }
+      z=no_mha(a,k,v,lo,hi,take,n,1,d,dv,min(32,n));
+    }
+    i=0; while i<len(z) { out[first*dv+i]=z[i]; i=i+1; } first=first+take;
+  }
+  print("NEX-CPU-CAUSAL/1"); print(out); print("END NEX-CPU-CAUSAL/1");
+}

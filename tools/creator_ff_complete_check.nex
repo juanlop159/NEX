@@ -1,0 +1,18 @@
+# Exercise the entire production FF accumulation, not just the gate/up kernel.
+use "../lib/modern_flow_tiled_ff.nex";
+fn main() {
+  let n=mf_int(arg(0),1,128); let d=mf_int(arg(1),1,3072);
+  let h=mf_int(arg(2),1,1024); let tile=mf_int(arg(3),1,n);
+  let panel=mf_int(arg(4),1,64); let ff=mf_int(arg(5),1,h);
+  let backend=mf_int(arg(6),0,2); assert(backend!=1);
+  let packed=mf_int(arg(7),0,1); let ibase=2; let obase=3;
+  let x=array(n*d); let initial=array(n*d); let i=0;
+  while i<len(x) { x[i]=((i*13)%31-15)/32; initial[i]=((i*5)%19-9)/16; i=i+1; }
+  let a=mft_split(x,n,d,tile); let dst=mft_split(initial,n,d,tile);
+  let s=ne_open("ff.safetensors");
+  if packed==1 { s=mft_bind_io(s,"down-packed.safetensors"); }
+  assert(mft_ff_accumulate(s,a,dst,"input","output",n,d,h,tile,panel,ff,backend,ibase,obase)==1);
+  let actual=mft_flat(dst,n,d,tile); let still=mft_flat(a,n,d,tile); i=0;
+  while i<len(x) { assert(still[i]==x[i]); i=i+1; }
+  print("NEX-FF-COMPLETE/1"); print(actual); print("END NEX-FF-COMPLETE/1");
+}

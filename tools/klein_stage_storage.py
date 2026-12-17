@@ -25,8 +25,8 @@ def usage(root):
                 else:raise ValueError("unsupported job filesystem entry: "+child.name)
     return total,entries
 
-def estimate(job,q,stage):
-    shape=spec(job,stage)
+def estimate(job,q,stage,projected=False):
+    shape=spec(job,stage,projected)
     # The raw stream and committed tensor coexist. Decoder output is
     # copied into the commit directory while the original PNG remains.
     artifact=HEADER.size+8*validate_spec(shape) if shape else q["budget"]["max_png_bytes"]
@@ -35,12 +35,12 @@ def estimate(job,q,stage):
                 stderr_bytes=STDERR,metadata_allowance_bytes=METADATA,
                 stage_reservation_bytes=temporary)
 
-def plan(root,job,q,stage,limit):
+def plan(root,job,q,stage,limit,projected=False):
     need(type(limit) is int and 1<=limit<=MAX_BUDGET,"invalid logical job byte budget")
     used,entries=usage(root)
     total=job["klein"]["steps"]+2
     need(type(stage) is int and 0<=stage<=total,"invalid committed prefix")
-    stages=[estimate(job,q,i) for i in range(stage,total)]
+    stages=[estimate(job,q,i,projected) for i in range(stage,total)]
     next_bytes=stages[0]["stage_reservation_bytes"] if stages else 0
     remaining=sum(x["stage_reservation_bytes"] for x in stages)
     free=os.statvfs(root);available=free.f_bavail*free.f_frsize

@@ -30,7 +30,7 @@ fn mk_velocity_cfg(model,axes,opts) {
   let g=model[4]; let d=g[2]*g[3]; let ni=mf_int(opts[0],1,4095);
   let nt=mf_int(opts[1],1,4095); let n=mf_int(ni+nt,2,4096);
   let tile=mf_int(opts[2],1,n); let panel=mf_int(opts[3],1,1024);
-  let ff=mf_int(opts[4],1,g[4]); let backend=mf_int(opts[5],0,1);
+  let ff=mf_int(opts[4],1,g[4]); let backend=mf_int(opts[5],0,2);
   let ti=min(tile,ni); let tt=min(tile,nt);
   assert(g[3]%2==0 && (axes[0]+axes[1]+axes[2]+axes[3])==g[3]);
   mft_config(n,d,tile); mft_config(ni,d,ti); mft_config(nt,d,tt);

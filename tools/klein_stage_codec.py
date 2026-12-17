@@ -17,10 +17,13 @@ MAX_STDOUT=128*1024*1024
 def need(ok,msg):
     if not ok:raise ValueError(msg)
 
-def spec(job,stage):
+def spec(job,stage,projected=False):
+    need(type(projected) is bool,"invalid projected flag")
     k=job["klein"];v=job["vae"];steps=k["steps"]
     need(type(stage) is int and 0<=stage<=steps+1,"stage out of range")
-    if stage==0:return (1,k["opts"][1],k["geometry"][1],0)
+    if stage==0:
+        if projected:return (3,k["opts"][1],k["geometry"][2]*k["geometry"][3],0)
+        return (1,k["opts"][1],k["geometry"][1],0)
     if stage<=steps:return (2,k["opts"][0],k["geometry"][0],stage)
     return None
 
@@ -28,7 +31,7 @@ def validate_spec(shape):
     kind,n,d,step=shape
     need(all(type(i) is int for i in shape),"noninteger tensor descriptor")
     need(1<=n<=1024 and 1<=d<=7680 and n*d<=MAX_VALUES,"tensor dimensions out of range")
-    need((kind==1 and step==0 and n<=512) or (kind==2 and 1<=step<=200 and d<=128),"invalid tensor kind/step")
+    need((kind in (1,3) and step==0 and n<=512) or (kind==2 and 1<=step<=200 and d<=128),"invalid tensor kind/step")
     return n*d
 
 def line(f):

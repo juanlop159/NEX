@@ -1,0 +1,52 @@
+name: NEX versus Rust CPU benchmark
+on:
+  push:
+    branches: [research/klein-persistent-projection]
+    paths:
+      - 'tests/rust/gemm.rs'
+      - 'tests/rust/gemm_batch.rs'
+      - 'tools/creator_cpu_gemm_batch.nex'
+      - 'tests/nex_rust_gemm_batch_benchmark.py'
+      - 'tests/nex_rust_gemm_benchmark.py'
+      - 'tools/creator_cpu_gemm_check.nex'
+      - 'lib/tensor.nex'
+      - '.github/workflows/nex-rust-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparison:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: macos-15
+            target: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - name: Build exact source
+        run: sh build.sh
+      - name: Compare validated results and wall time
+        run: |
+          rustc -Vv
+          python3 -Bu tests/nex_rust_gemm_benchmark.py "$PWD/bin/nex-${{ matrix.target }}" --out "$RUNNER_TEMP/nex-rust.json"
+          python3 -Bu tests/nex_rust_gemm_batch_benchmark.py "$PWD/bin/nex-${{ matrix.target }}" --out "$RUNNER_TEMP/nex-rust-batch.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nex-rust-${{ matrix.target }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/nex-rust.json
+            ${{ runner.temp }}/nex-rust-batch.json
+          if-no-files-found: error
+          retention-days: 14

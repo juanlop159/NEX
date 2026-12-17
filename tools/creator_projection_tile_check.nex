@@ -1,0 +1,38 @@
+use "../lib/cpu_projection_pack.nex";
+fn main() {
+  let mode=arg(0); let n=arg(1); let di=arg(2); let count=arg(3); let tile=arg(4); let block=arg(5); let exact=arg(6);
+  assert(mode>=0 && mode<=2 && floor(mode)==mode && (exact==0 || exact==1));
+  nt_dim(n); nt_dim(di); nt_dim(count); nt_dim(tile); nt_dim(block); nt_dim(n*di); nt_dim(n*count); assert(tile<=n && block<=count && tile*di*block<=50000000);
+  let x=list(); let xt=list(); let dst=list(); let first=0; let da=7; let db=19; if exact==1 { da=8; db=16; }
+  let selected=mode; if mode==2 { selected=np_projection_policy(n,di,count,tile,block,2); }
+  while first<n {
+    let rows=min(tile,n-first); let a=array(rows*di); let i=0;
+    while i<len(a) { a[i]=(((first*di+i)*13)%31-15)/da; i=i+1; }
+    push(x,a); push(dst,array(rows*count));
+    if selected==1 { push(xt,np_activation_transpose(a,rows,di)); }
+    first=first+rows;
+  }
+  let done=0;
+  while done<count {
+    let take=min(block,count-done); let raw=array(take*di); let i=0;
+    while i<len(raw) { raw[i]=(((done*di+i)*17)%37-18)/db; i=i+1; }
+    let w=array(0);
+    if selected==0 { w=np_oi_transpose(raw,take,di); }
+    let t=0;
+    while t<len(x) {
+      let rows=min(tile,n-t*tile);
+      if selected==1 {
+        let y=np_project_transposed(raw,xt[t],rows,di,take);
+        np_write_transposed(dst[t],y,rows,count,done,take);
+      } else {
+        let y=nt_matmul_fast(x[t],w,rows,di,take); i=0;
+        while i<len(y) { dst[t][floor(i/take)*count+done+i%take]=y[i]; i=i+1; }
+      }
+      t=t+1;
+    }
+    done=done+take;
+  }
+  let out=array(n*count); let t=0;
+  while t<len(dst) { let i=0; while i<len(dst[t]) { out[t*tile*count+i]=dst[t][i]; i=i+1; } t=t+1; }
+  print("NEX-PROJECTION-TILE/1"); print(selected); print(out); print("END NEX-PROJECTION-TILE/1");
+}
