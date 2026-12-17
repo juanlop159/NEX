@@ -122,7 +122,14 @@ def main():
         spread_pred[i]=spread_target[i]=900000.
         spread_pred[j]=spread_target[j]=-900000.
         duplicate=tracks.copy();duplicate[f]=duplicate[0]
-        no_gap=tracks.copy();no_gap[1]=0
+        no_gap=tracks.copy()
+        # Make exactly the first track continuously visible, without
+        # introducing collisions with any of the other tracks.
+        for t in range(f):
+            if no_gap[t]<0:
+                used={tracks[j*f+t] for j in range(1,len(tracks)//f)}
+                no_gap[t]=next(p for p in range(w*h) if p not in used)
+        assert all(p>=0 for p in no_gap[:f])
         for p,t,pts in ((high_pred,high_target,tracks),(spread_pred,spread_target,tracks),
                         (pred,target,duplicate),(pred,target,no_gap)):
             path.write_text(json.dumps(dict(schema='nex-identity-fixture/1',pred=p,target=t,tracks=pts)))
