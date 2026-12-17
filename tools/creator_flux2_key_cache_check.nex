@@ -1,0 +1,24 @@
+# Compare identical arithmetic with key-cache enabled and disabled.
+use "../lib/flux2_vae_attention.nex";
+fn main() {
+  let h=mf_int(arg(0),1,32); let w=mf_int(arg(1),1,32);
+  let c=mf_int(arg(2),1,32); let tile=mf_int(arg(3),1,1024);
+  let backend=mf_int(arg(4),0,2);
+  assert(fv_key_cache_policy(512,512,1)==1);
+  assert(fv_key_cache_policy(513,512,1)==0);
+  assert(fv_key_cache_policy(16,4,16)==0);
+  let q=fv_zero(h,w,c,tile); let k=fv_zero(h,w,c,tile); let v=fv_zero(h,w,c,tile);
+  let i=0;
+  while i<h*w*c {
+    let p=floor(i/c); let j=i%c;
+    fv_set(q,p,c,j,tile,((i*13)%37-18)/16);
+    fv_set(k,p,c,j,tile,((i*17)%41-20)/32);
+    fv_set(v,p,c,j,tile,((i*19)%43-21)/16);
+    i=i+1;
+  }
+  let a=fv_attention_cached(q,k,v,h,w,c,tile,backend,0);
+  let b=fv_attention_cached(q,k,v,h,w,c,tile,backend,1);
+  let x=fv_flat(a,h,w,c,tile); let y=fv_flat(b,h,w,c,tile);
+  i=0; while i<len(x) { assert(x[i]==y[i]); i=i+1; }
+  print("NEX-FLUX2-KEY-CACHE/1"); print(y); print("END NEX-FLUX2-KEY-CACHE/1");
+}
