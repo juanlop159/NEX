@@ -33,15 +33,17 @@ fn nir_loss_reference(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mix
 # Share the exact forward trajectories and decoded frames across objectives.
 # Keep separate adjoint accumulations to preserve the public nested base
 # gradient and the reference's per-bank normalization/reduction order.
-fn nir_loss_shared(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad) {
-  assert(len(bank)>0 && (grad==0 || grad==1));
+fn nir_loss_shared_mode(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad,joint) {
+  assert(len(bank)>0 && (grad==0 || grad==1) && (joint==0 || joint==1));
   assert(appearance>=0 && appearance<=4 && reappear>=0 && reappear<=4);
   assert(contrast>=0 && contrast<=4 && accel>=0 && accel<=4 && mixed>=0 && mixed<=4);
   if appearance==0 && reappear==0 && contrast==0 {
-    return nir_loss_reference(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad);
+    let old=nir_loss_reference(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad);
+    if joint==1 { return nir_joint_view(old); } return old;
   }
   let metrics=array(13); let motion=array(6); let rows=list(); let motion_rows=list();
-  let ident=array(3); let ids=list(); let base_grad=array(len(ck[3])); let id_grad=array(len(ck[3]));
+  let ident=array(3); let ids=list(); let base_grad=array(0); let id_grad=array(len(ck[3]));
+  if joint==0 { base_grad=array(len(ck[3])); }
   let i=0;
   while i<len(bank) {
     let r=bank[i]; let l=r[0]; let f=l[1]; let w=l[2]; let h=l[3];
@@ -66,23 +68,45 @@ fn nir_loss_shared(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,
     k=0; while k<3 { ident[k]=ident[k]+(qa[0][k]+qb[0][k])/(2*len(bank)); k=k+1; }
     let ir=list(); push(ir,qa[0]); push(ir,qb[0]); push(ids,ir);
     if grad {
-      let da=npt_decode_back(ck[0][0],a[steps],ga,l);
-      let db=npt_decode_back(ck[0][0],b[steps],gb,l);
-      npt_reverse(ck,r[4],l,a,steps,method,da,base_grad); npt_reverse(ck,r[5],l,b,steps,method,db,base_grad);
-      let ia=npt_decode_back(ck[0][0],a[steps],qa[1],l);
-      let ib=npt_decode_back(ck[0][0],b[steps],qb[1],l);
-      npt_reverse(ck,r[4],l,a,steps,method,ia,id_grad); npt_reverse(ck,r[5],l,b,steps,method,ib,id_grad);
+      if joint==1 {
+        # The VJP is linear in its terminal covector. The identity term
+        # has half the per-pair weight, before the common bank average.
+        k=0; while k<len(x) { ga[k]=ga[k]+qa[1][k]/2; gb[k]=gb[k]+qb[1][k]/2; k=k+1; }
+        let da=npt_decode_back(ck[0][0],a[steps],ga,l);
+        let db=npt_decode_back(ck[0][0],b[steps],gb,l);
+        npt_reverse(ck,r[4],l,a,steps,method,da,id_grad); npt_reverse(ck,r[5],l,b,steps,method,db,id_grad);
+      } else {
+        let da=npt_decode_back(ck[0][0],a[steps],ga,l);
+        let db=npt_decode_back(ck[0][0],b[steps],gb,l);
+        npt_reverse(ck,r[4],l,a,steps,method,da,base_grad); npt_reverse(ck,r[5],l,b,steps,method,db,base_grad);
+        let ia=npt_decode_back(ck[0][0],a[steps],qa[1],l);
+        let ib=npt_decode_back(ck[0][0],b[steps],qb[1],l);
+        npt_reverse(ck,r[4],l,a,steps,method,ia,id_grad); npt_reverse(ck,r[5],l,b,steps,method,ib,id_grad);
+      }
     }
     i=i+1;
   }
   i=0;
-  while i<len(base_grad) {
-    base_grad[i]=base_grad[i]/len(bank);
-    id_grad[i]=base_grad[i]+id_grad[i]/(2*len(bank)); i=i+1;
+  while i<len(id_grad) {
+    if joint==1 { id_grad[i]=id_grad[i]/len(bank); }
+    else { base_grad[i]=base_grad[i]/len(bank); id_grad[i]=base_grad[i]+id_grad[i]/(2*len(bank)); }
+    i=i+1;
   }
   let base=list(); push(base,metrics); push(base,base_grad); push(base,rows); push(base,motion); push(base,motion_rows);
   let out=list(); push(out,base); push(out,metrics[0]+nic_total(ident,appearance,reappear,contrast));
   push(out,ident); push(out,id_grad); push(out,ids); return out;
+}
+# Compact training view deliberately does not expose the component-only
+# base gradient. Metrics and guard rows retain their original layout.
+fn nir_joint_view(old) {
+  let base=list(); push(base,old[0][0]); push(base,array(0)); push(base,old[0][2]); push(base,old[0][3]); push(base,old[0][4]);
+  let out=list(); push(out,base); push(out,old[1]); push(out,old[2]); push(out,old[3]); push(out,old[4]); return out;
+}
+fn nir_loss_shared(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad) {
+  return nir_loss_shared_mode(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad,0);
+}
+fn nir_loss_joint(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad) {
+  return nir_loss_shared_mode(ck,bank,ta,tb,steps,method,spatial,temporal,pair,accel,mixed,appearance,reappear,contrast,grad,1);
 }
 # Keep the original route as the training default until full trajectory
 # parity is independently validated on this branch.
