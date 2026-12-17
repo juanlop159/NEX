@@ -38,6 +38,16 @@ fn fv_silu(a,h,w,c,tile) {
 # One set of group statistics for the entire feature map, never per tile.
 # Two passes, population variance, then affine transform.
 fn fv_groupnorm(x,gain,bias,h,w,c,tile,groups,eps) {
+  return fv_groupnorm_impl(x,gain,bias,h,w,c,tile,groups,eps,0);
+}
+fn fv_groupnorm_silu(x,gain,bias,h,w,c,tile,groups,eps) {
+  return fv_groupnorm_impl(x,gain,bias,h,w,c,tile,groups,eps,1);
+}
+# Fuse only the final affine/activation pass. Global statistics and
+# floating-point evaluation order are unchanged. Validate each normalized
+# value before applying the same activation as the separated route.
+fn fv_groupnorm_impl(x,gain,bias,h,w,c,tile,groups,eps,activate) {
+  mf_int(activate,0,1);
   let n=fv_check(x,h,w,c,tile); mf_int(groups,1,c); assert(c%groups==0 && eps>0 && eps<=1);
   nt_shape(gain,c); nt_shape(bias,c); nt_finite(gain); nt_finite(bias);
   let width=c/groups; let mean=array(groups); let var=array(groups);
@@ -55,8 +65,12 @@ fn fv_groupnorm(x,gain,bias,h,w,c,tile,groups,eps) {
   while t<n {
     let a=x[t]; let b=array(len(a)); let j=0;
     while j<len(a) {
-      let ch=j%c; let g=floor(ch/width); b[j]=(a[j]-mean[g])/var[g]*gain[ch]+bias[ch]; j=j+1;
-    } nt_finite(b); push(out,b); t=t+1;
+      let ch=j%c; let g=floor(ch/width);
+      let v=(a[j]-mean[g])/var[g]*gain[ch]+bias[ch];
+      assert(abs(v)<=1e100);
+      if activate==1 { v=nx_silu(v); }
+      b[j]=v; j=j+1;
+    } push(out,b); t=t+1;
   } return out;
 }
 fn fv_up(x,h,w,c,tile) {
