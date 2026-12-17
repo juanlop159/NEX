@@ -20,6 +20,26 @@ fn main() {
     fv_set(x,floor(i/ci),ci,i%ci,tile,((i*13)%37-18)/16);
     i=i+1;
   }
+  # Direct layout checks against the pre-optimization element formulas.
+  let take=min(panel,co); let di=ci*k*k; let raw=array(di*take);
+  i=0; while i<len(raw) { raw[i]=((i*17)%41-20)/32; i=i+1; }
+  let packed=fv_pack_conv_weights(raw,ci,k,take);
+  i=0; while i<len(packed) {
+    let p=floor(i/take); let ch=p%ci; let off=floor(p/ci);
+    assert(packed[i]==raw[(i%take)*di+ch*k*k+off]); i=i+1;
+  }
+  let dst=fv_zero(h,w,co,tile); let ref=fv_zero(h,w,co,tile);
+  let start=min(1,h*w-1); let rows=min(h*w-start,tile+1); let first=co-take;
+  let y=array(rows*take); let bias=array(co);
+  i=0; while i<len(y) { y[i]=((i*11)%29-14)/16; i=i+1; }
+  i=0; while i<co { bias[i]=((i*7)%13-6)/32; i=i+1; }
+  fv_scatter_panel(dst,y,bias,start,rows,co,first,take,tile);
+  i=0; while i<len(y) {
+    let p=start+floor(i/take); let ch=first+i%take;
+    fv_set(ref,p,co,ch,tile,y[i]+bias[ch]); i=i+1;
+  }
+  let d=fv_flat(dst,h,w,co,tile); let e=fv_flat(ref,h,w,co,tile);
+  i=0; while i<len(d) { assert(d[i]==e[i]); i=i+1; }
   let s=ne_open("conv-probe.safetensors");
   let original=fv_flat(x,h,w,ci,tile);
   let a=fv_conv_cached(s,x,"probe",h,w,ci,co,k,rank,tile,panel,backend,0);
