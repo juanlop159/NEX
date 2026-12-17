@@ -39,6 +39,7 @@ jobs:
         run: |
           python3 -B tests/flux2_vae_check.py
           python3 -B tests/flux2_vae_plan_check.py
+          python3 -B tests/flux2_vae_owned_map_reference.py
           python3 -B tests/qwen_klein_vae_check.py
       - name: Scalar runtime
         run: |
