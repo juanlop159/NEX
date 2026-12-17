@@ -1,5 +1,36 @@
 # Exact separated/fused normalization and spatial layout diagnostics.
 use "../lib/flux2_vae_attention.nex";
+# Historical element-wise channel routing, independent of the new map.
+fn fvs_norm_reference(x,gain,bias,h,w,c,tile,groups) {
+  let width=c/groups; let mean=array(groups); let var=array(groups);
+  let t=0;
+  while t<len(x) {
+    let a=x[t]; let j=0;
+    while j<len(a) {
+      let g=floor((j%c)/width); mean[g]=mean[g]+a[j]; j=j+1;
+    } t=t+1;
+  }
+  let i=0; while i<groups { mean[i]=mean[i]/(h*w*width); i=i+1; }
+  t=0;
+  while t<len(x) {
+    let a=x[t]; let j=0;
+    while j<len(a) {
+      let g=floor((j%c)/width); let v=a[j]-mean[g];
+      var[g]=var[g]+v*v; j=j+1;
+    } t=t+1;
+  }
+  i=0; while i<groups { var[i]=sqrt(var[i]/(h*w*width)+0.000001); i=i+1; }
+  let out=array(h*w*c); t=0;
+  while t<len(x) {
+    let a=x[t]; let j=0;
+    while j<len(a) {
+      let ch=j%c; let g=floor(ch/width);
+      let v=(a[j]-mean[g])/var[g]*gain[ch]+bias[ch];
+      assert(abs(v)<=1e100);
+      out[t*tile*c+j]=nx_silu(v); j=j+1;
+    } t=t+1;
+  } return out;
+}
 fn main() {
   let h=mf_int(arg(0),1,16); let w=mf_int(arg(1),1,16);
   let c=mf_int(arg(2),1,32); let tile=mf_int(arg(3),1,1024);
@@ -17,7 +48,8 @@ fn main() {
   let separate=fv_silu(fv_groupnorm(x,gain,bias,h,w,c,tile,groups,0.000001),h,w,c,tile);
   let a=fv_flat(fused,h,w,c,tile); let b=fv_flat(separate,h,w,c,tile);
   let after=fv_flat(x,h,w,c,tile);
-  i=0; while i<len(a) { assert(a[i]==b[i]); assert(original[i]==after[i]); i=i+1; }
+  let ref=fvs_norm_reference(x,gain,bias,h,w,c,tile,groups);
+  i=0; while i<len(a) { assert(a[i]==b[i] && a[i]==ref[i]); assert(original[i]==after[i]); i=i+1; }
   let up=fv_flat(fv_up(x,h,w,c,tile),2*h,2*w,c,tile);
   let p=fv_zero(h,w,4*c,tile); let mean=array(4*c); let var=array(4*c);
   i=0; while i<h*w*4*c {
