@@ -1,0 +1,13 @@
+# Stable SwiGLU of paired output-major panels over a shared activation tile.
+use "cpu_projection_pack.nex";
+use "transformer.nex";
+fn np_ff_policy(n,d,hidden,tile,ff,block,backend) {
+  if backend==2 && d>=768 && tile<=64 && ff>=64 && hidden>=4*ff && hidden>=2*n && n*d<=4194304 && tile*d<=1048576 && block>=1 { return 1; }
+  return 0;
+}
+fn np_swiglu_tile(gate,up,xt,rows,d,take) {
+  let g=np_project_transposed(gate,xt,rows,d,take);
+  let u=np_project_transposed(up,xt,rows,d,take);
+  let i=0; while i<len(g) { g[i]=nx_silu(g[i])*u[i]; i=i+1; }
+  nt_finite(g); return g;
+}
