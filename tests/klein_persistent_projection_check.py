@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
-from klein_stage_codec import HEADER,MAGIC,START,END,spec,validate_spec,stream_to_tensor,inspect_tensor
+from klein_stage_codec import HEADER,MAGIC,START,END,spec,validate_spec,stream_to_tensor,inspect_tensor,stdout_limit,MAX_STDOUT
 from klein_stage_storage import estimate
 
 def refuse(fn,*args):
@@ -41,5 +41,22 @@ def main():
         refuse(inspect_tensor,file,shape)
         file.write_bytes(original)
         assert inspect_tensor(file,shape)==receipt
-    print("PASS projected checkpoint identity, exact binary64 transport, storage and mode isolation")
+        # Legal maximal-width tokens in single-value records must fit
+        # within the same limit used by the launcher and storage planner.
+        wide=(3,1,4096,0)
+        token=b"1."+b"0"*30
+        assert len(token)==32
+        stream=START+(b"["+token+b"]\n")*4096+END
+        assert len(stream)<=stdout_limit(wide)
+        wide_file=root/"wide.f64"
+        result=stream_to_tensor(io.BytesIO(stream),wide_file,wide)
+        assert result==inspect_tensor(wide_file,wide)
+        assert wide_file.read_bytes()[HEADER.size:]==struct.pack("<4096d",*([1.]*4096))
+        # Excess whitespace cannot evade the shared byte admission cap.
+        tiny=(3,1,1,0)
+        oversized=START+b"["+b" "*stdout_limit(tiny)+b"1]\n"+END
+        refuse(stream_to_tensor,io.BytesIO(oversized),root/"oversized.f64",tiny)
+        assert stdout_limit((1,512,7680,0))<=MAX_STDOUT
+    assert estimate(job,q,0,True)["stdout_bytes"]==stdout_limit(projected)
+    print("PASS projected checkpoint identity, exact binary64 transport, storage, mode isolation and byte budget")
 if __name__=="__main__":main()
