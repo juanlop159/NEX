@@ -1,0 +1,56 @@
+name: NEX resident identity objective
+on:
+  push:
+    branches: [research/video-identity-resident-moments]
+  pull_request:
+    paths:
+      - 'tools/creator_video_identity_resident_bench.nex'
+      - 'tests/rust/video_identity_resident.rs'
+      - 'tests/nex_video_identity_resident*.py'
+      - 'lib/neural_identity_moments.nex'
+      - 'lib/neural_identity_correspondence.nex'
+      - 'tests/nex_rust_video_identity_benchmark.py'
+      - 'tests/nex_video_runtime_attribution.py'
+      - '.github/workflows/nex-video-identity-resident.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: linux-amd64}
+          - {os: macos-15, target: darwin-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - name: Verify benchmark acceptance contracts
+        run: |
+          python3 -Bu tests/nex_video_identity_resident_check.py
+          python3 -Bu tests/neural_identity_moments_check.py
+      - name: Build and compile before execution
+        run: |
+          sh build.sh
+          "$PWD/bin/nex-${{ matrix.target }}" check tools/creator_video_identity_resident_bench.nex
+      - name: Validate both numerical objectives natively
+        run: |
+          python3 -Bu tests/neural_identity_correspondence_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -Bu tests/neural_identity_moments_check.py "$PWD/bin/nex-${{ matrix.target }}"
+      - name: Measure equivalent warmed objectives
+        run: python3 -Bu tests/nex_video_identity_resident.py "$PWD/bin/nex-${{ matrix.target }}" --out "$RUNNER_TEMP/resident.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nex-video-resident-${{ matrix.target }}-${{ github.sha }}
+          path: ${{ runner.temp }}/resident.json
+          if-no-files-found: error
+          retention-days: 14
