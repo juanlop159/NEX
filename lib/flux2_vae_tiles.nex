@@ -68,25 +68,34 @@ fn fv_groupnorm_impl(x,gain,bias,h,w,c,tile,groups,eps,activate) {
   let n=fv_check(x,h,w,c,tile); mf_int(groups,1,c); assert(c%groups==0 && eps>0 && eps<=1);
   nt_shape(gain,c); nt_shape(bias,c); nt_finite(gain); nt_finite(bias);
   let width=c/groups; let mean=array(groups); let var=array(groups);
+  # Channel-to-group map shared across the three passes, at most 512 slots.
+  let channel_group=array(c); let ch=0;
+  while ch<c { channel_group[ch]=floor(ch/width); ch=ch+1; }
   let t=0; while t<n {
-    let a=x[t]; let j=0;
-    while j<len(a) { let g=floor((j%c)/width); mean[g]=mean[g]+a[j]; j=j+1; } t=t+1;
+    let a=x[t]; let j=0; let ch=0;
+    while j<len(a) {
+      let g=channel_group[ch]; mean[g]=mean[g]+a[j];
+      j=j+1; ch=ch+1; if ch==c { ch=0; }
+    } t=t+1;
   }
   let i=0; while i<groups { mean[i]=mean[i]/(h*w*width); i=i+1; }
   t=0; while t<n {
-    let a=x[t]; let j=0;
-    while j<len(a) { let g=floor((j%c)/width); let v=a[j]-mean[g]; var[g]=var[g]+v*v; j=j+1; } t=t+1;
+    let a=x[t]; let j=0; let ch=0;
+    while j<len(a) {
+      let g=channel_group[ch]; let v=a[j]-mean[g]; var[g]=var[g]+v*v;
+      j=j+1; ch=ch+1; if ch==c { ch=0; }
+    } t=t+1;
   }
   i=0; while i<groups { var[i]=sqrt(var[i]/(h*w*width)+eps); i=i+1; }
   let out=list(); t=0;
   while t<n {
-    let a=x[t]; let b=array(len(a)); let j=0;
+    let a=x[t]; let b=array(len(a)); let j=0; let ch=0;
     while j<len(a) {
-      let ch=j%c; let g=floor(ch/width);
+      let g=channel_group[ch];
       let v=(a[j]-mean[g])/var[g]*gain[ch]+bias[ch];
       assert(abs(v)<=1e100);
       if activate==1 { v=nx_silu(v); }
-      b[j]=v; j=j+1;
+      b[j]=v; j=j+1; ch=ch+1; if ch==c { ch=0; }
     } push(out,b); t=t+1;
   } return out;
 }
