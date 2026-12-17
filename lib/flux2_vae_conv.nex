@@ -33,8 +33,14 @@ fn fv_gather(x,h,w,ci,k,tile,first,rows) {
 fn fv_conv_rows_cap(tile,di,take) {
   return min(tile,min(floor(1048576/di),floor(50000000/(di*take))));
 }
-fn fv_patch_cache_policy(n,di,co,block) {
-  if co>block && n*di<=262144 { return 1; } return 0;
+fn fv_patch_cache_policy(n,di,co,block,tile) {
+  if co<=block || n*di>262144 { return 0; }
+  # Two full panels always reuse; one full and one tail must have
+  # the same effective row window or the cache saves no gathering.
+  if co>=2*block { return 1; }
+  let full=min(n,fv_conv_rows_cap(tile,di,block));
+  let tail=min(n,fv_conv_rows_cap(tile,di,co-block));
+  if full==tail { return 1; } return 0;
 }
 fn fv_conv(s,x,name,h,w,ci,co,k,rank,tile,panel,backend) {
   return fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,1);
@@ -48,9 +54,9 @@ fn fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache) {
   let out=fv_zero(h,w,co,tile);
   let block=min(panel,floor(1048576/di)); assert(block>=1);
   mf_int(allow_cache,0,1);
-  let cached=0; let bank=list(); let cache_cap=fv_conv_rows_cap(tile,di,min(block,co));
+  let cached=0; let bank=list(); let cache_cap=min(h*w,fv_conv_rows_cap(tile,di,min(block,co)));
   assert(cache_cap>=1);
-  if allow_cache==1 { cached=fv_patch_cache_policy(h*w,di,co,block); }
+  if allow_cache==1 { cached=fv_patch_cache_policy(h*w,di,co,block,tile); }
   if cached==1 {
     let start=0;
     while start<h*w {
@@ -68,7 +74,7 @@ fn fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache) {
       let p=floor(i/take); let ch=p%ci; let off=floor(p/ci);
       weight[i]=raw[(i%take)*di+ch*k*k+off]; i=i+1;
     }
-    let rows_cap=fv_conv_rows_cap(tile,di,take);
+    let rows_cap=min(h*w,fv_conv_rows_cap(tile,di,take));
     assert(rows_cap>=1); let start=0;
     while start<h*w {
       let rows=min(rows_cap,h*w-start); let patch=array(0);
