@@ -1,0 +1,13 @@
+# Runtime attribution for video identity
+
+Kalel's exact-head Linux audit of #152, 813e68f830410fd68eb2f6be7ca14cf8e091e5a5 (https://github.com/juanlop159/NEX/pull/152#issuecomment-7819379478), passed native run/interpret correspondence and moments, and verified 12 paired cases against the independent oracle. NEX source process medians were 1.223–2.053 s, Rust 1.807–4.255 ms; median case ratio 519.3x in Rust's favor. CPU affinity was fixed, but another workload shared the host. This is exploratory end-to-end process evidence, not isolated kernel or video-generation timing.
+
+The actual CLI self-compiles for run and loads validated precompiled JSON bytecode for exec. The historical benchmark entry imports a larger training module for two helper functions. The new lean entry uses local integer-range validation and numeric-array serialization and retains the same production nic_detail, fixtures, repeat checksum, and complete payload. No objective, weights, tolerance, golden, runtime or existing entrypoint changes.
+
+The harness measures five routes: full source, lean source, full precompiled bytecode, lean precompiled bytecode, optimized Rust. It builds bytecode and Rust once and records those build durations separately; cached execution still includes process startup, bytecode loading/validation, fixtures, objective and JSON. Warmups and every measured sample must pass the existing strict independent oracle. Small cases also validate interpret-bc. There are five cases up to 64 frames/32 tracks/eight repetitions, with rotating and reversing order, raw samples, medians, digests and CPU affinity where available. The three ratios indicate source versus cached full, full versus lean source, and cached lean versus Rust. Differences cannot be interpreted as exact kernel times. The host-only mock check tests acceptance, ratios, rotation and rejection on four positions; not native execution. No new timing has been measured in the author environment (no nex/rustc, DNS checkout fails).
+
+    python3 -Bu tests/nex_video_runtime_attribution_check.py
+    python3 -Bu tests/nex_video_runtime_attribution.py /absolute/nex --quick --out /new/attribution.json
+    python3 -Bu tests/nex_video_runtime_attribution.py /absolute/nex --out /new/full-attribution.json
+
+Use the existing optimized Rust flags and ideally an otherwise idle host; on Linux optionally pin the harness to an available CPU with taskset. Keep both positive and negative results. This separate branch does not move either audited head. Apple Silicon and exact-head CI, including upstream gates, remain mandatory before main integration. The moments experiment is separate and is not benchmarked here.

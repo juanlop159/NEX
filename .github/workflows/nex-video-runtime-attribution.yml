@@ -1,0 +1,52 @@
+name: NEX video runtime attribution
+on:
+  push:
+    branches: [research/video-identity-runtime-attribution]
+  pull_request:
+    paths:
+      - 'tools/creator_video_identity_lean_bench.nex'
+      - 'tests/nex_video_runtime_attribution*.py'
+      - 'tests/nex_rust_video_identity_benchmark.py'
+      - 'lib/neural_identity_correspondence.nex'
+      - '.github/workflows/nex-video-runtime-attribution.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  attribution:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: linux-amd64}
+          - {os: macos-15, target: darwin-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - name: Validate host harnesses
+        run: |
+          python3 -Bu tests/nex_rust_video_identity_harness_check.py
+          python3 -Bu tests/nex_video_runtime_attribution_check.py
+      - name: Build and compile both entries
+        run: |
+          sh build.sh
+          "$PWD/bin/nex-${{ matrix.target }}" check tools/creator_video_identity_bench.nex
+          "$PWD/bin/nex-${{ matrix.target }}" check tools/creator_video_identity_lean_bench.nex
+      - name: Native correspondence gate
+        run: python3 -Bu tests/neural_identity_correspondence_check.py "$PWD/bin/nex-${{ matrix.target }}"
+      - name: Paired runtime attribution
+        run: python3 -Bu tests/nex_video_runtime_attribution.py "$PWD/bin/nex-${{ matrix.target }}" --out "$RUNNER_TEMP/attribution.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nex-video-runtime-attribution-${{ matrix.target }}-${{ github.sha }}
+          path: ${{ runner.temp }}/attribution.json
+          if-no-files-found: error
+          retention-days: 14
