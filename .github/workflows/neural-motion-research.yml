@@ -32,6 +32,8 @@ jobs:
         run: |
           python3 -Bu tests/motion_confirmation_audit_check.py
           python3 -Bu tests/neural_motion_confirmation_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
+      - name: Check isolated shared-forward exact parity and call counts
+        run: python3 -Bu tests/neural_identity_shared_surrogate_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
       - name: Check annotated identity correspondence and full rollout
         run: |
           python3 -Bu tests/neural_identity_correspondence_check.py "$PWD/bin/nex-linux-amd64" --route "${{ matrix.route }}"
