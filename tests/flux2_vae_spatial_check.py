@@ -39,7 +39,7 @@ def main():
                 print(*args,route,"max_abs_error",error,flush=True)
             assert outputs[0]==outputs[1]
         for route in ("run","interpret"):
-            # With the given ramp, the second pixel's normalized first
+            # With the given ramp, the third pixel's normalized first
             # channel is positive, so affine normalization exceeds 1e100.
             for mode in (1,2):
                 proc=invoke(route,(1,3,4,2,2),mode)
