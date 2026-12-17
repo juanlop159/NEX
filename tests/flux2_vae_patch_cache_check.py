@@ -31,10 +31,12 @@ def main():
     if not __debug__:raise SystemExit("assertions required")
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("nex",type=Path);p.add_argument("--vision",action="store_true")
+    p.add_argument("--case-index",type=int,choices=range(len(CASES)),help="isolate one zero-based case for diagnosis")
     a=p.parse_args();exe=a.nex.resolve(strict=True)
+    cases=CASES if a.case_index is None else (CASES[a.case_index],)
     with tempfile.TemporaryDirectory() as tmp:
         work=Path(tmp);path=work/"conv-probe.safetensors"
-        for h,w,ci,co,k,rank,tile,panel in CASES:
+        for h,w,ci,co,k,rank,tile,panel in cases:
             weights,bias=checkpoint(path,ci,co,k,rank);frozen=path.read_bytes()
             x=[((i*13)%37-18)/16 for i in range(h*w*ci)]
             want=conv(x,h,w,ci,co,k,weights,bias);outputs={}
@@ -49,6 +51,7 @@ def main():
                     outputs[backend,route]=y
                     print(h,w,ci,co,k,rank,tile,panel,backend,route,"max_abs_error",error,flush=True)
                 assert outputs[backend,"run"]==outputs[backend,"interpret"]
+    if a.case_index is not None:print("DIAGNOSTIC subset only",a.case_index)
     print("PASS exact cached/uncached convolution, independent spatial oracle and checkpoint preservation")
 
 if __name__=="__main__":main()
