@@ -69,8 +69,8 @@ fn fv_groupnorm_impl(x,gain,bias,h,w,c,tile,groups,eps,activate) {
   nt_shape(gain,c); nt_shape(bias,c); nt_finite(gain); nt_finite(bias);
   let width=c/groups; let mean=array(groups); let var=array(groups);
   # Channel-to-group map shared across the three passes, at most 512 slots.
-  let channel_group=array(c); let ch=0;
-  while ch<c { channel_group[ch]=floor(ch/width); ch=ch+1; }
+  let channel_group=array(c); let map_ch=0;
+  while map_ch<c { channel_group[map_ch]=floor(map_ch/width); map_ch=map_ch+1; }
   let t=0; while t<n {
     let a=x[t]; let j=0; let ch=0;
     while j<len(a) {
