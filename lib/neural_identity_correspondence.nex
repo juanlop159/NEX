@@ -14,15 +14,31 @@ fn nic_geometry(tracks,f,w,h) {
         counts[0]=counts[0]+1;
         if prev>=0 && t-prev>1 { counts[1]=counts[1]+1; gaps=gaps+1; }
         prev=t;
-        let j=0; while j<i {
-          let other=tracks[j*f+t];
-          if other>=0 { assert(p!=other); counts[2]=counts[2]+1; }
-          j=j+1;
-        }
       }
       t=t+1;
     }
     assert(gaps>0); i=i+1;
+  }
+  # Each frame has at most 32 occupied pixels. A 64-slot table
+  # bounds scratch independently of resolution; epoch tags avoid clears.
+  # Pair counts depend only on the number already visible in this frame.
+  let pixels=array(64); let epochs=array(64); let t=0;
+  while t<f {
+    let visible=0; let i=0; let epoch=t+1;
+    while i<k {
+      let p=tracks[i*f+t];
+      if p>=0 {
+        let slot=p-floor(p/64)*64;
+        while epochs[slot]==epoch {
+          assert(pixels[slot]!=p);
+          slot=slot+1; if slot==64 { slot=0; }
+        }
+        pixels[slot]=p; epochs[slot]=epoch;
+        counts[2]=counts[2]+visible; visible=visible+1;
+      }
+      i=i+1;
+    }
+    t=t+1;
   }
   assert(counts[0]>0 && counts[1]>0 && counts[2]>0); return counts;
 }
