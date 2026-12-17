@@ -10,5 +10,5 @@ fn main() {
     g[0]=3; g[1]=2; g[2]=8; g[3]=8; g[4]=6; g[5]=4; g[6]=2;
   }
   let a=fv_plan(ph,pw,g,itile,tile,panel,backend,allow);
-  print("NEX-FLUX2-PLAN/2"); print(a); print("END NEX-FLUX2-PLAN/2");
+  print("NEX-FLUX2-PLAN/3"); print(a); print("END NEX-FLUX2-PLAN/3");
 }
