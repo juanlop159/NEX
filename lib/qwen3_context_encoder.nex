@@ -1,5 +1,6 @@
 # Qwen3 BF16 reference context encoder. No autoregressive generation.
 use "qwen3_context_attention.nex";
+use "modern_flow_tiled_ff.nex";
 fn qw_norm(x,p,n,d,tile,eps) {
   mft_check(x,n,d,tile); let gain=qw_param(p); let out=list(); let t=0;
   while t<len(x) { push(out,nx_rms(x[t],gain,mft_rows(n,tile,t),d,eps)); t=t+1; }
@@ -12,14 +13,20 @@ fn qw_add(a,b,n,d,tile) {
 }
 fn qw_ff(x,p,g,n,tile,panel,ff,backend) {
   let d=g[1]; let h=g[5]; let y=mft_zero(n,d,tile); let first=0;
+  let xt=mft_ff_prepare(x,n,d,h,tile,panel,ff,backend);
   while first<h {
     let take=min(ff,h-first);
-    let a=qw_project(p[8],x,n,d,h,first,take,tile,panel,backend);
-    let b=qw_project(p[9],x,n,d,h,first,take,tile,panel,backend);
-    let t=0;
-    while t<len(a) {
-      let z=a[t]; let u=b[t]; let i=0;
-      while i<len(z) { z[i]=nx_silu(z[i])*u[i]; i=i+1; } t=t+1;
+    let a=list();
+    if len(xt)>0 {
+      a=mft_ff_gate_window(p[8][0],p[8][1],p[9][0],p[9][1],xt,n,d,first,first,take,tile,panel);
+    } else {
+      a=qw_project(p[8],x,n,d,h,first,take,tile,panel,backend);
+      let b=qw_project(p[9],x,n,d,h,first,take,tile,panel,backend);
+      let t=0;
+      while t<len(a) {
+        let z=a[t]; let u=b[t]; let i=0;
+        while i<len(z) { z[i]=nx_silu(z[i])*u[i]; i=i+1; } t=t+1;
+      }
     }
     qw_accumulate(p[10],a,y,n,h,d,first,take,tile,panel,backend); first=first+take;
   } return y;
