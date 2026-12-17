@@ -104,16 +104,31 @@ def main():
                 q=run(exe,route,'creator_identity_moments_check.nex',d,f,w,h,500,750,1250)
                 assert q.returncode==0,q.stderr
                 got=json.loads(q.stdout);assert got['schema']=='nex-identity-moments/1'
-                compare((got['metrics'],got['grad'],got['counts'],got['distinct']),want)
+                fields=(got['metrics'],got['grad'],got['counts'],got['distinct'])
+                compare(fields,want)
+                ref=run(exe,route,'creator_identity_correspondence_check.nex',d,f,w,h,500,750,1250)
+                assert ref.returncode==0,ref.stderr
+                reference=json.loads(ref.stdout)
+                assert reference['schema']=='nex-identity-correspondence/1'
+                compare(fields,(reference['metrics'],reference['grad'],reference['counts'],reference['distinct']))
                 assert path.read_bytes()==raw;outputs.append(got)
             assert outputs[0]==outputs[1]
         f,w,h,tracks,pred,target=cases[1]
         i=next((j%f*w*h+p)*3 for j,p in enumerate(tracks) if p>=0)
-        pred[i]=1e7;target[i]=1e7
-        path.write_text(json.dumps(dict(schema='nex-identity-fixture/1',pred=pred,target=target,tracks=tracks)))
-        for route in ('run','interpret'):
-            q=run(exe,route,'creator_identity_moments_check.nex',d,f,w,h,500,750,1250)
-            assert q.returncode!=0
+        j=(tracks[f])*3
+        high_pred=pred.copy();high_target=target.copy()
+        high_pred[i]=high_target[i]=1e7
+        spread_pred=pred.copy();spread_target=target.copy()
+        spread_pred[i]=spread_target[i]=900000.
+        spread_pred[j]=spread_target[j]=-900000.
+        duplicate=tracks.copy();duplicate[f]=duplicate[0]
+        no_gap=tracks.copy();no_gap[1]=0
+        for p,t,pts in ((high_pred,high_target,tracks),(spread_pred,spread_target,tracks),
+                        (pred,target,duplicate),(pred,target,no_gap)):
+            path.write_text(json.dumps(dict(schema='nex-identity-fixture/1',pred=p,target=t,tracks=pts)))
+            for route in ('run','interpret'):
+                q=run(exe,route,'creator_identity_moments_check.nex',d,f,w,h,500,750,1250)
+                assert q.returncode!=0
     print('PASS native experimental moments; independent oracle, route parity and domain refusal')
 
 if __name__=='__main__':main()
