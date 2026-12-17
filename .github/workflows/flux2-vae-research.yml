@@ -1,10 +1,11 @@
 name: Flux2 decoder research
 on:
   push:
-    branches: [research/flux2-vae-decoder, research/flux2-vae-key-cache, research/flux2-vae-patch-cache]
+    branches: [research/flux2-vae-decoder, research/flux2-vae-key-cache, research/flux2-vae-patch-cache, research/flux2-narrow-scalar-gemm]
   pull_request:
     paths:
       - 'lib/flux2_vae*.nex'
+      - 'lib/flux2_narrow_gemm.nex'
       - 'lib/qwen_klein_vae.nex'
       - 'tools/creator_flux2*.nex'
       - 'tools/creator_qwen_klein_image.nex'
@@ -40,10 +41,13 @@ jobs:
           python3 -B tests/flux2_vae_check.py
           python3 -B tests/flux2_vae_plan_check.py
           python3 -B tests/flux2_vae_owned_map_reference.py
+          python3 -B tests/flux2_vae_narrow_check.py
           python3 -B tests/qwen_klein_vae_check.py
       - name: Scalar runtime
         run: |
           sh build.sh
+          "$PWD/bin/nex-${{ matrix.target }}" check tools/creator_flux2_narrow_check.nex
+          python3 -B tests/flux2_vae_narrow_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_key_cache_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_patch_cache_check.py "$PWD/bin/nex-${{ matrix.target }}"
