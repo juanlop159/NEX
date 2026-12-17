@@ -1,0 +1,56 @@
+# Deterministic full identity-objective benchmark; no model assets.
+use "../lib/neural_identity_moments.nex";
+# Keep the same numeric input contract without importing the full training graph.
+fn vib_int(n,lo,hi) { assert(n>=lo && n<=hi && floor(n)==n); return n; }
+fn vib_array(a) {
+  let s="["; let i=0;
+  while i<len(a) {
+    if i>0 { s=concat(s,","); }
+    s=concat(s,text(a[i])); i=i+1;
+  }
+  return concat(s,"]");
+}
+fn vib_mod(x,m) { return x-floor(x/m)*m; }
+fn vib_objective(pred,target,tracks,f,w,h,algorithm) {
+  if algorithm==0 { return nic_detail(pred,target,tracks,f,w,h,0.5,0.75,1.25); }
+  return nic_detail_moments(pred,target,tracks,f,w,h,0.5,0.75,1.25);
+}
+fn main() {
+  let f=vib_int(arg(0),3,64); let k=vib_int(arg(1),2,32);
+  let repeats=vib_int(arg(2),1,64); let mode=vib_int(arg(3),0,1);
+  let algorithm=vib_int(arg(4),0,1);
+  let w=8; let h=8; let n=f*w*h*3;
+  let tracks=array(k*f); let target=array(n); let pred=array(n);
+  let i=0; while i<k {
+    let t=0; while t<f {
+      let p=0-1;
+      if t==0 || t==f-1 || (t>1 && (mode==1 || vib_mod(t+i,3)==0)) {
+        p=vib_mod(i+3*t,64);
+      }
+      tracks[i*f+t]=p; t=t+1;
+    }
+    i=i+1;
+  }
+  i=0; while i<n {
+    target[i]=(vib_mod(i*19,101)-50)/64;
+    pred[i]=target[i]+(vib_mod(i*11,29)-14)/128;
+    i=i+1;
+  }
+  # Warm once, then measure repeated full objective calls only.
+  let r=vib_objective(pred,target,tracks,f,w,h,algorithm);
+  let start=seconds();
+  r=vib_objective(pred,target,tracks,f,w,h,algorithm);
+  let checksum=r[1][0]+r[0][0]; i=1;
+  while i<repeats {
+    r=vib_objective(pred,target,tracks,f,w,h,algorithm);
+    checksum=checksum+r[1][vib_mod(i*17,n)]+r[0][vib_mod(i,3)];
+    i=i+1;
+  }
+  let elapsed=seconds()-start; assert(elapsed>=0);
+  let s=concat("{\"schema\":\"nex-video-identity-bench/1\",\"metrics\":",vib_array(r[0]));
+  s=concat(s,concat(",\"grad\":",vib_array(r[1])));
+  s=concat(s,concat(",\"counts\":",vib_array(r[2])));
+  s=concat(s,concat(",\"distinct\":",text(r[3])));
+  s=concat(s,concat(",\"checksum\":",text(checksum)));
+  print(concat(concat(s,",\"objective_seconds\":"),concat(text(elapsed),"}")));
+}
