@@ -42,6 +42,16 @@ fn fv_patch_cache_policy(n,di,co,block,tile) {
   let tail=min(n,fv_conv_rows_cap(tile,di,co-block));
   if full==tail { return 1; } return 0;
 }
+# Shared execution/planning descriptor: output panel width, effective
+# cached row cap, and cache admission. All are independent of weights.
+fn fv_conv_schedule(n,di,co,tile,panel,allow_cache) {
+  mf_int(allow_cache,0,1);
+  let block=min(panel,floor(1048576/di)); assert(block>=1);
+  let cap=min(n,fv_conv_rows_cap(tile,di,min(block,co))); assert(cap>=1);
+  let cached=0;
+  if allow_cache==1 { cached=fv_patch_cache_policy(n,di,co,block,tile); }
+  let a=array(3); a[0]=block; a[1]=cap; a[2]=cached; return a;
+}
 fn fv_conv(s,x,name,h,w,ci,co,k,rank,tile,panel,backend) {
   return fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,1);
 }
@@ -52,11 +62,8 @@ fn fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache) {
   let e=fv_conv_entry(s,name,ci,co,k,rank);
   let bias=ne_param(s,concat(name,".bias"),ne_shape1(co));
   let out=fv_zero(h,w,co,tile);
-  let block=min(panel,floor(1048576/di)); assert(block>=1);
-  mf_int(allow_cache,0,1);
-  let cached=0; let bank=list(); let cache_cap=min(h*w,fv_conv_rows_cap(tile,di,min(block,co)));
-  assert(cache_cap>=1);
-  if allow_cache==1 { cached=fv_patch_cache_policy(h*w,di,co,block,tile); }
+  let schedule=fv_conv_schedule(h*w,di,co,tile,panel,allow_cache);
+  let block=schedule[0]; let cache_cap=schedule[1]; let cached=schedule[2]; let bank=list();
   if cached==1 {
     let start=0;
     while start<h*w {
