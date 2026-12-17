@@ -99,7 +99,7 @@ def main():
                     q=run(route,(ph,pw,itile,tile,panel,0,mode,allow))
                     assert q.returncode==0,q.stderr
                     lines=q.stdout.strip().splitlines()
-                    assert len(lines)==3 and lines[0]=="NEX-FLUX2-PLAN/1" and lines[2]=="END NEX-FLUX2-PLAN/1"
+                    assert len(lines)==3 and lines[0]=="NEX-FLUX2-PLAN/2" and lines[2]=="END NEX-FLUX2-PLAN/2"
                     fields=[Decimal(v) for v in lines[1][1:-1].replace(","," ").split()]
                     assert all(v.is_finite() and v==v.to_integral_value() for v in fields)
                     values=[int(v) for v in fields]
@@ -108,7 +108,7 @@ def main():
         for route in ("run","interpret"):
             # Too many spatial tiles at the final resolution; reject without assets.
             q=run(route,(32,32,32,1,128,0,1,1))
-            assert q.returncode!=0 and "NEX-FLUX2-PLAN/1" not in q.stdout
+            assert q.returncode!=0 and "NEX-FLUX2-PLAN/2" not in q.stdout
         assert not list(Path(tmp).iterdir())
     print("PASS native weight-free plan, independent MAC census and invalid geometry refusal")
 if __name__=="__main__":main()
