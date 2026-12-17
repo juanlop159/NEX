@@ -85,3 +85,13 @@ exact-source package CI remain required. The PNG and AVI SHA-256:
 - first-run.avi: bceb47ed3a797ca175eca3aa6c04aaddf9e3522fb350d5935aed2bab7f11dc62
 
 No pretrained inference or signed release is claimed.
+
+## Exact integration candidate and evidence verification
+
+The Creator branch incorporates main 2a9c46a45b777f72578f7f5f9a96785dc0e9b400 via merge e1f59d812f600e7ead8763bd66e9e6f824f8e27b. A three-tree comparison verified all 940 leaf entries against the exact union, including modes; main changed only bootstrap/bootstrap.sh, tests/bootstrap_native.py and tests/bootstrap_paths_check.py relative to 9c778a7b44fd97f34d6505a7436544a9f529271c, disjoint from the fourteen Creator paths. No main ref or publication marker changed. Earlier runtime evidence does not establish conformance of this updated candidate.
+
+The focused CI now independently checks the exact generated downloadable media directory before packaging it, in addition to checking a separate invocation and no-overwrite behavior. To repeat the existing structural checks on extracted evidence without invoking NEX:
+
+    python3 -Bu tests/creator_first_run_check.py --verify-existing /absolute/extracted-media-directory
+
+The artifact includes source-sha.txt, compiler-sha256.txt, and SHA256SUMS. Compare the source and binary digests to the reviewed run; these are provenance records, not signatures. The existing PNG header/geometry, preview parity, nonstatic frame, silent PCM and AVI packet checks are retained. They are not a full image/video decoder or a quality benchmark. The general conformance workflow also runs the bootstrap path regression before expensive native compilation. Exact-head Linux and Apple Silicon first-run and conformance gates remain required. No native test was run by the author on this updated candidate.
