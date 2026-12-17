@@ -3,17 +3,25 @@ use "flux2_vae_decoder.nex";
 # Fields: conv calls, conv MACs, attention MACs, weight elements,
 # conv GEMM calls, attention GEMM calls, direct patch elements,
 # scheduled patch elements, direct transpose elements, scheduled
-# transpose elements, maximum single cache payload (numeric slots).
+# transpose elements, maximum single patch/key cache payload,
+# maximum grouped packed-weight payload (numeric slots).
 fn fvp_conv(a,n,ci,co,k,tile,panel,allow) {
   let di=ci*k*k; let s=fv_conv_schedule(n,di,co,tile,panel,allow);
   let block=s[0]; let cap=s[1]; let cached=s[2]; let first=0;
   a[0]=a[0]+1; a[1]=a[1]+n*di*co; a[3]=a[3]+di*co;
+  let group=fv_weight_group(n,di,co,block,cached,allow);
   if cached==1 { a[7]=a[7]+n*di; a[10]=max(a[10],n*di); }
+  if group>1 {
+    let full=floor(co/block); let batches=floor((full+group-1)/group);
+    if co%block!=0 { batches=batches+1; }
+    a[7]=a[7]+batches*n*di;
+    a[11]=max(a[11],group*di*block);
+  }
   while first<co {
     let take=min(block,co-first); let rows=min(n,fv_conv_rows_cap(tile,di,take));
     assert(rows>=1);
     a[4]=a[4]+floor((n+rows-1)/rows); a[6]=a[6]+n*di;
-    if cached==0 || rows!=cap { a[7]=a[7]+n*di; }
+    if group==1 && (cached==0 || rows!=cap) { a[7]=a[7]+n*di; }
     first=first+take;
   } return 1;
 }
@@ -39,7 +47,7 @@ fn fvp_attention(a,n,c,tile,allow) {
 }
 fn fv_plan(ph,pw,g,itile,tile,panel,backend,allow) {
   fv_preflight(ph,pw,g,itile,tile,panel,backend); mf_int(allow,0,1);
-  let a=array(11); let n=4*ph*pw; let z=g[0]; let ci=g[2];
+  let a=array(12); let n=4*ph*pw; let z=g[0]; let ci=g[2];
   fvp_conv(a,n,z,z,1,tile,panel,allow);
   fvp_conv(a,n,z,ci,3,tile,panel,allow);
   fvp_res(a,n,ci,ci,tile,panel,allow);
@@ -53,6 +61,6 @@ fn fv_plan(ph,pw,g,itile,tile,panel,backend,allow) {
     i=i+1;
   }
   fvp_conv(a,n,ci,3,3,tile,panel,allow);
-  assert(a[7]<=a[6] && a[9]<=a[8] && a[10]<=262144);
+  assert(a[7]<=a[6] && a[9]<=a[8] && a[10]<=262144 && a[11]<=1048576);
   return a;
 }
