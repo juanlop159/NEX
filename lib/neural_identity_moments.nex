@@ -1,0 +1,65 @@
+# Experimental linear-time contrast objective using centered moments.
+# Keep nic_detail as the exact pairwise reference and production default.
+use "neural_identity_correspondence.nex";
+fn nic_detail_moments(pred,target,tracks,f,w,h,appearance,reappear,contrast) {
+  assert(appearance>=0 && appearance<=4 && reappear>=0 && reappear<=4 && contrast>=0 && contrast<=4);
+  let count=nic_geometry(tracks,f,w,h); let stride=w*h*3; let n=f*stride;
+  assert(len(pred)==n && len(target)==n);
+  let g=array(n); let m=array(3); let distinct=0; let k=len(tracks)/f; let i=0;
+  # Appearance and reappearance retain the reference traversal.
+  while i<k {
+    let prev=0-1; let prev_base=0; let t=0;
+    while t<f {
+      let p=tracks[i*f+t];
+      if p>=0 {
+        let base=t*stride+p*3; let c=0;
+        while c<3 {
+          let a=base+c;
+          # Conservative domain for this alternative floating-point formulation.
+          assert(abs(pred[a])<=1e6 && abs(target[a])<=1e6);
+          let e=pred[a]-target[a]; assert(abs(e)<=1e6);
+          m[0]=m[0]+e*e/(3*count[0]); g[a]=g[a]+2*appearance*e/(3*count[0]);
+          if prev>=0 && t-prev>1 {
+            let b=prev_base+c; let d=e-(pred[b]-target[b]); assert(abs(d)<=2e6);
+            m[1]=m[1]+d*d/(3*count[1]); let q=2*reappear*d/(3*count[1]);
+            g[a]=g[a]+q; g[b]=g[b]-q;
+          } c=c+1;
+        } prev=t; prev_base=base;
+      } t=t+1;
+    } i=i+1;
+  }
+  # For M visible points, sum_{i<j}(x_i-x_j)^2 =
+  # M*sum_i(x_i-mean(x))^2. Anchor before the two-pass mean
+  # to avoid large common offsets. No pair enumeration.
+  let offsets=array(k); let errors=array(k); let targets=array(k); let t=0;
+  let den=3*count[2];
+  while t<f {
+    let size=0; i=0;
+    while i<k {
+      let p=tracks[i*f+t];
+      if p>=0 { offsets[size]=t*stride+3*p; size=size+1; }
+      i=i+1;
+    }
+    if size>1 {
+      let c=0;
+      while c<3 {
+        let anchor=offsets[0]+c; let te=target[anchor]; let ee=pred[anchor]-te;
+        let es=0; let ts=0; let lo=0; let hi=0; i=0;
+        while i<size {
+          let a=offsets[i]+c;
+          let ev=(pred[a]-target[a])-ee; let tv=target[a]-te;
+          errors[i]=ev; targets[i]=tv; es=es+ev; ts=ts+tv;
+          lo=min(lo,tv); hi=max(hi,tv); i=i+1;
+        }
+        assert(hi-lo<=1e6);
+        let em=es/size; let tm=ts/size; i=0;
+        while i<size {
+          let v=errors[i]-em; let u=targets[i]-tm;
+          m[2]=m[2]+size*v*v/den; distinct=distinct+size*u*u/den;
+          let a=offsets[i]+c; g[a]=g[a]+2*contrast*size*v/den; i=i+1;
+        } c=c+1;
+      }
+    } t=t+1;
+  }
+  let out=list(); push(out,m); push(out,g); push(out,count); push(out,distinct); return out;
+}
