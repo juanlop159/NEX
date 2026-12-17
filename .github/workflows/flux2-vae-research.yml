@@ -38,6 +38,7 @@ jobs:
       - name: Asset extraction and independent reference checks
         run: |
           python3 -B tests/flux2_vae_check.py
+          python3 -B tests/flux2_vae_plan_check.py
           python3 -B tests/qwen_klein_vae_check.py
       - name: Scalar runtime
         run: |
@@ -46,6 +47,7 @@ jobs:
           python3 -B tests/flux2_vae_key_cache_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_patch_cache_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_spatial_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/flux2_vae_plan_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/qwen_klein_vae_check.py "$PWD/bin/nex-${{ matrix.target }}"
       - name: Optional Vision host
         run: |
