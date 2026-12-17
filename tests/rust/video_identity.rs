@@ -29,33 +29,36 @@ fn detail(pred:&[f64],target:&[f64],tracks:&[i32],f:usize,k:usize)->ResultRow {
     assert!(count.iter().all(|&x|x>0));
     let d0=(3*count[0]) as f64;let d1=(3*count[1]) as f64;let d2=(3*count[2]) as f64;
     let mut g=vec![0.;n];let mut m=[0.;3];let mut distinct=0.;
-    let mut pairs=[0usize;32];
+    // Match the NEX prefix optimization; do not handicap Rust with
+    // repeated earlier-track scans. Fixed geometry bounds this scratch.
+    let mut pairs=vec![0usize;f*k];
+    let mut visible=vec![0usize;f];
     for i in 0..k {
-        let mut prev=None;
+        let mut prev:Option<(usize,usize)>=None;
         for t in 0..f {
             let p=tracks[i*f+t];if p<0 {continue}
-            let base=t*stride+3*p as usize;let mut used=0;
-            for j in 0..i {
-                let other=tracks[j*f+t];if other>=0 {pairs[used]=t*stride+3*other as usize;used+=1;}
-            }
+            let base=t*stride+3*p as usize;
+            let panel=t*k;let used=visible[t];
             for c in 0..3 {
                 let a=base+c;let e=pred[a]-target[a];assert!(e.abs()<=1e6);
                 m[0]+=e*e/d0;g[a]+=e/d0;
-                if let Some(s)=prev {
+                if let Some((s,previous_base))=prev {
                     if t-s>1 {
-                        let b=s*stride+3*tracks[i*f+s] as usize+c;
+                        let b=previous_base+c;
                         let d=e-(pred[b]-target[b]);assert!(d.abs()<=2e6);
                         m[1]+=d*d/d1;let q=1.5*d/d1;g[a]+=q;g[b]-=q;
                     }
                 }
-                for &offset in &pairs[..used] {
+                for &offset in &pairs[panel..panel+used] {
                     let b=offset+c;let td=target[a]-target[b];let d=(pred[a]-pred[b])-td;
                     assert!(d.abs()<=2e6 && td.abs()<=1e6);
                     distinct+=td*td/d2;m[2]+=d*d/d2;let q=2.5*d/d2;
                     g[a]+=q;g[b]-=q;
                 }
             }
-            prev=Some(t);
+            pairs[panel+used]=base;
+            visible[t]=used+1;
+            prev=Some((t,base));
         }
     }
     (m,g,count,distinct)
