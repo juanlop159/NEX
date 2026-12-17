@@ -1,0 +1,14 @@
+# Read-only FLUX.2 decoder resource planning. No checkpoint is opened.
+use "../lib/flux2_vae_plan.nex";
+fn main() {
+  let ph=mf_int(arg(0),1,32); let pw=mf_int(arg(1),1,32);
+  let itile=mf_int(arg(2),1,1024); let tile=mf_int(arg(3),1,1024);
+  let panel=mf_int(arg(4),1,1024); let backend=mf_int(arg(5),0,2);
+  let mode=mf_int(arg(6),0,1); let allow=mf_int(arg(7),0,1);
+  let g=fv_flux2_geometry();
+  if mode==0 {
+    g[0]=3; g[1]=2; g[2]=8; g[3]=8; g[4]=6; g[5]=4; g[6]=2;
+  }
+  let a=fv_plan(ph,pw,g,itile,tile,panel,backend,allow);
+  print("NEX-FLUX2-PLAN/1"); print(a); print("END NEX-FLUX2-PLAN/1");
+}
