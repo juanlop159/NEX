@@ -120,6 +120,8 @@ jobs:
         run: sh tests/forge_art.sh
       - name: Generate and verify ANVIL executable study
         run: python3 tests/anvil_art.py
+      - name: Verify release provenance refusal controls
+        run: python3 -Bu tests/preview_release_check.py
       - name: Package and validate a Go-free installation
         env:
           TARGET: ${{ matrix.target }}
@@ -200,15 +202,14 @@ jobs:
           printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
           grep -Fx "DATA=\"\$BASE/$version\"" install.sh
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          for target in linux-amd64 darwin-arm64; do
-            test "$(cat "dist/nex-$target.version.txt")" = "$version"
-            test "$(cat "dist/nex-$target.source.txt")" = "$GITHUB_SHA"
-            (cd dist; shasum -a 256 -c "nex-$target.tar.gz.sha256")
-          done
-          (cd dist; shasum -a 256 -c anvil-study.svg.sha256)
-          tag="v$version-preview.1"
+          tag=$(python3 -B tools/preview_release_check.py --dist dist --version "$version" --source "$GITHUB_SHA")
           if gh release view "$tag" >/dev/null 2>&1; then
             echo 'Preview already exists; immutable, refusing replacement.'
             exit 1
           fi
-          gh release create "$tag" dist/*.tar.gz dist/*.svg dist/*.sha256 dist/*.version.txt dist/*.source.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "NEX $version — development preview" --notes "CI-built experimental distribution from $GITHUB_SHA. Both platform package tests passed, including installed Creator image and video smoke. No Go needed to install. Not Apple-notarized or signed for automatic updates; review source and verify SHA-256. No claim of pretrained generative parity."
+          # Creation is atomic and fails if a Git tag already exists (even
+          # without a release). Never replace a ref or infer its target.
+          gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --jq '.object.sha' > "$RUNNER_TEMP/preview-tag-sha"
+          test "$(cat "$RUNNER_TEMP/preview-tag-sha")" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
+          gh release create "$tag" dist/*.tar.gz dist/*.svg dist/*.sha256 dist/*.version.txt dist/*.source.txt --verify-tag --prerelease --latest=false --title "NEX $version — development preview" --notes "CI-built experimental distribution from $GITHUB_SHA. Both platform package tests passed, including installed Creator image and video smoke. No Go needed to install. Not Apple-notarized or signed for automatic updates; review source and verify SHA-256. No claim of pretrained generative parity."
