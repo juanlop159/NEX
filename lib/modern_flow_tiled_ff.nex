@@ -1,16 +1,55 @@
 # Shared panelled SwiGLU feed-forward residual for both block families.
 use "modern_flow_tiled_projection.nex";
+use "cpu_swiglu.nex";
+# Prepare one bounded transpose for all gate/up windows in this FF block.
+fn mft_ff_prepare(a,n,d,hidden,tile,panel,ff,backend) {
+  let xt=list(); let block=mft_panel(tile,d,panel);
+  if np_ff_policy(n,d,hidden,tile,ff,block,backend)==1 {
+    let tiles=mft_check(a,n,d,tile); let t=0;
+    while t<tiles { push(xt,np_activation_transpose(a[t],mft_rows(n,tile,t),d)); t=t+1; }
+  }
+  return xt;
+}
+# Gate and up weights may be in different shards or disjoint spans of
+# one fused tensor. Retain the same window and output accumulation order.
+fn mft_ff_gate_window(gs,ge,us,ue,xt,n,d,gfirst,ufirst,count,tile,panel) {
+  assert(len(xt)==mft_config(n,d,tile));
+  mf_int(count,1,8192);
+  assert(gfirst>=0 && floor(gfirst)==gfirst && (gfirst+count)*d<=ge[5]);
+  assert(ufirst>=0 && floor(ufirst)==ufirst && (ufirst+count)*d<=ue[5]);
+  let block=mft_panel(tile,d,panel); let out=mft_zero(n,count,tile); let done=0;
+  while done<count {
+    let take=min(block,count-done);
+    let g=ne_slice(gs,ge,(gfirst+done)*d,take*d);
+    let u=ne_slice(us,ue,(ufirst+done)*d,take*d);
+    let t=0;
+    while t<len(xt) {
+      let rows=mft_rows(n,tile,t);
+      let z=np_swiglu_tile(g,u,xt[t],rows,d,take);
+      np_write_transposed(out[t],z,rows,count,done,take);
+      t=t+1;
+    }
+    done=done+take;
+  }
+  mft_check(out,n,count,tile); return out;
+}
 fn mft_ff_accumulate(s,a,y,input_name,output_name,n,d,hidden,tile,panel,ff,backend,ibase,obase) {
   mf_int(ff,1,hidden); mft_check(a,n,d,tile); mft_check(y,n,d,tile);
   let width=ibase+2*hidden; let first=0;
-  ne_entry(s,input_name,ne_shape2(width,d)); ne_entry(s,output_name,ne_shape2(d,obase+hidden));
+  let e=ne_entry(s,input_name,ne_shape2(width,d)); ne_entry(s,output_name,ne_shape2(d,obase+hidden));
+  let xt=mft_ff_prepare(a,n,d,hidden,tile,panel,ff,backend);
   while first<hidden {
     let take=min(ff,hidden-first);
-    let gate=mft_project(s,a,input_name,n,d,width,ibase+first,take,tile,panel,backend);
-    let up=mft_project(s,a,input_name,n,d,width,ibase+hidden+first,take,tile,panel,backend);
-    let i=0; while i<len(gate) {
-      let g=gate[i]; let u=up[i]; let j=0;
-      while j<len(g) { g[j]=nx_silu(g[j])*u[j]; j=j+1; } i=i+1;
+    let gate=list();
+    if len(xt)>0 {
+      gate=mft_ff_gate_window(s,e,s,e,xt,n,d,ibase+first,ibase+hidden+first,take,tile,panel);
+    } else {
+      gate=mft_project(s,a,input_name,n,d,width,ibase+first,take,tile,panel,backend);
+      let up=mft_project(s,a,input_name,n,d,width,ibase+hidden+first,take,tile,panel,backend);
+      let i=0; while i<len(gate) {
+        let g=gate[i]; let u=up[i]; let j=0;
+        while j<len(g) { g[j]=nx_silu(g[j])*u[j]; j=j+1; } i=i+1;
+      }
     }
     mft_accumulate(s,gate,y,output_name,n,obase+hidden,d,obase+first,take,tile,panel,backend); first=first+take;
   } return 1;
