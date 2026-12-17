@@ -1,7 +1,7 @@
 name: Flux2 decoder research
 on:
   push:
-    branches: [research/flux2-vae-decoder, research/flux2-vae-key-cache, research/flux2-vae-patch-cache, research/flux2-narrow-scalar-gemm]
+    branches: [research/flux2-vae-decoder, research/flux2-vae-key-cache, research/flux2-vae-patch-cache, research/flux2-narrow-scalar-gemm, research/flux2-conv-prevalidated]
   pull_request:
     paths:
       - 'lib/flux2_vae*.nex'
@@ -70,5 +70,40 @@ jobs:
         with:
           name: flux2-norm-bench-${{ matrix.target }}-${{ github.sha }}
           path: ${{ runner.temp }}/flux2-norm-bench.json
+          if-no-files-found: error
+          retention-days: 14
+
+  prechecked-boundary:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: macos-15
+            target: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      NEX_NO_UPDATE: '1'
+      GOMAXPROCS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - name: Build and verify boundary refusals
+        run: |
+          sh build.sh
+          "$PWD/bin/nex-${{ matrix.target }}" check tools/creator_flux2_prechecked_guard.nex
+          python3 -Bu tests/flux2_vae_prechecked_guard.py "$PWD/bin/nex-${{ matrix.target }}"
+      - name: Paired prevalidated narrow kernel evidence
+        run: python3 -Bu tests/flux2_vae_prechecked_benchmark.py "$PWD/bin/nex-${{ matrix.target }}" --out "$RUNNER_TEMP/flux2-prechecked-bench.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: flux2-prechecked-bench-${{ matrix.target }}-${{ github.sha }}
+          path: ${{ runner.temp }}/flux2-prechecked-bench.json
           if-no-files-found: error
           retention-days: 14
