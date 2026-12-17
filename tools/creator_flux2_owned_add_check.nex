@@ -1,0 +1,35 @@
+# Compare fresh-output residual addition against the allocating reference.
+use "../lib/flux2_vae_attention.nex";
+fn main() {
+  let h=mf_int(arg(0),1,32); let w=mf_int(arg(1),1,32);
+  let c=mf_int(arg(2),1,64); let tile=mf_int(arg(3),1,1024);
+  let mode=mf_int(arg(4),0,2);
+  let left=fv_zero(h,w,c,tile); let right=fv_zero(h,w,c,tile);
+  let owned=fv_zero(h,w,c,tile); let i=0;
+  while i<h*w*c {
+    let p=floor(i/c); let ch=i%c;
+    let a=((i*13)%37-18)/16; let b=((i*17)%41-20)/32;
+    if mode==2 && i==h*w*c-1 { b=1e101; }
+    fv_set(left,p,c,ch,tile,a); fv_set(right,p,c,ch,tile,b);
+    if mode==1 { fv_set(owned,p,c,ch,tile,b); }
+    else { fv_set(owned,p,c,ch,tile,a); }
+    i=i+1;
+  }
+  let before=fv_flat(left,h,w,c,tile);
+  if mode==2 {
+    fv_add_owned(owned,right,h,w,c,tile,1);
+    print("INVALID ACCEPTED"); return 0;
+  }
+  let ref=fv_flat(fv_add(left,right,h,w,c,tile),h,w,c,tile);
+  let got=list();
+  if mode==0 { got=fv_add_owned(owned,right,h,w,c,tile,1); }
+  else { got=fv_add_owned(owned,left,h,w,c,tile,0); }
+  let flat=fv_flat(got,h,w,c,tile); let after=fv_flat(left,h,w,c,tile);
+  let unchanged=fv_flat(right,h,w,c,tile); let changed=fv_flat(owned,h,w,c,tile);
+  i=0; while i<len(flat) {
+    assert(flat[i]==ref[i] && changed[i]==ref[i]);
+    assert(before[i]==after[i] && unchanged[i]==((i*17)%41-20)/32);
+    i=i+1;
+  }
+  print("NEX-FLUX2-OWNED-ADD/1"); print(flat); print("END NEX-FLUX2-OWNED-ADD/1"); return 0;
+}
