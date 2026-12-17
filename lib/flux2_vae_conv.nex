@@ -52,6 +52,28 @@ fn fv_conv_schedule(n,di,co,tile,panel,allow_cache) {
   if allow_cache==1 { cached=fv_patch_cache_policy(n,di,co,block,tile); }
   let a=array(3); a[0]=block; a[1]=cap; a[2]=cached; return a;
 }
+# One checkpoint index calculation per input feature and one destination
+# tile lookup per spatial row, rather than per output channel.
+fn fv_pack_conv_weights(raw,ci,k,take) {
+  let di=ci*k*k; nt_shape(raw,di*take); let weight=array(di*take); let p=0;
+  while p<di {
+    let ch=p%ci; let off=floor(p/ci);
+    let source=ch*k*k+off; let dest=p*take; let j=0;
+    while j<take {
+      weight[dest+j]=raw[j*di+source]; j=j+1;
+    } p=p+1;
+  } return weight;
+}
+fn fv_scatter_panel(out,y,bias,start,rows,co,first,take,tile) {
+  let r=0;
+  while r<rows {
+    let p=start+r; let dst=out[floor(p/tile)];
+    let at=(p%tile)*co+first; let base=r*take; let j=0;
+    while j<take {
+      dst[at+j]=y[base+j]+bias[first+j]; j=j+1;
+    } r=r+1;
+  } return 1;
+}
 fn fv_conv(s,x,name,h,w,ci,co,k,rank,tile,panel,backend) {
   return fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,1);
 }
@@ -74,24 +96,18 @@ fn fv_conv_cached(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache) {
   let first=0;
   while first<co {
     let take=min(block,co-first);
-    let raw=ne_slice(s,e,first*di,take*di); let weight=array(di*take);
-    let i=0;
+    let raw=ne_slice(s,e,first*di,take*di);
     # Flatten patch as [ky,kx,ci], transpose OIHW to [patch,output].
-    while i<len(weight) {
-      let p=floor(i/take); let ch=p%ci; let off=floor(p/ci);
-      weight[i]=raw[(i%take)*di+ch*k*k+off]; i=i+1;
-    }
+    let weight=fv_pack_conv_weights(raw,ci,k,take);
     let rows_cap=min(h*w,fv_conv_rows_cap(tile,di,take));
     assert(rows_cap>=1); let start=0;
     while start<h*w {
       let rows=min(rows_cap,h*w-start); let patch=array(0);
       if cached==1 && rows_cap==cache_cap { patch=bank[floor(start/cache_cap)]; }
       else { patch=fv_gather(x,h,w,ci,k,tile,start,rows); }
-      let y=mft_mm(patch,weight,rows,di,take,backend); i=0;
-      while i<len(y) {
-        let p=start+floor(i/take); let ch=first+i%take;
-        fv_set(out,p,co,ch,tile,y[i]+bias[ch]); i=i+1;
-      } start=start+rows;
+      let y=mft_mm(patch,weight,rows,di,take,backend);
+      fv_scatter_panel(out,y,bias,start,rows,co,first,take,tile);
+      start=start+rows;
     } first=first+take;
   } fv_check(out,h,w,co,tile); return out;
 }
