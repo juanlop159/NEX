@@ -8,6 +8,12 @@ on:
       - 'tests/rust/video_identity.rs'
       - 'tests/nex_rust_video_identity_benchmark.py'
       - 'lib/neural_identity_correspondence.nex'
+      - 'lib/neural_identity_moments.nex'
+      - 'tools/creator_identity_moments_check.nex'
+      - 'tests/neural_identity_moments_check.py'
+      - 'tests/nex_rust_video_identity_harness_check.py'
+      - 'tests/neural_identity_correspondence_check.py'
+      - 'tests/film_test_io.py'
       - '.github/workflows/nex-rust-video-identity.yml'
   workflow_dispatch:
 permissions:
@@ -33,10 +39,16 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
+      - name: Host-only oracle and benchmark acceptance checks
+        run: |
+          python3 -Bu tests/nex_rust_video_identity_harness_check.py
+          python3 -Bu tests/neural_identity_moments_check.py
       - name: Build exact source
         run: sh build.sh
       - name: Verify native correspondence on both execution routes
         run: python3 -Bu tests/neural_identity_correspondence_check.py "$PWD/bin/nex-${{ matrix.target }}"
+      - name: Validate experimental centered moments against native reference
+        run: python3 -Bu tests/neural_identity_moments_check.py "$PWD/bin/nex-${{ matrix.target }}"
       - name: Run independent full-objective comparison
         run: |
           rustc -Vv
