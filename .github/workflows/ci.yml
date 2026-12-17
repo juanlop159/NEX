@@ -26,6 +26,8 @@ jobs:
         run: go test ./...
       - name: Build platform executable
         run: sh build.sh
+      - name: Bootstrap source-path argument regression
+        run: python3 -B tests/bootstrap_paths_check.py
       - name: Early native runtime and tensor fixture compilation
         run: python3 tests/native_image_preflight.py
       - name: Language regression suite
