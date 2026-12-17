@@ -24,6 +24,14 @@ fn fv_flat(x,h,w,c,tile) {
 fn fv_key_cache_policy(n,c,cap) {
   if n>cap && n*c<=262144 { return 1; } return 0;
 }
+fn fv_attention_schedule(n,c,tile,allow_cache) {
+  mf_int(allow_cache,0,1);
+  let keymax=min(tile,n);
+  let cap=min(tile,min(floor(1048576/keymax),floor(50000000/(c*keymax))));
+  assert(cap>=1); let cached=0;
+  if allow_cache==1 { cached=fv_key_cache_policy(n,c,cap); }
+  let a=array(2); a[0]=cap; a[1]=cached; return a;
+}
 fn fv_key_transpose(key,keys,c) {
   let kt=array(c*keys); let i=0;
   while i<len(kt) { kt[i]=key[(i%keys)*c+floor(i/keys)]; i=i+1; }
@@ -35,11 +43,9 @@ fn fv_attention_tiles(q,k,v,h,w,c,tile,backend) {
 fn fv_attention_cached(q,k,v,h,w,c,tile,backend,allow_cache) {
   let nt=fv_check(q,h,w,c,tile); fv_check(k,h,w,c,tile); fv_check(v,h,w,c,tile);
   let n=h*w; assert(2*n*n*c<=250000000000); mf_int(backend,0,2);
-  let out=fv_zero(h,w,c,tile); let keymax=min(tile,n);
-  let cap=min(tile,min(floor(1048576/keymax),floor(50000000/(c*keymax))));
-  assert(cap>=1); mf_int(allow_cache,0,1);
-  let cached=0; let bank=list(); let u=0;
-  if allow_cache==1 { cached=fv_key_cache_policy(n,c,cap); }
+  let out=fv_zero(h,w,c,tile);
+  let schedule=fv_attention_schedule(n,c,tile,allow_cache);
+  let cap=schedule[0]; let cached=schedule[1]; let bank=list(); let u=0;
   if cached==1 {
     while u<nt {
       push(bank,fv_key_transpose(k[u],fv_count(h,w,tile,u),c)); u=u+1;
