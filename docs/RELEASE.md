@@ -88,3 +88,32 @@ and successful platform jobs. Existing tags are never overwritten.
 The owner-held Ed25519 key and signed-update compatibility requirements
 are unchanged. No signing key, signed archive or release is generated
 by this candidate.
+
+### Preview provenance gate
+
+Before any tag or release action, `tools/preview_release_check.py`
+requires precisely the two platform archives and their metadata, plus
+the release SVG and its checksum. Every file must be nonempty and
+regular (no symlinks). Both version/source metadata records must match
+the checked-out build. The verifier accepts only a single canonical
+SHA-256 line naming the corresponding payload, hashes payloads with
+bounded streaming reads, and rejects extra files. This validates
+provenance within the trusted CI run; it is not a cryptographic signing
+mechanism or a substitute for the package conformance tests.
+
+The publish job creates a new lightweight tag with the Git ref API
+after the existing owner-approved publication condition, never updates
+an existing ref, verifies the returned tag SHA against GITHUB_SHA, then
+uses gh release create --verify-tag. A tag that already exists without
+a release also blocks publication. If publishing fails after creating
+the tag, no automatic deletion or retry is attempted; the owner must
+inspect and resolve the partial publication. Restrict tag changes via
+repository rules if concurrent privileged writers are a concern.
+
+Author-side Linux executed the exact verifier blob
+3a75a9f941029c3fc161482d2ab5b4b419b47ac2 and test blob
+5271ca8fe50a41476b3b82b270e7d1cae2f7b953:
+48 malformed artifact/metadata/checksum controls refused, valid
+fixture accepted before and after each mutation. The fixture payloads
+are small synthetic files; it is not an execution of the actual GitHub
+publication API, a current-commit dual-platform build, or a release.
