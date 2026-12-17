@@ -35,3 +35,11 @@ Independent JavaScript execution compared direct and grouped paths on five convo
 | 512x512 | 256/128 | 9987293184 | 8566079488 |
 
 For the last profile this is 1,421,213,696 fewer logical patch elements (~14.23%), with at most 589,824 retained packed-weight elements (4.5 MiB raw payload). The convolution and attention MAC counts do not change; no latency, throughput, physical I/O or Rust advantage is asserted. Native exact-head tests remain queued. The diagnostic marker is now NEX-FLUX2-PLAN/2 because of the additional field. Existing research-only version-1 outputs are historical.
+
+## Virtual nearest-neighbor convolution (version 3)
+
+The decoder now directly gathers from the smaller feature grid in all three nearest-neighbor 2x upsampling convolutions. Padding is checked against the expanded logical grid before mapping each in-bounds coordinate to the source pixel. Direct, full-patch-cache and grouped-weight schedules retain their original GEMM shapes, checkpoint read order within each schedule, and per-output accumulation. The virtual path checks both physical and logical shapes; it avoids a full expanded input allocation, not the output or convolution patch workspace. The existing materialized helper remains available as a reference.
+
+Independent JavaScript reproduction over 65 deterministic geometries matched 599,464 patch values and 62,420 convolution outputs exactly (661,884 total). The focused native test additionally compares all patch values and actual convolution results on scalar and optional Vision hosts, with immutable source and checkpoint checks, cache permission on/off, and boundary cases. No native execution or real image render is claimed.
+
+The diagnostic marker is now NEX-FLUX2-PLAN/3 with fourteen fields; the first twelve are unchanged. The two appended fields count cumulative avoided expanded-input elements and the maximum single avoided expanded-input element count. These counts are independent of cache permission. For the original 512x512 profile, the three avoided intermediate tensors contain 8,388,608, 33,554,432 and 67,108,864 elements: 109,051,904 elements total, or 832 MiB of cumulative raw binary64 payload. The largest individual tensor is 512 MiB raw payload. This is neither measured peak RSS nor a guaranteed RSS saving; no changes in MAC or GEMM counts, no performance claim, no main merge.
