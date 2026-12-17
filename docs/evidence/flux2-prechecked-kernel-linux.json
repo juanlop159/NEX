@@ -1,0 +1,107 @@
+{
+  "schema": "nex-flux2-prechecked-benchmark/1",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "machine": "x86_64",
+  "affinity": [
+    3
+  ],
+  "thread_policy": "GOMAXPROCS=1",
+  "scope": "internal warmed narrow GEMM, already validated inputs, checked versus prechecked; includes allocations",
+  "nex_sha256": "42b1d47e27ff0172f9c5ea5036e824e14780cf17c4666781d9f5c8ce82c5bfbe",
+  "source_sha256": {
+    "tools/creator_flux2_prechecked_bench.nex": "8be67217f74285e8d932ae04bedf809fc5efbbc4ca5febaf206bc5e4c1e85a7d",
+    "lib/flux2_narrow_gemm.nex": "f20883c47c289a9aa1635af7dcb4347faf208c01aa1f77a8dfee18b67b205d94",
+    "lib/tensor.nex": "c2e66552723072643598ae00cffdbe24af4de68f3ab77269436d0ee3ddb2c3e1"
+  },
+  "cases": [
+    {
+      "m": 32,
+      "k": 288,
+      "n": 1,
+      "repeats": 8,
+      "samples": {
+        "0": [
+          0.10094982899999999,
+          0.086537596,
+          0.099136309
+        ],
+        "1": [
+          0.046360201000000004,
+          0.032965469,
+          0.045378443
+        ]
+      },
+      "checked": 0.099136309,
+      "prechecked": 0.045378443,
+      "max_abs_error": 1.7763568394002505e-15,
+      "speedup": 2.1846564678298903
+    },
+    {
+      "m": 32,
+      "k": 288,
+      "n": 2,
+      "repeats": 8,
+      "samples": {
+        "0": [
+          0.09852521,
+          0.133519943,
+          0.10396045000000001
+        ],
+        "1": [
+          0.08054814999999999,
+          0.080339156,
+          0.063742465
+        ]
+      },
+      "checked": 0.10396045000000001,
+      "prechecked": 0.080339156,
+      "max_abs_error": 1.9984014443252818e-15,
+      "speedup": 1.2940196932116141
+    },
+    {
+      "m": 32,
+      "k": 288,
+      "n": 3,
+      "repeats": 8,
+      "samples": {
+        "0": [
+          0.11320961199999999,
+          0.109076581,
+          0.109807931
+        ],
+        "1": [
+          0.09852223500000001,
+          0.07560655200000001,
+          0.10614738199999998
+        ]
+      },
+      "checked": 0.109807931,
+      "prechecked": 0.09852223500000001,
+      "max_abs_error": 3.552713678800501e-15,
+      "speedup": 1.1145497359047933
+    },
+    {
+      "m": 32,
+      "k": 288,
+      "n": 4,
+      "repeats": 8,
+      "samples": {
+        "0": [
+          0.121548253,
+          0.11158488600000001,
+          0.113032515
+        ],
+        "1": [
+          0.08449499099999999,
+          0.095786457,
+          0.08537504600000001
+        ]
+      },
+      "checked": 0.113032515,
+      "prechecked": 0.08537504600000001,
+      "max_abs_error": 4.884981308350689e-15,
+      "speedup": 1.3239526102275831
+    }
+  ],
+  "bytecode_sha256": "a9b1e8051c85cb1316f94cd3c2ac6fd0709a9f5950b5631d4bb138e655ba07a4"
+}
