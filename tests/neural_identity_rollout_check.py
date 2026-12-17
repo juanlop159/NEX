@@ -53,6 +53,16 @@ def main():
                 q=run(exe,route,tool,d,*args);assert q.returncode==0,(tool,q.stderr)
                 return json.loads(q.stdout)
             out=[]
+            # Full checkpoint-backed parity: gradient and evaluation-only
+            # paths, Euler and Heun, with each auxiliary objective disabled
+            # independently and a multi-pair bank with repeated noise.
+            for method in (0,1):
+                for grad in (0,1):
+                    for motion,identity in ((qpolicy[3:5],qpolicy[5:]),((0,0),qpolicy[5:]),(qpolicy[3:5],(0,0,0))):
+                        shared=call('creator_identity_shared_check.nex',211,2,method,*qpolicy[:3],*motion,*identity,grad,1)
+                        assert shared['schema']=='nex-identity-shared-check/1' and shared['comparisons']>0
+                shared=call('creator_identity_shared_check.nex',211,1,method,*qpolicy,1,2)
+                assert shared['comparisons']>0
             for method in (0,1):
                 args=(211,2,method,*qpolicy)
                 q=call('creator_identity_rollout_gradient.nex',*args)
