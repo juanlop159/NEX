@@ -2,6 +2,15 @@ name: NEX Creator first-run
 on:
   push:
     branches: [integration/creator-first-run]
+  pull_request:
+    paths:
+      - 'tools/creator-first-run.sh'
+      - 'tools/creator_render.nex'
+      - 'lib/**'
+      - 'examples/creator/first-run.json'
+      - 'tests/creator_first_run_check.py'
+      - 'install.sh'
+      - '.github/workflows/creator-first-run.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,7 +54,9 @@ jobs:
       - name: Produce downloadable evidence
         run: |
           sh tools/creator-first-run.sh "$PWD/bin/nex-${{ matrix.target }}" "$RUNNER_TEMP/nex-first-run"
+          python3 -Bu tests/creator_first_run_check.py --verify-existing "$RUNNER_TEMP/nex-first-run"
           git rev-parse HEAD > "$RUNNER_TEMP/nex-first-run/source-sha.txt"
+          shasum -a 256 "$PWD/bin/nex-${{ matrix.target }}" | cut -d " " -f 1 > "$RUNNER_TEMP/nex-first-run/compiler-sha256.txt"
           python3 -c 'import hashlib,pathlib,sys; p=pathlib.Path(sys.argv[1]); (p/"SHA256SUMS").write_text("".join(hashlib.sha256(f.read_bytes()).hexdigest()+"  "+f.name+"\n" for f in sorted(p.iterdir()) if f.is_file()))' "$RUNNER_TEMP/nex-first-run"
       - uses: actions/upload-artifact@v4
         with:
