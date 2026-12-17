@@ -90,5 +90,6 @@ fn fv_att(s,x,name,h,w,c,tile,panel,backend,groups) {
   let k=fv_conv(s,a,concat(name,".to_k"),h,w,c,c,1,2,tile,panel,backend);
   let v=fv_conv(s,a,concat(name,".to_v"),h,w,c,c,1,2,tile,panel,backend);
   let out=fv_attention_tiles(q,k,v,h,w,c,tile,backend);
-  return fv_add(x,fv_conv(s,out,concat(name,".to_out.0"),h,w,c,c,1,2,tile,panel,backend),h,w,c,tile);
+  let projected=fv_conv(s,out,concat(name,".to_out.0"),h,w,c,c,1,2,tile,panel,backend);
+  return fv_add_owned(projected,x,h,w,c,tile,0);
 }
