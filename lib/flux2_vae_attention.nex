@@ -45,10 +45,11 @@ fn fv_attention_cached(q,k,v,h,w,c,tile,backend,allow_cache) {
   let n=h*w; assert(2*n*n*c<=250000000000); mf_int(backend,0,2);
   let out=fv_zero(h,w,c,tile);
   let schedule=fv_attention_schedule(n,c,tile,allow_cache);
-  let cap=schedule[0]; let cached=schedule[1]; let bank=list(); let u=0;
+  let cap=schedule[0]; let cached=schedule[1]; let bank=list();
   if cached==1 {
-    while u<nt {
-      push(bank,fv_key_transpose(k[u],fv_count(h,w,tile,u),c)); u=u+1;
+    let cache_index=0;
+    while cache_index<nt {
+      push(bank,fv_key_transpose(k[cache_index],fv_count(h,w,tile,cache_index),c)); cache_index=cache_index+1;
     }
   }
   let scale=sqrt(c); let t=0;
