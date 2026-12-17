@@ -1,7 +1,7 @@
 name: Flux2 decoder research
 on:
   push:
-    branches: [research/flux2-vae-decoder, research/flux2-vae-key-cache]
+    branches: [research/flux2-vae-decoder, research/flux2-vae-key-cache, research/flux2-vae-patch-cache]
   pull_request:
     paths:
       - 'lib/flux2_vae*.nex'
@@ -44,10 +44,12 @@ jobs:
           sh build.sh
           python3 -B tests/flux2_vae_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/flux2_vae_key_cache_check.py "$PWD/bin/nex-${{ matrix.target }}"
+          python3 -B tests/flux2_vae_patch_cache_check.py "$PWD/bin/nex-${{ matrix.target }}"
           python3 -B tests/qwen_klein_vae_check.py "$PWD/bin/nex-${{ matrix.target }}"
       - name: Optional Vision host
         run: |
           sh build_vision_portable.sh
           python3 -B tests/flux2_vae_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/flux2_vae_key_cache_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
+          python3 -B tests/flux2_vae_patch_cache_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
           python3 -B tests/qwen_klein_vae_check.py "$PWD/bin/nex-vision-portable-${{ matrix.target }}" --vision
