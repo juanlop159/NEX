@@ -6,6 +6,14 @@ fn fv_narrow_mm(a,b,m,k,n) {
   nt_dim(m); nt_dim(k); assert(n>=1 && n<=4 && floor(n)==n);
   nt_shape(a,m*k); nt_shape(b,k*n); nt_dim(m*n);
   assert(m*k*n<=50000000); nt_finite(a); nt_finite(b);
+  return fv_narrow_mm_prechecked(a,b,m,k,n);
+}
+# Internal only: caller proved both operands finite and within 1e100.
+# Keep dimensions and work limits checked at this boundary.
+fn fv_narrow_mm_prechecked(a,b,m,k,n) {
+  nt_dim(m); nt_dim(k); assert(n>=1 && n<=4 && floor(n)==n);
+  nt_shape(a,m*k); nt_shape(b,k*n); nt_dim(m*n);
+  assert(m*k*n<=50000000);
   let out=array(m*n); let i=0;
   while i<m {
     let base=i*k; let dst=i*n; let t=0; let at=0;
