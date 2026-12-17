@@ -41,12 +41,18 @@ def line(f):
 
 def stream_to_tensor(stream,path,shape):
     count=validate_spec(shape);seen=0;h=hashlib.sha256()
-    need(line(stream)==START,"wrong stage start")
+    limit=stdout_limit(shape);consumed=0
+    def bounded_line():
+        nonlocal consumed
+        row=line(stream);consumed+=len(row)
+        need(consumed<=limit,"stage stdout exceeds byte budget")
+        return row
+    need(bounded_line()==START,"wrong stage start")
     head=HEADER.pack(MAGIC,*shape)
     with path.open("xb") as dst:
         dst.write(head);h.update(head)
         while True:
-            row=line(stream)
+            row=bounded_line()
             if row==END:break
             need(row.startswith(b"[") and row.endswith(b"]\n"),"invalid stage array")
             # NEX prints space-separated arrays. No empty records or commas.
@@ -76,4 +82,8 @@ def inspect_tensor(path,shape):
     return dict(kind="f64",bytes=size,sha256=h.hexdigest(),shape=list(shape))
 
 def stdout_limit(shape):
-    return 4096 if shape is None else min(MAX_STDOUT,32*validate_spec(shape)+4096+4*validate_spec(shape)//4096)
+    if shape is None:return 4096
+    # Each accepted token has at most 32 bytes. A one-value record adds
+    # brackets and newline (3 bytes); grouping tokens only reduces this.
+    # Additional whitespace is permitted only inside the global cap.
+    return min(MAX_STDOUT,35*validate_spec(shape)+len(START)+len(END)+4096)
