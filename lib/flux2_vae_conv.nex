@@ -3,6 +3,11 @@
 # one output panel. No independent image crops, no artificial seams.
 use "flux2_vae_tiles.nex";
 use "modern_flow_tiled_projection.nex";
+use "flux2_narrow_gemm.nex";
+fn fv_conv_mm(x,w,rows,di,co,backend) {
+  if backend==0 && co<=4 { return fv_narrow_mm(x,w,rows,di,co); }
+  return mft_mm(x,w,rows,di,co,backend);
+}
 fn fv_weight_shape(co,ci,k,rank) {
   if rank==2 { assert(k==1); return ne_shape2(co,ci); }
   assert(rank==4); let s=array(4); s[0]=co; s[1]=ci; s[2]=k; s[3]=k; return s;
@@ -101,7 +106,7 @@ fn fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group,scale) {
     while start<h*w {
       let rows=min(cap,h*w-start); let patch=fv_gather_view(x,h,w,ci,k,tile,start,rows,scale); j=0;
       while j<count {
-        let y=mft_mm(patch,bank[j],rows,di,block,backend);
+        let y=fv_conv_mm(patch,bank[j],rows,di,block,backend);
         fv_scatter_panel(out,y,bias,start,rows,co,first+j*block,block,tile); j=j+1;
       } start=start+rows;
     } first=first+count*block;
@@ -113,7 +118,7 @@ fn fv_conv_grouped(s,e,x,out,bias,h,w,ci,co,k,tile,block,backend,group,scale) {
     let tail_cap=min(h*w,fv_conv_rows_cap(tile,di,take)); assert(tail_cap>=1); let start=0;
     while start<h*w {
       let rows=min(tail_cap,h*w-start); let patch=fv_gather_view(x,h,w,ci,k,tile,start,rows,scale);
-      let y=mft_mm(patch,weight,rows,di,take,backend);
+      let y=fv_conv_mm(patch,weight,rows,di,take,backend);
       fv_scatter_panel(out,y,bias,start,rows,co,first,take,tile); start=start+rows;
     }
   } return 1;
@@ -163,7 +168,7 @@ fn fv_conv_view(s,x,name,h,w,ci,co,k,rank,tile,panel,backend,allow_cache,scale) 
       let rows=min(rows_cap,h*w-start); let patch=array(0);
       if cached==1 && rows_cap==cache_cap { patch=bank[floor(start/cache_cap)]; }
       else { patch=fv_gather_view(x,h,w,ci,k,tile,start,rows,scale); }
-      let y=mft_mm(patch,weight,rows,di,take,backend);
+      let y=fv_conv_mm(patch,weight,rows,di,take,backend);
       fv_scatter_panel(out,y,bias,start,rows,co,first,take,tile);
       start=start+rows;
     } first=first+take;
