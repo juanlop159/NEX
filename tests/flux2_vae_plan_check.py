@@ -21,7 +21,7 @@ def geometry(mode):
 def oracle(ph,pw,itile,tile,panel,mode,allow):
     g=geometry(mode);z,groups,*rest=g
     stages=rest[:4];blocks=rest[4]
-    a=[0]*14
+    a=[0]*16
     def conv(n,ci,co,k):
         di=ci*k*k
         block=min(panel,1048576//di)
@@ -51,7 +51,10 @@ def oracle(ph,pw,itile,tile,panel,mode,allow):
                 a[7]+=sum(rows*di for _,rows in bank[0][1])
                 if len(bank)>1:
                     a[11]=max(a[11],sum(width*di for width,_ in bank))
+    def residual(n,c):
+        a[14]+=n*c;a[15]=max(a[15],n*c)
     def res(n,ci,co):
+        residual(n,co)
         conv(n,ci,co,3);conv(n,co,co,3)
         if ci!=co:conv(n,ci,co,1)
     n=4*ph*pw;ci=stages[0]
@@ -66,6 +69,7 @@ def oracle(ph,pw,itile,tile,panel,mode,allow):
     if allow and len(queries)>1 and n*ci<=262144:
         a[9]+=n*ci;a[10]=max(a[10],n*ci)
     else:a[9]+=a[8]
+    residual(n,ci)
     res(n,ci,ci)
     for stage,co in enumerate(stages):
         for _ in range(blocks):res(n,ci,co);ci=co
@@ -102,7 +106,7 @@ def main():
                     q=run(route,(ph,pw,itile,tile,panel,0,mode,allow))
                     assert q.returncode==0,q.stderr
                     lines=q.stdout.strip().splitlines()
-                    assert len(lines)==3 and lines[0]=="NEX-FLUX2-PLAN/3" and lines[2]=="END NEX-FLUX2-PLAN/3"
+                    assert len(lines)==3 and lines[0]=="NEX-FLUX2-PLAN/4" and lines[2]=="END NEX-FLUX2-PLAN/4"
                     fields=[Decimal(v) for v in lines[1][1:-1].replace(","," ").split()]
                     assert all(v.is_finite() and v==v.to_integral_value() for v in fields)
                     values=[int(v) for v in fields]
@@ -111,7 +115,7 @@ def main():
         for route in ("run","interpret"):
             # Too many spatial tiles at the final resolution; reject without assets.
             q=run(route,(32,32,32,1,128,0,1,1))
-            assert q.returncode!=0 and "NEX-FLUX2-PLAN/3" not in q.stdout
+            assert q.returncode!=0 and "NEX-FLUX2-PLAN/4" not in q.stdout
         assert not list(Path(tmp).iterdir())
     print("PASS native weight-free plan, independent MAC census and invalid geometry refusal")
 if __name__=="__main__":main()
