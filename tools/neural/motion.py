@@ -22,8 +22,9 @@ from worker import MetalHost, TorchHost, contexts, integer, parse_job, require
 def parse_motion(job):
     fields = {'prompt','end','negative','width','height','frames','fps','steps',
               'seed','guidance','share'}
-    require(type(job) is dict and set(job)==fields, 'invalid sequence fields')
-    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share')}
+    require(type(job) is dict and set(job)-{'memory'}==fields, 'invalid sequence fields')
+    require(job.get('memory','spatial') in ('spatial','moments'),'invalid memory')
+    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory')}
     a = parse_job(dict(base,regions=[]))
     parse_job(dict(base,prompt=job['end'],regions=[]))
     require(a.prompt.strip()!=job['end'].strip(), 'different prompts required')
@@ -44,7 +45,8 @@ def plan(nex, job, tmp):
 
 class Memory:
     """Single-step stream. The two CFG rows and all layers stay separate."""
-    def __init__(self):
+    def __init__(self,mode='spatial'):
+        self.mode = mode
         self.anchor = {}
         self.previous = {}
         self.frame = -1
@@ -58,20 +60,36 @@ class Memory:
         self.frame,self.weight = frame,weight
         self.seen = set()
 
+    @staticmethod
+    def moments(x):
+        if hasattr(x,'dim'):  # torch
+            mean = x.mean(dim=1,keepdim=True)
+            variance = x.var(dim=1,keepdim=True,unbiased=False)
+        else:  # MLX or NumPy
+            mean = x.mean(axis=1,keepdims=True)
+            variance = x.var(axis=1,keepdims=True)
+        return mean,(variance+1e-5)**.5
+
     def apply(self,key,value):
         if not self.weight or not key.startswith('up_blocks.') or not key.endswith(
                 ('.attn1.to_k','.attn1.to_v')):
             return value
         require(key not in self.seen,'duplicate attention layer')
         self.seen.add(key)
+        state = self.moments(value) if self.mode=='moments' else value
         if self.frame==0:
-            self.anchor[key]=value
-            self.previous[key]=value
+            self.anchor[key]=state
+            self.previous[key]=state
             return value
         require(key in self.anchor,'missing anchor')
         # Store raw projections. Never mix prompt embeddings or queries.
-        context = .65*self.anchor[key]+.35*self.previous[key]
-        self.previous[key]=value
+        anchor,prior = self.anchor[key],self.previous[key]
+        self.previous[key]=state
+        if self.mode=='moments':
+            mean,sd = (.65*a+.35*b for a,b in zip(anchor,prior))
+            context = (value-state[0])*(sd/state[1])+mean
+        else:
+            context = .65*anchor+.35*prior
         return (1-self.weight)*value+self.weight*context
 
     def adapt(self,parent):
@@ -100,7 +118,7 @@ def run(opts,job,tmp):
     require(ids[1]!=ids[2], 'identical tokenized endpoints')
     sampler = Sampler(a,tmp)
     paths = verified(opts.weights)
-    memory = Memory()
+    memory = Memory(job.get('memory','spatial'))
     metal = opts.backend=='metal'
     host = (MetalHost(paths,ids,memory.adapt) if metal else
             TorchHost(paths,ids,opts.backend,memory.adapt))
