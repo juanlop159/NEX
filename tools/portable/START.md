@@ -1,5 +1,7 @@
 # NEX portable • instrucciones para agentes
 
+Para crear una escena desde cero, abre [ATELIER.md](ATELIER.md).
+
 Para probar la cabeza del David con luz y cámara editables, abre [DAVID.md](DAVID.md).
 
 Usa un entorno de ejecución propio autorizado, aislado y sin secretos. Trabaja

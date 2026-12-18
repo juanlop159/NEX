@@ -206,3 +206,28 @@ and tone mapping, 2 gives 128 + 64 times camera Z with a black background.
 Projection is orthographic. A single shadow map and screen-space sampling
 can miss thin or offscreen occluders. No temporal antialiasing or indirect
 light transport is implemented. Geometry stays static.
+
+## Experimental procedural scene pass
+
+Read [Atelier](../tools/portable/ATELIER.md) for the six camera controls,
+material format and runnable prompts. The hosted kernel
+`img_atelier(parts,width,height,controls)` takes a list of 11-number
+arrays. The same dimensions and 120 million pixel visit budget as
+img_sculpt apply. It accepts 1 to 1800 parts, up to 650000 triangles,
+positions in ±3, positive radius components in [0.0001,3] and angles
+in ±360 degrees. Faces use a deformed ellipsoid and analytical pigment.
+Each solid gets a stable one-based ID in input order. The renderer uses
+orthographic depth, a filtered shadow map, ambient occlusion and a layered
+landscape behind the geometry. It does not detect collisions, simulate
+articulated anatomy or estimate camera perspective from photographs.
+
+The two art studies are authored scene functions. The gallery interprets
+a controlled prop grammar. The flower and orrery examples demonstrate
+direct NEX authoring beyond the grammar. Run the following from the
+repository root with a new directory each time.
+
+```sh
+sh tools/portable/build.sh "$PWD/../atelier-kit" atelier
+python3 -Bu tests/atelier_check.py ../atelier-kit
+NEX_ENGINE=wasm python3 -Bu tests/atelier_check.py ../atelier-kit
+```

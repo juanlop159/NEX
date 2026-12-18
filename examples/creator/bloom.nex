@@ -1,0 +1,45 @@
+# A custom request outside the built-in vocabulary. The pivot of each
+# petal stays on a fixed circle while its tip sweeps out of the bud.
+use "../../lib/atelier.nex";
+fn bloom(t) {
+  let s=list();let tau=6.283185307179586;
+  let gold=at_gold();let i=0;
+  at_ring(s,0,0,-0.27,0.74,0.74,0.024,0,gold);
+  while i<12 {
+    let a=tau*i/12;let u=cos(a);let v=sin(a);
+    let f=t-0.04*(i%3);if f<0 {f=0;} f=f/0.92;if f>1 {f=1;}
+    let angle=74-65*f*f*(3-2*f);
+    let b=angle*tau/360;let length=0.35;
+    let radial=0.16+length*cos(b);
+    let z=length*sin(b);
+    let color=at_rgb(18+8*(i%2),118+34*(i%2),100+30*(i%2));
+    at_part(s,0,radial*u,radial*v,z,length,0.105,0.054,i*30,-angle,color,0.74);
+    at_part(s,0,(radial-0.047*sin(b))*u,(radial-0.047*sin(b))*v,z+0.047*cos(b),0.211,0.009,0.011,i*30,-angle,gold,0.98);
+    let tip=radial+0.323*cos(b);
+    at_part(s,0,tip*u,tip*v,z+0.323*sin(b),0.039,0.039,0.039,0,0,gold,1);
+    i=i+1;
+  }
+  i=0;
+  while i<48 {
+    let a=tau*i/48;
+    at_part(s,0,0.188*cos(a),0.188*sin(a),0.135,0.014,0.014,0.014,0,0,gold,0.9);
+    i=i+1;
+  }
+  at_part(s,0,0,0,0.091,0.18,0.18,0.107,0,0,gold,0.88);
+  return s;
+}
+fn main() {
+  let w=arg(0);let count=arg(1);
+  assert(w>=160 && w<=1280 && w%16==0 && (count==1 || count==48));
+  let p=array(6);p[0]=-12;p[1]=1;p[2]=-26;p[3]=1;p[5]=11;
+  let h=w*9/16;let i=0;
+  while i<count {
+    let t=1;if count==48 {t=i/47;}
+    let prefix="frame_0";if i<10 {prefix="frame_00";}
+    let name=concat(concat(prefix,text(i)),".png");let s=bloom(t);
+    if w<=640 {png(name,w,h,img_scale(img_atelier(s,w*2,h*2,p),w*2,h*2,w,h));}
+    else {png(name,w,h,img_atelier(s,w,h,p));}
+    i=i+1;
+  }
+  if count==48 {at_score(220,1);}
+}

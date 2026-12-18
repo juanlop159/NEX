@@ -1,0 +1,109 @@
+use "iris_brief.nex";
+use "atelier.nex";
+
+fn at_words() {
+  let r=list();
+  ib_rule(r,0,1,"crea|un|una|la|de|del|con|a|an|of|the|with|create");
+  ib_rule(r,0,2,"and|y");
+  ib_rule(r,1,1,"imagen|foto|image|still|photo");
+  ib_rule(r,1,48,"video|clip");
+  ib_rule(r,2,1,"mona lisa|gioconda");
+  ib_rule(r,2,2,"ultima cena|last supper");
+  ib_rule(r,2,3,"galeria|gallery");
+  ib_rule(r,3,1,"luz desde la izquierda|light from the left");
+  ib_rule(r,3,2,"luz desde la derecha|light from the right");
+  ib_rule(r,4,1,"atardecer|sunset");
+  ib_rule(r,4,2,"noche|night");
+  ib_rule(r,5,1,"camara hacia la izquierda|orbit left");
+  ib_rule(r,5,2,"camara hacia la derecha|orbit right");
+  ib_rule(r,6,2,"vestido jade|jade dress");
+  ib_rule(r,6,3,"vestido rojo|red dress");
+  ib_rule(r,6,4,"vestido azul|blue dress");
+  ib_rule(r,6,13,"tunica roja|red robe");
+  ib_rule(r,6,14,"tunica azul|blue robe");
+  ib_rule(r,10,1,"esfera|sphere");
+  ib_rule(r,10,2,"aro|ring");
+  ib_rule(r,10,3,"jarron|vase");
+  ib_rule(r,10,4,"columna|column");
+  ib_rule(r,10,5,"cubo|cube");
+  ib_rule(r,10,6,"helice|helix");
+  ib_rule(r,11,1,"oro|gold");
+  ib_rule(r,11,2,"jade");
+  ib_rule(r,11,3,"rojo|roja|red");
+  ib_rule(r,11,4,"azul|blue");
+  ib_rule(r,11,5,"marfil|ivory");
+  ib_rule(r,12,1,"a la izquierda|on the left|left");
+  ib_rule(r,12,2,"al centro|en el centro|in the center|center");
+  ib_rule(r,12,3,"a la derecha|on the right|right");
+  ib_rule(r,13,1,"abajo|low");
+  ib_rule(r,13,2,"a media altura|middle");
+  ib_rule(r,13,3,"arriba|high");
+  ib_rule(r,14,1,"chico|chica|small");
+  ib_rule(r,14,3,"grande|large");
+  return r;
+}
+fn at_parse(prompt) {
+  let r=at_words();let s=ib_fold(prompt);let i=1;
+  let spec=list();let b=array(7);push(spec,b);let obj=array(6);let next=1;
+  while i<len(s) {
+    let j=0;let size=0;let slot=0;let value=0;
+    while j<len(r) {
+      if len(r[j])>size && ib_match(s,i,r[j]) {size=len(r[j]);slot=r[j+1];value=r[j+2];}
+      j=j+3;
+    }
+    if size==0 {error(concat("unknown atelier phrase: ",slice(s,i,len(s))));}
+    if slot==0 && value==2 {next=1;}
+    if slot>=10 {
+      if next==1 || (slot==10 && obj[1]!=0) {
+        if len(spec)>9 {error("up to nine props");}
+        obj=array(6);push(spec,obj);next=0;
+      }
+      if obj[slot-9]!=0 {error("duplicate object attribute");}
+      obj[slot-9]=value;
+    } else {
+      if slot>0 && b[slot]!=0 {error("duplicate scene instruction");}
+      b[slot]=value;
+    }
+    i=i+size+1;
+  }
+  if b[1]==0 || b[2]==0 {error("specify image or video and Mona Lisa, Last Supper or gallery");}
+  if b[1]==1 && b[5]!=0 {error("orbit requires video");}
+  if b[2]==3 && (len(spec)==1 || b[6]!=0) {error("gallery requires props and no costume");}
+  if b[6]!=0 {
+    if (b[2]==1 && b[6]>10) || (b[2]==2 && b[6]<10) {error("choose dress for portrait or robe for supper");}
+    b[6]=b[6]%10;
+  }
+  if b[1]==48 && b[5]==0 {b[5]=1;}
+  if b[3]==0 {b[3]=1;} if b[4]==0 {b[4]=1;}
+  if b[6]==0 && b[2]!=3 {b[6]=2;if b[2]==2 {b[6]=3;}}
+  i=1;
+  while i<len(spec) {
+    let p=spec[i];
+    if p[1]==0 || p[2]==0 || p[3]==0 {error("each prop requires a shape, color and horizontal position");}
+    if p[4]==0 {p[4]=2;} if p[5]==0 {p[5]=2;}
+    if p[4]!=2 && p[5]==3 {error("large props require middle height");}
+    let j=1;while j<i {
+      if spec[j][3]==p[3] && spec[j][4]==p[4] {error("occupied prop position");}
+      j=j+1;
+    }
+    i=i+1;
+  }
+  return spec;
+}
+fn at_build(spec) {
+  let b=spec[0];let s=list();
+  if b[2]==1 {at_lisa(s,at_color(b[6]));}
+  if b[2]==2 {at_supper(s,at_color(b[6]));}
+  let i=1;while i<len(spec) {
+    let start=len(s);at_prop(s,spec[i]);
+    if b[2]==1 {
+      while start<len(s) {
+        let v=s[start];v[1]=v[1]*0.53;
+        let k=3;while k<=6 {v[k]=v[k]*0.45;k=k+1;}
+        v[3]=v[3]+0.55;start=start+1;
+      }
+    }
+    i=i+1;
+  }
+  return s;
+}

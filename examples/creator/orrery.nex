@@ -1,0 +1,39 @@
+# Invent a mechanism by composing solids and changing their actual poses.
+use "../../lib/atelier.nex";
+fn orrery(t) {
+  let s=list();let brass=at_gold();let jade=at_color(2);
+  let a=t*6.283185307179586;
+  at_part(s,0,0,0,0,0.21,0.21,0.21,0,0,jade,0.68);
+  let i=0;
+  while i<4 {
+    let r=0.36+i*0.13;let roll=25+i*49;
+    let yaw=51+22*sin(a+i*1.4);
+    at_part(s,2,0,0,0,r,r,0.029,roll,yaw,brass,0.94);
+    let b=roll*0.0174532925199433;let c=yaw*0.0174532925199433;
+    let j=0;while j<12 {
+      let theta=0.523598775598299*j+a;
+      let x=r*0.92*cos(theta)*cos(c);let y=r*0.92*sin(theta);
+      let z=-r*0.92*cos(theta)*sin(c);
+      let radius=0.021;let color=brass;
+      if j==i*2 {radius=0.082;color=at_color(5);}
+      at_part(s,0,x*cos(b)-y*sin(b),x*sin(b)+y*cos(b),z,radius,radius,radius,0,0,color,0.82);
+      j=j+1;
+    }
+    i=i+1;
+  }
+  return s;
+}
+fn main() {
+  let w=arg(0);let frames=arg(1);
+  assert(w>=160 && w<=1280 && w%16==0 && (frames==1 || frames==48));
+  let h=w*9/16;let p=array(6);p[1]=1;p[2]=-34;p[3]=1;p[5]=53;
+  let i=0;while i<frames {
+    let s=orrery(i/frames);
+    let prefix="frame_0";if i<10 {prefix="frame_00";}
+    let path=concat(concat(prefix,text(i)),".png");
+    if w<=640 {png(path,w,h,img_scale(img_atelier(s,2*w,2*h,p),2*w,2*h,w,h));}
+    else {png(path,w,h,img_atelier(s,w,h,p));}
+    i=i+1;
+  }
+  if frames==48 {at_score(196,1);}
+}

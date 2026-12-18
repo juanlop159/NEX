@@ -1,7 +1,7 @@
 name: Portable creator
 on:
   push:
-    branches: [local/creator-portable, local/creator-iris, local/creator-brief, beta/creator-orbit, beta/creator-david]
+    branches: [local/creator-portable, local/creator-iris, local/creator-brief, beta/creator-orbit, beta/creator-david, beta/creator-atelier]
 permissions:
   contents: read
 jobs:
@@ -47,3 +47,12 @@ jobs:
           NEX_ENGINE=wasm python3 -Bu tests/david_check.py "$RUNNER_TEMP/kit" --still > "$RUNNER_TEMP/david-wasm.log"
           cat "$RUNNER_TEMP/david-linux.log"
           head -1 "$RUNNER_TEMP/david-linux.log" | diff -u - "$RUNNER_TEMP/david-wasm.log"
+      - name: Measure generated solids without a mesh asset
+        run: |
+          sh tools/portable/build.sh "$RUNNER_TEMP/atelier" atelier
+          python3 -Bu tests/atelier_check.py "$RUNNER_TEMP/atelier" > "$RUNNER_TEMP/atelier-linux.log"
+          NEX_ENGINE=wasm python3 -Bu tests/atelier_check.py "$RUNNER_TEMP/atelier" > "$RUNNER_TEMP/atelier-wasi.log"
+          cat "$RUNNER_TEMP/atelier-linux.log"
+          diff -u "$RUNNER_TEMP/atelier-linux.log" "$RUNNER_TEMP/atelier-wasi.log"
+          cd "$RUNNER_TEMP/atelier"
+          sh compose.sh examples/creator/orrery.nex 192 1
