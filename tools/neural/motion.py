@@ -127,6 +127,7 @@ def run(opts,job,tmp):
     if 'joint' in job:
         sources.extend(['joint.nex','articulation.py'])
     fingerprints = {f:digest(HERE/f) for f in sources}
+    opts.out.mkdir(parents=True,exist_ok=False)
     track,sharing = plan(a.nex,job,tmp)
     a.regions = [dict(prompt=job['end'])]
     ids,proofs = contexts(a,opts.weights/'tokenizer',tmp)
@@ -145,7 +146,6 @@ def run(opts,job,tmp):
         states,timings = render(sampler,a,host,tmp,track,job['joint'])
     else:
         states = [(sampler.noise*float(sampler.grid[0]),np.zeros_like(sampler.noise)) for _ in track]
-        opts.out.mkdir(parents=True,exist_ok=False)
         timings = []
         for step,timestep in enumerate(sampler.times):
             begin = time.monotonic()

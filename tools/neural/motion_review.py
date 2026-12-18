@@ -32,7 +32,7 @@ def portrait(frame,rgb):
         if u.min()<0 or u.max()>=w or v.min()<0 or v.max()>=h:
             raise ValueError('off-canvas landmarks')
         samples.append(rgb[v,u])
-    return nose,np.array(samples,dtype=float)
+    return nose,np.array(samples,dtype=float),math.degrees(math.atan2(axis[1],axis[0]))
 
 
 def travel(values,flags):
@@ -75,7 +75,7 @@ def evaluate(folder,mode,observer):
             if delta>.12:
                 flags.add('large-pixel-step')
             deltas.append(delta)
-        if mode=='turn':
+        if mode in ('turn','tilt'):
             row['faces'] = len(frame['faces'])
             if row['faces']!=1:
                 flags.add('expected-one-face')
@@ -85,9 +85,13 @@ def evaluate(folder,mode,observer):
                     flags.add('missing-yaw')
                 else:
                     row['yaw_degrees'] = round(math.degrees(yaw[0][0]),3)
-                    angles.append(row['yaw_degrees'])
+                    if mode=='turn':
+                        angles.append(row['yaw_degrees'])
                 try:
-                    nose,patches = portrait(frame,rgb)
+                    nose,patches,tilt = portrait(frame,rgb)
+                    row['eye_angle'] = round(tilt,3)
+                    if mode=='tilt':
+                        angles.append(tilt)
                     row['nose_offset'] = round(nose,5)
                     if i==0:
                         anchor = patches
@@ -108,15 +112,27 @@ def evaluate(folder,mode,observer):
             raise ValueError('unknown pose')
         rows.append(row)
     span = travel(angles,flags)
+    change = None
+    if len(angles)==len(rows):
+        relative = np.degrees(np.unwrap(np.radians(angles)))
+        change = round(float(relative[-1]-relative[0]),3)
+        if 'joint' in job:
+            goal = job['joint']['degrees']
+            if abs(change-goal)>max(3,.25*abs(goal)):
+                flags.add('missed-joint-target')
+            if np.min(np.sign(goal)*np.diff(relative)) < -2:
+                flags.add('reversed-joint')
+    elif 'joint' in job:
+        flags.add('incomplete-joint-track')
     return dict(mode=mode,frames=rows,pixel_mae=round(sum(deltas)/len(deltas),6),
-                rotation_range_degrees=span,flags=sorted(flags),
+                rotation_range_degrees=span,change_degrees=change,flags=sorted(flags),
                 decision='reject' if flags else 'inspect-manually')
 
 
 if __name__=='__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('folder',type=Path)
-    p.add_argument('--mode',choices=['turn','wave'],required=True)
+    p.add_argument('--mode',choices=['turn','wave','tilt'],required=True)
     p.add_argument('--landmarks',type=Path,required=True)
     a = p.parse_args()
     print(json.dumps(evaluate(a.folder,a.mode,lambda files: observe(a.landmarks,files)),indent=2))

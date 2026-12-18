@@ -7,6 +7,19 @@ fn joint_soft(v) {
   let t=max(0,min(1,v)); return t*t*(3-2*t);
 }
 
+# Catmull-Rom inside the canvas. At the rim stay linear, so a ramp remains a ramp.
+fn joint_cubic(a,b,c,d,f,edge) {
+  if edge { return b+f*(c-b); }
+  return b+0.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)));
+}
+
+fn joint_row(src,w,x,y,c,f) {
+  let j=(w*y+x)*4+c;
+  let u=src[j]; let v=src[min(x+1,w-1)*4+w*y*4+c];
+  if x<1 || x+2>=w { return u+f*(v-u); }
+  return joint_cubic(src[j-4],u,v,src[j+8],f,0);
+}
+
 fn main() {
   let w=arg(0); let h=arg(1); let px=arg(2); let py=arg(3);
   let reach=arg(4); let angle=arg(5);
@@ -15,24 +28,27 @@ fn main() {
   let raw=read("anchor.f32"); assert(len(raw)==w*h/4);
   let powers=ta_f32_powers(); let width=w/8; let height=h/8;
   let out=array(width*height*4); let j=0;
+  let mask=array(width*height); let src=array(len(out));
+  while j<len(src) { src[j]=ta_f32_at(raw,j*4,powers); j=j+1; }
+  j=0;
   while j<width*height {
     let x=j%width; let y=floor(j/width);
     let dx=x*8+4-px; let dy=y*8+4-py;
     let fall=joint_soft(1-dy/64)*joint_soft((reach-sqrt(dx*dx+dy*dy))/48);
+    mask[j]=fall;
     let t=angle*fall*0.017453292519943295;
     let u=max(0,min(width-1,x+((cos(t)-1)*dx+sin(t)*dy)/8));
     let v=max(0,min(height-1,y+((cos(t)-1)*dy-sin(t)*dx)/8));
-    let a=floor(u); let b=floor(v); let p=min(width-1,a+1); let q=min(height-1,b+1);
-    let c=0;
+    let a=floor(u); let b=floor(v); let c=0;
     while c<4 {
-      let tl=ta_f32_at(raw,4*((b*width+a)*4+c),powers);
-      let tr=ta_f32_at(raw,4*((b*width+p)*4+c),powers);
-      let bl=ta_f32_at(raw,4*((q*width+a)*4+c),powers);
-      let br=ta_f32_at(raw,4*((q*width+p)*4+c),powers);
-      out[j*4+c]=(tl+(tr-tl)*(u-a))*(1-(v-b))+(bl+(br-bl)*(u-a))*(v-b);
+      let l=joint_row(src,width,a,max(0,b-1),c,u-a);
+      let m=joint_row(src,width,a,b,c,u-a);
+      let n=joint_row(src,width,a,min(height-1,b+1),c,u-a);
+      let r=joint_row(src,width,a,min(height-1,b+2),c,u-a);
+      out[j*4+c]=joint_cubic(l,m,n,r,v-b,b<1 || b+2>=height);
       c=c+1;
     }
     j=j+1;
   }
-  nt_finite(out); print(out); return 0;
+  nt_finite(out); print(out); print(mask); return 0;
 }
