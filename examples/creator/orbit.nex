@@ -1,0 +1,64 @@
+use "../../lib/orbit.nex";
+use "../../lib/film_meter.nex";
+fn ob_name(id) {
+  if id==1 { return "jade"; }
+  if id==2 { return "copper"; }
+  return "pearl";
+}
+fn ob_music(reverse) {
+  let mix=array(96000); let i=0;
+  while i<48000 {
+    let a=6.283185307179586*i/48000; let j=0;
+    while j<3 {
+      let phase=a; if reverse { phase=0-a; }
+      phase=phase+(j-1)*2.094395102393195;
+      let pan=0.5+0.4*sin(phase); let tone=220;
+      if j==1 { tone=330; } if j==2 { tone=550; }
+      let envelope=0.5+0.5*cos(phase);
+      let s=0.21*envelope*(sin(tone*a)+0.24*sin(tone*2*a+0.5*sin(phase)));
+      mix[i*2]=mix[i*2]+s*sqrt(1-pan); mix[i*2+1]=mix[i*2+1]+s*sqrt(pan);
+      j=j+1;
+    }
+    i=i+1;
+  }
+  wav("resonance.wav",24000,mix);
+}
+fn main() {
+  let w=arg(0); let seed=arg(1); let only=arg(2);
+  assert(w>=160 && w<=1280 && w%16==0 && seed>=1 && seed<=1000000 && floor(seed)==seed);
+  let b=ob_brief(read("prompt.txt")); let zoom=ob_fit(b);
+  let target=72; if b[5]==1 { target=51; } if b[5]==3 { target=97; }
+  let requested=0.78; if b[7]==2 { requested=1.48; }
+  let plan=concat("{\"scene\":\"orbit\",\"width\":",text(w));
+  plan=concat(plan,concat(",\"frames\":",text(b[1])));
+  plan=concat(plan,concat(",\"seed\":",text(seed)));
+  plan=concat(plan,concat(",\"target_p75\":",text(target)));
+  plan=concat(plan,concat(",\"requested_zoom\":",text(requested)));
+  plan=concat(plan,concat(",\"zoom\":",text(zoom)));
+  let direction="still"; if b[1]==48 { direction="right"; if b[6]==2 { direction="left"; } }
+  plan=concat(plan,concat(",\"direction\":\"",direction));
+  plan=concat(plan,concat("\",\"left\":\"",ob_name(b[2])));
+  plan=concat(plan,concat("\",\"center\":\"",ob_name(b[3])));
+  plan=concat(plan,concat("\",\"right\":\"",ob_name(b[4])));
+  plan=concat(plan,"\"}"); write_text("plan.json",plan); print(plan);
+  if only==1 { return 0; }
+  let h=w*9/16; let n=floor(w*0.39)+6; let balls=list(); let j=0;
+  while j<3 { push(balls,ob_ball(n,b[2+j],seed)); j=j+1; }
+  let bg=ob_gallery(w,h,seed);
+  if requested>zoom {
+    png("requested.png",w,h,ob_render(bg,balls,n,w,h,b,0,requested));
+  }
+  let raw=ob_render(bg,balls,n,w,h,b,0,zoom);
+  png("before.png",w,h,raw);
+  let curve=fm_fit(image_read("before.png")[2],raw,w,h,target);
+  let i=0;
+  while i<b[1] {
+    let rgb=raw; if i>0 { rgb=ob_render(bg,balls,n,w,h,b,i,zoom); }
+    let prefix="frame_0"; if i<10 { prefix="frame_00"; }
+    let name=concat(concat(prefix,text(i)),".png");
+    png(name,w,h,img_curve(rgb,curve));
+    if i==0 { assert(abs(fm_meter(image_read(name)[2],w,h)-target)<=3); }
+    i=i+1;
+  }
+  if b[1]==48 { ob_music(b[6]==2); }
+}

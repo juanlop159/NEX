@@ -121,3 +121,7 @@ pedido completo. Revisa el resultado antes de entregarlo.
 Si una indicación no está cubierta, conserva la solicitud original,
 explica el límite y escribe una nueva escena NEX cuando sea viable.
 No descartes una negación para lograr que el plan se acepte.
+
+## Órbita · beta
+
+Consulta [ORBIT.md](ORBIT.md) para tres esferas, encuadre de toda la trayectoria y pruebas de edición.

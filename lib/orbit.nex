@@ -1,0 +1,235 @@
+# Orbital still life. Units are fractions of the uncropped camera width.
+# Rigid, non-spinning spheres under a distant softbox, weak perspective.
+use "iris.nex";
+use "iris_brief.nex";
+
+fn ob_brief(prompt) {
+  let rules=list();
+  ib_rule(rules,0,1,"crea|un|una|de|con|y|tres esferas|a|of|the|with|and|create|three spheres");
+  ib_rule(rules,1,1,"foto|imagen|photo|image");
+  ib_rule(rules,1,48,"video|clip");
+  ib_rule(rules,5,1,"luz tenue|dim light");
+  ib_rule(rules,5,2,"luz natural|natural light");
+  ib_rule(rules,5,3,"luz intensa|bright light");
+  ib_rule(rules,6,1,"orbita hacia la derecha|orbit right");
+  ib_rule(rules,6,2,"orbita hacia la izquierda|orbit left");
+  ib_rule(rules,7,1,"plano abierto|wide shot");
+  ib_rule(rules,7,2,"primer plano|close up");
+  let m=1;
+  while m<=3 {
+    let es="jade"; let en="jade";
+    if m==2 { es="cobre"; en="copper"; }
+    if m==3 { es="perla"; en="pearl"; }
+    ib_rule(rules,2,m,concat(concat(es," a la izquierda|"),concat(en," on the left")));
+    ib_rule(rules,3,m,concat(concat(es," al centro|"),concat(en," in the center")));
+    ib_rule(rules,4,m,concat(concat(es," a la derecha|"),concat(en," on the right")));
+    m=m+1;
+  }
+  let s=ib_fold(prompt); let b=array(8); let i=1;
+  while i<len(s) {
+    let j=0; let size=0; let slot=0; let value=0;
+    while j<len(rules) {
+      let word=rules[j];
+      if len(word)>size && ib_match(s,i,word) { size=len(word); slot=rules[j+1]; value=rules[j+2]; }
+      j=j+3;
+    }
+    if size==0 { error(concat("unknown orbit phrase: ",slice(s,i,len(s)))); }
+    if slot>0 && b[slot]!=0 { error("duplicate orbit instruction or position"); }
+    b[slot]=value; i=i+size+1;
+  }
+  if b[1]==0 || b[2]*b[3]*b[4]==0 { error("specify output, left, center and right"); }
+  if b[2]==b[3] || b[2]==b[4] || b[3]==b[4] { error("use each material once"); }
+  if b[1]==1 && b[6]!=0 { error("motion requires video"); }
+  if b[5]==0 { b[5]=2; }
+  if b[6]==0 { b[6]=1; }
+  if b[7]==0 { b[7]=1; }
+  return b;
+}
+
+fn ob_path(index,frame,reverse) {
+  let angle=6.283185307179586*frame/48;
+  if reverse { angle=0-angle; }
+  let phase=angle+(index-1)*2.094395102393195;
+  let depth=cos(phase);
+  let scale=1+0.13*depth;
+  let p=array(4);
+  p[0]=0.293*sin(phase)*scale;
+  p[1]=0-0.066+0.067*depth+0.022*sin(2*phase+0.8);
+  p[2]=0.121*scale;
+  p[3]=depth;
+  return p;
+}
+# Fit the entire motion with one camera. Keep a 4% width safe margin.
+fn ob_fit(b) {
+  let zoom=0.78; if b[7]==2 { zoom=1.48; }
+  let i=0;
+  while i<b[1] {
+    let j=0;
+    while j<3 {
+      let p=ob_path(j,i,b[6]==2);
+      zoom=min(zoom,min(0.46/(abs(p[0])+p[2]),0.24125/(abs(p[1])+p[2])));
+      j=j+1;
+    }
+    i=i+1;
+  }
+  return zoom;
+}
+
+fn ob_encode(x) { return floor(255*sqrt(max(0,x)/(1+max(0,x)))+0.5); }
+fn ob_band(d,r) { return exp(0-d*d/(r*r)); }
+# Distant warm/cool rectangular sources sampled in reflection space.
+fn ob_ball(n,material,seed) {
+  let color=array(n*n*3); let mask=array(n*n*3);
+  let field=ir_table(seed); let j=0;
+  while j<n {
+    let i=0;
+    while i<n {
+      let x=(2*i+1-n)/(n-4); let y=(2*j+1-n)/(n-4);
+      let d=x*x+y*y; let k=3*(j*n+i);
+      if d<1+4/n {
+        let z=sqrt(max(0,1-d));
+        let rx=2*x*z; let ry=2*y*z; let rz=2*z*z-1;
+        let edge=1-z; let f=edge*edge*edge*edge;
+        let u=ir_turn(x,z); let v=ir_turn(y,z);
+        let fog=ir_noise(field,u,18*v,32);
+        let vein=ir_noise(field,u+0.031*fog,68*v,128);
+        let fine=ir_noise(field,u,180*v,512);
+        let diffuse=max(0,0.35*z-0.62*x-0.7*y);
+        let sky=0.11+0.96*diffuse+0.06*vein;
+        let box=ir_soft((0.31-abs(rx+0.57))*23)*ir_soft((0.125-abs(ry+0.59))*30)*ir_soft(2*rz+0.5);
+        let line=ob_band(rx-0.82,0.042)*ir_soft(3*(0.5-abs(ry+0.1)))*ir_soft(3*rz);
+        let rim=ob_band(rz+0.82,0.085);
+        let spec=box*1.9+0.38*ob_band(ry+0.55,0.24)*max(0,0-rx);
+        let r=0; let g=0; let b=0;
+        if material==1 {
+          let marble=ob_band(sin(16*x+8*y+11*fog+2*vein),0.18);
+          let jade=sky*(0.22+fog+0.34*vein+0.53*marble+0.08*fine);
+          r=0.017*jade+0.038*marble*sky;
+          g=0.31*jade+0.05*edge; b=0.23*jade+0.03*edge;
+          spec=spec*0.68;
+        }
+        if material==2 {
+          let brush=0.89+0.055*sin(y*510+3*fine)+0.15*fine;
+          let studio=(0.012+0.13*diffuse+0.29*max(0,0-ry)+1.8*ob_band(ry-0.43,0.057)+0.155*rim+0.36*ob_band(ry+0.14,0.032)+0.23*ob_band(ry-0.59,0.14))*brush;
+          r=2.4*studio; g=0.49*studio; b=0.16*studio;
+          spec=spec*2.4;
+        }
+        if material==3 {
+          let silk=sky*(0.87+0.18*fog+0.045*fine);
+          r=silk*(1.18+0.2*sin(14*z+fog));
+          g=silk*(0.92+0.15*sin(14*z+fog+2));
+          b=silk*(0.81+0.2*sin(14*z+fog+4))+0.11*edge;
+        }
+        let cool=0.66*line+0.19*rim+0.35*f;
+        color[k]=ob_encode(r+spec+0.31*cool);
+        color[k+1]=ob_encode(g+0.89*spec+0.65*cool);
+        color[k+2]=ob_encode(b+0.72*spec+cool);
+        let alpha=255*ir_sat(0.5+(1-sqrt(d))*(n-4)/2);
+        mask[k]=alpha; mask[k+1]=alpha; mask[k+2]=alpha;
+      }
+      i=i+1;
+    }
+    j=j+1;
+  }
+  let layers=list(); push(layers,color); push(layers,mask); return layers;
+}
+
+fn ob_gallery(w,h,seed) {
+  let rgb=array(w*h*3); let j=0;
+  while j<h {
+    let i=0;
+    while i<w {
+      let x=(i+0.5-w/2)/w; let y=(j+0.5-h/2)/w; let k=3*(j*w+i);
+      let dist=sqrt(x*x+(y+0.045)*(y+0.045));
+      let halo=ob_band(dist-0.206,0.022);
+      let ring=ob_band(dist-0.206,max(0.0011,0.7/w));
+      let amber=ob_band(x+0.21,0.22)*ob_band(y+0.155,0.2);
+      let blue=ob_band(x-0.29,0.17)*ob_band(y+0.05,0.29);
+      let grain=sin((i+seed)*193.2+j*23.71)*2312.3;
+      let dust=3*(grain-floor(grain));
+      if y<0.089 {
+        let light=160*ring+19*halo+12*ob_band(dist-0.206,0.08);
+        rgb[k]=9+light+72*amber+4*blue+dust;
+        rgb[k+1]=11+light*0.78+34*amber+30*blue+dust;
+        rgb[k+2]=20+light*0.42+12*amber+53*blue+dust;
+      } else {
+        let q=1/(y+0.036);
+        let marks=sin(q*3.2+8*x+sin(36*x+q*7)+sin(57*x-q*4));
+        let floorlight=0.31+0.69*ob_band(y-0.116,0.076)+0.044*marks;
+        rgb[k]=dust+floorlight*(24+74*amber+36*ob_band(x+0.19,0.14));
+        rgb[k+1]=dust+floorlight*(25+22*amber+20*blue);
+        rgb[k+2]=dust+floorlight*(32+54*blue);
+      }
+      i=i+1;
+    }
+    j=j+1;
+  }
+  return rgb;
+}
+fn ob_project(tile,n,w,h,x,y,r,height) {
+  let a=(n-4)/(2*r); let d=a/height;
+  return img_affine(tile,n,n,w,h,a,0,0,d,n/2-x*a,n/2-y*d);
+}
+# Approximate environment occlusion: move a soft dark lobe on the
+# polished surface towards the half-vector of each neighbor and camera.
+fn ob_neighbors(src,n,xyz,index,b,w,zoom) {
+  let pos=xyz[index]; let j=0; let surface=src;
+  while j<3 {
+    if j!=index {
+      let dx=xyz[j][0]-pos[0]; let dy=xyz[j][1]-pos[1];
+      let dz=(xyz[j][3]-pos[3])*0.293*w*zoom;
+      let dist=sqrt(dx*dx+dy*dy+dz*dz);
+      let norm=max(0.001,sqrt(2*dist*(dist+dz)));
+      let cx=n/2+(n-4)*0.5*dx/norm; let cy=n/2+(n-4)*0.5*dy/norm;
+      let radius=n*0.46*xyz[j][2]/dist;
+      let shade=img_gradient(n,n,1,cx,cy,cx+radius,cy,0,16777215);
+      let amount=0.30;
+      if b[2+index]==2 { amount=0.72; }
+      let tint=1581086;
+      if b[2+j]==2 { tint=8662064; }
+      if b[2+j]==3 { tint=13154768; }
+      let reflected=img_gradient(n,n,1,cx,cy,cx+radius,cy,tint,197637);
+      surface=img_blend(surface,img_mix(reflected,surface,shade),0,amount);
+    }
+    j=j+1;
+  }
+  return surface;
+}
+
+fn ob_render(bg,balls,n,w,h,b,frame,zoom) {
+  let xyz=list(); let j=0;
+  while j<3 {
+    let p=ob_path(j,frame,b[6]==2);
+    p[0]=w*(0.5+p[0]*zoom); p[1]=h/2+w*p[1]*zoom; p[2]=w*p[2]*zoom;
+    push(xyz,p); j=j+1;
+  }
+  let img=bg;
+  let floorlight=array(3*w*h);
+  let shadow=img_gradient(n,n,1,n/2,n/2,n-2,n/2,16777215,0);
+  j=0;
+  while j<3 {
+    let p=xyz[j]; let ball=balls[j]; let ground=h/2+w*(0.162+0.055*p[3]);
+    let shade=ob_project(shadow,n,w,h,p[0],ground,p[2]*1.65,0.21);
+    img=img_mix(img,array(3*w*h),shade);
+    let refl=ob_project(ball[0],n,w,h,p[0],ground+(ground-p[1])*0.67,p[2],0-0.67);
+    floorlight=img_blend(floorlight,refl,1,0.27);
+    j=j+1;
+  }
+  img=img_blend(img,img_blur(floorlight,w,h,max(1,floor(w/150))),3,1);
+  let used=array(3); j=0;
+  while j<3 {
+    let pick=0; let depth=2; let i=0;
+    while i<3 {
+      if used[i]==0 && xyz[i][3]<depth { pick=i; depth=xyz[i][3]; }
+      i=i+1;
+    }
+    used[pick]=1;
+    let pos=xyz[pick]; let tile=balls[pick];
+    let lit=ob_neighbors(tile[0],n,xyz,pick,b,w,zoom);
+    let surface=ob_project(lit,n,w,h,pos[0],pos[1],pos[2],1);
+    let alpha=ob_project(tile[1],n,w,h,pos[0],pos[1],pos[2],1);
+    img=img_mix(img,surface,alpha);
+    j=j+1;
+  }
+  return img;
+}
