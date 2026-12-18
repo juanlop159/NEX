@@ -9,6 +9,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parents[1]/'tools/neural'
 sys.path.insert(0,str(HERE))
+from articulation import FeatureGuide
 from motion import Memory, parse_motion, plan, encode_movie
 from motion_review import evaluate, travel, compact
 from render import digest
@@ -63,6 +64,15 @@ def main():
         raise SystemExit('enable assertions')
     nex=Path(sys.argv[1]).resolve()
     memory_check()
+    guide=FeatureGuide(.75,False)
+    field = np.broadcast_to(np.arange(16,dtype='f')[None,:,None],(8,16,3)).copy()
+    assert np.array_equal(guide.mix(field),field)
+    flow = np.zeros((2,4,2),dtype='f')
+    flow[:,:,0]=.25
+    guide.maps.append((flow,np.ones((2,4,1),'f')))
+    mixed=guide.mix(np.zeros_like(field))
+    np.testing.assert_allclose(mixed,.75*np.minimum(field+1,15),atol=0,rtol=0)
+    assert guide.index==1
     job=json.loads((HERE/'motions/turn.json').read_bytes())
     for bad in [dict(memory='unknown'),dict(end=job['prompt']),dict(share=True),
                 dict(share=float('nan')),dict(share=.86),dict(fps=23),dict(seed=False),
@@ -82,7 +92,7 @@ def main():
         assert track[0]==0 and track[-1]==1 and max(sharing)==job['share']
     jointjob=json.loads((HERE/'motions/wrist.json').read_text())
     for bad in [{'pivot':[0,512]},{'pivot':[False,2]},{'degrees':0},{'degrees':26},
-                {'reach':0},{'restart':5},{'restart':19},{'unknown':'x'}]:
+                {'features':1},{'features':True},{'reach':0},{'restart':5},{'restart':19},{'unknown':'x'}]:
         refused(parse_motion,dict(jointjob,joint={**jointjob['joint'],**bad}))
     refused(parse_motion,dict(jointjob,share=.1))
     refused(parse_motion,dict(jointjob,memory='moments'))

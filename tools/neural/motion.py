@@ -135,15 +135,21 @@ def run(opts,job,tmp):
     sampler = Sampler(a,tmp)
     paths = verified(opts.weights)
     memory = Memory(job.get('memory','spatial'))
-    host = (MetalHost(paths,ids,memory.adapt) if metal else
-            TorchHost(paths,ids,opts.backend,memory.adapt))
+    decoder = None
+    if 'joint' in job:
+        from articulation import FeatureGuide
+        features = FeatureGuide(job['joint'].get('features',0),metal)
+        if features.weight:
+            decoder = features.adapt
+    host = (MetalHost(paths,ids,memory.adapt,decoder) if metal else
+            TorchHost(paths,ids,opts.backend,memory.adapt,decoder))
     first,last = host.ctx
     host.ctx = [first if t==0 else last if t==1 else
                 (1-t)*first+t*last for t in track]
     if 'joint' in job:
         from articulation import render
         memory.start(0,0)
-        states,timings = render(sampler,a,host,tmp,track,job['joint'])
+        states,timings = render(sampler,a,host,tmp,track,job['joint'],features)
     else:
         states = [(sampler.noise*float(sampler.grid[0]),np.zeros_like(sampler.noise)) for _ in track]
         timings = []
@@ -168,6 +174,8 @@ def run(opts,job,tmp):
         path.write_bytes((tmp/'image.png').read_bytes())
         frames.append(dict(file=path.name,sha256=digest(path),
                            latent=hashlib.sha256(x.tobytes()).hexdigest()))
+    if decoder:
+        require(features.index==len(frames)-1,'missing decoder guidance')
     encode_movie(opts.nex,opts.out,job['fps'],len(frames))
     require(fingerprints=={f:digest(HERE/f) for f in sources} and binary==digest(a.nex),
             'sources or NEX executable changed during generation')

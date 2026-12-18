@@ -26,7 +26,8 @@ def main():
                              timeout=60,env=dict(os.environ,NEX_NO_UPDATE='1'))
             assert (r.returncode==0)==ok,r.stderr
             if ok:
-                field,weights = r.stdout.splitlines()
+                field,weights,flow = r.stdout.splitlines()
+                assert len(flow[1:-1].split())==2*w*h
                 y=[float(v) for v in field[1:-1].split()]
                 mask=[float(v) for v in weights[1:-1].split()]
                 assert len(mask)==w*h and min(mask)==0 and max(mask)==1

@@ -29,7 +29,7 @@ def main():
         except ValueError:
             continue
         raise AssertionError(invalid)
-    for name in ('poses','turn','wave','sailor','control','cpu-motion','wrist','tilt','amber'):
+    for name in ('poses','turn','wave','sailor','control','cpu-motion','wrist','tilt','amber','guided'):
         request=json.loads((ROOT/f'examples/brief/{name}.json').read_bytes())
         template=request['motion']
         job=json.loads((ROOT/f'tools/neural/motions/{template}.json').read_bytes())

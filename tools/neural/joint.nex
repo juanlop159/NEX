@@ -28,7 +28,7 @@ fn main() {
   let raw=read("anchor.f32"); assert(len(raw)==w*h/4);
   let powers=ta_f32_powers(); let width=w/8; let height=h/8;
   let out=array(width*height*4); let j=0;
-  let mask=array(width*height); let src=array(len(out));
+  let mask=array(width*height); let flow=array(width*height*2); let src=array(len(out));
   while j<len(src) { src[j]=ta_f32_at(raw,j*4,powers); j=j+1; }
   j=0;
   while j<width*height {
@@ -39,6 +39,7 @@ fn main() {
     let t=angle*fall*0.017453292519943295;
     let u=max(0,min(width-1,x+((cos(t)-1)*dx+sin(t)*dy)/8));
     let v=max(0,min(height-1,y+((cos(t)-1)*dy-sin(t)*dx)/8));
+    flow[j*2]=u-x; flow[j*2+1]=v-y;
     let a=floor(u); let b=floor(v); let c=0;
     while c<4 {
       let l=joint_row(src,width,a,max(0,b-1),c,u-a);
@@ -50,5 +51,5 @@ fn main() {
     }
     j=j+1;
   }
-  nt_finite(out); print(out); print(mask); return 0;
+  nt_finite(out); print(out); print(mask); print(flow); return 0;
 }
