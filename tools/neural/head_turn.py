@@ -13,15 +13,18 @@ from worker import integer, require
 
 def validate(job):
     head = job['head']
-    require(type(head) is dict and set(head)=={'start','finish','restart','features'},
+    require(type(head) is dict and set(head)-{'single'}=={'start','finish','restart','features'},
             'head parameters')
+    require(type(head.get('single',False)) is bool,'invalid head source mode')
     require(not {'joint','memory'}.intersection(job) and job['share']==0 and job['frames']>=3,
-            'head requires two anchors and at least one independent interior')
+            'head requires an independent sequence of at least three frames')
     for name in ('start','finish'):
         p = head[name]
         require(type(p) is list and len(p)==4 and integer(p[0],0,job['width']-1)
                 and integer(p[1],0,job['height']-1) and integer(p[2],24,192)
                 and integer(p[3],-90,90),'invalid head calibration')
+    if head.get('single'):
+        require(head['start'][:3]==head['finish'][:3],'single anchor requires a fixed pivot and scale')
     require(0<abs(head['start'][3]-head['finish'][3])<=90,'invalid head arc')
     require(integer(head['restart'],math.ceil(job['steps']*.40),job['steps']-2),
             'invalid head restart')
@@ -68,6 +71,8 @@ def transfer(anchors,grid,t,stride):
 
 
 class HeadGuide(FeatureGuide):
+    anchor_count = 2
+
     def __init__(self,weight,metal):
         super().__init__(weight,metal)
         self.anchors = []
@@ -83,6 +88,8 @@ class HeadGuide(FeatureGuide):
 
 
 def render(sampler,a,host,tmp,track,head,features):
+    if head.get('single'):
+        return single(sampler,a,host,tmp,track,head,features)
     history = []
     n = len(track)
     states,timings,proofs = [None]*n,[None]*n,[None]*n
@@ -117,5 +124,85 @@ def render(sampler,a,host,tmp,track,head,features):
                 prev = prev+correction
         states[i] = (x,prev)
         timings[i] = time.monotonic()-begin
+        print(f'frame {i}, {a.steps-start} evaluations, {timings[i]:.2f}s',flush=True)
+    return states,timings,proofs
+
+
+def displacement(origin,grid,scale):
+    """Extend projected motion to the contour, then taper to the fixed background."""
+    h,w = grid.shape[:2]
+    flow = np.zeros((h,w,3),dtype='f')
+    x = np.arange(w,dtype='f')*4+2
+    for j,row in enumerate(grid):
+        region = np.flatnonzero(row[:,6])
+        visible = np.flatnonzero(row[:,4])
+        base = np.flatnonzero(origin[j,:,6])
+        if not len(base) or not len(region):
+            continue
+        left,right = region[0],region[-1]
+        # Keep the two silhouettes registered where an arc disappears
+        # behind the nose. Never extend its hidden decoder features.
+        margin = min(x[right]-x[left],.32*scale)
+        interior = visible[(x[visible]>x[left]+margin)&(x[visible]<x[right]-margin)]
+        points = np.r_[left,interior,right]
+        sources = np.r_[x[base[0]],row[interior,0],x[base[-1]]]
+        offsets = np.interp(x,x[points],sources-x[points])
+        gap = np.maximum(0,np.maximum(x[left]-x,x-x[right]))
+        mask = np.clip(1-gap/(.62*scale),0,1)*min(1,len(region)*4/scale)
+        flow[j,:,0] = offsets*mask
+        flow[j,:,1] = mask
+        flow[j,:,2] = mask*row[:,4]
+    return flow
+
+
+def resample(field,flow,stride):
+    h,w = field.shape[:2]
+    y,x = np.indices((h,w),dtype='f')
+    data = interpolate(flow,(x+.5)*stride/4-.5,(y+.5)*stride/4-.5)
+    return interpolate(field,x+data[:,:,0]/stride,y),data[:,:,1:]
+
+
+class SingleGuide(FeatureGuide):
+    anchor_count = 1
+
+    def mix(self,field):
+        if self.anchor is None:
+            self.anchor = field.copy()
+            return field
+        value,mask = resample(self.anchor,self.maps[self.index],2)
+        self.index += 1
+        return field+self.weight*mask[:,:,1:]*(value-field)
+
+
+def single(sampler,a,host,tmp,track,head,features):
+    states,timings,proofs = [],[],[]
+    for i,t in enumerate(track):
+        begin = time.monotonic()
+        grid,proof = project(a,tmp,head,t)
+        proofs.append(proof)
+        start = head['restart'] if i else 0
+        x = sampler.noise*float(sampler.grid[start])
+        if not i:
+            origin = grid
+        else:
+            flow = displacement(origin,grid,head['start'][2])
+            features.maps.append(flow)
+            prior,mask = resample(states[0][0][0],flow,8)
+            target = prior[None]
+            x = x+target
+        prev = np.zeros_like(x)
+        for k in range(start,a.steps):
+            z = x/math.hypot(1,sampler.grid[k])
+            eps = host.predict(z,i,float(sampler.times[k]))
+            if start and k==start:
+                _,prev = sampler.step(k,x,eps,prev)
+            x,prev = sampler.step(k,x,eps,prev)
+            if start:
+                keep = target+float(sampler.grid[k+1])*sampler.noise
+                weight = mask[None,:,:,0:1]-.36*mask[None,:,:,1:2]
+                x = keep+weight*(x-keep)
+                prev = target+weight*(prev-target)
+        states.append((x,prev))
+        timings.append(time.monotonic()-begin)
         print(f'frame {i}, {a.steps-start} evaluations, {timings[i]:.2f}s',flush=True)
     return states,timings,proofs

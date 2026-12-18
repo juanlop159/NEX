@@ -144,11 +144,13 @@ def run(opts,job,tmp):
     if 'joint' in job:
         from articulation import FeatureGuide
         features = FeatureGuide(job['joint'].get('features',0),metal)
+        features.anchor_count = 1
         if features.weight:
             decoder = features.adapt
     if 'head' in job:
-        from head_turn import HeadGuide
-        features = HeadGuide(job['head']['features'],metal)
+        from head_turn import HeadGuide, SingleGuide
+        guide = SingleGuide if job['head'].get('single') else HeadGuide
+        features = guide(job['head']['features'],metal)
         if features.weight:
             decoder = features.adapt
     host = (MetalHost(paths,ids,memory.adapt,decoder) if metal else
@@ -163,7 +165,8 @@ def run(opts,job,tmp):
         memory.start(0,0)
         states,timings,maps = render(sampler,a,host,tmp,track,job['head'],features)
         extra['projection'] = maps
-        order = [0,len(track)-1,*range(1,len(track)-1)]
+        if not job['head'].get('single'):
+            order = [0,len(track)-1,*range(1,len(track)-1)]
     elif 'joint' in job:
         from articulation import render
         memory.start(0,0)
@@ -195,7 +198,7 @@ def run(opts,job,tmp):
                            latent=hashlib.sha256(x.tobytes()).hexdigest()))
     frames.sort(key=lambda r:r['file'])
     if decoder:
-        require(features.index==len(frames)-(2 if 'head' in job else 1),'missing decoder guidance')
+        require(features.index==len(frames)-features.anchor_count,'missing decoder guidance')
     encode_movie(opts.nex,opts.out,job['fps'],len(frames))
     require(fingerprints=={f:digest(HERE/f) for f in sources} and binary==digest(a.nex),
             'sources or NEX executable changed during generation')
