@@ -1,0 +1,110 @@
+{
+  "version": "nex-neural-detail/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 4171438814,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "source_sha256": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "detail.nex": "dafde9108a6f1b4cbdcb1c3acc35a3bf982b51bc7390a19cede294b61e33c79f",
+    "worker.py": "8b0b8cb7e968b04754843e3cb3e56cd9b0b5e41d1b01c90016d40d9606f2c1c9",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 512,
+    "height": 640,
+    "steps": 20,
+    "guidance": 5.5,
+    "seed": 932,
+    "prompt": "a documentary photograph of an elderly Italian woodworker holding a small wooden bird in his hand at chest level, gray beard, faded indigo shirt, dusty workshop, soft window light, 50mm film, fine skin texture",
+    "negative": "deformed, extra fingers, fused fingers, missing fingers, plastic skin, doll, illustration, rendering, text, watermark, blurry",
+    "regions": [
+      {
+        "box": [
+          184,
+          0,
+          256
+        ],
+        "prompt": "black and white portrait of an elderly Italian carpenter wearing round wire glasses, sharp eyes, white beard, wrinkles",
+        "restart": 8,
+        "seed": 441
+      },
+      {
+        "box": [
+          168,
+          288,
+          256
+        ],
+        "prompt": "black and white documentary photo of two weathered hands gently cupping a small bird, detailed fingers, old skin",
+        "restart": 8,
+        "seed": 17
+      }
+    ]
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "1966a219693ea889b056a64a2fbbdb39ae998f4ded4beddc7a147afebbf8bbaf",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "59a112521e1a581c3980de44cb5d237cdfb52e4094b7ae83ca83040c4b7c57ea",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "f109ecb6becbabbfe9443614ec87f0797d6443fd0c9e5367b638cd654a1ab5be",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    }
+  ],
+  "noise_sha256": "7280053939d6c180d7d559155cfec54ecbfc120dd7003db277d2018cd2cd376a",
+  "latent_sha256": "cf138db24a39e48b75dd93d5c13ef63e43684dfb65e409137043b14a9e67c6b9",
+  "outputs": [
+    {
+      "file": "image.png",
+      "sha256": "1e5233ff95727efe256fb6b4270d41896cbd3fe4e5739e8c3c707c9c3db3ef31",
+      "steps": 20,
+      "elapsed_s": 37.87644354067743,
+      "model_s": 20.70621916698292,
+      "sampler_s": 6.405764665920287
+    },
+    {
+      "file": "region-1.png",
+      "sha256": "4f5c1ee4e7bc2f2d39732962d8e7124be01ad4113676d6172e0b88bc37f8a1c1",
+      "steps": 12,
+      "elapsed_s": 12.953315916936845,
+      "model_s": 8.025503705721349,
+      "sampler_s": 3.729043000843376,
+      "sigma": 1.9909152647450474
+    },
+    {
+      "file": "region-2.png",
+      "sha256": "236a8dce781e1d1c23ec144b6a87be0d6ae985abb01bc3fffa715bec16e8d434",
+      "steps": 12,
+      "elapsed_s": 12.98373133316636,
+      "model_s": 8.048203124664724,
+      "sampler_s": 3.726388749666512,
+      "sigma": 1.9909152647450474
+    }
+  ],
+  "elapsed_s": 63.82479554088786,
+  "process_rss_bytes": 1198866432
+}

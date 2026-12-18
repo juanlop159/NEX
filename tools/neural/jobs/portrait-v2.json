@@ -1,0 +1,51 @@
+{
+  "width": 512,
+  "height": 640,
+  "steps": 20,
+  "guidance": 5.5,
+  "seed": 211,
+  "prompt": "portrait photograph of a young adult woman with freckles, a hand resting against her cheek, looking into the lens, olive sweater, warm indirect window light, dark brown background, natural skin, 85mm analog film",
+  "negative": "deformed, extra fingers, fused fingers, missing fingers, plastic skin, doll, illustration, rendering, text, watermark, blurry",
+  "regions": [
+    {
+      "box": [
+        80,
+        8,
+        256
+      ],
+      "prompt": "close up of a beautiful adult woman with natural freckles, realistic brown eyes, catchlights, skin texture, sharp focus, studio photograph",
+      "restart": 9,
+      "seed": 441
+    },
+    {
+      "box": [
+        80,
+        8,
+        256
+      ],
+      "prompt": "close up of a beautiful adult woman with natural freckles, realistic brown eyes, catchlights, skin texture, sharp focus, studio photograph",
+      "restart": 8,
+      "seed": 17
+    },
+    {
+      "box": [
+        208,
+        200,
+        224
+      ],
+      "prompt": "photograph of fingers resting on a cheek, elegant hand, natural nails, delicate silver ring, skin texture, sharp focus",
+      "restart": 9,
+      "seed": 17
+    },
+    {
+      "box": [
+        208,
+        200,
+        224
+      ],
+      "prompt": "photograph of fingers resting on a cheek, elegant hand, natural nails, delicate silver ring, skin texture, sharp focus",
+      "restart": 8,
+      "seed": 74
+    }
+  ]
+}
