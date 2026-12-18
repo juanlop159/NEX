@@ -101,16 +101,23 @@ def expand(request):
 
 def series(request):
     """Expand one sweep without a Cartesian product or silent overrides."""
-    if type(request) is not dict or 'vary' not in request:
+    if type(request) is not dict or not {'vary','takes'} & set(request):
         return [expand(request)]
-    varying = request['vary']
-    if type(varying) is not dict or len(varying)!=1 or type(request.get('set',{})) is not dict:
-        raise ValueError('vary one existing scalar field')
-    field,values = next(iter(varying.items()))
-    if field in request.get('set',{}) or type(values) is not list or not 2<=len(values)<=4:
-        raise ValueError('vary takes two to four values, separate from set')
-    base = {k:v for k,v in request.items() if k!='vary'}
-    jobs = [expand({**base,'set':{**base.get('set',{}),field:v}}) for v in values]
+    paired = 'takes' in request
+    key = 'takes' if paired else 'vary'
+    columns = request[key]
+    fixed = request.get('set',{})
+    if (type(columns) is not dict or type(fixed) is not dict or
+            (paired and ('motion' not in request or 'vary' in request or not 2<=len(columns)<=8))
+            or (not paired and len(columns)!=1)):
+        raise ValueError('vary one field or pair two to eight motion parameters in takes')
+    if set(columns)&set(fixed) or any(type(v) is not list or not 2<=len(v)<=4 for v in columns.values()):
+        raise ValueError('use two to four values per field, separate from set')
+    if len({len(v) for v in columns.values()})!=1:
+        raise ValueError('unpaired takes')
+    base = {k:v for k,v in request.items() if k!=key}
+    jobs = [expand({**base,'set':{**fixed,**dict(zip(columns,row))}})
+            for row in zip(*columns.values())]
     if any(job in jobs[:i] for i,job in enumerate(jobs)):
         raise ValueError('duplicate jobs')
     return jobs
