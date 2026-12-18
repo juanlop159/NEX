@@ -1,0 +1,40 @@
+# Lift the generated latent once. Overlapping UNet windows share one draw
+# of noise at each position rather than restarting the seed in every tile.
+use "../../lib/image_model.nex";
+use "../../lib/taesd.nex";
+
+fn tap(p,q,r,s,t) {
+  return q+0.5*t*(r-p+t*(2*p-5*q+4*r-s+t*(3*(q-r)+s-p)));
+}
+
+fn main() {
+  let w=arg(0); let h=arg(1); let seed=arg(2); let sigma=arg(3);
+  assert(w%64==0 && h%64==0 && w>=256 && h>=256 && (w+64)*(h+64)<=393216);
+  assert(w<=640 && h<=640 && sigma>0 && sigma<=1.2);
+  assert(seed>=1 && seed<=2147483646 && floor(seed)==seed);
+  let width=w/8; let height=h/8; let n=width*height*4;
+  let raw=read("base.f32"); assert(len(raw)==n*4);
+  let powers=ta_f32_powers(); let src=array(n); let j=0;
+  while j<n { src[j]=ta_f32_at(raw,4*j,powers); j=j+1; }
+  let z=im_noise(n*4,seed); let tmp=array(4);
+  j=0;
+  while j<n*4 {
+    let u=(floor(j/4)%(width*2)+0.5)/2-0.5;
+    let v=(floor(j/(8*width))+0.5)/2-0.5;
+    let a=floor(u); let b=floor(v); let k=0;
+    while k<4 {
+      let row=4*width*max(0,min(height-1,b-1+k))+j%4;
+      let p=src[row+4*max(0,a-1)]; let q=src[row+4*max(0,a)];
+      let r=src[row+4*min(width-1,a+1)]; let s=src[row+4*min(width-1,a+2)];
+      tmp[k]=tap(p,q,r,s,u-a); k=k+1;
+    }
+    z[j]=tap(tmp[0],tmp[1],tmp[2],tmp[3],v-b)+sigma*z[j]; j=j+1;
+  }
+  nt_finite(z); print(z);
+  # Complementary smoothstep partitions for the 16-cell overlap.
+  let ramp=array(16); j=0;
+  while j<16 {
+    let t=(j+0.5)/16; ramp[j]=t*t*(3-2*t); j=j+1;
+  }
+  print(ramp); return 0;
+}

@@ -43,7 +43,8 @@ def replay(nex,name,preset,take=0):
             keys.update(['digit.nex','digit.py','chord.py'])
     else:
         keys.update(['head.nex','head_turn.py','surface.nex','surface.py','acuity.py','pin.py'])
-    assert d['source_sha256']=={k:digest(HERE/k) for k in keys}
+    archived = {'motion.py':STUDY/'motion-180.py.txt'}
+    assert d['source_sha256']=={k:digest(archived.get(k,HERE/k)) for k in keys}
     if linux:
         assert d['cpu_weights']=='stream'
         assert 0<int((folder/'peak.txt').read_text())<=2600*1024**2

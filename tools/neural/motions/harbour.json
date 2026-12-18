@@ -1,0 +1,124 @@
+{
+  "prompt": "cinematic photograph of a solitary white lighthouse on a craggy basalt island at dusk, warm amber beacon, white breaking waves in a stormy teal sea, immense scale, dark brooding clouds, spray, 35mm film",
+  "end": "cinematic photograph of a solitary white lighthouse on a craggy basalt island at dusk, warm amber beacon, towering crashing waves in a stormy teal sea, immense scale, dark brooding clouds, spray, 35mm film",
+  "negative": "drawing, painting, text, signature, watermark, CGI, low resolution, duplicate, deformed, oversaturated, cartoon, plastic, bad anatomy",
+  "width": 576,
+  "height": 448,
+  "frames": 12,
+  "fps": 6,
+  "steps": 18,
+  "seed": 412,
+  "guidance": 6,
+  "share": 0,
+  "layers": {
+    "restart": 13,
+    "features": 0.55,
+    "fields": [
+      {
+        "box": [
+          0,
+          0,
+          576,
+          108
+        ],
+        "feather": 52,
+        "pivot": [
+          288,
+          224
+        ],
+        "move": [
+          -9,
+          0
+        ],
+        "degrees": 0,
+        "zoom": 4,
+        "wave": 0,
+        "cycles": 0
+      },
+      {
+        "box": [
+          144,
+          0,
+          306,
+          138
+        ],
+        "feather": 45,
+        "pivot": [
+          288,
+          224
+        ],
+        "move": [
+          0,
+          0
+        ],
+        "degrees": 0,
+        "zoom": 0,
+        "wave": 0,
+        "cycles": 0
+      },
+      {
+        "box": [
+          251,
+          68,
+          576,
+          240
+        ],
+        "feather": 68,
+        "pivot": [
+          288,
+          224
+        ],
+        "move": [
+          -16,
+          -5
+        ],
+        "degrees": 0,
+        "zoom": 8,
+        "wave": 4,
+        "cycles": 0
+      },
+      {
+        "box": [
+          0,
+          168,
+          576,
+          448
+        ],
+        "feather": 103,
+        "pivot": [
+          288,
+          224
+        ],
+        "move": [
+          19,
+          9
+        ],
+        "degrees": 0,
+        "zoom": 13,
+        "wave": 5,
+        "cycles": 0
+      },
+      {
+        "box": [
+          0,
+          74,
+          251,
+          255
+        ],
+        "feather": 72,
+        "pivot": [
+          288,
+          224
+        ],
+        "move": [
+          0,
+          0
+        ],
+        "degrees": 0,
+        "zoom": 0,
+        "wave": 0,
+        "cycles": 0
+      }
+    ]
+  }
+}

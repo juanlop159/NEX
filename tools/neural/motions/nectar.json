@@ -1,0 +1,103 @@
+{
+  "prompt": "a wildlife photograph of a small green hummingbird in flight, centered, wings extended upwards, suspended above orange flowers, soft forest bokeh, backlit emerald feathers, shot from a distance with a telephoto lens",
+  "end": "a wildlife photograph of a small green hummingbird in flight, centered, wings extended downwards, suspended above orange flowers, soft forest bokeh, backlit emerald feathers, shot from a distance with a telephoto lens",
+  "negative": "drawing, painting, text, signature, watermark, CGI, low resolution, duplicate, deformed, oversaturated, cartoon, plastic, bad anatomy",
+  "width": 576,
+  "height": 448,
+  "frames": 13,
+  "fps": 6,
+  "steps": 18,
+  "seed": 932,
+  "guidance": 6,
+  "share": 0,
+  "layers": {
+    "restart": 14,
+    "features": 0.71,
+    "fields": [
+      {
+        "box": [
+          35,
+          46,
+          289,
+          239
+        ],
+        "feather": 67,
+        "pivot": [
+          218,
+          208
+        ],
+        "move": [
+          0,
+          0
+        ],
+        "degrees": 14,
+        "zoom": 0,
+        "wave": 0,
+        "cycles": 2
+      },
+      {
+        "box": [
+          268,
+          154,
+          549,
+          438
+        ],
+        "feather": 69,
+        "pivot": [
+          389,
+          276
+        ],
+        "move": [
+          0,
+          0
+        ],
+        "degrees": 3,
+        "zoom": 0,
+        "wave": 0,
+        "cycles": 1
+      },
+      {
+        "box": [
+          192,
+          90,
+          455,
+          301
+        ],
+        "feather": 65,
+        "pivot": [
+          288,
+          224
+        ],
+        "move": [
+          0,
+          0
+        ],
+        "degrees": 0,
+        "zoom": 0,
+        "wave": 0,
+        "cycles": 0
+      },
+      {
+        "box": [
+          1,
+          256,
+          245,
+          447
+        ],
+        "feather": 70,
+        "pivot": [
+          288,
+          224
+        ],
+        "move": [
+          0,
+          3
+        ],
+        "degrees": 0,
+        "zoom": 0,
+        "wave": 0,
+        "cycles": 0
+      }
+    ]
+  }
+}

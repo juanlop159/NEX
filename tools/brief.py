@@ -141,6 +141,8 @@ def main():
     p.add_argument('--weights',type=Path)
     p.add_argument('--landmarks',type=Path)
     p.add_argument('--render',action='store_true')
+    p.add_argument('--mosaic',type=int,metavar='RESTART',help='refine a still at twice the width and height')
+    p.add_argument('--inbetween',action='store_true',help='interpolate a second, double-rate neural shot')
     p.add_argument('--share-decode',action='store_true',
                    help='run diffusion once for compatible portrait decoder variants')
     a = p.parse_args()
@@ -160,6 +162,14 @@ def main():
             parsed = parse_motion(job) if motion else parse_job(job)
             if a.render and parsed.auto_features and not (a.landmarks and a.landmarks.is_file()):
                 p.error('feature protection requires --landmarks')
+    if a.mosaic is not None:
+        if not a.render or motion or not neural:
+            p.error('--mosaic requires a neural still and --render')
+        from mosaic import validate
+        for job in jobs:
+            validate(job,a.mosaic)
+    if a.inbetween and not (a.render and motion and not a.share_decode):
+        p.error('--inbetween requires a neural motion render without --share-decode')
     if a.share_decode:
         if not motion or not a.render:
             p.error('--share-decode needs --render and paired motion jobs')
@@ -211,10 +221,18 @@ def execute(a,folder,neural,motion,job):
                                       stdout=subprocess.PIPE if capture else log, timeout=1800).stdout
             if neural:
                 script = 'motion.py' if motion else 'worker.py'
+                extra = []
+                if a.mosaic is not None:
+                    script = 'mosaic.py'
+                    extra = ['--restart',str(a.mosaic)]
                 invoke([sys.executable,'-B',str(NEURAL/script),'--job',filename,
-                        '--weights',str(a.weights.resolve()),'--nex',exe,'--backend',a.backend,'--out','render']+
+                        '--weights',str(a.weights.resolve()),'--nex',exe,'--backend',a.backend,'--out','render']+extra+
                        (['--landmarks',str(a.landmarks.resolve())] if a.landmarks and not motion else []))
                 status['result'] = 'render/receipt.json'
+                if a.inbetween:
+                    invoke([sys.executable,'-B',str(NEURAL/'inbetween.py'),'--nex',exe,
+                            '--source','render','--out','double'])
+                    status['double'] = 'double/receipt.json'
             else:
                 cmd = [exe,'run',str(ROOT/'tools/creator_render.nex')]
                 meta = json.loads(invoke(cmd+['-1','0'],True))

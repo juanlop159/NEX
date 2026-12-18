@@ -1,0 +1,54 @@
+# Ordered inverse fields on the latent grid. Distances in output pixels.
+# Later layers own the overlap. A stationary layer can protect a subject.
+use "../../lib/json.nex";
+fn ease(v) {
+  let t=max(0,min(1,v)); return t*t*(3-2*t);
+}
+
+fn main() {
+  let w=arg(0); let h=arg(1); let t=arg(2);
+  assert(w>=64 && h>=64 && w%64==0 && h%64==0 && w<=768 && h<=768 && w*h<=393216);
+  assert(t>=0 && t<=1);
+  let rows=json_parse(read("fields.json")); assert(len(rows)>0 && len(rows)<=8);
+  let flow=array(w*h/32); let mask=array(w*h/64);
+  let i=0;
+  while i<len(rows) {
+    let r=rows[i]; assert(len(r)==13);
+    let left=r[0]; let top=r[1]; let right=r[2]; let bottom=r[3];
+    let f=r[4]; let px=r[5]; let py=r[6]; let n=r[12];
+    assert(left>=0 && top>=0 && right<=w && bottom<=h && right>left && bottom>top);
+    assert(f>=8 && f<=384 && px>=0 && px<=w && py>=0 && py<=h);
+    assert(abs(r[7])<=96 && abs(r[8])<=96 && abs(r[9])<=30);
+    assert(abs(r[10])<=20 && abs(r[11])<=16 && n>=0 && n<=3 && floor(n)==n);
+    let tau=6.283185307179586;
+    let phase=t;
+    if n>0 { phase=(1-cos(tau*n*t))/2; }
+    let angle=r[9]*phase*tau/360; let zoom=1+phase*r[10]/100;
+    let c=cos(angle)/zoom; let s=sin(angle)/zoom;
+    let j=0;
+    while j<len(mask) {
+      let x=j%(w/8)*8+4; let y=floor(j/(w/8))*8+4;
+      let d=f;
+      if left>0 { d=min(d,x-left); }
+      if right<w { d=min(d,right-x); }
+      if top>0 { d=min(d,y-top); }
+      if bottom<h { d=min(d,bottom-y); }
+      let a=ease(d/f);
+      if a>0 {
+        let u=x-px-phase*r[7]; let v=y-py-phase*r[8];
+        # Difference of two phases gives a travelling crest, zero at t=0.
+        let k=tau*(x+y*0.35)/192;
+        let wave=r[11]*(sin(k-tau*t*max(1,n))-sin(k))/2;
+        let dx=(px+c*u+s*v-x)/8;
+        let dy=(py-s*u+c*v-y+wave)/8;
+        let strength=ease(2*sqrt(dx*dx+dy*dy));
+        flow[2*j]=flow[2*j]*(1-a)+a*dx;
+        flow[2*j+1]=flow[2*j+1]*(1-a)+a*dy;
+        mask[j]=mask[j]*(1-a)+a*strength;
+      }
+      j=j+1;
+    }
+    i=i+1;
+  }
+  print(flow); print(mask); return 0;
+}
