@@ -201,3 +201,11 @@ transfer, pixel and pose diagnostics and exact AVI replay. Open gates
 include profile turns, finger articulation, appearance across occlusions,
 independent Linux inference, duration, trained temporal models and
 blind quality comparisons.
+
+### Profile views and surface visibility
+
+[Studio turns](tools/neural/profile-study/README.md) use an analytic 3D
+head and per-view visibility in NEX. A manually calibrated shot exercises
+both one-source and two-source neural guidance. Open gates include a
+continuous pose estimate, a clean far-eye disappearance, ear and jaw
+geometry, identity across seeds and views, and independent Linux inference.

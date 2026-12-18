@@ -1,0 +1,209 @@
+{
+  "version": "nex-motion/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 3307952362,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 448,
+    "height": 512,
+    "steps": 18,
+    "guidance": 6,
+    "seed": 74,
+    "negative": "drawing, painting, blur, extra eyes, double, twins, plastic skin, text, watermark",
+    "prompt": "front view, looking directly at viewer, closeup portrait photograph of a young adult woman, dark hair tied back, simple black turtleneck, silver stud earrings, neutral expression, pale gray studio backdrop, soft daylight, realistic skin texture, 85mm lens",
+    "end": "side profile, facing left, closeup portrait photograph of a young adult woman, dark hair tied back, simple black turtleneck, silver stud earrings, neutral expression, pale gray studio backdrop, soft daylight, realistic skin texture, 85mm lens",
+    "frames": 6,
+    "fps": 4,
+    "share": 0.0,
+    "head": {
+      "start": [
+        231,
+        241,
+        101,
+        -45
+      ],
+      "finish": [
+        231,
+        241,
+        101,
+        -90
+      ],
+      "restart": 10,
+      "features": 0.68,
+      "single": true
+    }
+  },
+  "source_sha256": {
+    "temporal.nex": "858f71404f6f42c7ec01ca05d55cf9be22488cbf173adc23abde0b2f793b61ad",
+    "motion.py": "7df0364bb4aba6a8cd28f59399f76f4836628248e02b50dc5954c7ba92267cc4",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "head.nex": "f02b53854381c08278ba334a3d60139036dd13b05a78e4d0810cc4139551055e",
+    "head_turn.py": "13e104a08ee6be474b8316f1a0094dcc423e02a0054650eb5c1e1a16f128c12d",
+    "articulation.py": "a5a09328108e4915abe4a93eee48f46c3836ddda99151645245194c5b4e82b35"
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "bd0540d6225ec0de36641b3de785345c5ee40877411b950c8fa3c6981463508b",
+      "negative_prompt_sha256": "1165a85c32865f2cb850b072ac1c19b2d346894bb30ce1e6a104aa796f784f8e"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "fea4ce84b9e8382439afd05488f2cd9c68e143316283f18d45126af8e92642f2",
+      "negative_prompt_sha256": "1165a85c32865f2cb850b072ac1c19b2d346894bb30ce1e6a104aa796f784f8e"
+    }
+  ],
+  "noise_sha256": "d6fbe229018e4f27604615d062820d0cce86a94e6147bd9814fc0b622e157694",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "sha256": "4c3505f4a26ce270a2bcd46466c08e3c480c2d6869e0508488914756923a8ddc",
+      "latent": "f479e156370af3fc040d38cbc16220c14c62e4b5e02fccb862d07e9fe7257b9b"
+    },
+    {
+      "file": "frame_001.png",
+      "sha256": "5a3b51b950f370da4e37ee23a195e324ce819f4840e1d53e41d9a25b4cb5628e",
+      "latent": "13a2e71b64e5fe4a642d4b49083897062825aa4d1b7fa3094e25ef2c7d4c7052"
+    },
+    {
+      "file": "frame_002.png",
+      "sha256": "5a4b8f89d26657601997ba96b4625b3dd6592fdb275fab579790ffc31e82a72d",
+      "latent": "05cd15fec366c8679378b39ffef66846946edaba5e7dc850398ada53af37edba"
+    },
+    {
+      "file": "frame_003.png",
+      "sha256": "b4db3120f5410bc09c64d1730da99eadbefbad69630fcc8bff2641b0dfd02fd8",
+      "latent": "079482512f852f01e5d6958e78ab83e94c136bb8a4af511adb76d6ac2466b399"
+    },
+    {
+      "file": "frame_004.png",
+      "sha256": "0499324a4e29b6f344ef2fc1bb7638e20ed3026dc17e48a37c5945b5ac601dd5",
+      "latent": "789b3bd50aa1ef24881e5e9847060434a54c479a4d7ab944f12aa7905ebae7e8"
+    },
+    {
+      "file": "frame_005.png",
+      "sha256": "69c9475afcd662aee2460af2a32d2b5615f093ae3d84d636098bb975b1bd53f6",
+      "latent": "f9adfb8c56ed7adb841d3aad748a055ef92e535cdbd709ff55e7fa1e5d7df5dd"
+    }
+  ],
+  "track": [
+    0.0,
+    0.10400000000000002,
+    0.3520000000000001,
+    0.648,
+    0.8960000000000001,
+    1.0
+  ],
+  "sharing": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "projection": [
+    {
+      "yaw": -45.0,
+      "map_sha256": "cd22618b2051f6d51190ebe971651d1ba6f67ddb1a7ff1d2881601cf446455e9",
+      "visibility": [
+        0,
+        522,
+        0,
+        3964
+      ]
+    },
+    {
+      "yaw": -49.68,
+      "map_sha256": "6fd140d554688ac2f66c81661d575593848bd28fb415c862935f79d873b45d28",
+      "visibility": [
+        0,
+        408,
+        15,
+        4107
+      ]
+    },
+    {
+      "yaw": -60.84,
+      "map_sha256": "c0bf7f6b823def8b7781630b71dcb79de737b4f7cc13655d48874aea68d2e9a7",
+      "visibility": [
+        0,
+        203,
+        108,
+        4351
+      ]
+    },
+    {
+      "yaw": -74.16,
+      "map_sha256": "42413332d96e243fed08d70189f83b64e0ea104261d839e09f85a695c504f6ab",
+      "visibility": [
+        0,
+        70,
+        296,
+        4430
+      ]
+    },
+    {
+      "yaw": -85.32000000000001,
+      "map_sha256": "fbfd75a633f7d898364574a437068d62e1ce6e8b6165afde57d07f1a505d21e4",
+      "visibility": [
+        0,
+        7,
+        537,
+        4321
+      ]
+    },
+    {
+      "yaw": -90.0,
+      "map_sha256": "6157f57a23625751f184556dde3e09386419c8073df23c83a0d1e8a46087806c",
+      "visibility": [
+        0,
+        0,
+        654,
+        4215
+      ]
+    }
+  ],
+  "frame_seconds": [
+    15.440100958105177,
+    7.224401750136167,
+    7.28312745783478,
+    7.197616166900843,
+    7.207941832952201,
+    7.199182250071317
+  ],
+  "movie_sha256": "e2183326d6da672ead67dc0d15a0c212018aa80714ea7c67dabce536f39336b8",
+  "audio": "silent PCM",
+  "process_rss_bytes": 1651376128,
+  "elapsed_s": 60.757781375199556
+}

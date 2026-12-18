@@ -42,7 +42,7 @@ move the subject away from a joint. Inspect the base before reusing
 pixel coordinates. A request changing angles can look like
 `{"motion":"guided","set":{"joint.degrees":-8}}`.
 
-## What the two paths do
+## Motion paths
 
 - Prompt tracks share initial noise. NEX evaluates a smoothstep timeline,
   a strength schedule and separate DPM++ histories. The temporary host
@@ -59,7 +59,7 @@ pixel coordinates. A request changing angles can look like
   from this prior at the selected noise level with a reset solver history.
   NEX keeps calculating diffusion steps, the host blends the prescribed
   prior back during denoising. Joint coordinates and reach are manual.
-  There is no skeleton, hidden surface prediction or 3D head model.
+  This 2D path has no skeleton or depth buffer.
 - Joint features optionally blend the first frame's half-resolution
   TAESD activation map with each subsequent activation before the last
   refinement layers. The NEX motion field guides sampling. This is
@@ -70,6 +70,54 @@ pixel coordinates. A request changing angles can look like
   per job and 1–24 fps dividing 48 kHz. Joint travel is capped at 25°.
   Text, pose and frame count stay editable. No profile turn has passed
   in the current study.
+
+## Profile experiment
+
+See the [controlled comparison and failures](profile-study/README.md).
+For a head turn, replace guided.json above with pivot.json. The input
+`{"motion":"pivot"}` selects the single-source beta. Use left-turn.json
+for the exact same prompts without geometric guidance. Inspect frame
+zero first. The pivot and scale were manually fitted to the generated
+three-quarter portrait, even though its text asks for a frontal view.
+Changing a face, crop or seed can invalidate the fit.
+
+- [head.nex](head.nex) samples 192 segments per horizontal ring of a
+  3D cranium with an analytic brow, orbits, nose, cheeks, lips, ears,
+  jaw and chin. Orthographic yaw projects each ring. Independent depth
+  buffers and surface orientation determine which source sees a point.
+  The quarter-resolution map gives two source pixel positions, their
+  visibility bits and the target depth plus four. Background depth is
+  zero. The model is a generic geometric prior. It estimates neither
+  the subject's true bone structure nor expression.
+- Single-source mode starts with one fully denoised frame. The host
+  extends visible motion to the silhouette, tapers at the back of
+  the head, bounds horizontal stretch and uses that field to initialize
+  each subsequent latent. A fresh solver history and the corresponding
+  text context refine every frame. Visible regions can reuse decoder
+  features. The first and last view must share a pivot and scale.
+- In the two-source research mode (`profile.json`), both ends are
+  generated independently from the same noise. Each interior frame
+  resumes from blended noisy solver histories at the same step.
+  Projected anchor features influence early refinement and late decoding.
+  Subjects can differ and contours can double. Neither method consumes
+  previously rendered PNGs or requires an observer during inference.
+- Receipt projection entries contain the requested yaw in degrees,
+  the SHA-256 of raw NEX output and cell counts in the order neither,
+  start only, finish only and both. Counts exclude the background.
+  Both bits describe geometric visibility even when the finish view
+  has no source texture. Full two-source endpoints have no map.
+  Measured yaw is separately recorded in the observer report.
+
+For a custom two-source camera, these are two arrays of pivot x, eye-line
+y, frontal interocular scale in pixels and signed yaw in degrees. Negative
+yaw turns towards screen left. Values are integers. Scale is 24–192,
+yaw is within ±90° and the arc is 1–90°. The restart step is zero-based,
+at least 40% into the schedule, with at least two steps remaining.
+Views cannot be combined with edits to those same coordinates.
+
+```json
+{"motion":"profile","views":[[230,243,97,-40],[285,229,85,-85]]}
+```
 
 ## Review
 
