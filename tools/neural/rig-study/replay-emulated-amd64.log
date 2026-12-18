@@ -1,0 +1,37 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2550440 kB
+MemAvailable:    3157016 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+129474cc255744cea3ab42b20918d80a3844b06fadebf25e13566fc7da848ee4  bin/nex-linux-amd64
+PASS 15 finger poses, lengths, flexion, direction, inverse and remote samples
+PASS occlusion, flat features, spatial support and invalid requests
+PASS paired jobs, exact round trips, single-axis fallback and invalid batches
+motion.avi
+eyes ['pose-jump', 'yaw-jump']
+motion.avi
+mild ['pose-jump', 'yaw-jump']
+motion.avi
+strong ['missed-head-target', 'pose-jump', 'reversed-head', 'yaw-jump']
+motion.avi
+wide [] ['adjacent_width_delta_px']
+motion.avi
+narrow [] []
+motion.avi
+middle [] []
+motion.avi
+linux [] ['adjacent_width_delta_px']
+motion.avi
+linux-narrow [] []
+motion.avi
+motion.avi
+motion.avi
+motion.avi
+PASS shared face latents, articulated trajectories, source hashes, movies and review decisions
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

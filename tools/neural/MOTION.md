@@ -175,3 +175,78 @@ those candidates. The restored compact JSON must match the supplied
 job including key order and numeric spelling after parsing. An incompatible
 template fails closed. No conversation text, prompt or asset leaves the
 process. Actual tokenizer counts are recorded separately.
+
+## Finger flexion and local facial detail
+
+[Results, failed takes and videos](rig-study/README.md) are tied to these
+presets and seeds. Start with `examples/brief/bend.json`. It uses the
+narrower influence radius that worked better in the open-palm trial.
+`index.json` is the wider control and distorts the adjacent finger.
+
+```sh
+python3 -B tools/brief.py --request examples/brief/bend.json --out output/bend \
+  --render --nex "$NEX" --backend metal --weights "$NEX_WEIGHTS"
+python3 -B tools/brief.py --request examples/brief/eyes.json --out output/eyes \
+  --render --nex "$NEX" --backend metal --weights "$NEX_WEIGHTS"
+```
+
+A guided wrist can carry one `digit`. Choose I, M, R or P for index,
+middle, ring or little finger. Supply four integer pixel pairs in
+`points` for MCP, PIP, DIP and tip in the initial frame. They must start
+extended inside the wrist's rigid region. The name tells the reviewer
+which points to check. Changing the name alone never retargets geometry.
+Three relative bends (0–50° each, 1–70° total) accumulate along the
+chain. Spread is signed (±14°). Radius is 5–24 pixels. The NEX program
+projects three fixed-length links through depth. The worker combines
+this projection with wrist motion before fresh denoising and TAESD.
+No inferred depth, collision solver or automatic retargeting is available.
+
+`eyes.json` starts from the soft turn with `acuity` set to 0.65.
+The control requires a surface and accepts a number in (0, 1]. It
+adjusts the visible orbital and lip activations before decoder layer
+17. Omit it for the original surface pipeline. An increase in local
+contrast alone cannot validate identity or a change of pose.
+
+## Paired takes
+
+Use `takes` to change 2–8 motion fields together across 2–4 jobs.
+Each column must have the same length. One index produces one job.
+Use `vary` for a single column. Both use the existing scalar edit
+rules and reject duplicates, conflicting overrides and invalid jobs
+before rendering. The manifest links each completed job to its folder.
+Every take still pays its own inference cost.
+
+```json
+{"motion":"eyes","takes":{"acuity":[0.35,0.43],"head.features":[0.54,0.75]}}
+```
+
+```sh
+python3 -B tools/brief.py --request examples/brief/eye-takes.json --out output/poses
+python3 -B tools/pack_motion.py --preset eyes --job output/poses/1/job.json --job output/poses/2/job.json
+```
+
+Packing compares the expanded minified JSON byte for byte. If a
+single request cannot represent the supplied jobs, send them separately.
+The assistant and executor must share the same preset revision.
+
+## Check a correction
+
+Render the wide control from `index.json` in `output/wide` and the
+narrow variant from `bend.json` in `output/bend` with the same runner.
+With the observer compiled as above, capture the ordered points for each.
+
+```sh
+for take in wide bend; do
+  dir="output/$take/render"
+  output/landmarks "$dir"/frame_*.png > "$dir/observations.jsonl"
+done
+python3 -B tools/neural/select_digit.py --nex "$NEX" \
+  --control tools/neural/motion-study/palm output/wide/render output/bend/render
+```
+
+The selector needs the AVI and PNG files, receipt and trusted observations
+for each take. It limits comparisons to the same projected motion, model,
+first frame and backend. A one-based review index identifies the unflagged
+candidate with the smallest adjacent width change, then tip error. A null
+result means none qualified. Inspect the image even if all flags are clear.
+For a different seed or prompt generate a matching wrist-only control.

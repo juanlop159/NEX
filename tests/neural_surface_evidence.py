@@ -30,7 +30,8 @@ def current(folder):
     receipt = read(folder/'receipt.json')
     assert receipt['weights']==WEIGHTS
     for k,v in receipt['source_sha256'].items():
-        assert Path(k).name==k and digest(HERE/k)==v,k
+        source = STUDY/(k[:-3]+'-178.py.txt') if k in ('motion.py','articulation.py') else HERE/k
+        assert Path(k).name==k and digest(source)==v,k
     return receipt
 
 

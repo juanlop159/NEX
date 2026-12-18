@@ -5,6 +5,11 @@ on:
     paths:
       - '.github/workflows/neural-full.yml'
   workflow_dispatch:
+    inputs:
+      render_finger:
+        description: Also generate the six-frame finger experiment
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -50,11 +55,20 @@ jobs:
         env:
           NEX_CPU_WEIGHTS: stream
         run: |
+          python tests/neural_rig_check.py bin/nex-linux-amd64
+          python tests/neural_rig_evidence.py bin/nex-linux-amd64
           python tests/neural_stream_check.py
           python tests/neural_surface_check.py bin/nex-linux-amd64
           python tests/neural_cpu_check.py "$RUNNER_TEMP/models"
           python tools/brief.py --request examples/brief/surface-cpu.json --out output/turn --render --nex bin/nex-linux-amd64 --backend cpu --weights "$RUNNER_TEMP/models"
           sha256sum output/turn/render/*.png output/turn/render/motion.avi
+      - name: Render optional CPU finger sequence
+        if: github.event_name == 'workflow_dispatch' && inputs.render_finger
+        env:
+          NEX_CPU_WEIGHTS: stream
+        run: |
+          python tools/brief.py --request examples/brief/bend.json --out output/finger --render --nex bin/nex-linux-amd64 --backend cpu --weights "$RUNNER_TEMP/models"
+          sha256sum output/finger/render/*.png output/finger/render/motion.avi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -74,3 +88,8 @@ jobs:
             output/turn/render/receipt.json
             output/turn/render/frame_*.png
             output/turn/render/motion.avi
+            output/finger/job.json
+            output/finger/worker.log
+            output/finger/render/receipt.json
+            output/finger/render/frame_*.png
+            output/finger/render/motion.avi

@@ -1,0 +1,150 @@
+{
+  "baseline": {
+    "seconds": 83.73,
+    "peak_MiB": 3154.71,
+    "rss_MiB": 1112.88,
+    "flags": [
+      "feature-detail-loss",
+      "pose-jump",
+      "yaw-jump"
+    ],
+    "eye_detail": 0.807708,
+    "eye_mae": 0.071477,
+    "mouth_mae": 0.076589,
+    "last_detail": 0.79361,
+    "last_group_detail": 0.52395,
+    "max_step": 16.867
+  },
+  "eyes": {
+    "seconds": 73.28,
+    "peak_MiB": 3154.71,
+    "rss_MiB": 667.0,
+    "flags": [
+      "pose-jump",
+      "yaw-jump"
+    ],
+    "eye_detail": 0.983352,
+    "eye_mae": 0.078461,
+    "mouth_mae": 0.077014,
+    "last_detail": 0.97734,
+    "last_group_detail": 0.61831,
+    "max_step": 17.575
+  },
+  "mild": {
+    "seconds": 84.82,
+    "peak_MiB": 3154.71,
+    "rss_MiB": 1259.98,
+    "flags": [
+      "pose-jump",
+      "yaw-jump"
+    ],
+    "eye_detail": 0.906334,
+    "eye_mae": 0.073817,
+    "mouth_mae": 0.076502,
+    "last_detail": 0.90219,
+    "last_group_detail": 0.58072,
+    "max_step": 17.472
+  },
+  "strong": {
+    "seconds": 84.29,
+    "peak_MiB": 3154.71,
+    "rss_MiB": 1510.83,
+    "flags": [
+      "missed-head-target",
+      "pose-jump",
+      "reversed-head",
+      "yaw-jump"
+    ],
+    "eye_detail": 0.957534,
+    "eye_mae": 0.086517,
+    "mouth_mae": 0.076273,
+    "last_detail": 0.93884,
+    "last_group_detail": 0.61279,
+    "max_step": 18.593
+  },
+  "wide": {
+    "seconds": 62.24,
+    "peak_MiB": 3465.8,
+    "rss_MiB": 1222.58,
+    "flags": [
+      "adjacent_width_delta_px"
+    ],
+    "wrist": -19.322,
+    "min_landmarks": 21,
+    "tip_error_px": 3.361,
+    "max_joint_error_px": 6.696,
+    "other_tip_drift_px": 1.466,
+    "adjacent_width_delta_px": 10,
+    "tip_travel_vs_control_px": 21.144
+  },
+  "narrow": {
+    "seconds": 71.79,
+    "peak_MiB": 3465.8,
+    "rss_MiB": 1475.42,
+    "flags": [],
+    "wrist": -18.898,
+    "min_landmarks": 21,
+    "tip_error_px": 2.731,
+    "max_joint_error_px": 4.903,
+    "other_tip_drift_px": 2.099,
+    "adjacent_width_delta_px": 1,
+    "tip_travel_vs_control_px": 20.295
+  },
+  "middle": {
+    "seconds": 70.89,
+    "peak_MiB": 3465.8,
+    "rss_MiB": 1505.91,
+    "flags": [],
+    "wrist": -19.019,
+    "min_landmarks": 21,
+    "tip_error_px": 3.476,
+    "max_joint_error_px": 4.955,
+    "other_tip_drift_px": 1.46,
+    "adjacent_width_delta_px": 4,
+    "tip_travel_vs_control_px": 18.31
+  },
+  "linux": {
+    "seconds": 398.44,
+    "peak_MiB": 2600.0,
+    "rss_MiB": 2387.34,
+    "flags": [
+      "adjacent_width_delta_px"
+    ],
+    "wrist": -19.352,
+    "min_landmarks": 21,
+    "tip_error_px": 3.354,
+    "max_joint_error_px": 6.7,
+    "other_tip_drift_px": 1.373,
+    "adjacent_width_delta_px": 10,
+    "tip_travel_vs_control_px": 21.158
+  },
+  "linux-narrow": {
+    "seconds": 309.06,
+    "peak_MiB": 2600.0,
+    "rss_MiB": 2484.43,
+    "flags": [],
+    "wrist": -18.979,
+    "min_landmarks": 21,
+    "tip_error_px": 2.781,
+    "max_joint_error_px": 5.039,
+    "other_tip_drift_px": 2.188,
+    "adjacent_width_delta_px": 1,
+    "tip_travel_vs_control_px": 20.328
+  },
+  "wide_mae": [
+    0.23505,
+    0.226748,
+    0.223657,
+    0.222125,
+    0.22099,
+    0.219835
+  ],
+  "narrow_mae": [
+    0.23505,
+    0.22673,
+    0.223609,
+    0.221802,
+    0.221161,
+    0.219575
+  ]
+}

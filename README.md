@@ -115,6 +115,15 @@ More runnable projects: [orbital motion](examples/physics.nex), [physical instru
 
 These fenced examples are executed automatically on each CI run. See [documentation tests](tests/readme_examples.py).
 
+## Try the experimental motion branch
+
+An assistant with a compatible runtime can [expand a short request and
+render a shot](tools/neural/MOTION.md) from text and a seed. Start with
+[the finger example](examples/brief/bend.json) or inspect the [frames,
+failed experiments and measured limits](tools/neural/rig-study/README.md).
+This source-only experiment uses optional Python workers and separately
+licensed model weights. The short clips still have visible artifacts.
+
 ## NEX Lab
 
 The current source includes an interactive environment: `nex repl`. Try expressions, keep variables and functions between cells, and inspect real compiler bytecode with `:inspect`. Start with `:learn`. See the [lab guide](docs/LAB.md). This feature requires a build containing the lab; the older downloadable preview does not include it.

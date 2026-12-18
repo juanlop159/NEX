@@ -33,6 +33,8 @@ def main():
         for key,proof in receipt['source_sha256'].items():
             # Verify the exact archived runner as well as the still-shared kernels.
             source = folder.parent/'motion-177.py.txt' if key=='motion.py' else HERE/key
+            if key=='articulation.py':
+                source = HERE/'surface-study/articulation-178.py.txt'
             assert digest(source)==proof,key
         assert measure(folder,-1)==data('profile.json')
         observations = [json.loads(row) for row in (folder/'observations.jsonl').read_bytes().splitlines()]

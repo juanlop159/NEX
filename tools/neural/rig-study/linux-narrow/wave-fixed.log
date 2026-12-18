@@ -1,0 +1,23 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2567036 kB
+MemAvailable:    3113572 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+PASS 15 finger poses, lengths, flexion, direction, inverse and remote samples
+PASS occlusion, flat features, spatial support and invalid requests
+PASS paired jobs, exact round trips, single-axis fallback and invalid batches
+{"job":"job.json","sha256":"5ccc96501161b557157e8f4c588e5084c76f8420d2109ff402cd9173919846f2","result":"render/receipt.json"}
+86ca6e53e180e9a36bd318fca0d765b3f00dd0de76511a98a2e8a1b3e43f823b  /evidence/take/render/frame_000.png
+f9e1f892004667454ec241c0ce4a9dc47247d045883a83b19ac1d0570b9cfd02  /evidence/take/render/frame_001.png
+854e4cfc60b88483d5c559e5d32d4f667add91965530cd5ff3fc50c9357bc76e  /evidence/take/render/frame_002.png
+599381964cdfe73f685f602a0179de6a539e0a950f08abce2cae368a87aa9e79  /evidence/take/render/frame_003.png
+caff23325ef12fe21b63fbb891fa05ad389a1511c2b7ebec24fc29d78ec93c02  /evidence/take/render/frame_004.png
+11fae7cc60628d9e5cfb55152d555d7d6c71c365656a98ba453acd78f377f873  /evidence/take/render/frame_005.png
+bb3546618ad73fd17168e3ee549043087a93ff7781a44c1422ad96fdf80b8b44  /evidence/take/render/motion.avi
+low 0
+high 0
+max 545
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

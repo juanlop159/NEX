@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import sys
 
-from brief import NEURAL, encode, expand, unique
+from brief import NEURAL, encode, expand, series, unique
 
 sys.path.insert(0,str(NEURAL))
 from motion import parse_motion
@@ -61,11 +61,54 @@ def pack(name,job):
     return min(available,key=lambda v:len(encode(v).encode()))
 
 
+def pack_series(name,jobs):
+    """Share scene edits once and transmit correlated parameters in order."""
+    if not 2<=len(jobs)<=4:
+        raise ValueError('expected two to four motions')
+    for job in jobs:
+        parse_motion(job)
+    columns = {}
+    for job in jobs[1:]:
+        for field,_ in changed(jobs[0],job):
+            columns[field] = []
+    if not 1<=len(columns)<=8:
+        raise ValueError('expected one to eight varying parameters')
+    request = {'motion':name}
+    template = expand(request)
+    # Enumerating leaves recovers a default even when only the first job
+    # overrides it. changed() rejects incompatible shapes and non-scalars.
+    common = {k:v for k,v in changed(template,jobs[0]) if k not in columns}
+    for field,values in columns.items():
+        for job in jobs:
+            item = job
+            for part in field.split('.'):
+                item = item[int(part) if part.isdigit() else part]
+            values.append(item)
+    candidates = []
+    shared = dict(request,set=common) if common else request
+    alternatives = [shared]
+    try:
+        alternatives.append(pack(name,expand(shared)))
+    except ValueError:
+        pass  # A temporary prompt without the varied endpoint can be invalid.
+    for base in alternatives:
+        packed = {**base,'vary' if len(columns)==1 else 'takes':columns}
+        try:
+            if len(encode(packed).encode())<=8192 and encode(series(packed))==encode(jobs):
+                candidates.append(packed)
+        except ValueError:
+            continue
+    if not candidates:
+        raise ValueError('cannot express these jobs exactly in one request')
+    return min(candidates,key=lambda v:len(encode(v).encode()))
+
+
 if __name__=='__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--preset',required=True)
-    p.add_argument('--job',required=True,type=Path)
+    p.add_argument('--job',required=True,type=Path,action='append',help='repeat for 2–4 paired takes')
     a = p.parse_args()
-    if not __debug__ or a.job.stat().st_size>8192:
-        p.error('use a job of at most 8192 bytes and enable assertions')
-    print(encode(pack(a.preset,json.loads(a.job.read_bytes(),object_pairs_hook=unique))))
+    if not __debug__ or len(a.job)>4 or any(f.stat().st_size>8192 for f in a.job):
+        p.error('enable assertions and supply up to four jobs of at most 8192 bytes each')
+    jobs = [json.loads(f.read_bytes(),object_pairs_hook=unique) for f in a.job]
+    print(encode(pack(a.preset,jobs[0]) if len(jobs)==1 else pack_series(a.preset,jobs)))

@@ -1,0 +1,51 @@
+{
+  "width": 512,
+  "height": 512,
+  "steps": 20,
+  "guidance": 5,
+  "seed": 334,
+  "prompt": "a color photograph of one open hand showing the palm, stop gesture, five fingers spread wide apart, wrist, whole hand in frame, plain slate blue background, soft north window light, smooth natural skin, subtle palm lines",
+  "negative": "fist, fingernails, multiple hands, bent fingers, overlapping fingers, missing fingers, cracked, scars, extreme contrast, cropped, text, logos, watermark, painting",
+  "share": 0,
+  "frames": 6,
+  "fps": 4,
+  "end": "a color photograph of one open hand showing the palm, waving towards the right, five fingers spread wide apart, wrist, whole hand in frame, plain slate blue background, soft north window light, smooth natural skin, subtle palm lines",
+  "joint": {
+    "pivot": [
+      196,
+      420
+    ],
+    "degrees": -18,
+    "reach": 295,
+    "restart": 14,
+    "features": 0.85
+  },
+  "digit": {
+    "name": "I",
+    "points": [
+      [
+        201,
+        314
+      ],
+      [
+        204,
+        273
+      ],
+      [
+        207,
+        246
+      ],
+      [
+        213,
+        218
+      ]
+    ],
+    "bend": [
+      8,
+      27,
+      17
+    ],
+    "spread": -9,
+    "radius": 11
+  }
+}

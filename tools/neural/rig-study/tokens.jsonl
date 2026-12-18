@@ -1,0 +1,3 @@
+{"example":"eye-takes","encoding":"o200k_base","expanded":448,"singles":35,"paired":30,"packed":{"motion":"eyes","takes":{"head.features":[0.54,0.75],"acuity":[0.35,0.43]}}}
+{"example":"finger-takes","encoding":"o200k_base","expanded":476,"singles":31,"paired":24,"packed":{"motion":"index","takes":{"digit.spread":[-9,-7],"digit.radius":[6,8]}}}
+{"example":"session","encoding":"o200k_base","expanded":628,"singles":201,"paired":84,"packed":{"motion":"eyes","scene":"{}, closeup photograph of an adult violinist in a rehearsal studio, daylight","poses":["three-quarter view","left profile"],"takes":{"seed":[71,72,73,74],"surface.history":[0.25,0.2,0.15,0.1],"acuity":[0.1,0.3,0.5,0.7]}}}

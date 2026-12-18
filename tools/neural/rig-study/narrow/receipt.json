@@ -1,0 +1,323 @@
+{
+  "version": "nex-motion/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 3634157802,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 512,
+    "height": 512,
+    "steps": 20,
+    "guidance": 5,
+    "seed": 334,
+    "prompt": "a color photograph of one open hand showing the palm, stop gesture, five fingers spread wide apart, wrist, whole hand in frame, plain slate blue background, soft north window light, smooth natural skin, subtle palm lines",
+    "negative": "fist, fingernails, multiple hands, bent fingers, overlapping fingers, missing fingers, cracked, scars, extreme contrast, cropped, text, logos, watermark, painting",
+    "share": 0,
+    "frames": 6,
+    "fps": 4,
+    "end": "a color photograph of one open hand showing the palm, waving towards the right, five fingers spread wide apart, wrist, whole hand in frame, plain slate blue background, soft north window light, smooth natural skin, subtle palm lines",
+    "joint": {
+      "pivot": [
+        196,
+        420
+      ],
+      "degrees": -18,
+      "reach": 295,
+      "restart": 14,
+      "features": 0.85
+    },
+    "digit": {
+      "name": "I",
+      "points": [
+        [
+          201,
+          314
+        ],
+        [
+          204,
+          273
+        ],
+        [
+          207,
+          246
+        ],
+        [
+          213,
+          218
+        ]
+      ],
+      "bend": [
+        8,
+        27,
+        17
+      ],
+      "spread": -9,
+      "radius": 6
+    }
+  },
+  "source_sha256": {
+    "temporal.nex": "858f71404f6f42c7ec01ca05d55cf9be22488cbf173adc23abde0b2f793b61ad",
+    "motion.py": "6a969ee4a8a7fc9034c5268c999f9efe72a78d0df6d6023c9bb59adfdebff883",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "joint.nex": "417a84665e6e36a68d5bcbe023e2525fce73399de543ee5ba91a72bbbb983384",
+    "articulation.py": "e81773b852e1b501aeacc38ff003b72c9ef46e3cc772d09ce9f9821b4160ea0b",
+    "digit.nex": "3c354f845a12978abe13bc3819bc4ab327848b78d60d74f43fdfee1e0305de77",
+    "digit.py": "c469ef94dad190b7830a8578a693c46e8d368f7ba29845f381a6e4aa632a2b1d"
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "6f118148346e4b6fb62683fc71e3ceab7c3ba99b80b94b7337cece6d4a15435f",
+      "negative_prompt_sha256": "7626c6cd4ce58048c52b05ecc251c0dccdeb0e9c24ba556e7ea8af21cdc20969"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "9e9e34cef02659f5f1b8072ba04499dbbb7050eff75a89d2f4b4345be7371cdb",
+      "negative_prompt_sha256": "7626c6cd4ce58048c52b05ecc251c0dccdeb0e9c24ba556e7ea8af21cdc20969"
+    }
+  ],
+  "noise_sha256": "1038c2ff00bfd39fde1a3c3f80ed1ca6372c3855e60cddfa9c530ea7138e4ad1",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "sha256": "ef2af792499e0ccc2e284bc7caa9989e381a45404481e9e2bfd089492c30738a",
+      "latent": "5d07958dd88a001e95ff91531adc7596b9f5d387a23dc7f058195f9adda6e883"
+    },
+    {
+      "file": "frame_001.png",
+      "sha256": "e7c7e908e98e72c088e9ec08b487b8caa6bf7b273c619bc895e682daaf73626a",
+      "latent": "699484141c6fe49889b6326f756451eaf38caa90cf0d99591af4582c4dffd64b"
+    },
+    {
+      "file": "frame_002.png",
+      "sha256": "a19d2312dd8a54cd4b2ba0730f0b015e675982d028cbdec03c73d67757f72a64",
+      "latent": "0b125047f6d6bcbe03cbf04c30ad0510c2654d646dd439fdd38c1835e3e2cc8f"
+    },
+    {
+      "file": "frame_003.png",
+      "sha256": "6e5e8395075f4a465a3ee08e32a22800e4a7515fc0bba7f2aaf53b23e96929d0",
+      "latent": "f672c06e215064dbc1c61701c604d6416533ab4af6c668462c3a65a26323889b"
+    },
+    {
+      "file": "frame_004.png",
+      "sha256": "773107c5cf2e62edbb320ce34621529c25053b96c614110a6ec38a69c96957f3",
+      "latent": "fc3fd9cbc0229f228b0a3173969ce640cf6f4d944e38dd6b160c666e575d2342"
+    },
+    {
+      "file": "frame_005.png",
+      "sha256": "a6c20f58faaf2ebb63bbc33591913edda95378089e2fcd3736edb7debe4c5aa7",
+      "latent": "6a82dd1855c9c2c37ebac77be5abdba6b89d72180d475ed6b53a1a45cad66367"
+    }
+  ],
+  "track": [
+    0.0,
+    0.10400000000000002,
+    0.3520000000000001,
+    0.648,
+    0.8960000000000001,
+    1.0
+  ],
+  "sharing": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "digit_track": [
+    {
+      "xyz": [
+        [
+          201.0,
+          314.0,
+          0.0
+        ],
+        [
+          204.0,
+          273.0,
+          0.0
+        ],
+        [
+          207.0,
+          246.0,
+          0.0
+        ],
+        [
+          213.0,
+          218.0,
+          0.0
+        ]
+      ],
+      "sha256": "881dbb4bfaf550665ea21e139658771132afa21eb7d4c0b78e90bbc97925a830"
+    },
+    {
+      "xyz": [
+        [
+          201.0,
+          314.0,
+          0.0
+        ],
+        [
+          203.3295963001143,
+          272.96079134742666,
+          0.5969373912273603
+        ],
+        [
+          205.88297453561248,
+          245.96994747032264,
+          2.3216421161818106
+        ],
+        [
+          211.40011079115428,
+          218.00072312153907,
+          5.020474616578693
+        ]
+      ],
+      "sha256": "2e375c81d77b96805f60d6f73500517f8fe4b6586a73d84798f9769d8f7b509f"
+    },
+    {
+      "xyz": [
+        [
+          201.0,
+          314.0,
+          0.0
+        ],
+        [
+          201.72871600173409,
+          272.9464990307612,
+          2.0196611491836407
+        ],
+        [
+          203.19738802841195,
+          246.44661588724185,
+          7.816142483396134
+        ],
+        [
+          207.4160082082634,
+          219.58913511498326,
+          16.80941610015607
+        ]
+      ],
+      "sha256": "44dcb9843bf418efa12b8a0f748dc3573a6400fe9913daba54226eab60f872db"
+    },
+    {
+      "xyz": [
+        [
+          201.0,
+          314.0,
+          0.0
+        ],
+        [
+          199.82321651104377,
+          273.075458005035,
+          3.714437120542474
+        ],
+        [
+          200.0455347792521,
+          248.01097290273543,
+          14.18927178005976
+        ],
+        [
+          202.6445229689376,
+          224.32850698437045,
+          30.07593500476985
+        ]
+      ],
+      "sha256": "02a270b1d23b97e900e4994de052fd2d080b69febfd6f257e568d03ec7314ea2"
+    },
+    {
+      "xyz": [
+        [
+          201.0,
+          314.0,
+          0.0
+        ],
+        [
+          198.24062629969404,
+          273.3051250250934,
+          5.12962060573474
+        ],
+        [
+          197.5428065099026,
+          250.118053967518,
+          19.26725772485492
+        ],
+        [
+          198.92601867539682,
+          230.48863158617073,
+          40.07044260313479
+        ]
+      ],
+      "sha256": "b629213758857f59e9e3c962cb48ed0ee4275f46b132f00cb60916b34b29f8e9"
+    },
+    {
+      "xyz": [
+        [
+          201.0,
+          314.0,
+          0.0
+        ],
+        [
+          197.58283439789872,
+          273.43413858531176,
+          5.721351844810854
+        ],
+        [
+          196.55015764831154,
+          251.20490082019634,
+          21.303218456768107
+        ],
+        [
+          197.5019487548315,
+          233.60075027284853,
+          43.8684123889253
+        ]
+      ],
+      "sha256": "ced850bdcf458c0647fea7d5907cca0259996e7d8b7cab19f15774c977b66642"
+    }
+  ],
+  "frame_seconds": [
+    22.32267554104328,
+    7.452623582910746,
+    7.408674249891192,
+    7.449438375420868,
+    7.59777741599828,
+    7.594088791869581
+  ],
+  "movie_sha256": "749f39ed9327bd8a53207b8a323ed9d2c5b7802d81e4f7e34b39a909f8ea644c",
+  "audio": "silent PCM",
+  "process_rss_bytes": 1547091968,
+  "elapsed_s": 71.78804004192352
+}
