@@ -128,6 +128,19 @@ def render(sampler,a,host,tmp,track,head,features):
     return states,timings,proofs
 
 
+def limit_stretch(offsets):
+    """Bound projected stretch. Preserve zero displacement outside support.
+
+    At 4 px spacing the source coordinate must advance at least 2.6 px.
+    Each side propagates the bound towards the displaced area. The last
+    pass can only raise a sample to the preceding lower bound.
+    """
+    ramp = 1.4*np.arange(len(offsets))
+    forward = np.maximum.accumulate(np.minimum(0,offsets)+ramp)-ramp
+    back = np.minimum.accumulate((np.maximum(0,offsets)+ramp)[::-1])[::-1]-ramp
+    return np.maximum.accumulate(ramp+back+forward)-ramp
+
+
 def displacement(origin,grid,head):
     """Extend projected motion to the contour, then taper to the fixed background."""
     cx,cy,scale,start = head['start']
@@ -158,7 +171,9 @@ def displacement(origin,grid,head):
         keep = keep*keep*(3-2*keep)
         vertical = np.clip(min((v+1.38)/.68,(1.60-v)/.38),0,1)
         mask *= keep*vertical
-        flow[j,:,0] = offsets*mask
+        forward = limit_stretch(offsets*mask)
+        backward = -limit_stretch(-offsets[::-1]*mask[::-1])[::-1]
+        flow[j,:,0] = (forward+backward)/2
         flow[j,:,1] = mask
         flow[j,:,2] = mask*row[:,4]
     return flow

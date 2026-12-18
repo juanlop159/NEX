@@ -8,11 +8,18 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'tools'),str(ROOT/'tools/neural')]
 from brief import encode, series
-from head_turn import transfer, displacement, resample, SingleGuide
+from head_turn import transfer, displacement, resample, SingleGuide, limit_stretch
 from motion import parse_motion
 
 
 def run(tokens):
+    rng = np.random.default_rng(97)
+    for offsets in rng.uniform(-80,80,size=(100,112)):
+        offsets[::11] = 0
+        result = limit_stretch(offsets)
+        assert (np.diff(result)+4>=2.6-1e-10).all()
+        assert np.max(np.abs(result[::11]))<1e-10
+        assert np.all(abs(result)<=abs(offsets)+1e-10)
     for stride in (2,8):
         n = 64//stride
         a = np.full((n,n,4),2.,dtype='f')
