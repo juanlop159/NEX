@@ -22,9 +22,9 @@ from worker import MetalHost, TorchHost, contexts, integer, parse_job, require
 def parse_motion(job):
     fields = {'prompt','end','negative','width','height','frames','fps','steps',
               'seed','guidance','share'}
-    require(type(job) is dict and set(job)-{'memory','joint'}==fields, 'invalid sequence fields')
+    require(type(job) is dict and set(job)-{'memory','joint','head'}==fields, 'invalid sequence fields')
     require(job.get('memory','spatial') in ('spatial','moments'),'invalid memory')
-    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory','joint')}
+    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory','joint','head')}
     a = parse_job(dict(base,regions=[]))
     parse_job(dict(base,prompt=job['end'],regions=[]))
     require(a.prompt.strip()!=job['end'].strip(), 'different prompts required')
@@ -34,6 +34,9 @@ def parse_motion(job):
     require(job['frames']*a.steps*a.width*a.height<=64000000,'pixel-step budget')
     if 'joint' in job:
         from articulation import validate
+        validate(job)
+    if 'head' in job:
+        from head_turn import validate
         validate(job)
     return a
 
@@ -126,6 +129,8 @@ def run(opts,job,tmp):
                'sd15_mlx.py' if metal else 'sd15_torch.py']
     if 'joint' in job:
         sources.extend(['joint.nex','articulation.py'])
+    if 'head' in job:
+        sources.extend(['head.nex','head_turn.py','articulation.py'])
     fingerprints = {f:digest(HERE/f) for f in sources}
     opts.out.mkdir(parents=True,exist_ok=False)
     track,sharing = plan(a.nex,job,tmp)
@@ -141,12 +146,25 @@ def run(opts,job,tmp):
         features = FeatureGuide(job['joint'].get('features',0),metal)
         if features.weight:
             decoder = features.adapt
+    if 'head' in job:
+        from head_turn import HeadGuide
+        features = HeadGuide(job['head']['features'],metal)
+        if features.weight:
+            decoder = features.adapt
     host = (MetalHost(paths,ids,memory.adapt,decoder) if metal else
             TorchHost(paths,ids,opts.backend,memory.adapt,decoder))
     first,last = host.ctx
     host.ctx = [first if t==0 else last if t==1 else
                 (1-t)*first+t*last for t in track]
-    if 'joint' in job:
+    extra = {}
+    order = range(len(track))
+    if 'head' in job:
+        from head_turn import render
+        memory.start(0,0)
+        states,timings,maps = render(sampler,a,host,tmp,track,job['head'],features)
+        extra['projection'] = maps
+        order = [0,len(track)-1,*range(1,len(track)-1)]
+    elif 'joint' in job:
         from articulation import render
         memory.start(0,0)
         states,timings = render(sampler,a,host,tmp,track,job['joint'],features)
@@ -165,7 +183,8 @@ def run(opts,job,tmp):
             timings.append(time.monotonic()-begin)
             print(f"{step+1}/{a.steps}: {timings[-1]:.3f}s",flush=True)
     frames = []
-    for i,(x,_) in enumerate(states):
+    for i in order:
+        x,_ = states[i]
         rgb = host.decode(x)
         require(np.isfinite(rgb).all(), 'nonfinite decoder')
         np.rint(np.clip(rgb,0,1)*255).astype('uint8').tofile(tmp/'decoded.rgb')
@@ -174,8 +193,9 @@ def run(opts,job,tmp):
         path.write_bytes((tmp/'image.png').read_bytes())
         frames.append(dict(file=path.name,sha256=digest(path),
                            latent=hashlib.sha256(x.tobytes()).hexdigest()))
+    frames.sort(key=lambda r:r['file'])
     if decoder:
-        require(features.index==len(frames)-1,'missing decoder guidance')
+        require(features.index==len(frames)-(2 if 'head' in job else 1),'missing decoder guidance')
     encode_movie(opts.nex,opts.out,job['fps'],len(frames))
     require(fingerprints=={f:digest(HERE/f) for f in sources} and binary==digest(a.nex),
             'sources or NEX executable changed during generation')
@@ -186,7 +206,8 @@ def run(opts,job,tmp):
                    source_sha256=fingerprints,tokenization=proofs,
                    noise_sha256=hashlib.sha256(sampler.noise.tobytes()).hexdigest(),
                    frames=frames,track=track,sharing=sharing,
-                   **({'frame_seconds':timings} if 'joint' in job else {'step_seconds':timings}),
+                   **extra,
+                   **({'frame_seconds':timings} if 'joint' in job or 'head' in job else {'step_seconds':timings}),
                    movie_sha256=digest(opts.out/'motion.avi'),audio='silent PCM',
                    process_rss_bytes=rss if sys.platform=='darwin' else rss*1024,
                    elapsed_s=time.monotonic()-start)
