@@ -35,7 +35,7 @@ fn main() {
   let hide=fade((b-55)/22)-fade((a-55)/22);
   let data=read("baseflow.f32"); let powers=ta_f32_powers();
   let n=w*h/16; assert(len(data)==12*n);
-  let result=array(4*n); let i=0;
+  let result=array(5*n); let i=0;
   while i<n {
     let x=sign*(4*(i%(w/4))+2-cx)/d;
     let y=(4*floor(i/(w/4))+2-cy)/d;
@@ -48,25 +48,25 @@ fn main() {
     let orbit=patch(x-eye,y+0.04,0.30,0.23);
     let mouth=patch(x-lip,y-0.86,0.29,0.18);
     let pinna=patch(x-0.47,y-0.43,0.31,0.48);
-    let e=min(1,orbit*1.70)*relief;
-    let m=min(1,mouth*1.35)*relief;
+    let e=min(1,orbit*1.50)*relief*visible;
+    let m=min(1,mouth*1.35)*relief*visible*0.65;
     let p=min(1,pinna*1.55)*relief;
     let u=dx;
     u=u+e*(eye0-eye+(x-eye)*0.25*turn-u);
     u=u+m*(lip0-lip+(x-lip)*0.57*turn-u);
     u=u+p*(0.15*(ear0-ear)-u);
     # Give the mandible a little more projection near the chin.
-    u=u+relief*turn*0.07*patch(x+1.35,y-1.24,0.31,0.22);
+    u=u+visible*relief*turn*0.05*patch(x+1.35,y-1.24,0.31,0.22);
     let target=x+u;
     let far=view(0-0.48,1.12,a);
-    let occluded=hide*fade((0.30-abs(y+0.04))/0.15)*fade((0.26-abs(target-far))/0.13)*relief;
+    let occluded=hide*fade((0.27-abs(y+0.03))/0.13)*fade((0.29-abs(target-far))/0.10)*relief;
     # Erase the hidden eyelid from the prior. The diffusion host
     # receives an untrusted boundary where it can infer new texture.
-    u=u+occluded*(far+0.28-target);
-    result[4*i]=sign*d*u;
-    result[4*i+1]=max(mask,occluded);
-    result[4*i+2]=visible*(1-occluded);
-    result[4*i+3]=max(orbit,mouth)*(1-occluded)*visible;
+    result[5*i+4]=occluded;
+    result[5*i]=sign*d*u;
+    result[5*i+1]=max(mask,occluded);
+    result[5*i+2]=visible*(1-occluded);
+    result[5*i+3]=max(orbit,mouth)*(1-occluded)*visible;
     i=i+1;
   }
   print(result);

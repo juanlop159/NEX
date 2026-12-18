@@ -28,7 +28,7 @@ def rig(a,tmp,head,yaw,strength,base):
     base.astype('<f4').tofile(tmp/'baseflow.f32')
     result = subprocess.check_output([str(a.nex),'run',str(HERE/'surface.nex'),*map(str,args)],
                                      cwd=tmp,timeout=60)
-    field = vector(result.strip(),a.width*a.height//4).reshape(*base.shape[:2],4).astype('f')
+    field = vector(result.strip(),5*a.width*a.height//16).reshape(*base.shape[:2],5).astype('f')
     for row in field:
         delta = row[:,0].copy()
         row[:,0] = (limit_stretch(delta)-limit_stretch(-delta[::-1])[::-1])/2
@@ -91,6 +91,14 @@ def sequence(sampler,a,host,tmp,track,job,guide):
             link = previous_map(last,flow)
             guide.maps.append((flow,link,s['history']))
             anchor,mask = resample(states[0][0][0],flow,8)
+            # A discontinuity at the nose can still sample the disappearing
+            # eye after resampling to 1/8 resolution. Use the adjacent cheek
+            # as a low-frequency prior there and let the U-Net refine it.
+            y,xpos = np.indices(anchor.shape[:2],dtype='f')
+            cover = mask[:,:,3:4]
+            data = interpolate(flow,(xpos+.5)*2-.5,(y+.5)*2-.5)
+            cheek = interpolate(states[0][0][0],xpos+data[:,:,0]/8,y+.33*head['start'][2]/8)
+            anchor = anchor+cover*(cheek-anchor)
             prior,shared = resample(states[-1][0][0],link,8)
             target = (anchor+s['history']*shared*(prior-anchor))[None]
             x = x+target
