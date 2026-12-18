@@ -1,0 +1,54 @@
+# Display-space 75th percentile of integer Rec.709-weighted RGB8 luma.
+# Bound the work for high-resolution proofs. The same grid is used
+# when reading the corrected PNG back from disk.
+fn fm_meter(rgb,w,h) {
+  assert(w>0 && h>0 && len(rgb)==3*w*h);
+  let hist=array(256); let step=max(1,floor(w/192)); let count=0;
+  let y=floor(step/2);
+  while y<h {
+    let x=floor(step/2);
+    while x<w {
+      let k=3*(y*w+x);
+      let v=floor((54*rgb[k]+183*rgb[k+1]+19*rgb[k+2]+128)/256);
+      hist[v]=hist[v]+1; count=count+1; x=x+step;
+    }
+    y=y+step;
+  }
+  let n=0; let i=0;
+  while i<256 {
+    n=n+hist[i]; if n*4>=count*3 { return i; } i=i+1;
+  }
+  error("empty meter"); return 0;
+}
+# An odds multiplier preserves display black and white. The curve is
+# fitted from a measured probe, never the seed or an assumed palette.
+fn fm_curve(gain) {
+  let table=array(256); let i=0;
+  while i<256 {
+    table[i]=255*i*gain/(255-i+gain*i);
+    i=i+1;
+  }
+  return table;
+}
+fn fm_fit(probe,raw,w,h,target) {
+  assert(target>0 && target<255);
+  let gain=1; let tries=0; let value=fm_meter(probe,w,h);
+  let before=value;
+  while abs(value-target)>3 && tries<4 {
+    if value==0 || value==255 { error("meter: no recoverable midtones"); }
+    gain=max(0.2,min(6,gain*target*(255-value)/(value*(255-target))));
+    let proof=img_curve(raw,fm_curve(gain));
+    png("proof.png",w,h,proof);
+    let saved=image_read("proof.png");
+    value=fm_meter(saved[2],w,h);
+    tries=tries+1;
+  }
+  let report=concat("{\"p75_before\":",text(before));
+  report=concat(report,concat(",\"target\":",text(target)));
+  report=concat(report,concat(",\"p75_after\":",text(value)));
+  report=concat(report,concat(",\"iterations\":",text(tries)));
+  report=concat(report,concat(",\"gain\":",text(gain)));
+  write_text("meter.json",concat(report,"}"));
+  if abs(value-target)>3 { error("meter: cannot reach target safely"); }
+  return fm_curve(gain);
+}

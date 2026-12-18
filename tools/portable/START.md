@@ -78,3 +78,46 @@ están en lib/iris.nex. Para cambiar el pedido modifica las funciones en una
 copia. No sustituyas silenciosamente un sujeto, movimiento o estilo ajeno
 a esta escena. Si el pedido excede la plantilla, escribe otra escena y
 declara qué partes pudiste comprobar. La simulación es artística.
+
+## Director · interpretar y revisar una toma
+
+El modo Director entiende frases limitadas en español e inglés. Desde
+la raíz de una copia nueva del kit, pide primero el plan y comprueba
+que coincida con el encargo. El texto se guarda como datos.
+
+```sh
+pedido='Crea un vídeo macro de un iris turquesa con fibras doradas, reflejo de una ventana a la derecha, luz natural, acercamiento suave, la pupila se contrae, dos segundos y sonido sincronizado.'
+sh direct.sh plan 320 731 "$pedido"
+sh direct.sh render 320 731 "$pedido"
+sh direct.sh render 320 731 'Foto macro de un iris ámbar con luz intensa'
+```
+
+Al automatizar, pasa el pedido como un argumento independiente mediante
+una lista de argumentos de proceso. Nunca interpoles texto ajeno en shell.
+El ancho debe ser múltiplo de 16 entre 160 y 1280. Semilla de 1 a 1000000.
+Cada invocación crea una carpeta con el texto, el plan y la fuente NEX.
+Al renderizar, compara before.png y frame_000.png. Lee meter.json para
+conocer el ajuste de luz. Un video añade 48 PNG a 24 fps, resonance.wav
+y scene.avi. El JSON final sólo se emite si termina correctamente.
+
+| Decisión | Español | English |
+|---|---|---|
+| Salida obligatoria | imagen, foto, vídeo | image, photo, video |
+| Sujeto obligatorio | iris turquesa, iris ámbar | teal iris, amber iris |
+| Reflejo | ventana a la izquierda, ventana a la derecha | left window reflection, right window reflection |
+| Iluminación | luz tenue, luz natural, luz intensa | dim light, natural light, bright light |
+| Cámara | cámara fija, acercamiento suave, alejamiento suave | locked camera, slow push in, slow pull back |
+| Primer segundo | la pupila se contrae, la pupila se dilata | pupil contracts, pupil dilates |
+
+Se usa la primera opción por omisión de cada fila opcional salvo la luz,
+que es natural. La segunda mitad invierte el movimiento de la pupila.
+La cámara usa un recorte progresivo. Las fibras doradas y el sonido
+estéreo de dos segundos en video son fijos. El control de exposición
+ajusta el percentil 75 de luminosidad del cuadro inicial a 62, 90 o 122
+sobre 255 con margen de 3. Mantiene la curva durante toda la toma.
+La comprobación automática no certifica realismo ni cumplimiento del
+pedido completo. Revisa el resultado antes de entregarlo.
+
+Si una indicación no está cubierta, conserva la solicitud original,
+explica el límite y escribe una nueva escena NEX cuando sea viable.
+No descartes una negación para lograr que el plan se acepte.

@@ -1,7 +1,7 @@
 name: Portable creator
 on:
   push:
-    branches: [local/creator-portable, local/creator-iris]
+    branches: [local/creator-portable, local/creator-iris, local/creator-brief]
 permissions:
   contents: read
 jobs:
@@ -24,6 +24,12 @@ jobs:
           go test -tags nexoffline ./...
           sh tools/portable/build.sh "$RUNNER_TEMP/kit"
           python3 tests/portable_check.py "$RUNNER_TEMP/kit"
+      - name: Measure directed shots on Linux and WASI
+        run: |
+          python3 -Bu tests/director_check.py "$RUNNER_TEMP/kit" > "$RUNNER_TEMP/linux.log"
+          NEX_ENGINE=wasm python3 -Bu tests/director_check.py "$RUNNER_TEMP/kit" > "$RUNNER_TEMP/wasm.log"
+          cat "$RUNNER_TEMP/linux.log"
+          diff -u "$RUNNER_TEMP/linux.log" "$RUNNER_TEMP/wasm.log"
       - name: Verify iris direction, pigment edits, sound and texture
         run: |
           python3 tests/iris_check.py "$RUNNER_TEMP/kit"
