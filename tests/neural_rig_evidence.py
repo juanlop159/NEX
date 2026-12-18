@@ -39,7 +39,8 @@ def replay(nex,name,request,take):
                'sd15_torch.py' if linux else 'sd15_mlx.py'}
     sources.update({'joint.nex','digit.nex','digit.py'} if hand else
                    {'head.nex','head_turn.py','surface.py','surface.nex','acuity.py'})
-    assert {k:digest(HERE/k) for k in sources}==d['source_sha256']
+    archived = {'motion.py':STUDY/'motion-179.py.txt','digit.py':STUDY/'digit-179.py.txt'}
+    assert {k:digest(archived.get(k,HERE/k)) for k in sources}==d['source_sha256']
     obs = [json.loads(s) for s in (folder/'observations.jsonl').read_bytes().splitlines()]
     with tempfile.TemporaryDirectory() as tmp:
         dst = Path(tmp)

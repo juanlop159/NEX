@@ -22,9 +22,9 @@ from worker import MetalHost, TorchHost, contexts, integer, parse_job, require
 def parse_motion(job):
     fields = {'prompt','end','negative','width','height','frames','fps','steps',
               'seed','guidance','share'}
-    require(type(job) is dict and set(job)-{'memory','joint','head','surface','digit','acuity'}==fields, 'invalid sequence fields')
+    require(type(job) is dict and set(job)-{'memory','joint','head','surface','digit','acuity','hand','pin'}==fields, 'invalid sequence fields')
     require(job.get('memory','spatial') in ('spatial','moments'),'invalid memory')
-    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory','joint','head','surface','digit','acuity')}
+    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory','joint','head','surface','digit','acuity','hand','pin')}
     a = parse_job(dict(base,regions=[]))
     parse_job(dict(base,prompt=job['end'],regions=[]))
     require(a.prompt.strip()!=job['end'].strip(), 'different prompts required')
@@ -46,6 +46,12 @@ def parse_motion(job):
                 and 0<job['acuity']<=1, 'acuity requires a surface and strength in (0,1]')
     if 'digit' in job:
         from digit import validate
+        validate(job)
+    if 'hand' in job:
+        from chord import validate
+        validate(job)
+    if 'pin' in job:
+        from pin import validate
         validate(job)
     return a
 
@@ -128,8 +134,26 @@ def encode_movie(nex,destination,fps,count):
                    cwd=destination,env=dict(os.environ,NEX_NO_UPDATE='1'),check=True,timeout=120)
 
 
-def run(opts,job,tmp):
+def validate_batch(jobs):
+    require(type(jobs) is list and 2<=len(jobs)<=4,'expected 2 to 4 variants')
+    keys = set()
+    for job in jobs:
+        parse_motion(job)
+        require('pin' in job,'only pinned surface variants share diffusion')
+        # Strict equality even on numeric spellings. Only local decoder
+        # strengths and the pin controls may differ after denoising.
+        core = {k:v for k,v in job.items() if k not in ('acuity','pin')}
+        core['head'] = {k:v for k,v in job['head'].items() if k!='features'}
+        keys.add(json.dumps(core,sort_keys=True,allow_nan=False))
+    require(len(keys)==1 and all(j not in jobs[:i] for i,j in enumerate(jobs)),
+            'distinct decoder settings on identical diffusion inputs required')
+
+
+def run(opts,job,tmp,*,variants=None):
     start = time.monotonic()
+    if variants is not None:
+        validate_batch(variants)
+        require(job is variants[0],'use the first job as the diffusion source')
     a = parse_motion(job)
     a.nex = opts.nex.resolve()
     binary = digest(a.nex)
@@ -146,6 +170,10 @@ def run(opts,job,tmp):
         sources.append('acuity.py')
     if 'digit' in job:
         sources.extend(['digit.nex','digit.py'])
+    if 'hand' in job:
+        sources.extend(['digit.nex','digit.py','chord.py'])
+    if 'pin' in job:
+        sources.append('pin.py')
     fingerprints = {f:digest(HERE/f) for f in sources}
     opts.out.mkdir(parents=True,exist_ok=False)
     track,sharing = plan(a.nex,job,tmp)
@@ -171,9 +199,14 @@ def run(opts,job,tmp):
         if 'acuity' in job:
             from acuity import AcuityGuide
             guide = AcuityGuide
+        if 'pin' in job:
+            from pin import PinnedGuide
+            guide = PinnedGuide
         features = guide(job['head']['features'],metal)
         if 'acuity' in job:
             features.strength = job['acuity']
+        if 'pin' in job:
+            features.configure(job,track)
         if features.weight:
             decoder = features.adapt
     host = (MetalHost(paths,ids,memory.adapt,decoder) if metal else
@@ -203,6 +236,10 @@ def run(opts,job,tmp):
             from digit import Finger
             project = Finger(a,tmp,job)
             extra['digit_track'] = project.proofs
+        if 'hand' in job:
+            from chord import Hand
+            project = Hand(a,tmp,job,track)
+            extra['hand_track'] = project.proofs
         states,timings = render(sampler,a,host,tmp,track,job['joint'],features,project)
     else:
         states = [(sampler.noise*float(sampler.grid[0]),np.zeros_like(sampler.noise)) for _ in track]
@@ -218,49 +255,71 @@ def run(opts,job,tmp):
                 states[i]=sampler.step(step,x,prediction,prev)
             timings.append(time.monotonic()-begin)
             print(f"{step+1}/{a.steps}: {timings[-1]:.3f}s",flush=True)
-    frames = []
-    for i in order:
-        x,_ = states[i]
-        rgb = host.decode(x)
-        require(np.isfinite(rgb).all(), 'nonfinite decoder')
-        np.rint(np.clip(rgb,0,1)*255).astype('uint8').tofile(tmp/'decoded.rgb')
-        sampler.run(2)
-        path = opts.out/f'frame_{i:03d}.png'
-        path.write_bytes((tmp/'image.png').read_bytes())
-        frames.append(dict(file=path.name,sha256=digest(path),
-                           latent=hashlib.sha256(x.tobytes()).hexdigest()))
-    frames.sort(key=lambda r:r['file'])
-    if decoder:
-        require(features.index==len(frames)-features.anchor_count,'missing decoder guidance')
-    encode_movie(opts.nex,opts.out,job['fps'],len(frames))
-    require(fingerprints=={f:digest(HERE/f) for f in sources} and binary==digest(a.nex),
-            'sources or NEX executable changed during generation')
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    receipt = dict(version='nex-motion/1',backend=opts.backend,**host.stats(),
-                   os=platform.system(),arch=platform.machine(),python=platform.python_version(),
-                   numpy=np.__version__,nex_sha256=binary,weights=WEIGHTS,job=job,
-                   source_sha256=fingerprints,tokenization=proofs,
-                   noise_sha256=hashlib.sha256(sampler.noise.tobytes()).hexdigest(),
-                   frames=frames,track=track,sharing=sharing,
-                   **extra,
-                   **({'frame_seconds':timings} if 'joint' in job or 'head' in job else {'step_seconds':timings}),
-                   movie_sha256=digest(opts.out/'motion.avi'),audio='silent PCM',
-                   process_rss_bytes=rss if sys.platform=='darwin' else rss*1024,
-                   elapsed_s=time.monotonic()-start)
-    (opts.out/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+    diffusion_seconds = time.monotonic()-start
+    for take,job in enumerate(variants or [job],1):
+        begin = start
+        outdir = opts.out
+        if variants:
+            outdir = opts.out/str(take)/'render'
+            outdir.mkdir(parents=True,exist_ok=False)
+            if take>1:
+                begin = time.monotonic()
+                features.configure(job,track)
+            extra['batch'] = dict(take=take,count=len(variants),source=1,
+                                  shared_seconds=diffusion_seconds,
+                                  unet_calls=(job['steps']+(job['frames']-1)*
+                                             (job['steps']-job['head']['restart'])) if take==1 else 0)
+            if take>1:
+                timings = []  # All sampler times are attached to take 1 only.
+        frames = []
+        for i in order:
+            x,_ = states[i]
+            rgb = host.decode(x)
+            require(np.isfinite(rgb).all(), 'nonfinite decoder')
+            np.rint(np.clip(rgb,0,1)*255).astype('uint8').tofile(tmp/'decoded.rgb')
+            sampler.run(2)
+            path = outdir/f'frame_{i:03d}.png'
+            path.write_bytes((tmp/'image.png').read_bytes())
+            frames.append(dict(file=path.name,sha256=digest(path),
+                               latent=hashlib.sha256(x.tobytes()).hexdigest()))
+        frames.sort(key=lambda r:r['file'])
+        if decoder:
+            require(features.index==len(frames)-features.anchor_count,'missing decoder guidance')
+        encode_movie(opts.nex,outdir,job['fps'],len(frames))
+        require(fingerprints=={f:digest(HERE/f) for f in sources} and binary==digest(a.nex),
+                'sources or NEX executable changed during generation')
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        receipt = dict(version='nex-motion/1',backend=opts.backend,**host.stats(),
+                       os=platform.system(),arch=platform.machine(),python=platform.python_version(),
+                       numpy=np.__version__,nex_sha256=binary,weights=WEIGHTS,job=job,
+                       source_sha256=fingerprints,tokenization=proofs,
+                       noise_sha256=hashlib.sha256(sampler.noise.tobytes()).hexdigest(),
+                       frames=frames,track=track,sharing=sharing,
+                       **extra,
+                       **({'frame_seconds':timings} if 'joint' in job or 'head' in job else {'step_seconds':timings}),
+                       movie_sha256=digest(outdir/'motion.avi'),audio='silent PCM',
+                       process_rss_bytes=rss if sys.platform=='darwin' else rss*1024,
+                       elapsed_s=time.monotonic()-begin)
+        (outdir/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for key in ('job','nex','weights','out'):
         p.add_argument('--'+key,type=Path,required=True)
+    p.add_argument('--batch',action='store_true')
     p.add_argument('--backend',choices=['metal','cpu','cuda'],required=True)
     opts = p.parse_args()
-    if not __debug__ or opts.out.exists() or opts.job.stat().st_size>8192:
+    if not __debug__ or opts.out.exists() or opts.job.stat().st_size>(32768 if opts.batch else 8192):
         p.error('enable assertions, provide a small job and a fresh output directory')
     os.environ['NEX_NO_UPDATE']='1'
     with tempfile.TemporaryDirectory(prefix='nex-motion-') as temp:
-        run(opts,json.loads(opts.job.read_bytes()),Path(temp))
+        spec = json.loads(opts.job.read_bytes())
+        if opts.batch:
+            validate_batch(spec)
+            run(opts,spec[0],Path(temp),variants=spec)
+        else:
+            run(opts,spec,Path(temp))
 
 
 if __name__=='__main__':
