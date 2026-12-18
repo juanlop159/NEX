@@ -30,6 +30,7 @@ def oracle(j,qw,kw,vw,img):
 def main():
     if not __debug__:raise SystemExit("assertions required")
     p=argparse.ArgumentParser();p.add_argument("nex",type=Path,nargs="?")
+    p.add_argument("--cpu-gemm",action="store_true",help="also exercise standard-runtime backend 2")
     p.add_argument("--vision",action="store_true");p.add_argument("--route",choices=("run","interpret"));a=p.parse_args()
     j,qd,qw,kw,vw,img=fixture();want=oracle(j,qw,kw,vw,img)
     changed=dict(j,qwen=dict(j["qwen"],ids=[2,4,8,0,0]))
@@ -55,16 +56,19 @@ def main():
             y=parse_rgb(q,"NEX-QWEN-KLEIN-IMAGE/1")
             assert png_pixels(image,48,16)==rgb8(y)
             return y
+        backends=[0]+([1] if a.vision else [])+([2] if a.cpu_gemm else [])
         for route in ((a.route,) if a.route else ("run","interpret")):
-            err=0.
-            for backend in ((0,1) if a.vision else (0,)):
-                err=max(err,near(call(route,j,backend),want))
-                err=max(err,near(call(route,changed,backend),other))
+            for backend in backends:
+                err=0.
                 retiled=dict(j,vae=dict(j["vae"],opts=[7,4]),qwen=dict(j["qwen"],opts=[3,5,3,0]))
-                err=max(err,near(call(route,retiled,backend),want))
+                for obj,expected in ((j,want),(changed,other),(retiled,want)):
+                    y=call(route,obj,backend)
+                    err=max(err,near(y,expected))
+                    assert rgb8(y)==rgb8(expected)
                 bad=dict(j,vae=dict(j["vae"],patch_width=2))
                 call(route,bad,backend,False)
-            print(route,"prepared-token to RGB max absolute error",err,flush=True)
+                print(route,"backend",backend,"prepared-token to RGB max absolute error",err,flush=True)
+            call(route,j,3,False)
         assert all((work/name).read_bytes()==raw for name,raw in frozen.items())
     print("PASS composed synthetic image generation and verified PNG; no real-weight quality claim")
 if __name__=="__main__":main()

@@ -17,8 +17,8 @@ import flux2_vae_assets as assets
 from flux2_vae_oracle import decode,rgb8,rows
 from vision_io import check_image
 
-def fixture(z=1,ph=1,pw=2):
-    rng=random.Random(3317);g=[z,1,4,4,2,2,1];p={}
+def fixture(z=1,ph=1,pw=2,*,stages=(4,4,2,2)):
+    rng=random.Random(3317);g=[z,1,*stages,1];p={}
     for name,shape in assets.profile(g).items():
         base=1 if name.endswith("norm1.weight") or name.endswith("norm2.weight") or name.endswith("group_norm.weight") or name.endswith("conv_norm_out.weight") or name=="bn.running_var" else 0
         p[name]=[base+rng.randint(-7,7)/32 for _ in range(math.prod(shape))]
@@ -104,6 +104,7 @@ def parse_rgb(q,marker):
 def main():
     if not __debug__:raise SystemExit("assertions required")
     ap=argparse.ArgumentParser();ap.add_argument("nex",type=Path,nargs="?");ap.add_argument("--vision",action="store_true")
+    ap.add_argument("--cpu-gemm",action="store_true",help="also exercise standard-runtime backend 2")
     ap.add_argument("--route",choices=("run","interpret"));a=ap.parse_args()
     j,p,x=fixture();g=j["geometry"];ph,pw=j["patch_height"],j["patch_width"]
     want=decode(x,ph,pw,g,p);assert len(want)==16*ph*16*pw*3
@@ -125,9 +126,10 @@ def main():
             y=parse_rgb(q,"NEX-FLUX2-DECODE/1")
             assert png_pixels(image,16*pw,16*ph)==rgb8(y)
             return y
+        backends=[0]+([1] if a.vision else [])+([2] if a.cpu_gemm else [])
         for route in ((a.route,) if a.route else ("run","interpret")):
-            error=0.
-            for backend in ((0,1) if a.vision else (0,)):
+            for backend in backends:
+                error=0.
                 for itile,tile,panel in ((1,7,3),(2,16,4),(1,31,1)):
                     obj=dict(j,opts=[itile,tile,panel],latents=rows(x,itile*4*g[0]))
                     y=invoke(route,obj,backend);error=max(error,near(y,want))
@@ -138,7 +140,8 @@ def main():
                 checkpoint(asset,g,damaged);invoke(route,j,backend,False);asset.write_bytes(frozen)
                 damaged=dict(p);damaged.pop("decoder.conv_out.bias")
                 checkpoint(asset,g,damaged);invoke(route,j,backend,False);asset.write_bytes(frozen)
-            print(route,"decoder max absolute error",error,flush=True)
+                print(route,"backend",backend,"decoder max absolute error",error,flush=True)
+            invoke(route,j,3,False)
         assert asset.read_bytes()==frozen
     print("PASS full synthetic decoder, exact raster, global tile consistency and descriptor refusals")
 if __name__=="__main__":main()
