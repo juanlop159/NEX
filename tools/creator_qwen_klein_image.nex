@@ -12,7 +12,9 @@ fn qk_equal(a,b,n) {
   while i<n { assert(a[i]==b[i]); i=i+1; } return 1;
 }
 fn main() {
-  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,1);
+  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,2);
+  # CPU GEMM is explicit and requires the runtime primitive before any asset I/O.
+  if backend==2 { assert(arity("tensor_gemm")==5); }
   let j=json_parse(read("qwen-klein-image.json")); assert(json_get(j,"schema")=="nex-qwen-klein-image/1");
   let q=json_get(j,"qwen"); let k=json_get(j,"klein");
   let qg=qk_array(json_get(q,"geometry")); let taps=qk_array(json_get(q,"taps"));

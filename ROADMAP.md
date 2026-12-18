@@ -3,6 +3,12 @@
 The enduring owner-defined engineering direction is [docs/DIRECTION.md](docs/DIRECTION.md).
 Use it alongside this measurable development register.
 
+The [FLUX.2 decoder experiment](docs/FLUX2_WINDOW_REUSE.md) records
+Linux results for window reuse and opt-in CPU GEMM. The next checks
+are an independent build on both architectures, then a verified
+publisher checkpoint and identical input latents against the reference
+decoder. Evaluate image quality separately from numerical agreement.
+
 [![Development register](assets/atlas.png)](roadmap.json)
 
 The public register is maintained in [roadmap.json](roadmap.json). Its generated [interactive atlas](docs/index.html) and SVG share one source. Each gate states its bounded scope, prerequisites and evidence or plan. Counts are not overall completion estimates. The historical roadmap below is retained for context.

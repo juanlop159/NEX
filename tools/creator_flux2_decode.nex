@@ -12,7 +12,9 @@ fn fv_equal(a,b) {
   while i<len(a) { assert(a[i]==b[i]); i=i+1; } return 1;
 }
 fn main() {
-  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,1);
+  let mode=mf_int(arg(0),0,1); let backend=mf_int(arg(1),0,2);
+  # CPU GEMM is explicit and requires the runtime primitive before any asset I/O.
+  if backend==2 { assert(arity("tensor_gemm")==5); }
   let j=json_parse(read("flux2-decode.json")); assert(json_get(j,"schema")=="nex-flux2-decode/1");
   let g=fv_array(json_get(j,"geometry")); if mode==1 { fv_equal(g,fv_flux2_geometry()); }
   let ph=json_get(j,"patch_height"); let pw=json_get(j,"patch_width");

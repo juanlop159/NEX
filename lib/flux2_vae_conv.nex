@@ -30,6 +30,12 @@ fn fv_gather(x,h,w,ci,k,tile,first,rows) {
 # h,w describe the logical output grid; x retains the smaller physical
 # grid for scale 2. Check padding on the logical grid BEFORE mapping.
 fn fv_gather_view(x,h,w,ci,k,tile,first,rows,scale) {
+  if ci>=16 && (k==3 || scale==2) && rows>1 && arity("tensor_blit")==5 {
+    return fv_gather_reuse(x,h,w,ci,k,tile,first,rows,scale);
+  }
+  return fv_gather_scalar(x,h,w,ci,k,tile,first,rows,scale);
+}
+fn fv_gather_scalar(x,h,w,ci,k,tile,first,rows,scale) {
   let di=k*k*ci; nt_dim(rows*di); let out=array(rows*di); let r=0; let pad=floor(k/2);
   while r<rows {
     let p=first+r; let y=floor(p/w); let xx=p%w;
@@ -45,6 +51,47 @@ fn fv_gather_view(x,h,w,ci,k,tile,first,rows,scale) {
           while j<ci { out[at+j]=a[base+j]; j=j+1; }
         } kx=kx+1;
       } ky=ky+1;
+    } r=r+1;
+  } return out;
+}
+# Retain just the destination offset of each physical pixel encountered in
+# this window. The recycled data are always in our private numeric output,
+# even when a caller supplied list-backed input tiles. No overlapping spans.
+fn fv_gather_reuse(x,h,w,ci,k,tile,first,rows,scale) {
+  assert(arity("tensor_blit")==5 && (scale==1 || scale==2));
+  assert((k==1 || k==3) && h%scale==0 && w%scale==0);
+  assert(first>=0 && floor(first)==first && first+rows<=h*w);
+  nt_dim(rows); nt_dim(ci); let di=k*k*ci; nt_dim(rows*di);
+  let out=array(rows*di); let pad=floor(k/2); let step=w/scale;
+  # Clipping first and last logical rows bounds the whole halo. Index
+  # physical rows, so duplicate samples at scale 2 share one entry.
+  let lo=max(0,floor(first/w)-pad); let hi=min(h-1,floor((first+rows-1)/w)+pad);
+  let origin=floor(lo/scale)*step;
+  let slots=(floor(hi/scale)+1)*step-origin; nt_dim(slots);
+  let seen=array(slots);
+  let args=list(); push(args,out); push(args,out); push(args,0); push(args,0); push(args,ci);
+  let r=0;
+  while r<rows {
+    let p=first+r; let y=floor(p/w); let xx=p%w;
+    let sy=max(0,y-pad); let yend=min(h,y+pad+1);
+    let left=max(0,xx-pad); let right=min(w,xx+pad+1);
+    while sy<yend {
+      let srcrow=floor(sy/scale)*step-origin;
+      let at=r*di+((sy-y+pad)*k+left-xx+pad)*ci;
+      let sx=left;
+      while sx<right {
+        let slot=srcrow+floor(sx/scale); let prior=seen[slot];
+        if prior!=0 {
+          args[2]=at; args[3]=prior-1; primitive("tensor_blit",args);
+        } else {
+          let src=origin+slot; let a=x[floor(src/tile)]; let base=(src%tile)*ci;
+          let j=0;
+          while j<ci { out[at+j]=a[base+j]; j=j+1; }
+          # One-based offsets distinguish output element zero from unseen.
+          seen[slot]=at+1;
+        }
+        at=at+ci; sx=sx+1;
+      } sy=sy+1;
     } r=r+1;
   } return out;
 }
