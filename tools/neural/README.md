@@ -89,3 +89,6 @@ each. Run `python3 tests/neural_artifacts_check.py bin/nex-darwin-arm64`
 with NumPy and Pillow to check the files and regenerate the initial noise.
 This check reads the archived PNGs only after generation. It does not
 perform inference or use them as conditioning.
+
+For explicit CPU execution, worker discovery and second-pass facial
+or hand studies, see the [portable worker guide](PORTABLE.md).

@@ -1,0 +1,31 @@
+{
+  "width": 512,
+  "height": 640,
+  "steps": 20,
+  "guidance": 5.5,
+  "seed": 31415,
+  "prompt": "a photograph of an older man waving hello with an open palm beside his face, front view, kind eyes, blue shirt, brick wall, soft natural light, documentary photography",
+  "negative": "deformed, extra fingers, fused fingers, missing fingers, plastic skin, doll, illustration, rendering, text, watermark, blurry",
+  "regions": [
+    {
+      "box": [
+        56,
+        48,
+        288
+      ],
+      "prompt": "portrait of an elderly man with silver hair wearing glasses smiling in daylight, brown eyes",
+      "restart": 12,
+      "seed": 441
+    },
+    {
+      "box": [
+        152,
+        384,
+        256
+      ],
+      "prompt": "close-up of a man's open hand, palm forward, fingers extended, thumb to the right, blue shirt in background",
+      "restart": 10,
+      "seed": 441
+    }
+  ]
+}

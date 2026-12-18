@@ -1,0 +1,22 @@
+[
+  {
+    "changed_pixels": 57649,
+    "exterior_changes": 0,
+    "detail_ratio": 1.2031295845598664,
+    "layout_rms": 0.02491454780101776,
+    "core_ssim": 0.4339504277494956,
+    "flags": [],
+    "disposition": "inspect-manually"
+  },
+  {
+    "changed_pixels": 58882,
+    "exterior_changes": 0,
+    "detail_ratio": 0.7717033263966036,
+    "layout_rms": 0.03786584734916687,
+    "core_ssim": 0.23978146813701326,
+    "flags": [
+      "structure-drift"
+    ],
+    "disposition": "reject"
+  }
+]

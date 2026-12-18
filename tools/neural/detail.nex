@@ -1,0 +1,68 @@
+# A bounded local second pass over this job's own neural output.
+# Arguments: mode, image width, height, left, top, square side, seed, sigma.
+# Mode 0 lifts an NHWC latent region to 2x and adds noise at the restart sigma.
+# Mode 1 integrates the generated RGB patch using an area filter and smoothstep.
+use "../../lib/image_model.nex";
+use "../../lib/taesd.nex";
+
+fn latent_at(raw,powers,w,x,y,c) {
+  return ta_f32_at(raw,4*((y*w+x)*4+c),powers);
+}
+
+fn lift(w,h,left,top,n,seed,sigma) {
+  let raw=read("base.f32"); assert(len(raw)==w*h*16);
+  assert(sigma>0 && sigma<=3);
+  let size=n*2; let z=im_noise(size*size*4,seed);
+  let powers=ta_f32_powers(); let y=0;
+  while y<size {
+    let v=max(0,min(n-1,(y+0.5)/2-0.5)); let b=floor(v); let fy=v-b;
+    let y0=top+b; let y1=top+min(n-1,b+1);
+    let x=0;
+    while x<size {
+      let u=max(0,min(n-1,(x+0.5)/2-0.5)); let a=floor(u); let fx=u-a;
+      let x0=left+a; let x1=left+min(n-1,a+1); let c=0;
+      while c<4 {
+        let p=latent_at(raw,powers,w,x0,y0,c)*(1-fx)+latent_at(raw,powers,w,x1,y0,c)*fx;
+        let q=latent_at(raw,powers,w,x0,y1,c)*(1-fx)+latent_at(raw,powers,w,x1,y1,c)*fx;
+        let j=(y*size+x)*4+c;
+        z[j]=p*(1-fy)+q*fy+sigma*z[j]; c=c+1;
+      }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  nt_finite(z); print(z); return 0;
+}
+
+fn integrate(w,h,left,top,n) {
+  let base=read("canvas.rgb"); let patch=read("patch.rgb");
+  assert(len(base)==w*h*3 && len(patch)==n*n*12);
+  let pixels=array(len(base)); let i=0;
+  while i<len(base) { pixels[i]=base[i]; i=i+1; }
+  let y=0;
+  while y<n {
+    let x=0;
+    while x<n {
+      let dist=min(min(x,n-1-x),min(y,n-1-y));
+      let t=min(1,dist*5/n); let alpha=t*t*(3-2*t); let c=0;
+      while c<3 {
+        let dst=((top+y)*w+left+x)*3+c; let j=(y*4*n+x*2)*3+c;
+        let value=(patch[j]+patch[j+3]+patch[j+6*n]+patch[j+6*n+3])/4;
+        pixels[dst]=floor((1-alpha)*base[dst]+alpha*value+0.5); c=c+1;
+      }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  png("detail.png",w,h,pixels); return 0;
+}
+
+fn main() {
+  let mode=arg(0); let w=arg(1); let h=arg(2);
+  let left=arg(3); let top=arg(4); let side=arg(5);
+  assert(w>=64 && h>=64 && w<=768 && h<=768 && w%64==0 && h%64==0 && w*h<=393216);
+  assert(side>=128 && side<=288 && side%32==0 && left%8==0 && top%8==0);
+  assert(left>=0 && top>=0 && left+side<=w && top+side<=h);
+  if mode==0 { return lift(w/8,h/8,left/8,top/8,side/8,arg(6),arg(7)); }
+  assert(mode==1); return integrate(w,h,left,top,side);
+}

@@ -1,0 +1,162 @@
+{
+  "version": "nex-neural-detail/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 4171930334,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "source_sha256": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "detail.nex": "dafde9108a6f1b4cbdcb1c3acc35a3bf982b51bc7390a19cede294b61e33c79f",
+    "worker.py": "8b0b8cb7e968b04754843e3cb3e56cd9b0b5e41d1b01c90016d40d9606f2c1c9",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 512,
+    "height": 640,
+    "steps": 20,
+    "guidance": 5.5,
+    "seed": 211,
+    "prompt": "portrait photograph of a young adult woman with freckles, a hand resting against her cheek, looking into the lens, olive sweater, warm indirect window light, dark brown background, natural skin, 85mm analog film",
+    "negative": "deformed, extra fingers, fused fingers, missing fingers, plastic skin, doll, illustration, rendering, text, watermark, blurry",
+    "regions": [
+      {
+        "box": [
+          80,
+          8,
+          256
+        ],
+        "prompt": "close up of a beautiful adult woman with natural freckles, realistic brown eyes, catchlights, skin texture, sharp focus, studio photograph",
+        "restart": 9,
+        "seed": 441
+      },
+      {
+        "box": [
+          80,
+          8,
+          256
+        ],
+        "prompt": "close up of a beautiful adult woman with natural freckles, realistic brown eyes, catchlights, skin texture, sharp focus, studio photograph",
+        "restart": 8,
+        "seed": 17
+      },
+      {
+        "box": [
+          208,
+          200,
+          224
+        ],
+        "prompt": "photograph of fingers resting on a cheek, elegant hand, natural nails, delicate silver ring, skin texture, sharp focus",
+        "restart": 9,
+        "seed": 17
+      },
+      {
+        "box": [
+          208,
+          200,
+          224
+        ],
+        "prompt": "photograph of fingers resting on a cheek, elegant hand, natural nails, delicate silver ring, skin texture, sharp focus",
+        "restart": 8,
+        "seed": 74
+      }
+    ]
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "19fe0a57e3b681cbade148d1890250be2da4e8e8a325e703122e4e8dca2008e6",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "0ee04b61cdbf20551dbae86c6c3304621827c570d64e2e26a045b3494f458b70",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "0ee04b61cdbf20551dbae86c6c3304621827c570d64e2e26a045b3494f458b70",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "4b4d18ea18983579f4458be3d948f83d31fb313791454f7b644399910d9319a4",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "4b4d18ea18983579f4458be3d948f83d31fb313791454f7b644399910d9319a4",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    }
+  ],
+  "noise_sha256": "3798929141612a9457b7db8dc39eefb4b00745186845f1620a0790573188f2c8",
+  "latent_sha256": "26275a86aacf3de29b76ef5533862c749b1377136f3cd9eaa49fb529af0c8553",
+  "outputs": [
+    {
+      "file": "image.png",
+      "sha256": "d48cbd9dd464b63193af919a1f8b18eba75aff51adf88df65a9c57488299df1e",
+      "steps": 20,
+      "elapsed_s": 38.37099862517789,
+      "model_s": 18.077870417386293,
+      "sampler_s": 6.171573497820646
+    },
+    {
+      "file": "region-1.png",
+      "sha256": "da9ab787fe299e13a6ebf1a650439b0228beecac343d8d1ffda16fa69b81a2c3",
+      "steps": 11,
+      "elapsed_s": 13.511873291805387,
+      "model_s": 7.979802335612476,
+      "sampler_s": 4.089824997354299,
+      "sigma": 1.483211127127656
+    },
+    {
+      "file": "region-2.png",
+      "sha256": "1f02730b5de309e8ffa7300289ce629e6ad584dd05cc68c1c085d5daa260e83c",
+      "steps": 12,
+      "elapsed_s": 14.501604209188372,
+      "model_s": 8.886776291299611,
+      "sampler_s": 4.166575251147151,
+      "sigma": 1.9909152647450474
+    },
+    {
+      "file": "region-3.png",
+      "sha256": "76056af7b07a287940af11390d9d673e8058c1b61f93f9a7d843869ac6760fd2",
+      "steps": 11,
+      "elapsed_s": 11.324112374801189,
+      "model_s": 6.283901543356478,
+      "sampler_s": 3.722609207034111,
+      "sigma": 1.483211127127656
+    },
+    {
+      "file": "region-4.png",
+      "sha256": "2f5dc67165580d89a22b324f439be6fc6cb8d4a1c9ad5e67f2f7853a65ead4e5",
+      "steps": 12,
+      "elapsed_s": 11.353178333025426,
+      "model_s": 6.494261123239994,
+      "sampler_s": 3.5776787931099534,
+      "sigma": 1.9909152647450474
+    }
+  ],
+  "elapsed_s": 89.09177016699687,
+  "process_rss_bytes": 1811447808
+}

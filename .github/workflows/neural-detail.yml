@@ -1,0 +1,32 @@
+name: Neural region math on Linux
+on:
+  push:
+    branches: [beta/neural-detail]
+    paths:
+      - 'tools/neural/**'
+      - 'tests/neural_detail_check.py'
+      - '.github/workflows/neural-detail.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  region-math:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NEX_NO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - name: Check NEX interpolation, noise, boundaries and composition without weights
+        run: |
+          git rev-parse HEAD
+          sh build.sh
+          sha256sum bin/nex-linux-amd64
+          python3 -B tests/neural_detail_check.py bin/nex-linux-amd64
+      - name: Compare real NEX TAESD output to a pinned FP64 RGB digest
+        run: python3 -B tests/neural_linux_decoder.py bin/nex-linux-amd64 --download

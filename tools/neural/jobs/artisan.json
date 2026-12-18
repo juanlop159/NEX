@@ -1,0 +1,31 @@
+{
+  "width": 512,
+  "height": 640,
+  "steps": 20,
+  "guidance": 5.5,
+  "seed": 932,
+  "prompt": "a documentary photograph of an elderly Italian woodworker holding a small wooden bird in his hand at chest level, gray beard, faded indigo shirt, dusty workshop, soft window light, 50mm film, fine skin texture",
+  "negative": "deformed, extra fingers, fused fingers, missing fingers, plastic skin, doll, illustration, rendering, text, watermark, blurry",
+  "regions": [
+    {
+      "box": [
+        216,
+        16,
+        192
+      ],
+      "prompt": "black and white portrait of an elderly Italian carpenter wearing round wire glasses, sharp eyes, white beard, wrinkles",
+      "restart": 11,
+      "seed": 441
+    },
+    {
+      "box": [
+        168,
+        288,
+        256
+      ],
+      "prompt": "black and white documentary photo of two weathered hands gently cupping a small bird, detailed fingers, old skin",
+      "restart": 11,
+      "seed": 441
+    }
+  ]
+}

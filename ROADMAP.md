@@ -165,3 +165,13 @@ component comparisons, rectangular outputs and a same-noise prompt pair.
 Open gates include external verification, Linux acceleration, full
 trajectory checks, prompt fidelity, hands and group anatomy. No video
 or competitive parity claim.
+
+### Explicit CPU worker and local detail experiments
+
+[Portable neural worker](tools/neural/PORTABLE.md) adds a PyTorch FP32
+host alongside Metal and a NEX latent restart with exact exterior
+preservation. The M4 ran both routes. Linux container tests exercised
+the region math and real decoder. Independent end-to-end Linux inference,
+CUDA validation and reliable hand geometry are still open. Regional
+candidates can drift or add subjects. Keep the original and review all
+alternatives manually.
