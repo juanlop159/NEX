@@ -1,0 +1,139 @@
+{
+  "version": "nex-motion/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 3307952362,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 448,
+    "height": 512,
+    "steps": 18,
+    "guidance": 6,
+    "seed": 74,
+    "negative": "drawing, painting, blur, extra eyes, double, twins, plastic skin, text, watermark",
+    "prompt": "front view, looking directly at viewer, closeup portrait photograph of a young adult woman, dark hair tied back, simple black turtleneck, silver stud earrings, neutral expression, pale gray studio backdrop, soft daylight, realistic skin texture, 85mm lens",
+    "end": "side profile, facing left, closeup portrait photograph of a young adult woman, dark hair tied back, simple black turtleneck, silver stud earrings, neutral expression, pale gray studio backdrop, soft daylight, realistic skin texture, 85mm lens",
+    "frames": 6,
+    "fps": 4,
+    "share": 0.0
+  },
+  "source_sha256": {
+    "temporal.nex": "858f71404f6f42c7ec01ca05d55cf9be22488cbf173adc23abde0b2f793b61ad",
+    "motion.py": "7df0364bb4aba6a8cd28f59399f76f4836628248e02b50dc5954c7ba92267cc4",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "bd0540d6225ec0de36641b3de785345c5ee40877411b950c8fa3c6981463508b",
+      "negative_prompt_sha256": "1165a85c32865f2cb850b072ac1c19b2d346894bb30ce1e6a104aa796f784f8e"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "fea4ce84b9e8382439afd05488f2cd9c68e143316283f18d45126af8e92642f2",
+      "negative_prompt_sha256": "1165a85c32865f2cb850b072ac1c19b2d346894bb30ce1e6a104aa796f784f8e"
+    }
+  ],
+  "noise_sha256": "d6fbe229018e4f27604615d062820d0cce86a94e6147bd9814fc0b622e157694",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "sha256": "4c3505f4a26ce270a2bcd46466c08e3c480c2d6869e0508488914756923a8ddc",
+      "latent": "f479e156370af3fc040d38cbc16220c14c62e4b5e02fccb862d07e9fe7257b9b"
+    },
+    {
+      "file": "frame_001.png",
+      "sha256": "42cb07327377968dee5151bb2307a6ecf908b9a9a57082ca78db5b2b0cd34ae4",
+      "latent": "d6eafd83fa6b869f47ea8016d4ba7599e7c88b271a594f9dd86c39f856aaf318"
+    },
+    {
+      "file": "frame_002.png",
+      "sha256": "c6eb96b127d7bb706ef17115749382360321cccb8e172c1616595c1090da058f",
+      "latent": "0cd2ec35cb83cb2168e18d3b6e40e940b99c36684de504eafa0c4a8dec6d3886"
+    },
+    {
+      "file": "frame_003.png",
+      "sha256": "8141fa83ce9b4496d125ddc32b437f02cdd46ca54aa5d39d8a1af58d41a29477",
+      "latent": "7ecb008a911f03097f228daecf60f35e39af2a3283568bd7c1824a11897fe4fd"
+    },
+    {
+      "file": "frame_004.png",
+      "sha256": "b66e87bd6b9f6b79fdf00b8964fcd094d031e5abdba36c4047b948237aacb199",
+      "latent": "0536ff0455d6432616b741e3773210cf3ea1457210de2456f02c43ed79137bb1"
+    },
+    {
+      "file": "frame_005.png",
+      "sha256": "e9c3fa1b5d3ffda66ece62eaa02d2615bbea623d2344aa0bfd5da04ce9cb2e8a",
+      "latent": "20d29dab061adb187bad9375f7f259c46173e2442e2bad4737de17eeca221377"
+    }
+  ],
+  "track": [
+    0.0,
+    0.10400000000000002,
+    0.3520000000000001,
+    0.648,
+    0.8960000000000001,
+    1.0
+  ],
+  "sharing": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "step_seconds": [
+    5.1433400409296155,
+    5.109257666859776,
+    5.12685416592285,
+    5.079189416952431,
+    5.072086333762854,
+    5.117184416856617,
+    5.096475458703935,
+    5.0363125409930944,
+    5.092124875169247,
+    5.121552458032966,
+    5.088738541118801,
+    5.120618833694607,
+    5.084799208212644,
+    5.100670000072569,
+    5.084223125129938,
+    5.096945374738425,
+    5.1165353753603995,
+    5.09967708401382
+  ],
+  "movie_sha256": "6774665e323122b907bbcff9880aec0a679798ad2928a710acea83e868e2d5df",
+  "audio": "silent PCM",
+  "process_rss_bytes": 1452261376,
+  "elapsed_s": 100.87145220907405
+}

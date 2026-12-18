@@ -144,6 +144,16 @@ def evaluate(folder,mode,observer):
                 flags.add('reversed-joint')
     elif 'joint' in job:
         flags.add('incomplete-joint-track')
+    if 'head' in job:
+        head = job['head']
+        if mode!='turn' or len(angles)!=len(rows):
+            flags.add('incomplete-head-track')
+        else:
+            start,end = head['start'][3],head['finish'][3]
+            if max(abs(angles[0]-start),abs(angles[-1]-end))>max(3,.25*abs(end-start)):
+                flags.add('missed-head-target')
+            if np.min(np.sign(end-start)*np.diff(relative)) < -2:
+                flags.add('reversed-head')
     return dict(mode=mode,frames=rows,pixel_mae=round(sum(deltas)/len(deltas),6),
                 rotation_range_degrees=span,change_degrees=change,flags=sorted(flags),
                 decision='reject' if flags else 'inspect-manually')

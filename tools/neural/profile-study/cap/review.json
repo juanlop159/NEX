@@ -1,0 +1,61 @@
+{
+  "mode": "turn",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "faces": 1,
+      "yaw_degrees": -45.0,
+      "eye_angle": 0.318,
+      "nose_offset": -0.21593,
+      "feature_mae": 0.0,
+      "feature_detail_ratio": 1.0
+    },
+    {
+      "file": "frame_001.png",
+      "pixel_mae": 0.013102,
+      "faces": 1,
+      "yaw_degrees": -45.0,
+      "eye_angle": 0.591,
+      "nose_offset": -0.22973,
+      "feature_mae": 0.043833,
+      "feature_detail_ratio": 0.88153
+    },
+    {
+      "file": "frame_002.png",
+      "pixel_mae": 0.023471,
+      "faces": 1,
+      "yaw_degrees": -45.0,
+      "eye_angle": -2.845,
+      "nose_offset": -0.42449,
+      "feature_mae": 0.086056,
+      "feature_detail_ratio": 0.73051
+    },
+    {
+      "file": "frame_003.png",
+      "pixel_mae": 0.028002,
+      "faces": 1,
+      "yaw_degrees": -45.0
+    },
+    {
+      "file": "frame_004.png",
+      "pixel_mae": 0.025337,
+      "faces": 1,
+      "yaw_degrees": -90.0
+    },
+    {
+      "file": "frame_005.png",
+      "pixel_mae": 0.011767,
+      "faces": 1,
+      "yaw_degrees": -90.0
+    }
+  ],
+  "pixel_mae": 0.020336,
+  "rotation_range_degrees": 45.0,
+  "change_degrees": -45.0,
+  "flags": [
+    "pose-jump",
+    "unreliable-feature-geometry",
+    "yaw-jump"
+  ],
+  "decision": "reject"
+}

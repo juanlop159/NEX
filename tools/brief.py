@@ -28,7 +28,7 @@ def expand(request):
     motion = 'motion' in request
     allowed = {'image','video','set','motion'}
     if motion:
-        allowed.update(('scene','poses'))
+        allowed.update(('scene','poses','views'))
     if set(request)-allowed:
         raise ValueError('unexpected brief fields')
     if 'image' in request or motion:
@@ -46,6 +46,16 @@ def expand(request):
     edits = request.get('set',{})
     if not isinstance(edits,dict) or len(edits)>32:
         raise ValueError('expected at most 32 edits')
+    if 'views' in request:
+        views = request['views']
+        if ('head' not in target or type(views) is not list or len(views)!=2 or
+                any(type(v) is not list or len(v)!=4 or any(type(x) is not int for x in v)
+                    for v in views) or
+                any(k.startswith(('head.start.','head.finish.')) for k in edits)):
+            raise ValueError('expected two head views without conflicting edits')
+        # Pass through the existing scalar edit and motion validation paths.
+        edits = {**edits,**{f'head.{key}.{i}':n
+                 for key,v in zip(('start','finish'),views) for i,n in enumerate(v)}}
     if motion and ('scene' in request or 'poses' in request):
         scene,poses = request.get('scene'),request.get('poses')
         if (type(scene) is not str or scene.count('{}')!=1 or

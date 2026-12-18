@@ -1,0 +1,72 @@
+{
+  "mode": "turn",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "faces": 1,
+      "yaw_degrees": -45.0,
+      "eye_angle": 0.318,
+      "nose_offset": -0.21593,
+      "feature_mae": 0.0,
+      "feature_detail_ratio": 1.0
+    },
+    {
+      "file": "frame_001.png",
+      "pixel_mae": 0.030719,
+      "faces": 1,
+      "yaw_degrees": -45.0,
+      "eye_angle": 0.857,
+      "nose_offset": -0.22103,
+      "feature_mae": 0.031572,
+      "feature_detail_ratio": 0.97709
+    },
+    {
+      "file": "frame_002.png",
+      "pixel_mae": 0.076437,
+      "faces": 1,
+      "yaw_degrees": -45.0,
+      "eye_angle": 3.236,
+      "nose_offset": -0.36705,
+      "feature_mae": 0.099298,
+      "feature_detail_ratio": 0.95078
+    },
+    {
+      "file": "frame_003.png",
+      "pixel_mae": 0.064745,
+      "faces": 1,
+      "yaw_degrees": -45.0,
+      "eye_angle": 3.71,
+      "nose_offset": -0.48991,
+      "feature_mae": 0.14061,
+      "feature_detail_ratio": 0.93287
+    },
+    {
+      "file": "frame_004.png",
+      "pixel_mae": 0.028601,
+      "faces": 1,
+      "yaw_degrees": -90.0,
+      "eye_angle": 0.391,
+      "nose_offset": -0.52967,
+      "feature_mae": 0.147115,
+      "feature_detail_ratio": 0.89789
+    },
+    {
+      "file": "frame_005.png",
+      "pixel_mae": 0.079939,
+      "faces": 1,
+      "yaw_degrees": -90.0,
+      "eye_angle": 1.355,
+      "nose_offset": -0.38203,
+      "feature_mae": 0.170498,
+      "feature_detail_ratio": 0.74403
+    }
+  ],
+  "pixel_mae": 0.056088,
+  "rotation_range_degrees": 45.0,
+  "change_degrees": -45.0,
+  "flags": [
+    "pose-jump",
+    "yaw-jump"
+  ],
+  "decision": "reject"
+}

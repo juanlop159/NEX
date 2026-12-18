@@ -1,11 +1,11 @@
 """Linux/macOS stdlib test. Replay the NEX movie encoder from archived pixels."""
+import argparse
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 import wave
 
@@ -13,9 +13,15 @@ import wave
 def main():
     if not __debug__:
         raise SystemExit('enable assertions')
-    exe=Path(sys.argv[1]).resolve()
-    study=Path(__file__).resolve().parents[1]/'tools/neural/motion-study'
-    for name in ('tilt','wrist','guided','palm'):
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('nex',type=Path)
+    p.add_argument('--profile',action='store_true')
+    args=p.parse_args()
+    exe=args.nex.resolve()
+    root=Path(__file__).resolve().parents[1]/'tools/neural'
+    study=root/('profile-study' if args.profile else 'motion-study')
+    names=('left','bounded') if args.profile else ('tilt','wrist','guided','palm')
+    for name in names:
         original=study/name
         d=json.loads((original/'receipt.json').read_bytes())
         fps,count=d['job']['fps'],d['job']['frames']
