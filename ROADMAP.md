@@ -175,3 +175,10 @@ model quality and general GPU lowering remain independent gates.
 The [Iris study](docs/PORTABLE.md#iris-acceptance-study) adds a bounded check of visual direction, timing, audio and edit preservation. Open-ended prompt adherence remains unmeasured.
 
 [Director](docs/PORTABLE.md#director--controlled-bilingual-brief-and-feedback) measures exposure feedback and ES/EN control of one shot. General prompt interpretation and perceived fidelity remain open.
+
+### Orbit · public source beta
+
+[Orbit](tools/portable/ORBIT.md) tests named material placement, depth
+ordering, opposite motion, a fixed shot-wide crop and exposure. The clip
+is an analytic approximation using cached sphere surfaces. General scene
+parsing, physically traced interreflection and learned video are open.

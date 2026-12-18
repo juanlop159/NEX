@@ -1,7 +1,7 @@
 name: Portable creator
 on:
   push:
-    branches: [local/creator-portable, local/creator-iris, local/creator-brief]
+    branches: [local/creator-portable, local/creator-iris, local/creator-brief, beta/creator-orbit]
 permissions:
   contents: read
 jobs:
@@ -35,3 +35,9 @@ jobs:
           python3 tests/iris_check.py "$RUNNER_TEMP/kit"
           python3 tests/iris_border_check.py "$RUNNER_TEMP/kit"/iris.*/frame_024.png
           NEX_ENGINE=wasm python3 tests/iris_check.py "$RUNNER_TEMP/kit"
+      - name: Check orbital framing and occlusion on Linux and WASI
+        run: |
+          python3 -Bu tests/orbit_check.py "$RUNNER_TEMP/kit" > "$RUNNER_TEMP/orbit-native.log"
+          NEX_ENGINE=wasm python3 -Bu tests/orbit_check.py "$RUNNER_TEMP/kit" > "$RUNNER_TEMP/orbit-wasm.log"
+          cat "$RUNNER_TEMP/orbit-native.log"
+          diff -u "$RUNNER_TEMP/orbit-native.log" "$RUNNER_TEMP/orbit-wasm.log"

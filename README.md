@@ -1,3 +1,9 @@
+## Orbit · public source beta
+
+[Try the three-material scene](tools/portable/ORBIT.md) · [Edit the NEX source](examples/creator/orbit.nex) · [Open the stable development branch](https://github.com/juanlop159/NEX/tree/main)
+
+![NEX · jade, cobre, perla](assets/orbit-beta.png)
+
 <p align="center"><img src="assets/plate-004.png" alt="PLATE 004 — a graphite notebook sheet drawn by a NEX program: three generations of the self-compiling seed compiler, the loop that closes, and the collector regulating itself" width="100%"></p>
 
 <h1 align="center">NEX</h1>
