@@ -35,7 +35,9 @@ def parse_job(raw):
             and a.width*a.height <= 393216, 'dimensions')
     require(type(a.guidance) in (float, int) and 0 <= a.guidance <= 20, 'guidance')
     require(type(a.regions) is list and len(a.regions) <= 6, 'up to six independent regions')
-    a.protect = raw.get('protect', [])
+    a.auto_features = raw.get('protect') == 'features'
+    require(not a.auto_features or a.regions, 'feature protection requires regions')
+    a.protect = [] if a.auto_features else raw.get('protect', [])
     require(type(a.protect) is list and len(a.protect) <= 8, 'protect expects up to eight rectangles')
     for rect in a.protect:
         require(type(rect) is list and len(rect) == 4
@@ -173,6 +175,9 @@ def detail(a, tmp, mode, region, sigma):
 def run(opts, job, tmp):
     begin = time.monotonic()
     a = parse_job(job)
+    if a.auto_features:
+        require(getattr(opts,'landmarks',None) and opts.landmarks.is_file(),
+                'feature protection requires an explicit landmark observer')
     a.nex = opts.nex.resolve()
     ids, proofs = contexts(a, opts.weights/'tokenizer', tmp)
     sampler = Sampler(a, tmp)
@@ -189,6 +194,12 @@ def run(opts, job, tmp):
                     elapsed_s=time.monotonic()-start, model_s=sum(t[0] for t in times),
                     sampler_s=sum(t[1] for t in times))
     outputs = [record(tmp/'image.png', times, begin)]
+    if a.auto_features:
+        from features import resolve
+        from pose import observe
+        observation = observe(opts.landmarks,[tmp/'image.png'])[0]
+        face = {'faces':observation['faces']}
+        a.protect = resolve(face,a.width,a.height)
     if a.protect:
         (tmp/'locks.json').write_text(json.dumps(a.protect))
     for i, r in enumerate(a.regions, 1):
@@ -221,6 +232,9 @@ def run(opts, job, tmp):
                    latent_sha256=digest(tmp/'base.f32'), outputs=outputs,
                    elapsed_s=time.monotonic()-begin,
                    process_rss_bytes=rss if sys.platform == 'darwin' else rss*1024)
+    if a.auto_features:
+        receipt['features'] = dict(frame=face, boxes=a.protect, observer_sha256=digest(opts.landmarks))
+        receipt['source_sha256'].update({f:digest(HERE/f) for f in ('features.py','pose.py')})
     opts.out.mkdir(exist_ok=False, parents=True)
     for item in outputs:
         shutil.copyfile(tmp/item['file'], opts.out/item['file'])
@@ -232,6 +246,7 @@ def main():
     p.add_argument('--backend', choices=['cpu','cuda','metal'], required=True)
     for field in ('nex', 'weights', 'job', 'out'):
         p.add_argument('--'+field, type=Path, required=True)
+    p.add_argument('--landmarks', type=Path, help='trusted local observer for protect=features')
     opts = p.parse_args()
     if not __debug__ or opts.out.exists() or opts.job.stat().st_size > 8192:
         p.error('enable assertions, use fresh output and a job of at most 8192 bytes')

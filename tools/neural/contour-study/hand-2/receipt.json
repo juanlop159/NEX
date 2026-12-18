@@ -1,0 +1,57 @@
+{
+  "version": "nex-neural-detail/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 3632929514,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "source_sha256": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "detail.nex": "7a7a5128ee4346d2373431651a8e44d92b38f430f37af2c155a6191a63938a85",
+    "worker.py": "2b8ba5e51c6454ae40046ae50882ddbc7a69eacba3c2b0064fcc6d7752491446",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 512,
+    "height": 512,
+    "steps": 20,
+    "guidance": 5,
+    "seed": 17,
+    "prompt": "a color photograph of one open hand showing the palm, stop gesture, five fingers spread wide apart, wrist, whole hand in frame, plain slate blue background, soft north window light, smooth natural skin, subtle palm lines",
+    "negative": "fist, fingernails, multiple hands, bent fingers, overlapping fingers, missing fingers, cracked, scars, extreme contrast, cropped, text, logos, watermark, painting",
+    "regions": []
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "6f118148346e4b6fb62683fc71e3ceab7c3ba99b80b94b7337cece6d4a15435f",
+      "negative_prompt_sha256": "7626c6cd4ce58048c52b05ecc251c0dccdeb0e9c24ba556e7ea8af21cdc20969"
+    }
+  ],
+  "noise_sha256": "7a120382ac1c90c5a6eaa74c7c997a3612b1a4511ea2c7de2258604a56fabb03",
+  "latent_sha256": "4f9b94bcb480ad5a1ea6f880e0550d05da0b48f813fe2584ba6b6a3a2232f66a",
+  "outputs": [
+    {
+      "file": "image.png",
+      "sha256": "27f4036ceb877f5acbb79f9544ea83642dcda008fc664eabc9c8cd4e5ab554e6",
+      "steps": 20,
+      "elapsed_s": 22.97315595811233,
+      "model_s": 13.365892667323351,
+      "sampler_s": 5.5003544157370925
+    }
+  ],
+  "elapsed_s": 22.98759837495163,
+  "process_rss_bytes": 1795964928
+}

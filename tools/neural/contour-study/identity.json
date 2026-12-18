@@ -1,0 +1,170 @@
+[
+  {
+    "case": "portrait-v2-metal",
+    "file": "region-1.png",
+    "protected": 22533,
+    "inside": 19970,
+    "outside": 39541,
+    "drift": 0.019698
+  },
+  {
+    "case": "portrait-lock-metal",
+    "file": "region-1.png",
+    "protected": 22533,
+    "inside": 0,
+    "outside": 23003,
+    "drift": 0.00885
+  },
+  {
+    "case": "portrait",
+    "file": "region-1.png",
+    "protected": 22533,
+    "inside": 0,
+    "outside": 38680,
+    "drift": 0.004724
+  },
+  {
+    "case": "portrait-safe",
+    "file": "texture-1.png",
+    "protected": 22533,
+    "inside": 0,
+    "outside": 28050,
+    "drift": 0.008511
+  },
+  {
+    "case": "portrait-v2-metal",
+    "file": "region-2.png",
+    "protected": 22533,
+    "inside": 19971,
+    "outside": 39838,
+    "drift": 0.021073
+  },
+  {
+    "case": "portrait-lock-metal",
+    "file": "region-2.png",
+    "protected": 22533,
+    "inside": 0,
+    "outside": 22869,
+    "drift": 0.006119
+  },
+  {
+    "case": "portrait",
+    "file": "region-2.png",
+    "protected": 22533,
+    "inside": 0,
+    "outside": 38792,
+    "drift": 0.007526
+  },
+  {
+    "case": "portrait-safe",
+    "file": "texture-2.png",
+    "protected": 22533,
+    "inside": 0,
+    "outside": 28367,
+    "drift": 0.010428
+  },
+  {
+    "case": "portrait-v2-metal",
+    "file": "region-3.png",
+    "protected": 22533,
+    "inside": 2872,
+    "outside": 41779,
+    "drift": 0.007252
+  },
+  {
+    "case": "portrait-lock-metal",
+    "file": "region-3.png",
+    "protected": 22533,
+    "inside": 0,
+    "outside": 39642,
+    "drift": 0.004783
+  },
+  {
+    "case": "portrait",
+    "file": "region-3.png",
+    "protected": 22533,
+    "inside": 0,
+    "outside": 41571,
+    "drift": 0.010414
+  },
+  {
+    "case": "portrait-v2-metal",
+    "file": "region-4.png",
+    "protected": 22533,
+    "inside": 2993,
+    "outside": 41707,
+    "drift": 0.005164
+  },
+  {
+    "case": "portrait-lock-metal",
+    "file": "region-4.png",
+    "protected": 22533,
+    "inside": 0,
+    "outside": 39560,
+    "drift": 0.007485
+  },
+  {
+    "case": "portrait",
+    "file": "region-4.png",
+    "protected": 22533,
+    "inside": 0,
+    "outside": 41437,
+    "drift": 0.004912
+  },
+  {
+    "case": "cpu-detail-cpu",
+    "file": "region-1.png",
+    "protected": 4507,
+    "inside": 4507,
+    "outside": 28875,
+    "drift": 0.107208
+  },
+  {
+    "case": "cpu-lock-cpu",
+    "file": "region-1.png",
+    "protected": 4507,
+    "inside": 125,
+    "outside": 20278,
+    "drift": 0.012521
+  },
+  {
+    "case": "cpu",
+    "file": "region-1.png",
+    "protected": 4507,
+    "inside": 0,
+    "outside": 28312,
+    "drift": 0.022157
+  },
+  {
+    "case": "cpu-safe",
+    "file": "texture-1.png",
+    "protected": 4507,
+    "inside": 0,
+    "outside": 22341,
+    "drift": 0.017416
+  },
+  {
+    "case": "cpu-detail-cpu",
+    "file": "region-2.png",
+    "protected": 4507,
+    "inside": 1833,
+    "outside": 31896,
+    "drift": 0.099593
+  },
+  {
+    "case": "cpu-lock-cpu",
+    "file": "region-2.png",
+    "protected": 4507,
+    "inside": 0,
+    "outside": 29512,
+    "drift": 0.01344
+  },
+  {
+    "case": "cpu",
+    "file": "region-2.png",
+    "protected": 4507,
+    "inside": 0,
+    "outside": 31467,
+    "drift": 0.01282
+  }
+]

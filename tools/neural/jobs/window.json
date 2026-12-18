@@ -1,0 +1,9 @@
+{
+  "width": 512, "height": 640, "steps": 24, "guidance": 5, "seed": 74,
+  "prompt": "editorial film photograph, head and shoulders of a woman in her forties with short curly dark hair, fine lines around the eyes, burgundy linen shirt, looking at the camera in a pottery studio, north window light, natural muted colors, sharp eyes, 85mm",
+  "negative": "beauty filter, airbrushed, plastic, glossy, mannequin, painting, double exposure, blurry, words, logos, watermark",
+  "regions": [
+    {"box": [120,64,256], "restart": 12, "seed": 27, "prompt": "subtle skin texture, candid portrait, soft directional light, documentary film photography, natural pores"}
+  ],
+  "protect": "features"
+}

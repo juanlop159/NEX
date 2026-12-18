@@ -7,7 +7,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from brief import expand, encode, unique
+from brief import expand, encode, unique, series
 
 
 def main():
@@ -59,6 +59,36 @@ def main():
             record.update(encoding=encoder.name,full_tokens=n,brief_tokens=m,
                           percent_saved=round(100*(1-m/n),1))
         print(encode(record))
+
+    for vary in ({},None,{'seed':[1]},{'seed':[1,1]},{'seed':[1,True]},
+                 {'seed':[1,2,3,4,5]},{'seed':[1,2],'width':[512,640]},
+                 {'missing':[1,2]},{'steps':[17,18]}):
+        try:
+            series({'image':'open','set':{'steps':18},'vary':vary})
+        except ValueError:
+            continue
+        raise AssertionError(vary)
+    for name in ('hands','titles'):
+        req=json.loads((ROOT/f'examples/brief/{name}.json').read_bytes())
+        if name=='hands':
+            singles=[dict(image='daylight',set={'seed':n}) for n in (401,17,205,334)]
+        else:
+            singles=[dict(video='edit',set={'scenes.0.clips.2.text':'NEX',
+                       'scenes.0.clips.0.seed':211,'scenes.0.clips.3.text':f'STUDY 0{n}'}) for n in (2,3,4)]
+        jobs=series(req)
+        assert jobs==[expand(s) for s in singles]
+        assert len(set(map(encode,jobs)))==len(singles)
+        report=dict(example=name,count=len(jobs))
+        if args.tokens:
+            def count(item):
+                return len(encoder.encode(encode(item)))
+            n=sum(map(count,singles))
+            m=count(req)
+            assert m<n
+            report.update(encoding=encoder.name,full_tokens=sum(map(count,jobs)),
+                          individual_brief_tokens=n,batch_tokens=m,
+                          percent_saved_vs_briefs=round(100*(1-m/n),1))
+        print(encode(report))
 
 
 if __name__=='__main__':

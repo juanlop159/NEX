@@ -1,0 +1,109 @@
+[
+  {
+    "seed": 401,
+    "sha256": "f755d3d62cad96bfaad4cc970c223e9ff44d5484e65f730c597c5da52279c90d",
+    "stats": {
+      "flags": [
+        "unexpected-finger-direction"
+      ],
+      "visible": 21,
+      "min_tip_gap": 0.42,
+      "extension": [
+        0.965,
+        0.992,
+        0.999,
+        0.992,
+        0.999
+      ],
+      "gap_contrast": [
+        81.46,
+        108.74,
+        138.15
+      ],
+      "sections": []
+    }
+  },
+  {
+    "seed": 17,
+    "sha256": "27f4036ceb877f5acbb79f9544ea83642dcda008fc664eabc9c8cd4e5ab554e6",
+    "stats": {
+      "flags": [],
+      "visible": 21,
+      "min_tip_gap": 0.362,
+      "extension": [
+        0.987,
+        0.999,
+        1.0,
+        0.998,
+        1.0
+      ],
+      "gap_contrast": [
+        106.74,
+        90.36,
+        113.6
+      ],
+      "sections": [
+        4,
+        4,
+        3,
+        4
+      ],
+      "aligned": 3
+    }
+  },
+  {
+    "seed": 205,
+    "sha256": "b17e9d965cc78d439a6fd6073b6853cdbf6524622bfdf3f808ca5688a18731a4",
+    "stats": {
+      "flags": [
+        "uncertain-silhouette"
+      ],
+      "visible": 21,
+      "min_tip_gap": 0.676,
+      "extension": [
+        0.939,
+        1.0,
+        0.999,
+        1.0,
+        0.996
+      ],
+      "gap_contrast": [
+        153.63,
+        121.51,
+        101.97
+      ],
+      "sections": [
+        5,
+        4
+      ],
+      "aligned": 0
+    }
+  },
+  {
+    "seed": 334,
+    "sha256": "ef2af792499e0ccc2e284bc7caa9989e381a45404481e9e2bfd089492c30738a",
+    "stats": {
+      "flags": [],
+      "visible": 21,
+      "min_tip_gap": 0.519,
+      "extension": [
+        0.983,
+        0.999,
+        0.999,
+        0.997,
+        0.997
+      ],
+      "gap_contrast": [
+        198.59,
+        191.68,
+        208.46
+      ],
+      "sections": [
+        4,
+        4,
+        4
+      ],
+      "aligned": 3
+    }
+  }
+]

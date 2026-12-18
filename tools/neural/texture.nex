@@ -1,0 +1,41 @@
+# Texture transfer from a regional diffusion pass. Suppress low-frequency
+# relighting and channel shifts. Inputs are two equally sized RGB8 canvases.
+fn main() {
+  let w=arg(0); let h=arg(1);
+  assert(w>=64 && h>=64 && w<=768 && h<=768 && w%64==0 && h%64==0 && w*h<=393216);
+  let base=read("base.rgb"); let alt=read("alt.rgb");
+  assert(len(base)==w*h*3 && len(alt)==len(base));
+  let stride=w+1; let sums=array(stride*(h+1)); let delta=array(w*h);
+  let y=0;
+  while y<h {
+    let line=0; let x=0;
+    while x<w {
+      let i=y*w+x; let k=i*3;
+      let d=(54*(alt[k]-base[k])+183*(alt[k+1]-base[k+1])+19*(alt[k+2]-base[k+2]))/256;
+      delta[i]=d; line=line+d;
+      sums[(y+1)*stride+x+1]=line+sums[y*stride+x+1];
+      x=x+1;
+    }
+    y=y+1;
+  }
+  let result=array(len(base)); y=0;
+  while y<h {
+    let x=0; let t=max(0,y-4)*stride; let b=min(h,y+5)*stride;
+    while x<w {
+      let l=max(0,x-4); let r=min(w,x+5);
+      let i=y*w+x; let k=i*3; let step=0;
+      if delta[i]!=0 {
+        let mean=(sums[b+r]-sums[t+r]-sums[b+l]+sums[t+l])/((r-l)*((b-t)/stride));
+        let lo=min(base[k],min(base[k+1],base[k+2]));
+        let hi=max(base[k],max(base[k+1],base[k+2]));
+        let bound=min(10,abs(delta[i]));
+        let change=max(-bound,min(bound,delta[i]-mean));
+        step=max(-lo,min(255-hi,floor(change+0.5)));
+      }
+      result[k]=base[k]+step; result[k+1]=base[k+1]+step; result[k+2]=base[k+2]+step;
+      x=x+1;
+    }
+    y=y+1;
+  }
+  png("texture.png",w,h,result); return 0;
+}

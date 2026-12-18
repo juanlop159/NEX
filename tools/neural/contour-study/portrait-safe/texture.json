@@ -1,0 +1,50 @@
+{
+  "source_sha256": "f8367d5d15df8f9bb0a53360e47dd5bb9b75197acb813d4c8d30bdf08721c194",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "receipt_sha256": "32a455955cc47cc35840bd1c1986889eaa3c7e47c9176c2fe1c7224aef2f3e0a",
+  "variants": [
+    {
+      "parent": "region-1.png",
+      "parent_flags": [],
+      "file": "texture-1.png",
+      "sha256": "e984cfcc2849c0e91677f65898bab9b26e1cd71ecb9eb2174a32d529256b5718",
+      "peak": 10,
+      "review": {
+        "changed_pixels": 28050,
+        "exterior_changes": 0,
+        "detail_ratio": 0.9453077306600118,
+        "layout_rms": 0.0013453989522531629,
+        "core_ssim": 0.9626431141004512,
+        "flags": [],
+        "disposition": "inspect-manually"
+      }
+    },
+    {
+      "parent": "region-2.png",
+      "parent_flags": [],
+      "file": "texture-2.png",
+      "sha256": "5220a75c9bf84c8922df213dd91cb00ccc30291202097db2fc479faab896454e",
+      "peak": 10,
+      "review": {
+        "changed_pixels": 28367,
+        "exterior_changes": 0,
+        "detail_ratio": 0.9499897127481833,
+        "layout_rms": 0.0012648283736780286,
+        "core_ssim": 0.9627949225551223,
+        "flags": [],
+        "disposition": "inspect-manually"
+      }
+    },
+    {
+      "parent": "region-3.png",
+      "parent_flags": [],
+      "skipped": "texture-misalignment"
+    },
+    {
+      "parent": "region-4.png",
+      "parent_flags": [],
+      "skipped": "texture-misalignment"
+    }
+  ],
+  "elapsed_s": 1.918383417185396
+}
