@@ -1,0 +1,28 @@
+# Tideglass, 64 frames at 24 fps. Each frame starts on a 2000-sample boundary.
+# Pitched modes make a glass strike. Integer cycles keep the drone periodic.
+fn tg_bell(t,f) {
+  let a=t*6.283185307179586*f;
+  let attack=1-exp(0-240*t);
+  return attack*(sin(a)*exp(0-3.7*t)+0.29*sin(2.71*a)*exp(0-6*t)
+    +0.17*sin(4.13*a)*exp(0-10*t))*min(1,6*max(0,1.25-t));
+}
+fn main() {
+  let rate=48000; let n=128000; let mix=array(n*2);
+  let i=0;
+  while i<n {
+    let u=i/n; let theta=6.283185307179586*u;
+    let pan=0.5+0.37*cos(theta+0.36);
+    let swell=0.085+0.042*sin(theta);
+    let pad=swell*(sin(294*theta)+0.55*sin(441*theta)+0.35*sin(588*theta+0.4*sin(theta)));
+    let a=((i+120000)%n)/rate;
+    let b=((i+72000)%n)/rate;
+    let c=((i+40000)%n)/rate;
+    let glass=0.26*tg_bell(a,587.33)+0.19*tg_bell(b,880)+0.12*tg_bell(c,1174.66);
+    let air=0.014*sin(1176*theta+4*sin(5*theta));
+    mix[2*i]=pad+glass*sqrt(1-pan)+air;
+    mix[2*i+1]=pad+glass*sqrt(pan)+0.014*sin(1177*theta+4*sin(5*theta));
+    i=i+1;
+  }
+  wav("tideglass.wav",rate,mix);
+  print("nex-tideglass-audio/1");
+}

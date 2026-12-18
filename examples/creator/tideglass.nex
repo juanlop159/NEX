@@ -1,0 +1,163 @@
+# Tideglass. A sunset passes through a floating lens.
+# FRAME WIDTH SAMPLES [explicit arguments]. All motion is periodic.
+use "../../lib/glass_sphere.nex";
+
+fn tg_sat(a) { return max(0,min(1,a)); }
+fn tg_soft(a) { let u=tg_sat(a); return u*u*(3-2*u); }
+fn tg_rand(x,y) {
+  let r=sin(x*127.1+y*311.7)*43758.5453;
+  return r-floor(r);
+}
+fn tg_ridge(u) {
+  return 0.019*sin(23*u+0.9*sin(10*u))+0.008*sin(56*u)
+    +0.004*sin(111*u+sin(24*u))+0.002*sin(267*u)+0.0008*sin(548*u);
+}
+
+# Far-field radiance. Colors are scene linear and may exceed display white.
+fn tg_sky(a,i,x,y,z,t) {
+  let h=max(0,y);
+  let u=x/(0.4+abs(z));
+  let band=exp(0-8*h);
+  let blue=exp(0-4*h);
+  let sun=(x+0.225)*(x+0.225)+(y-0.125)*(y-0.125)+(z+0.9663)*(z+0.9663);
+  let glow=0.011/(0.008+sun);
+  let disk=tg_soft((0.0055-sun)*2600);
+  glow=glow+0.64*exp(0-260*abs(sun-0.0055));
+  let r=0.004+1.21*band+0.87*glow+8*disk;
+  let g=0.023+0.32*blue+0.19*band+0.26*glow+3.7*disk;
+  let b=0.067+0.55*blue-0.47*band+0.075*glow+1.35*disk;
+  if y>0.02 {
+    let bend=sin(13*u+0.2*sin(t)-4*h)+0.44*sin(36*u+8*h)+0.15*sin(122*u);
+    let v=58*h+bend+0.36*sin(t)+0.37*sin(81*u+8*h+sin(t));
+    let cloud=tg_sat(0.55*sin(v)+0.25*sin(3.2*v+u*12)+0.18*sin(7*v)+0.2);
+    let veil=0.7*cloud*exp(0-11*abs(h-0.217));
+    r=r+veil*(0.26+glow); g=g+veil*0.115; b=b+veil*0.095;
+    let sx=floor(u*78); let sy=floor(h*78);
+    if h>0.18 && tg_rand(sx,sy)>0.94 {
+      let bx=u*78-sx-0.5; let by=h*78-sy-0.5;
+      let star=exp(0-96*(bx*bx+by*by))*tg_sat(8*h-1.44)*1.2;
+      r=r+star; g=g+star; b=b+star;
+    }
+  }
+  # Back light along the rim of the sphere.
+  if z>0 {
+    let strip=1/(1+1700*(y-0.28-0.44*x)*(y-0.28-0.44*x));
+    r=r+strip*0.55; g=g+strip*2.2; b=b+strip*3.1;
+  }
+  if y<0.15 {
+    let edge=tg_ridge(u);
+    let range=0.042+0.024*sin(12*u+2)+edge;
+    let layer=tg_soft(540*(range-y));
+    r=r+layer*(0.17+0.09*glow-r);
+    g=g+layer*(0.085+0.035*glow-g);
+    b=b+layer*(0.155+0.015*glow-b);
+    let lower=0.018+0.014*sin(17*u-1.5)+0.61*tg_ridge(u+1.1)+0.19*u*u;
+    layer=tg_soft(490*(lower-y));
+    r=r+layer*(0.027+0.032*glow-r);
+    g=g+layer*(0.037+0.014*glow-g);
+    b=b+layer*(0.083+0.012*glow-b);
+  }
+  if y<0 {
+    let line=0.5+0.5*sin(y*139+sin(u*33)+t+1.2*sin(u*20+85*y));
+    let light=line*line*exp(5*y)/(1+48*(x+0.225)*(x+0.225));
+    let glint=1/(1+150*(y+0.75)*(y+0.75)+8*(x-0.3)*(x-0.3));
+    r=0.004+0.56*light+0.025*glint; g=0.024+0.34*light+0.28*glint; b=0.051+0.17*light+0.36*glint;
+  }
+  a[i]=r; a[i+1]=g; a[i+2]=b;
+}
+
+fn tg_ray(a,l,x,y,z,cx,cy,cz,t) {
+  if !ng_sphere(l,x,y,z,cx,cy,cz,0.612,1.51) {
+    tg_sky(a,0,x,y,z,t); return 0;
+  }
+  tg_sky(a,0,l[0],l[1],l[2],t);
+  tg_sky(a,3,l[3],l[4],l[5],t);
+  tg_sky(a,6,l[6],l[7],l[8],t);
+  let f=l[9]; let through=(1-f)*(1-f);
+  let c=0;
+  while c<3 {
+    let mu=0.053;
+    if c==0 { mu=0.58; }
+    if c==2 { mu=0.09; }
+    let pass=exp(0-mu*l[10]);
+    a[c]=f*a[c]+pass*through*(a[c+3]+pass*f*a[c+6]);
+    c=c+1;
+  }
+  return 1;
+}
+
+fn tg_trace(a,l,x,y,t,cx,cy,cz) {
+  let inv=1/sqrt(1+x*x+y*y);
+  let dx=x*inv; let dy=y*inv; let dz=0-inv;
+  # The sphere remains above the water even at the lowest point.
+  # A downward ray can still see its lower edge before the plane.
+  # Conservative bounds for this camera path. At the extremes,
+  # r*sqrt(1+x*x)<0.76 and 0.19*abs(cz)+cy>r*sqrt(1+0.19*0.19).
+  if y>=0 || (abs(x*cz+cx)<0.78 && y>0-0.19) {
+    let hit=tg_ray(a,l,dx,dy,dz,cx,cy,cz,t);
+    if hit || y>=0 { return 0; }
+  }
+  # Water plane at -0.58. Use a sum of traveling waves for the slope,
+  # reflected direction and sky / lens visibility from the hit point.
+  let k=0-0.58/dy;
+  let xx=dx*k; let zz=dz*k;
+  let fall=1/(1+0.004*k*k);
+  let v=xx*4+3*zz+2*t;
+  let p=14*zz+2*xx+1.8*sin(v)+3*t;
+  let q=57*zz+6*xx+sin(9*xx+3*zz-t)-5*t;
+  let fine=sin(127*zz+16*xx+2*sin(q)+9*t);
+  let nx=fall*(0.025*cos(v)+0.018*sin(p)+0.012*cos(q)+0.007*fine);
+  let nz=fall*(0.09*cos(p)+0.058*cos(q)+0.042*fine);
+  let norm=1/sqrt(1+nx*nx+nz*nz); nx=nx*norm; nz=nz*norm;
+  let dot=dx*nx+dy*norm+dz*nz;
+  let rx=dx-2*nx*dot; let ry=dy-2*norm*dot; let rz=dz-2*nz*dot;
+  tg_ray(a,l,rx,ry,rz,cx-xx,cy+0.58,cz-zz,t);
+  let g=tg_sat(1+dot); let f=0.038+0.78*g*g*g*g*g;
+  let light=tg_sat(0.5+3*nz+nx);
+  let pool=exp(0-7*((xx-cx)*(xx-cx)+(zz-cz)*(zz-cz)));
+  a[0]=a[0]*f*0.61+0.002+0.016*light*pool;
+  a[1]=a[1]*f*0.84+0.009+0.016*light+0.22*light*pool;
+  a[2]=a[2]*f+0.023+0.03*light+0.27*light*pool;
+  return 0;
+}
+
+fn tg_encode(x) {
+  let a=max(0,x);
+  let mapped=tg_sat((a*(2.51*a+0.03))/(a*(2.43*a+0.59)+0.14));
+  return floor(255*sqrt(mapped)+0.5);
+}
+fn main() {
+  let frame=arg(0); let w=arg(1); let samples=arg(2);
+  assert(floor(frame)==frame && frame>=0 && frame<=64);
+  assert(w>=96 && w<=1024 && w%16==0);
+  assert(samples==1 || samples==4);
+  let h=w*9/16;
+  let t=6.283185307179586*(frame%64)/64;
+  let cx=0.18+0.46*cos(t+0.36); let cy=0.33+0.14*sin(t);
+  let cz=0-2.92+0.19*sin(t+0.68);
+  let dst=array(3*w*h); let a=array(9); let l=array(12);
+  let y=0; while y<h {
+    let x=0; while x<w {
+      let k=3*(y*w+x); let s=0;
+      while s<samples {
+        let u=0.5; let v=0.5;
+        if samples==4 { u=0.25+0.5*(s%2); v=0.25+0.5*floor(s/2); }
+        let px=(x+u-w/2)*0.81/h; let py=(0.591*h-y-v)*0.81/h;
+        tg_trace(a,l,px,py,t,cx,cy,cz);
+        let vignette=1-0.64*(px*px+py*py);
+        let c=0;
+        while c<3 {
+          dst[k+c]=dst[k+c]+vignette*a[c]; c=c+1;
+        }
+        s=s+1;
+      }
+      let j=0; while j<3 {
+        dst[k+j]=tg_encode(dst[k+j]/samples); j=j+1;
+      }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  png("tideglass.png",w,h,dst);
+  print(concat("nex-tideglass/1 ",text(frame)));
+}
