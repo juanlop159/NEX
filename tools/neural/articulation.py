@@ -33,14 +33,14 @@ def project(sampler,a,tmp,joint,t):
             vector(flow,sampler.n//2).reshape(*sampler.shape[1:3],2).astype('<f4'))
 
 
-def render(sampler,a,host,tmp,track,joint,features):
+def render(sampler,a,host,tmp,track,joint,features,projector=project):
     frames,timings = [],[]
     for i,u in enumerate(track):
         begin = time.monotonic()
         start = joint['restart'] if i else 0
         x = sampler.noise*float(sampler.grid[start])
         if i:
-            target,mask,flow = project(sampler,a,tmp,joint,u)
+            target,mask,flow = projector(sampler,a,tmp,joint,u)
             features.maps.append((flow,mask[0]))
             x = x+target
         prev = np.zeros_like(x)

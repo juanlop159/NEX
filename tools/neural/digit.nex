@@ -1,0 +1,22 @@
+# Orthographic three-link finger, wrist-local coordinates in canvas pixels.
+# Relative joint flexion bends towards +z. Spread rotates about the knuckle.
+fn main() {
+  let t=arg(0); let spread=arg(1); let r=0.017453292519943295;
+  assert(t>=0 && t<=1 && abs(spread)<=14);
+  let theta=t*r*spread; let c=cos(theta); let s=sin(theta);
+  let q=array(12); q[0]=arg(2); q[1]=arg(3);
+  let flex=0; let k=0;
+  while k<3 {
+    let dx=arg(4+2*k)-arg(2+2*k); let dy=arg(5+2*k)-arg(3+2*k);
+    let size=sqrt(dx*dx+dy*dy); let bend=arg(10+k);
+    assert(size>=5 && size<=128 && bend>=0 && bend<=50);
+    flex=flex+bend; assert(flex<=70);
+    let a=r*t*flex; let shrink=cos(a); let i=3*k;
+    q[i+3]=q[i]+shrink*(c*dx-s*dy);
+    q[i+4]=q[i+1]+shrink*(s*dx+c*dy);
+    q[i+5]=q[i+2]+size*sin(a);
+    k=k+1;
+  }
+  print(q);
+  return 0;
+}

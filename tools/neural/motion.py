@@ -22,9 +22,9 @@ from worker import MetalHost, TorchHost, contexts, integer, parse_job, require
 def parse_motion(job):
     fields = {'prompt','end','negative','width','height','frames','fps','steps',
               'seed','guidance','share'}
-    require(type(job) is dict and set(job)-{'memory','joint','head','surface'}==fields, 'invalid sequence fields')
+    require(type(job) is dict and set(job)-{'memory','joint','head','surface','digit','acuity'}==fields, 'invalid sequence fields')
     require(job.get('memory','spatial') in ('spatial','moments'),'invalid memory')
-    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory','joint','head','surface')}
+    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory','joint','head','surface','digit','acuity')}
     a = parse_job(dict(base,regions=[]))
     parse_job(dict(base,prompt=job['end'],regions=[]))
     require(a.prompt.strip()!=job['end'].strip(), 'different prompts required')
@@ -40,6 +40,12 @@ def parse_motion(job):
         validate(job)
     if 'surface' in job:
         from surface import validate
+        validate(job)
+    if 'acuity' in job:
+        require('surface' in job and type(job['acuity']) in (int,float)
+                and 0<job['acuity']<=1, 'acuity requires a surface and strength in (0,1]')
+    if 'digit' in job:
+        from digit import validate
         validate(job)
     return a
 
@@ -136,6 +142,10 @@ def run(opts,job,tmp):
         sources.extend(['head.nex','head_turn.py','articulation.py'])
     if 'surface' in job:
         sources.extend(['surface.py','surface.nex'])
+    if 'acuity' in job:
+        sources.append('acuity.py')
+    if 'digit' in job:
+        sources.extend(['digit.nex','digit.py'])
     fingerprints = {f:digest(HERE/f) for f in sources}
     opts.out.mkdir(parents=True,exist_ok=False)
     track,sharing = plan(a.nex,job,tmp)
@@ -158,7 +168,12 @@ def run(opts,job,tmp):
         if 'surface' in job:
             from surface import SurfaceGuide
             guide = SurfaceGuide
+        if 'acuity' in job:
+            from acuity import AcuityGuide
+            guide = AcuityGuide
         features = guide(job['head']['features'],metal)
+        if 'acuity' in job:
+            features.strength = job['acuity']
         if features.weight:
             decoder = features.adapt
     host = (MetalHost(paths,ids,memory.adapt,decoder) if metal else
@@ -182,9 +197,13 @@ def run(opts,job,tmp):
         if not job['head'].get('single'):
             order = [0,len(track)-1,*range(1,len(track)-1)]
     elif 'joint' in job:
-        from articulation import render
+        from articulation import render, project
         memory.start(0,0)
-        states,timings = render(sampler,a,host,tmp,track,job['joint'],features)
+        if 'digit' in job:
+            from digit import Finger
+            project = Finger(a,tmp,job)
+            extra['digit_track'] = project.proofs
+        states,timings = render(sampler,a,host,tmp,track,job['joint'],features,project)
     else:
         states = [(sampler.noise*float(sampler.grid[0]),np.zeros_like(sampler.noise)) for _ in track]
         timings = []
