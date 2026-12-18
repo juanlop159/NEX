@@ -1,3 +1,17 @@
+## Atelier · crea una escena desde cero
+
+[Mini tutorial para tu IA](tools/portable/ATELIER.md) · [Beta de código fuente](https://github.com/juanlop159/NEX/tree/beta/creator-atelier) · [Rama principal](https://github.com/juanlop159/NEX/tree/main)
+
+![Interpretación de La última cena en NEX](assets/atelier/last-supper.png)
+
+[Retrato de 178 piezas](assets/atelier/mona-lisa.png) · [Cena con 13 caras](examples/creator/atelier.nex) · [Video de composición libre](assets/atelier/orbit.mp4)
+
+Usa frases cortas en español o inglés para dirigir las escenas y añadir objetos. Para inventar otro sujeto, pide a una IA que programe una composición editable en NEX. Estas interpretaciones estilizadas se construyen con matemáticas, sin mallas ni imágenes de entrada.
+
+![Flor mecánica de doce pétalos programada en NEX](assets/atelier/bloom.png)
+
+[Ver la flor](assets/atelier/bloom.mp4) · [Editar el programa](examples/creator/bloom.nex) · [Ver el mecanismo orbital](assets/atelier/mechanism.mp4) · [Repetir las pruebas](tests/atelier_check.py)
+
 ## David · beta pública de código fuente
 
 [Probar con ChatGPT o Claude](tools/portable/DAVID.md) · [Ver el video](assets/david/shot.mp4) · [Retrato completo](assets/david/portrait.png) · [Código NEX](examples/creator/david.nex)

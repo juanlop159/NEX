@@ -90,6 +90,10 @@ func (v scView) screen(p scVec) scVec {
 // Pixel centers are (i+.5,j+.5). Larger camera-space z wins.
 // Limit total traversal even for pathological, highly overlapping input.
 func (v scView) draw(m scMesh, normals []scVec) []float64 {
+	return v.raster(m, normals, nil)
+}
+
+func (v scView) raster(m scMesh, normals []scVec, hits []int) []float64 {
 	z := make([]float64, v.w*v.h)
 	for i := range z {
 		z[i] = -4
@@ -99,7 +103,7 @@ func (v scView) draw(m scMesh, normals []scVec) []float64 {
 		xy[i] = v.screen(p)
 	}
 	left := int64(120000000)
-	for _, f := range m.tri {
+	for face, f := range m.tri {
 		p, q, r := xy[f[0]], xy[f[1]], xy[f[2]]
 		a, b := q.sub(p), r.sub(p)
 		det := a.x*b.y - b.x*a.y
@@ -129,6 +133,9 @@ func (v scView) draw(m scMesh, normals []scVec) []float64 {
 					continue
 				}
 				z[k] = depth
+				if hits != nil {
+					hits[k] = face
+				}
 				if normals != nil {
 					n := m.norm[f[0]].mul(1 - u - t).add(m.norm[f[1]].mul(u)).add(m.norm[f[2]].mul(t)).unit()
 					if n.z < 0 {

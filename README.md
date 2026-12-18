@@ -1,3 +1,17 @@
+## Atelier · build scenes from scratch
+
+[Start with your AI assistant](tools/portable/ATELIER.md) · [Español](README.es.md) · [Source beta](https://github.com/juanlop159/NEX/tree/beta/creator-atelier) · [Stable development branch](https://github.com/juanlop159/NEX/tree/main)
+
+![Procedural interpretation of the Last Supper](assets/atelier/last-supper.png)
+
+[Portrait with 178 parts](assets/atelier/mona-lisa.png) · [Banquet with 13 faces](examples/creator/atelier.nex) · [Free composition video](assets/atelier/orbit.mp4)
+
+Short Spanish and English briefs select compositions and props. For an original subject, ask a coding agent to write an editable NEX program. These examples build solids mathematically, with no input meshes or images. They are stylized interpretations.
+
+![A twelve-petal mechanism programmed in NEX](assets/atelier/bloom.png)
+
+[Play the flower](assets/atelier/bloom.mp4) · [Edit its program](examples/creator/bloom.nex) · [Watch the orrery](assets/atelier/mechanism.mp4) · [Reproduce the checks](tests/atelier_check.py)
+
 ## David · public source beta
 
 [Run with ChatGPT or Claude](tools/portable/DAVID.md) · [Watch the shot](assets/david/shot.mp4) · [Full portrait](assets/david/portrait.png) · [NEX source](examples/creator/david.nex)

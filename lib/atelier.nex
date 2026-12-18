@@ -1,0 +1,221 @@
+# World height 2, +Y up, +Z toward lens. RGB is packed as 65536*r+256*g+b.
+fn at_rgb(r,g,b) { return r*65536+g*256+b; }
+fn at_gold() { return at_rgb(218,154,65); }
+fn at_part(s,kind,x,y,z,rx,ry,rz,roll,yaw,rgb,metal) {
+  let v=array(11); v[0]=kind; v[1]=x; v[2]=y; v[3]=z;
+  v[4]=rx; v[5]=ry; v[6]=rz; v[7]=roll; v[8]=yaw; v[9]=rgb; v[10]=metal;
+  push(s,v);
+}
+fn at_egg(s,x,y,z,a,b,c,angle,color) { at_part(s,0,x,y,z,a,b,c,angle,0,color,0.08); }
+fn at_block(s,x,y,z,a,b,c,color) { at_part(s,1,x,y,z,a,b,c,0,0,color,0.05); }
+fn at_ring(s,x,y,z,a,b,c,angle,color) { at_part(s,2,x,y,z,a,b,c,0,angle,color,0.9); }
+fn at_column(s,x,y,z,r,h,color) {
+  at_part(s,6,x,y,z,r,h,r,0,0,color,0.2);
+  let j=-1;
+  while j<=1 {
+    at_part(s,6,x,y+j*h,z,r*1.42,r*0.44,r*1.42,0,0,color,0.2);
+    at_part(s,6,x,y+j*(h-r*0.74),z,r*1.2,r*0.13,r*1.2,0,0,at_gold(),0.9);
+    j=j+2;
+  }
+}
+fn at_lisa(s,cloth) {
+  let ink=at_rgb(38,24,24); let skin=at_rgb(224,158,105); let gold=at_gold();
+  at_egg(s,0.02,0.31,-0.15,0.355,0.54,0.265,-4,ink);
+  at_part(s,5,0,-0.62,0,0.51,0.74,0.285,0,0,cloth,0.09);
+  at_egg(s,-0.018,0.026,0.068,0.133,0.24,0.123,-7,skin);
+  at_egg(s,-0.015,-0.086,0.106,0.279,0.176,0.132,0,skin);
+  at_part(s,4,-0.025,0.387,0.08,0.238,0.328,0.242,4,-12,skin,0.08);
+  let side=-1;
+  while side<=1 {
+    at_part(s,5,side*0.372,-0.55,0.055,0.177,0.508,0.19,side*12,0,cloth,0.22);
+    let i=0;
+    while i<10 {
+      let f=i/10; let k=at_rgb(48+i*3,26+i*2,20+i);
+      at_egg(s,side*(0.216+0.088*f)-0.026,0.29-0.061*f,0.092-0.129*f,0.066,0.406,0.084,side*8,k);
+      at_egg(s,side*(0.124+0.05*f)-0.042,0.650-0.038*f,0.109-0.085*f,0.072,0.181,0.093,side*56+6,k);
+      at_egg(s,side*(0.26+0.063*f)-0.021,0.031-0.085*f,0.132-0.06*f,0.047,0.198,0.062,-side*(7+6*f),k);
+      i=i+1;
+    }
+    side=side+2;
+  }
+  # Carved waves along the temples, and folded brocade across the bodice.
+  side=-1;
+  while side<=1 {
+    let strand=0;
+    while strand<7 {
+      let x=side*(0.219+0.012*strand)-0.026;
+      let color=at_rgb(63+strand*4,34+strand*2,19+strand);
+      at_egg(s,x,0.355-0.027*strand,0.178-0.006*strand,0.013,0.22,0.012,side*9,color);
+      at_egg(s,x+0.036*side,0.104-0.014*strand,0.18-0.004*strand,0.017,0.154,0.024,-side*12,color);
+      at_egg(s,x+0.027*side,-0.087-0.01*strand,0.192-0.003*strand,0.019,0.075,0.02,side*17,color);
+      strand=strand+1;
+    }
+    at_part(s,5,side*0.287,-0.434,0.174,0.092,0.309,0.081,side*21,0,cloth,0.29);
+    side=side+2;
+  }
+  at_egg(s,-0.012,-0.364,0.116,0.354,0.178,0.141,0,cloth);
+  # Seed pearls over the front seam
+  let i=-19;
+  while i<=19 {
+    let q=i/19;
+    at_part(s,0,-0.018+0.236*q,-0.188+0.121*q*q,0.244-0.087*q*q,0.008,0.008,0.008,0,0,gold,0.65);
+    i=i+1;
+  }
+  at_ring(s,-0.018,-0.223,0.267,0.029,0.041,0.006,0,gold);
+  at_egg(s,-0.018,-0.223,0.265,0.022,0.034,0.012,0,at_rgb(35,107,108));
+  # Overlapping sleeves, wrists, palms and tapered fingers
+  at_part(s,5,0.28,-0.737,0.232,0.128,0.288,0.116,-69,0,cloth,0.26);
+  at_part(s,5,-0.299,-0.628,0.294,0.114,0.243,0.119,74,0,cloth,0.28);
+  at_egg(s,-0.032,-0.75,0.409,0.212,0.05,0.045,8,skin);
+  at_egg(s,0.060,-0.666,0.447,0.181,0.056,0.049,-12,skin);
+  i=0;
+  while i<4 {
+    at_egg(s,0.229-0.012*i,-0.674-0.021*i,0.464,0.109-0.007*i,0.017,0.018,-17+3*i,skin);
+    at_egg(s,-0.237+0.01*i,-0.753-0.02*i,0.422,0.092-0.005*i,0.016,0.016,12-i*3,skin);
+    i=i+1;
+  }
+  at_egg(s,0.148,-0.648,0.454,0.083,0.02,0.021,-19,skin);
+  let t=-5;
+  while t<=5 {
+    at_part(s,0,-0.084+0.002*t,-0.643+0.01*t,0.486-0.0008*t*t,0.011,0.009,0.009,0,0,gold,0.9);
+    t=t+1;
+  }
+  at_block(s,0,-1,0.24,1,0.072,0.337,at_rgb(57,37,31));
+}
+fn at_guest(s,x,y,k,cloth) {
+  let side=1; if x>0 {side=-1;}
+  let yaw=side*(22+29*sin(7*k));let lean=12*sin(k*4);let skin=at_rgb(219,148,92);
+  if k==0 { yaw=-6;lean=-7;skin=at_rgb(235,177,124); }
+  let hair=at_rgb(69,39,27);
+  if abs(k)%3==1 {hair=at_rgb(158,136,101);}
+  let head=x+0.036*sin(k*5);
+  at_part(s,5,x,y-0.352,-0.008,0.178,0.301,0.131,lean,0,cloth,0.15);
+  at_egg(s,head,y-0.121,0.01,0.043,0.078,0.056,0,skin);
+  at_egg(s,head,y+0.02,-0.03,0.105,0.129,0.112,lean,hair);
+  at_part(s,4,head,y,0.028,0.084,0.115,0.095,lean,yaw,skin,0.05);
+  at_egg(s,head-0.021,y+0.093,0.05,0.083,0.037,0.061,lean+16,hair);
+  if abs(k)%4!=2 {
+    let length=0.048+0.015*cos(k*3);
+    at_part(s,5,head+0.018*side,y-0.087,0.048,0.069,length,0.049,lean,0,hair,0.02);
+  }
+  if abs(k)%2==1 {at_egg(s,head-0.049*side,y-0.018,-0.006,0.066,0.136,0.072,lean,hair);}
+  if k==0 {
+    at_egg(s,head-0.084,y-0.048,0.012,0.034,0.149,0.06,-6,hair);
+    at_egg(s,head+0.084,y-0.048,0.012,0.034,0.149,0.06,6,hair);
+    at_part(s,5,x+0.086,y-0.367,0.105,0.085,0.232,0.072,25,0,at_rgb(32,79,123),0.21);
+  }
+  let j=-1;
+  while j<=1 {
+    let hand=x+j*(0.107+0.057*cos(2*k+j)); let lift=0.045+0.139*sin(k*7+j*1.7);
+    if k==0 {lift=-0.028; hand=x+j*0.224;}
+    at_egg(s,x+j*0.12,y-0.313,0.09,0.064,0.16,0.071,j*24+lean,cloth);
+    let elbow=y-0.424;
+    let hy=elbow+0.075+lift;
+    at_egg(s,(x+j*0.13+hand)/2,(elbow+hy)/2,0.169,0.043,0.07+abs(hy-elbow)*0.43,0.042,j*20,cloth);
+    at_egg(s,hand,hy,0.193,0.029,0.039,0.027,-j*32,skin);
+    let f=0;
+    while f<4 {
+      let angle=22+f*7;let dy=0.028-f*0.004;
+      if lift<0.05 {angle=79;dy=0.019-f*0.011;}
+      at_egg(s,hand+j*(0.012+f*0.006),hy+dy,0.208,0.006,0.027-0.002*f,0.009,-j*angle,skin);
+      f=f+1;
+    }
+    j=j+2;
+  }
+}
+fn at_supper(s,cloth) {
+  let wood=at_rgb(72,40,30); let gold=at_gold();
+  at_block(s,0,0.827,-0.99,2.6,0.346,0.065,wood);
+  at_block(s,0,-0.625,-0.99,2.6,0.413,0.06,wood);
+  let j=-4;
+  while j<=4 {
+    at_part(s,1,j*0.416,0.861,-0.843,0.027,0.369,0.043,-j*9,0,at_rgb(124,77,40),0.22);
+    j=j+1;
+  }
+  j=0;
+  while j<5 {
+    at_block(s,0,0.52+j*0.115,-0.775,2.6,0.013+j*0.003,0.028,at_rgb(151,97,51));
+    j=j+1;
+  }
+  j=-1;
+  while j<=1 {
+    at_column(s,j*0.49,-0.04,-0.83,0.042,0.46,wood);
+    at_block(s,j*1.43,-0.055,-0.93,0.57,0.53,0.07,at_rgb(51,41,37));
+    at_column(s,j*0.876,-0.017,-0.74,0.056,0.47,wood);
+    at_column(s,j*1.42,-0.027,-0.61,0.083,0.591,wood);
+    at_block(s,j*1.699,-0.07,-0.56,0.18,0.68,0.052,wood);
+    j=j+2;
+  }
+  at_block(s,0,0.476,-0.762,2.4,0.028,0.03,gold);
+  at_ring(s,0,0.209,-0.27,0.212,0.212,0.014,0,gold);
+  j=-6;
+  while j<=6 {
+    let x=j*0.25; let y=0.135+0.073*cos(2.78*j);let robe=at_rgb(32,95,99);
+    if j%2==0 {robe=at_rgb(174,96,37);}
+    if abs(j)==3 || j==2 {robe=at_rgb(136,46,32);}
+    if abs(j)==5 {robe=at_rgb(67,84,125);}
+    if j==0 {robe=cloth;y=0.208;}
+    if j!=0 {x=x+0.083*j/abs(j);}
+    at_guest(s,x,y,j,robe);
+    j=j+1;
+  }
+  at_block(s,0,-0.672,0.121,1.708,0.303,0.278,at_rgb(58,30,24));
+  at_block(s,0,-0.502,0.263,1.701,0.154,0.152,at_rgb(218,184,123));
+  at_block(s,0,-0.629,0.424,1.7,0.009,0.009,gold);
+  j=-8;
+  while j<=8 {
+    at_part(s,1,j*0.189,-0.677,0.424,0.061,0.061,0.008,45,0,at_rgb(93,43,27),0.32);
+    at_part(s,1,j*0.189,-0.677,0.437,0.038,0.038,0.006,45,0,gold,0.78);
+    j=j+1;
+  }
+  at_block(s,0,-0.767,0.413,1.7,0.012,0.012,gold);
+  j=-5;
+  while j<=5 {
+    let x=j*0.307;
+    at_egg(s,x,-0.349,0.40,0.096,0.017,0.077,0,at_rgb(226,199,145));
+    at_egg(s,x,-0.324,0.402,0.054,0.027,0.047,j*8,at_rgb(179,91,28));
+    if j%2==0 {
+      at_part(s,3,x+0.128,-0.283,0.377,0.04,0.079,0.04,0,0,gold,0.85);
+    }
+    j=j+1;
+  }
+}
+
+# An open composition is a list of prop specifications, independent of
+# the portrait and banquet. The host only knows seven generic surfaces.
+fn at_color(k) {
+  if k==1 {return at_gold();}
+  if k==2 {return at_rgb(26,119,107);}
+  if k==3 {return at_rgb(186,49,32);}
+  if k==4 {return at_rgb(32,83,149);}
+  return at_rgb(234,211,169);
+}
+fn at_prop(s,p) {
+  let x=(p[3]-2)*1.04;let y=(p[4]-2)*0.53;let z=0.36;
+  let r=0.308; if p[5]==1 {r=0.157;} if p[5]==3 {r=0.456;}
+  let c=at_color(p[2]);let metal=0.16;if p[2]==1 {metal=0.93;}
+  if p[1]==1 {at_part(s,0,x,y,z,r,r,r,0,0,c,metal);}
+  if p[1]==2 {at_ring(s,x,y,z,r,r,0.074*r,22,c);}
+  if p[1]==3 {at_part(s,3,x,y,z,0.61*r,r,0.61*r,0,0,c,metal);}
+  if p[1]==4 {at_column(s,x,y,z,r*0.226,r,c);}
+  if p[1]==5 {at_part(s,1,x,y,z,0.65*r,0.65*r,0.65*r,16,28,c,metal);}
+  if p[1]==6 {
+    let j=0;while j<40 {
+      let t=j/39;let a=t*10.8;
+      at_part(s,0,x+r*0.59*cos(a),y+r*(t*2-1),z+0.59*r*sin(a),r*0.124,r*0.124,r*0.124,0,0,c,metal);
+      j=j+1;
+    }
+  }
+}
+
+fn at_score(root,dir) {
+  let mix=array(96000);let i=0;
+  while i<48000 {
+    let t=i/48000;let a=6.283185307179586*t;
+    let pan=0.5+dir*0.25*cos(a/2);
+    let swell=sin(a/2);
+    let s=0.17*swell*(sin(root*a)+0.58*sin(root*1.5*a)+0.39*sin(root*2.5*a+0.7*sin(a)));
+    mix[i*2]=s*sqrt(1-pan);mix[i*2+1]=s*sqrt(pan);i=i+1;
+  }
+  wav("resonance.wav",24000,mix);
+}

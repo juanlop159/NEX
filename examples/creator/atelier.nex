@@ -1,0 +1,61 @@
+use "../../lib/atelier_brief.nex";
+
+fn at_json(v) {
+  let r="[";let i=0;
+  while i<len(v) {
+    if i>0 {r=concat(r,",");}
+    r=concat(r,text(v[i]));i=i+1;
+  }
+  return concat(r,"]");
+}
+fn main() {
+  let w=arg(0);let only=arg(1);let seed=arg(2);
+  assert(w>=160 && w<=1280 && w%16==0 && seed>=0 && seed<=360 && floor(seed)==seed);
+  let spec=at_parse(read("prompt.txt"));let b=spec[0];let s=at_build(spec);
+  let h=w*9/16;let name="gallery";let arc=11;
+  if b[2]==1 {name="mona_lisa";h=w*5/4;arc=7;}
+  if b[2]==2 {name="last_supper";arc=4;}
+  if b[1]==1 {arc=0;}
+  if b[5]==2 {arc=-arc;}
+  let p=array(6);p[1]=1;p[2]=-42;p[3]=b[4]-1;p[5]=seed;
+  if b[3]==2 {p[2]=42;}
+  let plan=concat("{\"scene\":\"",name);
+  plan=concat(plan,concat("\",\"width\":",text(w)));
+  plan=concat(plan,concat(",\"height\":",text(h)));
+  plan=concat(plan,concat(",\"frames\":",text(b[1])));
+  plan=concat(plan,concat(",\"start_deg\":",text(arc)));
+  plan=concat(plan,concat(",\"end_deg\":",text(0-arc)));
+  plan=concat(plan,concat(",\"key_deg\":",text(p[2])));
+  plan=concat(plan,concat(",\"night\":",text(p[3])));
+  plan=concat(plan,concat(",\"seed\":",text(seed)));
+  plan=concat(plan,concat(",\"costume\":",text(b[6])));
+  plan=concat(plan,concat(",\"parts\":",text(len(s))));
+  plan=concat(plan,",\"props\":[");
+  let i=1;while i<len(spec) {
+    if i>1 {plan=concat(plan,",");}
+    plan=concat(plan,at_json(spec[i]));i=i+1;
+  }
+  plan=concat(plan,"]}");write_text("plan.json",plan);
+  let scene="[";i=0;while i<len(s) {
+    if i>0 {scene=concat(scene,",");}
+    scene=concat(scene,at_json(s[i]));i=i+1;
+  }
+  write_text("geometry.json",concat(scene,"]"));
+  if only==1 {return 0;}
+  i=0;
+  while i<b[1] {
+    let t=i/47;let ease=t*t*(3-2*t);
+    p[0]=arc*(1-2*ease);
+    if i==0 {
+      p[4]=1;png("depth.png",w,h,img_atelier(s,w,h,p));
+      p[4]=2;png("parts.png",w,h,img_atelier(s,w,h,p));
+    }
+    p[4]=0;let prefix="frame_0";if i<10 {prefix="frame_00";}
+    let frame=concat(concat(prefix,text(i)),".png");
+    if w<=640 {
+      png(frame,w,h,img_scale(img_atelier(s,w*2,h*2,p),w*2,h*2,w,h));
+    } else {png(frame,w,h,img_atelier(s,w,h,p));}
+    i=i+1;
+  }
+  if b[1]==48 {at_score(130+8*b[2],arc/abs(arc));}
+}
