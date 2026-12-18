@@ -1,0 +1,174 @@
+{
+  "schema": "nex-flux2-window-decode/1",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "affinity": [
+    6
+  ],
+  "thread_policy": "GOMAXPROCS=1",
+  "nex_sha256": "50dcd35ffd28f089b3a876dba8c558263f7d142c2e81d0a64b70f883654e8c6e",
+  "driver_sha256": "09e46521ffe5e3446c33e20b7a35e570a58ca700abc1c598344094e65dd8812c",
+  "geometry": [
+    1,
+    1,
+    16,
+    16,
+    16,
+    4,
+    1
+  ],
+  "patch_height": 1,
+  "patch_width": 2,
+  "expected_rgb8_sha256": "edef5140aeb31a3d0c412e2b4679b54e0bc82acb21655b91ca5030f7abb97ff5",
+  "scope": "synthetic exec wall time through PNG and RGB stdout, including process startup and file reads",
+  "programs": {
+    "candidate": {
+      "bytecode_sha256": "6e4d84609635b1c7056ab9539b0ab9930382c04fcbd170dd7efecc1335b47163",
+      "source_sha256": {
+        "tools/creator_flux2_decode.nex": "1f7c13249dadf754221f1fc61ef42c11e4cba61aa2fd8ed3a0e88576581093f4",
+        "lib/flux2_vae_conv.nex": "aadd4239fca4fb8c51a9f2d90f8e4f2429fa3ba5fd1973d6235ac036bac400dd",
+        "lib/flux2_narrow_gemm.nex": "58dde790541e265404f1e1e009da4bf84e0ea2146b71703e7b6ac7b2ee0c98c7"
+      }
+    },
+    "baseline": {
+      "bytecode_sha256": "87c0a040c28cf792f9df01a8b7a422a732c7d45327b9ca62bd6c57cbc7f6925c",
+      "source_sha256": {
+        "tools/creator_flux2_decode.nex": "1beafd1d0f16c9f07172093fd4015a8670b79cf7bce6bab249c9bf796cd80fa3",
+        "lib/flux2_vae_conv.nex": "b7ad65ca2c467eacc8f1718989b6ef538900f99b111fa50272ae7931b0dc8d33",
+        "lib/flux2_narrow_gemm.nex": "f20883c47c289a9aa1635af7dcb4347faf208c01aa1f77a8dfee18b67b205d94"
+      }
+    }
+  },
+  "cases": [
+    {
+      "opts": [
+        1,
+        7,
+        3
+      ],
+      "job_sha256": "22764fdd4dcec3c08a375863ae67cf8dc33c93672df143a5aa93b3fbb4ed0121",
+      "wall_s": {
+        "scalar": [
+          1.4960141710000698,
+          1.517046796000045,
+          1.6480019929999798,
+          1.4804270110000743,
+          1.3435450969999465,
+          1.3691868370000293
+        ],
+        "cpu": [
+          0.46294691799994325,
+          0.4473302919999469,
+          0.41991006599994307,
+          0.4348838070000056,
+          0.3661949130000721,
+          0.37601783599995997
+        ],
+        "baseline": [
+          1.6861808809999275,
+          1.6622598180000523,
+          1.5975374810000176,
+          1.6012902019999729,
+          1.5633712750000086,
+          1.531192357000009
+        ]
+      },
+      "median_s": {
+        "scalar": 1.488220591000072,
+        "cpu": 0.42739693649997434,
+        "baseline": 1.5994138414999952
+      },
+      "max_abs_error": {
+        "scalar": 4.440892098500626e-15,
+        "cpu": 4.440892098500626e-15,
+        "baseline": 4.440892098500626e-15
+      },
+      "png_sha256": [
+        "e351eb54e88934f6342ee2e954e68905d1fd7877c9c288221774ee7e0f74c2f9"
+      ],
+      "cpu_vs_scalar": 3.4820572257427993,
+      "scalar_vs_baseline": 1.074715570509075
+    },
+    {
+      "opts": [
+        2,
+        31,
+        2
+      ],
+      "job_sha256": "24975acde3f61ddc973100d98cb2d92c47c340c9eb9168d1b997882f53e48721",
+      "wall_s": {
+        "scalar": [
+          1.3757003700000041,
+          1.2357197769999857,
+          1.2690671049999764,
+          1.334848271999931,
+          1.380619882000019,
+          1.2739149999999881
+        ],
+        "cpu": [
+          0.38704941299999973,
+          0.36818047100007334,
+          0.38559836399997494,
+          0.3600338850000071,
+          0.361897243000044,
+          0.360334746000035
+        ],
+        "baseline": [
+          1.4684233220000351,
+          1.553288619,
+          1.469803264999996,
+          1.5088727889999518,
+          1.5495773040000813,
+          1.5671418370000083
+        ]
+      },
+      "median_s": {
+        "scalar": 1.3043816359999596,
+        "cpu": 0.36503885700005867,
+        "baseline": 1.5292250465000166
+      },
+      "max_abs_error": {
+        "scalar": 4.440892098500626e-15,
+        "cpu": 4.440892098500626e-15,
+        "baseline": 4.440892098500626e-15
+      },
+      "png_sha256": [
+        "e351eb54e88934f6342ee2e954e68905d1fd7877c9c288221774ee7e0f74c2f9"
+      ],
+      "cpu_vs_scalar": 3.5732679165159396,
+      "scalar_vs_baseline": 1.1723754799167259
+    }
+  ],
+  "weights_sha256": "fada93a6d26dbed5b91a5cda6c8ef916cf3468d727bcc2de0a0239e2ceaace9c",
+  "orders": [
+    [
+      "scalar",
+      "cpu",
+      "baseline"
+    ],
+    [
+      "scalar",
+      "baseline",
+      "cpu"
+    ],
+    [
+      "cpu",
+      "scalar",
+      "baseline"
+    ],
+    [
+      "cpu",
+      "baseline",
+      "scalar"
+    ],
+    [
+      "baseline",
+      "scalar",
+      "cpu"
+    ],
+    [
+      "baseline",
+      "cpu",
+      "scalar"
+    ]
+  ]
+}
