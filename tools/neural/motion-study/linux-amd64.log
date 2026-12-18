@@ -1,0 +1,23 @@
+Linux aarch64
+129474cc255744cea3ab42b20918d80a3844b06fadebf25e13566fc7da848ee4  bin/nex-linux-amd64
+PASS NEX temporal track, feature-sharing envelope, eight rejections
+PASS 12288 joint samples, two directions, no-op, bounds and truncation
+{"name":"poses","frames":6}
+{"name":"turn","frames":6}
+{"name":"wave","frames":4}
+{"name":"sailor","frames":6}
+{"name":"control","frames":6}
+{"name":"cpu-motion","frames":3}
+{"name":"wrist","frames":6}
+{"name":"tilt","frames":8}
+{"name":"amber","frames":6}
+{"name":"guided","frames":8}
+{"name":"palm","frames":6}
+out.avi
+out.avi
+out.avi
+out.avi
+PASS tilt 8 frames, exact AVI c511538b432b92fe754852043ed6a9d08647dc747742687d09d65d4336a4b421
+PASS wrist 6 frames, exact AVI 0f9fed1163a372d925e1a1ada059520ee6be9a5980cf3011e6e79465ed1734ab
+PASS guided 8 frames, exact AVI 2358e74e32333f731799806e03df65157ce4e313e6987e9cad04099b82938366
+PASS palm 6 frames, exact AVI e49729a6ba10a024a88dc7021f79e6fe3b4a6c71a4d785e9a67208cb47f415a8

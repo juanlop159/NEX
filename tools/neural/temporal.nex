@@ -1,0 +1,22 @@
+# Two prompt endpoints, shared noise, independent solver histories.
+# First output is a smoothstep track. The second gates the amount of
+# temporal feature sharing across the denoising trajectory.
+fn main() {
+  let frames=arg(0); let steps=arg(1); let strength=arg(2);
+  assert(frames==floor(frames) && frames>=2 && frames<=16);
+  assert(steps==floor(steps) && steps>=4 && steps<=30);
+  assert(strength>=0 && strength<=0.85);
+  let track=array(frames); let frame=0;
+  while frame<frames {
+    let t=frame/(frames-1);
+    track[frame]=t*t*(3-2*t); frame=frame+1;
+  }
+  let sharing=array(steps); let k=0;
+  while k<steps {
+    let f=k/(steps-1);
+    let a=min(1,4*f); let b=min(1,5*(1-f));
+    sharing[k]=strength*a*(0.35+0.65*b);
+    k=k+1;
+  }
+  print(track); print(sharing); return 0;
+}

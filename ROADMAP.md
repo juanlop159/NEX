@@ -192,3 +192,12 @@ same-shot feature protection, bounded NEX luminance edits, spread-hand
 silhouette checks and two to four edits per assistant request. Still open
 are independent anatomy benchmarks, portable feature observation, identity
 through movement and full off-machine neural rendering.
+
+### Temporal guidance and articulated clips
+
+[Short motion experiments](tools/neural/MOTION.md) exercise NEX temporal
+schedules, attention memory, guided joint restarts, decoder feature
+transfer, pixel and pose diagnostics and exact AVI replay. Open gates
+include profile turns, finger articulation, appearance across occlusions,
+independent Linux inference, duration, trained temporal models and
+blind quality comparisons.

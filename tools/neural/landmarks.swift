@@ -33,6 +33,8 @@ func observe(_ file: String) throws -> Observation {
     for face in faces.results ?? [] {
         let rect = face.boundingBox
         var features = ["box":[[rect.minX, 1-rect.maxY, rect.width, rect.height]]]
+        if let yaw = face.yaw { features["yaw"] = [[CGFloat(yaw.doubleValue)]] }
+        if let roll = face.roll { features["roll"] = [[CGFloat(roll.doubleValue)]] }
         if let l = face.landmarks {
             for (key,region) in [("leftEye",l.leftEye), ("rightEye",l.rightEye),
                                  ("nose",l.nose), ("outerLips",l.outerLips)] {
