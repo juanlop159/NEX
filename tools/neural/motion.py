@@ -1,0 +1,164 @@
+"""Short experimental SD1.5 sequences. No input images or external services."""
+import argparse
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import resource
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+
+import numpy as np
+
+from render import HERE, WEIGHTS, Sampler, digest, vector, verified
+from worker import MetalHost, TorchHost, contexts, integer, parse_job, require
+
+
+def parse_motion(job):
+    fields = {'prompt','end','negative','width','height','frames','fps','steps',
+              'seed','guidance','share'}
+    require(type(job) is dict and set(job)==fields, 'invalid sequence fields')
+    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share')}
+    a = parse_job(dict(base,regions=[]))
+    parse_job(dict(base,prompt=job['end'],regions=[]))
+    require(a.prompt.strip()!=job['end'].strip(), 'different prompts required')
+    require(integer(job['frames'],2,16) and integer(job['steps'],4,30), 'sequence budget')
+    require(integer(job['fps'],1,24) and 48000%job['fps']==0, 'invalid frame rate')
+    require(type(job['share']) in (float,int) and 0<=job['share']<=.85,'invalid sharing')
+    require(job['frames']*a.steps*a.width*a.height<=64000000,'pixel-step budget')
+    return a
+
+
+def plan(nex, job, tmp):
+    parse_motion(job)
+    args = [job[k] for k in ('frames','steps','share')]
+    track,sharing = subprocess.check_output([str(nex.resolve()),'run',str(HERE/'temporal.nex'),
+        *map(str,args)],cwd=tmp,timeout=60,env=dict(os.environ,NEX_NO_UPDATE='1')).splitlines()
+    return vector(track,args[0]).tolist(),vector(sharing,args[1]).tolist()
+
+
+class Memory:
+    """Single-step stream. The two CFG rows and all layers stay separate."""
+    def __init__(self):
+        self.anchor = {}
+        self.previous = {}
+        self.frame = -1
+
+    def start(self,frame,weight):
+        if frame==0:
+            self.anchor.clear()
+            self.previous.clear()
+        elif frame!=self.frame+1 or weight!=self.weight:
+            raise ValueError('out of order or stale trajectory')
+        self.frame,self.weight = frame,weight
+        self.seen = set()
+
+    def apply(self,key,value):
+        if not self.weight or not key.startswith('up_blocks.') or not key.endswith(
+                ('.attn1.to_k','.attn1.to_v')):
+            return value
+        require(key not in self.seen,'duplicate attention layer')
+        self.seen.add(key)
+        if self.frame==0:
+            self.anchor[key]=value
+            self.previous[key]=value
+            return value
+        require(key in self.anchor,'missing anchor')
+        # Store raw projections. Never mix prompt embeddings or queries.
+        context = .65*self.anchor[key]+.35*self.previous[key]
+        self.previous[key]=value
+        return (1-self.weight)*value+self.weight*context
+
+    def adapt(self,parent):
+        memory = self
+        class TemporalModel(parent):
+            def linear(self,x,key):
+                return memory.apply(key,super().linear(x,key))
+        return TemporalModel
+
+
+def encode_movie(nex,destination,fps,count):
+    with wave.open(str(destination/'resonance.wav'),'wb') as stream:
+        stream.setparams((2,2,48000,0,'NONE','not compressed'))
+        stream.writeframes(bytes(count*(48000//fps)*4))
+    subprocess.run([str(nex.resolve()),'movie','.',str(fps),str(count),'motion.avi'],
+                   cwd=destination,env=dict(os.environ,NEX_NO_UPDATE='1'),check=True,timeout=120)
+
+
+def run(opts,job,tmp):
+    start = time.monotonic()
+    a = parse_motion(job)
+    a.nex = opts.nex.resolve()
+    track,sharing = plan(a.nex,job,tmp)
+    a.regions = [dict(prompt=job['end'])]
+    ids,proofs = contexts(a,opts.weights/'tokenizer',tmp)
+    require(ids[1]!=ids[2], 'identical tokenized endpoints')
+    sampler = Sampler(a,tmp)
+    paths = verified(opts.weights)
+    memory = Memory()
+    metal = opts.backend=='metal'
+    host = (MetalHost(paths,ids,memory.adapt) if metal else
+            TorchHost(paths,ids,opts.backend,memory.adapt))
+    first,last = host.ctx
+    host.ctx = [first if t==0 else last if t==1 else
+                (1-t)*first+t*last for t in track]
+    states = [(sampler.noise*float(sampler.grid[0]),np.zeros_like(sampler.noise)) for _ in track]
+    opts.out.mkdir(parents=True,exist_ok=False)
+    timings = []
+    for step,timestep in enumerate(sampler.times):
+        begin = time.monotonic()
+        for i,(x,prev) in enumerate(states):
+            memory.start(i,sharing[step])
+            z = x/math.hypot(1,sampler.grid[step])
+            prediction = host.predict(z,i,float(timestep))
+            if sharing[step]:
+                require(len(memory.seen)==18,'incomplete temporal attention')
+            states[i]=sampler.step(step,x,prediction,prev)
+        timings.append(time.monotonic()-begin)
+        print(f"{step+1}/{a.steps}: {timings[-1]:.3f}s",flush=True)
+    frames = []
+    for i,(x,_) in enumerate(states):
+        rgb = host.decode(x)
+        require(np.isfinite(rgb).all(), 'nonfinite decoder')
+        np.rint(np.clip(rgb,0,1)*255).astype('uint8').tofile(tmp/'decoded.rgb')
+        sampler.run(2)
+        path = opts.out/f'frame_{i:03d}.png'
+        path.write_bytes((tmp/'image.png').read_bytes())
+        frames.append(dict(file=path.name,sha256=digest(path),
+                           latent=hashlib.sha256(x.tobytes()).hexdigest()))
+    encode_movie(opts.nex,opts.out,job['fps'],len(frames))
+    sources = ['temporal.nex','motion.py','sample.nex','render.py','worker.py',
+               'sd15_mlx.py' if metal else 'sd15_torch.py']
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    receipt = dict(version='nex-motion/1',backend=opts.backend,**host.stats(),
+                   os=platform.system(),arch=platform.machine(),python=platform.python_version(),
+                   numpy=np.__version__,nex_sha256=digest(a.nex),weights=WEIGHTS,job=job,
+                   source_sha256={f:digest(HERE/f) for f in sources},tokenization=proofs,
+                   noise_sha256=hashlib.sha256(sampler.noise.tobytes()).hexdigest(),
+                   frames=frames,track=track,sharing=sharing,step_seconds=timings,
+                   movie_sha256=digest(opts.out/'motion.avi'),audio='silent PCM',
+                   process_rss_bytes=rss if sys.platform=='darwin' else rss*1024,
+                   elapsed_s=time.monotonic()-start)
+    (opts.out/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    for key in ('job','nex','weights','out'):
+        p.add_argument('--'+key,type=Path,required=True)
+    p.add_argument('--backend',choices=['metal','cpu','cuda'],required=True)
+    opts = p.parse_args()
+    if not __debug__ or opts.out.exists() or opts.job.stat().st_size>8192:
+        p.error('enable assertions, provide a small job and a fresh output directory')
+    os.environ['NEX_NO_UPDATE']='1'
+    with tempfile.TemporaryDirectory(prefix='nex-motion-') as temp:
+        run(opts,json.loads(opts.job.read_bytes()),Path(temp))
+
+
+if __name__=='__main__':
+    main()

@@ -67,7 +67,7 @@ def parse_job(raw):
 
 
 class TorchHost:
-    def __init__(self, paths, ids, device):
+    def __init__(self, paths, ids, device, adapt=None):
         import torch
         from sd15_torch import Clip, UNet, Decoder
         require(device == 'cpu' or torch.cuda.is_available(), 'CUDA unavailable')
@@ -77,7 +77,8 @@ class TorchHost:
         encoder = Clip(paths['clip-sd15'], device)
         self.ctx = [encoder(torch.tensor([ids[0], pos], device=device)) for pos in ids[1:]]
         del encoder
-        self.model = UNet(paths['sd15-unet'], device)
+        model = adapt(UNet) if adapt else UNet
+        self.model = model(paths['sd15-unet'], device)
         self.decoder = Decoder(paths['taesd_decoder'], device)
 
     def predict(self, z, index, t):
@@ -96,7 +97,7 @@ class TorchHost:
 
 
 class MetalHost:
-    def __init__(self, paths, ids):
+    def __init__(self, paths, ids, adapt=None):
         import mlx.core as mx
         from sd15_mlx import Clip, UNet, Decoder
         require(mx.metal.is_available(), 'Metal unavailable')
@@ -105,7 +106,8 @@ class MetalHost:
         encoder = Clip(paths['clip-sd15'])
         self.ctx = [encoder(mx.array([ids[0], pos])).astype(mx.float16) for pos in ids[1:]]
         mx.eval(self.ctx)
-        self.model = UNet(paths['sd15-unet'])
+        model = adapt(UNet) if adapt else UNet
+        self.model = model(paths['sd15-unet'])
         self.decoder = Decoder(paths['taesd_decoder'])
 
     def predict(self, z, index, t):

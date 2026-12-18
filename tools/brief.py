@@ -23,15 +23,19 @@ def unique(pairs):
 
 
 def expand(request):
-    if type(request) is not dict or set(request)-{'image','video','set'}:
-        raise ValueError('expected a single template and optional set')
-    if ('image' in request) == ('video' in request):
+    if type(request) is not dict or len(set(request)&{'image','video','motion'})!=1:
         raise ValueError('select one medium')
-    if 'image' in request:
-        name = request['image']
+    motion = 'motion' in request
+    allowed = {'image','video','set','motion'}
+    if motion:
+        allowed.update(('scene','poses'))
+    if set(request)-allowed:
+        raise ValueError('unexpected brief fields')
+    if 'image' in request or motion:
+        name = request['motion' if motion else 'image']
         if type(name) is not str or not re.fullmatch('[a-z0-9-]{1,48}',name):
             raise ValueError('invalid image preset')
-        path = NEURAL/'jobs'/(name+'.json')
+        path = NEURAL/('motions' if motion else 'jobs')/(name+'.json')
     else:
         if request['video'] != 'edit':
             raise ValueError('unknown timeline')
@@ -42,6 +46,14 @@ def expand(request):
     edits = request.get('set',{})
     if not isinstance(edits,dict) or len(edits)>32:
         raise ValueError('expected at most 32 edits')
+    if motion and ('scene' in request or 'poses' in request):
+        scene,poses = request.get('scene'),request.get('poses')
+        if (type(scene) is not str or scene.count('{}')!=1 or
+                type(poses) is not list or len(poses)!=2 or
+                any(type(s) is not str or not s.strip() for s in poses) or
+                set(edits)&{'prompt','end'}):
+            raise ValueError('use one {} in scene and two pose descriptions')
+        target['prompt'],target['end'] = [scene.replace('{}',pose) for pose in poses]
     for field,replacement in edits.items():
         keys = field.split('.')
         if not 1<=len(keys)<=8 or not all(re.fullmatch('[A-Za-z_][A-Za-z_0-9]*|0|[1-9][0-9]{0,3}',k) for k in keys):
@@ -100,32 +112,34 @@ def main():
         p.error('enable assertions and use a fresh directory and request <=8192 bytes')
     request = json.loads(a.request.read_bytes(),object_pairs_hook=unique)
     jobs = series(request)
-    still = 'image' in request
-    if a.render and (not a.nex or (still and not (a.backend and a.weights))):
+    neural = 'video' not in request
+    motion = 'motion' in request
+    if a.render and (not a.nex or (neural and not (a.backend and a.weights))):
         p.error('render requires --nex and, for images, --backend and --weights')
-    if still:
+    if neural:
         sys.path.insert(0,str(NEURAL))
         from worker import parse_job
+        from motion import parse_motion
         for job in jobs:
-            parsed = parse_job(job)
+            parsed = parse_motion(job) if motion else parse_job(job)
             if a.render and parsed.auto_features and not (a.landmarks and a.landmarks.is_file()):
                 p.error('feature protection requires --landmarks')
     folder = a.out.resolve()
     folder.mkdir(parents=True,exist_ok=False)
     if len(jobs)==1:
-        print(encode(execute(a,folder,still,jobs[0])))
+        print(encode(execute(a,folder,neural,motion,jobs[0])))
         return
     results = []
     for i,job in enumerate(jobs,1):
         item = folder/str(i)
         item.mkdir()
-        results.append(dict(folder=item.name,**execute(a,item,still,job)))
+        results.append(dict(folder=item.name,**execute(a,item,neural,motion,job)))
         (folder/'manifest.json').write_text(encode(results)+'\n')
     print(encode({'count':len(results),'manifest':'manifest.json'}))
 
 
-def execute(a,folder,still,job):
-    filename = 'job.json' if still else 'edit.json'
+def execute(a,folder,neural,motion,job):
+    filename = 'job.json' if neural else 'edit.json'
     raw = encode(job).encode()
     (folder/filename).write_bytes(raw)
     status = {'job':filename,'sha256':hashlib.sha256(raw).hexdigest()}
@@ -136,10 +150,11 @@ def execute(a,folder,still,job):
             def invoke(args, capture=False):
                 return subprocess.run(args, env=env, cwd=folder, check=True, stderr=log,
                                       stdout=subprocess.PIPE if capture else log, timeout=1800).stdout
-            if still:
-                invoke([sys.executable,'-B',str(NEURAL/'worker.py'),'--job',filename,
+            if neural:
+                script = 'motion.py' if motion else 'worker.py'
+                invoke([sys.executable,'-B',str(NEURAL/script),'--job',filename,
                         '--weights',str(a.weights.resolve()),'--nex',exe,'--backend',a.backend,'--out','render']+
-                       (['--landmarks',str(a.landmarks.resolve())] if a.landmarks else []))
+                       (['--landmarks',str(a.landmarks.resolve())] if a.landmarks and not motion else []))
                 status['result'] = 'render/receipt.json'
             else:
                 cmd = [exe,'run',str(ROOT/'tools/creator_render.nex')]
