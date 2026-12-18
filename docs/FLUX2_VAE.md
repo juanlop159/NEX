@@ -91,9 +91,12 @@ packed-token arrays), opts [input_token_tile,spatial_pixel_tile,panel].
 
     nex run /absolute/NEX/tools/creator_flux2_decode.nex 1 0
 
-Mode 1 enforces publisher geometry; mode 0 allows tiny test fixtures.
-Backend 1 uses the optional Vision-compatible tensor GEMM host, 0 the
-scalar reference. The program writes flux2.png and prints pre-clamp
+Mode 1 enforces publisher geometry. Mode 0 allows small test fixtures.
+Both diagnostics accept a second argument selecting the backend.
+Use 0 for the scalar reference, 1 for the optional Vision host or 2
+for the standard CPU runtime. Backend 2 requires the five-argument
+`tensor_gemm` primitive and checks it before opening any asset.
+The program writes flux2.png and prints pre-clamp
 RGB floats for diagnostics. Image bytes are floor((clamp(x,-1,1)+1)*127.5).
 The trusted diagnostic does not implement a worker's immutable file
 publication, job resume, or remote delivery contract.
@@ -108,6 +111,16 @@ without context/latent-wide decimal serialization between models.
 
     nex run /absolute/NEX/tools/creator_qwen_klein_image.nex 1 0
 
+To select CPU GEMM with verified assets in publisher mode, run the
+appropriate command in the corresponding private input directory.
+
+    nex run /absolute/NEX/tools/creator_flux2_decode.nex 1 2
+    nex run /absolute/NEX/tools/creator_qwen_klein_image.nex 1 2
+
+Each command writes the same output filename. Use separate directories
+to retain each result. [Window reuse and CPU evidence](FLUX2_WINDOW_REUSE.md)
+describes the small synthetic tests and their limits.
+
 Original mode uses BF16 Qwen reference shards, original Klein BF16 and
 the verified VAE subset; requires 512 prepared token IDs and four flow
 steps. Tokenizer/template, FP8 publisher Qwen path, latent RNG/packing
@@ -120,6 +133,9 @@ weights, proprietary inference calls, or provider integration claimed.
     python3 -B tests/qwen_klein_vae_check.py
     python3 -B tests/flux2_vae_check.py /absolute/nex
     python3 -B tests/qwen_klein_vae_check.py /absolute/nex
+    python3 -B tests/flux2_vae_check.py /absolute/nex --cpu-gemm
+    python3 -B tests/qwen_klein_vae_check.py /absolute/nex --cpu-gemm
+    python3 -B tests/qwen_klein_vae_check.py /absolute/nex --cpu-gemm --wide --route run
     python3 -B tests/flux2_vae_check.py /absolute/nex-vision --vision
     python3 -B tests/qwen_klein_vae_check.py /absolute/nex-vision --vision
 
@@ -135,9 +151,9 @@ Author executed isolated NumPy decompositions on Linux:
   partitions: maximum difference 4.440892098500626e-16.
 - 5x7x12 global group norm, four partitions: 8.881784197001252e-16.
 - 5x7x4 -> 6-channel 3x3 convolution, four partitions: 5.329070518200751e-15.
-These validate the tiled equations, NOT the exact NEX runtime.
-Repository clone unavailable (DNS). New fixture suites were not run
-by author; no real publisher weights acquired.
+These early checks cover the tiled equations. Later [NEX runtime
+tests](FLUX2_WINDOW_REUSE.md) used the verified Linux host and
+synthetic BF16 fixtures. Publisher-weight validation remains open.
 
 Next: independent exact SHA fixture audit, real source SHA and subset
 descriptor audit, official VAE parity on identical prepared latents,
