@@ -1,0 +1,74 @@
+# A constrained yaw rig for the existing quarter-resolution 3D head.
+# Inputs are a horizontal displacement, support and visibility per cell.
+# Keep the rotation direction symmetric. Work in interocular units.
+use "../../lib/taesd.nex";
+
+fn fade(q) {
+  let t=max(0,min(1,q));
+  return t*t*(3-2*t);
+}
+
+fn patch(x,y,w,h) {
+  let u=x/w; let v=y/h;
+  return exp(0-u*u-v*v);
+}
+
+fn view(x,z,yaw) {
+  let a=yaw*0.017453292519943295;
+  return x*cos(a)-z*sin(a);
+}
+
+fn main() {
+  let w=arg(0); let h=arg(1); let cx=arg(2); let cy=arg(3); let d=arg(4);
+  let start=arg(5); let yaw=arg(6); let relief=arg(7);
+  assert(w>=64 && h>=64 && w<=768 && h<=768 && w%64==0 && h%64==0 && w*h<=393216);
+  assert(cx>=0 && cx<w && cy>=0 && cy<h && d>=24 && d<=192);
+  assert(abs(start)>=25 && abs(start)<=60 && start*yaw>0 && abs(yaw)>=abs(start) && abs(yaw)<=90);
+  assert(relief>=0 && relief<=1);
+  let sign=1;
+  if start>0 { sign=0-1; }
+  let a=abs(start); let b=abs(yaw);
+  let turn=fade((b-a)/(90-a));
+  let eye0=view(0.48,1.12,a); let eye=view(0.48,1.12,b);
+  let lip0=view(0.09,1.42,a); let lip=view(0.09,1.42,b);
+  let ear0=view(1.04,0.20,a); let ear=view(1.04,0.20,b);
+  let hide=fade((b-55)/22)-fade((a-55)/22);
+  let data=read("baseflow.f32"); let powers=ta_f32_powers();
+  let n=w*h/16; assert(len(data)==12*n);
+  let result=array(4*n); let i=0;
+  while i<n {
+    let x=sign*(4*(i%(w/4))+2-cx)/d;
+    let y=(4*floor(i/(w/4))+2-cy)/d;
+    let dx=sign*ta_f32_at(data,12*i,powers)/d;
+    let mask=ta_f32_at(data,12*i+4,powers);
+    let visible=ta_f32_at(data,12*i+8,powers);
+    assert(abs(dx)<=4 && mask>=0 && mask<=1 && visible>=0 && visible<=1);
+    # A local frame around the near eye projects its centre rigidly.
+    # Its width contracts gradually. Preserve the upper lid and brow.
+    let orbit=patch(x-eye,y+0.04,0.30,0.23);
+    let mouth=patch(x-lip,y-0.86,0.29,0.18);
+    let pinna=patch(x-0.47,y-0.43,0.31,0.48);
+    let e=min(1,orbit*1.70)*relief;
+    let m=min(1,mouth*1.35)*relief;
+    let p=min(1,pinna*1.55)*relief;
+    let u=dx;
+    u=u+e*(eye0-eye+(x-eye)*0.25*turn-u);
+    u=u+m*(lip0-lip+(x-lip)*0.57*turn-u);
+    u=u+p*(0.15*(ear0-ear)-u);
+    # Give the mandible a little more projection near the chin.
+    u=u+relief*turn*0.07*patch(x+1.35,y-1.24,0.31,0.22);
+    let target=x+u;
+    let far=view(0-0.48,1.12,a);
+    let occluded=hide*fade((0.30-abs(y+0.04))/0.15)*fade((0.26-abs(target-far))/0.13)*relief;
+    # Erase the hidden eyelid from the prior. The diffusion host
+    # receives an untrusted boundary where it can infer new texture.
+    u=u+occluded*(far+0.28-target);
+    result[4*i]=sign*d*u;
+    result[4*i+1]=max(mask,occluded);
+    result[4*i+2]=visible*(1-occluded);
+    result[4*i+3]=max(orbit,mouth)*(1-occluded)*visible;
+    i=i+1;
+  }
+  print(result);
+  return 0;
+}

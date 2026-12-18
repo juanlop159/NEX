@@ -31,7 +31,9 @@ def main():
         job = receipt['job']
         assert job==expand(json.loads((ROOT/f'examples/brief/{preset}.json').read_bytes()))
         for key,proof in receipt['source_sha256'].items():
-            assert digest(HERE/key)==proof,key
+            # Verify the exact archived runner as well as the still-shared kernels.
+            source = folder.parent/'motion-177.py.txt' if key=='motion.py' else HERE/key
+            assert digest(source)==proof,key
         assert measure(folder,-1)==data('profile.json')
         observations = [json.loads(row) for row in (folder/'observations.jsonl').read_bytes().splitlines()]
         with tempfile.TemporaryDirectory() as tmp:

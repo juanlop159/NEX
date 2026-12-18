@@ -22,9 +22,9 @@ from worker import MetalHost, TorchHost, contexts, integer, parse_job, require
 def parse_motion(job):
     fields = {'prompt','end','negative','width','height','frames','fps','steps',
               'seed','guidance','share'}
-    require(type(job) is dict and set(job)-{'memory','joint','head'}==fields, 'invalid sequence fields')
+    require(type(job) is dict and set(job)-{'memory','joint','head','surface'}==fields, 'invalid sequence fields')
     require(job.get('memory','spatial') in ('spatial','moments'),'invalid memory')
-    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory','joint','head')}
+    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory','joint','head','surface')}
     a = parse_job(dict(base,regions=[]))
     parse_job(dict(base,prompt=job['end'],regions=[]))
     require(a.prompt.strip()!=job['end'].strip(), 'different prompts required')
@@ -37,6 +37,9 @@ def parse_motion(job):
         validate(job)
     if 'head' in job:
         from head_turn import validate
+        validate(job)
+    if 'surface' in job:
+        from surface import validate
         validate(job)
     return a
 
@@ -131,6 +134,8 @@ def run(opts,job,tmp):
         sources.extend(['joint.nex','articulation.py'])
     if 'head' in job:
         sources.extend(['head.nex','head_turn.py','articulation.py'])
+    if 'surface' in job:
+        sources.extend(['surface.py','surface.nex'])
     fingerprints = {f:digest(HERE/f) for f in sources}
     opts.out.mkdir(parents=True,exist_ok=False)
     track,sharing = plan(a.nex,job,tmp)
@@ -150,6 +155,9 @@ def run(opts,job,tmp):
     if 'head' in job:
         from head_turn import HeadGuide, SingleGuide
         guide = SingleGuide if job['head'].get('single') else HeadGuide
+        if 'surface' in job:
+            from surface import SurfaceGuide
+            guide = SurfaceGuide
         features = guide(job['head']['features'],metal)
         if features.weight:
             decoder = features.adapt
@@ -159,11 +167,17 @@ def run(opts,job,tmp):
     host.ctx = [first if t==0 else last if t==1 else
                 (1-t)*first+t*last for t in track]
     extra = {}
+    if opts.backend=='cpu':
+        extra['cpu_weights'] = os.getenv('NEX_CPU_WEIGHTS','eager')
     order = range(len(track))
     if 'head' in job:
         from head_turn import render
         memory.start(0,0)
-        states,timings,maps = render(sampler,a,host,tmp,track,job['head'],features)
+        if 'surface' in job:
+            from surface import sequence
+            states,timings,maps = sequence(sampler,a,host,tmp,track,job,features)
+        else:
+            states,timings,maps = render(sampler,a,host,tmp,track,job['head'],features)
         extra['projection'] = maps
         if not job['head'].get('single'):
             order = [0,len(track)-1,*range(1,len(track)-1)]
