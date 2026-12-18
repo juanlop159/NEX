@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "seed": 211,
+      "folder": "attempt-1",
+      "flags": [
+        "expected-one-hand"
+      ],
+      "detected": 2
+    },
+    {
+      "seed": 17,
+      "folder": "attempt-2",
+      "flags": [],
+      "visible": 21,
+      "min_tip_gap": 0.34,
+      "extension": [
+        0.998,
+        0.998,
+        0.999,
+        0.997,
+        0.996
+      ]
+    }
+  ],
+  "decision": "review"
+}

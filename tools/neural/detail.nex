@@ -3,6 +3,7 @@
 # Mode 0 lifts an NHWC latent region to 2x and adds noise at the restart sigma.
 # Mode 1 integrates the generated RGB patch using an area filter and smoothstep.
 use "../../lib/image_model.nex";
+use "../../lib/json.nex";
 use "../../lib/taesd.nex";
 
 fn latent_at(raw,powers,w,x,y,c) {
@@ -34,7 +35,29 @@ fn lift(w,h,left,top,n,seed,sigma) {
   nt_finite(z); print(z); return 0;
 }
 
-fn integrate(w,h,left,top,n) {
+# Rectangles refer to output pixels and have an inclusive first corner.
+# Return edit weight, zero inside a lock, one after a 12px smooth ramp.
+fn freedom(locks,x,y) {
+  let d=12; let i=0;
+  while i<len(locks) {
+    let r=locks[i];
+    let dx=max(r[0]-x,x-(r[0]+r[2]-1));
+    let dy=max(r[1]-y,y-(r[1]+r[3]-1));
+    d=min(d,max(0,max(dx,dy))); i=i+1;
+  }
+  let t=d/12; return t*t*(3-2*t);
+}
+
+fn latent_mask(locks,left,top,n) {
+  let size=n/4; let mask=array(size*size); let j=0;
+  while j<len(mask) {
+    mask[j]=freedom(locks,left+(j%size)*4+1.5,top+floor(j/size)*4+1.5);
+    j=j+1;
+  }
+  print(mask); return 0;
+}
+
+fn integrate(w,h,left,top,n,locks) {
   let base=read("canvas.rgb"); let patch=read("patch.rgb");
   assert(len(base)==w*h*3 && len(patch)==n*n*12);
   let pixels=array(len(base)); let i=0;
@@ -44,7 +67,8 @@ fn integrate(w,h,left,top,n) {
     let x=0;
     while x<n {
       let dist=min(min(x,n-1-x),min(y,n-1-y));
-      let t=min(1,dist*5/n); let alpha=t*t*(3-2*t); let c=0;
+      let t=min(1,dist*5/n); let alpha=t*t*(3-2*t);
+      if len(locks)>0 { alpha=alpha*freedom(locks,left+x,top+y); } let c=0;
       while c<3 {
         let dst=((top+y)*w+left+x)*3+c; let j=(y*4*n+x*2)*3+c;
         let value=(patch[j]+patch[j+3]+patch[j+6*n]+patch[j+6*n+3])/4;
@@ -64,5 +88,17 @@ fn main() {
   assert(side>=128 && side<=288 && side%32==0 && left%8==0 && top%8==0);
   assert(left>=0 && top>=0 && left+side<=w && top+side<=h);
   if mode==0 { return lift(w/8,h/8,left/8,top/8,side/8,arg(6),arg(7)); }
-  assert(mode==1); return integrate(w,h,left,top,side);
+  let locks=list();
+  if mode==2 || mode==3 {
+    locks=json_parse(read("locks.json")); assert(len(locks)>0 && len(locks)<=8);
+    let i=0;
+    while i<len(locks) {
+      let r=locks[i]; assert(len(r)==4); let j=0;
+      while j<4 { assert(r[j]>=0 && floor(r[j])==r[j]); j=j+1; }
+      assert(r[2]>0 && r[3]>0 && r[0]+r[2]<=w && r[1]+r[3]<=h);
+      i=i+1;
+    }
+    if mode==2 { return latent_mask(locks,left,top,side); }
+  }
+  assert(mode==1 || mode==3); return integrate(w,h,left,top,side,locks);
 }

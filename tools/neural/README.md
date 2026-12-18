@@ -92,3 +92,6 @@ perform inference or use them as conditioning.
 
 For explicit CPU execution, worker discovery and second-pass facial
 or hand studies, see the [portable worker guide](PORTABLE.md).
+
+[Assistant loop examples](LOOP.md) cover short image and timeline
+requests, protected regions and optional hand-pose review.
