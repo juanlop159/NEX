@@ -1,0 +1,147 @@
+{
+  "mlx": "0.32.2",
+  "numpy": "2.4.4",
+  "python": "3.11.15",
+  "sources": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "version": "nex-neural/1",
+  "backend": "mlx-metal",
+  "device": "Apple M4",
+  "model": "SD1.5 + TAESD",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "tokenizer": {
+    "tokenizer": "nex-clip-ascii/1",
+    "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+    "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+    "positive_prompt_sha256": "29933ba9f6435b066619972f79a7331c783063f516661c957b32e0f295867acf",
+    "negative_prompt_sha256": "363ac04ab94520f885139453807cd5d3bcd513f2a54d7abe38e64dfdfaa0de6c"
+  },
+  "solver": "DPM++ 2M Karras",
+  "prompt": "Mona Lisa, La Gioconda, renaissance oil painting by Leonardo da Vinci, seated woman with a subtle smile, dark dress, folded hands, misty winding river landscape, sfumato, fine brushwork, muted umber tones, Louvre",
+  "negative": "plastic, doll, sculpture, cartoon, anime, deformed, blurry, watermark, text, 3d render",
+  "seed": 1452,
+  "steps": 26,
+  "guidance": 6.5,
+  "rescale": 0.8,
+  "width": 512,
+  "height": 640,
+  "initial_state": "im_noise",
+  "noise_sha256": "0857f061148025c5138cd03725bbc60f7392eb6bd3299ad826c48ec9c7e6866d",
+  "png_sha256": "c8a9a041bd9e733924ff00a41ba9dd057b8194273eaea462e077de25583f1431",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "elapsed_s": 37.35909483395517,
+  "mlx_peak_bytes": 4166077394,
+  "timings": [
+    {
+      "unet_s": 1.0584807503037155,
+      "sampler_s": 0.4000378749333322
+    },
+    {
+      "unet_s": 0.8820997499860823,
+      "sampler_s": 0.3711952078156173
+    },
+    {
+      "unet_s": 0.8890288327820599,
+      "sampler_s": 0.36312541738152504
+    },
+    {
+      "unet_s": 0.8879363327287138,
+      "sampler_s": 0.37023525033146143
+    },
+    {
+      "unet_s": 0.8812943752855062,
+      "sampler_s": 0.3793911668471992
+    },
+    {
+      "unet_s": 0.9124992080032825,
+      "sampler_s": 0.37266837479546666
+    },
+    {
+      "unet_s": 0.8890038332901895,
+      "sampler_s": 0.370705374982208
+    },
+    {
+      "unet_s": 0.8921502083539963,
+      "sampler_s": 0.3680434166453779
+    },
+    {
+      "unet_s": 0.8914993340149522,
+      "sampler_s": 0.36759191611781716
+    },
+    {
+      "unet_s": 0.8903448753990233,
+      "sampler_s": 0.36938279075548053
+    },
+    {
+      "unet_s": 0.8966289591044188,
+      "sampler_s": 0.3706057909876108
+    },
+    {
+      "unet_s": 0.8910271250642836,
+      "sampler_s": 0.3684578752145171
+    },
+    {
+      "unet_s": 0.8890921249985695,
+      "sampler_s": 0.3669126662425697
+    },
+    {
+      "unet_s": 0.89319400023669,
+      "sampler_s": 0.3701419997960329
+    },
+    {
+      "unet_s": 0.8932322910986841,
+      "sampler_s": 0.36679008416831493
+    },
+    {
+      "unet_s": 0.8901425409130752,
+      "sampler_s": 0.3672526250593364
+    },
+    {
+      "unet_s": 0.8912380831316113,
+      "sampler_s": 0.3683819998987019
+    },
+    {
+      "unet_s": 0.8911510421894491,
+      "sampler_s": 0.36906295781955123
+    },
+    {
+      "unet_s": 0.8944616252556443,
+      "sampler_s": 0.36885816603899
+    },
+    {
+      "unet_s": 0.8913994589820504,
+      "sampler_s": 0.3709363751113415
+    },
+    {
+      "unet_s": 0.8915771660394967,
+      "sampler_s": 0.367705374956131
+    },
+    {
+      "unet_s": 0.8919962090440094,
+      "sampler_s": 0.36868554074317217
+    },
+    {
+      "unet_s": 0.8887352501042187,
+      "sampler_s": 0.3694578749127686
+    },
+    {
+      "unet_s": 0.8939913753420115,
+      "sampler_s": 0.3812847496010363
+    },
+    {
+      "unet_s": 0.8956722500734031,
+      "sampler_s": 0.37019074987620115
+    },
+    {
+      "unet_s": 0.9035944999195635,
+      "sampler_s": 0.3698537079617381
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "mlx": "0.32.2",
+  "numpy": "2.4.4",
+  "python": "3.11.15",
+  "sources": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "version": "nex-neural/1",
+  "backend": "mlx-metal",
+  "device": "Apple M4",
+  "model": "SD1.5 + TAESD",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "tokenizer": {
+    "tokenizer": "nex-clip-ascii/1",
+    "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+    "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+    "positive_prompt_sha256": "1709f437331d5338b6fd6e3b15a28da390cf76d60cdacf5f8f3c76be9b4a70b1",
+    "negative_prompt_sha256": "363ac04ab94520f885139453807cd5d3bcd513f2a54d7abe38e64dfdfaa0de6c"
+  },
+  "solver": "DPM++ 2M Karras",
+  "prompt": "a candid photograph of a weathered elderly fisherman in a blue wool sweater, close up portrait, gray beard, rain drops, fishing harbor at dawn, overcast natural light, fine skin detail, shot on kodak portra 400",
+  "negative": "plastic, doll, sculpture, cartoon, anime, deformed, blurry, watermark, text, 3d render",
+  "seed": 31415,
+  "steps": 20,
+  "guidance": 6.5,
+  "rescale": 0.0,
+  "width": 512,
+  "height": 512,
+  "initial_state": "im_noise",
+  "noise_sha256": "96198d4e9187b7f17ae85bdbfc854dd24cce783acc0575f8185c6200a3e817be",
+  "png_sha256": "8bd5164df250c972f8fd33b987d2d1a26c211acee8cb792e748a59b99bf1fb60",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "elapsed_s": 23.46703291684389,
+  "mlx_peak_bytes": 3628059614,
+  "timings": [
+    {
+      "unet_s": 0.8489230843260884,
+      "sampler_s": 0.28033441584557295
+    },
+    {
+      "unet_s": 0.6809126669541001,
+      "sampler_s": 0.2786009581759572
+    },
+    {
+      "unet_s": 0.6734899170696735,
+      "sampler_s": 0.27512537501752377
+    },
+    {
+      "unet_s": 0.6690307077951729,
+      "sampler_s": 0.27730958303436637
+    },
+    {
+      "unet_s": 0.6688914997503161,
+      "sampler_s": 0.2778965001925826
+    },
+    {
+      "unet_s": 0.6697039580903947,
+      "sampler_s": 0.27708399994298816
+    },
+    {
+      "unet_s": 0.6661809161305428,
+      "sampler_s": 0.2751566250808537
+    },
+    {
+      "unet_s": 0.6701799156144261,
+      "sampler_s": 0.2748551252298057
+    },
+    {
+      "unet_s": 0.6706241248175502,
+      "sampler_s": 0.2753227921202779
+    },
+    {
+      "unet_s": 0.6713184579275548,
+      "sampler_s": 0.2780248341150582
+    },
+    {
+      "unet_s": 0.6712650419212878,
+      "sampler_s": 0.2762585412710905
+    },
+    {
+      "unet_s": 0.6671499996446073,
+      "sampler_s": 0.2779601253569126
+    },
+    {
+      "unet_s": 0.6675242921337485,
+      "sampler_s": 0.2755690827034414
+    },
+    {
+      "unet_s": 0.670223583932966,
+      "sampler_s": 0.28259391617029905
+    },
+    {
+      "unet_s": 0.6689863339997828,
+      "sampler_s": 0.2807291657663882
+    },
+    {
+      "unet_s": 0.670678457710892,
+      "sampler_s": 0.2814556253142655
+    },
+    {
+      "unet_s": 0.6696537090465426,
+      "sampler_s": 0.27532262494787574
+    },
+    {
+      "unet_s": 0.6683843340724707,
+      "sampler_s": 0.28110929066315293
+    },
+    {
+      "unet_s": 0.666308999992907,
+      "sampler_s": 0.27724933391436934
+    },
+    {
+      "unet_s": 0.6706961249001324,
+      "sampler_s": 0.27380137518048286
+    }
+  ]
+}
