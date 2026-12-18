@@ -107,17 +107,26 @@ def series(request):
     key = 'takes' if paired else 'vary'
     columns = request[key]
     fixed = request.get('set',{})
-    if (type(columns) is not dict or type(fixed) is not dict or
-            (paired and ('motion' not in request or 'vary' in request or not 2<=len(columns)<=8))
-            or (not paired and len(columns)!=1)):
-        raise ValueError('vary one field or pair two to eight motion parameters in takes')
-    if set(columns)&set(fixed) or any(type(v) is not list or not 2<=len(v)<=4 for v in columns.values()):
-        raise ValueError('use two to four values per field, separate from set')
-    if len({len(v) for v in columns.values()})!=1:
-        raise ValueError('unpaired takes')
+    if type(fixed) is not dict or (paired and ('motion' not in request or 'vary' in request)):
+        raise ValueError('takes requires motion and is separate from vary')
+    if paired and type(columns) is list:
+        # Each sparse row starts from the common preset, never from its predecessor.
+        if not 2<=len(columns)<=4 or any(type(v) is not dict for v in columns):
+            raise ValueError('expected two to four edit maps')
+        rows = columns
+    else:
+        if type(columns) is not dict or not (2<=len(columns)<=8 if paired else len(columns)==1):
+            raise ValueError('vary one field or pair two to eight motion parameters in takes')
+        if any(type(v) is not list or not 2<=len(v)<=4 for v in columns.values()):
+            raise ValueError('use two to four values per field')
+        if len({len(v) for v in columns.values()})!=1:
+            raise ValueError('unpaired takes')
+        rows = [dict(zip(columns,row)) for row in zip(*columns.values())]
+    fields = set().union(*rows)
+    if not 1<=len(fields)<=8 or fields & set(fixed):
+        raise ValueError('use one to eight fields separate from set')
     base = {k:v for k,v in request.items() if k!=key}
-    jobs = [expand({**base,'set':{**fixed,**dict(zip(columns,row))}})
-            for row in zip(*columns.values())]
+    jobs = [expand({**base,'set':{**fixed,**row}}) for row in rows]
     if any(job in jobs[:i] for i,job in enumerate(jobs)):
         raise ValueError('duplicate jobs')
     return jobs

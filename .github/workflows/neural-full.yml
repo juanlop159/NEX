@@ -57,6 +57,8 @@ jobs:
         run: |
           python tests/neural_rig_check.py bin/nex-linux-amd64
           python tests/neural_rig_evidence.py bin/nex-linux-amd64
+          python tests/neural_chord_check.py bin/nex-linux-amd64
+          python tests/neural_chord_evidence.py bin/nex-linux-amd64
           python tests/neural_stream_check.py
           python tests/neural_surface_check.py bin/nex-linux-amd64
           python tests/neural_cpu_check.py "$RUNNER_TEMP/models"

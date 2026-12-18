@@ -250,3 +250,54 @@ first frame and backend. A one-based review index identifies the unflagged
 candidate with the smallest adjacent width change, then tip error. A null
 result means none qualified. Inspect the image even if all flags are clear.
 For a different seed or prompt generate a matching wrist-only control.
+
+## Five coordinated chains and faster portrait comparisons
+
+The [coordinated motion study](chord-study/README.md) includes original
+frames and unmodified rejection decisions. A compatible assistant can
+send the following short requests with the same checkout and weights.
+
+```sh
+python3 -B tools/brief.py --request examples/brief/fan-right.json --out output/hand \
+  --render --backend metal --nex "$NEX" --weights "$NEX_WEIGHTS"
+python3 -B tools/brief.py --request examples/brief/stud-short.json --out output/turn \
+  --render --share-decode --backend metal --nex "$NEX" --weights "$NEX_WEIGHTS"
+```
+
+The hand preset is calibrated to the previously generated open palm.
+It accepts five ordered chains T, I, M, R, P with the same fields as
+`digit` and a `window` spanning at least 40 percentage points of progress
+along the eased wrist trajectory. The thumb uses CMC, MCP, IP and tip.
+It is a simplified flexing chain. The worker checks projected segment
+clearance at each sampled frame, merges the inverse fields by distance
+and samples the anchor once. It does not model grasp, collision between
+frames, thumb opposition or a physical skin surface. `wrist-right.json`
+is the corresponding control. Run the landmark observer on both clips
+before measuring them with `tools/neural/chord_review.py`. This is a
+calibrated experiment. Reusing the coordinates on another scene or seed
+can give nonsensical results.
+
+The `stud` preset controls attachment of the visible ear and its hanging
+detail, plus the background near the disappearing far eyelid. The fields
+`pin.ear` and `pin.rim` are decoder activation strengths in [0,1].
+All other surface requirements still apply. At present they suit the
+seed-74 studio portrait with a stationary camera and a plain background.
+
+```json
+{"motion":"stud","takes":[{"pin.ear":0,"pin.rim":0},{"pin.rim":0},{},{"acuity":0.35}]}
+```
+
+Each sparse row starts from the same preset and fixed edits. An empty
+row uses these defaults. The two-to-four jobs must be distinct and may
+change up to eight fields in total. The prior column syntax remains valid.
+The packer tries both representations and verifies exact reconstruction.
+
+`--share-decode` requires a batch of pinned surface motions with identical
+diffusion inputs. Only `head.features`, `acuity` and the pin controls may
+vary. The worker samples once, resets the decoder history for every take
+and writes `takes/1/render`, `takes/2/render` and so on. Read the manifest.
+The first receipt carries shared cost. Subsequent receipts report their
+own rendering time and zero additional U-Net evaluations. The indices,
+job JSON and all images are stored separately. No latent cache persists
+after exit. Changes to seed, pose, prompt, solver, size, history or time
+require independent generation. Omit the flag for those jobs.

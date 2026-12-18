@@ -1,0 +1,228 @@
+{
+  "frames": [
+    {
+      "T": {
+        "tip": 0.506,
+        "joint": 0.506,
+        "width": 0,
+        "travel": 0.0
+      },
+      "I": {
+        "tip": 0.427,
+        "joint": 0.528,
+        "width": 0,
+        "travel": 0.0
+      },
+      "M": {
+        "tip": 0.467,
+        "joint": 0.522,
+        "width": 0,
+        "travel": 0.0
+      },
+      "R": {
+        "tip": 0.328,
+        "joint": 0.51,
+        "width": 0,
+        "travel": 0.0
+      },
+      "P": {
+        "tip": 0.482,
+        "joint": 0.49,
+        "width": 0,
+        "travel": 0.0
+      }
+    },
+    {
+      "T": {
+        "tip": 0.373,
+        "joint": 3.28,
+        "width": 2,
+        "travel": 2.241
+      },
+      "I": {
+        "tip": 1.137,
+        "joint": 1.137,
+        "width": 2,
+        "travel": 2.39
+      },
+      "M": {
+        "tip": 0.604,
+        "joint": 1.25,
+        "width": 2,
+        "travel": 1.142
+      },
+      "R": {
+        "tip": 0.813,
+        "joint": 1.522,
+        "width": 2,
+        "travel": 0.998
+      },
+      "P": {
+        "tip": 0.92,
+        "joint": 1.122,
+        "width": 11,
+        "travel": 0.892
+      }
+    },
+    {
+      "T": {
+        "tip": 0.36,
+        "joint": 2.255,
+        "width": 2,
+        "travel": 5.961
+      },
+      "I": {
+        "tip": 0.13,
+        "joint": 2.066,
+        "width": 2,
+        "travel": 6.002
+      },
+      "M": {
+        "tip": 0.831,
+        "joint": 1.666,
+        "width": 2,
+        "travel": 1.52
+      },
+      "R": {
+        "tip": 0.994,
+        "joint": 1.504,
+        "width": 2,
+        "travel": 1.891
+      },
+      "P": {
+        "tip": 1.636,
+        "joint": 1.636,
+        "width": 8,
+        "travel": 2.598
+      }
+    },
+    {
+      "T": {
+        "tip": 2.133,
+        "joint": 2.377,
+        "width": 2,
+        "travel": 10.62
+      },
+      "I": {
+        "tip": 1.09,
+        "joint": 3.196,
+        "width": 2,
+        "travel": 13.766
+      },
+      "M": {
+        "tip": 2.924,
+        "joint": 2.924,
+        "width": 3,
+        "travel": 6.587
+      },
+      "R": {
+        "tip": 1.927,
+        "joint": 1.927,
+        "width": 1,
+        "travel": 4.93
+      },
+      "P": {
+        "tip": 1.892,
+        "joint": 1.892,
+        "width": 11,
+        "travel": 5.494
+      }
+    },
+    {
+      "T": {
+        "tip": 1.792,
+        "joint": 3.913,
+        "width": 2,
+        "travel": 12.878
+      },
+      "I": {
+        "tip": 1.453,
+        "joint": 2.651,
+        "width": 4,
+        "travel": 21.485
+      },
+      "M": {
+        "tip": 3.396,
+        "joint": 3.396,
+        "width": 2,
+        "travel": 13.831
+      },
+      "R": {
+        "tip": 1.959,
+        "joint": 2.212,
+        "width": 4,
+        "travel": 12.915
+      },
+      "P": {
+        "tip": 1.89,
+        "joint": 3.24,
+        "width": 9,
+        "travel": 12.334
+      }
+    },
+    {
+      "T": {
+        "tip": 2.424,
+        "joint": 5.197,
+        "width": 2,
+        "travel": 13.777
+      },
+      "I": {
+        "tip": 1.75,
+        "joint": 2.793,
+        "width": 4,
+        "travel": 21.14
+      },
+      "M": {
+        "tip": 4.257,
+        "joint": 4.257,
+        "width": 2,
+        "travel": 13.747
+      },
+      "R": {
+        "tip": 3.186,
+        "joint": 3.186,
+        "width": 4,
+        "travel": 13.209
+      },
+      "P": {
+        "tip": 2.415,
+        "joint": 3.979,
+        "width": 12,
+        "travel": 14.289
+      }
+    }
+  ],
+  "peaks": {
+    "T": {
+      "tip": 2.424,
+      "joint": 5.197,
+      "width": 2
+    },
+    "I": {
+      "tip": 1.75,
+      "joint": 3.196,
+      "width": 4
+    },
+    "M": {
+      "tip": 4.257,
+      "joint": 4.257,
+      "width": 3
+    },
+    "R": {
+      "tip": 3.186,
+      "joint": 3.186,
+      "width": 4
+    },
+    "P": {
+      "tip": 2.415,
+      "joint": 3.979,
+      "width": 12
+    }
+  },
+  "wrist_degrees": 18.674,
+  "flags": [
+    "P-width"
+  ],
+  "decision": "reject"
+}

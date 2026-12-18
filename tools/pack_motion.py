@@ -91,13 +91,15 @@ def pack_series(name,jobs):
         alternatives.append(pack(name,expand(shared)))
     except ValueError:
         pass  # A temporary prompt without the varied endpoint can be invalid.
+    sparse = [{k:v for k,v in changed(template,j) if k in columns} for j in jobs]
     for base in alternatives:
-        packed = {**base,'vary' if len(columns)==1 else 'takes':columns}
-        try:
-            if len(encode(packed).encode())<=8192 and encode(series(packed))==encode(jobs):
-                candidates.append(packed)
-        except ValueError:
-            continue
+        for key,values in [('vary' if len(columns)==1 else 'takes',columns),('takes',sparse)]:
+            packed = {**base,key:values}
+            try:
+                if len(encode(packed).encode())<=8192 and encode(series(packed))==encode(jobs):
+                    candidates.append(packed)
+            except ValueError:
+                continue
     if not candidates:
         raise ValueError('cannot express these jobs exactly in one request')
     return min(candidates,key=lambda v:len(encode(v).encode()))
