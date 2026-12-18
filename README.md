@@ -1,10 +1,18 @@
+## Sfumato · research beta
+
+These two studies fit paint marks to public-domain reproductions. The separate procedural 3D scenes still look stylized.
+
+[Try the benchmark](tools/portable/SFUMATO.md) · [3D portrait](assets/sfumato/lisa-procedural.png) · [3D supper](assets/sfumato/supper-procedural.png)
+
+<p><img src="assets/sfumato/lisa-reference-fit.png" width="26%" alt="Mona Lisa · 2D"/>&nbsp;<img src="assets/sfumato/supper-reference-fit.png" width="69%" alt="Cenacolo · 2D"/></p>
+
 ## Atelier · build scenes from scratch
 
-[Start with your AI assistant](tools/portable/ATELIER.md) · [Español](README.es.md) · [Source beta](https://github.com/juanlop159/NEX/tree/beta/creator-atelier) · [Stable development branch](https://github.com/juanlop159/NEX/tree/main)
+[Start with your AI assistant](tools/portable/ATELIER.md) · [Español](README.es.md) · [Source beta](https://github.com/juanlop159/NEX/tree/beta/creator-sfumato) · [Stable development branch](https://github.com/juanlop159/NEX/tree/main)
 
-![Procedural interpretation of the Last Supper](assets/atelier/last-supper.png)
+![Procedural interpretation of the Last Supper](assets/sfumato/supper-procedural.png)
 
-[Portrait with 178 parts](assets/atelier/mona-lisa.png) · [Banquet with 13 faces](examples/creator/atelier.nex) · [Free composition video](assets/atelier/orbit.mp4)
+[Portrait with 335 parts](assets/sfumato/lisa-procedural.png) · [Banquet with 13 faces](examples/creator/atelier.nex) · [Free composition video](assets/atelier/orbit.mp4)
 
 Short Spanish and English briefs select compositions and props. For an original subject, ask a coding agent to write an editable NEX program. These examples build solids mathematically, with no input meshes or images. They are stylized interpretations.
 

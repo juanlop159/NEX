@@ -1,11 +1,13 @@
 # Crea tu primera imagen y tu primer video con NEX
 
+Para reconstruir una reproducción que ya tienes, consulta [SFUMATO.md](SFUMATO.md).
+
 **Atelier · beta pública de código fuente.** Funciona en dos niveles.
 Puedes describir una escena con frases admitidas o pedirle a tu IA que programe
 una composición nueva. El segundo camino permite inventar otras formas,
 mover las piezas por separado y escribir sonido.
 
-[Ver la Mona Lisa](https://github.com/juanlop159/NEX/blob/beta/creator-atelier/assets/atelier/mona-lisa.png) · [Ver La última cena](https://github.com/juanlop159/NEX/blob/beta/creator-atelier/assets/atelier/last-supper.png) · [Ver el mecanismo en movimiento](https://raw.githubusercontent.com/juanlop159/NEX/beta/creator-atelier/assets/atelier/mechanism.mp4)
+[Ver la Mona Lisa](https://github.com/juanlop159/NEX/blob/beta/creator-sfumato/assets/sfumato/lisa-procedural.png) · [Ver La última cena](https://github.com/juanlop159/NEX/blob/beta/creator-sfumato/assets/sfumato/supper-procedural.png) · [Ver el mecanismo en movimiento](https://raw.githubusercontent.com/juanlop159/NEX/beta/creator-sfumato/assets/atelier/mechanism.mp4)
 
 ## 1. Copia esto a tu IA
 
@@ -14,7 +16,7 @@ archivos. La ejecución depende de las herramientas de cada sesión. Adjunta el
 kit de desarrollo si tu agente no puede acceder al repositorio.
 
 > Trabaja en una carpeta aislada de tu propio entorno, sin secretos. Usa el
-> kit NEX Atelier adjunto o la rama beta/creator-atelier del repositorio
+> kit NEX Atelier adjunto o la rama beta/creator-sfumato del repositorio
 > https://github.com/juanlop159/NEX y lee tools/portable/ATELIER.md. Si tienes
 > terminal compatible, genera un primer PNG a 320 px. Quiero una composición
 > nocturna con una hélice de oro grande al centro, una columna de marfil a la
@@ -37,7 +39,7 @@ terminal POSIX. La descarga inicial requiere conexión. Después puedes
 compilar y renderizar sin red, GPU, imágenes, mallas ni modelos externos.
 
 ```sh
-git clone --depth 1 --branch beta/creator-atelier https://github.com/juanlop159/NEX.git nex-atelier
+git clone --depth 1 --branch beta/creator-sfumato https://github.com/juanlop159/NEX.git nex-atelier
 cd nex-atelier
 git rev-parse HEAD
 sh tools/portable/build.sh "$PWD/../mi-kit" atelier
@@ -109,7 +111,7 @@ Pega este encargo con el kit a una IA que programe.
 > genera 48 cuadros con sonido. Entrega la fuente, el video y los errores.
 
 Prueba primero el mecanismo incluido. La flor de ejemplo está en
-[examples/creator/bloom.nex](https://github.com/juanlop159/NEX/blob/beta/creator-atelier/examples/creator/bloom.nex).
+[examples/creator/bloom.nex](https://github.com/juanlop159/NEX/blob/beta/creator-sfumato/examples/creator/bloom.nex).
 Copia el ejemplo una sola vez en una carpeta nueva o guarda ahí el programa
 que escribió tu IA. Revisa el código antes de ejecutarlo.
 
@@ -131,7 +133,7 @@ Puedes usar at_score(196,1). La geometría editable vive en la fuente.
 
 Build a list with `at_part(scene,kind,x,y,z,rx,ry,rz,roll,yaw,rgb,metal)`.
 Use kind 0 for an ellipsoid, 1 for a box, 2 for a ring, 3 for a turned vessel,
-4 for a carved head, 5 for a pleated volume and 6 for a cylinder. Positions
+4 for a carved head, 5 for a pleated volume and 6 for a cylinder, 8 for a rounded bone, 9 for a neck and 10 for draped cloth. Positions
 are relative to the center, Y up, Z toward the camera. At zoom 1 the frame
 is two world units high. Angles are degrees. Use at_rgb(r,g,b) with integer
 channels from 0 to 255. Metal ranges from 0 to 1. Rebuild the scene at

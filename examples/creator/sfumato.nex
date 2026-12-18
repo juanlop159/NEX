@@ -1,0 +1,19 @@
+# Fit a local image once. Replay from the marks alone.
+fn main() {
+  let fit=arg(0);let steps=arg(1);
+  assert(steps>=1 && steps<=7 && floor(steps)==steps);
+  if fit==1 {
+    let ref=image_read("reference.jpg");
+    let result=glaze_fit(ref[2],ref[0],ref[1],steps);
+    write_text("study.nxg",result[0]);
+    let i=0;let counts="[";
+    while i<steps {
+      if i>0 {counts=concat(counts,",");}
+      counts=concat(counts,text(result[1][i]));i=i+1;
+    }
+    write_text("marks.json",concat(counts,"]"));
+    png("target.png",ref[0],ref[1],ref[2]);
+  }
+  let image=glaze_render(read("study.nxg"),steps);
+  png(concat("pass-",concat(text(steps),".png")),image[0],image[1],image[2]);
+}

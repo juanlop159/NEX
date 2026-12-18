@@ -12,11 +12,11 @@ build() {
 build wasip1 wasm nex.wasm
 build linux amd64 nex-linux-amd64
 build linux arm64 nex-linux-arm64
-cp tools/portable/compose.sh tools/portable/atelier.sh tools/portable/ATELIER.md tools/portable/nex tools/portable/nex.mjs LICENSE NOTICE "$dest/"
+cp tools/portable/sfumato.sh tools/portable/SFUMATO.md tools/portable/compose.sh tools/portable/atelier.sh tools/portable/ATELIER.md tools/portable/nex tools/portable/nex.mjs LICENSE NOTICE "$dest/"
 cp "$(go env GOROOT)/LICENSE" "$dest/LICENSE-Go"
 cp "$(go env GOROOT)/PATENTS" "$dest/PATENTS-Go"
 mkdir -p "$dest/examples/creator" "$dest/docs"
-cp examples/creator/bloom.nex examples/creator/orrery.nex examples/creator/atelier.nex "$dest/examples/creator/"
+cp examples/creator/sfumato.nex examples/creator/bloom.nex examples/creator/orrery.nex examples/creator/atelier.nex "$dest/examples/creator/"
 if [ "${2-full}" = atelier ]; then
   mkdir "$dest/lib"
   cp lib/atelier.nex lib/atelier_brief.nex lib/iris_brief.nex "$dest/lib/"

@@ -23,7 +23,7 @@ func atPartFrom(a []float64) atPart {
 			fail("atelier: invalid field")
 		}
 	}
-	if a[0] != math.Trunc(a[0]) || a[0] < 0 || a[0] > 6 || a[9] < 0 || math.Trunc(a[9]) != a[9] || a[10] < 0 || a[10] > 1 || math.Abs(a[7]) > 360 || math.Abs(a[8]) > 360 {
+	if a[0] != math.Trunc(a[0]) || a[0] < 0 || (a[0] > 6 && a[0] != 8 && a[0] != 9 && a[0] != 10) || a[9] < 0 || math.Trunc(a[9]) != a[9] || a[10] < 0 || a[10] > 1 || math.Abs(a[7]) > 360 || math.Abs(a[8]) > 360 {
 		fail("atelier: shape, pose or material")
 	}
 	for i := 1; i <= 3; i++ {
@@ -47,7 +47,11 @@ func atFace(x, y float64) float64 {
 	cheek := .085 * atGauss((d-.45)/.26, (y+.2)/.22)
 	chin := .095 * atGauss(x/.32, (y+.76)/.19)
 	mouth := .075 * atGauss(x/.3, (y+.51)/.09)
-	return nose + brow - eye + cheek + chin + mouth
+	// Model the lid and alar wings as relief, soften the bony ridge.
+	globe := .063 * atGauss((d-.36)/.145, (y-.025)/.066)
+	wing := .082 * atGauss((d-.108)/.065, (y+.302)/.056)
+	lip := .027*atGauss(x/.198, (y+.56)/.023) - .022*atGauss(x/.21, (y+.531)/.011)
+	return .79*nose + .67*brow - eye + cheek + .8*chin + mouth + globe + wing + lip
 }
 
 // Shared seams and area-weighted normals. Rings have a periodic second axis.
@@ -58,7 +62,25 @@ func (p atPart) appendMesh(m *scMesh, cam scBasis) {
 		m.pos = append(m.pos, cam.project(p.center.add(p.axes.unproject(q))))
 	}
 	quad := func(a, b, c, d int) { m.tri = append(m.tri, [3]int{a, b, c}, [3]int{a, c, d}) }
-	if p.kind == 1 {
+	if p.kind == 10 {
+		// Woven panel, rolled over the table edge and hanging under gravity.
+		const cols = 401
+		const rows = 18
+		for j := 0; j <= rows; j++ {
+			v := float64(j) / rows
+			for i := 0; i < cols; i++ {
+				x := 2*float64(i)/(cols-1) - 1
+				folds := math.Sin(61*x+.4*v) + .39*math.Sin(134*x-1.4*v) + .24*math.Sin(230*x)
+				vertex(x, 1-2*v+.035*v*v*math.Sin(x*19), .94+.104*v*folds)
+			}
+		}
+		for j := 0; j < rows; j++ {
+			for i := 0; i < cols-1; i++ {
+				k := start + j*cols + i
+				quad(k, k+cols, k+cols+1, k+1)
+			}
+		}
+	} else if p.kind == 1 {
 		for _, b := range []scBasis{scAxes(0, 0), scAxes(180, 0), scAxes(90, 0), scAxes(-90, 0), scAxes(0, 90), scAxes(0, -90)} {
 			k := len(m.pos)
 			for _, a := range []scVec{{-1, -1, 1}, {1, -1, 1}, {1, 1, 1}, {-1, 1, 1}} {
@@ -86,6 +108,10 @@ func (p atPart) appendMesh(m *scMesh, cam scBasis) {
 			n, r = 88, 26
 		case 6:
 			n, r = 40, 4
+		case 8:
+			n, r = 16, 18
+		case 9:
+			n, r = 96, 64
 		}
 		for i := 0; i <= r; i++ {
 			t := float64(i) / float64(r)
@@ -114,9 +140,36 @@ func (p atPart) appendMesh(m *scMesh, cam scBasis) {
 						z += atFace(x, h) * min(1., 4*z)
 					}
 				case 5:
-					w := (1 - .19*y) * (.94 + .045*math.Cos(14*a+2*y) + .025*math.Cos(9*a-4*y))
+					w := (1 - .19*y) * (.97 + .017*math.Cos(14*a+2*y) + .021*math.Cos(9*a-4*y) + .018*math.Cos(5*a+3*y))
 					x *= w
 					z *= w
+				case 8:
+					// Rounded and tapered phalanx. Latitude spans both caps
+					// and a nearly cylindrical shaft in local Y.
+					cap := min(.92, p.radius.x/p.radius.y)
+					h = 2*t - 1
+					// Allocate a third of the rows per cap even on thin bones.
+					if math.Abs(h) <= 1.0/3 {
+						h *= 3 * (1 - cap)
+					} else {
+						a := (math.Abs(h) - 1.0/3) * .75 * math.Pi
+						h = math.Copysign(1-cap+math.Sin(a)*cap, h)
+					}
+					f := max(0., (math.Abs(h)-1+cap)/cap)
+					width := (1 - .12*h) * math.Sqrt(max(0., 1-f*f))
+					x, z = c*width, s*width
+				case 9:
+					// Continuous neck, clavicles and shoulders. Dropping
+					// the outer ends avoids the previous ball joint.
+					h = 2*t - 1
+					shoulder := 1 / (1 + math.Exp(13*(h-.025)))
+					width := .41 + .58*shoulder
+					x = c * width
+					z = s * (.56 + .42*shoulder)
+					h -= .24 * x * x
+					if i == 0 || i == r {
+						x, z = 0, 0
+					}
 				case 6:
 					h = max(-1., min(1., 2*t*2-2))
 					if i == 0 || i == r {
@@ -169,6 +222,29 @@ func atGeometry(parts []atPart, cam scBasis) (scMesh, []int) {
 func atMix(a, b scVec, t float64) scVec { t = clamp01(t); return a.mul(1 - t).add(b.mul(t)) }
 func (p atPart) pigment(pt scVec) scVec {
 	base := p.color
+	if p.kind == 10 {
+		q := p.axes.project(pt.sub(p.center))
+		x, y := math.Abs(q.x/p.radius.x), q.y/p.radius.y
+		warp := math.Cos(1040*q.x) * math.Cos(606*q.y)
+		stripe := 0.
+		for _, band := range []float64{.78, .79, .82, .88, .89} {
+			stripe += atGauss((x-band)/.004, 0)
+		}
+		return atMix(base, scVec{42, 75, 89}, .63*stripe).mul(.98 + .029*warp + .035*y)
+	}
+	if p.kind == 9 {
+		q := p.axes.project(pt.sub(p.center))
+		x, y := q.x/p.radius.x, q.y/p.radius.y
+		shade := .96 - .13*atGauss((math.Abs(x)-.43)/.3, (y+.105-.29*math.Abs(x))/.055)
+		return base.mul(shade)
+	}
+	if p.kind == 5 {
+		// Crossed threads and large dye variations are anchored to local coordinates.
+		q := p.axes.project(pt.sub(p.center))
+		warp := math.Sin(1190*q.x+17*q.z) * math.Sin(865*q.y)
+		patina := noiseAt(q.x+q.z*.3, q.y, 71, .062, 3)
+		return base.mul(.89 + .19*patina + .036*warp)
+	}
 	if p.kind != 4 {
 		return base
 	}
@@ -183,9 +259,9 @@ func (p atPart) pigment(pt scVec) scVec {
 	u := (d - .37) / .225
 	if math.Abs(u) < 1 {
 		curve := 1 - u*u
-		v := y - .03 - .016*u
+		v := y - .03 - .009*u
 		if math.Abs(v) < .058*curve {
-			base = scVec{241, 206, 161}
+			base = scVec{163, 119, 78}
 			pupil := math.Hypot((x-math.Copysign(.37, x)+.022)*.75, v-.012)
 			if pupil < .061 {
 				base = scVec{78, 58, 34}
@@ -197,16 +273,16 @@ func (p atPart) pigment(pt scVec) scVec {
 				base = scVec{255, 246, 201}
 			}
 		}
-		base = atMix(base, ink, .97*atGauss((v-.057*curve)/.017, 0))
-		base = atMix(base, ink, .48*atGauss((v+.057*curve)/.009, 0))
+		base = atMix(base, ink, .73*atGauss((v-.047*curve)/.017, 0))
+		base = atMix(base, ink, .48*atGauss((v+.043*curve)/.009, 0))
 	}
-	base = atMix(base, ink, .72*atGauss((y-.172+.59*(d-.37)*(d-.37))/.023, (d-.37)/.24))
+	base = atMix(base, ink, .43*atGauss((y-.172+.59*(d-.37)*(d-.37))/.023, (d-.37)/.24))
 	base = atMix(base, ink, .68*atGauss((d-.092)/.044, (y+.327)/.015))
-	v := y + .533 - .46*x*x
+	v := y + .533 - .27*x*x
 	if d < .294 {
 		span := 1 - (d/.294)*(d/.294)
-		base = atMix(base, scVec{149, 51, 37}, .82*atGauss((v-.014*math.Sin(21*d))/(.002+.042*span), 0))
-		base = atMix(base, ink, .83*atGauss(v/.009, 0))
+		base = atMix(base, scVec{139, 68, 43}, .82*atGauss((v-.014*math.Sin(21*d))/(.002+.042*span), 0))
+		base = atMix(base, ink, .6*atGauss(v/.012, 0))
 	}
 	return base
 }
@@ -221,7 +297,7 @@ func atHorizon(x float64, seed int64) [5]float64 {
 	return ridges
 }
 func atSky(x, y float64, r [5]float64, night bool) scVec {
-	c := atMix(scVec{255, 194, 115}, scVec{44, 107, 112}, (y-.12)*1.1)
+	c := atMix(scVec{215, 175, 103}, scVec{113, 138, 127}, (y-.12)*1.1)
 	if night {
 		c = atMix(scVec{95, 151, 159}, scVec{9, 18, 43}, (y-.08)*1.05)
 	}
@@ -308,11 +384,22 @@ func atelierImage(scene []Val, w, h int, a []float64) Val {
 			spec *= spec
 			spec *= spec
 			metal := part.metal
-			gloss := spec * (1 - shade) * (10 + metal*117)
+			gloss := spec * (1 - shade) * (2 + metal*105)
+			if part.kind == 4 || part.kind == 8 || part.kind == 9 {
+				// Approximate warm diffuse fill on skin near the light terminator.
+				diff = .76*diff + .24*clamp01((n.dot(key)+.63)/1.63)*(1-.41*shade)
+				base = atMix(base, scVec{161, 82, 48}, .14*(1-diff))
+				gloss *= .45
+			}
 			edge := clamp01(n.dot(rim))
-			fill := (.32 + .11*n.y) * ao
-			direct := diff * (.92 + .2*metal) * ao
-			blue := edge * edge * ao * (.45 + metal*.55)
+			fill := (.37 + .065*n.y) * ao
+			// Finite key distance for attenuation, parallel
+			// shadow map as an approximation to the central ray.
+			toKey := key.mul(4.6).sub(p.mul(1 / .34))
+			dist2 := toKey.dot(toKey)
+			falloff := min(1.85, 4.6*4.6/max(.01, dist2))
+			direct := diff * (.89 + .3*metal) * ao * falloff
+			blue := edge * edge * ao * (.15 + metal*.8)
 			g := .975 + .05*lattice(int64(1100*pt.x+300*pt.z), int64(1100*pt.y), int64(a[5]), 0)
 			c = scVec{base.x*(direct*1.1+fill+.42*blue) + gloss, base.y*(direct+fill*1.05+.8*blue) + gloss*.89, base.z*(direct*.88+fill*1.31+blue) + gloss*.70}.mul(g)
 			c = c.add(scVec{11, 23, 29}.mul(blue))
@@ -320,9 +407,62 @@ func atelierImage(scene []Val, w, h int, a []float64) Val {
 		if a[4] == 0 {
 			v := (float64(x)/float64(w) - .5)
 			u := (float64(y)/float64(h) - .5)
-			c = c.mul(1 - .68*(v*v+u*u))
+			c = c.mul(1 - .76*(v*v+u*u))
+			// Shoulder compresses near-white channels before the PNG writer clips.
+			for _, ch := range []*float64{&c.x, &c.y, &c.z} {
+				if *ch > 185 {
+					*ch = 185 + 70*(*ch-185)/(*ch-115)
+				}
+			}
 		}
 		out[3*k], out[3*k+1], out[3*k+2] = c.x, c.y, c.z
 	}
+	// Scatter only between neighboring points on skin. Limit the depth
+	// interval so a distant surface cannot bleed through the silhouette.
+	if a[4] == 0 {
+		skin := make([]bool, len(z))
+		for i, d := range z {
+			if d == -4 {
+				continue
+			}
+			p := parts[ids[hits[i]]]
+			skin[i] = p.kind == 9 || (p.kind == 8 && p.color.x > 150)
+		}
+		atScatter(w, h, out, z, skin)
+	}
 	return arrVal(out)
+}
+
+// Separable, depth-aware approximation. The red channel travels farther.
+func atScatter(w, h int, out, depth []float64, skin []bool) {
+	radius := max(1, int(math.Round(float64(h)*.006)))
+	tmp := make([]float64, len(out))
+	for _, step := range []int{1, w} {
+		for i, yes := range skin {
+			if !yes {
+				continue
+			}
+			var rgb scVec
+			total := 0.
+			for t := -radius; t <= radius; t++ {
+				j := i + step*t
+				if j < 0 || j >= len(skin) || !skin[j] || (step == 1 && j/w != i/w) {
+					continue
+				}
+				delta := math.Abs(depth[j] - depth[i])
+				weight := float64(radius+1-max(t, -t)) * clamp01(1-delta/.014)
+				rgb = rgb.add(scVec{out[3*j], out[3*j+1], out[3*j+2]}.mul(weight))
+				total += weight
+			}
+			rgb = rgb.mul(1 / total)
+			tmp[3*i] = .14*out[3*i] + .86*rgb.x
+			tmp[3*i+1] = .29*out[3*i+1] + .71*rgb.y
+			tmp[3*i+2] = .42*out[3*i+2] + .58*rgb.z
+		}
+		for i, yes := range skin {
+			if yes {
+				copy(out[3*i:3*i+3], tmp[3*i:3*i+3])
+			}
+		}
+	}
 }

@@ -1,7 +1,7 @@
 name: Portable creator
 on:
   push:
-    branches: [local/creator-portable, local/creator-iris, local/creator-brief, beta/creator-orbit, beta/creator-david, beta/creator-atelier]
+    branches: [local/creator-portable, local/creator-iris, local/creator-brief, beta/creator-orbit, beta/creator-david, beta/creator-atelier, beta/creator-sfumato]
 permissions:
   contents: read
 jobs:
@@ -56,3 +56,5 @@ jobs:
           diff -u "$RUNNER_TEMP/atelier-linux.log" "$RUNNER_TEMP/atelier-wasi.log"
           cd "$RUNNER_TEMP/atelier"
           sh compose.sh examples/creator/orrery.nex 192 1
+      - name: Check hand connectivity, face placement and table occlusion
+        run: python3 -Bu tests/atelier_pose_check.py "$RUNNER_TEMP/atelier"
