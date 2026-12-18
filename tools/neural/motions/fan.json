@@ -1,0 +1,185 @@
+{
+  "width": 512,
+  "height": 512,
+  "steps": 20,
+  "guidance": 5,
+  "seed": 334,
+  "prompt": "a color photograph of one open hand showing the palm, stop gesture, five fingers spread wide apart, wrist, whole hand in frame, plain slate blue background, soft north window light, smooth natural skin, subtle palm lines",
+  "negative": "fist, fingernails, multiple hands, bent fingers, overlapping fingers, missing fingers, cracked, scars, extreme contrast, cropped, text, logos, watermark, painting",
+  "share": 0,
+  "frames": 6,
+  "fps": 4,
+  "end": "a color photograph of one open hand showing the palm, waving towards the right, five fingers spread wide apart, wrist, whole hand in frame, plain slate blue background, soft north window light, smooth natural skin, subtle palm lines",
+  "joint": {
+    "pivot": [
+      196,
+      420
+    ],
+    "degrees": -18,
+    "reach": 295,
+    "restart": 14,
+    "features": 0.85
+  },
+  "hand": [
+    {
+      "name": "T",
+      "points": [
+        [
+          175,
+          387
+        ],
+        [
+          166,
+          345
+        ],
+        [
+          168,
+          310
+        ],
+        [
+          154,
+          281
+        ]
+      ],
+      "spread": -6,
+      "bend": [
+        4,
+        15,
+        13
+      ],
+      "radius": 6,
+      "window": [
+        0,
+        70
+      ]
+    },
+    {
+      "name": "I",
+      "points": [
+        [
+          201,
+          314
+        ],
+        [
+          204,
+          273
+        ],
+        [
+          207,
+          246
+        ],
+        [
+          213,
+          218
+        ]
+      ],
+      "spread": -8,
+      "bend": [
+        8,
+        27,
+        17
+      ],
+      "radius": 6,
+      "window": [
+        0,
+        82
+      ]
+    },
+    {
+      "name": "M",
+      "points": [
+        [
+          227,
+          314
+        ],
+        [
+          237,
+          271
+        ],
+        [
+          242,
+          241
+        ],
+        [
+          247,
+          214
+        ]
+      ],
+      "spread": -3,
+      "bend": [
+        9,
+        22,
+        15
+      ],
+      "radius": 6,
+      "window": [
+        10,
+        90
+      ]
+    },
+    {
+      "name": "R",
+      "points": [
+        [
+          247,
+          322
+        ],
+        [
+          263,
+          287
+        ],
+        [
+          270,
+          261
+        ],
+        [
+          276,
+          235
+        ]
+      ],
+      "spread": 3,
+      "bend": [
+        9,
+        23,
+        15
+      ],
+      "radius": 6,
+      "window": [
+        16,
+        94
+      ]
+    },
+    {
+      "name": "P",
+      "points": [
+        [
+          262,
+          339
+        ],
+        [
+          278,
+          315
+        ],
+        [
+          286,
+          299
+        ],
+        [
+          294,
+          280
+        ]
+      ],
+      "spread": 9,
+      "bend": [
+        7,
+        22,
+        14
+      ],
+      "radius": 6,
+      "window": [
+        25,
+        100
+      ]
+    }
+  ]
+}

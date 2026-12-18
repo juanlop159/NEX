@@ -21,7 +21,10 @@ def read_image(folder, record, expected):
 
 
 def detail_energy(crop):
-    gray = crop.astype('f') @ np.array([.2126, .7152, .0722], 'f')
+    # Fix the float32 reduction order across BLAS implementations. A
+    # fused dot product can change the last reported feature digit.
+    weighted = crop.astype('f') * np.array([.2126, .7152, .0722], 'f')
+    gray = weighted[...,0]+weighted[...,1]+weighted[...,2]
     return float(np.mean(np.abs(np.diff(gray, n=2, axis=0))) +
                  np.mean(np.abs(np.diff(gray, n=2, axis=1))))
 

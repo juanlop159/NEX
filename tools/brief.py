@@ -107,17 +107,26 @@ def series(request):
     key = 'takes' if paired else 'vary'
     columns = request[key]
     fixed = request.get('set',{})
-    if (type(columns) is not dict or type(fixed) is not dict or
-            (paired and ('motion' not in request or 'vary' in request or not 2<=len(columns)<=8))
-            or (not paired and len(columns)!=1)):
-        raise ValueError('vary one field or pair two to eight motion parameters in takes')
-    if set(columns)&set(fixed) or any(type(v) is not list or not 2<=len(v)<=4 for v in columns.values()):
-        raise ValueError('use two to four values per field, separate from set')
-    if len({len(v) for v in columns.values()})!=1:
-        raise ValueError('unpaired takes')
+    if type(fixed) is not dict or (paired and ('motion' not in request or 'vary' in request)):
+        raise ValueError('takes requires motion and is separate from vary')
+    if paired and type(columns) is list:
+        # Each sparse row starts from the common preset, never from its predecessor.
+        if not 2<=len(columns)<=4 or any(type(v) is not dict for v in columns):
+            raise ValueError('expected two to four edit maps')
+        rows = columns
+    else:
+        if type(columns) is not dict or not (2<=len(columns)<=8 if paired else len(columns)==1):
+            raise ValueError('vary one field or pair two to eight motion parameters in takes')
+        if any(type(v) is not list or not 2<=len(v)<=4 for v in columns.values()):
+            raise ValueError('use two to four values per field')
+        if len({len(v) for v in columns.values()})!=1:
+            raise ValueError('unpaired takes')
+        rows = [dict(zip(columns,row)) for row in zip(*columns.values())]
+    fields = set().union(*rows)
+    if not 1<=len(fields)<=8 or fields & set(fixed):
+        raise ValueError('use one to eight fields separate from set')
     base = {k:v for k,v in request.items() if k!=key}
-    jobs = [expand({**base,'set':{**fixed,**dict(zip(columns,row))}})
-            for row in zip(*columns.values())]
+    jobs = [expand({**base,'set':{**fixed,**row}}) for row in rows]
     if any(job in jobs[:i] for i,job in enumerate(jobs)):
         raise ValueError('duplicate jobs')
     return jobs
@@ -132,6 +141,8 @@ def main():
     p.add_argument('--weights',type=Path)
     p.add_argument('--landmarks',type=Path)
     p.add_argument('--render',action='store_true')
+    p.add_argument('--share-decode',action='store_true',
+                   help='run diffusion once for compatible portrait decoder variants')
     a = p.parse_args()
     if not __debug__ or a.out.exists() or a.request.stat().st_size>8192:
         p.error('enable assertions and use a fresh directory and request <=8192 bytes')
@@ -149,8 +160,31 @@ def main():
             parsed = parse_motion(job) if motion else parse_job(job)
             if a.render and parsed.auto_features and not (a.landmarks and a.landmarks.is_file()):
                 p.error('feature protection requires --landmarks')
+    if a.share_decode:
+        if not motion or not a.render:
+            p.error('--share-decode needs --render and paired motion jobs')
+        from motion import validate_batch
+        validate_batch(jobs)
     folder = a.out.resolve()
     folder.mkdir(parents=True,exist_ok=False)
+    if a.share_decode:
+        data = folder/'jobs.json'
+        data.write_text(encode(jobs))
+        with (folder/'worker.log').open('wb') as log:
+            subprocess.run([sys.executable,'-B',str(NEURAL/'motion.py'),'--batch','--job',str(data),
+                '--weights',str(a.weights.resolve()),'--nex',str(a.nex.resolve()),'--backend',a.backend,
+                '--out',str(folder/'takes')],cwd=folder,env=dict(os.environ,NEX_NO_UPDATE='1'),
+                check=True,stdout=log,stderr=log,timeout=1800)
+        results = []
+        for i,job in enumerate(jobs,1):
+            target = folder/'takes'/str(i)
+            raw = encode(job).encode()
+            (target/'job.json').write_bytes(raw)
+            results.append(dict(folder='takes/'+str(i),job='job.json',
+                                sha256=hashlib.sha256(raw).hexdigest(),result='render/receipt.json'))
+        (folder/'manifest.json').write_text(encode(results)+'\n')
+        print(encode(dict(count=len(jobs),manifest='manifest.json')))
+        return
     if len(jobs)==1:
         print(encode(execute(a,folder,neural,motion,jobs[0])))
         return

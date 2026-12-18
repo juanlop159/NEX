@@ -9,11 +9,12 @@ from render import HERE, vector
 from worker import integer, require
 
 
-def validate(job):
+def validate(job,*,group=False):
     d = job['digit']
     require('joint' in job and job['joint'].get('features',0)>0 and type(d) is dict and
             set(d)=={'name','points','bend','spread','radius'}, 'digit needs a guided wrist')
-    require(d['name'] in ('I','M','R','P') and integer(d['spread'],-14,14)
+    names = ('T','I','M','R','P') if group else ('I','M','R','P')
+    require(d['name'] in names and integer(d['spread'],-14,14)
             and integer(d['radius'],5,24),'invalid finger control')
     bend = d['bend']
     require(type(bend) is list and len(bend)==3 and all(integer(x,0,50) for x in bend)

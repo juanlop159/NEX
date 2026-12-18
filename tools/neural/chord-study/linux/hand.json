@@ -1,0 +1,229 @@
+{
+  "frames": [
+    {
+      "T": {
+        "tip": 0.775,
+        "joint": 1.826,
+        "width": 2,
+        "travel": 0.64
+      },
+      "I": {
+        "tip": 0.685,
+        "joint": 1.303,
+        "width": 2,
+        "travel": 0.671
+      },
+      "M": {
+        "tip": 0.306,
+        "joint": 1.449,
+        "width": 1,
+        "travel": 0.771
+      },
+      "R": {
+        "tip": 1.3,
+        "joint": 1.769,
+        "width": 2,
+        "travel": 0.976
+      },
+      "P": {
+        "tip": 1.008,
+        "joint": 1.732,
+        "width": 3,
+        "travel": 0.859
+      }
+    },
+    {
+      "T": {
+        "tip": 0.736,
+        "joint": 1.964,
+        "width": 5,
+        "travel": 2.207
+      },
+      "I": {
+        "tip": 0.767,
+        "joint": 1.179,
+        "width": 2,
+        "travel": 1.973
+      },
+      "M": {
+        "tip": 0.6,
+        "joint": 0.977,
+        "width": 1,
+        "travel": 0.653
+      },
+      "R": {
+        "tip": 0.53,
+        "joint": 0.59,
+        "width": 1,
+        "travel": 0.685
+      },
+      "P": {
+        "tip": 1.16,
+        "joint": 1.16,
+        "width": 11,
+        "travel": 0.455
+      }
+    },
+    {
+      "T": {
+        "tip": 0.628,
+        "joint": 2.704,
+        "width": 2,
+        "travel": 5.849
+      },
+      "I": {
+        "tip": 0.432,
+        "joint": 2.269,
+        "width": 2,
+        "travel": 5.693
+      },
+      "M": {
+        "tip": 1.362,
+        "joint": 1.511,
+        "width": 2,
+        "travel": 0.994
+      },
+      "R": {
+        "tip": 0.675,
+        "joint": 1.223,
+        "width": 2,
+        "travel": 1.546
+      },
+      "P": {
+        "tip": 1.659,
+        "joint": 1.659,
+        "width": 8,
+        "travel": 2.587
+      }
+    },
+    {
+      "T": {
+        "tip": 1.706,
+        "joint": 3.258,
+        "width": 2,
+        "travel": 11.243
+      },
+      "I": {
+        "tip": 1.516,
+        "joint": 2.96,
+        "width": 2,
+        "travel": 14.203
+      },
+      "M": {
+        "tip": 3.567,
+        "joint": 3.567,
+        "width": 3,
+        "travel": 6.515
+      },
+      "R": {
+        "tip": 2.814,
+        "joint": 2.814,
+        "width": 2,
+        "travel": 3.897
+      },
+      "P": {
+        "tip": 1.397,
+        "joint": 1.775,
+        "width": 12,
+        "travel": 5.086
+      }
+    },
+    {
+      "T": {
+        "tip": 2.253,
+        "joint": 3.624,
+        "width": 2,
+        "travel": 12.544
+      },
+      "I": {
+        "tip": 1.867,
+        "joint": 2.634,
+        "width": 3,
+        "travel": 21.214
+      },
+      "M": {
+        "tip": 4.47,
+        "joint": 4.47,
+        "width": 2,
+        "travel": 12.83
+      },
+      "R": {
+        "tip": 3.77,
+        "joint": 3.77,
+        "width": 4,
+        "travel": 11.077
+      },
+      "P": {
+        "tip": 1.956,
+        "joint": 3.045,
+        "width": 7,
+        "travel": 12.065
+      }
+    },
+    {
+      "T": {
+        "tip": 1.862,
+        "joint": 3.987,
+        "width": 2,
+        "travel": 13.805
+      },
+      "I": {
+        "tip": 1.498,
+        "joint": 3.57,
+        "width": 3,
+        "travel": 20.882
+      },
+      "M": {
+        "tip": 4.779,
+        "joint": 4.779,
+        "width": 2,
+        "travel": 13.1
+      },
+      "R": {
+        "tip": 3.908,
+        "joint": 3.908,
+        "width": 4,
+        "travel": 12.429
+      },
+      "P": {
+        "tip": 2.25,
+        "joint": 3.726,
+        "width": 11,
+        "travel": 15.662
+      }
+    }
+  ],
+  "peaks": {
+    "T": {
+      "tip": 2.253,
+      "joint": 3.987,
+      "width": 5
+    },
+    "I": {
+      "tip": 1.867,
+      "joint": 3.57,
+      "width": 3
+    },
+    "M": {
+      "tip": 4.779,
+      "joint": 4.779,
+      "width": 3
+    },
+    "R": {
+      "tip": 3.908,
+      "joint": 3.908,
+      "width": 4
+    },
+    "P": {
+      "tip": 2.25,
+      "joint": 3.726,
+      "width": 12
+    }
+  },
+  "wrist_degrees": 18.374,
+  "flags": [
+    "P-width",
+    "T-width"
+  ],
+  "decision": "reject"
+}

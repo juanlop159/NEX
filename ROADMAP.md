@@ -228,3 +228,12 @@ same latents. Paired requests must reconstruct the exact ordered jobs.
 Open gates include retargeting to new hands, measured depth, occlusion
 and contact, consistent eye and accessory appearance across subjects,
 independent Linux inference and a trained temporal model.
+
+### Five-chain hand motion and reusable facial trajectories
+
+[Examples and negative controls](tools/neural/chord-study/README.md)
+separate wrist motion, projected fingers, silhouette uncertainty, ear
+detail and screen displacement. The shared decoder path must reject
+unequal diffusion inputs and reproduce the control and an independent
+take exactly. Outstanding work includes calibrated 3D pose, retargeting,
+interactions, external CPU validation and general temporal synthesis.
