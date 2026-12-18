@@ -8,7 +8,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'tools'),str(ROOT/'tools/neural')]
 from brief import encode, series
-from head_turn import transfer
+from head_turn import transfer, displacement, resample, SingleGuide
 from motion import parse_motion
 
 
@@ -27,14 +27,40 @@ def run(tokens):
         grid[:,:,4:6] = 0
         field,coverage = transfer([a,b],grid,.5,stride)
         assert np.isfinite(field).all() and not field.any() and not coverage.any()
-    for name in ('profile','views'):
+    single, = series({'motion':'pivot'})
+    parse_motion(single)
+    left, = series(json.loads((ROOT/'examples/brief/left-turn.json').read_bytes()))
+    assert {k:v for k,v in single.items() if k!='head'}==left
+    small, = series(json.loads((ROOT/'examples/brief/pivot-cpu.json').read_bytes()))
+    parse_motion(small)
+    synthetic = np.zeros((64,64,7),dtype='f')
+    synthetic[20:50,15:45,6] = 4
+    synthetic[20:50,15:45,4] = 1
+    synthetic[:,:,0] = np.arange(64)*4+2
+    identity = displacement(synthetic,synthetic,small['head'])
+    grid = np.arange(32*32*4,dtype='f').reshape(32,32,4)
+    assert np.array_equal(grid,resample(grid,identity,8)[0])
+    synthetic[:,:,4] = 0
+    hidden = displacement(synthetic,synthetic,small['head'])
+    guide = SingleGuide(.8,False)
+    guide.maps.append(hidden)
+    sample = np.ones((128,128,2),dtype='f')
+    guide.mix(sample)
+    assert not guide.mix(sample*0).any()
+    try:
+        parse_motion(series({'motion':'pivot','set':{'head.start.0':222}})[0])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('allowed a moving pivot in a fixed camera shot')
+    for name in ('profile','views','pivot','pivot-cpu'):
         request = json.loads((ROOT/f'examples/brief/{name}.json').read_bytes())
         job, = series(request)
         parse_motion(job)
         row = dict(example=name)
         edits = {f'head.{k}.{i}':x for k in ('start','finish')
                  for i,x in enumerate(job['head'][k])}
-        explicit = dict(motion='profile',set=edits)
+        explicit = dict(motion=request['motion'],set={**request.get('set',{}),**edits})
         assert encode(series(explicit)[0])==encode(job)
         if tokens:
             import tiktoken
