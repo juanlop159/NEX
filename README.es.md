@@ -1,10 +1,18 @@
+## Sfumato · beta de investigación
+
+Estas dos imágenes se reconstruyeron con reproducciones de las pinturas. NEX ajustó trazos sobre gris. Los renders 3D independientes aún se ven estilizados.
+
+[Probar y medir](tools/portable/SFUMATO.md) · [Retrato 3D](assets/sfumato/lisa-procedural.png) · [Cena 3D](assets/sfumato/supper-procedural.png)
+
+<p><img src="assets/sfumato/lisa-reference-fit.png" width="26%" alt="Mona Lisa · 2D"/>&nbsp;<img src="assets/sfumato/supper-reference-fit.png" width="69%" alt="Cenacolo · 2D"/></p>
+
 ## Atelier · crea una escena desde cero
 
-[Mini tutorial para tu IA](tools/portable/ATELIER.md) · [Beta de código fuente](https://github.com/juanlop159/NEX/tree/beta/creator-atelier) · [Rama principal](https://github.com/juanlop159/NEX/tree/main)
+[Mini tutorial para tu IA](tools/portable/ATELIER.md) · [Beta de código fuente](https://github.com/juanlop159/NEX/tree/beta/creator-sfumato) · [Rama principal](https://github.com/juanlop159/NEX/tree/main)
 
-![Interpretación de La última cena en NEX](assets/atelier/last-supper.png)
+![Interpretación de La última cena en NEX](assets/sfumato/supper-procedural.png)
 
-[Retrato de 178 piezas](assets/atelier/mona-lisa.png) · [Cena con 13 caras](examples/creator/atelier.nex) · [Video de composición libre](assets/atelier/orbit.mp4)
+[Retrato de 335 piezas](assets/sfumato/lisa-procedural.png) · [Cena con 13 caras](examples/creator/atelier.nex) · [Video de composición libre](assets/atelier/orbit.mp4)
 
 Usa frases cortas en español o inglés para dirigir las escenas y añadir objetos. Para inventar otro sujeto, pide a una IA que programe una composición editable en NEX. Estas interpretaciones estilizadas se construyen con matemáticas, sin mallas ni imágenes de entrada.
 

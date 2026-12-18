@@ -7,6 +7,8 @@ Use it alongside this measurable development register.
 
 The public register is maintained in [roadmap.json](roadmap.json). Its generated [interactive atlas](docs/index.html) and SVG share one source. Each gate states its bounded scope, prerequisites and evidence or plan. Counts are not overall completion estimates. The historical roadmap below is retained for context.
 
+The [Sfumato study](tools/portable/SFUMATO.md) reports regional errors on two reference reconstructions and adds projection checks to the independent 3D renderer. The latter is still visibly stylized. Tests on unfamiliar paintings and independent visual review are pending.
+
 The [Atelier source beta](tools/portable/ATELIER.md) adds two original procedural art studies, a prop grammar and a new-scene programming example. [Visibility and relighting checks](tests/atelier_check.py) inspect projected faces, object IDs, depth, color isolation and motion. [Local reference output](assets/atelier/portable.txt) covers Linux and WASI on one machine. External replication, credible hands and varied expressive faces remain open. No reference painting was used to rate fidelity.
 
 The [David source beta](tools/portable/DAVID.md) adds a controlled art benchmark on SMK KAS2232. Compare the [uniform](assets/david/uniform.json) and [portrait](assets/david/metrics.json) meshes with the same camera and lighting. Four [additional front and side angles](assets/david/angles.json) improve while 145° regresses. Independent replication and better rear detail are pending. This remains a hosted prototype.

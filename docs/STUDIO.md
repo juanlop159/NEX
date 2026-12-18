@@ -231,3 +231,29 @@ sh tools/portable/build.sh "$PWD/../atelier-kit" atelier
 python3 -Bu tests/atelier_check.py ../atelier-kit
 NEX_ENGINE=wasm python3 -Bu tests/atelier_check.py ../atelier-kit
 ```
+
+## Sfumato · reference reconstruction and procedural controls
+
+The [study protocol](../tools/portable/SFUMATO.md) separates two tasks.
+Atelier now accepts kinds 8 (tapered segment), 9 (neck and shoulders) and
+10 (draped cloth). Finite-distance falloff approximates illumination from
+a nearby key while the directional shadow map still uses parallel rays.
+Depth-aware diffusion is limited to compatible neighboring skin samples.
+The material and scattering models are approximations.
+
+The hosted primitive `glaze_fit(rgb,w,h,passes)` takes RGB values in
+[0,255], and one to seven scales. It returns [bytes, cumulative_counts].
+A deterministic mask removes one pixel in every 2×2 cell before filtering.
+At each scale, the highest residual in a tile proposes a location. Five
+brush orientations compete by actual reduction in squared error against
+the filtered target after quantizing signed RGB coefficients. The filter
+support narrows for fine strokes. This is iterative 2D fitting, not
+anatomical inference. `glaze_render(bytes,passes)` returns [w,h,rgb] from
+a neutral gray canvas. The first passes can be replayed without refitting.
+
+NXG1 has a four-byte magic, unsigned 16-bit width and height, then 12-byte
+records. Each contains unsigned 16-bit X and Y, 8-bit zero-based scale
+and brush indices and three signed 16-bit deltas in sixteenth RGB units.
+Multi-byte values are little endian. Scale indices must be nondecreasing.
+The limit is 600,000 marks. The data encodes the subject and must be
+handled like the original image.

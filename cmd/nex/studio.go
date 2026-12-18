@@ -19,6 +19,8 @@ const studioMaxSide = 4000
 var studioArities = map[string]int{
 	"img_sculpt": 4,
 	"img_atelier": 4,
+	"glaze_fit": 4,
+	"glaze_render": 2,
 	"image_read": 1,
 	"img_scale":  5,
 	"img_blur":   4,
@@ -88,6 +90,10 @@ func clamp01(x float64) float64 {
 
 func studioBuiltin(s string, a []Val) Val {
 	switch s {
+	case "glaze_fit":
+		return glazeFit(a[0].arr(), a[1].int(), a[2].int(), a[3].int())
+	case "glaze_render":
+		return glazeRender(a[0].str(), a[1].int())
 	case "img_atelier":
 		return atelierImage(*a[0].list(), a[1].int(), a[2].int(), a[3].arr())
 	case "img_sculpt":
