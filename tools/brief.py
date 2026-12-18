@@ -28,7 +28,7 @@ def expand(request):
     motion = 'motion' in request
     allowed = {'image','video','set','motion'}
     if motion:
-        allowed.update(('scene','poses','views'))
+        allowed.update(('scene','poses','views','turn'))
     if set(request)-allowed:
         raise ValueError('unexpected brief fields')
     if 'image' in request or motion:
@@ -46,6 +46,14 @@ def expand(request):
     edits = request.get('set',{})
     if not isinstance(edits,dict) or len(edits)>32:
         raise ValueError('expected at most 32 edits')
+    if 'turn' in request:
+        turn = request['turn']
+        if ('views' in request or target.get('head',{}).get('single') is not True
+                or type(turn) is not list or len(turn) not in (2,5)
+                or any(type(x) is not int for x in turn)):
+            raise ValueError('use two signed angles or pivot x, y, scale and two angles')
+        pivot = turn[:3] if len(turn)==5 else target['head']['start'][:3]
+        request = dict(request,views=[[*pivot,angle] for angle in turn[-2:]])
     if 'views' in request:
         views = request['views']
         if ('head' not in target or type(views) is not list or len(views)!=2 or
