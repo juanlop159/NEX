@@ -165,3 +165,9 @@ with a 32/64 reference cap and 32/64 stability matched the hosted RGB24
 digest from #107 after a one-frame pause. Criteria for broader use include
 cross-platform native replication, additional scene content and measured
 resource use. This experiment does not port the entire STUDIO API.
+
+### Portable creator experiment
+
+[Offline Linux and WASI kit](docs/PORTABLE.md) compares the same 48
+frames, sound and video in two runtimes. Provider-specific execution,
+model quality and general GPU lowering remain independent gates.

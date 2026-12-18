@@ -1,3 +1,5 @@
+//go:build !nexoffline
+
 package main
 
 import (
