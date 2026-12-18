@@ -1,0 +1,108 @@
+# WIDTH SEED PLAN_ONLY. Read a brief as data, never as source.
+use "../../lib/iris.nex";
+use "../../lib/iris_brief.nex";
+use "../../lib/film_meter.nex";
+
+fn di_plan(b,w,seed,target) {
+  let palette="teal"; if b[3]==2 { palette="amber"; }
+  let side="left"; if b[4]==2 { side="right"; }
+  let motion="still";
+  if b[2]==48 { motion="contract"; if b[6]==2 { motion="expand"; } }
+  let camera="locked";
+  if b[9]==2 { camera="push"; }
+  if b[9]==3 { camera="pull"; }
+  let plan=concat("{\"scene\":\"iris\",\"width\":",text(w));
+  plan=concat(plan,concat(",\"seed\":",text(seed)));
+  plan=concat(plan,concat(",\"frames\":",text(b[2])));
+  plan=concat(plan,concat(",\"target_p75\":",text(target)));
+  plan=concat(plan,concat(",\"palette\":\"",palette));
+  plan=concat(plan,concat("\",\"window\":\"",side));
+  plan=concat(plan,concat("\",\"motion\":\"",motion));
+  plan=concat(plan,concat("\",\"camera\":\"",camera));
+  return concat(plan,"\"}");
+}
+
+# Reflect the orthographic view off a spherical cap into an environment
+# plane. A divided window sees a sunset, with a separate cool fill.
+fn di_glass(w,h,width,right) {
+  let plate=array(w*h*3); let y=0;
+  while y<h {
+    let x=0;
+    while x<w {
+      let k=3*(w*y+x);
+      let a=(x+0.5-w/2)/width;
+      if right { a=0-a; }
+      let b=(y+0.5-h/2)/width;
+      let nz=sqrt(max(0,1-a*a-b*b));
+      let scale=2*nz/max(0.05,2*nz*nz-1);
+      let u=scale*(a+0.16*b)+0.39;
+      let v=scale*(b-0.16*a)+0.275;
+      let pane=ir_soft(155*(0.173-abs(u)))*ir_soft(155*(0.096-abs(v)));
+      let bars=ir_soft(280*(abs(v+0.032)-0.004))*ir_soft(250*(abs(abs(u)-0.056)-0.005));
+      let line=0.049+0.008*sin(48*u)+0.004*cos(129*u)+0.002*sin(241*u);
+      let sky=ir_soft(220*(line-v));
+      let sun=exp(0-1500*((u-0.009)*(u-0.009)+(v-0.012)*(v-0.012)));
+      let dusk=exp(0-15*abs(v-0.027));
+      let t=pane*bars*(0.16+0.84*sky);
+      let mist=0.16*exp(0-25*(u*u+v*v));
+      let fill=0.69*exp(0-3700*((a-0.207)*(a-0.207)+(b+0.092)*(b+0.092)));
+      let edge=exp(0-54*abs(sqrt(a*a+b*b)-0.51))*ir_sat(0-4*b);
+      plate[k]=255*(mist+t*(0.35+0.64*dusk+sun)+0.58*fill);
+      plate[k+1]=255*(mist+t*(0.52+0.24*dusk+sun)+0.78*fill+0.047*edge);
+      plate[k+2]=255*(mist+t*(0.84-0.38*dusk+sun)+fill+0.12*edge);
+      x=x+1;
+    }
+    y=y+1;
+  }
+  return plate;
+}
+
+fn di_view(layers,w,h,pad,i,reverse,mask,camera) {
+  let sw=w+2*pad; let sh=h+2*pad;
+  let full=ir_frame(layers,sw,sh,w,6.283185307179586*i/48,reverse);
+  # Smoothstep dolly approximation about the optical axis.
+  let zoom=1; let ramp=ir_soft(i/47);
+  if camera==2 { zoom=1+0.18*ramp; }
+  if camera==3 { zoom=1+0.18*(1-ramp); }
+  let rgb=img_affine(full,sw,sh,w,h,1/zoom,0,0,1/zoom,(sw-w/zoom)/2,(sh-h/zoom)/2);
+  let defocus=img_blur(rgb,w,h,max(1,floor(w/350)));
+  return img_mix(rgb,defocus,mask);
+}
+
+fn main() {
+  let w=arg(0); let seed=arg(1); let only=arg(2);
+  assert(w>=160 && w<=1280 && w%16==0);
+  assert(seed>=1 && seed<=1000000 && floor(seed)==seed);
+  let b=ib_parse(read("prompt.txt"));
+  let target=90;
+  if b[5]==1 { target=62; }
+  if b[5]==3 { target=122; }
+  let plan=di_plan(b,w,seed,target);
+  write_text("plan.json",plan); print(plan);
+  if only==1 { return 0; }
+  let h=w*9/16; let pad=floor(w*0.0725)+2;
+  let sw=w+2*pad; let sh=h+2*pad;
+  let layers=ir_layers(sw,sh,w,seed,b[3]==2);
+  put(layers,2,di_glass(sw,sh,w,b[4]==2));
+  let mask=img_gradient(w,h,1,w/2,h/2,w,h/2,0,16777215);
+  mask=img_blend(mask,mask,2,1);
+  let reverse=b[6]==2; let camera=b[9];
+  let raw=di_view(layers,w,h,pad,0,reverse,mask,camera);
+  png("before.png",w,h,raw);
+  let source=image_read("before.png");
+  let curve=fm_fit(source[2],raw,w,h,target);
+  let i=0;
+  while i<b[2] {
+    let frame=raw;
+    if i>0 { frame=di_view(layers,w,h,pad,i,reverse,mask,camera); }
+    let prefix="frame_0"; if i<10 { prefix="frame_00"; }
+    let name=concat(concat(prefix,text(i)),".png");
+    png(name,w,h,img_curve(frame,curve));
+    if i==0 {
+      let actual=image_read(name);
+      if abs(fm_meter(actual[2],w,h)-target)>3 { error("meter: final PNG outside brief"); }
+    }
+    i=i+1;
+  }
+  if b[2]==48 { ir_score(reverse); }
+}

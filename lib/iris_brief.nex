@@ -1,0 +1,88 @@
+# Small bilingual phrase grammar, not a bag of keywords. Consume the
+# entire input. Unsupported modifiers must never become silent defaults.
+fn ib_fold(s) {
+  if len(s)>512 { error("brief: max 512 bytes"); }
+  let out=" "; let i=0; let lower="abcdefghijklmnopqrstuvwxyz";
+  while i<len(s) {
+    let c=s[i]; let part=slice(s,i,i+1);
+    if c>=65 && c<=90 { part=slice(lower,c-65,c-64); }
+    if c==195 && i+1<len(s) {
+      i=i+1; let v=s[i]%32;
+      if i>=len(s) || s[i]<128 || s[i]>191 { error("brief: invalid letter"); }
+      if v==1 { part="a"; } else {
+        if v==9 { part="e"; } else {
+          if v==13 { part="i"; } else {
+            if v==19 { part="o"; } else {
+              if v==26 { part="u"; } else { error("brief: unsupported letter"); }
+            }
+          }
+        }
+      }
+    } else {
+      if c==32 || c==10 || c==13 || c==9 || c==44 || c==46 || c==59 || c==58 {
+        part=" ";
+      } else {
+        if !(c>=65 && c<=90) && !(c>=97 && c<=122) { error("brief: unsupported character"); }
+      }
+    }
+    if part!=" " || out[len(out)-1]!=32 { out=concat(out,part); }
+    i=i+1;
+  }
+  if out[len(out)-1]!=32 { out=concat(out," "); }
+  return out;
+}
+fn ib_match(s,i,word) {
+  let end=i+len(word);
+  return end<len(s) && s[end]==32 && slice(s,i,end)==word;
+}
+fn ib_rule(rules,slot,value,words) {
+  let start=0; let j=0;
+  while j<=len(words) {
+    if j==len(words) || words[j]==124 {
+      push(rules,slice(words,start,j)); push(rules,slot); push(rules,value); start=j+1;
+    }
+    j=j+1;
+  }
+}
+fn ib_parse(prompt) {
+  let s=ib_fold(prompt); let rules=list();
+  ib_rule(rules,0,1,"crea|genera|quiero|un|una|el|de|del|con|y|a|an|make|create|of|the|with|and|macro|primer plano|close up");
+  ib_rule(rules,1,1,"iris|iris humano|human iris");
+  ib_rule(rules,2,1,"foto|imagen|fotografia|image|still|photo");
+  ib_rule(rules,2,48,"video|clip");
+  ib_rule(rules,3,1,"turquesa|teal|turquoise");
+  ib_rule(rules,3,2,"ambar|amber");
+  ib_rule(rules,4,1,"reflejo de ventana a la izquierda|reflejo de una ventana a la izquierda|ventana a la izquierda|window reflection on the left|left window reflection");
+  ib_rule(rules,4,2,"reflejo de ventana a la derecha|reflejo de una ventana a la derecha|ventana a la derecha|window reflection on the right|right window reflection");
+  ib_rule(rules,5,1,"luz tenue|luz baja|dim light|low light");
+  ib_rule(rules,5,2,"luz natural|natural light");
+  ib_rule(rules,5,3,"luz intensa|bright light");
+  ib_rule(rules,6,1,"la pupila se contrae|pupila que se contrae|pupila se contrae|pupil contracts|contracting pupil");
+  ib_rule(rules,6,2,"la pupila se dilata|pupila que se dilata|pupila se dilata|pupil expands|pupil dilates|dilating pupil");
+  ib_rule(rules,7,1,"vetas doradas|fibras doradas|golden fibers|golden streaks");
+  ib_rule(rules,8,1,"dos segundos|two seconds|sonido sincronizado|synchronized sound");
+  ib_rule(rules,9,1,"camara fija|locked camera|static camera");
+  ib_rule(rules,9,2,"acercamiento suave|acercamiento de camara|slow push in|gentle push in");
+  ib_rule(rules,9,3,"alejamiento suave|alejamiento de camara|slow pull back|gentle pull back");
+  let state=array(10); let i=1;
+  while i<len(s) {
+    let j=0; let best=0; let slot=0; let value=0;
+    while j<len(rules) {
+      let word=rules[j];
+      if len(word)>best && ib_match(s,i,word) {
+        best=len(word); slot=rules[j+1]; value=rules[j+2];
+      }
+      j=j+3;
+    }
+    if best==0 { error(concat("brief: unsupported phrase near ",slice(s,i,len(s)))); }
+    if state[slot]!=0 && state[slot]!=value { error(concat("brief: conflicting phrase ",slice(s,i,i+best))); }
+    state[slot]=value; i=i+best+1;
+  }
+  if state[1]==0 || state[2]==0 || state[3]==0 { error("brief: specify iris, image/video and teal/amber"); }
+  if state[2]==1 && (state[6]!=0 || state[8]!=0 || state[9]>1) { error("brief: motion, timing or sound require video"); }
+  if state[4]==0 { state[4]=1; }
+  if state[5]==0 { state[5]=2; }
+  if state[6]==0 { state[6]=1; }
+  if state[9]==0 { state[9]=1; }
+  return state;
+}

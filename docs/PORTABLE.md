@@ -45,3 +45,36 @@ The separate border check covers a clamped-texture regression. The first
 version had mean absolute adjacent-row channel variation 0.63 at the
 upper center of frame 24. Padding the sampling domain brought it to 3.64.
 This fixture-specific check does not score arbitrary prompts or realism.
+
+## Director · controlled bilingual brief and feedback
+
+See [the agent guide](../tools/portable/START.md) for the complete interface.
+The portable kit runs the grammar, scene and meter in NEX. It accepts
+one subject with a bounded set of ES/EN phrases. The grammar normalizes
+case, vowel accents and separators, takes the longest known phrase,
+rejects conflicting slots and stops on unknown tokens. It does not
+understand arbitrary syntax, negation, or relationships between objects.
+A successful plan confirms recognized controls, not semantic fidelity.
+
+In a clean kit on a Linux host with Node, compare the decoded PNG tests
+and the clip digests across engines. Keep Python assertions enabled.
+
+```sh
+python3 -Bu tests/director_check.py "$D/kit" > "$D/native.log"
+NEX_ENGINE=wasm python3 -Bu tests/director_check.py "$D/kit" > "$D/wasm.log"
+diff -u "$D/native.log" "$D/wasm.log"
+```
+
+The first stored PNG is metered on a regular grid at step max(1,
+floor(width/192)). The 75th percentile uses integer weights 54/183/19
+on display RGB, not radiometric exposure. For target T and observation
+P, multiply gain by T(255-P)/(P(255-T)), clamp to [0.2,6], apply
+255gx/(255-x+gx) to each channel of the original render and measure the
+encoded proof. Stop within three levels, reject saturation or failure
+after four iterations. The entire shot shares one curve to avoid
+frame-to-frame pumping. This controls the opening exposure only.
+
+The tests check independent luminance measurements, dim/bright changes
+on identical source pixels, the side of the window and pupil trajectory
+under a camera push. The camera uses a 2D crop. No general camera
+simulation, anatomical accuracy or pretrained model is implied.
