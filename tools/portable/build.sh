@@ -11,11 +11,11 @@ build() {
 build wasip1 wasm nex.wasm
 build linux amd64 nex-linux-amd64
 build linux arm64 nex-linux-arm64
-cp tools/portable/nex tools/portable/nex.mjs tools/portable/demo.sh LICENSE NOTICE "$dest/"
+cp tools/portable/nex tools/portable/nex.mjs tools/portable/demo.sh tools/portable/iris.sh LICENSE NOTICE "$dest/"
 cp "$(go env GOROOT)/LICENSE" "$dest/LICENSE-Go"
 cp "$(go env GOROOT)/PATENTS" "$dest/PATENTS-Go"
 mkdir -p "$dest/examples/creator" "$dest/docs"
 cp -R lib "$dest/"
-cp examples/creator/eclipse.nex examples/creator/tideglass*.nex examples/creator/transit.nex "$dest/examples/creator/"
+cp examples/creator/iris.nex examples/creator/eclipse.nex examples/creator/tideglass*.nex examples/creator/transit.nex "$dest/examples/creator/"
 cp docs/STUDIO.md "$dest/docs/"
 cp tools/portable/START.md "$dest/"

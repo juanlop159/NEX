@@ -171,3 +171,5 @@ resource use. This experiment does not port the entire STUDIO API.
 [Offline Linux and WASI kit](docs/PORTABLE.md) compares the same 48
 frames, sound and video in two runtimes. Provider-specific execution,
 model quality and general GPU lowering remain independent gates.
+
+The [Iris study](docs/PORTABLE.md#iris-acceptance-study) adds a bounded check of visual direction, timing, audio and edit preservation. Open-ended prompt adherence remains unmeasured.

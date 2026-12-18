@@ -1,7 +1,7 @@
 name: Portable creator
 on:
   push:
-    branches: [local/creator-portable]
+    branches: [local/creator-portable, local/creator-iris]
 permissions:
   contents: read
 jobs:
@@ -24,3 +24,8 @@ jobs:
           go test -tags nexoffline ./...
           sh tools/portable/build.sh "$RUNNER_TEMP/kit"
           python3 tests/portable_check.py "$RUNNER_TEMP/kit"
+      - name: Verify iris direction, pigment edits, sound and texture
+        run: |
+          python3 tests/iris_check.py "$RUNNER_TEMP/kit"
+          python3 tests/iris_border_check.py "$RUNNER_TEMP/kit"/iris.*/frame_024.png
+          NEX_ENGINE=wasm python3 tests/iris_check.py "$RUNNER_TEMP/kit"
