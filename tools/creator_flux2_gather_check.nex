@@ -1,0 +1,55 @@
+# Compare a scalar gather, a forced window map and the production dispatch.
+# Give each source component a distinct nonzero value, including on tile seams.
+use "../lib/flux2_vae_conv.nex";
+fn fgw_fixture(h,w,c,tile,boxed) {
+  let x=fv_zero(h,w,c,tile); let t=0;
+  while t<len(x) {
+    let a=x[t]; let i=0;
+    if boxed==1 {
+      let b=list();
+      while i<len(a) { push(b,t*tile*c+i+1); i=i+1; }
+      x[t]=b;
+    } else {
+      while i<len(a) { a[i]=t*tile*c+i+1; i=i+1; }
+    }
+    t=t+1;
+  }
+  return x;
+}
+fn fgw_equal(a,b) {
+  assert(len(a)==len(b)); let i=0;
+  while i<len(a) { assert(a[i]==b[i]); i=i+1; }
+  return 1;
+}
+fn main() {
+  let ph=mf_int(arg(0),1,512); let pw=mf_int(arg(1),1,512);
+  let c=mf_int(arg(2),1,512); let k=mf_int(arg(3),1,3);
+  let scale=mf_int(arg(4),1,2); let tile=mf_int(arg(5),1,1024);
+  let first=arg(6); let rows=arg(7); let boxed=mf_int(arg(8),0,1);
+  let repeats=mf_int(arg(9),0,64); let mode=mf_int(arg(10),0,1);
+  let h=ph*scale; let w=pw*scale;
+  assert(h<=512 && w<=512 && ph*pw*c<=1048576);
+  assert(rows*k*k*c*repeats<=8388608);
+  let x=fgw_fixture(ph,pw,c,tile,boxed);
+  let fast=fv_gather_reuse(x,h,w,c,k,tile,first,rows,scale);
+  let ref=fv_gather_scalar(x,h,w,c,k,tile,first,rows,scale);
+  fgw_equal(fast,ref);
+  fgw_equal(fv_gather_view(x,h,w,c,k,tile,first,rows,scale),ref);
+  let i=0; let y=fast; let checksum=0; let start=seconds();
+  while i<repeats {
+    if mode==0 { y=fv_gather_scalar(x,h,w,c,k,tile,first,rows,scale); }
+    else { y=fv_gather_reuse(x,h,w,c,k,tile,first,rows,scale); }
+    checksum=checksum+y[(i*101)%len(y)]; i=i+1;
+  }
+  let elapsed=seconds()-start;
+  fgw_equal(y,ref);
+  let t=0;
+  while t<len(x) {
+    let a=x[t]; let j=0;
+    while j<len(a) { assert(a[j]==t*tile*c+j+1); j=j+1; }
+    t=t+1;
+  }
+  print("NEX-FLUX2-GATHER/1");
+  if repeats==0 { print(y); } else { print(elapsed); print(checksum); }
+  print("END NEX-FLUX2-GATHER/1");
+}
