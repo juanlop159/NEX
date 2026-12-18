@@ -44,3 +44,37 @@ Esta compilación experimental Apache-2.0 omite el actualizador. El medio
 se sintetiza mediante código. No se incluyen modelos de texto a imagen ni
 se garantiza disponibilidad o gratuidad del entorno de ejecución.
 Código del proyecto en https://github.com/juanlop159/NEX
+
+## Iris · encargo verificable para macro y sonido
+
+Ejemplo de encargo en lenguaje natural
+
+> Un iris turquesa con vetas doradas junto a la pupila. El reflejo de
+> una ventana se queda arriba a la izquierda. Con la luz, la pupila se
+> contrae durante un segundo y vuelve a abrirse en el siguiente. El
+> acorde crece con la luz. Luego cambia sólo el turquesa por ámbar.
+
+El agente traduce el encargo a parámetros o edita NEX. Conserva literalmente
+la semilla, cámara y duración al cambiar sólo el color.
+
+```sh
+sh iris.sh still 640 731 teal contract
+sh iris.sh clip 320 731 teal contract
+sh iris.sh clip 320 731 amber contract
+```
+
+Cada carpeta nueva incluye brief.json, fuente, PNG y, para clip, iris.avi
+y resonance.wav. Orden obligatorio de argumentos después de iris.sh
+
+- still o clip (48 cuadros, 24 fps)
+- ancho 160 a 1536 múltiplo de 16, formato 16:9
+- semilla 1 a 1000000 para la estructura de fibras
+- teal o amber
+- contract o expand para el primer segundo
+
+Empieza con 320, inspecciona los cuadros 0, 12, 24, 36, 47 y los bordes.
+Usa 1280 sólo con tiempo y memoria suficientes. La geometría y el reflejo
+están en lib/iris.nex. Para cambiar el pedido modifica las funciones en una
+copia. No sustituyas silenciosamente un sujeto, movimiento o estilo ajeno
+a esta escena. Si el pedido excede la plantilla, escribe otra escena y
+declara qué partes pudiste comprobar. La simulación es artística.

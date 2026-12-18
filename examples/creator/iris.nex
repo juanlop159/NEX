@@ -1,0 +1,25 @@
+# WIDTH COUNT SEED AMBER REVERSE. 48 frames at 24 fps.
+use "../../lib/iris.nex";
+fn main() {
+  let w=arg(0); let count=arg(1); let seed=arg(2);
+  let warm=arg(3); let reverse=arg(4);
+  assert(w>=160 && w<=1536 && w%16==0);
+  assert(count==1 || count==48);
+  assert(seed>=1 && seed<=1000000 && floor(seed)==seed);
+  assert((warm==0 || warm==1) && (reverse==0 || reverse==1));
+  let h=w*9/16;
+  # Guard the full displacement plus the bilinear footprint.
+  let pad=floor(w*0.0725)+2;
+  let sw=w+2*pad; let sh=h+2*pad;
+  let layers=ir_layers(sw,sh,w,seed,warm);
+  let i=0;
+  while i<count {
+    let phase=6.283185307179586*i/48;
+    let prefix="frame_0"; if i<10 { prefix="frame_00"; }
+    let full=ir_frame(layers,sw,sh,w,phase,reverse);
+    let view=img_affine(full,sw,sh,w,h,1,0,0,1,pad,pad);
+    png(concat(concat(prefix,text(i)),".png"),w,h,view);
+    i=i+1;
+  }
+  if count==48 { ir_score(reverse); }
+}
