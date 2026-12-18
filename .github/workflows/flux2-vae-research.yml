@@ -140,6 +140,7 @@ jobs:
           nex="$PWD/bin/nex-${{ matrix.target }}"
           python3 -Bu tests/flux2_vae_check.py "$nex" --cpu-gemm
           python3 -Bu tests/qwen_klein_vae_check.py "$nex" --cpu-gemm
+          python3 -Bu tests/qwen_klein_vae_check.py "$nex" --cpu-gemm --wide --route run
       - name: Measure isolated gathers and a full synthetic decoder separately
         run: |
           nex="$PWD/bin/nex-${{ matrix.target }}"
