@@ -165,3 +165,7 @@ with a 32/64 reference cap and 32/64 stability matched the hosted RGB24
 digest from #107 after a one-frame pause. Criteria for broader use include
 cross-platform native replication, additional scene content and measured
 resource use. This experiment does not port the entire STUDIO API.
+
+## Metal preview experiment
+
+[The Tideglass M4 experiment](docs/TIDEGLASS_METAL.md) records precision, GPU time and process memory for a pinned scene. General lowering and the 0.2 gate remain open.
