@@ -1,0 +1,67 @@
+# Eclipse / editable two-second loop. WIDTH COUNT (1 for a still, 48 for video).
+use "../../lib/studio.nex";
+
+fn corona(w,h,t) {
+  let x=w*0.5; let y=h*0.5;
+  let phase=6.283185307179586*t;
+  let ink=st_rgb(4,5,18);
+  let ice=st_rgb(42,136,219);
+  let copper=st_rgb(255,82,29);
+  let pearl=st_rgb(255,234,166);
+  let r=h*0.287;
+  let field=st_field(w+h,h+h,43,h*0.32,6);
+  let mist=st_crop(field,w+h,h+h,h*(0.5+0.34*sin(phase)),h*(0.5+0.34*cos(phase)),w,h);
+  let light=img_gradient(w,h,0,x-r,y-r,x+r,y+r,ice,copper);
+  let base=img_mix(st_solid(w,h,ink),light,mist);
+  let radial=st_orb(w,h,x,y,h*0.74,16777215);
+  let fall=array(256); let ring=array(256); let i=0;
+  while i<256 {
+    let d=(1-i/255)*0.74-0.287;
+    fall[i]=255*exp(0-6*abs(d));
+    ring[i]=255*exp(0-160*abs(d));
+    i=i+1;
+  }
+  let rays=img_displace(img_curve(radial,fall),w,h,mist,h*0.12);
+  let bg=img_blend(base,rays,2,1);
+  let arc=img_blend(img_curve(radial,ring),light,2,1);
+  bg=img_blend(bg,arc,1,1);
+  let sx=x+r*cos(phase); let sy=y+r*sin(phase);
+  bg=img_blend(bg,st_orb(w,h,sx,sy,h*0.25,copper),3,0.68);
+  bg=img_blend(bg,st_orb(w,h,sx,sy,h*0.075,pearl),1,1);
+  let mask=array(256); i=0;
+  while i<256 {
+    mask[i]=255*st_clamp(1+((1-i/255)*0.74-0.287)*255,0,1);
+    i=i+1;
+  }
+  let disk=img_gradient(w,h,1,x+r*0.7,y+r,x-r,y-r,st_rgb(24,9,23),ink);
+  let image=img_mix(disk,bg,img_curve(radial,mask));
+  image=st_bloom(image,w,h,0.38,0.18,max(2,floor(h/42)),0.85);
+  return st_grain(image,w,h,41,0.05);
+}
+
+fn score() {
+  let rate=24000; let n=2*rate; let s=array(2*n); let i=0;
+  while i<n {
+    let a=6.283185307179586*i/n;
+    let body=0.18*sin(220*a+0.4*sin(a))+0.09*sin(330*a);
+    let bell=0.11*sin(1100*a+1.2*sin(660*a))*(0.5+0.5*cos(2*a));
+    s[2*i]=body+bell*(0.5-0.4*cos(a));
+    s[2*i+1]=body+bell*(0.5+0.4*cos(a));
+    i=i+1;
+  }
+  wav("resonance.wav",rate,s);
+}
+
+fn main() {
+  let w=arg(0); let count=arg(1);
+  assert(w>=160 && w<=1280 && w%16==0);
+  assert(count==1 || count==48);
+  let h=w*9/16; let i=0;
+  while i<count {
+    let prefix="frame_0";
+    if i<10 { prefix="frame_00"; }
+    png(concat(concat(prefix,text(i)),".png"),w,h,corona(w,h,i/48));
+    i=i+1;
+  }
+  if count==48 { score(); }
+}
