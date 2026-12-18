@@ -22,9 +22,9 @@ from worker import MetalHost, TorchHost, contexts, integer, parse_job, require
 def parse_motion(job):
     fields = {'prompt','end','negative','width','height','frames','fps','steps',
               'seed','guidance','share'}
-    require(type(job) is dict and set(job)-{'memory'}==fields, 'invalid sequence fields')
+    require(type(job) is dict and set(job)-{'memory','joint'}==fields, 'invalid sequence fields')
     require(job.get('memory','spatial') in ('spatial','moments'),'invalid memory')
-    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory')}
+    base = {k:v for k,v in job.items() if k not in ('frames','fps','end','share','memory','joint')}
     a = parse_job(dict(base,regions=[]))
     parse_job(dict(base,prompt=job['end'],regions=[]))
     require(a.prompt.strip()!=job['end'].strip(), 'different prompts required')
@@ -32,6 +32,9 @@ def parse_motion(job):
     require(integer(job['fps'],1,24) and 48000%job['fps']==0, 'invalid frame rate')
     require(type(job['share']) in (float,int) and 0<=job['share']<=.85,'invalid sharing')
     require(job['frames']*a.steps*a.width*a.height<=64000000,'pixel-step budget')
+    if 'joint' in job:
+        from articulation import validate
+        validate(job)
     return a
 
 
@@ -62,12 +65,15 @@ class Memory:
 
     @staticmethod
     def moments(x):
+        if type(x).__module__.startswith('mlx'):
+            import mlx.core as mx
+            x = x.astype(mx.float32)
         if hasattr(x,'dim'):  # torch
             mean = x.mean(dim=1,keepdim=True)
             variance = x.var(dim=1,keepdim=True,unbiased=False)
         else:  # MLX or NumPy
             mean = x.mean(axis=1,keepdims=True)
-            variance = x.var(axis=1,keepdims=True)
+            variance = ((x-mean)**2).mean(axis=1,keepdims=True)
         return mean,(variance+1e-5)**.5
 
     def apply(self,key,value):
@@ -82,12 +88,14 @@ class Memory:
             self.previous[key]=state
             return value
         require(key in self.anchor,'missing anchor')
-        # Store raw projections. Never mix prompt embeddings or queries.
+        # Keep the previous raw projection or its statistics, before mixing.
         anchor,prior = self.anchor[key],self.previous[key]
         self.previous[key]=state
         if self.mode=='moments':
             mean,sd = (.65*a+.35*b for a,b in zip(anchor,prior))
             context = (value-state[0])*(sd/state[1])+mean
+            if type(value).__module__.startswith('mlx'):
+                context = context.astype(value.dtype)
         else:
             context = .65*anchor+.35*prior
         return (1-self.weight)*value+self.weight*context
@@ -112,6 +120,13 @@ def run(opts,job,tmp):
     start = time.monotonic()
     a = parse_motion(job)
     a.nex = opts.nex.resolve()
+    binary = digest(a.nex)
+    metal = opts.backend=='metal'
+    sources = ['temporal.nex','motion.py','sample.nex','render.py','worker.py',
+               'sd15_mlx.py' if metal else 'sd15_torch.py']
+    if 'joint' in job:
+        sources.extend(['joint.nex','articulation.py'])
+    fingerprints = {f:digest(HERE/f) for f in sources}
     track,sharing = plan(a.nex,job,tmp)
     a.regions = [dict(prompt=job['end'])]
     ids,proofs = contexts(a,opts.weights/'tokenizer',tmp)
@@ -119,26 +134,30 @@ def run(opts,job,tmp):
     sampler = Sampler(a,tmp)
     paths = verified(opts.weights)
     memory = Memory(job.get('memory','spatial'))
-    metal = opts.backend=='metal'
     host = (MetalHost(paths,ids,memory.adapt) if metal else
             TorchHost(paths,ids,opts.backend,memory.adapt))
     first,last = host.ctx
     host.ctx = [first if t==0 else last if t==1 else
                 (1-t)*first+t*last for t in track]
-    states = [(sampler.noise*float(sampler.grid[0]),np.zeros_like(sampler.noise)) for _ in track]
-    opts.out.mkdir(parents=True,exist_ok=False)
-    timings = []
-    for step,timestep in enumerate(sampler.times):
-        begin = time.monotonic()
-        for i,(x,prev) in enumerate(states):
-            memory.start(i,sharing[step])
-            z = x/math.hypot(1,sampler.grid[step])
-            prediction = host.predict(z,i,float(timestep))
-            if sharing[step]:
-                require(len(memory.seen)==18,'incomplete temporal attention')
-            states[i]=sampler.step(step,x,prediction,prev)
-        timings.append(time.monotonic()-begin)
-        print(f"{step+1}/{a.steps}: {timings[-1]:.3f}s",flush=True)
+    if 'joint' in job:
+        from articulation import render
+        memory.start(0,0)
+        states,timings = render(sampler,a,host,tmp,track,job['joint'])
+    else:
+        states = [(sampler.noise*float(sampler.grid[0]),np.zeros_like(sampler.noise)) for _ in track]
+        opts.out.mkdir(parents=True,exist_ok=False)
+        timings = []
+        for step,timestep in enumerate(sampler.times):
+            begin = time.monotonic()
+            for i,(x,prev) in enumerate(states):
+                memory.start(i,sharing[step])
+                z = x/math.hypot(1,sampler.grid[step])
+                prediction = host.predict(z,i,float(timestep))
+                if sharing[step]:
+                    require(len(memory.seen)==18,'incomplete temporal attention')
+                states[i]=sampler.step(step,x,prediction,prev)
+            timings.append(time.monotonic()-begin)
+            print(f"{step+1}/{a.steps}: {timings[-1]:.3f}s",flush=True)
     frames = []
     for i,(x,_) in enumerate(states):
         rgb = host.decode(x)
@@ -150,15 +169,16 @@ def run(opts,job,tmp):
         frames.append(dict(file=path.name,sha256=digest(path),
                            latent=hashlib.sha256(x.tobytes()).hexdigest()))
     encode_movie(opts.nex,opts.out,job['fps'],len(frames))
-    sources = ['temporal.nex','motion.py','sample.nex','render.py','worker.py',
-               'sd15_mlx.py' if metal else 'sd15_torch.py']
+    require(fingerprints=={f:digest(HERE/f) for f in sources} and binary==digest(a.nex),
+            'sources or NEX executable changed during generation')
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     receipt = dict(version='nex-motion/1',backend=opts.backend,**host.stats(),
                    os=platform.system(),arch=platform.machine(),python=platform.python_version(),
-                   numpy=np.__version__,nex_sha256=digest(a.nex),weights=WEIGHTS,job=job,
-                   source_sha256={f:digest(HERE/f) for f in sources},tokenization=proofs,
+                   numpy=np.__version__,nex_sha256=binary,weights=WEIGHTS,job=job,
+                   source_sha256=fingerprints,tokenization=proofs,
                    noise_sha256=hashlib.sha256(sampler.noise.tobytes()).hexdigest(),
-                   frames=frames,track=track,sharing=sharing,step_seconds=timings,
+                   frames=frames,track=track,sharing=sharing,
+                   **({'frame_seconds':timings} if 'joint' in job else {'step_seconds':timings}),
                    movie_sha256=digest(opts.out/'motion.avi'),audio='silent PCM',
                    process_rss_bytes=rss if sys.platform=='darwin' else rss*1024,
                    elapsed_s=time.monotonic()-start)
