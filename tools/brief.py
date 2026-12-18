@@ -229,6 +229,11 @@ def execute(a,folder,neural,motion,job):
                         '--weights',str(a.weights.resolve()),'--nex',exe,'--backend',a.backend,'--out','render']+extra+
                        (['--landmarks',str(a.landmarks.resolve())] if a.landmarks and not motion else []))
                 status['result'] = 'render/receipt.json'
+                if a.mosaic is not None:
+                    invoke([sys.executable,'-B',str(NEURAL/'consistency.py'),
+                            '--folder','render','--out','checked'])
+                    status['consistent'] = 'checked/consistent.png'
+                    status['quality'] = 'checked/quality.json'
                 if a.inbetween:
                     invoke([sys.executable,'-B',str(NEURAL/'inbetween.py'),'--nex',exe,
                             '--source','render','--out','double'])

@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT/'tools/neural'
 sys.path[:0] = [str(ROOT/'tools'),str(HERE)]
 from brief import expand
+from consistency import consistent
 from inbetween import confidence, mid, read, run
 from layers import cubic, mapping, rows
 from mosaic import decode, lift, refine, validate, windows
@@ -130,6 +131,24 @@ def mosaic(nex,tmp):
     assert np.all(decode(obj,got,tiles)==64)
 
 
+def color(nex,tmp):
+    rng = np.random.default_rng(945)
+    for kind in ('random','saturated','solid'):
+        base = rng.integers(0,256,(73,91,3),dtype='uint8')
+        raw = rng.integers(0,256,(146,182,3),dtype='uint8')
+        if kind=='saturated':
+            base = np.where(base<128,0,255).astype('uint8')
+        elif kind=='solid':
+            base.fill(190)
+            raw.fill(250)
+        out,metrics = consistent(base,raw)
+        assert metrics['maximum_luma_transfer']<=10
+        assert np.array_equal(out.reshape(73,2,91,2,3).sum(axis=(1,3)),4*base.astype('i'))
+        if kind=='solid':
+            assert np.all(out==190)
+    reject(consistent,base,base)
+
+
 def archive(nex,tmp):
     folder = tmp/'source'
     folder.mkdir()
@@ -163,7 +182,7 @@ if __name__=='__main__':
         raise SystemExit('enable assertions')
     os.environ['NEX_NO_UPDATE'] = '1'
     nex = Path(sys.argv[1]).resolve()
-    for fn in (fields,mixture,mosaic,archive):
+    for fn in (fields,mixture,mosaic,color,archive):
         with tempfile.TemporaryDirectory() as t:
             fn(nex,Path(t))
         print('PASS',fn.__name__)
