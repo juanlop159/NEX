@@ -10,7 +10,7 @@ from features import geometry
 from motion import parse_motion
 from pose import assess, observe
 from render import WEIGHTS, digest
-from review import read_image
+from review import read_image, detail_energy
 
 
 def portrait(frame,rgb):
@@ -55,6 +55,15 @@ def evaluate(folder,mode,observer):
     if (d['version']!='nex-motion/1' or d['weights']!=WEIGHTS or
             len(d['frames'])!=job['frames'] or digest(folder/'motion.avi')!=d['movie_sha256']):
         raise ValueError('incomplete or inconsistent sequence')
+    n = job['frames']
+    if len(d['track'])!=n or len(d['sharing'])!=job['steps']:
+        raise ValueError('missing temporal schedule')
+    for i,value in enumerate(d['track']):
+        t = i/(n-1)
+        if not math.isclose(value,t*t*(3-2*t),abs_tol=1e-14,rel_tol=0):
+            raise ValueError('invalid motion trajectory')
+    if len(set(r['sha256'] for r in d['frames']))<n:
+        raise ValueError('repeated image in generated sequence')
     files = [folder/f'frame_{i:03d}.png' for i in range(job['frames'])]
     pixels = [read_image(folder,r,path.name) for path,r in zip(files,d['frames'])]
     if any(frame.shape[:2]!=(job['height'],job['width']) for frame in pixels):
@@ -65,6 +74,7 @@ def evaluate(folder,mode,observer):
     flags = set()
     rows,angles,deltas = [],[],[]
     anchor = None
+    previous_yaw = None
     for i,(frame,rgb) in enumerate(zip(frames,pixels)):
         row = dict(file=files[i].name)
         if i:
@@ -85,18 +95,28 @@ def evaluate(folder,mode,observer):
                     flags.add('missing-yaw')
                 else:
                     row['yaw_degrees'] = round(math.degrees(yaw[0][0]),3)
+                    if previous_yaw is not None and abs(row['yaw_degrees']-previous_yaw)>25:
+                        flags.add('yaw-jump')
+                    previous_yaw = row['yaw_degrees']
                     if mode=='turn':
-                        angles.append(row['yaw_degrees'])
+                        angles.append(previous_yaw)
                 try:
                     nose,patches,tilt = portrait(frame,rgb)
                     row['eye_angle'] = round(tilt,3)
                     if mode=='tilt':
                         angles.append(tilt)
                     row['nose_offset'] = round(nose,5)
+                    energy = float(np.mean([detail_energy(p) for p in patches]))
                     if i==0:
                         anchor = patches
+                        source_energy = energy
                     if anchor is not None:
                         row['feature_mae'] = round(float(np.abs(patches-anchor).mean()/255),6)
+                        if source_energy>0:
+                            ratio = energy/source_energy
+                            row['feature_detail_ratio'] = round(ratio,5)
+                            if ratio<.55:
+                                flags.add('feature-detail-loss')
                 except ValueError:
                     flags.add('unreliable-feature-geometry')
         elif mode=='wave':
@@ -129,10 +149,24 @@ def evaluate(folder,mode,observer):
                 decision='reject' if flags else 'inspect-manually')
 
 
+def compact(report):
+    # All flags survive compaction. Detailed measurements stay on disk.
+    return dict(decision=report['decision'],flags=report['flags'],frames=len(report['frames']),
+                change_degrees=report['change_degrees'],pixel_mae=report['pixel_mae'])
+
+
 if __name__=='__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('folder',type=Path)
     p.add_argument('--mode',choices=['turn','wave','tilt'],required=True)
     p.add_argument('--landmarks',type=Path,required=True)
+    p.add_argument('--compact',type=Path,metavar='REPORT',
+                   help='save the full review to a fresh file and print a short decision')
     a = p.parse_args()
-    print(json.dumps(evaluate(a.folder,a.mode,lambda files: observe(a.landmarks,files)),indent=2))
+    report = evaluate(a.folder,a.mode,lambda files: observe(a.landmarks,files))
+    if a.compact:
+        with a.compact.open('x') as f:
+            f.write(json.dumps(report,indent=2)+'\n')
+        print(json.dumps(compact(report),separators=(',',':')))
+    else:
+        print(json.dumps(report,indent=2))

@@ -1,0 +1,91 @@
+{
+  "mode": "tilt",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -0.73,
+      "nose_offset": 0.1506,
+      "feature_mae": 0.0,
+      "feature_detail_ratio": 1.0
+    },
+    {
+      "file": "frame_001.png",
+      "pixel_mae": 0.006006,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -1.852,
+      "nose_offset": 0.14884,
+      "feature_mae": 0.034551,
+      "feature_detail_ratio": 0.97959
+    },
+    {
+      "file": "frame_002.png",
+      "pixel_mae": 0.017387,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -2.785,
+      "nose_offset": 0.17903,
+      "feature_mae": 0.056685,
+      "feature_detail_ratio": 0.68096
+    },
+    {
+      "file": "frame_003.png",
+      "pixel_mae": 0.019982,
+      "faces": 1,
+      "yaw_degrees": 45.0,
+      "eye_angle": -1.917,
+      "nose_offset": 0.133,
+      "feature_mae": 0.057621,
+      "feature_detail_ratio": 0.70503
+    },
+    {
+      "file": "frame_004.png",
+      "pixel_mae": 0.022032,
+      "faces": 1,
+      "yaw_degrees": 45.0,
+      "eye_angle": -8.837,
+      "nose_offset": 0.16683,
+      "feature_mae": 0.062026,
+      "feature_detail_ratio": 0.75447
+    },
+    {
+      "file": "frame_005.png",
+      "pixel_mae": 0.020787,
+      "faces": 1,
+      "yaw_degrees": 45.0,
+      "eye_angle": -11.515,
+      "nose_offset": 0.13389,
+      "feature_mae": 0.065666,
+      "feature_detail_ratio": 0.63688
+    },
+    {
+      "file": "frame_006.png",
+      "pixel_mae": 0.015213,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -11.31,
+      "nose_offset": 0.19259,
+      "feature_mae": 0.065709,
+      "feature_detail_ratio": 0.63577
+    },
+    {
+      "file": "frame_007.png",
+      "pixel_mae": 0.00665,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -11.282,
+      "nose_offset": 0.17491,
+      "feature_mae": 0.069254,
+      "feature_detail_ratio": 0.65665
+    }
+  ],
+  "pixel_mae": 0.015437,
+  "rotation_range_degrees": 10.786,
+  "change_degrees": -10.552,
+  "flags": [
+    "yaw-jump"
+  ],
+  "decision": "reject"
+}

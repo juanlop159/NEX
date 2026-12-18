@@ -1,0 +1,140 @@
+{
+  "version": "nex-motion/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 3634157802,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 512,
+    "height": 512,
+    "steps": 20,
+    "guidance": 5,
+    "seed": 334,
+    "prompt": "a color photograph of one open hand showing the palm, stop gesture, five fingers spread wide apart, wrist, whole hand in frame, plain slate blue background, soft north window light, smooth natural skin, subtle palm lines",
+    "negative": "fist, fingernails, multiple hands, bent fingers, overlapping fingers, missing fingers, cracked, scars, extreme contrast, cropped, text, logos, watermark, painting",
+    "share": 0,
+    "frames": 6,
+    "fps": 4,
+    "end": "a color photograph of one open hand showing the palm, waving towards the right, five fingers spread wide apart, wrist, whole hand in frame, plain slate blue background, soft north window light, smooth natural skin, subtle palm lines",
+    "joint": {
+      "pivot": [
+        196,
+        420
+      ],
+      "degrees": -18,
+      "reach": 295,
+      "restart": 14
+    }
+  },
+  "source_sha256": {
+    "temporal.nex": "858f71404f6f42c7ec01ca05d55cf9be22488cbf173adc23abde0b2f793b61ad",
+    "motion.py": "a576fd4bd9e82b822fd3ce43f46fa3f636160087e4b9397f1dfdc65f10c117fc",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "worker.py": "607137be888facf6b3fd983948e58ca959dfb1ff4dd772e0835d1cd1b6ced4c4",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "joint.nex": "5ac8e0c78ff7b2104596eb766e3d174c3d101d64cffe0a46e58673d3c57b88d0",
+    "articulation.py": "6ac4f43c73a659249ca7c3f92c05fcfe2449da36a1ecb4f9f49f183ce5dfda30"
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "6f118148346e4b6fb62683fc71e3ceab7c3ba99b80b94b7337cece6d4a15435f",
+      "negative_prompt_sha256": "7626c6cd4ce58048c52b05ecc251c0dccdeb0e9c24ba556e7ea8af21cdc20969"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "9e9e34cef02659f5f1b8072ba04499dbbb7050eff75a89d2f4b4345be7371cdb",
+      "negative_prompt_sha256": "7626c6cd4ce58048c52b05ecc251c0dccdeb0e9c24ba556e7ea8af21cdc20969"
+    }
+  ],
+  "noise_sha256": "1038c2ff00bfd39fde1a3c3f80ed1ca6372c3855e60cddfa9c530ea7138e4ad1",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "sha256": "ef2af792499e0ccc2e284bc7caa9989e381a45404481e9e2bfd089492c30738a",
+      "latent": "5d07958dd88a001e95ff91531adc7596b9f5d387a23dc7f058195f9adda6e883"
+    },
+    {
+      "file": "frame_001.png",
+      "sha256": "82d6782596aec4310467559572763f8c6e461f0495172e4e0bf09c7294b7ca1a",
+      "latent": "4e9c07506c59000148189fc5dd87e31c6dba543606d3b2c7b6dc08fb054e2333"
+    },
+    {
+      "file": "frame_002.png",
+      "sha256": "5b9cffdc2a735e86992c961c3b5e63adc8a63c5fffc24c5ea50f6885000874d7",
+      "latent": "e7a10731f813a0ca6c91677c52c58d497c4fd97db2935e493853429d48b078e4"
+    },
+    {
+      "file": "frame_003.png",
+      "sha256": "d4330cffad32ca803b73b3573b454b6e461ae068657390485e6528f9725822f3",
+      "latent": "e6ada8539be1323892c67015c652f35c800e606d57cb7ab7b751ecb9cc713176"
+    },
+    {
+      "file": "frame_004.png",
+      "sha256": "ef2479c5d9333b7bddc3f54fd92af75f97bfcb2d817474339f1f2539a239f1ff",
+      "latent": "89536d9b0779fb0899f8d90cc6e2d43dd46c7e1ca8231f6ffa2eda0c8e10c2c8"
+    },
+    {
+      "file": "frame_005.png",
+      "sha256": "3ab6eaa55855106af89f5f017e4d3f047de3bc4b599843c658093679a648e394",
+      "latent": "c48b4ae91dc634fbede8340ce0409a313cdec3c052cf44377ddf727f25b1e165"
+    }
+  ],
+  "track": [
+    0.0,
+    0.10400000000000002,
+    0.3520000000000001,
+    0.648,
+    0.8960000000000001,
+    1.0
+  ],
+  "sharing": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "frame_seconds": [
+    19.212003333028406,
+    6.335975374560803,
+    6.30447612516582,
+    6.322265666909516,
+    6.333603833336383,
+    6.327561041805893
+  ],
+  "movie_sha256": "0f9fed1163a372d925e1a1ada059520ee6be9a5980cf3011e6e79465ed1734ab",
+  "audio": "silent PCM",
+  "process_rss_bytes": 1869168640,
+  "elapsed_s": 59.97217662492767
+}
