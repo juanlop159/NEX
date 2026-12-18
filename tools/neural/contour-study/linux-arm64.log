@@ -1,0 +1,8 @@
+Linux aarch64
+PASS all 8192 RGB samples, clipped windows, chroma, truncation
+{"example":"hand","full_bytes":349,"brief_bytes":123,"expanded_sha256":"cf456f31520138636765d73a2303403351258cd75d3e77b6fd012046bdbbcb4f"}
+{"example":"retry","full_bytes":497,"brief_bytes":34,"expanded_sha256":"638a0d999c117ae2266296693066bf644b6a3d8dc865a18af6d5fae20e01886e"}
+{"example":"video","full_bytes":794,"brief_bytes":117,"expanded_sha256":"031d5e575c3c83cb17a2f16dc3b1c2c3f90028dc741220096335a7ab3291129b"}
+{"example":"hands","count":4}
+{"example":"titles","count":3}
+PASS 4096 lifted values, 7 refusals, 49152 RGB pixels including untouched exterior

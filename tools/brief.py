@@ -69,6 +69,23 @@ def expand(request):
     return target
 
 
+def series(request):
+    """Expand one sweep without a Cartesian product or silent overrides."""
+    if type(request) is not dict or 'vary' not in request:
+        return [expand(request)]
+    varying = request['vary']
+    if type(varying) is not dict or len(varying)!=1 or type(request.get('set',{})) is not dict:
+        raise ValueError('vary one existing scalar field')
+    field,values = next(iter(varying.items()))
+    if field in request.get('set',{}) or type(values) is not list or not 2<=len(values)<=4:
+        raise ValueError('vary takes two to four values, separate from set')
+    base = {k:v for k,v in request.items() if k!='vary'}
+    jobs = [expand({**base,'set':{**base.get('set',{}),field:v}}) for v in values]
+    if any(job in jobs[:i] for i,job in enumerate(jobs)):
+        raise ValueError('duplicate jobs')
+    return jobs
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--request',type=Path,required=True)
@@ -76,21 +93,38 @@ def main():
     p.add_argument('--nex',type=Path)
     p.add_argument('--backend',choices=['cpu','metal','cuda'])
     p.add_argument('--weights',type=Path)
+    p.add_argument('--landmarks',type=Path)
     p.add_argument('--render',action='store_true')
     a = p.parse_args()
     if not __debug__ or a.out.exists() or a.request.stat().st_size>8192:
         p.error('enable assertions and use a fresh directory and request <=8192 bytes')
     request = json.loads(a.request.read_bytes(),object_pairs_hook=unique)
-    job = expand(request)
+    jobs = series(request)
     still = 'image' in request
     if a.render and (not a.nex or (still and not (a.backend and a.weights))):
         p.error('render requires --nex and, for images, --backend and --weights')
     if still:
         sys.path.insert(0,str(NEURAL))
         from worker import parse_job
-        parse_job(job)
+        for job in jobs:
+            parsed = parse_job(job)
+            if a.render and parsed.auto_features and not (a.landmarks and a.landmarks.is_file()):
+                p.error('feature protection requires --landmarks')
     folder = a.out.resolve()
     folder.mkdir(parents=True,exist_ok=False)
+    if len(jobs)==1:
+        print(encode(execute(a,folder,still,jobs[0])))
+        return
+    results = []
+    for i,job in enumerate(jobs,1):
+        item = folder/str(i)
+        item.mkdir()
+        results.append(dict(folder=item.name,**execute(a,item,still,job)))
+        (folder/'manifest.json').write_text(encode(results)+'\n')
+    print(encode({'count':len(results),'manifest':'manifest.json'}))
+
+
+def execute(a,folder,still,job):
     filename = 'job.json' if still else 'edit.json'
     raw = encode(job).encode()
     (folder/filename).write_bytes(raw)
@@ -104,7 +138,8 @@ def main():
                                       stdout=subprocess.PIPE if capture else log, timeout=1800).stdout
             if still:
                 invoke([sys.executable,'-B',str(NEURAL/'worker.py'),'--job',filename,
-                        '--weights',str(a.weights.resolve()),'--nex',exe,'--backend',a.backend,'--out','render'])
+                        '--weights',str(a.weights.resolve()),'--nex',exe,'--backend',a.backend,'--out','render']+
+                       (['--landmarks',str(a.landmarks.resolve())] if a.landmarks else []))
                 status['result'] = 'render/receipt.json'
             else:
                 cmd = [exe,'run',str(ROOT/'tools/creator_render.nex')]
@@ -114,7 +149,7 @@ def main():
                 invoke(cmd+['0','0'])
                 invoke([exe,'movie','.',str(job['fps']),str(meta['frames']),'film.avi'])
                 status['result'] = 'film.avi'
-    print(encode(status))
+    return status
 
 
 if __name__=='__main__':

@@ -85,10 +85,19 @@ def review(folder):
     base = read_image(folder, outputs[0], 'image.png')
     if base.shape[:2] != (d['job']['height'],d['job']['width']):
         raise ValueError('wrong canvas size')
+    from worker import parse_job
+    job = parse_job(d['job'])
+    locks = job.protect
+    if job.auto_features:
+        from features import resolve
+        record = d.get('features',{})
+        locks = resolve(record.get('frame',{}),job.width,job.height)
+        if locks != record.get('boxes'):
+            raise ValueError('feature bounds mismatch')
     results = []
     for i,r in enumerate(regions,1):
         candidate = read_image(folder, outputs[i], f'region-{i}.png')
-        for x,y,w,h in d['job'].get('protect', []):
+        for x,y,w,h in locks:
             if not np.array_equal(base[y:y+h,x:x+w],candidate[y:y+h,x:x+w]):
                 raise ValueError('change in protected pixels')
         results.append(inspect(base,candidate,r['box']))

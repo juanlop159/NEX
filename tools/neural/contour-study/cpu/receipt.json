@@ -1,0 +1,299 @@
+{
+  "version": "nex-neural-detail/1",
+  "backend": "cpu",
+  "torch": "2.12.0",
+  "threads": 4,
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "source_sha256": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "detail.nex": "7a7a5128ee4346d2373431651a8e44d92b38f430f37af2c155a6191a63938a85",
+    "worker.py": "2b8ba5e51c6454ae40046ae50882ddbc7a69eacba3c2b0064fcc6d7752491446",
+    "sd15_torch.py": "455e88b3cf0f888486fd20fee865774647f7e73ed876bf34427de0479732f488",
+    "features.py": "7b35f6e09cef18cf67672900351a195fdc7182df22c890ac560e11143f37460c",
+    "pose.py": "7ee415fa35f1b3ea8cacf856f044c34dceef77695747871690b6e86af793a932"
+  },
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 384,
+    "height": 448,
+    "steps": 16,
+    "guidance": 5.5,
+    "seed": 211,
+    "prompt": "portrait photograph of a young adult woman with freckles, a hand resting against her cheek, looking into the lens, olive sweater, warm indirect window light, dark brown background, natural skin, 85mm analog film",
+    "negative": "deformed, extra fingers, fused fingers, missing fingers, plastic skin, doll, illustration, rendering, text, watermark, blurry",
+    "regions": [
+      {
+        "box": [
+          80,
+          0,
+          192
+        ],
+        "restart": 7,
+        "seed": 74,
+        "prompt": "close up photograph of a young adult woman with dark hair, detailed brown eyes, natural skin, focused expression, soft daylight"
+      },
+      {
+        "box": [
+          144,
+          72,
+          192
+        ],
+        "restart": 6,
+        "seed": 17,
+        "prompt": "close up of a woman's hand with fingers gently touching her cheek, gray knitted sweater, natural skin, window light"
+      }
+    ],
+    "protect": "features"
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "19fe0a57e3b681cbade148d1890250be2da4e8e8a325e703122e4e8dca2008e6",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "af4e9146a6fc4818c280b59779010ecf5f9b7f130e4bf00e23309595340cddca",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "fc4b936b3a7b1ad0b43908ca91a93c0de0df041c7bba7f4580ef1148cc5a4d3d",
+      "negative_prompt_sha256": "db96db280ae9a033f300955eca9a7e831691370c073249595ab08e56e85655fa"
+    }
+  ],
+  "noise_sha256": "35e1b74feddea17dcb7c8688092cb1af2892cb89b3c9d3ede259e101b7fae6de",
+  "latent_sha256": "1a68a6718e7f9c10dbdcbef13b18818fcaf7edd2d6eef99c8f94e77c283f397d",
+  "outputs": [
+    {
+      "file": "image.png",
+      "sha256": "4fa23a10e4811eafa3b837f114ef4e8d4a81a2ad28193d91a1644af10bbae9a9",
+      "steps": 16,
+      "elapsed_s": 46.37468220805749,
+      "model_s": 26.636497083120048,
+      "sampler_s": 4.28813895676285
+    },
+    {
+      "file": "region-1.png",
+      "sha256": "a49f76eb6c6d5eb57f16d9f4278fcabf6be63e592d25421e2d6d220698ea2fe3",
+      "steps": 9,
+      "elapsed_s": 11.696411457844079,
+      "model_s": 8.014075790997595,
+      "sampler_s": 2.300717251840979,
+      "sigma": 1.543702038993913
+    },
+    {
+      "file": "region-2.png",
+      "sha256": "13791a743182666e7c2602fc590ddb0325e5263dce08a9cc42ea3d235faf269a",
+      "steps": 10,
+      "elapsed_s": 12.755574500188231,
+      "model_s": 8.867361958138645,
+      "sampler_s": 2.5309321666136384,
+      "sigma": 2.2321545443585515
+    }
+  ],
+  "elapsed_s": 76.43867420777678,
+  "process_rss_bytes": 4758224896,
+  "features": {
+    "frame": {
+      "faces": [
+        {
+          "box": [
+            [
+              0.33712589740753174,
+              0.036221712827682495,
+              0.3386431038379669,
+              0.2902655303478241
+            ]
+          ],
+          "leftEye": [
+            [
+              0.41907411183145804,
+              0.12129244959335139
+            ],
+            [
+              0.4352044236845751,
+              0.11360313319888782
+            ],
+            [
+              0.4599605568830265,
+              0.1131595138007917
+            ],
+            [
+              0.4757458314416958,
+              0.1214403227260501
+            ],
+            [
+              0.4586666872135492,
+              0.12424987764497786
+            ],
+            [
+              0.43546319156306,
+              0.1257285916707911
+            ]
+          ],
+          "nose": [
+            [
+              0.524395524787181,
+              0.12927751225321238
+            ],
+            [
+              0.4942051147552826,
+              0.16705865647779916
+            ],
+            [
+              0.4974829286831328,
+              0.193601572376088
+            ],
+            [
+              0.5131819540105411,
+              0.19093989058985894
+            ],
+            [
+              0.5292260065400463,
+              0.19153137447006685
+            ],
+            [
+              0.5378518379777315,
+              0.19005266044425362
+            ],
+            [
+              0.5466501880626407,
+              0.19064414432446153
+            ],
+            [
+              0.5445799844806558,
+              0.16528419618658852
+            ]
+          ],
+          "outerLips": [
+            [
+              0.48454418152660494,
+              0.23308324032553607
+            ],
+            [
+              0.5004157154088862,
+              0.22687263795688573
+            ],
+            [
+              0.5162872492911674,
+              0.22199288513193682
+            ],
+            [
+              0.5275008402525092,
+              0.22361947229044876
+            ],
+            [
+              0.5385418923819252,
+              0.2209577818536328
+            ],
+            [
+              0.5483753543501777,
+              0.22361947229044876
+            ],
+            [
+              0.5571737044350868,
+              0.22820348750058717
+            ],
+            [
+              0.5637293322907873,
+              0.23337898659093348
+            ],
+            [
+              0.5540683889697586,
+              0.24151191373290626
+            ],
+            [
+              0.5413021705528056,
+              0.24683528595595128
+            ],
+            [
+              0.5275008402525092,
+              0.248609737596575
+            ],
+            [
+              0.50800645514793,
+              0.24890548386197242
+            ],
+            [
+              0.48833955139612684,
+              0.24565230954494854
+            ],
+            [
+              0.4697077494353161,
+              0.2397374534416956
+            ]
+          ],
+          "rightEye": [
+            [
+              0.5835687345051124,
+              0.11574726767125831
+            ],
+            [
+              0.5704574787937116,
+              0.10864944380758956
+            ],
+            [
+              0.5495829646960431,
+              0.11116325246111991
+            ],
+            [
+              0.5376793193305076,
+              0.11944406138637831
+            ],
+            [
+              0.5518256869252518,
+              0.12092277541219154
+            ],
+            [
+              0.5711475533826071,
+              0.12114457646065269
+            ]
+          ]
+        }
+      ]
+    },
+    "boxes": [
+      [
+        154,
+        31,
+        35,
+        32
+      ],
+      [
+        200,
+        29,
+        31,
+        32
+      ],
+      [
+        183,
+        51,
+        33,
+        42
+      ],
+      [
+        174,
+        92,
+        49,
+        26
+      ]
+    ],
+    "observer_sha256": "db4c53e42d8cbef50f74764f76399f099701e7b6e18ea1f2ac148f02c93f11bd"
+  }
+}

@@ -102,3 +102,6 @@ sampler, decoder and regional checks. The geometry and contrast rules
 are exploratory. Use unseen prompts to evaluate generalization.
 
 [Local study with successes and failures](loop-study/README.md).
+
+[Generated face locks, texture transfer and small batches](contour-study/README.md)
+include runnable examples and a seven-digit failure case.

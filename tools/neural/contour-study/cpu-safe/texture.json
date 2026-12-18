@@ -1,0 +1,31 @@
+{
+  "source_sha256": "f8367d5d15df8f9bb0a53360e47dd5bb9b75197acb813d4c8d30bdf08721c194",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "receipt_sha256": "7862cdaa767c0fa1e23b2a7c7a05bcd2be96756ee7d7e3baa72bc907ffd550c3",
+  "variants": [
+    {
+      "parent": "region-1.png",
+      "parent_flags": [],
+      "file": "texture-1.png",
+      "sha256": "091ab28e3015c53898270ccd91396c19e8e32508356372d15c064a4cb3b46819",
+      "peak": 10,
+      "review": {
+        "changed_pixels": 22341,
+        "exterior_changes": 0,
+        "detail_ratio": 0.9938802399398773,
+        "layout_rms": 0.0015231567667797208,
+        "core_ssim": 0.9512278494931009,
+        "flags": [],
+        "disposition": "inspect-manually"
+      }
+    },
+    {
+      "parent": "region-2.png",
+      "parent_flags": [
+        "structure-drift"
+      ],
+      "skipped": "parent-rejected"
+    }
+  ],
+  "elapsed_s": 0.5219080415554345
+}

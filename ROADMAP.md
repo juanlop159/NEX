@@ -184,3 +184,11 @@ template edits for images and STUDIO videos. Open gates include external
 Linux full inference, palm orientation, anatomy under occlusion, identity
 across poses, independent comparisons and learned video. Token counts
 cover JSON request payloads only.
+
+### Facial features, texture and compact variations
+
+[Contour experiments](tools/neural/contour-study/README.md) test automatic
+same-shot feature protection, bounded NEX luminance edits, spread-hand
+silhouette checks and two to four edits per assistant request. Still open
+are independent anatomy benchmarks, portable feature observation, identity
+through movement and full off-machine neural rendering.

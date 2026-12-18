@@ -56,6 +56,48 @@ def open_hand(observation, width, height):
                 min_tip_gap=round(gap,3), extension=[round(v,3) for v in ratios])
 
 
+def silhouette(point, rgb):
+    """Cross-sections of the four upright fingers. Only for flat, high contrast poses."""
+    import numpy as np
+    height,width = rgb.shape[:2]
+    bases = np.array([point(k+'MCP') for k in 'IMRP'])
+    tips = np.array([point(k+'TIP') for k in 'IMRP'])
+    origin = bases.mean(axis=0)
+    scale = np.linalg.norm(bases[0]-bases[-1])
+    forward = tips[1:3].mean(axis=0)-origin
+    forward /= max(1e-6,np.linalg.norm(forward))
+    side = np.array([-forward[1],forward[0]])
+    if min((tips-origin)@forward) < .55*scale:
+        return dict(flags=['unexpected-finger-direction'],sections=[])
+    counts = []
+    aligned = 0
+    # A predicted joint can land on an extra digit. Require four distinct
+    # foreground runs, one per projected finger, at two independent heights.
+    for level in (.45,.60,.75,.90):
+        middle = origin+forward*level*scale
+        if min((tips-middle)@forward)<0:
+            continue
+        line = middle+np.linspace(-1.25,1.25,251)[:,None]*scale*side
+        x,y = np.rint(line).astype(int).T
+        inside = (x>=0)&(x<width)&(y>=0)&(y<height)
+        row = rgb[y.clip(0,height-1),x.clip(0,width-1)].astype(float)
+        a = (middle-bases)@forward/np.maximum(1e-6,(tips-bases)@forward)
+        projected = ((bases+(tips-bases)*a[:,None])-middle)@side/scale
+        labels = np.rint(projected*100+125).astype(int)
+        if labels.min()<0 or labels.max()>250 or not inside[labels].all():
+            continue
+        # Relative to the four local samples, with no fixed skin colour.
+        diff = np.linalg.norm(row[:,None]-row[labels],axis=-1).min(axis=1)
+        fg = np.convolve(((diff<60)&inside).astype(float),np.ones(5),'same')>=3
+        bounds = np.flatnonzero(np.diff(np.r_[False,fg,False]))
+        runs = [(l,r) for l,r in bounds.reshape(-1,2) if r-l>=7]
+        counts.append(len(runs))
+        if len(runs)==4 and all(l<=p<r for (l,r),p in zip(runs,sorted(labels))):
+            aligned += 1
+    return dict(flags=[] if aligned>=2 else ['uncertain-silhouette'],
+                sections=counts, aligned=aligned)
+
+
 def assess(observation, file, width, height):
     # Vision can predict two tips even when there is no visible gap. For a
     # spread pose on a contrasting background, also test the distal silhouette.
@@ -99,6 +141,9 @@ def assess(observation, file, width, height):
     if min(gaps) < 45:
         stats['flags'].append('gap-not-visible')
     stats['gap_contrast'] = gaps
+    evidence = silhouette(point,rgb)
+    stats['flags'].extend(evidence.pop('flags'))
+    stats.update(evidence)
     return stats
 
 
