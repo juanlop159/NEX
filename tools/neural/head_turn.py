@@ -23,7 +23,7 @@ def validate(job):
                 and integer(p[1],0,job['height']-1) and integer(p[2],24,192)
                 and integer(p[3],-90,90),'invalid head calibration')
     require(0<abs(head['start'][3]-head['finish'][3])<=90,'invalid head arc')
-    require(integer(head['restart'],math.ceil(job['steps']*.55),job['steps']-2),
+    require(integer(head['restart'],math.ceil(job['steps']*.40),job['steps']-2),
             'invalid head restart')
     require(type(head['features']) in (float,int) and 0<=head['features']<=.9,
             'invalid feature strength')
@@ -83,6 +83,7 @@ class HeadGuide(FeatureGuide):
 
 
 def render(sampler,a,host,tmp,track,head,features):
+    history = []
     n = len(track)
     states,timings,proofs = [None]*n,[None]*n,[None]*n
     for i in [0,n-1,*range(1,n-1)]:
@@ -93,24 +94,27 @@ def render(sampler,a,host,tmp,track,head,features):
         if start:
             grid,proofs[i] = project(a,tmp,head,t)
             features.maps.append((grid,t))
+            # Both anchors started at the same noise. Their solver states
+            # at the same sigma preserve that correlation across the shot.
+            # Let the model redraw the silhouette and newly exposed parts.
+            x,prev = [(1-t)*a0+t*a1 for a0,a1 in zip(*history)]
             anchors = [states[j][0][0] for j in (0,n-1)]
-            value,confidence = transfer(anchors,grid,t,8)
-            outside = (1-t)*anchors[0]+t*anchors[1]
-            support = np.minimum(1,confidence*3)
-            target = (outside+support*(value-outside))[None]
-            x = x+target
-        prev = np.zeros_like(x)
+            target,confidence = transfer(anchors,grid,t,8)
+            target = target[None]
+            confidence = confidence[None]
+        else:
+            prev = np.zeros_like(x)
         for k in range(start,a.steps):
+            if not start and k==head['restart']:
+                history.append((x.copy(),prev.copy()))
             z = x/math.hypot(1,sampler.grid[k])
             eps = host.predict(z,i,float(sampler.times[k]))
-            if start and k==start:
-                _,prev = sampler.step(k,x,eps,prev)
             x,prev = sampler.step(k,x,eps,prev)
-            if start:
-                keep = target+float(sampler.grid[k+1])*sampler.noise
-                weight = 1-.55*confidence[None]*(k-start+1)/(a.steps-start)
-                x = keep+weight*(x-keep)
-                prev = target+weight*(prev-target)
+            if start and k<start+3:
+                # Gradually release the interior. Leave late texture to SD.
+                correction = .22*(1-(k-start)/3)*confidence*(target-prev)
+                x = x+correction
+                prev = prev+correction
         states[i] = (x,prev)
         timings[i] = time.monotonic()-begin
         print(f'frame {i}, {a.steps-start} evaluations, {timings[i]:.2f}s',flush=True)
