@@ -96,7 +96,7 @@ def main():
         refused(parse_motion,dict(jointjob,joint={**jointjob['joint'],**bad}))
     refused(parse_motion,dict(jointjob,share=.1))
     refused(parse_motion,dict(jointjob,memory='moments'))
-    for name,mode in (('wrist','wave'),('tilt','tilt')):
+    for name,mode in (('wrist','wave'),('tilt','tilt'),('guided','tilt'),('palm','wave')):
         source=HERE/'motion-study'/name
         data=json.loads((source/'receipt.json').read_bytes())
         observations=[json.loads(row) for row in (source/'observations.jsonl').read_text().splitlines()]
@@ -121,6 +121,14 @@ def main():
             assert 'missed-joint-target' in evaluate(dst,mode,lambda _:observations)['flags']
             (dst/'frame_000.png').write_bytes(b'truncated')
             refused(evaluate,dst,mode,lambda _:observations)
+    study = HERE/'motion-study'
+    lean = json.loads((study/'unguided-receipt.json').read_bytes())
+    guided = json.loads((study/'guided/receipt.json').read_bytes())
+    assert len(lean['frames'])==len(guided['frames'])==8
+    assert [row['latent'] for row in lean['frames']]==[row['latent'] for row in guided['frames']]
+    assert lean['frames'][0]['sha256']==guided['frames'][0]['sha256']
+    assert digest(study/'unguided.png')==lean['frames'][-1]['sha256']
+    assert lean['frames'][-1]['sha256']!=guided['frames'][-1]['sha256']
     print('PASS archived frames, exact AVI replay, missing observation, wrong direction and corruption')
     print('PASS prompt budget, spatial and moment memory, CFG isolation, reset, rotation guards')
 

@@ -1,0 +1,95 @@
+# NEX short motion experiment
+
+A trusted assistant with NEX, Python, NumPy and the [portable worker
+dependencies and verified weights](PORTABLE.md) can render these jobs.
+The executor supplies the compute. SD 1.5 and TAESD remain still-image
+networks under their own licenses. There is no trained temporal model
+here. Every output has a generated latent and a neural decode. Pose
+controls are explicit geometric priors. No source photograph, reference
+video or frame interpolation service is used.
+
+## Try it
+
+Use a clean build and fresh output directories. First inspect the full
+text, dimensions, per-frame steps and defaults.
+
+```sh
+python3 -B tools/brief.py --request examples/brief/guided.json --out output/inspect
+python3 -B tools/brief.py --request examples/brief/guided.json --out output/take \
+  --render --nex "$NEX" --backend metal --weights "$NEX_WEIGHTS"
+```
+
+Read `output/take/render/motion.avi` and the PNGs there. The NEX movie
+encoder requires a stereo track, so this preview contains silence. Check
+receipt.json for model, sampler, seed, frame and source hashes, time
+and memory. The host uses MLX on Metal or PyTorch on CPU. CUDA is
+experimental and untested. Never assume a particular assistant can run
+the worker or has free compute. An interrupted sequence must be started
+again in a fresh directory.
+
+A preset is a revision-specific JSON object under [motions](motions).
+To repeat a scene with different endpoints, use a single literal {}
+slot in the scene and exactly two phrases.
+
+```json
+{"motion":"turn","scene":"studio portrait of an adult violinist, {}, blue background","poses":["looking ahead","turning to the left"]}
+```
+
+The two expansions are subject to the existing printable ASCII, 256-byte
+and tokenizer limits. Existing scalar edits and a single bounded `vary`
+sweep work as in [Loop](LOOP.md). Changing a seed or the framing can
+move the subject away from a joint. Inspect the base before reusing
+pixel coordinates. A request changing angles can look like
+`{"motion":"guided","set":{"joint.degrees":-8}}`.
+
+## What the two paths do
+
+- Prompt tracks share initial noise. NEX evaluates a smoothstep timeline,
+  a strength schedule and separate DPM++ histories. The temporary host
+  blends endpoint CLIP contexts and optionally shares previous and
+  first-frame self-attention keys and values across nine upsampling
+  blocks at the same denoising step. Spatial sharing can suppress
+  movement. The moments option transfers channel statistics instead.
+  Negative and positive guidance rows remain separate. The two endpoint
+  descriptions cannot guarantee a requested pose.
+- Joint tracks set share to zero. The first frame starts from noise.
+  NEX maps a portion of the four-channel latent about a pivot at output
+  pixel coordinates. Positive angles are clockwise. A smooth radial
+  boundary and a lower falloff limit the map. Each later pose restarts
+  from this prior at the selected noise level with a reset solver history.
+  NEX keeps calculating diffusion steps, the host blends the prescribed
+  prior back during denoising. Joint coordinates and reach are manual.
+  There is no skeleton, hidden surface prediction or 3D head model.
+- Joint features optionally blend the first frame's half-resolution
+  TAESD activation map with each subsequent activation before the last
+  refinement layers. The NEX motion field guides sampling. This is
+  neural feature reuse with geometric guidance. It can preserve errors,
+  bend the background, blur eyes or cause ghost edges. Do not use
+  an appearance score as proof of personal identity.
+- Bounds are 2–16 frames, 4–30 steps, at most 64 million pixel-steps
+  per job and 1–24 fps dividing 48 kHz. Joint travel is capped at 25°.
+  Text, pose and frame count stay editable. No profile turn has passed
+  in the current study.
+
+## Review
+
+On macOS with the Apple SDK and Pillow, compile the optional observer.
+Use the absolute path of a trusted executable. Use mode tilt for a
+head inclination, turn for a yaw change, or wave for a spread hand.
+
+```sh
+swiftc tools/neural/landmarks.swift -o output/landmarks
+python3 -B tools/neural/motion_review.py output/take/render --mode tilt \
+  --landmarks output/landmarks --compact output/take/review.json
+```
+
+The short reply keeps every flag and the full measurements remain on
+disk. Require manual review. The checks include missing subjects,
+duplicate frames, abrupt changes, unstable yaw, insufficient rotation
+and a missed joint target. The minimum travel is 5°. For a joint
+the endpoint allowance is the greater of 3° and 25% of the command.
+These are experimental diagnostics. Landmarks may be wrong even at
+high confidence. The AVI checksum, each PNG and the stored trajectory
+are checked separately. A receipt is not a cryptographic signature.
+
+[Visual study and replay commands](motion-study/README.md)

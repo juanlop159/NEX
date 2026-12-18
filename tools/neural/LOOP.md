@@ -105,3 +105,7 @@ are exploratory. Use unseen prompts to evaluate generalization.
 
 [Generated face locks, texture transfer and small batches](contour-study/README.md)
 include runnable examples and a seven-digit failure case.
+
+[Short motion jobs](MOTION.md) use the motion key, a two-pose scene or
+a bounded latent joint. They keep generated frame receipts and reuse
+the same compact request interface.

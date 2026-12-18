@@ -1,0 +1,89 @@
+{
+  "mode": "tilt",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -0.73,
+      "nose_offset": 0.1506,
+      "feature_mae": 0.0,
+      "feature_detail_ratio": 1.0
+    },
+    {
+      "file": "frame_001.png",
+      "pixel_mae": 0.001799,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -1.238,
+      "nose_offset": 0.15413,
+      "feature_mae": 0.042421,
+      "feature_detail_ratio": 0.97449
+    },
+    {
+      "file": "frame_002.png",
+      "pixel_mae": 0.005433,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -2.368,
+      "nose_offset": 0.1278,
+      "feature_mae": 0.046339,
+      "feature_detail_ratio": 0.86936
+    },
+    {
+      "file": "frame_003.png",
+      "pixel_mae": 0.006841,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -2.152,
+      "nose_offset": 0.14156,
+      "feature_mae": 0.055662,
+      "feature_detail_ratio": 0.75131
+    },
+    {
+      "file": "frame_004.png",
+      "pixel_mae": 0.007202,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -3.787,
+      "nose_offset": 0.19601,
+      "feature_mae": 0.054804,
+      "feature_detail_ratio": 0.69729
+    },
+    {
+      "file": "frame_005.png",
+      "pixel_mae": 0.006622,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -5.382,
+      "nose_offset": 0.18294,
+      "feature_mae": 0.068353,
+      "feature_detail_ratio": 0.66696
+    },
+    {
+      "file": "frame_006.png",
+      "pixel_mae": 0.004969,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -10.228,
+      "nose_offset": 0.09926,
+      "feature_mae": 0.074894,
+      "feature_detail_ratio": 0.63912
+    },
+    {
+      "file": "frame_007.png",
+      "pixel_mae": 0.002165,
+      "faces": 1,
+      "yaw_degrees": 0.0,
+      "eye_angle": -12.092,
+      "nose_offset": 0.1055,
+      "feature_mae": 0.076335,
+      "feature_detail_ratio": 0.60541
+    }
+  ],
+  "pixel_mae": 0.005005,
+  "rotation_range_degrees": 11.362,
+  "change_degrees": -11.362,
+  "flags": [],
+  "decision": "inspect-manually"
+}

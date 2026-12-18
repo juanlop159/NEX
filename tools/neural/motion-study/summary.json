@@ -1,0 +1,199 @@
+{
+  "control": {
+    "decision": "reject",
+    "flags": [
+      "insufficient-rotation"
+    ],
+    "frames": 6,
+    "change_degrees": 0.0,
+    "pixel_mae": 0.049158,
+    "elapsed": 71.61,
+    "rss": 1225900032,
+    "mlx": 3028882928,
+    "full": 405,
+    "short": 34,
+    "feature_mae": 0.135129,
+    "feature_detail_ratio": 1.03485
+  },
+  "turn": {
+    "decision": "reject",
+    "flags": [
+      "insufficient-rotation"
+    ],
+    "frames": 6,
+    "change_degrees": 0.0,
+    "pixel_mae": 0.016503,
+    "elapsed": 71.85,
+    "rss": 1274527744,
+    "mlx": 3050379508,
+    "full": 405,
+    "short": 34,
+    "feature_mae": 0.105439,
+    "feature_detail_ratio": 0.84335
+  },
+  "sailor": {
+    "decision": "reject",
+    "flags": [
+      "insufficient-rotation",
+      "unreliable-feature-geometry"
+    ],
+    "frames": 6,
+    "change_degrees": 0.0,
+    "pixel_mae": 0.008444,
+    "elapsed": 74.2,
+    "rss": 1453522944,
+    "mlx": 3050379508,
+    "full": 384,
+    "short": 41,
+    "feature_mae": 0.08371,
+    "feature_detail_ratio": 1.08007
+  },
+  "cpu": {
+    "decision": "reject",
+    "flags": [
+      "expected-one-face",
+      "insufficient-pose-data"
+    ],
+    "frames": 3,
+    "change_degrees": null,
+    "pixel_mae": 0.071108,
+    "elapsed": 31.06,
+    "rss": 4043063296,
+    "mlx": null,
+    "full": 99,
+    "short": 37
+  },
+  "amber32": {
+    "decision": "reject",
+    "flags": [
+      "insufficient-rotation"
+    ],
+    "frames": 6,
+    "change_degrees": 0.0,
+    "pixel_mae": 0.033099,
+    "elapsed": 72.7,
+    "rss": 1869381632,
+    "mlx": 2972916286,
+    "full": 413,
+    "short": 34,
+    "feature_mae": 0.094092,
+    "feature_detail_ratio": 1.04055
+  },
+  "wave2": {
+    "decision": "reject",
+    "flags": [
+      "insufficient-rotation"
+    ],
+    "frames": 4,
+    "change_degrees": -0.451,
+    "pixel_mae": 0.01058,
+    "elapsed": 85.15,
+    "rss": 1799225344,
+    "mlx": 3657259242,
+    "full": 407,
+    "short": 35
+  },
+  "wrist": {
+    "decision": "inspect-manually",
+    "flags": [],
+    "frames": 6,
+    "change_degrees": -16.511,
+    "pixel_mae": 0.020033,
+    "elapsed": 59.51,
+    "rss": 1753923584,
+    "mlx": 3634157802,
+    "full": 589,
+    "short": 32,
+    "exterior": 9.4466
+  },
+  "wrist2": {
+    "decision": "inspect-manually",
+    "flags": [],
+    "frames": 6,
+    "change_degrees": -17.774,
+    "pixel_mae": 0.017754,
+    "elapsed": 59.97,
+    "rss": 1869168640,
+    "mlx": 3634157802,
+    "full": 589,
+    "short": 32,
+    "exterior": 0.4507
+  },
+  "tilt2": {
+    "decision": "reject",
+    "flags": [
+      "yaw-jump"
+    ],
+    "frames": 8,
+    "change_degrees": -10.552,
+    "pixel_mae": 0.015437,
+    "elapsed": 41.34,
+    "rss": 1801388032,
+    "mlx": 2957875414,
+    "full": 532,
+    "short": 34,
+    "exterior": 0.1959,
+    "feature_mae": 0.069254,
+    "feature_detail_ratio": 0.65665
+  },
+  "lean": {
+    "decision": "inspect-manually",
+    "flags": [],
+    "frames": 8,
+    "change_degrees": -11.362,
+    "pixel_mae": 0.005005,
+    "elapsed": 32.86,
+    "rss": 1392590848,
+    "mlx": 2957875414,
+    "full": 531,
+    "short": 32,
+    "exterior": 0.1916,
+    "feature_mae": 0.076335,
+    "feature_detail_ratio": 0.60541
+  },
+  "guide2": {
+    "decision": "inspect-manually",
+    "flags": [],
+    "frames": 8,
+    "change_degrees": -9.929,
+    "pixel_mae": 0.005154,
+    "elapsed": 33.6,
+    "rss": 1660305408,
+    "mlx": 2957875414,
+    "full": 531,
+    "short": 32,
+    "exterior": 0.1915,
+    "feature_mae": 0.038388,
+    "feature_detail_ratio": 0.73053
+  },
+  "guided-cpu": {
+    "decision": "reject",
+    "flags": [
+      "expected-one-face",
+      "incomplete-joint-track",
+      "insufficient-pose-data"
+    ],
+    "frames": 3,
+    "change_degrees": null,
+    "pixel_mae": 0.063137,
+    "elapsed": 23.27,
+    "rss": 3855499264,
+    "mlx": null,
+    "full": 106,
+    "short": 43,
+    "exterior": 1.4121
+  },
+  "palm": {
+    "decision": "inspect-manually",
+    "flags": [],
+    "frames": 6,
+    "change_degrees": -18.236,
+    "pixel_mae": 0.018858,
+    "elapsed": 59.8,
+    "rss": 1795620864,
+    "mlx": 3634157802,
+    "full": 589,
+    "short": 32,
+    "exterior": 0.4505
+  }
+}

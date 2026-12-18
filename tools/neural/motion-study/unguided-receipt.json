@@ -1,0 +1,150 @@
+{
+  "version": "nex-motion/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 2957875414,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "prompt": "close up film portrait of a young adult woman with freckles, looking straight into the camera, dark brown hair, olive sweater, warm indirect window light, dark background, natural skin, 85mm",
+    "end": "close up film portrait of a young adult woman with freckles, slightly tilting her head, dark brown hair, olive sweater, warm indirect window light, dark background, natural skin, 85mm",
+    "negative": "two people, crossed eyes, doll, painting, blur, duplicate, text, watermark, plastic",
+    "width": 384,
+    "height": 448,
+    "frames": 8,
+    "fps": 5,
+    "steps": 16,
+    "seed": 211,
+    "guidance": 5.5,
+    "share": 0,
+    "joint": {
+      "pivot": [
+        185,
+        110
+      ],
+      "degrees": -10,
+      "reach": 155,
+      "restart": 14
+    }
+  },
+  "source_sha256": {
+    "temporal.nex": "858f71404f6f42c7ec01ca05d55cf9be22488cbf173adc23abde0b2f793b61ad",
+    "motion.py": "a576fd4bd9e82b822fd3ce43f46fa3f636160087e4b9397f1dfdc65f10c117fc",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "worker.py": "607137be888facf6b3fd983948e58ca959dfb1ff4dd772e0835d1cd1b6ced4c4",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "joint.nex": "5ac8e0c78ff7b2104596eb766e3d174c3d101d64cffe0a46e58673d3c57b88d0",
+    "articulation.py": "6ac4f43c73a659249ca7c3f92c05fcfe2449da36a1ecb4f9f49f183ce5dfda30"
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "0ad22bfa75ad332d656bebc4001dcd7b4cbd9b4622d009a82873b55e541a3e29",
+      "negative_prompt_sha256": "f7baf429872db5e2502c9b7fb917dceb1256a4d1e310781009cbe042576ba6a0"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "ff528d8728ff72b79c5a88a23e134db529502ecfcb47d33ec339806310cd1cf2",
+      "negative_prompt_sha256": "f7baf429872db5e2502c9b7fb917dceb1256a4d1e310781009cbe042576ba6a0"
+    }
+  ],
+  "noise_sha256": "35e1b74feddea17dcb7c8688092cb1af2892cb89b3c9d3ede259e101b7fae6de",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "sha256": "bfb366efe33c8a18016d06ceeaecffd04a04a23e5055007b2e225a3396b5478a",
+      "latent": "d6b2847ee5fc6ea74620708d3eb2dd80ed346f5a7644011dabd03066b7eea0d3"
+    },
+    {
+      "file": "frame_001.png",
+      "sha256": "93c406d38432a6f5b014db1159d8738756d36528be536698271af427b1f9f884",
+      "latent": "d2dbab408fd1f934b86294eee5de384b24b908450c75896555fdbf26ef00a215"
+    },
+    {
+      "file": "frame_002.png",
+      "sha256": "81f1badd9c9eb43424a4a4a6f1a63a8af1ce30b50f764d307952cc0e1a278f30",
+      "latent": "4ff9159b37cba97238a9775aa883bc475e62d829f3e1573cb36dd167ef59bcd0"
+    },
+    {
+      "file": "frame_003.png",
+      "sha256": "f8ee4b51eeb224722f09687b0f9b561205a410e81f19423fd27381357ebfe9bd",
+      "latent": "3959028c9ce486b925cad2c74ee13ddaca4843c4f8cec51b041687ec76eb8cc6"
+    },
+    {
+      "file": "frame_004.png",
+      "sha256": "e6ef320233e403a4a88113c3b7aed203f640b6a5fa692a566e0bdad8f882a343",
+      "latent": "045138528c8480930d4c41ed1f6c249950e13db53beb986643aa345c7b797cc5"
+    },
+    {
+      "file": "frame_005.png",
+      "sha256": "b052099c4e23558e77d9eb0fb625bc1a962d38377b033bd785591b3809484907",
+      "latent": "84ae749bc8fc73f93612a3e401ac27d6e3d8a7c2a7b55df23cd4c7f819206b63"
+    },
+    {
+      "file": "frame_006.png",
+      "sha256": "e1ce1625e8ce8aab7d6331e3eec6a9fdf609f53ecb432816e16392ebfdc811ec",
+      "latent": "c2e8611be84775d25fafca60453f55259abd7053646c769d9831b5abad956dc0"
+    },
+    {
+      "file": "frame_007.png",
+      "sha256": "113e84ce527938d414fb7f44159df17d9bfc2259da05cfb1fd707ae55c60120c",
+      "latent": "c0fbda65faceb6a8472e7ac36b158de5efde4563ffb7d63e0bcc1a92f2f24818"
+    }
+  ],
+  "track": [
+    0.0,
+    0.0553935860058309,
+    0.19825072886297376,
+    0.39358600583090375,
+    0.6064139941690961,
+    0.8017492711370262,
+    0.9446064139941691,
+    1.0
+  ],
+  "sharing": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "frame_seconds": [
+    10.558753333054483,
+    1.8012119997292757,
+    1.760104457847774,
+    1.775519416667521,
+    1.773213416337967,
+    1.8126697079278529,
+    1.8318556249141693,
+    1.798571459017694
+  ],
+  "movie_sha256": "9de6b45e443da541217c5355bc2e4d331acd7a385a54db6a83d1279bcbb562ae",
+  "audio": "silent PCM",
+  "process_rss_bytes": 1392590848,
+  "elapsed_s": 32.85659287497401
+}

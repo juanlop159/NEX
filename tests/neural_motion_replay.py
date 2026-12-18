@@ -15,7 +15,7 @@ def main():
         raise SystemExit('enable assertions')
     exe=Path(sys.argv[1]).resolve()
     study=Path(__file__).resolve().parents[1]/'tools/neural/motion-study'
-    for name in ('tilt','wrist'):
+    for name in ('tilt','wrist','guided','palm'):
         original=study/name
         d=json.loads((original/'receipt.json').read_bytes())
         fps,count=d['job']['fps'],d['job']['frames']
