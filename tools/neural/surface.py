@@ -48,6 +48,17 @@ def previous_map(previous,current):
     return np.stack(((u-x)*4,visible*current[:,:,2]),axis=2)
 
 
+def cubic(field,x):
+    """Horizontal four-tap Hermite interpolation of an HWC activation grid."""
+    x = np.clip(x,0,field.shape[1]-1)
+    i = x.astype(int)
+    t = (x-i).astype('f')[...,None]
+    y = np.arange(x.shape[0])[:,None]
+    a,b,c,d = (field[y,np.clip(i+k,0,field.shape[1]-1)] for k in (-1,0,1,2))
+    value = b+.5*t*((c-a)+t*((2*a-5*b+4*c-d)+t*(3*(b-c)+d-a)))
+    return np.clip(value,np.minimum(b,c),np.maximum(b,c))
+
+
 class SurfaceGuide(FeatureGuide):
     anchor_count = 1
 
@@ -58,7 +69,10 @@ class SurfaceGuide(FeatureGuide):
             return field
         flow,link,history = self.maps[self.index]
         self.index += 1
-        anchor,mask = resample(self.anchor,flow,2)
+        y,x = np.indices(field.shape[:2],dtype='f')
+        data = interpolate(flow,(x+.5)/2-.5,(y+.5)/2-.5)
+        anchor = cubic(self.anchor,x+data[:,:,0]/2)
+        mask = data[:,:,1:]
         # A new occlusion must clear the prior even if the preceding
         # frame has strong evidence at the same screen position.
         previous,shared = resample(self.last,link,2)

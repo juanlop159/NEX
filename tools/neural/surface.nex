@@ -29,7 +29,7 @@ fn main() {
   if start>0 { sign=0-1; }
   let a=abs(start); let b=abs(yaw);
   let turn=fade((b-a)/(90-a));
-  let eye0=view(0.48,1.12,a); let eye=view(0.48,1.12,b);
+  let eye0=view(0.48,1.12,a); let eye=view(0.48,1.12,b)+0.12*turn;
   let lip0=view(0.09,1.42,a); let lip=view(0.09,1.42,b);
   let ear0=view(1.04,0.20,a); let ear=view(1.04,0.20,b);
   let hide=fade((b-55)/22)-fade((a-55)/22);
@@ -48,12 +48,12 @@ fn main() {
     let orbit=patch(x-eye,y+0.04,0.30,0.23);
     let mouth=patch(x-lip,y-0.86,0.29,0.18);
     let pinna=patch(x-0.47,y-0.43,0.31,0.48);
-    let e=min(1,orbit*1.50)*relief*visible;
-    let m=min(1,mouth*1.35)*relief*visible*0.65;
-    let p=min(1,pinna*1.55)*relief;
+    let e=min(1,orbit*1.85)*relief*visible;
+    let m=min(1,mouth*1.35)*relief*visible*0.84;
+    let p=min(1,pinna*1.55)*relief*0.68;
     let u=dx;
-    u=u+e*(eye0-eye+(x-eye)*0.25*turn-u);
-    u=u+m*(lip0-lip+(x-lip)*0.57*turn-u);
+    u=u+e*(eye0-eye+(x-eye)*0.40*turn-u);
+    u=u+m*(lip0-lip+(x-lip)*0.83*turn-u);
     u=u+p*(0.15*(ear0-ear)-u);
     # Give the mandible a little more projection near the chin.
     u=u+visible*relief*turn*0.05*patch(x+1.35,y-1.24,0.31,0.22);
