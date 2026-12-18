@@ -1,5 +1,7 @@
 # NEX portable • instrucciones para agentes
 
+Para probar la cabeza del David con luz y cámara editables, abre [DAVID.md](DAVID.md).
+
 Usa un entorno de ejecución propio autorizado, aislado y sin secretos. Trabaja
 sobre una copia nueva del kit. Nunca solicites acceso a la máquina del usuario.
 Si solo puedes producir texto, entrega la fuente y explica que falta renderizar.

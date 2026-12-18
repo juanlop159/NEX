@@ -1,0 +1,89 @@
+# KAS2232. The prompt directs a camera and light around a static cast.
+use "../../lib/iris_brief.nex";
+
+fn dv_brief(prompt) {
+  let rules=list();
+  ib_rule(rules,0,1,"crea|un|una|de|del|el|con|y|a|of|the|with|and|create");
+  ib_rule(rules,1,1,"foto|imagen|photo|image|still");
+  ib_rule(rules,1,48,"video|clip");
+  ib_rule(rules,2,1,"david|david de miguel angel");
+  ib_rule(rules,3,1,"busto|bust");
+  ib_rule(rules,3,2,"retrato|portrait");
+  ib_rule(rules,3,3,"primer plano|close up");
+  ib_rule(rules,4,1,"luz desde la izquierda|light from the left");
+  ib_rule(rules,4,2,"luz desde la derecha|light from the right");
+  ib_rule(rules,5,1,"camara hacia la izquierda|orbit left");
+  ib_rule(rules,5,2,"camara hacia la derecha|orbit right");
+  let s=ib_fold(prompt); let b=array(6); let i=1;
+  while i<len(s) {
+    let j=0; let size=0; let slot=0; let value=0;
+    while j<len(rules) {
+      let word=rules[j];
+      if len(word)>size && ib_match(s,i,word) { size=len(word); slot=rules[j+1]; value=rules[j+2]; }
+      j=j+3;
+    }
+    if size==0 { error(concat("unknown David phrase: ",slice(s,i,len(s)))); }
+    if slot>0 && b[slot]!=0 { error("duplicate David instruction"); }
+    b[slot]=value; i=i+size+1;
+  }
+  if b[1]==0 || b[2]==0 { error("specify image or video and David"); }
+  if b[1]==1 && b[5]!=0 { error("motion requires video"); }
+  if b[3]==0 { b[3]=2; }
+  if b[4]==0 { b[4]=2; }
+  if b[1]==48 && b[5]==0 { b[5]=1; }
+  return b;
+}
+
+fn dv_sound(dir) {
+  let mix=array(96000); let i=0;
+  while i<48000 {
+    let t=i/48000; let a=t*6.283185307179586;
+    let pan=0.5+dir*0.22*cos(a/2);
+    let swell=sin(a/2);
+    let s=0.20*swell*(sin(147*a)+0.6*sin(220*a)+0.23*swell*sin(441*a+0.5*sin(a)));
+    mix[i*2]=s*sqrt(1-pan); mix[i*2+1]=s*sqrt(pan); i=i+1;
+  }
+  wav("resonance.wav",24000,mix);
+}
+
+fn main() {
+  let w=arg(0); let only=arg(1);
+  assert(w>=160 && w<=1280 && w%16==0 && floor(w)==w);
+  let b=dv_brief(read("prompt.txt"));
+  let h=w*5/4; let zoom=0.60; let cy=0.30; let shot="portrait";
+  if b[1]==48 { h=w*9/16; zoom=0.73; }
+  if b[3]==1 { zoom=0.44; cy=0; shot="bust"; }
+  if b[3]==3 { zoom=1.14; cy=0.32; shot="close"; }
+  let yaw=0-18; let end=yaw; let dir=1;
+  if b[5]==1 { yaw=0-5; end=0-48; }
+  if b[5]==2 { yaw=0-48; end=0-5; dir=0-1; }
+  let p=array(8); p[4]=cy; p[5]=55; p[6]=24;
+  if b[4]==1 { p[5]=0-55; }
+  let plan=concat("{\"scene\":\"david\",\"width\":",text(w));
+  plan=concat(plan,concat(",\"height\":",text(h)));
+  plan=concat(plan,concat(",\"frames\":",text(b[1])));
+  plan=concat(plan,concat(",\"shot\":\"",shot));
+  plan=concat(plan,concat("\",\"key_deg\":",text(p[5])));
+  plan=concat(plan,concat(",\"start_deg\":",text(yaw)));
+  plan=concat(plan,concat(",\"end_deg\":",text(end)));
+  plan=concat(plan,"}"); write_text("plan.json",plan); print(plan);
+  if only==1 { return 0; }
+  let mesh=read("david.nxm"); let i=0;
+  while i<b[1] {
+    let t=i/47; let ease=t*t*(3-2*t);
+    p[0]=yaw+(end-yaw)*ease; p[2]=zoom;
+    if b[1]==48 {
+      p[1]=0-3+6*ease;
+      p[2]=zoom*(1+0.06*sin(3.141592653589793*ease));
+    }
+    if i==0 {
+      p[7]=0; png("flat.png",w,h,img_sculpt(mesh,w,h,p));
+      p[7]=2; png("depth.png",w,h,img_sculpt(mesh,w,h,p));
+    }
+    p[7]=1;
+    let prefix="frame_0"; if i<10 { prefix="frame_00"; }
+    png(concat(concat(prefix,text(i)),".png"),w,h,img_sculpt(mesh,w,h,p));
+    i=i+1;
+  }
+  if b[1]==48 { dv_sound(dir); }
+}

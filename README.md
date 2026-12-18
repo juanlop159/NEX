@@ -1,3 +1,15 @@
+## David · public source beta
+
+[Run with ChatGPT or Claude](tools/portable/DAVID.md) · [Watch the shot](assets/david/shot.mp4) · [Full portrait](assets/david/portrait.png) · [NEX source](examples/creator/david.nex)
+
+One cast, two lighting passes. NEX renders the SMK KAS2232 scan from triangles. English and Spanish phrases direct the light, framing and orbit.
+
+![Neutral diffuse and cinematic key](assets/david/lighting.png)
+
+Eye detail at the same scale, from left to right. Uniform mesh, portrait mesh and full scan.
+
+![Uniform, portrait and reference](assets/david/eyes.png)
+
 ## Orbit · public source beta
 
 [Try the three-material scene](tools/portable/ORBIT.md) · [Edit the NEX source](examples/creator/orbit.nex) · [Open the stable development branch](https://github.com/juanlop159/NEX/tree/main)
