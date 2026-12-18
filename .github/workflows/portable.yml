@@ -1,7 +1,7 @@
 name: Portable creator
 on:
   push:
-    branches: [local/creator-portable, local/creator-iris, local/creator-brief, beta/creator-orbit]
+    branches: [local/creator-portable, local/creator-iris, local/creator-brief, beta/creator-orbit, beta/creator-david]
 permissions:
   contents: read
 jobs:
@@ -41,3 +41,9 @@ jobs:
           NEX_ENGINE=wasm python3 -Bu tests/orbit_check.py "$RUNNER_TEMP/kit" > "$RUNNER_TEMP/orbit-wasm.log"
           cat "$RUNNER_TEMP/orbit-native.log"
           diff -u "$RUNNER_TEMP/orbit-native.log" "$RUNNER_TEMP/orbit-wasm.log"
+      - name: Verify David geometry, shadow controls and camera on Linux and WASI
+        run: |
+          python3 -Bu tests/david_check.py "$RUNNER_TEMP/kit" > "$RUNNER_TEMP/david-linux.log"
+          NEX_ENGINE=wasm python3 -Bu tests/david_check.py "$RUNNER_TEMP/kit" --still > "$RUNNER_TEMP/david-wasm.log"
+          cat "$RUNNER_TEMP/david-linux.log"
+          head -1 "$RUNNER_TEMP/david-linux.log" | diff -u - "$RUNNER_TEMP/david-wasm.log"

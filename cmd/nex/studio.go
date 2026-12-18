@@ -17,6 +17,7 @@ import (
 const studioMaxSide = 4000
 
 var studioArities = map[string]int{
+	"img_sculpt": 4,
 	"image_read": 1,
 	"img_scale":  5,
 	"img_blur":   4,
@@ -86,6 +87,8 @@ func clamp01(x float64) float64 {
 
 func studioBuiltin(s string, a []Val) Val {
 	switch s {
+	case "img_sculpt":
+		return sculptImage(a[0].str(), a[1].int(), a[2].int(), a[3].arr())
 	case "image_read":
 		f, e := os.Open(a[0].str())
 		if e != nil {

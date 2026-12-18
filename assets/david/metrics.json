@@ -1,0 +1,20 @@
+{
+  "prompt": "Imagen del David, retrato, luz desde la derecha",
+  "width": 960,
+  "height": 1200,
+  "kit": {
+    "mesh_sha256": "0d64a04ea342376bc0fabe5a7c236799c2428d0297dffb19e6839d38ce8a5178",
+    "rgb_sha256": "9cc8c850a5cde488162a07a0c0cf0a160673d65a3561d9d693d93c36134c7227"
+  },
+  "full": {
+    "mesh_sha256": "de4060d0379d1114497a5b14539b694c00d17dabdc6ad59fab5f5d80f054406a",
+    "rgb_sha256": "b0243146b205b2cca4b98b6e891786f87cbfaea7ae0e6fb0960cdb5c754da6fe"
+  },
+  "silhouette_iou": 0.999633,
+  "rgb_mae_8bit": {
+    "subject": 1.8899,
+    "curls": 2.4882,
+    "eyes": 1.6631,
+    "lips": 0.9302
+  }
+}

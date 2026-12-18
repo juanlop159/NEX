@@ -1,3 +1,15 @@
+## David · beta pública de código fuente
+
+[Probar con ChatGPT o Claude](tools/portable/DAVID.md) · [Ver el video](assets/david/shot.mp4) · [Retrato completo](assets/david/portrait.png) · [Código NEX](examples/creator/david.nex)
+
+La misma escultura con dos iluminaciones. NEX dibuja los triángulos de la digitalización KAS2232 del SMK. Frases en español o inglés dirigen la luz, el encuadre y la cámara.
+
+![Luz difusa y luz cinematográfica](assets/david/lighting.png)
+
+Detalle de los ojos a la misma escala. De izquierda a derecha se ven la malla uniforme, la optimizada para el retrato y la referencia completa.
+
+![Malla uniforme, retrato y referencia](assets/david/eyes.png)
+
 ## Órbita · beta pública de código fuente
 
 [Probar la escena de tres materiales](tools/portable/ORBIT.md) · [Editar el código NEX](examples/creator/orbit.nex) · [Volver a la rama principal](https://github.com/juanlop159/NEX/tree/main)

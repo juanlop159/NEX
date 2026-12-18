@@ -185,3 +185,24 @@ On one Apple M4 Mac, at 1080 x 1920, one call of a kernel took between 0.004 s (
 - No font files; text is the plates' stroke font in upper case.
 - Kernels are Go-host primitives. The native `nexvm` does not have them; their reference implementations are plain NEX and run on both.
 - The limiter is not a certified true-peak limiter.
+
+## Experimental hosted mesh pass
+
+`img_sculpt(data, width, height, controls)` returns RGB like the other image
+kernels on the Go host, including its WASI build. See examples/creator/david.nex
+and tools/portable/DAVID.md. Read the mesh with read(). NXM1 contains ASCII
+magic NXM1, uint32 vertex and face counts, signed int16 XYZ triples divided
+by 32000 and zero-based uint32 triangle triples, all little endian. The
+limits are 600000 vertices, 1100000 triangles and 120 million bounding-box
+pixel visits per pass. Use 16 through 2048 per side and at most 2400000 pixels.
+
+The eight array slots hold camera yaw and pitch in degrees, pixels per
+world unit divided by height (0.1 to 6), camera-space center X and Y
+(±2), camera-relative key yaw and elevation in degrees and pass number.
+Angles are limited to ±360. At zero angles X points right, Y up and Z
+toward the camera. Pass 0 gives neutral diffuse shading, 1 gives the
+warm key with filtered shadows, screen-space occlusion, cool edge light
+and tone mapping, 2 gives 128 + 64 times camera Z with a black background.
+Projection is orthographic. A single shadow map and screen-space sampling
+can miss thin or offscreen occluders. No temporal antialiasing or indirect
+light transport is implemented. Geometry stays static.
