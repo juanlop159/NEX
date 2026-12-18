@@ -175,3 +175,12 @@ the region math and real decoder. Independent end-to-end Linux inference,
 CUDA validation and reliable hand geometry are still open. Regional
 candidates can drift or add subjects. Keep the original and review all
 alternatives manually.
+
+### Bounded hand trials and low-token assistant requests
+
+[Loop experiments](tools/neural/LOOP.md) add per-step region protection,
+a pixel-preservation check, optional hand-pose screening and small
+template edits for images and STUDIO videos. Open gates include external
+Linux full inference, palm orientation, anatomy under occlusion, identity
+across poses, independent comparisons and learned video. Token counts
+cover JSON request payloads only.

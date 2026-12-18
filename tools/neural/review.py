@@ -85,8 +85,14 @@ def review(folder):
     base = read_image(folder, outputs[0], 'image.png')
     if base.shape[:2] != (d['job']['height'],d['job']['width']):
         raise ValueError('wrong canvas size')
-    return [inspect(base, read_image(folder, outputs[i], f'region-{i}.png'), r['box'])
-            for i,r in enumerate(regions,1)]
+    results = []
+    for i,r in enumerate(regions,1):
+        candidate = read_image(folder, outputs[i], f'region-{i}.png')
+        for x,y,w,h in d['job'].get('protect', []):
+            if not np.array_equal(base[y:y+h,x:x+w],candidate[y:y+h,x:x+w]):
+                raise ValueError('change in protected pixels')
+        results.append(inspect(base,candidate,r['box']))
+    return results
 
 
 if __name__ == '__main__':

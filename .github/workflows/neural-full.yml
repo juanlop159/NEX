@@ -1,0 +1,61 @@
+name: Linux full neural render
+on:
+  push:
+    branches: [beta/neural-loop]
+    paths:
+      - '.github/workflows/neural-full.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NEX_NO_UPDATE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile, fingerprint and check the region kernels
+        run: |
+          mkdir -p output
+          git rev-parse HEAD > output/commit.txt
+          uname -sm
+          sh build.sh
+          sha256sum bin/nex-linux-amd64
+          python tests/neural_detail_check.py bin/nex-linux-amd64
+      - name: Provision ephemeral CPU environment
+        run: |
+          python -m pip install --disable-pip-version-check --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check --no-cache-dir numpy==2.2.6 safetensors==0.6.2 pillow==11.3.0
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+      - name: Generate the base and two independent candidates from text and noise
+        run: |
+          python tools/neural/probe.py --backend cpu --nex bin/nex-linux-amd64 --weights "$RUNNER_TEMP/models" > output/probe.json
+          python tools/neural/worker.py --backend cpu --nex bin/nex-linux-amd64 --weights "$RUNNER_TEMP/models" --job tools/neural/jobs/cpu-detail.json --out output/render
+          python tools/neural/review.py output/render > output/review.json
+          sha256sum output/render/*.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neural-cpu-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            output/commit.txt
+            output/probe.json
+            output/review.json
+            output/render/image.png
+            output/render/region-1.png
+            output/render/region-2.png
+            output/render/receipt.json

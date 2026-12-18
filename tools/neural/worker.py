@@ -28,13 +28,20 @@ def integer(x, lo, hi, multiple=1):
 
 def parse_job(raw):
     fields = {'prompt', 'negative', 'seed', 'width', 'height', 'steps', 'guidance', 'regions'}
-    require(type(raw) is dict and set(raw) == fields, 'expected exactly ' + str(sorted(fields)))
+    require(type(raw) is dict and set(raw) - {"protect"} == fields, 'expected exactly ' + str(sorted(fields)))
     a = SimpleNamespace(**raw)
     require(integer(a.seed, 1, 2147483646) and integer(a.steps, 2, 50), 'seed or steps')
     require(integer(a.width, 64, 768, 64) and integer(a.height, 64, 768, 64)
             and a.width*a.height <= 393216, 'dimensions')
     require(type(a.guidance) in (float, int) and 0 <= a.guidance <= 20, 'guidance')
     require(type(a.regions) is list and len(a.regions) <= 6, 'up to six independent regions')
+    a.protect = raw.get('protect', [])
+    require(type(a.protect) is list and len(a.protect) <= 8, 'protect expects up to eight rectangles')
+    for rect in a.protect:
+        require(type(rect) is list and len(rect) == 4
+                and all(integer(v, 0, 768) for v in rect)
+                and 0 < rect[2] <= a.width-rect[0] and 0 < rect[3] <= a.height-rect[1],
+                'invalid protected rectangle')
     texts = [a.prompt, a.negative]
     grid_max = 14.614641229333644
     grid_min = 0.029167158151721106
@@ -127,8 +134,10 @@ def contexts(a, folder, tmp):
     return [neg, *positives], proofs
 
 
-def denoise(host, sampler, index, start, x):
+def denoise(host, sampler, index, start, x, mask=None):
     prev = np.zeros_like(x)
+    if mask is not None:
+        anchor = x - float(sampler.grid[start]) * sampler.noise
     times = []
     for i in range(start, len(sampler.times)):
         begin = time.monotonic()
@@ -140,6 +149,12 @@ def denoise(host, sampler, index, start, x):
             # current clean prediction resets 2M to first order for this step.
             _, prev = sampler.step(i, x, eps, prev)
         x, prev = sampler.step(i, x, eps, prev)
+        if mask is not None:
+            # Re-inject the original latent at the NEXT noise level. The solver
+            # history remains a clean estimate, not a noisy sample.
+            keep = anchor + float(sampler.grid[i+1]) * sampler.noise
+            x = mask*x + (1-mask)*keep
+            prev = mask*prev + (1-mask)*anchor
         times.append([middle-begin, time.monotonic()-middle])
         print(f'pass {index} step {i+1} / {len(sampler.times)} {time.monotonic()-begin:.3f}s', flush=True)
     rgb = host.decode(x)
@@ -174,6 +189,8 @@ def run(opts, job, tmp):
                     elapsed_s=time.monotonic()-start, model_s=sum(t[0] for t in times),
                     sampler_s=sum(t[1] for t in times))
     outputs = [record(tmp/'image.png', times, begin)]
+    if a.protect:
+        (tmp/'locks.json').write_text(json.dumps(a.protect))
     for i, r in enumerate(a.regions, 1):
         start = time.monotonic()
         size = r['box'][2]*2
@@ -183,9 +200,13 @@ def run(opts, job, tmp):
         sigma = float(sub.grid[k])
         data = detail(a, tmp, 0, r, sigma)
         patch = vector(data.strip(), sub.n).reshape(sub.shape).astype('<f4')
-        _, rgb, times = denoise(host, sub, i, k, patch)
+        mask = None
+        if a.protect:
+            raw = detail(a, tmp, 2, r, sigma)
+            mask = vector(raw.strip(), sub.n//4).astype('<f4').reshape(*sub.shape[:3], 1)
+        _, rgb, times = denoise(host, sub, i, k, patch, mask)
         rgb.tofile(tmp/'patch.rgb')
-        detail(a, tmp, 1, r, sigma)
+        detail(a, tmp, 3 if a.protect else 1, r, sigma)
         dest = tmp/f'region-{i}.png'
         (tmp/'detail.png').rename(dest)
         outputs.append(dict(record(dest, times, start), sigma=sigma))

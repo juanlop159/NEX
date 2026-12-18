@@ -1,0 +1,57 @@
+{
+  "version": "nex-neural-detail/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 3632929514,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "source_sha256": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "detail.nex": "7a7a5128ee4346d2373431651a8e44d92b38f430f37af2c155a6191a63938a85",
+    "worker.py": "2b92ec9f57e679e05fe862754ab864d497a1792b3334d0fdcf186f8016f37584",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 512,
+    "height": 512,
+    "steps": 18,
+    "guidance": 6,
+    "seed": 17,
+    "prompt": "photo of one human hand in a high five gesture against a clean blue wall, palm facing forward, all fingers extended and spaced apart, realistic palm lines, wrist, centered composition, daylight",
+    "negative": "multiple hands, cropped, fist, back of hand, long nails, bent fingers, deformed, duplicate, extra digits, cartoon, text, words, watermark, logo",
+    "regions": []
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "60dace540dccc7c6b17d9bc2b2c029acdac0ac477b537e39706b3dce8ec98b0a",
+      "negative_prompt_sha256": "de99c1cc630123351720a3534b6406fb4446490d5fa62f826ddf7930ac52a111"
+    }
+  ],
+  "noise_sha256": "7a120382ac1c90c5a6eaa74c7c997a3612b1a4511ea2c7de2258604a56fabb03",
+  "latent_sha256": "2cc70e3a13071f8120e087d6500a31879b4971b1c4af6491b07d1fdb4b842524",
+  "outputs": [
+    {
+      "file": "image.png",
+      "sha256": "4f1db0032534ebd96e5b4da8883e66ffb44e75228eab327d44e4f88afd8984e9",
+      "steps": 18,
+      "elapsed_s": 21.601949707604945,
+      "model_s": 12.100661085452884,
+      "sampler_s": 5.122991164214909
+    }
+  ],
+  "elapsed_s": 21.625603624619544,
+  "process_rss_bytes": 1641250816
+}

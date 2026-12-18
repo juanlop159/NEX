@@ -1,0 +1,37 @@
+{
+  "attempts": [
+    {
+      "seed": 932,
+      "folder": "attempt-1",
+      "flags": [
+        "uncertain-joints"
+      ],
+      "visible": 16
+    },
+    {
+      "seed": 104,
+      "folder": "attempt-2",
+      "flags": [
+        "uncertain-joints"
+      ],
+      "visible": 12
+    },
+    {
+      "seed": 117,
+      "folder": "attempt-3",
+      "flags": [
+        "uncertain-joints"
+      ],
+      "visible": 17
+    },
+    {
+      "seed": 1492,
+      "folder": "attempt-4",
+      "flags": [
+        "expected-one-hand"
+      ],
+      "detected": 2
+    }
+  ],
+  "decision": "no-match"
+}
