@@ -1,0 +1,16 @@
+#!/bin/sh
+# Run from the kit root. No download, package manager or network fallback.
+set -eu
+kit=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+case "${NEX_ENGINE:-auto}" in
+  auto)
+    case "$(uname -s)-$(uname -m)" in
+      Linux-x86_64) if [ -x "$kit/nex-linux-amd64" ]; then exec "$kit/nex-linux-amd64" "$@"; fi ;;
+      Linux-aarch64|Linux-arm64) if [ -x "$kit/nex-linux-arm64" ]; then exec "$kit/nex-linux-arm64" "$@"; fi ;;
+    esac ;;
+  wasm) ;;
+  *) echo "Expected NEX_ENGINE=auto or wasm" >&2; exit 2 ;;
+esac
+if command -v node >/dev/null; then exec node "$kit/nex.mjs" "$@"; fi
+echo "Need an executable Linux CLI or Node with WASI preview1. See START.md." >&2
+exit 1

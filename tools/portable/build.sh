@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+dest=${1:?supply a new absolute directory}
+case "$dest" in /*) ;; *) exit 2;; esac
+mkdir "$dest"
+export CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local
+build() {
+  GOOS=$1 GOARCH=$2 go build -tags nexoffline -trimpath -buildvcs=false -ldflags='-s -w' -o "$dest/$3" ./cmd/nex
+}
+build wasip1 wasm nex.wasm
+build linux amd64 nex-linux-amd64
+build linux arm64 nex-linux-arm64
+cp tools/portable/nex tools/portable/nex.mjs tools/portable/demo.sh LICENSE NOTICE "$dest/"
+cp "$(go env GOROOT)/LICENSE" "$dest/LICENSE-Go"
+cp "$(go env GOROOT)/PATENTS" "$dest/PATENTS-Go"
+mkdir -p "$dest/examples/creator" "$dest/docs"
+cp -R lib "$dest/"
+cp examples/creator/eclipse.nex examples/creator/tideglass*.nex examples/creator/transit.nex "$dest/examples/creator/"
+cp docs/STUDIO.md "$dest/docs/"
+cp tools/portable/START.md "$dest/"
