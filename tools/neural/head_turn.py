@@ -128,8 +128,10 @@ def render(sampler,a,host,tmp,track,head,features):
     return states,timings,proofs
 
 
-def displacement(origin,grid,scale):
+def displacement(origin,grid,head):
     """Extend projected motion to the contour, then taper to the fixed background."""
+    cx,cy,scale,start = head['start']
+    direction = 1 if head['finish'][3]<start else -1
     h,w = grid.shape[:2]
     flow = np.zeros((h,w,3),dtype='f')
     x = np.arange(w,dtype='f')*4+2
@@ -142,13 +144,20 @@ def displacement(origin,grid,scale):
         left,right = region[0],region[-1]
         # Keep the two silhouettes registered where an arc disappears
         # behind the nose. Never extend its hidden decoder features.
-        margin = min(x[right]-x[left],.32*scale)
+        margin = min(x[right]-x[left],.065*scale)
         interior = visible[(x[visible]>x[left]+margin)&(x[visible]<x[right]-margin)]
         points = np.r_[left,interior,right]
         sources = np.r_[x[base[0]],row[interior,0],x[base[-1]]]
         offsets = np.interp(x,x[points],sources-x[points])
         gap = np.maximum(0,np.maximum(x[left]-x,x-x[right]))
         mask = np.clip(1-gap/(.62*scale),0,1)*min(1,len(region)*4/scale)
+        # Hair, neck and accessories do not follow the skull surface.
+        # Limit deformation over the posterior cap and release its texture.
+        v = (4*j+2-cy)/scale
+        keep = np.clip((1.02-direction*(x-cx)/scale)/1.95,0,1)
+        keep = keep*keep*(3-2*keep)
+        vertical = np.clip(min((v+1.38)/.68,(1.60-v)/.38),0,1)
+        mask *= keep*vertical
         flow[j,:,0] = offsets*mask
         flow[j,:,1] = mask
         flow[j,:,2] = mask*row[:,4]
@@ -185,7 +194,7 @@ def single(sampler,a,host,tmp,track,head,features):
         if not i:
             origin = grid
         else:
-            flow = displacement(origin,grid,head['start'][2])
+            flow = displacement(origin,grid,head)
             features.maps.append(flow)
             prior,mask = resample(states[0][0][0],flow,8)
             target = prior[None]
