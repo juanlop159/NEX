@@ -1,0 +1,21 @@
+{
+  "review_take": 2,
+  "takes": [
+    {
+      "take": 1,
+      "radius": 11,
+      "width_delta_px": 10,
+      "max_tip_error_px": 3.361,
+      "flags": [
+        "adjacent_width_delta_px"
+      ]
+    },
+    {
+      "take": 2,
+      "radius": 6,
+      "width_delta_px": 1,
+      "max_tip_error_px": 2.731,
+      "flags": []
+    }
+  ]
+}

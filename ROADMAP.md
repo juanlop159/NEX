@@ -218,3 +218,13 @@ checks and visibility-gated temporal guidance. Keep Linux on an external
 host, profile recognition, finger anatomy and continuous measured pose
 as separate open gates. The assistant request packer checks lossless
 round trips for the installed template revision.
+
+### Single-finger control and facial feature contrast
+
+The [rig study](tools/neural/rig-study/README.md) tests three
+constant-length links on one calibrated index finger, checks neighbouring
+finger shape against a wrist control and records rejected turns from the
+same latents. Paired requests must reconstruct the exact ordered jobs.
+Open gates include retargeting to new hands, measured depth, occlusion
+and contact, consistent eye and accessory appearance across subjects,
+independent Linux inference and a trained temporal model.

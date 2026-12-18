@@ -228,3 +228,25 @@ python3 -B tools/pack_motion.py --preset eyes --job output/poses/1/job.json --jo
 Packing compares the expanded minified JSON byte for byte. If a
 single request cannot represent the supplied jobs, send them separately.
 The assistant and executor must share the same preset revision.
+
+## Check a correction
+
+Render the wide control from `index.json` in `output/wide` and the
+narrow variant from `bend.json` in `output/bend` with the same runner.
+With the observer compiled as above, capture the ordered points for each.
+
+```sh
+for take in wide bend; do
+  dir="output/$take/render"
+  output/landmarks "$dir"/frame_*.png > "$dir/observations.jsonl"
+done
+python3 -B tools/neural/select_digit.py --nex "$NEX" \
+  --control tools/neural/motion-study/palm output/wide/render output/bend/render
+```
+
+The selector needs the AVI and PNG files, receipt and trusted observations
+for each take. It limits comparisons to the same projected motion, model,
+first frame and backend. A one-based review index identifies the unflagged
+candidate with the smallest adjacent width change, then tip error. A null
+result means none qualified. Inspect the image even if all flags are clear.
+For a different seed or prompt generate a matching wrist-only control.

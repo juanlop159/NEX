@@ -1,0 +1,177 @@
+{
+  "mode": "wave",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "hand": {
+        "flags": [],
+        "visible": 21,
+        "min_tip_gap": 0.525,
+        "extension": [
+          0.985,
+          0.999,
+          0.999,
+          0.996,
+          0.996
+        ],
+        "gap_contrast": [
+          197.1,
+          190.19,
+          201.83
+        ],
+        "sections": [
+          4,
+          4,
+          4
+        ],
+        "aligned": 3
+      },
+      "wrist_degrees": 16.359
+    },
+    {
+      "file": "frame_001.png",
+      "pixel_mae": 0.014127,
+      "hand": {
+        "flags": [],
+        "visible": 21,
+        "min_tip_gap": 0.541,
+        "extension": [
+          0.983,
+          0.999,
+          1.0,
+          0.997,
+          0.998
+        ],
+        "gap_contrast": [
+          193.72,
+          190.0,
+          190.82
+        ],
+        "sections": [
+          4,
+          4,
+          4
+        ],
+        "aligned": 3
+      },
+      "wrist_degrees": 14.129
+    },
+    {
+      "file": "frame_002.png",
+      "pixel_mae": 0.022254,
+      "hand": {
+        "flags": [],
+        "visible": 21,
+        "min_tip_gap": 0.567,
+        "extension": [
+          0.986,
+          0.999,
+          0.999,
+          0.996,
+          0.997
+        ],
+        "gap_contrast": [
+          196.25,
+          182.63,
+          193.42
+        ],
+        "sections": [
+          4,
+          4,
+          4
+        ],
+        "aligned": 3
+      },
+      "wrist_degrees": 9.107
+    },
+    {
+      "file": "frame_003.png",
+      "pixel_mae": 0.023771,
+      "hand": {
+        "flags": [],
+        "visible": 21,
+        "min_tip_gap": 0.575,
+        "extension": [
+          0.988,
+          1.0,
+          0.999,
+          0.996,
+          0.995
+        ],
+        "gap_contrast": [
+          198.24,
+          188.08,
+          201.98
+        ],
+        "sections": [
+          4,
+          4,
+          4
+        ],
+        "aligned": 3
+      },
+      "wrist_degrees": 4.8
+    },
+    {
+      "file": "frame_004.png",
+      "pixel_mae": 0.022025,
+      "hand": {
+        "flags": [],
+        "visible": 21,
+        "min_tip_gap": 0.548,
+        "extension": [
+          0.988,
+          1.0,
+          0.999,
+          0.995,
+          0.995
+        ],
+        "gap_contrast": [
+          196.14,
+          183.59,
+          195.85
+        ],
+        "sections": [
+          4,
+          4,
+          4
+        ],
+        "aligned": 3
+      },
+      "wrist_degrees": -0.061
+    },
+    {
+      "file": "frame_005.png",
+      "pixel_mae": 0.012896,
+      "hand": {
+        "flags": [],
+        "visible": 21,
+        "min_tip_gap": 0.541,
+        "extension": [
+          0.988,
+          1.0,
+          0.999,
+          0.995,
+          0.995
+        ],
+        "gap_contrast": [
+          197.28,
+          186.17,
+          207.55
+        ],
+        "sections": [
+          4,
+          4,
+          4
+        ],
+        "aligned": 3
+      },
+      "wrist_degrees": -2.62
+    }
+  ],
+  "pixel_mae": 0.019015,
+  "rotation_range_degrees": 18.979,
+  "change_degrees": -18.979,
+  "flags": [],
+  "decision": "inspect-manually"
+}
