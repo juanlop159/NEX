@@ -1,0 +1,15 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2218628 kB
+MemAvailable:    2982300 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+{"component": "clip", "values": 59136, "max_abs": 3.9668019958583045e-05, "rms": 1.923790587337848e-06}
+{"component": "unet", "values": 256, "max_abs": 4.370506927753315e-06, "rms": 1.2249063922628443e-06}
+{"component": "decoder", "values": 12288, "max_abs": 8.018274519905333e-07, "rms": 1.1734938157694832e-07}
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

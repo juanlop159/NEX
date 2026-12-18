@@ -141,3 +141,37 @@ high confidence. The AVI checksum, each PNG and the stored trajectory
 are checked separately. A receipt is not a cryptographic signature.
 
 [Visual study and replay commands](motion-study/README.md)
+
+## Surface turns and compact assistant requests
+
+[Evidence and limitations](surface-study/README.md). The `surface` preset
+adds local orbital, lip, ear and jaw motion over the head projection.
+NEX solves the local field. The host maps each frame into common source
+coordinates, uses the inverse preceding field to transport latent and
+decoder information, and removes that contribution in hidden areas.
+These are geometric correspondences and learned still-image layers.
+The single-shot calibration on this branch is manual.
+
+The camera may turn outward from a signed starting angle of 25° to
+60° towards a maximum magnitude of 90° on the same side. Enter a
+signed pair to retain the existing pivot and scale, or five integers
+for x, y, scale, start yaw and end yaw, in that order. Do not combine
+turn with views or coordinate edits. For example
+
+```json
+{"motion":"surface","turn":[-40,-82]}
+```
+
+The surface history scalar is 0–0.5. The relief scalar is 0–1. Compare
+`examples/brief/surface.json` (0.25) to `examples/brief/soft-turn.json`
+(0.10). Both have observed quality failures. For a low-cost CPU pipeline
+check try `examples/brief/surface-cpu.json` (3 frames at 256 × 256).
+Its coordinates are illustrative. Visual results depend on the backend.
+
+To send a previously expanded job back to an assistant, use
+`python3 -B tools/pack_motion.py --preset surface --job output/take/job.json`.
+It tests equivalent forms and prints the shortest by UTF-8 length among
+those candidates. The restored compact JSON must match the supplied
+job including key order and numeric spelling after parsing. An incompatible
+template fails closed. No conversation text, prompt or asset leaves the
+process. Actual tokenizer counts are recorded separately.

@@ -209,3 +209,12 @@ head and per-view visibility in NEX. A manually calibrated shot exercises
 both one-source and two-source neural guidance. Open gates include a
 continuous pose estimate, a clean far-eye disappearance, ear and jaw
 geometry, identity across seeds and views, and independent Linux inference.
+
+### Low-memory inference and facial motion
+
+[Surface study](tools/neural/surface-study/README.md) records full CPU
+image inference inside a local ARM64 Linux container, independent FP64
+checks and visibility-gated temporal guidance. Keep Linux on an external
+host, profile recognition, finger anatomy and continuous measured pose
+as separate open gates. The assistant request packer checks lossless
+round trips for the installed template revision.

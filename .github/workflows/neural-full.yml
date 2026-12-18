@@ -37,7 +37,7 @@ jobs:
       - name: Provision ephemeral CPU environment
         run: |
           python -m pip install --disable-pip-version-check --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install --disable-pip-version-check --no-cache-dir numpy==2.2.6 safetensors==0.6.2 pillow==11.3.0
+          python -m pip install --disable-pip-version-check --no-cache-dir numpy==2.2.6 safetensors==0.6.2 pillow==11.3.0 packaging==25.0
           python tests/neural_provision.py --download "$RUNNER_TEMP/models"
       - name: Generate the base and two independent candidates from text and noise
         run: |
@@ -45,6 +45,16 @@ jobs:
           python tools/neural/worker.py --backend cpu --nex bin/nex-linux-amd64 --weights "$RUNNER_TEMP/models" --job tools/neural/jobs/cpu-detail.json --out output/render
           python tools/neural/review.py output/render > output/review.json
           sha256sum output/render/*.png
+      - name: Exercise the low-memory CPU path and a short neural turn on manual runs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          NEX_CPU_WEIGHTS: stream
+        run: |
+          python tests/neural_stream_check.py
+          python tests/neural_surface_check.py bin/nex-linux-amd64
+          python tests/neural_cpu_check.py "$RUNNER_TEMP/models"
+          python tools/brief.py --request examples/brief/surface-cpu.json --out output/turn --render --nex bin/nex-linux-amd64 --backend cpu --weights "$RUNNER_TEMP/models"
+          sha256sum output/turn/render/*.png output/turn/render/motion.avi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -59,3 +69,8 @@ jobs:
             output/render/region-1.png
             output/render/region-2.png
             output/render/receipt.json
+            output/turn/job.json
+            output/turn/worker.log
+            output/turn/render/receipt.json
+            output/turn/render/frame_*.png
+            output/turn/render/motion.avi

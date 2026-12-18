@@ -1,0 +1,209 @@
+{
+  "left": {
+    "backend": "metal",
+    "os": "Darwin",
+    "time_s": 100.87,
+    "rss": 1452261376,
+    "mlx": 3307952362,
+    "step_px": 54.762,
+    "eye_mae": 0.143418,
+    "mouth_mae": 0.108429,
+    "eye_detail": 1.021526,
+    "strip": 0.066109,
+    "yaw": [
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -90.0
+    ],
+    "decision": "reject",
+    "flags": [
+      "pose-jump",
+      "yaw-jump"
+    ]
+  },
+  "bounded": {
+    "backend": "metal",
+    "os": "Darwin",
+    "time_s": 68.96,
+    "rss": 1671626752,
+    "mlx": 3307952362,
+    "step_px": 21.137,
+    "eye_mae": 0.108884,
+    "mouth_mae": 0.081723,
+    "eye_detail": 0.807106,
+    "strip": 0.008079,
+    "yaw": [
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -90.0
+    ],
+    "decision": "reject",
+    "flags": [
+      "pose-jump",
+      "unreliable-feature-geometry",
+      "yaw-jump"
+    ]
+  },
+  "first": {
+    "backend": "metal",
+    "os": "Darwin",
+    "time_s": 77.48,
+    "rss": 734920704,
+    "mlx": 3307952362,
+    "step_px": 20.075,
+    "eye_mae": 0.079811,
+    "mouth_mae": 0.054898,
+    "eye_detail": 0.754976,
+    "strip": 0.008588,
+    "yaw": [
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0
+    ],
+    "decision": "reject",
+    "flags": [
+      "insufficient-rotation",
+      "missed-head-target"
+    ]
+  },
+  "orbit": {
+    "backend": "metal",
+    "os": "Darwin",
+    "time_s": 82.69,
+    "rss": 803766272,
+    "mlx": 3307952362,
+    "step_px": 19.357,
+    "eye_mae": 0.069534,
+    "mouth_mae": 0.076409,
+    "eye_detail": 0.754212,
+    "strip": 0.007873,
+    "yaw": [
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0
+    ],
+    "decision": "reject",
+    "flags": [
+      "feature-detail-loss",
+      "insufficient-rotation",
+      "missed-head-target"
+    ]
+  },
+  "cubic": {
+    "backend": "metal",
+    "os": "Darwin",
+    "time_s": 80.39,
+    "rss": 1019150336,
+    "mlx": 3307952362,
+    "step_px": 18.159,
+    "eye_mae": 0.076893,
+    "mouth_mae": 0.076841,
+    "eye_detail": 0.764668,
+    "strip": 0.007819,
+    "yaw": [
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -90.0,
+      -90.0
+    ],
+    "decision": "reject",
+    "flags": [
+      "feature-detail-loss",
+      "pose-jump",
+      "yaw-jump"
+    ]
+  },
+  "staticprior": {
+    "backend": "metal",
+    "os": "Darwin",
+    "time_s": 85.0,
+    "rss": 957857792,
+    "mlx": 3307952362,
+    "step_px": 17.072,
+    "eye_mae": 0.070678,
+    "mouth_mae": 0.077479,
+    "eye_detail": 0.822238,
+    "strip": 0.007806,
+    "yaw": [
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -90.0,
+      -45.0
+    ],
+    "decision": "reject",
+    "flags": [
+      "missed-head-target",
+      "pose-jump",
+      "reversed-head",
+      "yaw-jump"
+    ]
+  },
+  "soft": {
+    "backend": "metal",
+    "os": "Darwin",
+    "time_s": 83.73,
+    "rss": 1166934016,
+    "mlx": 3307952362,
+    "step_px": 16.867,
+    "eye_mae": 0.071477,
+    "mouth_mae": 0.076589,
+    "eye_detail": 0.807708,
+    "strip": 0.007807,
+    "yaw": [
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -90.0,
+      -90.0
+    ],
+    "decision": "reject",
+    "flags": [
+      "feature-detail-loss",
+      "pose-jump",
+      "yaw-jump"
+    ]
+  },
+  "linux-movie": {
+    "backend": "cpu",
+    "os": "Linux",
+    "time_s": 423.81,
+    "rss": 2532651008,
+    "mlx": null,
+    "step_px": 18.212,
+    "eye_mae": 0.078263,
+    "mouth_mae": 0.078362,
+    "eye_detail": 0.774546,
+    "strip": 0.007837,
+    "yaw": [
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0,
+      -45.0
+    ],
+    "decision": "reject",
+    "flags": [
+      "feature-detail-loss",
+      "insufficient-rotation",
+      "missed-head-target"
+    ]
+  }
+}
