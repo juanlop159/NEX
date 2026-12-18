@@ -93,3 +93,9 @@ video remain open. Report actual host, SHA, command and results separately.
 
 [See the study](study/README.md) for examples with prompts, timings and
 the rejected second person in the hand region.
+
+## Streamed CPU weights on a smaller host
+
+[Linux ARM64 instructions](DOCKER.md) describe a tested low-memory
+configuration and the separate package volume. See the
+[measured image and motion experiments](surface-study/README.md).

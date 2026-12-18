@@ -1,0 +1,27 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2610184 kB
+MemAvailable:    3143440 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+PASS bitwise eager/stream convolution, bias-free linear and layer norm, bad mode and backend
+{"job":"job.json","sha256":"f4c09fbfcb994777876e278e8ee8022bd2a4fc2066c677d6288ff44bb9e049bc","result":"render/receipt.json"}
+7d57d831313c121a304c72977b6cea4e56192d693ea7a86746388487abf2e88e  /evidence/turn/render/frame_000.png
+d69a74e2525b16a89d9dcac629373f8a9b1118d88fe038c452624e230658ef1a  /evidence/turn/render/frame_001.png
+9224ce0c194b0eba51b1c69600b2bb4b944e816cfa52ab272ba733448e88274c  /evidence/turn/render/frame_002.png
+f63d7c85a43e80e6bd96ccdb74a9864d33bce94232b352bb9a9446344ac73552  /evidence/turn/render/motion.avi
+linux-full changed pixels in measured face box 3916
+linux-lock changed pixels in measured face box 0
+PASS Linux stills, 35 U-Net evaluations per job, same starting state, guarded face and rejections
+motion.avi
+PASS cubic exact AVI, frames, visibility, rig and observer replay
+motion.avi
+PASS soft exact AVI, frames, visibility, rig and observer replay
+motion.avi
+PASS linux-movie exact AVI, frames, visibility, rig and observer replay
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

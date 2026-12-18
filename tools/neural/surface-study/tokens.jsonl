@@ -1,0 +1,4 @@
+{"name":"surface","packed":{"motion":"surface"},"encoding":"o200k_base","full":217,"short":5}
+{"name":"arc","packed":{"motion":"surface","turn":[-40,-82]},"encoding":"o200k_base","full":217,"short":12,"two_views":25}
+{"name":"surface-cpu","packed":{"motion":"surface","turn":[121,121,51,-45,-90],"set":{"width":256,"height":256,"steps":6,"frames":3,"fps":3,"head.restart":4}},"encoding":"o200k_base","full":217,"short":44,"two_views":52}
+{"name":"custom","packed":{"motion":"surface","turn":[227,230,98,-42,-88],"scene":"{}, photograph of an adult ceramic artist in her workshop, indigo linen shirt, side window light, mottled plaster backdrop, hair tied in a bun, 85mm portrait","poses":["three-quarter view","looking to the left in profile"]},"encoding":"o200k_base","full":194,"short":69,"two_views":77}

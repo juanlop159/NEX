@@ -1,0 +1,75 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         1605184 kB
+MemAvailable:    2955980 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+{
+  "backend": "cpu",
+  "system": "Linux",
+  "arch": "aarch64",
+  "python": "3.12.16",
+  "nex": "NEX 0.0.18 bytecode NEXBC1",
+  "packages": {
+    "numpy": "2.2.6",
+    "torch": "2.8.0",
+    "safetensors": "0.6.2"
+  },
+  "verified": [
+    "clip-sd15.safetensors",
+    "sd15-unet.safetensors",
+    "taesd_decoder.safetensors",
+    "tokenizer/vocab.json",
+    "tokenizer/merges.txt"
+  ],
+  "disk_free_bytes": 14802317312,
+  "cpu_count": 4,
+  "errors": [],
+  "preflight_passed": true,
+  "cgroup_memory_limit": "2726297600",
+  "cgroup_cpu_limit": "400000 100000"
+}
+pass 0 step 1 / 16 7.688s
+pass 0 step 2 / 16 4.084s
+pass 0 step 3 / 16 4.086s
+pass 0 step 4 / 16 4.006s
+pass 0 step 5 / 16 3.833s
+pass 0 step 6 / 16 3.907s
+pass 0 step 7 / 16 3.893s
+pass 0 step 8 / 16 4.400s
+pass 0 step 9 / 16 3.946s
+pass 0 step 10 / 16 4.044s
+pass 0 step 11 / 16 4.216s
+pass 0 step 12 / 16 3.822s
+pass 0 step 13 / 16 4.253s
+pass 0 step 14 / 16 4.040s
+pass 0 step 15 / 16 3.969s
+pass 0 step 16 / 16 4.521s
+pass 1 step 8 / 16 3.864s
+pass 1 step 9 / 16 3.518s
+pass 1 step 10 / 16 3.823s
+pass 1 step 11 / 16 3.806s
+pass 1 step 12 / 16 3.578s
+pass 1 step 13 / 16 3.484s
+pass 1 step 14 / 16 3.494s
+pass 1 step 15 / 16 3.525s
+pass 1 step 16 / 16 3.432s
+pass 2 step 7 / 16 3.779s
+pass 2 step 8 / 16 3.442s
+pass 2 step 9 / 16 3.841s
+pass 2 step 10 / 16 3.829s
+pass 2 step 11 / 16 3.527s
+pass 2 step 12 / 16 3.436s
+pass 2 step 13 / 16 3.460s
+pass 2 step 14 / 16 3.708s
+pass 2 step 15 / 16 4.326s
+pass 2 step 16 / 16 5.630s
+043f74aa8f0f70d9fee36db6399d67a23b5415676b7fbb0712f29d2ef846559c  /evidence/render/image.png
+a11494292869689a7f4cb5fbbbf8ad302034526c33bc1b29c48f74d1c8c75118  /evidence/render/region-1.png
+f6d030c74ca3a827f3a638628f552398b0c1a35adf3dd2f633ddef558f35ab02  /evidence/render/region-2.png
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

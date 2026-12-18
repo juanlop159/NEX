@@ -2,6 +2,8 @@
 Use only verified local checkpoints. The public boundary is NHWC.
 """
 import math
+import os
+from collections.abc import Mapping
 
 import torch
 from torch.nn import functional as F
@@ -15,15 +17,39 @@ def attention(q, k, v, heads=8, causal=False):
     return y.transpose(1, 2).reshape(q.shape)
 
 
+def prepare(tensor,device):
+    value = tensor.to(device=device,dtype=torch.float32)
+    if value.ndim==4:
+        value = value.contiguous(memory_format=torch.channels_last)
+    return value
+
+
+class StreamWeights(Mapping):
+    """Keep the checkpoint file-backed. Expand only the current operator's inputs."""
+    def __init__(self,tensors):
+        self.source = tensors
+
+    def __iter__(self):
+        return iter(self.source)
+
+    def __len__(self):
+        return len(self.source)
+
+    def __getitem__(self,key):
+        return prepare(self.source[key],'cpu')
+
+
 class Layers:
     def __init__(self, path, device):
         self.device = device
-        self.w = {}
-        for key, tensor in load_file(str(path), device='cpu').items():
-            value = tensor.to(device=device, dtype=torch.float32)
-            if value.ndim == 4:
-                value = value.contiguous(memory_format=torch.channels_last)
-            self.w[key] = value
+        mode = os.getenv('NEX_CPU_WEIGHTS','eager')
+        if mode not in ('stream','eager') or (mode=='stream' and device!='cpu'):
+            raise ValueError('NEX_CPU_WEIGHTS must be eager or stream on CPU')
+        raw = load_file(str(path),device='cpu')
+        if mode=='stream':
+            self.w = StreamWeights(raw)
+        else:
+            self.w = {key:prepare(tensor,device) for key,tensor in raw.items()}
 
     def linear(self, x, name):
         return F.linear(x, self.w[name+'.weight'], self.w.get(name+'.bias'))

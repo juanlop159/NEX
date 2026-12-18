@@ -1,0 +1,25 @@
+{
+  "backend": "cpu",
+  "system": "Linux",
+  "arch": "aarch64",
+  "python": "3.12.16",
+  "nex": "NEX 0.0.18 bytecode NEXBC1",
+  "packages": {
+    "numpy": "2.2.6",
+    "torch": "2.8.0",
+    "safetensors": "0.6.2"
+  },
+  "verified": [
+    "clip-sd15.safetensors",
+    "sd15-unet.safetensors",
+    "taesd_decoder.safetensors",
+    "tokenizer/vocab.json",
+    "tokenizer/merges.txt"
+  ],
+  "disk_free_bytes": 11375587328,
+  "cpu_count": 4,
+  "errors": [],
+  "preflight_passed": true,
+  "cgroup_memory_limit": "2726297600",
+  "cgroup_cpu_limit": "400000 100000"
+}

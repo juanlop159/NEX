@@ -1,0 +1,26 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2490576 kB
+MemAvailable:    3071500 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+PASS left/right reflection, occluded eye, stretch, previous correspondences and invalid poses
+frame 0, 18 evaluations, 122.09s
+frame 1, 10 evaluations, 60.64s
+frame 2, 10 evaluations, 63.66s
+frame 3, 10 evaluations, 53.36s
+frame 4, 10 evaluations, 53.67s
+frame 5, 10 evaluations, 53.61s
+motion.avi
+d4827858be2573a0b54db9947bb9d8bdc571315db689ebd606459faeaa24c6ec  /evidence/render/frame_000.png
+54b19d445298072bbfc8d6575a985958371f40624a65104e0e585a60a1a30c21  /evidence/render/frame_001.png
+ca66d6bd40d4a60a454b5d4b07ebc093fb4d5edbbe02e3624c65f42663772716  /evidence/render/frame_002.png
+498a050eec8e4d0c1f016cae1a6b115b4029c915c6f7b5e8f0d601c50ff19690  /evidence/render/frame_003.png
+25bd4e2a8ccb13685cbd0c92102d1136f17a802745f4caf05d81ff7039f1c99f  /evidence/render/frame_004.png
+483b259352187c473abad746f10b1668a538153f2cb53a7d7b07eb5418ab4132  /evidence/render/frame_005.png
+low 0
+high 0
+max 357
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0
