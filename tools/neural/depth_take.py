@@ -12,7 +12,7 @@ from PIL import Image,__version__ as pillow
 
 from articulation import FeatureGuide,interpolate
 from depth_keys import lineage,load_key,publish,rss,validate_prefix
-from flow import box
+from flow import box,sample
 from latent_mix import candidates,mixture,predict
 from layers import cubic
 from motion import encode_movie
