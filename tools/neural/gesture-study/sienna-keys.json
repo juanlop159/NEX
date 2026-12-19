@@ -1,0 +1,156 @@
+{
+  "backend": "metal",
+  "frames": [
+    {
+      "elapsed_s": 3.8971032919362187,
+      "file": "mouth_002.f32",
+      "sha256": "a60243f38267658dc3518791b363d93393d268f5ed8d62f9b6a36a77a0b36742",
+      "tick": 2
+    },
+    {
+      "elapsed_s": 3.7924704998731613,
+      "file": "mouth_004.f32",
+      "sha256": "426bcfd82d0137b1ed9c2a005d1acde0a6ed26c0a2e59dabfa7714cccae6c96b",
+      "tick": 4
+    },
+    {
+      "elapsed_s": 3.8643981250934303,
+      "file": "mouth_006.f32",
+      "sha256": "653e5684955954da57d58a3d7fa0f0c25d026c9dc61d4491065f20d536bb6bbc",
+      "tick": 6
+    },
+    {
+      "elapsed_s": 3.456800333224237,
+      "file": "mouth_008.f32",
+      "sha256": "024c68c7561d1ae65b427e6811a23ca963d1413824310e2c0e5ba28020c3775b",
+      "tick": 8
+    },
+    {
+      "elapsed_s": 3.352861000224948,
+      "file": "mouth_010.f32",
+      "sha256": "d3da3ffedd47b556bbb5e105a0f033d6192cb6c1bec51e8f23dec8c3d7ae3ce5",
+      "tick": 10
+    },
+    {
+      "elapsed_s": 3.542829125188291,
+      "file": "mouth_012.f32",
+      "sha256": "18ea5e3a3e8e586120a4256d2db7ca168e7f5707bda8265e0ecefdfd66634166",
+      "tick": 12
+    },
+    {
+      "elapsed_s": 3.379796207882464,
+      "file": "mouth_014.f32",
+      "sha256": "6e98841218fbb91822226c2df32c126cb92af6adcfe3584894761ddf3d181727",
+      "tick": 14
+    },
+    {
+      "elapsed_s": 3.3032448329031467,
+      "file": "mouth_016.f32",
+      "sha256": "f4d9bdd897878904d100964e8f379239fe84bfd791e2816bb77e1faced2faef8",
+      "tick": 16
+    },
+    {
+      "elapsed_s": 3.4115022076293826,
+      "file": "mouth_018.f32",
+      "sha256": "b9ce03c7fb1a1a235c79591a2cbe0e43c8c470bf7f906847384f1a6e61f8df2e",
+      "tick": 18
+    },
+    {
+      "elapsed_s": 3.415021499618888,
+      "file": "mouth_020.f32",
+      "sha256": "a38dac9cf470a5f25a99974e2e752c3af461633ca05e5fa0eb4f738e1288fdfc",
+      "tick": 20
+    },
+    {
+      "elapsed_s": 3.242403832729906,
+      "file": "mouth_022.f32",
+      "sha256": "d95a013b09f13ec9ab74ede2f28cdfe7f8dd2af519e1faa165520eb254a7e266",
+      "tick": 22
+    },
+    {
+      "elapsed_s": 3.245814499910921,
+      "file": "mouth_024.f32",
+      "sha256": "dc3f3abe49451ded6bbfec520b98326184c9288aaced40597dd7b5b6f45c8345",
+      "tick": 24
+    },
+    {
+      "elapsed_s": 3.2557424162514508,
+      "file": "mouth_026.f32",
+      "sha256": "ff4822dff15d3cb0748a7b6efbde49352a89fc12b6e1b8963bde32766fb8ed5b",
+      "tick": 26
+    },
+    {
+      "elapsed_s": 3.2248015832155943,
+      "file": "mouth_028.f32",
+      "sha256": "dc57b373f0618250265bf7b5d5acaa0e4caf24cbfb5ef5c228f877c8db63bc87",
+      "tick": 28
+    },
+    {
+      "elapsed_s": 3.201096791308373,
+      "file": "mouth_030.f32",
+      "sha256": "3ca84d95b0192d49641c3619b9b25b2e3b315dacf7f266e01f6844863b2d9855",
+      "tick": 30
+    },
+    {
+      "elapsed_s": 3.2106456249020994,
+      "file": "mouth_032.f32",
+      "sha256": "fdcec9edc892e86f5f1dc25519c1f636e6e789f80c948cddd0042b6da3be953f",
+      "tick": 32
+    }
+  ],
+  "identity": {
+    "expression": {
+      "lift": 0.26,
+      "lips": [
+        286,
+        174,
+        43
+      ],
+      "negative": "open mouth, teeth, tongue, laughing, grimace, lipstick, unhappy, frown, sad, plastic skin, deformed, painting, text, logo, watermark",
+      "prompt": "cinematic close up film portrait of an adult black man with a short beard, friendly smile, gently smiling with lips closed, smile lines, golden sunlight on his face, dramatic lighting, detailed natural skin texture, 85mm",
+      "spread": 0.135,
+      "steps": 3,
+      "ticks": [
+        0,
+        14,
+        20,
+        34
+      ]
+    },
+    "keys": "9417f97ba9eb05a9f3e9d46ecedeee3c6ed1a94a2cc4acfd33a1afb0578f9c74",
+    "nex": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+    "source": {
+      "depth_take.py": "f6c4a527b84240a674223793352126ba10387cad02d2216ddc14ff23f35a9519",
+      "expression.nex": "3bd40631eeb2aeee5943d364793308b26a4c9ec148c102e9c05a3181e7d6d6cc",
+      "expression.py": "69dd32a259d2dc24a9ff1a0811c42f2b7089441d35ae9bead2c887d83d8e35a1",
+      "expression_keys.py": "efb371ff2a7b8b2f8948a761cd870045438ef216ff2a34a86b977f668259565e",
+      "fusion.nex": "e3908fcdcba663351f3978f9bcf0435e9760e0e7387b07daeecb5e8c21a665ae",
+      "latent_mix.json": "4060f84152da3fd9a1369126190d18c19690286bfe8e9dacef397ad984f9f20e",
+      "latent_mix.py": "a2da792a4dff581a9e8d56e4e08bdf0d8b5a4909f21fb42246f62447a873ebaf",
+      "train_latent.py": "c8d0c2df7c9d48b5270cd05bf4917e23206b0be4d4b2534f6aeee96449ca6e34"
+    }
+  },
+  "max_shift_px": 13.914288520812988,
+  "min_area": 0.6171766519546509,
+  "runs": [
+    {
+      "calls": 48,
+      "device": "Apple M4",
+      "elapsed_s": 60.39466791693121,
+      "mlx": "0.32.2",
+      "mlx_peak_bytes": 3632929514,
+      "reused": 0,
+      "rss_bytes": 1437646848
+    }
+  ],
+  "tokens": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "33454fdfb119e1c501fb973b274be1bbd92cf09790660fc169c1edf6816e2941",
+      "positive_prompt_sha256": "e66d78acbdade708da470339840fb7bfcaa24d8f45c1cc1cacb3c0a4af3145d3",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "version": "nex-expression/1"
+}

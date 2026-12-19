@@ -1,0 +1,42 @@
+# Controlled ES/EN instructions. Consume the complete input, including timing.
+use "../../lib/score.nex";
+fn main() {
+  let words=sc_words(read("line.txt"));
+  let n=len(words);
+  assert(n>=2 && n<=6);
+  let small=arg(0);
+  assert(small==0 || small==1);
+  let actor=0;
+  if words[0]=="sienna" {actor=1;}
+  else {assert(words[0]=="iris");}
+  assert(small==0 || actor==0);
+  let en=words[1]=="smiles";
+  assert(en || words[1]=="sonríe" || words[1]=="sonrie");
+  let i=2; let fraction=1;
+  if i<n {
+    if (en && words[i]=="slightly") || (!en && words[i]=="levemente") {
+      fraction=0.6; i=i+1;
+    }
+  }
+  let late=1-actor;
+  if small==1 {late=0;}
+  if i<n {
+    if en {
+      assert(i+3==n && words[i]=="at" && words[i+1]=="the");
+      i=i+2;
+      assert(words[i]=="beginning" || words[i]=="end");
+      late=0;
+      if words[i]=="end" {late=1;}
+    } else {
+      assert(i+2==n && words[i]=="al");
+      i=i+1;
+      assert(words[i]=="inicio" || words[i]=="final");
+      late=0;
+      if words[i]=="final" {late=1;}
+    }
+    i=i+1;
+  }
+  assert(i==n);
+  let out=array(3); out[0]=actor; out[1]=late; out[2]=fraction;
+  print(out); return 0;
+}

@@ -1,0 +1,187 @@
+{
+  "full": {
+    "corners_up": [
+      0.08442787426148791,
+      0.07097341863201061
+    ],
+    "correlation": 0.931703935289989,
+    "missing": [
+      8
+    ],
+    "source": "8f63393dcfb65ce10f337fbdd84cc5671702acdffb845beef2bdf7254fbd029c",
+    "source_missing": [
+      8
+    ],
+    "stream": {
+      "duration": "2.125000",
+      "height": 448,
+      "nb_frames": "17",
+      "r_frame_rate": "8/1",
+      "width": 448
+    },
+    "tracked": 8,
+    "video": "0ed3c741714479135633d84a1c0d3bf9a5760f2d2210d28c582a6500a5424346",
+    "width_gain": 0.11855748466321292
+  },
+  "iris-geo": {
+    "corners_up": [
+      0.10355419815308203,
+      0.09539709291857161
+    ],
+    "correlation": 0.9833993249381986,
+    "missing": [
+      59,
+      60,
+      61
+    ],
+    "source": "781d16444208ab866e921d74d4b763a1139f3680f433c6cba38b1f4b9b325baa",
+    "source_missing": [
+      59,
+      60,
+      61,
+      62
+    ],
+    "stream": {
+      "duration": "8.062500",
+      "height": 448,
+      "nb_frames": "129",
+      "r_frame_rate": "16/1",
+      "width": 448
+    },
+    "tracked": 47,
+    "video": "908c3c3b2d469d26ebfb0c0df0e4fa4fc7cadf941c0b3c1a0d044860ab4c3321",
+    "width_gain": 0.13770259638161414
+  },
+  "iris-neural": {
+    "corners_up": [
+      0.10257731397626894,
+      0.09499379094678945
+    ],
+    "correlation": 0.9828708226944571,
+    "difference_on_union": {
+      "channels": 6712782,
+      "mae": 0.18316936492919922,
+      "p95": 1.0
+    },
+    "missing": [
+      59,
+      60,
+      61
+    ],
+    "source": "781d16444208ab866e921d74d4b763a1139f3680f433c6cba38b1f4b9b325baa",
+    "source_missing": [
+      59,
+      60,
+      61,
+      62
+    ],
+    "stream": {
+      "duration": "8.062500",
+      "height": 448,
+      "nb_frames": "129",
+      "r_frame_rate": "16/1",
+      "width": 448
+    },
+    "tracked": 47,
+    "video": "9148b775c11ab147dfb926e7ef938c09528327a9f3c8e847a7a81f2389f62705",
+    "width_gain": 0.14229433120464985
+  },
+  "leve": {
+    "corners_up": [
+      0.05275924214392869,
+      0.04363322899412108
+    ],
+    "correlation": 0.8983486294543066,
+    "missing": [
+      59,
+      60,
+      61
+    ],
+    "source": "781d16444208ab866e921d74d4b763a1139f3680f433c6cba38b1f4b9b325baa",
+    "source_missing": [
+      59,
+      60,
+      61,
+      62
+    ],
+    "stream": {
+      "duration": "8.062500",
+      "height": 448,
+      "nb_frames": "129",
+      "r_frame_rate": "16/1",
+      "width": 448
+    },
+    "tracked": 47,
+    "video": "a3bdcc2a8c128d76dfd364651907b6220d4c2d725d77bcfe0a1253bb1017238a",
+    "width_gain": 0.06062223184555163
+  },
+  "linux": {
+    "corners_up": [
+      0.080073843583975,
+      0.0418739754937148
+    ],
+    "correlation": 0.9201424722385602,
+    "missing": [
+      8
+    ],
+    "source": "ecb17f1f9b14cc4e74ab0aa624da9481d9b20f49b3f30af5c18f7280e569c1e8",
+    "source_missing": [
+      8
+    ],
+    "stream": {
+      "duration": "2.125000",
+      "height": 448,
+      "nb_frames": "17",
+      "r_frame_rate": "8/1",
+      "width": 448
+    },
+    "tracked": 8,
+    "video": "2e313ae90afc70b82df329d98300453e75c918d8c1d7fdf119feebb0181b7205",
+    "width_gain": 0.06368680090627499
+  },
+  "sienna-geo": {
+    "corners_up": [
+      0.11346683886179465,
+      0.10562728264098188
+    ],
+    "correlation": 0.9189226352507787,
+    "missing": [],
+    "source": "51088bcd04d6cfddf35f7017bf592e69bbe826294b72acb100afa9c1b49ea5f2",
+    "source_missing": [],
+    "stream": {
+      "duration": "6.062500",
+      "height": 448,
+      "nb_frames": "97",
+      "r_frame_rate": "16/1",
+      "width": 448
+    },
+    "tracked": 35,
+    "video": "3cd060071c7cdade0052d272a19747c74327a6de028cce07d75a5af7c539748f",
+    "width_gain": 0.11830831217843886
+  },
+  "sienna-neural": {
+    "corners_up": [
+      0.11119963423497335,
+      0.10146042595981355
+    ],
+    "correlation": 0.931672326910056,
+    "difference_on_union": {
+      "channels": 1216296,
+      "mae": 0.3037673532962799,
+      "p95": 1.0
+    },
+    "missing": [],
+    "source": "51088bcd04d6cfddf35f7017bf592e69bbe826294b72acb100afa9c1b49ea5f2",
+    "source_missing": [],
+    "stream": {
+      "duration": "6.062500",
+      "height": 448,
+      "nb_frames": "97",
+      "r_frame_rate": "16/1",
+      "width": 448
+    },
+    "tracked": 35,
+    "video": "3c5258745ecb3796709a2731a4e5409fb118d72d474610a01a5325eb25e3243c",
+    "width_gain": 0.12740164714808438
+  }
+}

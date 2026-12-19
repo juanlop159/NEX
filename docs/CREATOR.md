@@ -966,3 +966,12 @@ a calibrated relief, analytic NEX camera, bounded diffusion keys, learned
 latent interpolation and reprojected activation memory. An optional
 second pose supports timed eyelid motion in the Iris example. No external
 image input is required. Manual casting and calibration remain necessary.
+
+### Directing a portrait gesture
+
+[Plan a line in Spanish or English](../tools/neural/PERFORM.md), reuse a
+[stabilized take](../tools/neural/STEADY.md) or render the short Iris
+preset from text and noise. Compare [measured mouth motion, the cost of
+late diffusion and visible limitations](../tools/neural/gesture-study/README.md).
+Both presets require manual facial calibration. Keep neural refinement
+optional while its visual benefit is unproven.
