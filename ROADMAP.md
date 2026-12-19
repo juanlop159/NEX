@@ -329,3 +329,11 @@ Next test moving lights on fresh sequences and identities, check the far
 eye and hair silhouette with independent observers, validate a cold hosted
 Linux build and port the raster to the self-hosted target. Run
 `python3 tests/axis_check.py "$NEX" --probe` with FFmpeg.
+
+[Faro](tools/beacon/README.md) tests a moving key, depth occlusion, iris
+lag, still selection and synchronized music. Nai improves from 27 to 50
+matches among 65 PNG frames. Inés falls from 46 to 39 in the held-out
+setting. Measure the far iris, temple and jaw on new actors before
+promotion. Verify the full Ubuntu job and resolve the one-sample
+native AAC discrepancy while keeping the historical reference intact.
+The optional nexscene build checks scalar traces on ARM64 and x86-64.

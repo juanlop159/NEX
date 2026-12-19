@@ -1,0 +1,78 @@
+{
+  "audio": {
+    "accent_sample": 136800,
+    "lufs": -17.500000000000004,
+    "seconds": 12.631347833,
+    "stems": {
+      "accent": "3438a763dffcd5aa17e2f8377cb46f49c87933a711c2803c15409102e9e69af3",
+      "air": "2e17b790f3f2a7d85496ad7f6f483f7fa961e405a34a9e104a1acd62047ade91",
+      "music": "3cba709440165cd9fc2551daf779abd1e20cd6c3c1e235ee6a8901f61799160d",
+      "resonance": "71389aa6ccf4422c6e0ed85f9afc19d2b0a5ae11c8f225ca451827981b32092e"
+    }
+  },
+  "cue": "c05d1f47a586e671e7bb7050ced3b8dc8908a47ee85ed7f4e8da5e99a37753ad",
+  "nex": "80cafc0c508b95c166cd503fb669d1210048981934c1af6e7aae56914a7a7894",
+  "sources": {
+    "axis": {
+      "direct.py": "7d6f2295c22f3faad9f93e7e60a7950341c2a0615bf856e66228178f984b70aa",
+      "orbit": {
+        "base": {
+          "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+          "mesh.py": "9ed7511bde6aba5de044d06579fc532c9449b368f0bb3b84a531b8053bb55a99",
+          "sculpt.py": "7f27688405e8df37febff4b95303c51f7e701d9685661b84ff138843ff7edf3f",
+          "shell.nex": "169ac2aa6bf4bdcb76d34866ff9f29bdf2439dfd8e7a6ce99067ab25fa9de988"
+        },
+        "duet": "898e705cdeab3f31159fe45bd4e10768f2d21217eb82c00c1b19636e4904fa81",
+        "focus.nex": "a77b048fa8e26603ed3ed49f7d19719782045d4db902eba7e1ab8198658a921f",
+        "look.py": "218db8f2ce59b241729cdf36db2bbb1bb4b9467740ec7c0382f615852decd5c9",
+        "projector.py": "1ecc5b183d6d3891697a0b09ea4cd8f47c125319cd07bb25d73e342eb19f67c8",
+        "read.nex": "ee0fd651f259bf8e1cfb7d366f08bedb139f99875bfc094c1b09c87ce2d8a343",
+        "scene_turn.py": "f9f9413329d2b870c074ecd88aabfa9795efc8ae75f76c28953ca36fa495d27b"
+      },
+      "raster.nex": "ed2f974f4c1c828d9c915c05d15ed68f0499d0b00052575f65c52d7538f7ae55",
+      "spine.nex": "5fa9a6641a17423ff9c7482bfcd64f72c01384e31b3c1c1d9ac163f17be5d522",
+      "volume.py": "2dc8588b70a2c9bd5c65e207d7b2298d1c5b94e5ccc179259d0af673d964f351"
+    },
+    "cast.json": "f1359d0f571ac39dc796e1c9940b603b6037532b8b563281cf0ff4d9f1c2b1b6",
+    "engine.py": "5771a580ab6d5a6f3bf9901432a130652e62359d3dce45a3de41f94519bcba10",
+    "lighting.py": "fc4bf253f24d2cd534780e9ea1b122a0a4db81e1c4f3c82f287669876ac09771",
+    "sweep.nex": "85375f9505bbe88b22457e4f888cea3dfe6c7025c4c9f9d903e25ca147eb0e7f"
+  },
+  "take": {
+    "actor": {
+      "amplitude": 1,
+      "nod": 1,
+      "pace": 1,
+      "peak": 60
+    },
+    "density": 0.55,
+    "follow": true,
+    "job": {
+      "cuts": [
+        82,
+        146,
+        211
+      ],
+      "degrees": 32,
+      "delay": 56,
+      "distance": 17,
+      "leave": 0,
+      "lift": 0.01,
+      "near": 1,
+      "pair": [
+        "nai",
+        "eli"
+      ],
+      "place": "rail",
+      "seeds": [
+        8311,
+        8391
+      ],
+      "start": 7,
+      "version": "nex-orbit/1",
+      "voice": 2
+    },
+    "speed": 1.0,
+    "version": "nex-beacon/1"
+  }
+}

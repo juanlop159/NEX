@@ -888,11 +888,11 @@ func (v *VM) builtin(s string, a []Val) Val {
 		case "sqrt":
 			n = math.Sqrt(x)
 		case "sin":
-			n = math.Sin(x)
+			n = sceneSin(x)
 		case "cos":
-			n = math.Cos(x)
+			n = sceneCos(x)
 		case "exp":
-			n = math.Exp(x)
+			n = sceneExp(x)
 		case "log":
 			n = math.Log(x)
 		case "abs":

@@ -1,7 +1,7 @@
 """Evaluate an exploratory relight on an entire shot, including blinks and the selection tick."""
 import argparse
 import json
-import subprocess
+from creator_rgb import decode
 import tempfile
 from pathlib import Path
 
@@ -26,9 +26,7 @@ def evaluate(root,decoded=False):
         faces=obs(folder/('decoded.jsonl' if decoded else 'obs.jsonl'))
         if decoded:
             temp=tempfile.TemporaryDirectory()
-            subprocess.run(['ffmpeg','-nostdin','-loglevel','error','-i',folder/'film.mp4',
-                            '-vf',r'select=between(n\,146\,210)','-fps_mode','passthrough',
-                            '-threads','2','-start_number','146',temp.name+'/frame_%03d.png'],check=True)
+            decode(folder/'film.mp4',temp.name,146,210)
         else:
             temp=None
         row={}

@@ -1,0 +1,29 @@
+{
+  "nex": "3fec3fccbdddf9d69bf9f13986eea54909d420e6a65f1d10fb5ae3094149cdbe",
+  "sampled_frames": 4,
+  "pause": 1,
+  "actors": [
+    {
+      "name": "nai",
+      "plate": 71,
+      "unet": 80,
+      "seconds": 740.9739775889902,
+      "rss_bytes": 2788691968,
+      "input": "80e01bf7a31a207af34ac09492f0decc58ed5a72bf5e646cf5c6e394862e0395"
+    },
+    {
+      "name": "eli",
+      "plate": 58,
+      "unet": 67,
+      "seconds": 741.0025389619987,
+      "rss_bytes": 2560270336,
+      "input": "34320517e4555141b72c92dfa0f5d16b17049d54a7b45a2bceea243e43dbd5e5"
+    }
+  ],
+  "unet": 147,
+  "film": {
+    "film.avi": "5cf6659993e65d6c68fdb1bb69fc6d332bfba60ee9fac13b640207262e7ae28c",
+    "film.mp4": "73ee7f663151138ec01340b57c0049ff1c1a3130b4e95eb04e2b5451095339f0"
+  },
+  "seconds": 196.51724558795104
+}

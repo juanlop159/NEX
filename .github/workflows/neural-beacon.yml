@@ -1,0 +1,87 @@
+name: Beacon from text on Ubuntu
+on:
+  push:
+    branches: [beta/neural-beacon]
+    paths: ['.github/workflows/neural-beacon.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cold:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NEX_NO_UPDATE: '1'
+      NEX_CPU_WEIGHTS: stream
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build the exact revision and install host libraries in the temporary runner
+        run: |
+          mkdir output
+          git rev-parse HEAD > output/commit.txt
+          uname -sm
+          go test -tags=nexscene ./...
+          GOFLAGS=-tags=nexscene sh build.sh
+          sha256sum bin/nex-linux-amd64
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir numpy==2.2.6 safetensors==0.6.2 pillow==11.3.0 packaging==25.0 opencv-python-headless==4.13.0.92
+          python tools/neural/probe.py --backend cpu --nex bin/nex-linux-amd64 --runtime-only > output/runtime.json
+          python tests/creator_pcm_check.py tools/axis/study --verify tools/beacon/study/pcm.json
+          python tests/beacon_check.py bin/nex-linux-amd64 --probe
+      - name: Verify pinned public assets outside the checkout
+        run: |
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+          python tools/neural/probe.py --backend cpu --nex bin/nex-linux-amd64 --weights "$RUNNER_TEMP/models" > output/probe.json
+      - name: Sample two actors and two side views from text and resume at frame 43
+        run: |
+          test ! -e "$RUNNER_TEMP/cast"
+          shoot() {
+            python tools/beacon/take.py 'Nai Eli tren' --nex bin/nex-linux-amd64 --render \
+              --cache "$RUNNER_TEMP/cast" --backend cpu --weights "$RUNNER_TEMP/models" \
+              --out output/cinema "$@"
+          }
+          shoot --steps 292 --pause-after 43
+          cp output/cinema/1/progress.json output/pause.json
+          sha256sum output/cinema/1/frame_*.png > output/prefix.sha256
+          shoot --resume
+          sha256sum -c output/prefix.sha256
+          python tests/beacon_cold.py bin/nex-linux-amd64 "$RUNNER_TEMP/cast" "$RUNNER_TEMP/models" output --probe > output/receipt.json
+      - name: Check the original native AAC measurement and historical RGB scores
+        if: success() || failure()
+        run: python tests/axis_check.py bin/nex-linux-amd64 --probe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beacon-cpu-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            output/*.txt
+            output/*.json
+            output/prefix.sha256
+            output/cinema/*.json
+            output/cinema/1/*.json
+            output/cinema/1/film.mp4
+            output/cinema/1/resonance.wav
+            output/cinema/1/frame_000.png
+            output/cinema/1/frame_042.png
+            output/cinema/1/frame_132.png
+            output/cinema/1/frame_158.png
+            output/cinema/1/frame_279.png
+            ${{ runner.temp }}/cast/plate-*/plate.json
+            ${{ runner.temp }}/cast/orbit-*/side.json
