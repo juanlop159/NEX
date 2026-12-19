@@ -1,0 +1,2 @@
+# Prueba de transferencia
+Una sola dirección, «Luz y Nai se despiden en el muelle seco con cuerdas». Conservar las dos actrices ya verificadas de #188, cambiar el lado de Nai y generar tres fondos nuevos. Sin ajustes de semillas ni anatomía. Conservar fallos. Exigir 280 cuadros, 672 000 muestras estéreo, 8 parpadeos observables, sin pliegues, 95 % de detecciones, giro de Nai hacia el lado opuesto al del andén y contraste de textura contra Luz. Revisar que el lugar y las prendas correspondan a la intención. No generalizar con dos escenas.

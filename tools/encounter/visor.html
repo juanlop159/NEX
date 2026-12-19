@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es-MX">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>El andén · NEX</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#101417;--fg:#faf3df;--muted:#b2bfca;--hot:#ffc263;--rule:#37434b}
+body{margin:auto;max-width:1080px;padding:0 clamp(14px,4vw,44px) 60px;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+header,.line,aside{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule);padding:20px 0}
+header b{font:900 23px/1 system-ui;letter-spacing:.08em}
+small,figcaption,output,code{font:13px/1.5 ui-monospace,monospace;letter-spacing:.025em}
+small,output{color:var(--hot)}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.08;margin:0}
+h1{font-size:clamp(52px,8vw,86px);letter-spacing:-.055em}
+h2{font-size:clamp(28px,4vw,44px);letter-spacing:-.025em}
+p{color:var(--muted);margin:10px 0 18px;max-width:66ch}
+.line{margin:22px 0 14px}
+section,aside{border-top:1px solid var(--rule);margin-top:32px;padding-top:22px}
+section .line{margin-top:0}
+main{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);align-items:stretch;gap:20px}
+video,img{display:block;width:100%;height:auto;aspect-ratio:16/9;background:black}
+video{align-self:center}
+nav{display:grid;grid-template-rows:repeat(6,1fr)}
+button{color:inherit;background:transparent;border:1px solid var(--rule);border-radius:4px;min-height:44px;padding:7px 15px;font:inherit;cursor:pointer}
+button:hover{color:var(--hot);background:#252a2f}
+button:focus-visible,a:focus-visible{outline:3px solid #76d4ff;outline-offset:3px}
+button[aria-pressed=true]{color:#1e160c;border-color:var(--hot);background:var(--hot);font-weight:650}
+nav button{border:0;border-radius:0;border-top:1px solid var(--rule);padding:8px 0;text-align:left}
+nav small{display:inline-block;min-width:61px}
+nav button[aria-current=true]{color:var(--hot);border-top-color:var(--hot)}
+nav button[aria-current=true] small::before{content:'› '}
+.pair{display:flex;gap:6px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 12px}
+figure{margin:0}
+figcaption{margin-top:6px;color:var(--muted)}
+audio{width:min(100%,370px)}
+code{display:block;color:var(--hot);white-space:normal}
+a{color:var(--muted)}
+#alert{color:var(--hot)}
+@media(max-width:780px){main{grid-template-columns:1fr;gap:10px}nav{grid-template-columns:1fr 1fr;grid-template-rows:auto;column-gap:8px}nav button{font-size:14px}nav small{min-width:48px}header{padding:15px 0}.line{margin:16px 0 12px}}
+@media(max-width:560px){.grid{grid-template-columns:1fr}nav button{display:grid;align-content:start}button{padding:7px 12px}section,aside{margin-top:22px}}
+</style>
+<header><b>NEX</b><small>CINE &nbsp; / &nbsp; ESTUDIO 01</small><output id="time">00.00 s</output></header>
+<div class="line">
+<h1>El andén</h1>
+<div class="pair" role="group" aria-label="Elige la escena">
+<button data-film="reunion" aria-pressed="true">Reencuentro</button>
+<button data-film="goodbye" aria-pressed="false">Adiós</button>
+<button data-film="final" aria-pressed="false">Muelle</button>
+<button data-film="pier" aria-pressed="false">Muelle original</button>
+</div></div>
+<p id="hint">Cambia de final durante la reproducción. Los dos personajes oyen el mismo tren. Fíjate en cuándo apartan la mirada y escucha cómo responde la música.</p>
+<main>
+<video controls preload="auto" playsinline aria-label="El andén, con música instrumental y sonido de lluvia" src="study/reunion/film.mp4"></video>
+<nav aria-label="Saltar a un instante y pausar">
+<button data-t="0"><small>00.00</small>El tren</button>
+<button data-t="54"><small>02.70</small>La señal</button>
+<button data-t="73"><small>03.65</small><span id="turn">Gira Nai</span></button>
+<button data-t="110"><small>05.50</small><span id="blink">Parpadea Eli</span></button>
+<button data-t="181"><small>09.05</small>La respuesta</button>
+<button data-t="259"><small>12.95</small>Última mirada</button>
+</nav>
+</main>
+<div id="alert" role="status"></div>
+<div class="line"><small>14 s &nbsp; / &nbsp; 20 fps &nbsp; / &nbsp; 704 × 396</small><a id="download" href="study/reunion/film.mp4" download="Reencuentro.mp4">Guardar este video ↓</a></div>
+<section>
+<div class="line">
+<h2>Gestos del andén</h2>
+<div class="pair" role="group" aria-label="Elegir personaje">
+<button data-frame="181" aria-pressed="true">Nai</button><button data-frame="213" aria-pressed="false">Eli</button>
+</div></div>
+<p>El control conserva la luz y la cámara. En el ensayo de boca se pierde textura. Mira los bordes de los labios en Nai y el bigote de Eli.</p>
+<div class="grid">
+<figure><img data-set="neutral" alt="Rostro inmóvil bajo la misma luz"><figcaption>01 / Control</figcaption></figure>
+<figure><img data-set="reunion" alt="Sonrisa del reencuentro"><figcaption>02 / Reencuentro</figcaption></figure>
+<figure><img data-set="goodbye" alt="Expresión al despedirse"><figcaption>03 / Adiós</figcaption></figure>
+<figure><img data-set="alternative" alt="La prueba de difusión en los labios pierde detalle"><figcaption>04 / Ensayo descartado</figcaption></figure>
+</div>
+</section>
+<section>
+<h2>Los rizos de Luz</h2>
+<p>En el muelle cambiamos el contorno que guía la generación. Se conservan más rizos y desaparece la línea vertical junto al hombro. Al fondo apareció un árbol.</p>
+<div class="grid">
+<figure><img src="study/pier/frame_181.png" alt="Luz con borde junto a la chamarra"><figcaption>01 / Muelle original</figcaption></figure>
+<figure><img src="study/final/frame_181.png" alt="Luz con el contorno guiado por la separación de color"><figcaption>02 / Muelle ajustado</figcaption></figure>
+</div>
+</section>
+<aside><div><h2>Otra partitura</h2><p>Mismo reloj, cuerdas y aire sin lluvia.</p></div><audio aria-label="Variación con cuerdas" controls preload="metadata" src="cuerdas.m4a"></audio></aside>
+<section><code>Nai Eli reencuentro / adiós / seco cuerdas</code>
+<p>La dirección abre tres variantes de una escena programada en NEX. Los rostros ficticios y los fondos vienen de difusión. Un relieve mueve cada cabeza en giros cortos. Los dos intérpretes aparecen en planos separados.</p></section>
+<script>
+const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s))
+const v=q('video'),a=q('audio'),statusLine=q('#alert'),marks=all('[data-t]')
+let pending=null
+const intro=q('#hint').textContent
+function describe(which){
+ const pier=which==='pier'||which==='final'
+ q('h1').textContent=pier?'El muelle':'El andén'
+ q('#hint').textContent=pier?'Luz y Nai se despiden. Alterna entre las dos tomas para comparar los rizos y el hombro de Luz. Los planos de Nai y el sonido se conservan.':intro
+ marks[0].lastChild.nodeValue=pier?'El puerto':'El tren'
+ q('#turn').textContent=pier?'Gira Luz':'Gira Nai'
+ q('#blink').textContent=pier?'Parpadea Nai':'Parpadea Eli'
+ v.setAttribute('aria-label',pier?'El muelle con cuerdas y ambiente del puerto':'El andén con música y lluvia')
+}
+function tick(){
+ const t=v.currentTime
+ q('#time').textContent=t.toFixed(2).padStart(5,'0')+' s'
+ for(let i=0;i<marks.length;i++)marks[i].setAttribute('aria-current',String(t>=Number(marks[i].dataset.t)/20&&(i===marks.length-1||t<Number(marks[i+1].dataset.t)/20)))
+}
+function press(sel,b){for(const e of all(sel))e.setAttribute('aria-pressed',String(e===b))}
+function seek(t,play){
+ pending={t,play}
+ if(v.readyState>=1)apply()
+}
+function apply(){
+ if(!pending)return
+ const {t,play}=pending
+ pending=null
+ v.currentTime=t
+ if(play)v.play().catch(err=>{if(err.name!=='AbortError')statusLine.textContent='Toca reproducir para continuar.'})
+}
+v.onloadedmetadata=apply
+v.ontimeupdate=tick
+v.onseeked=tick
+v.onplay=()=>{a.pause();statusLine.textContent=''}
+a.onplay=()=>{v.pause();if(pending)pending.play=false}
+v.onerror=()=>{statusLine.textContent='Descomprime la carpeta completa antes de abrir el visor.'}
+for(const b of all('[data-film]'))b.onclick=()=>{
+ if(b.getAttribute('aria-pressed')==='true')return
+ const t=pending?pending.t:v.currentTime,play=pending?pending.play:!v.paused
+ v.pause()
+ press('[data-film]',b)
+ describe(b.dataset.film)
+ const link=q('#download')
+ link.href='study/'+b.dataset.film+'/film.mp4'
+ link.download=b.textContent+'.mp4'
+ pending={t,play}
+ v.src=link.href
+}
+for(const b of marks)b.onclick=()=>{v.pause();a.pause();seek(Number(b.dataset.t)/20,false)}
+for(const b of all('[data-frame]'))b.onclick=()=>{
+ press('[data-frame]',b)
+ for(const img of all('[data-set]'))img.src='study/'+img.dataset.set+'/frame_'+b.dataset.frame+'.png'
+}
+q('[data-frame]').click()
+tick()
+</script>
+</html>

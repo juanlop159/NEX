@@ -1,0 +1,394 @@
+{
+  "backend": "metal",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 4710717520
+  },
+  "info": {
+    "actor": "d14d81874c91a51a5db70f9c66571a9bbc72224fb68c46a2382dc4a856c8c965",
+    "fit": {
+      "boxes": {
+        "eyes": [
+          [
+            302.5,
+            180.5,
+            67,
+            369
+          ],
+          [
+            195.5,
+            190.5,
+            57,
+            358
+          ],
+          [
+            272.5,
+            263.5,
+            39,
+            122
+          ],
+          [
+            236.0,
+            265.0,
+            44,
+            62
+          ],
+          [
+            477.0,
+            446.0,
+            42,
+            16
+          ],
+          [
+            306.5,
+            182.5,
+            59,
+            121
+          ],
+          [
+            193.5,
+            189.5,
+            53,
+            93
+          ],
+          [
+            274.5,
+            262.5,
+            35,
+            29
+          ]
+        ],
+        "face": [
+          253.5,
+          219.5,
+          263,
+          121
+        ],
+        "models": {
+          "haarcascade_eye.xml": "71cc64fc305a355dc60067880f6fbbd43dd155bd63ee3844661a1bda34b2fd8c",
+          "haarcascade_eye_tree_eyeglasses.xml": "e32f9c67935c33e9d1331eb14fa58554ff17835c03742663bcb97a892e936a57",
+          "haarcascade_frontalface_alt2.xml": "7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4",
+          "haarcascade_frontalface_default.xml": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0"
+        },
+        "observer": "4.13.0"
+      },
+      "measured": [
+        [
+          195.5,
+          190.5,
+          302.5,
+          180.5,
+          21.66,
+          25.46,
+          252.52384,
+          255.05,
+          2.654600760456274,
+          -0.09345794392523364
+        ],
+        [
+          198.389,
+          192.64,
+          42.361504999999994
+        ],
+        [
+          311.167,
+          181.57,
+          27.541505000000004
+        ],
+        [
+          254.432,
+          316.896,
+          46.716833333333334
+        ]
+      ],
+      "rig": {
+        "eyes": [
+          [
+            195.5,
+            190.5,
+            21.66,
+            7.256100000000001,
+            -0.09318726176887912
+          ],
+          [
+            302.5,
+            180.5,
+            25.46,
+            8.529100000000001,
+            -0.09318726176887912
+          ]
+        ],
+        "job": {
+          "guidance": 5.5,
+          "height": 512,
+          "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+          "prompt": "centered closeup photo, adult Japanese woman, short straight black bob haircut, mustard yellow coat, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+          "regions": [],
+          "seed": 4512,
+          "steps": 20,
+          "width": 512
+        },
+        "mouth": [
+          254.432,
+          316.896,
+          47.508,
+          -0.09318726176887912
+        ],
+        "nose": [
+          252.52384,
+          255.05
+        ]
+      },
+      "style": {
+        "eyes": [
+          [
+            198.21566,
+            191.5486,
+            11.128
+          ],
+          [
+            310.64698,
+            181.02429999999998,
+            11.128
+          ]
+        ],
+        "locks": [],
+        "pigment": [
+          0.89,
+          0.73,
+          0.51,
+          0.39
+        ],
+        "seed": 4512
+      },
+      "subject": "edbf59b23827b4e045ea5d0cfc4995a0c439ec7ffdd5d5902403cb628102cea7",
+      "wardrobe": {
+        "coverage": 0.6405557682840107,
+        "matched": true,
+        "requested": "yellow"
+      }
+    },
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "people, crowd, face, arms, hands, sharp foreground objects, white wall, daylight, monochrome, illustration, border, logo, watermark",
+      "prompt": "distant defocused background, ferry terminal at night, distant harbour lights, golden reflections on deep blue water, soft bokeh, cinematic photograph, 85mm f1.4",
+      "regions": [],
+      "seed": 5253,
+      "steps": 20,
+      "width": 768
+    },
+    "lids": {
+      "closed": {
+        "guidance": 7.0,
+        "height": 512,
+        "negative": "open eyes, eyeballs, iris, pupils, gaze, looking at camera, wide awake, eye contact, eyeshadow, makeup, tears, drawing, painting, scars, text",
+        "prompt": "close up film still of a sleeping adult with closed eyes, both eyes shut tight, dark curved eyelashes touching cheeks, peaceful deep sleep, photorealistic",
+        "regions": [],
+        "seed": 9317,
+        "steps": 18,
+        "width": 512
+      },
+      "eyes": [
+        [
+          195.5,
+          190.5,
+          33.7896,
+          22.526400000000002
+        ],
+        [
+          302.5,
+          180.5,
+          39.717600000000004,
+          26.4784
+        ]
+      ],
+      "peaks": [
+        54,
+        79,
+        132
+      ]
+    },
+    "offset": 30,
+    "pose": "ee9fa157e6902b24d3d233309afabd9da77ba52f8a1ac930808b990f0b5d11b1",
+    "support": {
+      "band": 32,
+      "job": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+        "prompt": "centered closeup photo, adult Japanese woman, short straight black bob haircut, mustard yellow coat, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+        "regions": [],
+        "seed": 4512,
+        "steps": 20,
+        "width": 512
+      },
+      "outline": [
+        [
+          180.52,
+          0.0
+        ],
+        [
+          129.16,
+          33.56
+        ],
+        [
+          107.76,
+          102.04
+        ],
+        [
+          106.69,
+          204.76
+        ],
+        [
+          117.39,
+          262.54
+        ],
+        [
+          146.28,
+          337.23
+        ],
+        [
+          163.4,
+          385.38
+        ],
+        [
+          105.62,
+          416.41
+        ],
+        [
+          2.9,
+          449.58
+        ],
+        [
+          0.0,
+          512.0
+        ],
+        [
+          512.0,
+          512.0
+        ],
+        [
+          495.1,
+          449.58
+        ],
+        [
+          392.38,
+          416.41
+        ],
+        [
+          334.6,
+          385.38
+        ],
+        [
+          351.72,
+          337.23
+        ],
+        [
+          380.61,
+          262.54
+        ],
+        [
+          391.31,
+          204.76
+        ],
+        [
+          390.24,
+          102.04
+        ],
+        [
+          368.84,
+          33.56
+        ],
+        [
+          317.48,
+          0.0
+        ]
+      ],
+      "shift": [
+        0,
+        0
+      ]
+    }
+  },
+  "locked": 1828,
+  "mask": "d86e40c501171b8a58a849f374806456f1ebf28cdd3d0dbaa3ff4f412212ae56",
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "png": "47cb58653821948d31d1e21bbe5144987b57ed76fb8a9fdc65948e7aa7e36a31",
+  "rss_bytes": 1895088128,
+  "seconds": 35.92520320927724,
+  "sha256": "3c2a1737d046eaf915658050bd312187f90ff205e58969a12db49c2546b81590",
+  "source": {
+    "parent": "f05174b892a25ad0bf9e9bca0e498a1409322d602c5665723335c03ca6eca888",
+    "shot.py": "e539e29e6f38e70e10ab4989bf7957755841638014e73a16a9af5c4d0604294e",
+    "trim.py": "2866f54c82ba7e2888d40236c61dd87c610c7be310fb554463a4f8d00c3fc3c4",
+    "wide.py": "5fb2b753a9ded01e9c9f39833ac8ea818249e57e6a55e8580c38e41f95609edd"
+  },
+  "spec": {
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "people, crowd, face, arms, hands, sharp foreground objects, white wall, daylight, monochrome, illustration, border, logo, watermark",
+      "prompt": "distant defocused background, ferry terminal at night, distant harbour lights, golden reflections on deep blue water, soft bokeh, cinematic photograph, 85mm f1.4",
+      "regions": [],
+      "seed": 5253,
+      "steps": 20,
+      "width": 768
+    },
+    "role": {
+      "attempts": 4,
+      "blink": 3,
+      "name": "nai",
+      "seed": 4512,
+      "side": -1,
+      "text": "adult Japanese woman, short straight black bob haircut, mustard yellow coat",
+      "trim": false
+    }
+  },
+  "stages": [
+    {
+      "cached": true,
+      "image": "f101d2b8496c22d79e7187c2ad541478ad468cfe9e01ae943f4f310143594f22",
+      "receipt": "3e7b87cfbee0eb89b334c1d87c6f8701e633a7b55e57e81c509e77f0d57b06d1",
+      "rss_bytes": 1281490944,
+      "seconds": 23.274897790979594,
+      "stage": "0/actor",
+      "unet": 20
+    },
+    {
+      "cached": true,
+      "image": "edbf59b23827b4e045ea5d0cfc4995a0c439ec7ffdd5d5902403cb628102cea7",
+      "receipt": "d14d81874c91a51a5db70f9c66571a9bbc72224fb68c46a2382dc4a856c8c965",
+      "rss_bytes": 1499529216,
+      "seconds": 17.555244584102184,
+      "stage": "0/refine",
+      "unet": 13
+    },
+    {
+      "cached": true,
+      "image": "23311983168341d198cdcec8ab472ac7799bb08fefbac7f33c4a94edc81b291e",
+      "receipt": "ee9fa157e6902b24d3d233309afabd9da77ba52f8a1ac930808b990f0b5d11b1",
+      "rss_bytes": 1425276928,
+      "seconds": 21.583333250135183,
+      "stage": "lids-7af82b9afd563040",
+      "unet": 18
+    }
+  ],
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "553af449fc54c4faadde6d0c7d04546ea65c57d058db98afd8ee3780bc73c539",
+      "positive_prompt_sha256": "a41af032ed63c5323b89c6129fdbc52f3bc67985357c0800a1751218ce998d97",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 20,
+  "version": "nex-wide/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

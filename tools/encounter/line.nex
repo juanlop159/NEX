@@ -1,0 +1,44 @@
+# Strict short form and full subject / verb / setting forms.
+use "../../lib/score.nex";
+fn member(c,name){
+  let i=0;let which=0-1;
+  while i<len(c) {
+    if c[i]==name {assert(which<0);which=i;}
+    i=i+1;
+  }
+  assert(which>=0);
+  return which;
+}
+fn main(){
+  let text=sc_words(read("direction.txt"));
+  let cast=json_parse(read("cast.json"));let n=len(text);
+  assert(n>=3 && n<=18);
+  let a=array(6);a[0]=member(cast,text[0]);
+  let i=1;
+  if text[i]=="y" || text[i]=="and" {i=i+1;}
+  a[1]=member(cast,text[i]);assert(a[0]!=a[1]);i=i+1;
+  if text[i]=="se" {i=i+1;}
+  let action=text[i];i=i+1;
+  if action=="despiden" || action=="adios" || action=="farewell" {a[2]=1;}
+  else {assert(action=="reencuentran" || action=="reencuentro" || action=="reunite" || action=="reunion");}
+  if i<n && (text[i]=="en" || text[i]=="at") {
+    i=i+1;
+    if text[i]=="el" || text[i]=="the" {i=i+1;}
+    assert(i<n);
+  }
+  if i<n && (text[i]=="anden" || text[i]=="station") {i=i+1;}
+  else {if i<n && (text[i]=="muelle" || text[i]=="pier") {a[3]=1;i=i+1;}}
+  a[4]=1;a[5]=5;
+  if i<n && text[i]=="bajo" {assert(i+2<n && text[i+1]=="la" && text[i+2]=="lluvia");i=i+2;}
+  if i<n && text[i]=="in" {assert(i+2<n && text[i+1]=="the" && text[i+2]=="rain");i=i+2;}
+  if i<n && (text[i]=="rain" || text[i]=="lluvia") {i=i+1;}
+  else {if i<n && (text[i]=="dry" || text[i]=="seco") {a[4]=0;i=i+1;}}
+  if i<n && (text[i]=="con" || text[i]=="with") {i=i+1;assert(i<n);}
+  if i<n {
+    if text[i]=="pad" {a[5]=2;}
+    else {if text[i]=="cuerdas" || text[i]=="pluck" {a[5]=1;}
+          else {assert(text[i]=="piano");}}
+    i=i+1;
+  }
+  assert(i==n);print(a);return 0;
+}

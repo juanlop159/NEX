@@ -1,0 +1,42 @@
+{
+  "backend": "metal",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "job": {
+    "guidance": 5.8,
+    "height": 512,
+    "negative": "teeth, tongue, open mouth, laughing, makeup, lipstick, shouting, duplicate lips, angry, frown, cartoon, blurry",
+    "prompt": "a gentle warm smile, turned up corners of the mouth, lips together, smiling with lips closed, closeup portrait photo, natural skin texture, cinematic film",
+    "regions": [],
+    "seed": 2540,
+    "steps": 16,
+    "width": 512
+  },
+  "mask": "330cea86eb30994dda6184155b54df82c6648d444d9b3bf1bf79e4b56dea354b",
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "parent": "b86a498aa157d0862831d0ccef1efaec15f97a24a22ef7ec09234dda3bad6bcb",
+  "png": "b4f9f766645afca6f87e0e8730d34cf52c6f269f2717dcbb0397a182134656cc",
+  "rss_bytes": 1784872960,
+  "seconds": 19.42848408408463,
+  "sha256": "7d57be4963954aa2593d623f71556dc40b807e4c07eaef05a53e2af04772d32b",
+  "source": "439985446e92e349ec4539e4f45dc7ba079a1ad0dff0ae8602c45c7d56b276fe",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "a5ef73b4bb642d244f40177896370f4595b46a62ba146607955acb7075bfaa64",
+      "positive_prompt_sha256": "3c6748cadc249ed5d9d716665f8e9e6c3c194dda8348a2db7aafcdced7283354",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 16,
+  "version": "nex-response/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}
