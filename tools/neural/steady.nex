@@ -1,0 +1,15 @@
+# Temporal confidence curves for 8-bit residuals. Two-sided support only.
+# The visibility gate excludes every pixel with measurable foreground.
+fn main() {
+  let low=arg(0); let high=arg(1); let strength=arg(2);
+  assert(low>=0 && low<high && high<=128);
+  assert(strength>0 && strength<=0.75);
+  let weights=array(256);
+  let i=0;
+  while i<256 {
+    let z=min(1,max(0,(i-low)/(high-low)));
+    weights[i]=strength*(1-z*z*(3-2*z));
+    i=i+1;
+  }
+  print(weights); return 0;
+}
