@@ -37,10 +37,10 @@ details{cursor:pointer;border-top:1px solid var(--edge);padding:16px 0}footer{ma
 <button data-id="luz" aria-pressed="false">Luz</button><button data-id="nai" aria-pressed="false">Nai</button></nav></header>
 <h1 id="title">Ciro en el muelle</h1>
 <p id="hint">Desliza la línea sobre los ojos. A la izquierda está la toma original y a la derecha, la luz y la textura de Lumen.</p>
-<div class="line"><button id="zoom" aria-pressed="false">Acercar</button><button id="audio" aria-pressed="false">Sonido</button>
+<div class="line"><button id="style" aria-pressed="false">Segundo acabado</button><button id="zoom" aria-pressed="false">Acercar</button><button id="audio" aria-pressed="false">Sonido</button>
 <a id="save" download>Guardar MP4</a></div>
 <p id="notice" role="alert"></p>
-<div class="sides"><span class="label" id="side">ORIGINAL</span><b class="label">LUMEN</b></div>
+<div class="sides"><span class="label" id="side">ORIGINAL</span><b class="label" id="effect">LUMEN</b></div>
 <div class="stage" id="stage"><video id="right" playsinline preload="auto" muted></video>
 <div id="wrap"><video id="left" playsinline preload="auto" muted></video></div><div id="divider"></div>
 <input id="split" type="range" aria-label="Porcentaje visible de la versión izquierda" min="0" max="100" value="44"></div>
@@ -59,11 +59,12 @@ details{cursor:pointer;border-top:1px solid var(--edge);padding:16px 0}footer{ma
 <footer><small>704 × 396　/　20 FPS　/　14 S　/　ESTÉREO</small></footer>
 </main>
 <script src="study/results.js"></script>
+<script src="portraits/results.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 const L=$('left'),R=$('right'),stage=$('stage'),track=$('track');
-let id='ciro',t=158,playing=false,generation=0,anim;
+let id='ines',extra=true,t=158,playing=false,generation=0,anim;
 function label(k){
  t=Math.min(279,Math.max(0,k));track.value=t;$('tick').textContent=t+' / 279';
  for(const b of document.querySelectorAll('[data-k]'))b.setAttribute('aria-pressed',Number(b.dataset.k)===t)
@@ -78,25 +79,33 @@ const notes={
  luz:['Luz en el muelle','Mejora la coincidencia de textura, pero aumenta la variación de las pupilas. Revisa el ojo del lado en sombra.',46],
  nai:['Nai en el andén','El control usa los PNG de Linux y el mismo codificador de la Mac. Observa el ojo lejano durante el giro.',44]
 };
+function pair(){return extra?window.portraits[id]:window.lumen[id]}
 function load(){
  stop();++generation;$('notice').textContent='';
- const {control:a,lumen:b,loss}=window.lumen[id];
+ $('style').hidden=!window.portraits[id];
+ $('style').setAttribute('aria-pressed',extra);
+ const {control:a,lumen:b,loss}=pair();
  const [title,note,x]=notes[id],actor=id==='natural'?'ines':id;
- $('title').textContent=title;$('read').textContent=note;
+ $('title').textContent=extra&&id==='ines'?'Inés en el muelle':title;
+ $('read').textContent=extra?(id==='ines'?'Observa las mejillas, el contorno de los labios y el párpado en sombra. Persisten manchas y pequeñas deformaciones.':'En los PNG solo cambian 15 cuadros de parpadeo. El MP4 se comprime de nuevo.'):note;
+ $('side').textContent=extra?'LUMEN':'ORIGINAL';
+ $('effect').textContent=extra?(id==='ines'?'PIEL Y PÁRPADOS':'PÁRPADOS'):'LUMEN';
+ $('hint').textContent=extra?'Desliza la línea para comparar los dos acabados. Cambia a Parpadeo para revisar el cierre del ojo.':'Compara la toma original a la izquierda con el acabado de Lumen a la derecha.';
  stage.style.setProperty('--eye',x+'%');stage.style.setProperty('--cut',x+'%');$('split').value=x;
  $('host').textContent='Coincidencias de textura en 65 cuadros';
  $('counts').textContent='PNG  '+a.png+' → '+b.png+'   ·   MP4  '+a.mp4+' → '+b.mp4;
  $('gaze').textContent=(a.gaze[3]/1000).toFixed(3)+' → '+(b.gaze[3]/1000).toFixed(3)+' px/cuadro² · '+b.gaze[0]+' intervalos';
  $('loss').hidden=!loss.length;
  $('loss').textContent='Revisar '+loss.join('–');
- $('loss-info').textContent=loss.length?'En los cuadros '+loss.join(' a ')+', el MP4 original conserva la coincidencia y Lumen la pierde.':'';
+ $('loss-info').textContent=loss.length?'En los cuadros '+loss.join(' a ')+', la versión izquierda conserva la coincidencia y la derecha la pierde.':'';
  for(const button of document.querySelectorAll('[data-id]'))button.setAttribute('aria-pressed',button.dataset.id===id);
  const before=(actor==='ines'||actor==='luz'?'../prism/':'')+'study/'+actor+'/before.mp4';
- for(const [v,f] of [[L,before],[R,'study/'+id+'/final.mp4']]){
+ const main='study/'+id+'/final.mp4';
+ for(const [v,f] of [[L,extra?main:before],[R,extra?'portraits/'+id+'/film.mp4':main]]){
   v.onerror=fail;v.onloadedmetadata=()=>{v.currentTime=(t+.15)/20};
   v.src=f;
  }
- $('save').href=R.src;$('save').download='NEX-'+id+'.mp4';label(t)
+ $('save').href=R.src;$('save').download='NEX-'+id+(extra?'-retrato':'')+'.mp4';label(t)
 }
 function step(){
  if(!playing)return;
@@ -104,6 +113,7 @@ function step(){
  if(Math.abs(L.currentTime-R.currentTime)>.045&&!L.seeking)L.currentTime=R.currentTime;
  label(Math.floor(R.currentTime*20));anim=requestAnimationFrame(step)
 }
+$('style').onclick=()=>{extra=!extra;if(extra&&id!=='ines')label(170);load()};
 $('play').onclick=async()=>{
  if(playing){seek(t);return}
  if(t>=279)seek(0);
@@ -115,9 +125,9 @@ $('audio').onclick=()=>{R.muted=!R.muted;$('audio').setAttribute('aria-pressed',
 $('zoom').onclick=()=>$('zoom').setAttribute('aria-pressed',stage.classList.toggle('zoom'));
 $('split').oninput=e=>stage.style.setProperty('--cut',e.target.value+'%');
 track.oninput=()=>seek(Number(track.value));
-$('loss').onclick=()=>seek(window.lumen[id].loss[0]);
-$('eye').onclick=()=>seek(window.lumen[id].lumen.gaze[2]);
-document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{id=b.dataset.id;label(158);load()});
+$('loss').onclick=()=>seek(pair().loss[0]);
+$('eye').onclick=()=>seek(pair().lumen.gaze[2]);
+document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{id=b.dataset.id;extra=false;label(158);load()});
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>seek(Number(b.dataset.k)));
 load()
 </script>

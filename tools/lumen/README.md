@@ -1,8 +1,33 @@
 # Lumen · beta de NEX
 
-Abre [visor.html](visor.html) en un navegador desde una copia de la rama `beta/neural-lumen`. Conserva también la carpeta vecina `prism`. Desliza la línea sobre los ojos en **Mirada**, revisa **Parpadeo** y pulsa **Pupilas**. Puedes escuchar la mezcla y guardar el MP4. El visor funciona sin red ni pesos.
+Abre [visor.html](visor.html) en un navegador desde una copia de la rama `beta/lumen-portraits`. Conserva también la carpeta vecina `prism`. Desliza la línea sobre los ojos en **Mirada**, revisa **Parpadeo** y pulsa **Pupilas**. Puedes escuchar la mezcla y guardar el MP4. El visor funciona sin red ni pesos.
 
 [Ciro](study/ciro/final.mp4) · [Luz](study/luz/final.mp4) · [Nai](study/nai/final.mp4) · [Inés](study/natural/final.mp4) · [Inés con tinte](study/ines/final.mp4)
+
+## Segundo acabado experimental
+
+La rama `beta/lumen-portraits` incluye un segundo pase opcional. Al abrir el visor se ve Inés. Arrastra el separador sobre su mejilla y el contorno de los labios. Pulsa **Parpadeo** para comparar los párpados. Si cambias de personaje, **Segundo acabado** se puede activar en Inés con tinte, Luz y Nai.
+
+[Inés](portraits/ines/film.mp4) · [Luz](portraits/luz/film.mp4) · [Nai](portraits/nai/film.mp4) · [Mediciones](portraits/results.js)
+
+`softlight.py` requiere un control completo de Faro, la película de Lumen que salió de él y los dos materiales de Prisma del mismo personaje en caché. Reutiliza el retrato de 12 pasos y el estado de párpados de 18. Si falta un material, se detiene. Para crear el reparto y esos materiales de una sola vez puedes usar primero [Prisma](../prism/README.md) con `--fix`, después Faro con la misma dirección, motor, caché y binario. El pase de acabado no ejecuta difusión.
+
+```sh
+NEX="$PWD/bin/nex-darwin-arm64"
+python3 tools/lumen/softlight.py rodaje/control rodaje/final --cache reparto --nex "$NEX" -o retrato --pause 43
+python3 tools/lumen/softlight.py rodaje/control rodaje/final --cache reparto --nex "$NEX" -o retrato --resume
+python3 tests/lumen_portrait.py "$NEX"
+```
+
+El peso del nuevo material se decide una sola vez con la variación de color que Lumen midió en la cara de partida. En las superficies más ruidosas se separa la iluminación de la textura, se alinea el material generado mediante ojos y boca y se proyecta con `img_surface` sobre las coordenadas de la malla en cada pose. El párpado usa el material de cierre y una oclusión curva. Al detectar contraste de pestañas se atenúa la sombra de contacto. El primer ensayo añadía una segunda línea visible en Nai. Las observaciones de Vision se usan después del render.
+
+| Cambio frente a Lumen | PNG distintos de 280 | Textura PNG / 65 | Textura MP4 / 65 | Pupilas MP4 en px/cuadro² |
+| --- | ---: | ---: | ---: | ---: |
+| Inés con tinte | 147 | 39 → 26 | 34 → 23 | 1.092 → 0.900 |
+| Luz | 15 | 59 → 60 | 59 → 57 | 0.658 → 0.595 |
+| Nai | 15 | 42 → 43 | 46 → 38 | 0.619 → 0.843 |
+
+La piel y los labios de Inés muestran menos manchas en la revisión visual. A la vez, la textura coincide con su retrato de partida con menor frecuencia. Queda un reflejo irregular en el ojo en sombra. En Luz y Nai solo se tocaron los PNG de parpadeo. La recodificación del video puede afectar más cuadros. Se conservaron las cuatro pistas WAV y la segunda persona, se verificaron 840 PNG en local y se reanudaron las tres secuencias tras 43 cuadros. El resultado se mantiene experimental.
 
 ## Para ChatGPT, Claude o un asistente con terminal
 
