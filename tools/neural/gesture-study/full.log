@@ -1,0 +1,36 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2682404 kB
+MemAvailable:    3211744 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+PASS ES/EN, 3 timelines, defaults, intensity and 14 unsupported directions
+PASS support, symmetry, delayed cheeks, interpolation, fold, opacity and spec guards
+PASS partial and complete recovery, wrong shot, wrong tick, corruption, nonfinite
+PASS ES/EN, 3 timelines, defaults, intensity and 14 unsupported directions
+PASS support, symmetry, delayed cheeks, interpolation, fold, opacity and spec guards
+PASS partial and complete recovery, wrong shot, wrong tick, corruption, nonfinite
+Sat Dec 19 03:20:18 UTC 2026
+{"added_unet": 0, "fps": 8, "frames": 17, "gesture_decodes": 8, "lift": 0.111, "neutral_unet": 44, "prepared": false, "refine": false, "shot": "iris-cpu", "spread": 0.0666, "ticks": [8, 12, 12, 16]}
+{"frames": 17, "fps": 8, "keys": 6, "unet": 44, "predicted": 12, "near_travel_px": -554.23, "far_travel_px": 28.48}
+prop 1/6 18 calls 102.74s
+subject 2/6 18 calls 103.29s
+key_004 3/6 2 calls 11.48s
+key_008 4/6 2 calls 11.96s
+key_012 5/6 2 calls 11.83s
+key_016 6/6 2 calls 11.87s
+decoded 0 of 16
+decoded 16 of 16
+motion.avi
+motion.avi
+geometry 17 7.471622335957363
+Sat Dec 19 03:25:06 UTC 2026
+motion.avi
+PASS all latents, clean and opacity planes, composed PNGs and exact NEX AVI replay 17
+4d3890035751af4795f9415a42f4af9f4fd84359e1a28aa1b629582a974d74c2  /evidence/new/result/motion.avi
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

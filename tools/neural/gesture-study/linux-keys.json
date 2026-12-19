@@ -1,0 +1,77 @@
+{
+  "backend": "cpu",
+  "frames": [
+    {
+      "elapsed_s": 27.845071469957475,
+      "file": "mouth_002.f32",
+      "sha256": "175bbf5a94e3d09dbec986a0f600f26003f0fd6e2ff481f610f634a1dc7b3c82",
+      "tick": 2
+    },
+    {
+      "elapsed_s": 21.97412488498958,
+      "file": "mouth_004.f32",
+      "sha256": "3a08ca5ff840fcfdf2fc89ab1d9522fbc3296260edcb1cc10fb7fe27c57078c1",
+      "tick": 4
+    },
+    {
+      "elapsed_s": 23.79547317797551,
+      "file": "mouth_006.f32",
+      "sha256": "d2d7040c0def6c1c25c5c51b04ce03c63fda92073019a6e81b6ac9dd83f4d660",
+      "tick": 6
+    }
+  ],
+  "identity": {
+    "expression": {
+      "lift": 0.185,
+      "lips": [
+        265,
+        365,
+        86
+      ],
+      "negative": "open mouth, teeth, tongue, laughing, grimace, lipstick, unhappy, frown, sad, plastic skin, deformed, painting, text, logo, watermark",
+      "prompt": "cinematic extreme closeup film still, young adult woman with a gentle smile, smiling softly, lips closed, natural pink lips, warm friendly expression, freckles, sunset rim lighting, deep shadows, detailed natural skin, analog film",
+      "spread": 0.111,
+      "steps": 3,
+      "ticks": [
+        0,
+        4,
+        4,
+        8
+      ]
+    },
+    "keys": "a543eeea7afbb94c99512574212aea6ec8252c42a73e7fb0416ed878716c4307",
+    "nex": "3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d",
+    "source": {
+      "depth_take.py": "f6c4a527b84240a674223793352126ba10387cad02d2216ddc14ff23f35a9519",
+      "expression.nex": "3bd40631eeb2aeee5943d364793308b26a4c9ec148c102e9c05a3181e7d6d6cc",
+      "expression.py": "69dd32a259d2dc24a9ff1a0811c42f2b7089441d35ae9bead2c887d83d8e35a1",
+      "expression_keys.py": "efb371ff2a7b8b2f8948a761cd870045438ef216ff2a34a86b977f668259565e",
+      "fusion.nex": "e3908fcdcba663351f3978f9bcf0435e9760e0e7387b07daeecb5e8c21a665ae",
+      "latent_mix.json": "4060f84152da3fd9a1369126190d18c19690286bfe8e9dacef397ad984f9f20e",
+      "latent_mix.py": "a2da792a4dff581a9e8d56e4e08bdf0d8b5a4909f21fb42246f62447a873ebaf",
+      "train_latent.py": "c8d0c2df7c9d48b5270cd05bf4917e23206b0be4d4b2534f6aeee96449ca6e34"
+    }
+  },
+  "max_shift_px": 20.290884017944336,
+  "min_area": 0.7268837094306946,
+  "runs": [
+    {
+      "calls": 9,
+      "elapsed_s": 96.1079094610177,
+      "reused": 0,
+      "rss_bytes": 2372493312,
+      "threads": 4,
+      "torch": "2.8.0+cpu"
+    }
+  ],
+  "tokens": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "33454fdfb119e1c501fb973b274be1bbd92cf09790660fc169c1edf6816e2941",
+      "positive_prompt_sha256": "0b2599ff940d93372d7e45bb0c9c37dd9377fb1eb47130babf7e9d42d55d6b14",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "version": "nex-expression/1"
+}

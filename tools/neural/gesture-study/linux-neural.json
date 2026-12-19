@@ -1,0 +1,313 @@
+{
+  "backend": "cpu",
+  "decode_calls": 8,
+  "expression": {
+    "lift": 0.185,
+    "lips": [
+      265,
+      365,
+      86
+    ],
+    "negative": "open mouth, teeth, tongue, laughing, grimace, lipstick, unhappy, frown, sad, plastic skin, deformed, painting, text, logo, watermark",
+    "prompt": "cinematic extreme closeup film still, young adult woman with a gentle smile, smiling softly, lips closed, natural pink lips, warm friendly expression, freckles, sunset rim lighting, deep shadows, detailed natural skin, analog film",
+    "spread": 0.111,
+    "steps": 3,
+    "ticks": [
+      0,
+      4,
+      4,
+      8
+    ]
+  },
+  "frames": [
+    {
+      "activation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed": 0,
+      "clean_png": "0c8bac1bbefdd09de311c0156fb93095144876dccaa313da2de279e8f471ba32",
+      "file": "frame_000.png",
+      "latent": null,
+      "sha256": "06f60dd58ab253cfa33c7a6f3c5827a655fa93531f6cd834e29c7e57df8217d1",
+      "tick": 0
+    },
+    {
+      "activation": [
+        0.103515625,
+        0.043103136122226715,
+        0.010096738114953041
+      ],
+      "changed": 34015,
+      "clean_png": "1b654b219cd52d5bfce2b65978f8f80d8a9f7b053d4edbdc2aae3ae9076e375e",
+      "file": "frame_001.png",
+      "latent": "7520f205520dfe70bedc164050c7ed804908e03dae40fcecbf2280171c6e5fee",
+      "sha256": "bce825349c8a9e5d145872c864868db8f9e4724c28cd63dc26c8aa5e2815aded",
+      "tick": 1
+    },
+    {
+      "activation": [
+        0.5,
+        0.4118669629096985,
+        0.2445584088563919
+      ],
+      "changed": 46127,
+      "clean_png": "797ccadd40de4ae0c55b787539eacdd0604c70bdc6736133c8cfcb46da3484d8",
+      "file": "frame_002.png",
+      "latent": "2b0b00bbb35cf213be68734d7539bbe5c6eb9d6d9880f6b393f8c50720cbeeee",
+      "sha256": "39da2ae2ded9671d02519535b0991dcc24c630b64fac0535f17b694cf1d62f28",
+      "tick": 2
+    },
+    {
+      "activation": [
+        0.896484375,
+        0.8699953556060791,
+        0.6928752064704895
+      ],
+      "changed": 48905,
+      "clean_png": "ddd1487683a902568d708e897ec05e4b168d9ab935ee6c2d7f9095dfaba39188",
+      "file": "frame_003.png",
+      "latent": "3d925e14c1c7aacc716296eddb3329441c265daba8577b881012cd75d1c6c725",
+      "sha256": "bcc835df44d914a6e18ce9e2dae5691c98d588f48928bf1753314a2add935bb9",
+      "tick": 3
+    },
+    {
+      "activation": [
+        1.0,
+        1.0,
+        0.9762184023857117
+      ],
+      "changed": 48309,
+      "clean_png": "5a2acb460301d1375e87a717270e5cb3b30b6685515d544570cda072bccf5676",
+      "file": "frame_004.png",
+      "latent": "a6df77eb072f3cac074c74e88025ea9d20f317d4abbeeff5f44de7c5c00b0536",
+      "sha256": "554e6f56256d12bdc770d658e60b60cbb10cd47e98fae98292431445c4bf9975",
+      "tick": 4
+    },
+    {
+      "activation": [
+        0.896484375,
+        0.943579912185669,
+        0.9843636751174927
+      ],
+      "changed": 46156,
+      "clean_png": "5b69b2a318fc6f19ab5b5f1387dad9a201e3976bec73205168a95349a69bc453",
+      "file": "frame_005.png",
+      "latent": "de448398506efec23ca9d861a372e742ec67b8a16ec86c7ede77c7f8ff71b965",
+      "sha256": "bc39b8a81278a57420c17f54cab0c4d087040c0832c1ef699b9d419c671cf66a",
+      "tick": 5
+    },
+    {
+      "activation": [
+        0.5,
+        0.5647517442703247,
+        0.6547601222991943
+      ],
+      "changed": 40396,
+      "clean_png": "3d1cf2208d646e9c2691977fdd10b7817ddaa57be823825ee1490a5bac6b8ab1",
+      "file": "frame_006.png",
+      "latent": "853d2a552b9ffca340ba4e6ce1af2dc871f73d4342b02f4a78a110e25c8de403",
+      "sha256": "07415a29059110ddb8bbab96330a51ed771370ed5e440fd5570fac577bc3b68d",
+      "tick": 6
+    },
+    {
+      "activation": [
+        0.103515625,
+        0.12262222915887833,
+        0.15273049473762512
+      ],
+      "changed": 26502,
+      "clean_png": "1cb0105bd1808993b136c21cc2fb93352670f8fbcc3e14713732b66ce88e3b32",
+      "file": "frame_007.png",
+      "latent": "11c03b9cfa6c594c18549cf0f8ed2fc809b18de80c9d4e403cc8148565b36a83",
+      "sha256": "9af4967201b272f2e0393fb7578aa302ed15cae747f51b63639de7c173c77cd2",
+      "tick": 7
+    },
+    {
+      "activation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed": 0,
+      "clean_png": "929fc571a72729d0e4e38817fa76acb33640a875634f17142fc0dfd75a89d3d9",
+      "file": "frame_008.png",
+      "latent": null,
+      "sha256": "6170d3341c06bdc5ed400d1ce24505466f753fa7b6dbe1c473436c86949aee33",
+      "tick": 8
+    },
+    {
+      "activation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed": 0,
+      "clean_png": "b3f6b12626f471a6283d3e2376a2f31bde0316e09c9a604e943f9d97e96235c4",
+      "file": "frame_009.png",
+      "latent": null,
+      "sha256": "66e06454aa1dd5b8bf9358790d01d42a6d403448121814d4f1604df4bf3fb3f8",
+      "tick": 9
+    },
+    {
+      "activation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed": 0,
+      "clean_png": "b92e251bfca6d0e349fbc576dcda62ceced8373fab72331fc956957792d54a61",
+      "file": "frame_010.png",
+      "latent": null,
+      "sha256": "20a57cf3f6dff0fef79cc949f7615a4985f7f3cbe5b57b89e0c7c76484a973cd",
+      "tick": 10
+    },
+    {
+      "activation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed": 0,
+      "clean_png": "6934a4c8b2581c9ac29b3eaff62a59b975397605bd56233d0e104f368ea9e38c",
+      "file": "frame_011.png",
+      "latent": null,
+      "sha256": "cb85f75f59f01d1c4561107b10f2d81bb35f5ca5d5022f2e8d47727dcf344279",
+      "tick": 11
+    },
+    {
+      "activation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed": 0,
+      "clean_png": "fd6c2c86c69334eba9a2c2f1f656b0483e91014de4baa284109b6397de8917df",
+      "file": "frame_012.png",
+      "latent": null,
+      "sha256": "c8dedc7f2bc576a279f4c8a3d84da81fad541f6ae2971585fe6ce8c5fcc63ba8",
+      "tick": 12
+    },
+    {
+      "activation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed": 0,
+      "clean_png": "02e9fddc3c5e40eec59cc7c553a8ff912ae4fc7ed8921832f153ee970c83ec73",
+      "file": "frame_013.png",
+      "latent": null,
+      "sha256": "bca252026853cff62a301d9088f6064015c82d5b50c615a2ec34b6c271601045",
+      "tick": 13
+    },
+    {
+      "activation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed": 0,
+      "clean_png": "ae0ce3ed87a7c0d63632c6fefffea51521fbe0280644357d88c7957f7fbbd596",
+      "file": "frame_014.png",
+      "latent": null,
+      "sha256": "52e08f6585723b60e7a8598f1d55461f241d6886ef49ca7e3b3620227dceaee9",
+      "tick": 14
+    },
+    {
+      "activation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed": 0,
+      "clean_png": "32c3b3c0d2132806f866b3995dcf992f980ef2c3990bd6efad4c33b5e04d88a5",
+      "file": "frame_015.png",
+      "latent": null,
+      "sha256": "ba17d763470742ad1b4abe87fbdfd42cbd24b5d12ae6d7a64e0d31ed086f7801",
+      "tick": 15
+    },
+    {
+      "activation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "changed": 0,
+      "clean_png": "ef5463d8d47ff194973164dc782072ff0e67bf67f4718096b8a52adfd0eb6a36",
+      "file": "frame_016.png",
+      "latent": null,
+      "sha256": "7f70e4bdb4ddf219f0df13d8489cabcdacf390412d910f23523e6473969df11a",
+      "tick": 16
+    }
+  ],
+  "job": {
+    "camera": [
+      750,
+      166,
+      66,
+      1650,
+      2550
+    ],
+    "face": [
+      264,
+      209,
+      168,
+      9
+    ],
+    "fps": 8,
+    "guide": 0.86,
+    "object": [
+      240,
+      218,
+      52,
+      310,
+      5,
+      5
+    ],
+    "prop": {
+      "guidance": 6,
+      "height": 512,
+      "negative": "vase, pot, people, table, water, wallpaper, text, watermark, painting, white background, gray background, pattern",
+      "prompt": "studio macro photograph of a branch of white apple blossoms and tiny green leaves growing diagonally upwards, isolated on pure black background, delicate petals, side light, botanical specimen",
+      "regions": [],
+      "seed": 326,
+      "steps": 18,
+      "width": 512
+    },
+    "restart": 16,
+    "seconds": 2,
+    "stride": 4,
+    "subject": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "smiling, open mouth, teeth, plastic skin, extra eyes, deformed, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+      "prompt": "cinematic extreme closeup film still, thoughtful young adult woman, quiet expression, hazel eyes, loose strands of dark hair, freckles, sunset rim lighting, deep shadows, green garden bokeh, 85mm f1.8, detailed natural skin, analog film",
+      "regions": [],
+      "seed": 211,
+      "steps": 18,
+      "width": 512
+    }
+  },
+  "keys_sha256": "a543eeea7afbb94c99512574212aea6ec8252c42a73e7fb0416ed878716c4307",
+  "max_shift_px": 20.290884017944336,
+  "method": "diffusion",
+  "min_area": 0.7268837094306946,
+  "movie_sha256": "35457b3acb510da52dd76ca04572d395bdb01de75ebf5f080568d1262b012d22",
+  "nex_sha256": "3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d",
+  "poses_sha256": "b41ab025e7979c2c526c0cc8e76b5993f052daa5f2dfa2a3f67872ecff5680e2",
+  "preview": false,
+  "rss_bytes": 750157824,
+  "seconds": 9.719982378999703,
+  "source": {
+    "articulation.py": "e81773b852e1b501aeacc38ff003b72c9ef46e3cc772d09ce9f9821b4160ea0b",
+    "expression_take.py": "084cb3d8aa2ff5c4843c45856e1df2004460b339becad71233201f9aa710eaf4",
+    "flow.py": "45cceeb7d8708b3226dd9521e3f4c853d42c33f348fe585cedf6ae86eab74ea3",
+    "motion.py": "5bc8fc535014fd085fa96cea3f406dd36484957d5166593ef3a5b2d61deedb83",
+    "steady.py": "7b7a88b4c86e3c8e6fa7f9ae1a9be9341071541dcca5ad80d250eadd25456b16"
+  },
+  "source_sha256": "0796c0ccde76382f93f7e47e223364dafa5beba59daf76bb02faa830498a89f8",
+  "take_sha256": "571c9b4af2b7a4b84861d123a86d737ca596e9457be6c9d7670529db347209a9",
+  "version": "nex-gesture/1"
+}

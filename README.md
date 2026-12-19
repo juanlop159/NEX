@@ -117,6 +117,12 @@ These fenced examples are executed automatically on each CI run. See [documentat
 
 ## Try the experimental motion branch
 
+[Direct a smile in Spanish or English](tools/neural/PERFORM.md) with
+`Iris sonríe al final` or `Sienna smiles slightly`. [Compare the paired
+movies and rejected samples](tools/neural/gesture-study/README.md).
+The grammar covers two calibrated portrait presets. Planning works
+without model weights. Rendering needs a compatible worker.
+
 [Run two continuous portrait shots](tools/neural/PARALLAX.md) with a
 moving foreground and optional timed blinks. [Watch both takes and inspect
 the controls](tools/neural/parallax-study/README.md). These programs use

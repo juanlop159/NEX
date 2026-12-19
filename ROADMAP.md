@@ -265,3 +265,12 @@ Preserve the original endpoints, marked blinks and masked foreground.
 Test more expressions, identities and camera speeds before enabling the
 pass by default. External Linux generation and independent visual
 comparisons remain separate gates.
+
+### Facial performance from short directions
+
+[Timed smile trial](tools/neural/PERFORM.md) compares a geometric latent
+edit with a late diffusion pass on two seeded actors. Track mouth width,
+corner lift, motion timing, foreground leakage and failed detections in
+the encoded movie. Preserve failed samples. Before generalizing, test
+unseen faces and side views, coordinate the eyes with cheeks, and ask
+independent viewers to compare equally timed clips without method labels.
