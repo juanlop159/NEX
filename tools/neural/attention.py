@@ -128,13 +128,14 @@ def coordinates(x,y,rig,row,mouth_only=False):
         u,v = ((x-cx)*c+(y-cy)*s)/r,((y-cy)*c-(x-cx)*s)/r
         t = h/r
         # Orbicular contraction and oblique cheek lift, delayed relative to lips.
+        # Scale lid excursion with the measured opening, not just eye width.
         width = np.exp(-.86*u**2)
         lower = width*np.exp(-6.1*(v-t-.06)**2)
         upper = width*np.exp(-8.4*(v+t)**2)
         pad = np.exp(-.65*(u-.35*side)**2-1.4*(v-1.04)**2)
         arch = np.exp(-.63*(u+.25*side)**2-4.1*(v+1.02)**2)
         skin = smooth((2.05-abs(u))/.7)*smooth((2.24-abs(v))/.65)
-        dv = skin*(lid*(.096*lower-.034*upper)+.151*cheek*pad+.158*brow*arch)
+        dv = skin*(lid*t*(.49*lower-.21*upper)+.151*cheek*pad+.158*brow*arch)
         du = skin*(-side*.055*cheek*pad-.033*brow*side*arch)
         # Move the globe under the opening. Lid edges and lashes stay on the skin.
         U,V = u+du,v+dv
