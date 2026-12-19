@@ -1,0 +1,30 @@
+{
+  "eyes": [
+    [
+      155,
+      145,
+      64,
+      31
+    ],
+    [
+      370,
+      140,
+      64,
+      31
+    ]
+  ],
+  "closed": {
+    "width": 512,
+    "height": 512,
+    "steps": 18,
+    "seed": 608,
+    "guidance": 4.2,
+    "prompt": "cinematic extreme closeup film still, thoughtful young adult woman, quiet expression, both eyes closed, sleeping peacefully, dark hair, freckles, sunset rim lighting, deep shadows, green garden bokeh, 85mm f1.8, detailed natural skin, analog film",
+    "negative": "open eyes, looking at viewer, glitter, makeup, eyeshadow, mascara, wrinkles, plastic skin, deformity, smiling, open mouth, teeth, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+    "regions": []
+  },
+  "peaks": [
+    27,
+    93
+  ]
+}
