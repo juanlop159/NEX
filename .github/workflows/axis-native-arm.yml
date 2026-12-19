@@ -1,0 +1,160 @@
+name: Axis native AAC on Ubuntu ARM64
+on:
+  push:
+    branches: [beta/axis-native-arm]
+    paths: ['.github/workflows/axis-native-arm.yml', 'build.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    env:
+      NEX_NO_UPDATE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      NEX_CPU_WEIGHTS: stream
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Native scene build and distro audio measurements
+        run: |
+          test "$(uname -m)" = aarch64
+          mkdir evidence
+          git rev-parse HEAD > evidence/commit.txt
+          sha256sum tests/axis_check.py tests/axis_measure.py tests/orbit_measure.py tools/axis/study/measure.json > evidence/inputs.sha256
+          go test -tags=nexscene ./...
+          sh build.sh --scene
+          sha256sum bin/nex-linux-arm64 > evidence/host.sha256
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg clang
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_audio.py tools/axis/study > evidence/distro.json
+          python tests/creator_pcm_check.py tools/axis/study --verify tools/beacon/study/pcm.json
+          python tests/lumen_check.py bin/nex-linux-arm64
+      - name: Build the unmodified FFmpeg 8.1 release for the native host
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fSL --proto '=https' --proto-redir '=https' --retry 2 -o ffmpeg-8.1.tar.xz https://ffmpeg.org/releases/ffmpeg-8.1.tar.xz
+          echo 'b072aed6871998cce9b36e7774033105ca29e33632be5b6347f3206898e0756a  ffmpeg-8.1.tar.xz' | sha256sum -c -
+          tar -xJf ffmpeg-8.1.tar.xz
+          cd ffmpeg-8.1
+          ./configure --cc=clang --disable-doc --disable-debug --disable-ffplay --disable-ffprobe \
+            --disable-autodetect --disable-network --disable-everything \
+            --enable-protocol=file,pipe --enable-demuxer=mov --enable-parser=aac,h264 \
+            --enable-decoder=aac,aac_fixed,h264 --enable-encoder=wrapped_avframe,pcm_s16le,rawvideo \
+            --enable-muxer=framehash,pcm_s16le,yuv4mpegpipe \
+            --enable-filter=anull,null,aresample,scale,format,aformat,select,trim,atrim
+          make -j"$(nproc)" ffmpeg > build.log
+          ./ffmpeg -version > "$GITHUB_WORKSPACE/evidence/version.txt"
+          sha256sum ffmpeg > "$GITHUB_WORKSPACE/evidence/ffmpeg.sha256"
+      - name: Compare native output with the M4 measurements
+        run: |
+          export PATH="$RUNNER_TEMP/ffmpeg-8.1:$PATH"
+          ffmpeg -version
+          python tests/lumen_audio.py tools/axis/study > evidence/arm64.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          def load(path):
+              return json.loads(Path(path).read_text())['decoders']
+          ref=load('tools/lumen/study/audio-m4.json')
+          report={}
+          for name in ('distro','arm64'):
+              current=load('evidence/'+name+'.json')
+              report[name]={key:dict(counts=data['counts'],delta=data['delta'],
+                matches={k:v==ref[key]['pcm'][k] for k,v in data['pcm'].items()})
+                for key,data in current.items()}
+          print(json.dumps(report,indent=2))
+          Path('evidence/comparison.json').write_text(json.dumps(report,indent=2))
+          PY
+          python tests/creator_pcm_check.py tools/axis/study --verify tools/beacon/study/pcm.json
+      - name: Run the unchanged historical test with native AAC
+        if: success() || failure()
+        run: |
+          export PATH="$RUNNER_TEMP/ffmpeg-8.1:$PATH"
+          sha256sum -c evidence/inputs.sha256
+          python tests/axis_check.py bin/nex-linux-arm64 --probe
+      - name: Remeasure archived footage on ARM64
+        if: success() || failure()
+        run: |
+          export PATH="$RUNNER_TEMP/ffmpeg-8.1:$PATH"
+          python tests/lumen_study.py bin/nex-linux-arm64
+      - name: Require the complete native PCM streams to match the Mac
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          proof=json.loads(Path('evidence/comparison.json').read_text())['arm64']['native']
+          assert len(proof['matches'])==3 and all(proof['matches'].values())
+          assert proof['delta']=={'-2':0,'-3':0}
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: axis-arm64-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: evidence/
+      - name: Provision a new ARM64 cast on the verified runner
+        run: |
+          mkdir output
+          git rev-parse HEAD > output/commit.txt
+          python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
+          python tools/neural/probe.py --backend cpu --nex bin/nex-linux-arm64 --runtime-only > output/runtime.json
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+          python tools/neural/probe.py --backend cpu --nex bin/nex-linux-arm64 --weights "$RUNNER_TEMP/models" > output/probe.json
+      - name: Generate the control from text and stop after 43 graded frames
+        run: |
+          ffmpeg -version > output/encoder.txt
+          test ! -e "$RUNNER_TEMP/cast"
+          shoot() {
+            ./lumen 'Nai Eli tren' "$@" --cache "$RUNNER_TEMP/cast" --weights "$RUNNER_TEMP/models"
+          }
+          shoot > output/plan.json
+          shoot -o output/scene --cpu 292 --pause 43
+          cp output/scene/final/progress.json output/paused.json
+          sha256sum output/scene/final/frame_*.png > output/first.sha256
+          test "$(wc -l < output/first.sha256)" -eq 43
+      - name: Resume without repeating the direction, verify the movie and four photos
+        run: |
+          ./retoma output/scene --cache "$RUNNER_TEMP/cast" --photos
+          sha256sum -c output/first.sha256
+          python tests/lumen_check.py bin/nex-linux-arm64 --cold output "$RUNNER_TEMP/cast"
+          ffmpeg -v error -xerror -i output/scene/final/film.mp4 -f null -
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lumen-arm64-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            output/*.txt
+            output/*.json
+            output/first.sha256
+            output/scene/picks/*.png
+            output/scene/picks/result.json
+            output/scene/control/result.json
+            output/scene/control/film.mp4
+            output/scene/control/frame_158.png
+            output/scene/control/frame_170.png
+            output/scene/final/*.json
+            output/scene/final/film.mp4
+            output/scene/final/resonance.wav
+            output/scene/final/frame_042.png
+            output/scene/final/frame_043.png
+            output/scene/final/frame_158.png
+            output/scene/final/frame_170.png
+            ${{ runner.temp }}/cast/plate-*/plate.json
+            ${{ runner.temp }}/cast/orbit-*/side.json

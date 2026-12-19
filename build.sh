@@ -1,11 +1,12 @@
 #!/bin/sh
 # Maintainer build, not an end-user dependency.
 set -eu
-cd "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+cd "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 command -v go >/dev/null 2>&1 || { echo 'Install Go 1.23+ from https://go.dev/dl/ to build NEX from source.' >&2; exit 1; }
 case "$(uname -s):$(uname -m)" in
   Darwin:arm64) target=darwin-arm64 ;;
   Linux:x86_64) target=linux-amd64 ;;
+  Linux:aarch64|Linux:arm64) target=linux-arm64 ;;
   *) echo 'Unsupported platform for this preview.' >&2; exit 1 ;;
 esac
 # Explicit portable scene arithmetic. Plain builds retain the Go defaults.
