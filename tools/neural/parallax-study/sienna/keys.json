@@ -1,0 +1,288 @@
+{
+  "identity": {
+    "arch": "arm64",
+    "backend": "metal",
+    "cpu_weights": null,
+    "job": {
+      "camera": [
+        640,
+        -190,
+        75,
+        1760,
+        2910
+      ],
+      "face": [
+        277,
+        139,
+        121,
+        -10
+      ],
+      "fps": 16,
+      "guide": 0.86,
+      "object": [
+        250,
+        -228,
+        74,
+        328,
+        6,
+        7
+      ],
+      "prop": {
+        "guidance": 6,
+        "height": 512,
+        "negative": "vase, pot, people, table, water, wallpaper, text, watermark, painting, white background, gray background, pattern",
+        "prompt": "studio macro photograph of a branch of white apple blossoms and tiny green leaves growing diagonally upwards, isolated on pure black background, delicate petals, side light, botanical specimen",
+        "regions": [],
+        "seed": 326,
+        "steps": 18,
+        "width": 512
+      },
+      "restart": 15,
+      "seconds": 6,
+      "stride": 4,
+      "subject": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "smiling, open mouth, teeth, plastic skin, extra eyes, deformed, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+        "prompt": "cinematic close up film portrait of an adult black man with short curly hair, calm brown eyes looking into the camera, olive cotton jacket, golden sunlight on his face, dramatic lighting, tropical forest bokeh, sharp natural skin texture, 85mm",
+        "regions": [],
+        "seed": 381,
+        "steps": 18,
+        "width": 512
+      }
+    },
+    "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+    "numpy": "2.4.4",
+    "os": "Darwin",
+    "python": "3.11.15",
+    "runtime": "0.32.2",
+    "source_sha256": {
+      "depth_keys.py": "28185cee28a93088d565810df6790e04a798734e7b5e60b6afd79ef0fe3ed06c",
+      "layers.py": "d079373cfa75b9ac906a7b83872abc925dbf72d81f8a2249681f747668de00e6",
+      "lens.nex": "4299f8b630039d46f86feac5114fe7c5a44bd92cc782d007222e28a81db305d5",
+      "parallax.py": "1aeb78f3f479cbc307ba1e1b9d36f017f49dc193c48b7ede976e3487bb7be1ae",
+      "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+      "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+      "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+      "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9"
+    },
+    "tokenization": [
+      {
+        "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+        "negative_prompt_sha256": "45cf09aafc31b2fc99245b9a903c47cb51dff62e9f265177b2e4e17139436ac4",
+        "positive_prompt_sha256": "422f15e59bb17258f470b7a115916dde6bc2cf3da67686db062d798e9d94c818",
+        "tokenizer": "nex-clip-ascii/1",
+        "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+      },
+      {
+        "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+        "negative_prompt_sha256": "a4b4750831e1c96f78e7eaf991fded333d3187a093b172c6c5fd54720674f2e6",
+        "positive_prompt_sha256": "6a322b4f5794d6c67c42a7d1568afb889cfe7573678bbf161e833619c0fd06cb",
+        "tokenizer": "nex-clip-ascii/1",
+        "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+      }
+    ],
+    "track_sha256": "4e3da0f857695f36c9519111937267e928a5e4768bb97be9a76fb6ce2b02a788",
+    "version": "nex-depth-keys/1",
+    "weights": {
+      "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+      "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+      "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+    }
+  },
+  "records": [
+    {
+      "calls": 18,
+      "file": "prop.f32",
+      "seconds": 21.026283042039722,
+      "sha256": "7b6b5fca978482100feeb4745c2ce75b300e8ab757a9c619e2f01f6b04f8e9dc",
+      "tick": 0
+    },
+    {
+      "calls": 18,
+      "file": "subject.f32",
+      "seconds": 19.966957916971296,
+      "sha256": "2636e9c5c08f6e0f67886513bdf0ab8f9f23d23e5f3553bc0fec16bbad6d225c",
+      "tick": 0
+    },
+    {
+      "calls": 3,
+      "file": "key_004.f32",
+      "seconds": 3.268352124840021,
+      "sha256": "b77bc03a62130a91dccbc3709f8dd7e4790ede253a2b0783735095f56c112f2e",
+      "tick": 4
+    },
+    {
+      "calls": 3,
+      "file": "key_008.f32",
+      "seconds": 3.3118253336288035,
+      "sha256": "2cd94ba27ccf6e53741578c02ecec6b1bd5ff3652b5d8b076ff45399edec16aa",
+      "tick": 8
+    },
+    {
+      "calls": 3,
+      "file": "key_012.f32",
+      "seconds": 3.2090636249631643,
+      "sha256": "d5e3eeef8f4a771993e952a10c2495031741ab0cbc3af92dd06c65346551d438",
+      "tick": 12
+    },
+    {
+      "calls": 3,
+      "file": "key_016.f32",
+      "seconds": 3.242345083039254,
+      "sha256": "a3a40370b09a6affec50bf892aeb268e883f6b80840278cc07d64c24b9a0789c",
+      "tick": 16
+    },
+    {
+      "calls": 3,
+      "file": "key_020.f32",
+      "seconds": 3.248494042083621,
+      "sha256": "494d34581834d220c464b1ee16f5e0d9aa0c2603a14db3d26f2a0d35f2f398d8",
+      "tick": 20
+    },
+    {
+      "calls": 3,
+      "file": "key_024.f32",
+      "seconds": 3.218492958229035,
+      "sha256": "51e8a3e0a614890f3995eec9ec3018f278b3a373c204e5d5136f2d240e314128",
+      "tick": 24
+    },
+    {
+      "calls": 3,
+      "file": "key_028.f32",
+      "seconds": 3.211676832754165,
+      "sha256": "e84c395b4d42fe3ed5a470601a1017dd7838aa330bece72fec1df9054d0317f4",
+      "tick": 28
+    },
+    {
+      "calls": 3,
+      "file": "key_032.f32",
+      "seconds": 3.2208416662178934,
+      "sha256": "2f401cb9f9643b0c87c62bf641885bf39c4ce3ca7891e2928e0bd18b430f6f99",
+      "tick": 32
+    },
+    {
+      "calls": 3,
+      "file": "key_036.f32",
+      "seconds": 3.3293703752569854,
+      "sha256": "c8e4bbd5609b821c5dc5975fb11773f725265c5cd30fa3e07fa77a8fe1de72e7",
+      "tick": 36
+    },
+    {
+      "calls": 3,
+      "file": "key_040.f32",
+      "seconds": 3.493735166732222,
+      "sha256": "bd5a717e3135501f9ba24f06bec7ccbbc9c572d4af4186e139dfc5598a949aa6",
+      "tick": 40
+    },
+    {
+      "calls": 3,
+      "file": "key_044.f32",
+      "seconds": 3.3401387920603156,
+      "sha256": "776d200b2fcb26e8498cb6494ce77df7e447716d78f8902ce0b450cd8674ec94",
+      "tick": 44
+    },
+    {
+      "calls": 3,
+      "file": "key_048.f32",
+      "seconds": 3.2404348328709602,
+      "sha256": "64b6302aa66e35362a6a8d0aaa389e3f6eb29f276af631c401589c994b696219",
+      "tick": 48
+    },
+    {
+      "calls": 3,
+      "file": "key_052.f32",
+      "seconds": 3.239232042338699,
+      "sha256": "b070c945a9bdc26999931c51adf10ad4a562b5e707ed0ffd7d487a9f74bb838d",
+      "tick": 52
+    },
+    {
+      "calls": 3,
+      "file": "key_056.f32",
+      "seconds": 3.2187598748132586,
+      "sha256": "d0ece50937163d4d96224f7126c26ce252453c26f5b4b38c3f05f300465bb016",
+      "tick": 56
+    },
+    {
+      "calls": 3,
+      "file": "key_060.f32",
+      "seconds": 3.233233833219856,
+      "sha256": "b8b63e3b7613f57373e77d9022b0354333029792b27c541b9bf7146327882e32",
+      "tick": 60
+    },
+    {
+      "calls": 3,
+      "file": "key_064.f32",
+      "seconds": 3.259878042154014,
+      "sha256": "f4a0482d3e8d1ebfcbb24e20c87ef446780ef89443360604932cb718d3b247fc",
+      "tick": 64
+    },
+    {
+      "calls": 3,
+      "file": "key_068.f32",
+      "seconds": 3.347481040749699,
+      "sha256": "e25984a0eb7e5be2c55e9062e9f748b73594ff32b01006b727a81d341abad829",
+      "tick": 68
+    },
+    {
+      "calls": 3,
+      "file": "key_072.f32",
+      "seconds": 3.23637783434242,
+      "sha256": "abdbaaf44637a8bed29cea5b05f62c587e316f15e791ae116219eb95248cc195",
+      "tick": 72
+    },
+    {
+      "calls": 3,
+      "file": "key_076.f32",
+      "seconds": 3.1995922499336302,
+      "sha256": "26892dce385fcf7822cd49246ce63a836afff8a87a6df73342be0e9688988ac3",
+      "tick": 76
+    },
+    {
+      "calls": 3,
+      "file": "key_080.f32",
+      "seconds": 3.339066124986857,
+      "sha256": "8af8d5bf61018d8b6fe09022be871ba2ade5bf629119efcbec7a80f9ec3b2ebe",
+      "tick": 80
+    },
+    {
+      "calls": 3,
+      "file": "key_084.f32",
+      "seconds": 3.227051999885589,
+      "sha256": "7579ac0f8b6cbd273f24586625c9a3d0290288132d0b80da7b5d56f914bee522",
+      "tick": 84
+    },
+    {
+      "calls": 3,
+      "file": "key_088.f32",
+      "seconds": 3.227777250111103,
+      "sha256": "2230c2c4e26c6c8edab9e02eb5087717332c95bc3283352a8da9b5e83c9b5ea2",
+      "tick": 88
+    },
+    {
+      "calls": 3,
+      "file": "key_092.f32",
+      "seconds": 3.22179854195565,
+      "sha256": "7d86e003ae92704bedc3ea43fe921b7f1f63224705fa66a63594436add4abb60",
+      "tick": 92
+    },
+    {
+      "calls": 3,
+      "file": "key_096.f32",
+      "seconds": 3.4744876250624657,
+      "sha256": "ec8b0a0b27dd09d4ac6dc73c71779cae24a923650a5500b7c98c5bbb3d6ca35c",
+      "tick": 96
+    }
+  ],
+  "runs": [
+    {
+      "calls": 108,
+      "device": "Apple M4",
+      "elapsed_s": 128.42986620776355,
+      "mlx": "0.32.2",
+      "mlx_peak_bytes": 3633175274,
+      "reused": 0,
+      "rss_bytes": 1573814272
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "identity": {
+    "arch": "aarch64",
+    "backend": "cpu",
+    "cpu_weights": "stream",
+    "job": {
+      "camera": [
+        750,
+        166,
+        66,
+        1650,
+        2550
+      ],
+      "face": [
+        264,
+        209,
+        168,
+        9
+      ],
+      "fps": 8,
+      "guide": 0.86,
+      "object": [
+        286,
+        250,
+        -26,
+        190,
+        5,
+        6
+      ],
+      "prop": {
+        "guidance": 6,
+        "height": 512,
+        "negative": "vase, pot, people, table, water, wallpaper, text, watermark, painting, white background, gray background, pattern",
+        "prompt": "studio macro photograph of a branch of white apple blossoms and tiny green leaves growing diagonally upwards, isolated on pure black background, delicate petals, side light, botanical specimen",
+        "regions": [],
+        "seed": 326,
+        "steps": 18,
+        "width": 512
+      },
+      "restart": 16,
+      "seconds": 2,
+      "stride": 4,
+      "subject": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "smiling, open mouth, teeth, plastic skin, extra eyes, deformed, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+        "prompt": "cinematic extreme closeup film still, thoughtful young adult woman, quiet expression, hazel eyes, loose strands of dark hair, freckles, sunset rim lighting, deep shadows, green garden bokeh, 85mm f1.8, detailed natural skin, analog film",
+        "regions": [],
+        "seed": 211,
+        "steps": 18,
+        "width": 512
+      }
+    },
+    "nex_sha256": "3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d",
+    "numpy": "2.2.6",
+    "os": "Linux",
+    "python": "3.12.16",
+    "runtime": "2.8.0",
+    "source_sha256": {
+      "depth_keys.py": "28185cee28a93088d565810df6790e04a798734e7b5e60b6afd79ef0fe3ed06c",
+      "layers.py": "d079373cfa75b9ac906a7b83872abc925dbf72d81f8a2249681f747668de00e6",
+      "lens.nex": "4299f8b630039d46f86feac5114fe7c5a44bd92cc782d007222e28a81db305d5",
+      "parallax.py": "1aeb78f3f479cbc307ba1e1b9d36f017f49dc193c48b7ede976e3487bb7be1ae",
+      "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+      "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+      "sd15_torch.py": "06e80a425ee03097501e4d4f5c9991d88dfa39c792293fd56d0e695712815cd8",
+      "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9"
+    },
+    "tokenization": [
+      {
+        "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+        "negative_prompt_sha256": "45cf09aafc31b2fc99245b9a903c47cb51dff62e9f265177b2e4e17139436ac4",
+        "positive_prompt_sha256": "f0388fd5520f037b3b8fb20b0f98c2fcf4abf34fa83ff762724ec7e8655b89ee",
+        "tokenizer": "nex-clip-ascii/1",
+        "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+      },
+      {
+        "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+        "negative_prompt_sha256": "a4b4750831e1c96f78e7eaf991fded333d3187a093b172c6c5fd54720674f2e6",
+        "positive_prompt_sha256": "6a322b4f5794d6c67c42a7d1568afb889cfe7573678bbf161e833619c0fd06cb",
+        "tokenizer": "nex-clip-ascii/1",
+        "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+      }
+    ],
+    "track_sha256": "a5ca7345ba81dc093e7e66f014fe75cad9ea770828191f6e02ee052df0191d0b",
+    "version": "nex-depth-keys/1",
+    "weights": {
+      "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+      "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+      "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+    }
+  },
+  "records": [
+    {
+      "calls": 18,
+      "file": "prop.f32",
+      "seconds": 130.17932247702265,
+      "sha256": "21f3b59a3733f896d015eba175536e29216fbbd0d711220e3f8fba8151bc7896",
+      "tick": 0
+    },
+    {
+      "calls": 18,
+      "file": "subject.f32",
+      "seconds": 98.08458975399844,
+      "sha256": "a06c2c1d9c28b143db3102e36f27a5a483043e7a7955a8dd8967e2fc196a1ed2",
+      "tick": 0
+    },
+    {
+      "calls": 2,
+      "file": "key_004.f32",
+      "seconds": 11.218716629955452,
+      "sha256": "353a549114d7a55fdf4998dd45a6b003720ad2ab34f2db78989210dd2617e912",
+      "tick": 4
+    },
+    {
+      "calls": 2,
+      "file": "key_008.f32",
+      "seconds": 16.627839049964678,
+      "sha256": "5a441df40e6b0e804b90d6b2efb706db1de9d3f10fa151de7b3e68242b79fd14",
+      "tick": 8
+    },
+    {
+      "calls": 2,
+      "file": "key_012.f32",
+      "seconds": 16.811689966009,
+      "sha256": "dd4cda089e62c6ec1fb606f6288c95272db9977a12129dc4b79b6f703125fa66",
+      "tick": 12
+    },
+    {
+      "calls": 2,
+      "file": "key_016.f32",
+      "seconds": 15.482690340955742,
+      "sha256": "ebdaedcf778dfa79b6739a1b6086d83fb1125403cdfc1cccde06ba57a4cc752f",
+      "tick": 16
+    }
+  ],
+  "runs": [
+    {
+      "calls": 44,
+      "elapsed_s": 312.3853723530192,
+      "reused": 0,
+      "rss_bytes": 2361843712,
+      "threads": 4,
+      "torch": "2.8.0+cpu"
+    }
+  ]
+}

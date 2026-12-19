@@ -1,0 +1,54 @@
+{
+  "backend": "metal",
+  "elapsed_s": 24.82126895757392,
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "image_sha256": "1de551a26eda517c4d58318cc71373b44e1d90f927870b3a5ada998a5d05de2b",
+  "job": {
+    "closed": {
+      "guidance": 4.2,
+      "height": 512,
+      "negative": "open eyes, looking at viewer, glitter, makeup, eyeshadow, mascara, wrinkles, plastic skin, deformity, smiling, open mouth, teeth, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+      "prompt": "cinematic extreme closeup film still, thoughtful young adult woman, quiet expression, both eyes closed, sleeping peacefully, dark hair, freckles, sunset rim lighting, deep shadows, green garden bokeh, 85mm f1.8, detailed natural skin, analog film",
+      "regions": [],
+      "seed": 608,
+      "steps": 18,
+      "width": 512
+    },
+    "eyes": [
+      [
+        155,
+        145,
+        64,
+        31
+      ],
+      [
+        370,
+        140,
+        64,
+        31
+      ]
+    ],
+    "peaks": [
+      27,
+      93
+    ]
+  },
+  "keys_sha256": "c264c0e513803c2110abd1a264db4ae50af6d6e79cf14db605f53384d7ec11c7",
+  "rss_bytes": 1685045248,
+  "sha256": "7d5e6b6ca3506cb3256a8f92f1031f74aa68b2d3b93453630b0140613fb67c1a",
+  "source_sha256": "957f66ff310635051b2d83446ddb575d700d16caec7c117631fa6eb4b05e99ea",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "636e42790def84c23d3069ca7e5da5f07ca46d19b627a466e73df81b0c50fe71",
+      "positive_prompt_sha256": "299f64e98beac334627e78dda4c3355a432f177ef56a344545325c59c0ebc8b9",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 18
+}

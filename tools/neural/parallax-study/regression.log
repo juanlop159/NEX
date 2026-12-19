@@ -1,0 +1,187 @@
+88c138abece416531a04da3aca01db26926c3865
+NEX 0.0.18 bytecode NEXBC1
+9007199254740993
+PASS checked i64
+Built bin/nex-darwin-arm64
+?   	nexlang/cmd/release	[no test files]
+ok  	nexlang/cmd/nex	(cached)
+PASS Go test and vet
+Test neural_joint_check
+PASS 12288 joint samples, two directions, no-op, bounds and truncation
+Test neural_temporal_check
+PASS NEX temporal track, feature-sharing envelope, eight rejections
+Test neural_motion_check
+motion.avi
+motion.avi
+motion.avi
+motion.avi
+PASS archived frames, exact AVI replay, missing observation, wrong direction and corruption
+PASS prompt budget, spatial and moment memory, CFG isolation, reset, rotation guards
+Test neural_motion_replay
+out.avi
+PASS tilt 8 frames, exact AVI c511538b432b92fe754852043ed6a9d08647dc747742687d09d65d4336a4b421
+out.avi
+PASS wrist 6 frames, exact AVI 0f9fed1163a372d925e1a1ada059520ee6be9a5980cf3011e6e79465ed1734ab
+out.avi
+PASS guided 8 frames, exact AVI 2358e74e32333f731799806e03df65157ce4e313e6987e9cad04099b82938366
+out.avi
+PASS palm 6 frames, exact AVI e49729a6ba10a024a88dc7021f79e6fe3b4a6c71a4d785e9a67208cb47f415a8
+Test neural_texture_check
+PASS all 8192 RGB samples, clipped windows, chroma, truncation
+Test neural_contour_check
+PASS pose replay, extra stripe, facial locks, malformed observations, texture replay
+Test neural_lock_check
+PASS overlapping locks, 1024 latent weights, invalid boxes, stop and exhaustion
+Test neural_detail_check
+PASS 4096 lifted values, 7 refusals, 49152 RGB pixels including untouched exterior
+Test neural_sampler_check
+nex: assertion failed
+nex: assertion failed
+nex: assertion failed
+nex: assertion failed
+PASS NEX noise, times, CFG, first / multistep / terminal updates and failure cases
+Test neural_artifacts_check
+PASS 10 worker receipts, PNGs and same-noise control
+PASS jobs, 17 refusals, no-op, blur, boundary and review policy
+{"example":"hand","full_bytes":349,"brief_bytes":123,"expanded_sha256":"cf456f31520138636765d73a2303403351258cd75d3e77b6fd012046bdbbcb4f"}
+{"example":"retry","full_bytes":497,"brief_bytes":34,"expanded_sha256":"638a0d999c117ae2266296693066bf644b6a3d8dc865a18af6d5fae20e01886e"}
+{"example":"video","full_bytes":794,"brief_bytes":117,"expanded_sha256":"031d5e575c3c83cb17a2f16dc3b1c2c3f90028dc741220096335a7ab3291129b"}
+{"example":"hands","count":4}
+{"example":"titles","count":3}
+{"name":"poses","frames":6,"encoding":"o200k_base","job":145,"brief":58,"saved_pct":60.0,"explicit_pair":92,"vs_pair_pct":37.0}
+{"name":"turn","frames":6,"encoding":"o200k_base","job":145,"brief":5,"saved_pct":96.6}
+{"name":"wave","frames":4,"encoding":"o200k_base","job":170,"brief":5,"saved_pct":97.1}
+{"name":"sailor","frames":6,"encoding":"o200k_base","job":152,"brief":7,"saved_pct":95.4}
+{"name":"control","frames":6,"encoding":"o200k_base","job":143,"brief":11,"saved_pct":92.3}
+{"name":"cpu-motion","frames":3,"encoding":"o200k_base","job":152,"brief":29,"saved_pct":80.9}
+{"name":"wrist","frames":6,"encoding":"o200k_base","job":189,"brief":6,"saved_pct":96.8}
+{"name":"tilt","frames":8,"encoding":"o200k_base","job":163,"brief":6,"saved_pct":96.3}
+{"name":"amber","frames":6,"encoding":"o200k_base","job":150,"brief":5,"saved_pct":96.7}
+{"name":"guided","frames":8,"encoding":"o200k_base","job":169,"brief":5,"saved_pct":97.0}
+{"name":"palm","frames":6,"encoding":"o200k_base","job":195,"brief":6,"saved_pct":96.9}
+PASS 20 public README executions across both VM paths
+PASS NEX head: 5 projections, visibility, nose, self-map, mirror, reversal, 3 rejections
+PASS left/right reflection, occluded eye, stretch, previous correspondences and invalid poses
+motion.avi
+PASS left-turn sources, brief, PNGs, observed patches
+motion.avi
+PASS pivot sources, brief, PNGs, observed patches
+PASS matched control, first latent and first PNG
+out.avi
+PASS left 6 frames, exact AVI 6774665e323122b907bbcff9880aec0a679798ad2928a710acea83e868e2d5df
+out.avi
+PASS bounded 6 frames, exact AVI f3668eabedcd42ae24443192092c38e75c6ea9734cb08a77410baf18b2290235
+{"example":"profile","encoding":"o200k_base","job":198,"brief":5}
+{"example":"views","encoding":"o200k_base","job":198,"brief":25,"explicit":65}
+{"example":"pivot","encoding":"o200k_base","job":202,"brief":5}
+{"example":"pivot-cpu","encoding":"o200k_base","job":202,"brief":52}
+{"name":"surface","packed":{"motion":"surface"},"encoding":"o200k_base","full":217,"short":5}
+{"name":"arc","packed":{"motion":"surface","turn":[-40,-82]},"encoding":"o200k_base","full":217,"short":12,"two_views":25}
+{"name":"surface-cpu","packed":{"motion":"surface","turn":[121,121,51,-45,-90],"set":{"width":256,"height":256,"steps":6,"frames":3,"fps":3,"head.restart":4}},"encoding":"o200k_base","full":217,"short":44,"two_views":52}
+{"name":"custom","packed":{"motion":"surface","turn":[227,230,98,-42,-88],"scene":"{}, photograph of an adult ceramic artist in her workshop, indigo linen shirt, side window light, mottled plaster backdrop, hair tied in a bun, 85mm portrait","poses":["three-quarter view","looking to the left in profile"]},"encoding":"o200k_base","full":194,"short":69,"two_views":77}
+PASS bitwise eager/stream convolution, bias-free linear and layer norm, bad mode and backend
+linux-full changed pixels in measured face box 3916
+linux-lock changed pixels in measured face box 0
+PASS Linux stills, 35 U-Net evaluations per job, same starting state, guarded face and rejections
+motion.avi
+PASS cubic exact AVI, frames, visibility, rig and observer replay
+motion.avi
+PASS soft exact AVI, frames, visibility, rig and observer replay
+motion.avi
+PASS linux-movie exact AVI, frames, visibility, rig and observer replay
+PASS actionlint and full suite
+PASS 15 finger poses, lengths, flexion, direction, inverse and remote samples
+PASS occlusion, flat features, spatial support and invalid requests
+{"example":"eye-takes","encoding":"o200k_base","expanded":448,"singles":35,"paired":30,"packed":{"motion":"eyes","takes":{"head.features":[0.54,0.75],"acuity":[0.35,0.43]}}}
+{"example":"finger-takes","encoding":"o200k_base","expanded":476,"singles":31,"paired":24,"packed":{"motion":"index","takes":{"digit.spread":[-9,-7],"digit.radius":[6,8]}}}
+{"example":"session","encoding":"o200k_base","expanded":628,"singles":201,"paired":84,"packed":{"motion":"eyes","scene":"{}, closeup photograph of an adult violinist in a rehearsal studio, daylight","poses":["three-quarter view","left profile"],"takes":{"seed":[71,72,73,74],"surface.history":[0.25,0.2,0.15,0.1],"acuity":[0.1,0.3,0.5,0.7]}}}
+PASS paired jobs, exact round trips, single-axis fallback and invalid batches
+motion.avi
+eyes ['pose-jump', 'yaw-jump']
+motion.avi
+mild ['pose-jump', 'yaw-jump']
+motion.avi
+strong ['missed-head-target', 'pose-jump', 'reversed-head', 'yaw-jump']
+motion.avi
+wide [] ['adjacent_width_delta_px']
+motion.avi
+narrow [] []
+motion.avi
+middle [] []
+motion.avi
+linux [] ['adjacent_width_delta_px']
+motion.avi
+linux-narrow [] []
+motion.avi
+motion.avi
+motion.avi
+motion.avi
+PASS shared face latents, articulated trajectories, source hashes, movies and review decisions
+PASS five chains at six times, blend symmetry, contact, invalid windows and ambiguous jobs
+PASS shared diffusion validation, state isolation, repeated take order, known patch displacement
+{"name":"fan","encoding":"o200k_base","full":436,"separate":5,"brief":5,"original":5}
+{"name":"fan-edge","encoding":"o200k_base","full":436,"separate":21,"brief":21,"original":21}
+{"name":"fan-right","encoding":"o200k_base","full":435,"separate":27,"brief":27,"original":27}
+{"name":"fan-fit","encoding":"o200k_base","full":435,"separate":48,"brief":48,"original":48}
+{"name":"wrist-right","encoding":"o200k_base","full":194,"separate":14,"brief":14,"original":14}
+{"name":"studies","encoding":"o200k_base","full":946,"separate":51,"brief":35,"original":61}
+{"name":"turn12","encoding":"o200k_base","full":238,"separate":15,"brief":15,"original":15}
+PASS byte-exact assistant jobs
+motion.avi
+control ['pose-jump', 'yaw-jump']
+motion.avi
+ear ['pose-jump', 'yaw-jump']
+motion.avi
+stud ['pose-jump', 'yaw-jump']
+motion.avi
+mild ['pose-jump', 'yaw-jump']
+motion.avi
+single ['pose-jump', 'yaw-jump']
+motion.avi
+twelve ['pose-jump', 'yaw-jump']
+motion.avi
+fan reject ['P-width', 'T-width']
+motion.avi
+edge reject ['T-width']
+motion.avi
+motion.avi
+right reject ['P-width', 'R-width']
+motion.avi
+fit reject ['P-width']
+motion.avi
+linux reject ['P-width', 'T-width']
+PASS five chains, preserved rejections, matched wrist, shared and standalone AVI and PNG digests
+PASS fields
+PASS mixture
+mosaic 1/2 0.00s
+mosaic 2/2 0.00s
+PASS mosaic
+PASS color
+motion.avi
+3 frames at 8 fps in 0.19s
+PASS archive
+motion.avi
+PASS flight
+motion.avi
+PASS tideline
+motion.avi
+PASS harbour
+motion.avi
+PASS nectar
+motion.avi
+PASS linux
+motion.avi
+PASS approach
+PASS helmet
+PASS hummingbird
+PASS lighthouse
+PASS helmet-cpu
+PASS helmet-linux
+PASS camera trajectory, facial observations and cross-platform interpolation
+{"name":"harbour","encoding":"o200k_base","full":397,"brief":6}
+{"name":"nectar","encoding":"o200k_base","full":345,"brief":6}
+{"name":"approach","encoding":"o200k_base","full":223,"brief":6}
+{"name":"helmet","encoding":"o200k_base","full":104,"brief":5}
+{"name":"hummingbird","encoding":"o200k_base","full":102,"brief":7}
+{"name":"lighthouse","encoding":"o200k_base","full":106,"brief":6}
+PASS exact reconstruction metrics for 29 frames in 9 clips
