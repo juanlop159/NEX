@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEX · Nocturno</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#0c1116;color:#f3ede3;max-width:1100px;padding:clamp(15px,4vw,46px);font:16px/1.5 system-ui,sans-serif}
+header,nav,.tools{display:flex;gap:9px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+h1{font:normal clamp(39px,7vw,78px)/1 Georgia,serif;letter-spacing:-.04em;margin:.3em 0}
+small,output{font:13px ui-monospace,monospace;color:#87d7db}p{max-width:65ch;color:#c5cdd2}
+a{color:#f6c07e}button,a{min-height:44px;display:inline-flex;align-items:center}
+button{appearance:none;border:1px solid #455362;background:#171f28;color:inherit;padding:8px 13px;font:inherit;border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:#f6c07e;color:#161a1e;border-color:transparent}
+button:hover{border-color:#f6c07e}button:focus-visible,a:focus-visible{outline:3px solid #8ceaf0}
+main{margin:1.2em 0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(230px,1fr);gap:24px;align-items:start}
+video{width:100%;max-height:68vh;background:#070a0c;border-radius:8px;display:block}
+main.wide{display:block}.tools{margin:.6em 0}h2{font:normal 27px Georgia,serif;margin:.5em 0}
+#marks{display:flex;gap:6px;flex-wrap:wrap}#marks button{font-size:14px}
+figure{margin:0}img{width:100%;border-radius:7px;display:block}.pair{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+figcaption{margin:.4em 0;color:#c5cdd2;font-size:.94em}footer{margin-top:30px;border-top:1px solid #33404c}
+@media(max-width:760px){main{display:block}body{font-size:15px}.pair{gap:8px}nav button{flex:auto;justify-content:center}}
+</style>
+<header><small>NEX &nbsp; / &nbsp; ESTUDIO DE LUZ</small><small>20 FPS &nbsp; · &nbsp; SIN AUDIO</small></header>
+<h1>Nocturno</h1>
+<nav id="tabs" aria-label="Películas"></nav>
+<main>
+<div>
+<video controls playsinline muted preload="auto" aria-label="Vista de la prueba"></video>
+<div class="tools"><button id="back">−1 cuadro</button><button id="forth">+1 cuadro</button><output></output></div>
+</div>
+<article>
+<h2 id="heading"></h2><p id="hint"></p>
+<div id="marks"></div>
+<a id="open">Abrir el MP4</a>
+</article>
+</main>
+<h2>La misma calle y la misma semilla</h2>
+<div class="pair">
+<figure><img src="legacy/frame_000.png" alt="Retrato previo con luz de día"><figcaption>Versión del #185</figcaption></figure>
+<figure><img src="matched/frame_000.png" alt="Retrato con luz lateral cálida"><figcaption>Iluminación nocturna</figcaption></figure>
+</div>
+<h2>¿Qué conserva la generación?</h2>
+<p>Ambas imágenes parten de la misma instrucción de calle, semilla 5581 y ruido inicial. A la derecha se conserva parte del estado neuronal de Sol, creada con texto y semilla 1721.</p>
+<div class="pair">
+<figure><img src="midnight-free/scene.png" alt="Persona en una calle de neón"><figcaption>Sin el anclaje cambian la persona y el encuadre.</figcaption></figure>
+<figure><img src="midnight/scene.png" alt="Primer plano de Sol antes de iluminar"><figcaption>Con el anclaje queda luz de día en la cara antes de iluminar.</figcaption></figure>
+</div>
+<footer><p>La superficie aproxima el relieve visible. El cambio de ángulo es limitado. Observa el pelo oscuro, los reflejos y el fondo cerca del contorno. Los detalles finos se aprecian mejor en los PNG.</p><a href="measurements.json">Mediciones por fotograma</a></footer>
+<script>
+const clips=[
+ ['Sol','Nocturno','El giro de Sol','Observa la posición de la nariz respecto a los ojos. Al cruzar la luz, la pupila tarda en reaccionar. La sonrisa llega en el último giro.',[[0,'Inicio'],[40,'Primer giro'],[91,'Luz máxima'],[120,'Giro opuesto'],[161,'Cierre'],[210,'Sonrisa']]],
+ ['Comparar','Misma-calle','Antes y después','A la izquierda está el #185. A la derecha se usa la misma calle y el mismo gesto con el nuevo relieve y la luz móvil. Compara el farol, las mejillas y el pelo.',[[0,'Farol'],[37,'Mirada'],[54,'Cierre'],[113,'Luz de lado']]],
+ ['Iris','Iris','Detalle de los ojos','Fíjate en cómo se desplazan los reflejos respecto a la pupila. La forma del ojo lejano aún cambia al extremo del giro.',[[0,'Inicio'],[40,'Mirada'],[91,'Luz'],[120,'Otro lado'],[225,'Parpadeo']]],
+ ['Linux','Puerto-Linux','El puerto en CPU','Linux ARM64 en Docker local. Esta toma de ocho segundos parte de un estado guardado del puerto y usa el decodificador neuronal en CPU. La generación de Ubuntu externo sigue pendiente.',[[0,'Puerto'],[37,'Giro'],[54,'Cierre'],[113,'Sonrisa']]]
+]
+const $=id=>document.querySelector(id),v=$('video'),fps=20
+function jump(k){
+ v.pause()
+ const frame=Math.max(0,Math.min(Math.round(v.duration*fps)-1,k))
+ // Seek inside the selected frame. Browsers can truncate a boundary by one microsecond.
+ v.currentTime=(frame+.5)/fps
+}
+function button(host,label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;$(host).append(b)}
+function select(i){
+ const [label,file,title,desc,marks]=clips[i]
+ v.pause();$('main').classList.toggle('wide',i===1)
+ $('#heading').textContent=title;$('#hint').textContent=desc;$('#marks').replaceChildren()
+ v.src=$('#open').href=file+'.mp4'
+ for(const [k,text] of marks)button('#marks',text,()=>jump(k))
+ Array.from($('#tabs').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+}
+clips.forEach(([t],i)=>button('#tabs',t,()=>select(i)))
+v.ontimeupdate=()=>{$('output').textContent='Cuadro '+Math.min(Math.floor(v.currentTime*fps),v.duration*fps-1)}
+$('#back').onclick=()=>jump(Math.floor(v.currentTime*fps)-1)
+$('#forth').onclick=()=>jump(Math.floor(v.currentTime*fps)+1)
+select(0)
+</script>
+</html>
