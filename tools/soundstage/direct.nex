@@ -1,0 +1,26 @@
+# One Sol portrait. The last two modifiers are optional and ordered.
+use "../../lib/score.nex";
+fn main() {
+  let w=sc_words(read("direction.txt")); let n=len(w);
+  assert(n>=4 && n<=9 && w[0]=="sol");
+  let i=1; let long=0;
+  if w[1]=="en" || w[1]=="at" {
+    assert(n>=7); long=1; i=2;
+    if w[1]=="en" { assert(w[3]=="con" && w[5]=="y"); }
+    else {assert(w[3]=="with" && w[5]=="and");}
+  }
+  let a=array(5); let setting=w[i];
+  if setting=="tren" || setting=="train" {a[0]=1;}
+  else {assert(setting=="calle" || setting=="street");}
+  i=i+1+long; let instrument=w[i];
+  if instrument=="piano" {a[1]=5;}
+  else { if instrument=="cuerdas" || instrument=="pluck" {a[1]=1;}
+         else {assert(instrument=="pad");a[1]=2;} }
+  i=i+1+long;
+  if w[i]=="lluvia" || w[i]=="rain" {a[2]=1;}
+  else {assert(w[i]=="viento" || w[i]=="wind");}
+  i=i+1; a[3]=1; a[4]=14;
+  if i<n && (w[i]=="izquierda" || w[i]=="left") {a[3]=-1;i=i+1;}
+  if i<n && (w[i]=="corto" || w[i]=="short") {a[4]=8;i=i+1;}
+  assert(i==n);print(a);return 0;
+}

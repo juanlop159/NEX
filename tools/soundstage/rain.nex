@@ -1,0 +1,31 @@
+# Pinhole projection of a seeded shower at terminal speed. Position is an
+# absolute-time function. 1/80 s shutter and soft near/far defocus.
+fn main() {
+  let n=arg(0); let rate=arg(1); let seed=arg(2); let air=arg(3);
+  assert(n>=1 && n<=280 && rate==20 && seed>0 && seed<=1000000 && abs(air)<=1);
+  let count=196; let x=array(count); let y=array(count); let z=array(count); let v=array(count);
+  let j=0;
+  while j<count {
+    seed=(seed*48271)%2147483647; z[j]=1.6+6.2*seed/2147483647;
+    seed=(seed*48271)%2147483647; x[j]=seed/2147483647;
+    seed=(seed*48271)%2147483647; y[j]=seed/2147483647;
+    seed=(seed*48271)%2147483647; v[j]=4.6+3.5*seed/2147483647;
+    j=j+1;
+  }
+  let i=0;
+  while i<n {
+    let t=i/rate;let line=array(count*5);j=0;
+    while j<count {
+      let scale=540/z[j]; let w=air*1.55+0.15*sin(1.7*t+z[j]);
+      let gust=air*1.55*t+(0.15/1.7)*(cos(z[j])-cos(1.7*t+z[j]));
+      let a=x[j]*600+scale*gust;let b=y[j]*600+scale*v[j]*t;
+      line[j*5]=a-600*floor(a/600)-44;
+      line[j*5+1]=b-600*floor(b/600)-44;
+      line[j*5+2]=scale*w/80;
+      line[j*5+3]=scale*v[j]/80;
+      line[j*5+4]=z[j]; j=j+1;
+    }
+    print(line);i=i+1;
+  }
+  return 0;
+}

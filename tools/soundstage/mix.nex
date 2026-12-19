@@ -1,0 +1,28 @@
+# 128 overlapping placements of one stereo source, including a clipped tail.
+fn main() {
+  let frames=14*48000; let clip=array(48000); let clips=list();
+  let i=0; while i<len(clip) { clip[i]=(i*37%1024-512)/2048; i=i+1; }
+  push(clips,clip);
+  let events=list(); let j=0;
+  while j<128 {
+    let e=array(4); e[0]=0; e[1]=(j*25793)%frames; e[2]=(j%11)/32; e[3]=(j%7)/32;
+    push(events,e); j=j+1;
+  }
+  let repeats=arg(0); let k=0;
+  while k<repeats {
+    let t=seconds();
+    let y=array(0);
+    if arg(1)==0 { y=audio_bus(frames,clips,events); }
+    else {
+      y=array(2*frames); j=0;
+      while j<len(events) {
+        let e=events[j];
+        y=audio_mix(y,clips[e[0]],e[1],e[2],e[3]); j=j+1;
+      }
+    }
+    print(seconds()-t);
+    if repeats==1 { wav("nex.wav",48000,y); }
+    k=k+1;
+  }
+  return 0;
+}

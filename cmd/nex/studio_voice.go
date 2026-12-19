@@ -196,6 +196,8 @@ func voiceBuiltin(s string, a []Val) Val {
 			fail("invalid voice")
 		}
 		return Val{A: voiceSamples(kind, f, dur, amp, rate), K: 1}
+	case "audio_bus":
+		return stereoBus(a[0].int(), *a[1].list(), *a[2].list())
 	case "audio_mix":
 		// (dst, src, offset_frames, gain_left, gain_right): returns dst + src placed at the offset
 		dst, src := a[0].arr(), a[1].arr()

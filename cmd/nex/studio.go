@@ -56,6 +56,7 @@ var studioArities = map[string]int{
 	"img_chroma_key":   7,
 	"audio_voice":      5,
 	"audio_mix":        5,
+	"audio_bus":        3,
 	"audio_flux":       3,
 	"audio_chroma":     4,
 	"audio_delay":      8,

@@ -1,0 +1,5 @@
+# Estudio audiovisual de NEX
+- Medir el costo de la instrucción breve, el JSON compacto equivalente y un cambio de música, con el mismo tokenizador, misma salida expandida y reutilización comprobada de píxeles. Distinguir las herramientas ya disponibles de la explicación inicial.
+- Ensayo del nuevo revelado en las mismas semillas y estados. Medir el exterior izquierdo 0–47 y la franja 77–99, filas 142–262, con luz desactivada. Buscar menos cambio junto al borde, sin pliegues, sin alterar los ojos ni recortar la cara. Medir la luz recuperada en el pelo y la fracción de sombra profunda, conservar los casos fallidos.
+- Generar una toma desde texto y ruido sin fotos de entrada. Guardar fotograma, video y audio. Reloj de 20 fps, 2400 muestras estéreo a 48 kHz por cuadro. Comprobar conteo, sincronía, canales, volumen, picos y silencio en extremos. Conservar el control de entrada silencioso.
+- Comparar el mismo PCM contra la mezcla secuencial y contra Rust en una tarea concreta. Conservar las trazas en bruto. Reportar por separado los efectos de la compilación y los resultados durante la mezcla.
