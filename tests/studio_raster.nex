@@ -1,0 +1,36 @@
+# Orthographic depth + attribute interpolation, including the diagonal.
+fn main() {
+    let v=array(28);
+    let ix=array(9);
+    let i=0;
+    while i<4 {
+        let x=4*(i%2);
+        let y=4*floor(i/2);
+        v[4*i]=x;v[4*i+1]=y;v[4*i+2]=x+y;v[4*i+3]=2*x-y;
+        i=i+1;
+    }
+    ix[0]=0;ix[1]=1;ix[2]=2;
+    ix[3]=2;ix[4]=3;ix[5]=1;
+    ix[6]=4;ix[7]=5;ix[8]=6;
+    v[20]=4;v[25]=4;
+    v[18]=2;v[22]=2;v[26]=2;
+    let p=img_raster(4,4,v,4,ix);
+    assert(len(p)==48);
+    let raw=tensor_pack_f32(p);
+    let q=tensor_widen(raw,0,"F32",48);
+    i=0;
+    while i<16 {
+        let x=i%4+.5;
+        let y=floor(i/4)+.5;
+        let winner=1;
+        if x+y>=4 {winner=2;}
+        let value=2*x-y;
+        if x+y<2 {winner=3;value=0;}
+        assert(q[i*3]==winner);
+        assert(q[i*3+1]==max(2,x+y));
+        assert(q[i*3+2]==value);
+        i=i+1;
+    }
+    assert(ix[3]==2 && v[10]==4);
+    return 0;
+}

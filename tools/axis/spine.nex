@@ -1,0 +1,95 @@
+# Distributed rotation. Integrate a separate response for each performer
+# even during reverse shots. Angles in degrees. Travel in interocular units.
+use "../../lib/json.nex";
+fn kshape(t,a,b) {
+    let u=max(0,min(1,(t-a)/(b-a)));
+    return u*u*u*(10+u*(6*u-15));
+}
+fn phrase(t,a,b,c,d) {return kshape(t,a,b)*(1-kshape(t,c,d));}
+fn main(){
+    let job=json_parse(read("spine.json"));
+    let targets=json_get(job,"targets");
+    let depart=json_get(job,"leave");
+    let delay=json_get(job,"delay");
+    let swing=json_get(job,"amplitude");
+    let fps=20;
+    let k=0;
+    let turns=array(2);
+    let rates=array(2);
+    let chests=array(2);
+    let velocities=array(2);
+    let listens=json_get(job,"nod");
+    let tempo=json_get(job,"pace");
+    let peak=json_get(job,"peak");
+    assert(tempo>=.67 && tempo<=1.4 && swing>=0 && swing<=1.35);
+    while k<280 {
+        let role=0;
+        while role<2 {
+            let sign=1-2*role;
+            let t=k-delay*role;
+            let linger=0;
+            if depart==0 && role==1 {linger=90;}
+            let begin=42;
+            let ending=180+linger;
+            let aim=phrase(t,begin,begin+25/tempo,ending,ending+24/tempo);
+            let step=0;
+            while step<4 {
+                let dt=1/(4*fps);
+                let a=95*(aim-turns[role])-17*rates[role];
+                rates[role]=rates[role]+a*dt;
+                turns[role]=turns[role]+dt*rates[role];
+                let v=34*(turns[role]-chests[role])-11*velocities[role];
+                velocities[role]=velocities[role]+v*dt;
+                chests[role]=chests[role]+dt*velocities[role];
+                step=step+1;
+            }
+            let neck=turns[role];
+            let body=chests[role];
+            let breath=.61*sin(.071*k+role)+.34*sin(.11*k+2*role);
+            let nod=phrase(t,peak-10,peak,peak+2,peak+16)*listens*role;
+            let drop=phrase(t,48,54,56,69);
+            let rise=phrase(t,59,71,75,91);
+            let row=array(18);
+            row[0]=k;row[1]=role;
+            row[2]=(1.6*drop-1.3*rise+4.4*nod+.42*breath)*swing;
+            row[3]=sign*swing*(.83*neck-1.58*body+.36*breath-.32*nod);
+            row[4]=swing*sign*(.048*neck+.082*body);
+            row[5]=swing*(.018*drop-.024*breath+.042*nod);
+            row[6]=swing*sign*10.4*neck;
+            row[7]=swing*sign*6.3*body;
+            row[8]=swing*(.048*breath+.025*body);
+            row[9]=swing*sign*.125*body;
+            row[10]=aim;
+            row[11]=nod;
+            # Undo actor travel, roll and pitch about the ear pivot, then yaw.
+            # The active role uses its own interpupillary coordinates.
+            let r=.017453292519943295;
+            let point=targets[k];
+            let x=point[1]-row[4];
+            let y=point[2]-.42-row[5];
+            let a=row[3]*r;
+            let b=row[2]*r;
+            let c=point[0]*r;
+            let u=cos(a)*x+sin(a)*y;
+            let v=cos(a)*y-sin(a)*x;
+            let up=.42+cos(b)*v-sin(b)*point[3];
+            let depth=sin(b)*v+cos(b)*point[3];
+            let side=u*cos(c)-depth*sin(c);
+            let front=u*sin(c)+depth*cos(c)-.94;
+            let j=0;
+            while j<2 {
+                let across=side+.5-j;
+                let d=sqrt(across*across+up*up+front*front);
+                assert(d>0 && front>0);
+                row[12+3*j]=across/d;
+                row[13+3*j]=up/d;
+                row[14+3*j]=front/d;
+                j=j+1;
+            }
+            print(row);
+            role=role+1;
+        }
+        k=k+1;
+    }
+    return 0;
+}

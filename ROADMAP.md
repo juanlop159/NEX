@@ -320,3 +320,12 @@ material. The paired controls isolate geometry and gaze. Try
 test misses Nai at frame 158. Two other pairings, a moving neck and
 shoulders, held-out observers and a cold hosted Ubuntu run remain open.
 The 99-token score covers CLI input for a fixed delivery using o200k_base.
+
+[Axis](tools/axis/README.md) adds an orthographic triangle kernel to the
+hosted VM and tests moving neck, shoulders, gaze and two additional pairings.
+The original turn set remains at 7/8. A separate light hold raises the
+texture match count from 34 to 56 out of 65 decoded frames in one shot.
+Next test moving lights on fresh sequences and identities, check the far
+eye and hair silhouette with independent observers, validate a cold hosted
+Linux build and port the raster to the self-hosted target. Run
+`python3 tests/axis_check.py "$NEX" --probe` with FFmpeg.

@@ -43,6 +43,8 @@ All limits are checked: sizes up to 4000 per side, finite numbers, matching leng
 | `image_read(path)` | PNG or JPEG to `[w, h, pixels]`. Transparency is composited on black. |
 | `image_read_rgba(path)` / `png_rgba(path, w, h, px)` | RGBA, **not** premultiplied: `w*h*4` numbers. |
 | `img_alpha_split(rgba, w, h)` / `img_alpha_join(rgb, mask)` | Split into `[rgb, mask]` (the mask is a 3-channel image usable with `img_mix`) and back. |
+| `img_raster(w, h, vertices, stride, indices)` | Hosted orthographic triangles at pixel centers. Interleaved x, y, z and 0–15 attributes. Flat zero-based index triples. Each output row of stride−1 gives a one-based triangle ID (0 for uncovered), z and linearly interpolated attributes. Larger z wins. See [bounds and conventions](../tools/axis/README.md#raster). |
+| `tensor_pack_f32(data)` | Binary string of little-endian binary32 values. Accepts up to 16,777,216 numeric elements and rejects non-finite conversions. Inverse format for `tensor_widen` with F32. |
 | `img_scale(img, w, h, nw, nh)` | Bilinear resize. |
 | `img_blur(img, w, h, r)` | Three box passes (a Gaussian approximation). |
 | `img_gauss(img, w, h, sigma)` | Separable Gaussian, radius `ceil(3 sigma)`. |
