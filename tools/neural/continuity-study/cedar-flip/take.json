@@ -1,0 +1,253 @@
+{
+  "elapsed_s": 0.6437457920983434,
+  "frames": [
+    {
+      "air_px": [
+        0.0,
+        0.0
+      ],
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sha256": "aa9549f4b52fb3dbae00251c4132d5f5366c046650a02b0f0845b7a8faf51c32",
+      "tick": 0
+    },
+    {
+      "air_px": [
+        0.0,
+        0.0
+      ],
+      "controls": [
+        -12.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sha256": "26d42b78348608e67313d172013f5b28fa6de2f800279564e5d19d18a9640fdb",
+      "tick": 16
+    },
+    {
+      "air_px": [
+        0.0,
+        0.0
+      ],
+      "controls": [
+        12.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sha256": "c8c531eb09ad60f8b960cf413b5a0e791d967b0213af1687a01494c098641349",
+      "tick": 42
+    }
+  ],
+  "inputs": {
+    "actor": "2535624f09d34a29b91ec6500ffaf980c87a1da29ed06144e70c8ded68860eb3",
+    "backend": "metal",
+    "decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019",
+    "dry": false,
+    "light": [
+      0.56,
+      -0.38
+    ],
+    "nex": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+    "origin": "metal",
+    "pose": null,
+    "rig": {
+      "eyes": [
+        [
+          78.11393254309417,
+          289.89085367479976,
+          20.246768125313604,
+          7.4648533032111,
+          0.010488884533828721
+        ],
+        [
+          178.65792080407437,
+          273.3734167833236,
+          23.471356965785837,
+          8.003924937453633,
+          -0.31745864716100614
+        ]
+      ],
+      "job": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "extreme close up, cropped head, half face, teeth, laughing, glasses, makeup, cartoon, low quality, closed eyes, side view, plastic skin, painting, blurry, two people, sketch, text, logo",
+        "prompt": "centered head and shoulders portrait of a middle aged woman with silver hair, facing the viewer, both eyes open, lips closed, full face in frame, framed by soft window light, dark blue linen shirt, calm neutral expression, color film photography",
+        "regions": [],
+        "seed": 1204,
+        "steps": 20,
+        "width": 512
+      },
+      "mouth": [
+        145.95339963695278,
+        400.0149512240015,
+        36.241343699601956,
+        -0.10763734451126575
+      ],
+      "nose": [
+        132.16723932278154,
+        354.25870431919526
+      ]
+    },
+    "scene": null,
+    "score": {
+      "blinks": [],
+      "cues": [
+        [
+          0.4,
+          1,
+          1.26,
+          1.8,
+          -12,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          2.6,
+          2.86,
+          3.4,
+          12,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "fps": 16,
+      "intervals": 64,
+      "still": true
+    },
+    "shift": [
+      0,
+      0
+    ],
+    "source": {
+      "articulation.py": "e81773b852e1b501aeacc38ff003b72c9ef46e3cc772d09ce9f9821b4160ea0b",
+      "attention.nex": "f2677aee709314b985ae3d4f2d4568c74bcf8def38af9d6361e4c7d0b42bd6f5",
+      "attention.py": "24da44dbc97263126c3e105a31e61206d9ebbaf405ff28dbf58b3477a9c326d8",
+      "breeze.nex": "a41f3fc1cd1049f9a35d6a827a1d979204e1017f6069d4aa5170208d403b0231",
+      "continuity.nex": "329d6f0d850d7d474c3b8e3686558045240522ddc3653de97a2a9a66169e8898",
+      "continuity_take.py": "e6865f6ed609a5745887165faa698388e78fadf0f07f8c24a608cac720e100b4",
+      "depth_keys.py": "28185cee28a93088d565810df6790e04a798734e7b5e60b6afd79ef0fe3ed06c",
+      "depth_take.py": "f6c4a527b84240a674223793352126ba10387cad02d2216ddc14ff23f35a9519",
+      "motion.py": "5bc8fc535014fd085fa96cea3f406dd36484957d5166593ef3a5b2d61deedb83",
+      "parallax.py": "1aeb78f3f479cbc307ba1e1b9d36f017f49dc193c48b7ede976e3487bb7be1ae",
+      "portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+      "portrait_take.py": "949f2b317ff3cdad5e04677d9a234e488bf7f27f5dbef48fa371587f55efc1b9",
+      "recast.py": "40453fdb2b210a85bab7b62aedf35d32f06c943aad431a98cf7ee638d5516b85",
+      "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+      "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+      "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+      "weather.py": "32b45b88816f8c1f7e904e053d29893489d7a0a8fc16812538601f9d9c256c60",
+      "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9"
+    },
+    "style": {
+      "eyes": [
+        [
+          76,
+          291,
+          9
+        ],
+        [
+          178,
+          274,
+          10
+        ]
+      ],
+      "locks": [
+        {
+          "curve": [
+            [
+              134,
+              75
+            ],
+            [
+              82,
+              108
+            ],
+            [
+              40,
+              175
+            ],
+            [
+              23,
+              241
+            ],
+            [
+              9,
+              290
+            ]
+          ],
+          "phase": 0.92,
+          "travel": 3.6,
+          "width": 32
+        },
+        {
+          "curve": [
+            [
+              221,
+              71
+            ],
+            [
+              263,
+              115
+            ],
+            [
+              289,
+              159
+            ],
+            [
+              312,
+              214
+            ],
+            [
+              297,
+              264
+            ]
+          ],
+          "phase": 0.35,
+          "travel": 4.5,
+          "width": 28
+        }
+      ],
+      "pigment": [
+        0.77,
+        0.55,
+        0.36,
+        0.18
+      ],
+      "seed": 1204
+    },
+    "wind": 0.0
+  },
+  "movie_sha256": null,
+  "preview": true,
+  "rss_bytes": 320241664,
+  "version": "nex-cut/1"
+}

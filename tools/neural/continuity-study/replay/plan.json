@@ -1,0 +1,52 @@
+{
+  "cuts": [
+    {
+      "fps": 20,
+      "frames": 161,
+      "light": [
+        -0.53,
+        -0.42
+      ],
+      "place": "garden",
+      "score": "window",
+      "wind": 0.29
+    },
+    {
+      "fps": 20,
+      "frames": 161,
+      "light": [
+        -0.64,
+        -0.61
+      ],
+      "place": "port",
+      "score": "departure",
+      "wind": 0.94
+    },
+    {
+      "fps": 20,
+      "frames": 161,
+      "light": [
+        0.7,
+        -0.36
+      ],
+      "place": "night",
+      "score": "arrival",
+      "wind": -0.41
+    }
+  ],
+  "nex": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "preview": [
+    0,
+    12,
+    39,
+    55,
+    80,
+    101,
+    119,
+    140,
+    160
+  ],
+  "render": true,
+  "unet_steps": 0,
+  "version": "nex-three-cuts/1"
+}

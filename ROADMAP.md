@@ -282,3 +282,12 @@ on three generated actors. Recheck motion at both eyes, cheeks and
 mouth, compare the fixed camera controls blind, and retain the failed
 takes. Next gates include profiles, larger turns, eye reflections,
 spontaneous expression, identity in novel shots and external CPU inference.
+
+### Cross-scene portrait continuity
+
+[Three shots](tools/neural/continuity-study/README.md) retain a generated actor
+through two fresh conditioned diffusions and a separate Cedar transfer.
+The checks measure held-out landmark error, iris texture versus reflection
+travel, hair displacement and deterministic replay. Remaining gates include
+independent hosted inference, visual review, physically consistent relighting,
+a larger range of poses and new casts without manual calibration.

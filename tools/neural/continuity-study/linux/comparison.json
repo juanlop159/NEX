@@ -1,0 +1,74 @@
+{
+  "mean": 0.11664016158492475,
+  "samples": [
+    {
+      "cpu": "4187c0ec44bb195f9c51e3f824d1fc3ff922963afe1a037fce50069c0d6f1a9f",
+      "mae": 0.11989974975585938,
+      "metal": "f6cb8189f3685c8b2ddba34f8d5c18ccb758dcb46974c97f26fdd6c9afcf8c2d",
+      "peak": 20,
+      "tick": 0
+    },
+    {
+      "cpu": "1023b8c40566e660c5481e9d250966cdf444093ec933cd1a136365d15a98c0e8",
+      "mae": 0.1156781514485677,
+      "metal": "a4881643c6dcb2057f6516f8cea7492b1df894333ff3ec1bff1ac7456c7c31da",
+      "peak": 12,
+      "tick": 12
+    },
+    {
+      "cpu": "a8db50374114e636ce6c6d531ff584e8029455bcf7aa2fa9f74bd3f45f5323cc",
+      "mae": 0.11499532063802083,
+      "metal": "2325621753cda352e6498454699e7f40e4e912e4ac04f11c9a98c79d89467b34",
+      "peak": 9,
+      "tick": 39
+    },
+    {
+      "cpu": "dfb272f70af15f20e4b8926ffe96664f0bb30c52a6ead2a0f0f54962b2028ff4",
+      "mae": 0.11460113525390625,
+      "metal": "7e73df92bf3e530ac574d005dab841b8e5a0e0e53e93fc6f68fee4e6a96d57c4",
+      "peak": 13,
+      "tick": 55
+    },
+    {
+      "cpu": "1c5bbd0a74954e5eacc866cf46880521b6312e0566c646110dcd306254cca6b9",
+      "mae": 0.11505635579427083,
+      "metal": "503ec667b0137f4938be161a34d3e353996666e0a4384fded275f82bca152dd1",
+      "peak": 9,
+      "tick": 80
+    },
+    {
+      "cpu": "c36c4d3167277da77af9ffeb3e8b56c8c7850bc659128d98e98e6bdad3cbbafb",
+      "mae": 0.11635843912760417,
+      "metal": "4f035c9b9f8dfa21656c24e55ec6e4f33d982d7b9a710bc3e18263af664fce87",
+      "peak": 13,
+      "tick": 101
+    },
+    {
+      "cpu": "62fae3ea89f796f8645259bec1c050921917e423264e2a945cf46a0c1ea70ce4",
+      "mae": 0.11699930826822917,
+      "metal": "2a3273b6adee0ff9e9a1417363c1ff5f4ec3b1971aef993db7dca8268c933572",
+      "peak": 15,
+      "tick": 119
+    },
+    {
+      "cpu": "6bbea92fdb57ecb45df17e3c7c9e6b8a0e2623f0314c3893362b17a6888ca3d9",
+      "mae": 0.1162732442220052,
+      "metal": "883b425c2c7179d7e279f236335e7822b9113722b8e2a09c6d1bc17905291d1f",
+      "peak": 14,
+      "tick": 140
+    },
+    {
+      "cpu": "4187c0ec44bb195f9c51e3f824d1fc3ff922963afe1a037fce50069c0d6f1a9f",
+      "mae": 0.11989974975585938,
+      "metal": "f6cb8189f3685c8b2ddba34f8d5c18ccb758dcb46974c97f26fdd6c9afcf8c2d",
+      "peak": 20,
+      "tick": 160
+    }
+  ],
+  "still": {
+    "cpu": "0a53c196a0593bdbc3d889a358a969502986b8bfce6fade2580e2b594032cfeb",
+    "mae": 0.11989974975585938,
+    "metal": "691562a887ab76400ddc2405b9fdf833e87c3dfdab88a0ad1e8332a3d77975a5",
+    "peak": 20
+  }
+}

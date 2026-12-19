@@ -1,0 +1,16 @@
+Linux aarch64
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+{"version": "nex-three-cuts/1", "cuts": [{"place": "garden", "score": "window", "frames": 161, "fps": 20, "wind": 0.29, "light": [-0.53, -0.42]}, {"place": "port", "score": "departure", "frames": 161, "fps": 20, "wind": 0.94, "light": [-0.64, -0.61]}, {"place": "night", "score": "arrival", "frames": 161, "fps": 20, "wind": -0.41, "light": [0.7, -0.36]}], "unet_steps": 78, "nex": "3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d", "preview": null, "render": false}
+0a53c196a0593bdbc3d889a358a969502986b8bfce6fade2580e2b594032cfeb 553.1414335860172 2515640320
+tick 0 elapsed 18.42
+tick 80 elapsed 26.42
+tick 160 elapsed 34.52
+{"version": "nex-cut/1", "preview": true, "movie_sha256": null, "rss_bytes": 882610176, "elapsed_s": 34.56582889100537}
+2621440000
+low 0
+high 0
+max 704
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

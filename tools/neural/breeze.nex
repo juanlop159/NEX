@@ -1,0 +1,34 @@
+# Pinned root and three damped transverse degrees of freedom.
+# Integrate once per shot. A random-access frame reads the same sample.
+fn ramp(x) {
+  let t=max(0,min(1,x));
+  return t*t*(3-2*t);
+}
+fn main() {
+  let n=arg(0); let rate=arg(1); let force=arg(2); let phase=arg(3);
+  assert(n>=rate+1 && n<=960 && n==floor(n));
+  assert(rate==16 || rate==20 || rate==24 || rate==30);
+  assert(abs(force)<=1 && abs(phase)<=6.29);
+  let step=1/(rate*6); let q=array(3); let v=array(3);
+  let end=(n-1)/rate; let i=0;
+  while i<n {
+    let t=i/rate; let envelope=ramp(t/0.38)*ramp((end-t)/0.52);
+    let sample=array(3); let j=0;
+    while j<3 { sample[j]=envelope*q[j]; j=j+1; }
+    print(sample);
+    let sub=0;
+    while sub<6 {
+      let u=t+sub*step;
+      let air=force*(0.60*sin(2.7*u+phase)+0.31*sin(5.2*u)+0.09*sin(11.1*u+phase));
+      let a=42*air-265*q[0]+70*(q[1]-q[0])-16*v[0];
+      let b=55*air-132*(q[1]-q[0])+35*(q[2]-q[1])-12*v[1];
+      let c=62*air-88*(q[2]-q[1])-9*v[2];
+      v[0]=v[0]+step*a; v[1]=v[1]+step*b; v[2]=v[2]+step*c;
+      j=0;
+      while j<3 { q[j]=q[j]+step*v[j]; j=j+1; }
+      sub=sub+1;
+    }
+    i=i+1;
+  }
+  return 0;
+}
