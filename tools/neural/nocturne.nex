@@ -1,0 +1,36 @@
+# A moving street key, an opposing window and a pupil reflex with latency.
+# Run the timeline once. Any selected frame can then be decoded independently.
+fn ramp(x) {
+  let u=min(1,max(0,x));
+  return u*u*(3-2*u);
+}
+fn beam(t,end) {
+  let u=t/end;
+  return ramp((u-0.095)/0.23)*ramp((0.64-u)/0.315);
+}
+fn main() {
+  let n=arg(0); let fps=arg(1); let side=arg(2); let gain=arg(3);
+  assert(n>=fps+1 && n<=960 && n==floor(n));
+  assert(fps==16 || fps==20 || fps==24 || fps==30);
+  assert(abs(side)==1 && gain>=0 && gain<=2.5);
+  let end=(n-1)/fps;
+  let pupil=0.53; let i=0;
+  while i<n {
+    let t=i/fps; let u=t/end;
+    let pass=ramp((u-0.05)/0.64)*ramp((0.99-u)/0.28);
+    let sample=array(5);
+    sample[0]=side*(1.36-2.62*pass);
+    sample[1]=-0.48+0.30*beam(t,end);
+    sample[2]=beam(t,end);
+    sample[3]=0.53+(pupil-0.53)*ramp((end-t)/0.47);
+    sample[4]=arg(4+i)*gain;
+    assert(abs(sample[4])<=20 && sample[3]>=0.30 && sample[3]<=0.53);
+    print(sample);
+    let target=0.53-0.22*beam(t-0.18,end);
+    let speed=1.24;
+    if target<pupil { speed=5.3; }
+    pupil=pupil+(target-pupil)*speed/fps;
+    i=i+1;
+  }
+  return 0;
+}
