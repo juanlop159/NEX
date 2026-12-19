@@ -1,0 +1,41 @@
+{
+  "backend": "metal",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929002
+  },
+  "image_sha256": "e613d8f8d5ea0ed504b7e4632dd19a740655980f69ffaa9490a34fe7f94da08f",
+  "job": {
+    "guidance": 5.5,
+    "height": 512,
+    "negative": "monochrome, black and white, border, frame, sketch, people, model, toy, drawing, text, watermark, blurry, empty railway tracks, daytime",
+    "prompt": "vibrant color photo, a glossy bright red modern passenger train at night, large windshield, headlights glowing, on railway tracks at an empty european station, rain, cinematic dark blue light, reflections on pavement, detailed photograph",
+    "regions": [],
+    "seed": 7123,
+    "steps": 20,
+    "width": 512
+  },
+  "keys_sha256": null,
+  "nex_sha256": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "rss_bytes": 1680064512,
+  "seconds": 23.251067083328962,
+  "sha256": "b3b7edc2fc2224cc5508e504e3b4e291b62610adbaf40681a420a21f858ec7f3",
+  "source_sha256": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "6dc88e46c8be9ec5cbcdd38e49efc4aa5f7c0659321ec2108838a98ae3ed8228",
+      "positive_prompt_sha256": "1a0fb8aa32140e2e5df3651aa2c7aff7dd3d417db77fac596a0dc0a30893a75b",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 20,
+  "version": "nex-actor/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

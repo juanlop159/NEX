@@ -13,6 +13,7 @@ for the local workflows below.
 
 | Task | Route | Current boundary |
 | --- | --- | --- |
+| Portrait, score or soundtrack edit | [Soundstage beta](../tools/soundstage/README.md) | One calibrated character, 512² at 20 fps. Try the supplied MP4 without model weights. |
 | Still image from text and noise | [Experimental neural worker](../tools/neural/README.md) | Apple Silicon with pinned SD 1.5 weights and optional MLX host |
 | Motion graphics, a product-photo montage, text animation | STUDIO | Procedural composition with optional user-supplied PNG/JPEG; hosted kernels, not native VM |
 | Video export | STUDIO + `nex movie` | MJPEG/PCM AVI, not MP4; frame dimensions up to 1920, 128 MiB writer limit |

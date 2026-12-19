@@ -1,0 +1,60 @@
+{
+  "assets": {
+    "actor": "afe95e9a7a448ff339508a19b573dabd2dc2617c828fb7dea4537f3adb5f49f0",
+    "opening": "9e29dd66fbdd7b8d9509719283f45d6121f7d7ad3419e90a289dd45d0a56abf3",
+    "pose": "204d9e8452388376cb4dd7ab00e6081faad60100dc391431160a76296b9a2316",
+    "scene": "bf2e3061f49060dc549a6f29dec527a3f08e867106d7439c34ed45429a183f5d"
+  },
+  "backend": "metal",
+  "elapsed_s": 2.0651618749834597,
+  "exports": {},
+  "host_rss_bytes": 456884224,
+  "images": [
+    {
+      "min_step": 0.9643691448462448,
+      "sha256": "e88ef9552e0b8403f4a2c09c5421a5809b13ce174ee6e8833e251c214b15b5c2",
+      "tick": 91
+    }
+  ],
+  "job_sha256": "ec0b3a0967309d6bac3c00933cc86c93e70eab9c5ac27d76653b32c4e95bc23c",
+  "mode": "photo",
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "picture_id": "9177b3631be9ca969141ae18c762bb2dc41acd4b12930d9e1c392d9a624c2bd2",
+  "plan": {
+    "audio_samples": 0,
+    "decode_frames": 1,
+    "fps": 20,
+    "frames": 1,
+    "mode": "photo",
+    "poster": 91,
+    "render": true,
+    "unet_steps": 0
+  },
+  "reused": null,
+  "sound": null,
+  "source": {
+    "../neural/attention.nex": "f2677aee709314b985ae3d4f2d4568c74bcf8def38af9d6361e4c7d0b42bd6f5",
+    "../neural/attention.py": "24da44dbc97263126c3e105a31e61206d9ebbaf405ff28dbf58b3477a9c326d8",
+    "../neural/breeze.nex": "a41f3fc1cd1049f9a35d6a827a1d979204e1017f6069d4aa5170208d403b0231",
+    "../neural/nocturne.nex": "0b07848f196a83c35071003eaae361cd6d8910baad711741de1303ebbb585806",
+    "../neural/nocturne.py": "8788011635107859255c442f7807ce18eccf8edc12fd1356337c2720949dd9d8",
+    "../neural/nocturne_take.py": "639731c439178755a9bbbe8474d17e92a5fa810cb08daeba1e4ec940c0c082e4",
+    "../neural/portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+    "../neural/portrait_take.py": "949f2b317ff3cdad5e04677d9a234e488bf7f27f5dbef48fa371587f55efc1b9",
+    "../neural/portraits/sol-1721.json": "e941990626cc4b1b1830b6a23bf50bd32e7da05d9e1cd61a886d0ecce55ae4b1",
+    "../neural/portraits/sol-lids.json": "0a4791a834099f4d27792b780f1cc1f9a2dd44de4b2659e185dfb81077449733",
+    "../neural/portraits/sol-rig.json": "daf6d8dc1c176e87143cf2a911645c54036ccd11b81d05a1000089619e5f9bbd",
+    "../neural/portraits/sol-style.json": "260b282bb9c931307e0be40ae8cf7b7e737165de368c5176d5988f08dcd2902b",
+    "../neural/recast.py": "40453fdb2b210a85bab7b62aedf35d32f06c943aad431a98cf7ee638d5516b85",
+    "../neural/sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "../neural/sd15_torch.py": "06e80a425ee03097501e4d4f5c9991d88dfa39c792293fd56d0e695712815cd8",
+    "../neural/weather.py": "32b45b88816f8c1f7e904e053d29893489d7a0a8fc16812538601f9d9c256c60",
+    "camera.py": "a1e53bf5dfbc523f09c0ec6451eac6b6fd93ad0fa47b1841d1a5cae2b87723f8",
+    "direct.nex": "8ddd33503b2868d67448a656a66250a45db01c8ea5b1b84cf748355704b121f8",
+    "direction.py": "da40f025a876415ea7f8a2e058e254bcca791dcab3e1eaed031a60bfa1923ea2",
+    "film.py": "4082ef6f3afa3ffc1aa9afc7da16b6fb480fcea8150bdab7bae345977280ae1a",
+    "rain.nex": "580ef34ba590979affd42651151c936e3049ddbb0851b97183c991c226027801",
+    "sound.nex": "d668622e4086d3b79b65ea2dcfa0ee0e59f5c5bd628b8bec649485a5a559a234"
+  },
+  "version": "nex-soundstage/1"
+}

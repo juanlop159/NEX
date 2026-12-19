@@ -1,0 +1,134 @@
+# The dry transient begins at the frame where the moving key is brightest.
+# The score, passing body and rain use this same sample clock.
+use "../../lib/score_render.nex";
+
+fn add_clip(clips,events,clip,start,level,pan) {
+  let e=array(4); e[0]=len(clips); e[1]=start;
+  e[2]=level*sr_pan_left(pan); e[3]=level*sr_pan_right(pan);
+  push(clips,clip); push(events,e);
+  return 0;
+}
+
+fn tail_fade(x,n) {
+  let i=0;
+  while i<n {
+    let a=i/n; let w=a*a*(3-2*a);
+    x[len(x)-2-2*i]=x[len(x)-2-2*i]*w;
+    x[len(x)-1-2*i]=x[len(x)-1-2*i]*w;
+    i=i+1;
+  }
+  return x;
+}
+
+fn tint(rate,seed,rain) {
+  # Windowed water/air grains. Independent noise in the two channels.
+  let size=rate/2; let buf=array(2*size); let i=0; let z=seed;
+  while i<size {
+    let w=sin(3.141592653589793*i/size);
+    z=(z*48271)%2147483647;
+    buf[2*i]=w*(z/1073741824-1);
+    z=(z*48271)%2147483647;
+    buf[2*i+1]=w*(z/1073741824-1);
+    i=i+1;
+  }
+  let hz=380;
+  if rain==1 {hz=4600;}
+  return audio_biquad(audio_biquad(buf,rate,0,hz,0.65,0),rate,1,75,0.78,0);
+}
+
+fn passing(rate,span,rail) {
+  # A continuous pitch sweep under the noise, with wheel joints on the rail.
+  let buf=array(2*span); let i=0; let phase=0;
+  while i<span {
+    let t=i/rate; let u=i/span; let gate=sin(3.141592653589793*u);
+    let f=66+20*(1-u);
+    phase=phase+6.283185307179586*f/rate;
+    let x=0.29*sin(phase)+0.09*sin(2.003*phase+0.1);
+    if rail==1 {
+      let q=t%0.41; let bump=exp(-27*q)*sin(628*q);
+      x=x+0.12*gate*sin(9.99*phase)+0.28*bump;
+    }
+    buf[2*i]=x*gate*gate; buf[2*i+1]=buf[2*i];
+    i=i+1;
+  }
+  return buf;
+}
+
+fn air(rate,frames,hop,pan,power,seed,rain,rail,hit) {
+  let clips=list(); let events=list(); let j=0;
+  while j<3 {push(clips,tint(rate,seed+17*j,rain)); j=j+1;}
+  let k=0;
+  while k<frames {
+    let e=array(4); e[0]=k%3; e[1]=k*hop;
+    let p=pan[k]*0.64;
+    let level=(0.024+0.068*power[k])*(1+0.12*sin(0.16*k));
+    if rain==0 {level=level*2.2;}
+    e[2]=level*sr_pan_left(p); e[3]=level*sr_pan_right(p);
+    push(events,e); k=k+4;
+  }
+  if rain==1 {
+    # Sparse droplets on the roof. A separate irregular clock, reproducible from the seed.
+    let v=seed; j=0;
+    while j<frames {
+      v=(v*48271)%2147483647;
+      let pitch=810+v%1400; let loc=(v%103)/55-0.93;
+      add_clip(clips,events,audio_voice(1,pitch,0.034,1,rate),j*hop+v%hop,0.007+0.012*power[j],loc);
+      j=j+3+v%6;
+    }
+  }
+  let span=rate*3;
+  let sweep=passing(rate,span,rail);
+  let start=hit*hop-span/2; assert(start>=0 && start+span<=frames*hop);
+  j=0;
+  while j<span {
+    let q=j/hop+start/hop; let f=floor(q);
+    let p=pan[f]+(pan[f+1]-pan[f])*(q-f);
+    sweep[2*j]=sweep[2*j]*sr_pan_left(p);
+    sweep[2*j+1]=sweep[2*j+1]*sr_pan_right(p);
+    j=j+1;
+  }
+  add_clip(clips,events,sweep,start,0.52,0);
+  return tail_fade(audio_bus(frames*hop,clips,events),rate/2);
+}
+
+fn music(rate,frames,hop,voice,notes) {
+  let clips=list(); let events=list(); let i=0;
+  while i<len(notes) {
+    let n=notes[i]; let kind=n[5];
+    if kind<0 {kind=voice;}
+    let note=audio_voice(kind,mu_freq(n[1],440),n[2]*hop/rate,1,rate);
+    add_clip(clips,events,note,n[0]*hop,n[3],n[4]);
+    i=i+1;
+  }
+  let score=audio_bus(frames*hop,clips,events);
+  let felt=audio_biquad(score,rate,4,1670,0.8,-4);
+  let delayed=audio_delay(felt,rate,253,379,0.23,3200,0.15,0);
+  return tail_fade(audio_reverb(delayed,rate,0.73,0.36,0.9,0.30,0),rate);
+}
+
+fn main() {
+  let cfg=json_parse(read("cue.json")); let rate=48000;
+  let fps=json_get(cfg,"fps"); let frames=json_get(cfg,"frames");
+  assert(fps==20 && (frames==160 || frames==280));
+  let hop=rate/fps; let hit=json_get(cfg,"accent"); let pan=json_get(cfg,"pan");
+  let power=json_get(cfg,"power"); let voice=json_get(cfg,"voice");
+  assert(len(pan)==frames && len(power)==frames && hit>=30 && hit<frames-30);
+  let bed=air(rate,frames,hop,pan,power,json_get(cfg,"seed"),json_get(cfg,"rain"),json_get(cfg,"rail"),hit);
+  let song=music(rate,frames,hop,voice,json_get(cfg,"notes"));
+  let clips=list(); let events=list();
+  add_clip(clips,events,bed,0,0.95,0);
+  add_clip(clips,events,song,0,1,0);
+  let glass=audio_biquad(audio_voice(3,mu_freq(81,440),0.24,1,rate),rate,0,2850,0.66,0);
+  add_clip(clips,events,glass,hit*hop,0.072,pan[hit]);
+  let dry=audio_bus(frames*hop,clips,events);
+  let base=audio_biquad(dry,rate,1,31,0.71,0);
+  let gain=sr_db(-17.5-audio_lufs(base,rate));
+  assert(gain>0 && gain<=16);
+  let master=audio_limit(audio_mix(array(len(base)),base,0,gain,gain),rate,-1.8,3);
+  assert(len(master)==2*frames*hop);
+  wav("air.wav",rate,bed); wav("music.wav",rate,song);
+  wav("accent.wav",rate,audio_mix(array(len(base)),glass,hit*hop,0.072*sr_pan_left(pan[hit]),0.072*sr_pan_right(pan[hit])));
+  wav("resonance.wav",rate,master);
+  print(audio_lufs(master,rate)); print(seconds());
+  return 0;
+}
