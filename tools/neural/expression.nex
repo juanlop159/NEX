@@ -20,12 +20,16 @@ fn main() {
     let y=(floor(k/41)-16)/10; let x=(k-41*floor(k/41)-20)/10;
     let ax=abs(x);
     let rim=ramp((2-ax)/0.48)*ramp((1.6-abs(y))/0.6);
-    let jaw=exp(0-1.95*(ax-1.07)*(ax-1.07)-2.4*y*y);
+    # A rounded arch has a flat tangent at the centre. A pair of
+    # independent distance peaks gave a visible crease at the midline.
+    let outside=max(0,ax-1.16);
+    let arc=0.17+0.83*min(1,x*x/1.32);
+    let jaw=(arc+0.56*y*exp(0-2.8*x*x))*exp(0-3.2*outside*outside-1.68*y*y);
     let cheek=exp(0-2.3*(ax-1.25)*(ax-1.25)-3*(y+0.55)*(y+0.55));
     let side=ramp((x+0.55)/1.1);
     field[5*k]=0-spread*x*exp(0-0.92*(ax-0.90)*(ax-0.90)-2.5*y*y)*rim;
     field[5*k+1]=lift*jaw*rim;
-    field[5*k+2]=0.34*lift*cheek*rim;
+    field[5*k+2]=0.28*lift*cheek*rim;
     field[5*k+3]=side;
     field[5*k+4]=rim;
     k=k+1;
