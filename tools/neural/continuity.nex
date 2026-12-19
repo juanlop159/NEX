@@ -1,0 +1,30 @@
+# Signed distance to a closed silhouette on the diffusion lattice.
+# Lock the interior. Give the generator increasing freedom across the boundary.
+fn main() {
+  let n=arg(0); let band=arg(1);
+  assert(floor(n)==n && n>=3 && n<=48 && band>=8 && band<=56);
+  let mask=array(4096); let k=0;
+  while k<4096 {
+    let x=(k%64)*8+4; let y=floor(k/64)*8+4;
+    let inside=0; let dist2=1000000; let i=0;
+    while i<n {
+      let a=2+2*i; let b=2+2*((i+1)%n);
+      let u=arg(a); let v=arg(a+1);
+      assert(u>=0 && v>=0 && u<=512 && v<=512);
+      let dx=arg(b)-u; let dy=arg(b+1)-v;
+      let len2=dx*dx+dy*dy; assert(len2>0);
+      if (v>y && v+dy<=y) || (v<=y && v+dy>y) {
+        if x<u+dx*(y-v)/dy { inside=1-inside; }
+      }
+      let t=min(1,max(0,((x-u)*dx+(y-v)*dy)/len2));
+      let ex=x-u-t*dx; let ey=y-v-t*dy;
+      dist2=min(dist2,ex*ex+ey*ey);
+      i=i+1;
+    }
+    let d=sqrt(dist2)*(2*inside-1);
+    let w=min(1,max(0,0.5+d/band));
+    mask[k]=w*w*(3-2*w);
+    k=k+1;
+  }
+  print(mask); return 0;
+}
