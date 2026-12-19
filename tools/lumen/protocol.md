@@ -1,0 +1,11 @@
+# Rotación bajo luz móvil
+
+Línea base 3b2bc57. Probar con las escenas de Inés, Luz y Nai de Prisma y sus controles originales de Faro. El render de partida se calcula con su binario original. No sustituir ni recalificar sus recibos. El tratamiento nuevo se ejecuta por separado sobre una superficie reproyectada por la misma geometría. Registrar ambos ejecutables.
+
+Hipótesis previa al ensayo. La segunda difusión desplaza detalles de identidad. Recuperar la textura fina del material neuronal que originó el primer actor, con iluminación móvil separada y exclusión de labios y párpados, debería mejorar la estabilidad frente a Prisma sin treinta pasos nuevos. No usar puntos de Vision ni puntuaciones de prueba en el render. Comparar los PNG y MP4 completos del plano de 65 cuadros, cuatro giros y las pérdidas conocidas de 148–150, 156–157 y 154–157. Inspeccionar además ojo lejano, mandíbula y sombras. Registrar errores, coste y resultados adversos. No activar por defecto si hay retrocesos.
+
+Reservar Daro con Nai en el muelle, cuerdas y pulso, generado desde texto sin caché de actores. Evaluar después de congelar el tratamiento. Usar su primera referencia de reparto válida con el mismo recorte y compararlo con Nai, Eli, Luz e Inés. Si falla la calibración, registrar el rechazo. El indicador de textura no certifica identidad ni realismo.
+
+Daro fue rechazado. El detector no obtuvo un par ocular utilizable tras cuatro candidatos y un refinamiento. Se conservan sus resultados. Antes de medir el nuevo tratamiento, se añade otro control separado, Ciro, de barba recortada y ojos abiertos, con semilla 6431. Se mantienen las reglas de calibración y de selección del primer candidato válido. No se usa el resultado de Ciro para ajustar los parámetros.
+
+Después de medir textura, añadir una medición exploratoria independiente del movimiento global de la cabeza. Restar el centro del contorno del ojo a cada pupila observada por Vision y medir la segunda diferencia entre cuadros consecutivos del MP4. Excluir tríos con parpadeo programado de 0.05 o superior o datos ausentes. Informar la raíz cuadrática por ojo y el peor centro de tres cuadros, sin afinar la luz con estos datos. Esta señal incluye el movimiento intencional y el ruido de Vision.

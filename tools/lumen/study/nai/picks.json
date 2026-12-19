@@ -1,0 +1,191 @@
+{
+  "frames": [
+    {
+      "changed_px": 34199,
+      "coverage": 0.5025816546455734,
+      "hidden": 1276,
+      "iris_px": 495,
+      "layers": [
+        20711,
+        2349,
+        17070
+      ],
+      "neck_px": 14.873606851199078,
+      "protected_px": 234069,
+      "role": 0,
+      "sha256": "8dd0d11b715d1c70c62475015c485f40cb67782cedc1e2a6f273f9fcc78a7d90",
+      "shadow_mean": 0.1388188600540161,
+      "shadow_pixels": 3715,
+      "side": 16030,
+      "tick": 66,
+      "wet_px": 350,
+      "yaw": 30.624119137538504
+    },
+    {
+      "coverage": 0.5533437420177992,
+      "hidden": 1414,
+      "layers": [
+        23424,
+        1653,
+        12106
+      ],
+      "neck_px": 18.533239955948538,
+      "role": 1,
+      "sha256": "f56643581b9eb524a4f14a5203bb0384940bd2137ed5aff960586b4c62478dc0",
+      "shadow_mean": 0.08461128175258636,
+      "shadow_pixels": 2754,
+      "side": 17862,
+      "tick": 142,
+      "wet_px": 261,
+      "yaw": -30.77043539358462
+    },
+    {
+      "changed_px": 37067,
+      "coverage": 0.5538188473901123,
+      "hidden": 1447,
+      "iris_px": 367,
+      "layers": [
+        22033,
+        2303,
+        17199
+      ],
+      "neck_px": 18.775116414487844,
+      "protected_px": 229556,
+      "role": 0,
+      "sha256": "adcbe1d3d9287b8ef8f110f7bf14db8c0d386c707f1b2ae1ef164fff83b58d85",
+      "shadow_mean": 0.09544122219085693,
+      "shadow_pixels": 3244,
+      "side": 17324,
+      "tick": 149,
+      "wet_px": 301,
+      "yaw": 31.031022231758577
+    },
+    {
+      "coverage": 0.5491601231171394,
+      "hidden": 1454,
+      "layers": [
+        24084,
+        1715,
+        11884
+      ],
+      "neck_px": 18.445657576492692,
+      "role": 1,
+      "sha256": "6e4cabc69a78d85b21ee5756d8bd2c3981db7ebae6d36c5a48c3cf40f55510e8",
+      "shadow_mean": 0.09519519656896591,
+      "shadow_pixels": 3127,
+      "side": 18315,
+      "tick": 214,
+      "wet_px": 224,
+      "yaw": -30.863279136637793
+    }
+  ],
+  "identity": {
+    "audio": "98b846ff8dd7e4cc282854e3f3a55f4c81395b6f58fe126a67ac3f7f9c917b1e",
+    "backend": "cpu",
+    "inputs": [
+      "80e01bf7a31a207af34ac09492f0decc58ed5a72bf5e646cf5c6e394862e0395",
+      "34320517e4555141b72c92dfa0f5d16b17049d54a7b45a2bceea243e43dbd5e5"
+    ],
+    "lumen": {
+      "actor": "nai",
+      "base": "3fec3fccbdddf9d69bf9f13986eea54909d420e6a65f1d10fb5ae3094149cdbe",
+      "noise": 0.0,
+      "programs": {
+        "casting.py": "fa51303eaccb0433f12a5ba03a83cc7f8d9121019e4813a40e5028712ccc6c4d",
+        "chart.py": "609fca59865825e62f1f2af008af921641e1f63ac3fcec7ab089328428d58d0c",
+        "cli": "b14e41083d2dff9cd35171c1a2b0e164dcd5b1cc58bd6c8ba60e9deafd65d73a",
+        "finish.py": "135fc2d596b043781b6d864ddb6440ff9fb268c37b8b9dd527dc8b0808537d47",
+        "light.py": "972c2610b03c832ea56ae4436a9c36a295d40d644fccefd558d3cb43ac9858b6",
+        "material": "c885f046ed93aee0d5fc159796d6a4fdd0cdaa60c539b2260b9a736b6eac13ef",
+        "optics": "ad620765a21e1cb94b36a40da33e4b09b721b18f3c100c06694e3b5a6a869692",
+        "prism": "065015df00ab6628e319238ed9f58c95255ba318d6b0d5ca2f4137da99d4137f",
+        "selector": "fe9649dae793af654b0f27ada92d566b94e292ca8fc77a7ad71cb0e53e8169b3",
+        "surface.nex": "59922734a6355e0c218be166cd3f8b0e3af95ff67194046df0d68c5ff1b23d01"
+      },
+      "source": "5e4d8a9bd25db4b4042fbf3583b2275fdaffd1196a2fc89957b5eb08b10bc5cf",
+      "subject": "21a3298daf138995a713596cb5c7c46dac1cf9192cb66a6d316e33a33598b50b",
+      "tint": null,
+      "version": "nex-lumen/1"
+    },
+    "nex": "bf9037eecb422da9a1becf7660eb854b8093897a6b43fea187bd0ce7e6e75852",
+    "rows": "97627a8797513e6f68833741bf0bc574ebf5ddee4330211df857402e3a28fd9e",
+    "sources": {
+      "axis": {
+        "direct.py": "7d6f2295c22f3faad9f93e7e60a7950341c2a0615bf856e66228178f984b70aa",
+        "orbit": {
+          "base": {
+            "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+            "mesh.py": "9ed7511bde6aba5de044d06579fc532c9449b368f0bb3b84a531b8053bb55a99",
+            "sculpt.py": "7f27688405e8df37febff4b95303c51f7e701d9685661b84ff138843ff7edf3f",
+            "shell.nex": "169ac2aa6bf4bdcb76d34866ff9f29bdf2439dfd8e7a6ce99067ab25fa9de988"
+          },
+          "duet": "898e705cdeab3f31159fe45bd4e10768f2d21217eb82c00c1b19636e4904fa81",
+          "focus.nex": "a77b048fa8e26603ed3ed49f7d19719782045d4db902eba7e1ab8198658a921f",
+          "look.py": "218db8f2ce59b241729cdf36db2bbb1bb4b9467740ec7c0382f615852decd5c9",
+          "projector.py": "1ecc5b183d6d3891697a0b09ea4cd8f47c125319cd07bb25d73e342eb19f67c8",
+          "read.nex": "ee0fd651f259bf8e1cfb7d366f08bedb139f99875bfc094c1b09c87ce2d8a343",
+          "scene_turn.py": "f9f9413329d2b870c074ecd88aabfa9795efc8ae75f76c28953ca36fa495d27b"
+        },
+        "raster.nex": "ed2f974f4c1c828d9c915c05d15ed68f0499d0b00052575f65c52d7538f7ae55",
+        "spine.nex": "5fa9a6641a17423ff9c7482bfcd64f72c01384e31b3c1c1d9ac163f17be5d522",
+        "volume.py": "2dc8588b70a2c9bd5c65e207d7b2298d1c5b94e5ccc179259d0af673d964f351"
+      },
+      "cast.json": "f1359d0f571ac39dc796e1c9940b603b6037532b8b563281cf0ff4d9f1c2b1b6",
+      "engine.py": "5771a580ab6d5a6f3bf9901432a130652e62359d3dce45a3de41f94519bcba10",
+      "lighting.py": "fc4bf253f24d2cd534780e9ea1b122a0a4db81e1c4f3c82f287669876ac09771",
+      "sweep.nex": "85375f9505bbe88b22457e4f888cea3dfe6c7025c4c9f9d903e25ca147eb0e7f"
+    },
+    "take": {
+      "actor": {
+        "amplitude": 1,
+        "nod": 0,
+        "pace": 1,
+        "peak": 60
+      },
+      "density": 0.55,
+      "follow": false,
+      "job": {
+        "cuts": [
+          82,
+          146,
+          211
+        ],
+        "degrees": 32,
+        "delay": 56,
+        "distance": 17,
+        "leave": 1,
+        "lift": 0.01,
+        "near": 1,
+        "pair": [
+          "nai",
+          "eli"
+        ],
+        "place": "rail",
+        "seeds": [
+          8311,
+          8391
+        ],
+        "start": 7,
+        "version": "nex-orbit/1",
+        "voice": 5
+      },
+      "speed": 1.0,
+      "version": "nex-beacon/1"
+    },
+    "ticks": [
+      66,
+      142,
+      149,
+      214
+    ]
+  },
+  "runs": [
+    {
+      "count": 4,
+      "first": 0,
+      "rss_bytes": 190267392,
+      "seconds": 1.1419946658425033,
+      "unet": 0
+    }
+  ]
+}
