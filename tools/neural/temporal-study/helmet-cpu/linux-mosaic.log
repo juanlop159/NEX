@@ -1,0 +1,31 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2577000 kB
+MemAvailable:    3118628 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+PASS fields
+PASS mixture
+mosaic 1/2 0.00s
+mosaic 2/2 0.00s
+PASS mosaic
+motion.avi
+3 frames at 8 fps in 0.26s
+PASS archive
+PASS fields
+PASS mixture
+mosaic 1/2 0.00s
+mosaic 2/2 0.00s
+PASS mosaic
+motion.avi
+3 frames at 8 fps in 0.39s
+PASS archive
+motion.avi
+7 frames at 6 fps in 3.45s
+{"job":"job.json","sha256":"af91ee77f3b44fe24644ba43ab2583d3910b35fde115f3771f7bcaa0fd653ee1","result":"render/receipt.json"}
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

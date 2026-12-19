@@ -117,6 +117,11 @@ These fenced examples are executed automatically on each CI run. See [documentat
 
 ## Try the experimental motion branch
 
+[Render a lighthouse, hummingbird or astronaut](tools/neural/LAYERS.md)
+with a short JSON request. The [comparison and original PNGs](tools/neural/temporal-study/README.md)
+include missed prompts, doubling artifacts, timings and an offline test
+that hides real generated frames before attempting reconstruction.
+
 An assistant with a compatible runtime can [expand a short request and
 render a shot](tools/neural/MOTION.md) from text and a seed. Start with
 [the finger example](examples/brief/bend.json) or inspect the [frames,

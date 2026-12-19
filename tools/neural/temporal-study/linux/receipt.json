@@ -1,0 +1,257 @@
+{
+  "version": "nex-motion/1",
+  "backend": "cpu",
+  "torch": "2.8.0+cpu",
+  "threads": 4,
+  "os": "Linux",
+  "arch": "aarch64",
+  "python": "3.12.16",
+  "numpy": "2.2.6",
+  "nex_sha256": "3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "prompt": "cinematic photograph of a solitary white lighthouse on a craggy basalt island at dusk, warm amber beacon, white breaking waves in a stormy teal sea, immense scale, dark brooding clouds, spray, 35mm film",
+    "end": "cinematic photograph of a solitary white lighthouse on a craggy basalt island at dusk, warm amber beacon, towering crashing waves in a stormy teal sea, immense scale, dark brooding clouds, spray, 35mm film",
+    "negative": "drawing, painting, text, signature, watermark, CGI, low resolution, duplicate, deformed, oversaturated, cartoon, plastic, bad anatomy",
+    "width": 576,
+    "height": 448,
+    "frames": 4,
+    "fps": 3,
+    "steps": 18,
+    "seed": 412,
+    "guidance": 6,
+    "share": 0,
+    "layers": {
+      "restart": 13,
+      "features": 0.55,
+      "fields": [
+        {
+          "box": [
+            0,
+            0,
+            576,
+            108
+          ],
+          "feather": 52,
+          "pivot": [
+            288,
+            224
+          ],
+          "move": [
+            -9,
+            0
+          ],
+          "degrees": 0,
+          "zoom": 4,
+          "wave": 0,
+          "cycles": 0
+        },
+        {
+          "box": [
+            144,
+            0,
+            306,
+            138
+          ],
+          "feather": 45,
+          "pivot": [
+            288,
+            224
+          ],
+          "move": [
+            0,
+            0
+          ],
+          "degrees": 0,
+          "zoom": 0,
+          "wave": 0,
+          "cycles": 0
+        },
+        {
+          "box": [
+            251,
+            68,
+            576,
+            240
+          ],
+          "feather": 68,
+          "pivot": [
+            288,
+            224
+          ],
+          "move": [
+            -16,
+            -5
+          ],
+          "degrees": 0,
+          "zoom": 8,
+          "wave": 4,
+          "cycles": 0
+        },
+        {
+          "box": [
+            0,
+            168,
+            576,
+            448
+          ],
+          "feather": 103,
+          "pivot": [
+            288,
+            224
+          ],
+          "move": [
+            19,
+            9
+          ],
+          "degrees": 0,
+          "zoom": 13,
+          "wave": 5,
+          "cycles": 0
+        },
+        {
+          "box": [
+            0,
+            74,
+            251,
+            255
+          ],
+          "feather": 72,
+          "pivot": [
+            288,
+            224
+          ],
+          "move": [
+            0,
+            0
+          ],
+          "degrees": 0,
+          "zoom": 0,
+          "wave": 0,
+          "cycles": 0
+        }
+      ]
+    }
+  },
+  "source_sha256": {
+    "temporal.nex": "858f71404f6f42c7ec01ca05d55cf9be22488cbf173adc23abde0b2f793b61ad",
+    "motion.py": "5bc8fc535014fd085fa96cea3f406dd36484957d5166593ef3a5b2d61deedb83",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9",
+    "sd15_torch.py": "06e80a425ee03097501e4d4f5c9991d88dfa39c792293fd56d0e695712815cd8",
+    "layers.nex": "086b6a504b0613b0236ed6f3381a2a6e1896e3e19d1edc4767d12b0b95ff21e5",
+    "layers.py": "d079373cfa75b9ac906a7b83872abc925dbf72d81f8a2249681f747668de00e6",
+    "articulation.py": "e81773b852e1b501aeacc38ff003b72c9ef46e3cc772d09ce9f9821b4160ea0b"
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "0e248de82e3d4a33235c4534a2d0b50423a741b4e394903c62e0ca2b75c10948",
+      "negative_prompt_sha256": "074804172c7ba19bb25f76b15c645976dd18f49fe6f14eb818ab15d3861445d7"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "0b0b13c31e95ff9b0f830c95f985975eba674cc80cf89e1793deb67ac1b0524f",
+      "negative_prompt_sha256": "074804172c7ba19bb25f76b15c645976dd18f49fe6f14eb818ab15d3861445d7"
+    }
+  ],
+  "noise_sha256": "b5d35109cb8c4081443451e68571327a8fc7409037c311b8e04679460c9bff5e",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "sha256": "c2dbbc6c0ed31733edac95f52bcd295d00ae4a4ff02f0c007ea8e874011f3d63",
+      "latent": "85b34a25c30dfe415671006d446f9dd0cd6dea2f9bd7b7969ca52ccddca50cbe"
+    },
+    {
+      "file": "frame_001.png",
+      "sha256": "2c35bcfd53b15f8b12754be05145ce0b3a98412cdb02a1c7ac9ea2f5b46d4b00",
+      "latent": "1fc8e88c746dad0af5a3cca44ad7c8d59995fbfd4996aa8bcca7672fc953a5cc"
+    },
+    {
+      "file": "frame_002.png",
+      "sha256": "92a4e33119d286040dd1469b06bc2d0718a4cc3ebd74da3cd0ecd096c83849f6",
+      "latent": "03ac1b49851201cf3ccbf0b80606c7949ffd43ae70379d1384598436d319861c"
+    },
+    {
+      "file": "frame_003.png",
+      "sha256": "14dfc25d8a3d98cf6b610f498ced03ffb4ffbf2a8a37fe235cdabf44247d3b7b",
+      "latent": "749760da5e8fe9891ecf67bb5d03ea540f0371c32a76f54f72adf8fccbc254a9"
+    }
+  ],
+  "track": [
+    0.0,
+    0.25925925925925924,
+    0.7407407407407407,
+    1.0
+  ],
+  "sharing": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "cpu_weights": "stream",
+  "layer_track": [
+    {
+      "phase": 0.0,
+      "minimum_area": 1.0,
+      "outside": 0,
+      "active": 0,
+      "sha256": "c91a0743fb643fb644a520b49e9f9f8ffaa1f371b33b6526ae4587c7d29e03ad"
+    },
+    {
+      "phase": 0.25925925925925924,
+      "minimum_area": 0.8141300082206726,
+      "outside": 0,
+      "active": 3638,
+      "sha256": "f4d5ed79163cc682403f4b679cbef1678ba20e280c386732f0319ea36327a795"
+    },
+    {
+      "phase": 0.7407407407407407,
+      "minimum_area": 0.6079303026199341,
+      "outside": 0,
+      "active": 3638,
+      "sha256": "15dac2eebe39c87299d57d505cde552bbf801831dffd5eedda476f7b48391d40"
+    },
+    {
+      "phase": 1.0,
+      "minimum_area": 0.47937873005867004,
+      "outside": 0,
+      "active": 3638,
+      "sha256": "f70bf4a1f0fa1dd1e3ecd83f6956a6113a5bbd99c3b6c99cc5f682ee5d067a62"
+    }
+  ],
+  "frame_seconds": [
+    148.26411327603273,
+    38.0073461009888,
+    36.47052255796734,
+    37.12806030898355
+  ],
+  "movie_sha256": "cb9bf48b9e49808dbdb5a1ed41cc01b4cc3e52e9c39da8458baa4517899d48fe",
+  "audio": "silent PCM",
+  "process_rss_bytes": 2539548672,
+  "elapsed_s": 288.88487667398294
+}

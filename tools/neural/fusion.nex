@@ -1,0 +1,41 @@
+# Per-tile midpoint mixture. Layers stored in row-major [output,input].
+# Learned only from generated textures. No text or image checkpoint here.
+use "../../lib/json.nex";
+use "../../lib/taesd.nex";
+fn main() {
+  let count=arg(0); assert(count>=1 && count<=6144 && floor(count)==count);
+  let params=json_parse(read("fusion.json")); assert(len(params)==4);
+  let w=params[0]; let b=params[1]; let v=params[2]; let bias=params[3];
+  assert(len(w)==120 && len(b)==12 && len(v)==36 && len(bias)==3);
+  let raw=read("features.f32"); assert(len(raw)==count*40);
+  let powers=ta_f32_powers(); let out=array(3*count); let x=array(10); let mid=array(12);
+  let i=0;
+  while i<count {
+    let k=0;
+    while k<10 {
+      let z=ta_f32_at(raw,4*(i*10+k),powers);
+      assert(z>=0 && z<=12); x[k]=z; k=k+1;
+    }
+    let j=0;
+    while j<12 {
+      let h=b[j]; k=0;
+      while k<10 { h=h+w[j*10+k]*x[k]; k=k+1; }
+      mid[j]=max(0,h); j=j+1;
+    }
+    j=0;
+    while j<3 {
+      let score=bias[j]; k=0;
+      while k<12 { score=score+v[j*12+k]*mid[k]; k=k+1; }
+      out[3*i+j]=score; j=j+1;
+    }
+    let m=max(out[3*i],max(out[3*i+1],out[3*i+2]));
+    let sum=0; j=0;
+    while j<3 {
+      let value=exp(out[3*i+j]-m); sum=sum+value; out[3*i+j]=value; j=j+1;
+    }
+    j=0;
+    while j<3 { out[3*i+j]=out[3*i+j]/sum; j=j+1; }
+    i=i+1;
+  }
+  nt_finite(out); print(out); return 0;
+}

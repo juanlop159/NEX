@@ -1,0 +1,61 @@
+{
+  "version": "nex-mosaic/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 4170946782,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "pillow": "10.4.0",
+  "source_sha256": {
+    "mosaic.nex": "4df8dd22e7e4be65f620bb74703ac971eda512fa4cc0d7a896eda09441f13558",
+    "mosaic.py": "3d83d0da2c761c11abb1f42c6de5afff8603564544d65d3ff88125aeee3f115e",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 576,
+    "height": 448,
+    "steps": 18,
+    "guidance": 6,
+    "seed": 412,
+    "prompt": "cinematic photograph of a solitary white lighthouse on a craggy basalt island at dusk, warm amber beacon, white breaking waves in a stormy teal sea, immense scale, dark brooding clouds, spray, 35mm film",
+    "negative": "drawing, painting, text, signature, watermark, CGI, low resolution, duplicate, deformed, oversaturated, cartoon, plastic, bad anatomy",
+    "regions": []
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "0e248de82e3d4a33235c4534a2d0b50423a741b4e394903c62e0ca2b75c10948",
+      "negative_prompt_sha256": "074804172c7ba19bb25f76b15c645976dd18f49fe6f14eb818ab15d3861445d7"
+    }
+  ],
+  "restart": 10,
+  "sigma": 0.7461621250129691,
+  "initial_latent_sha256": "d3b062b0923e750d2c55a4f49cada65c1c5814af6af9ff1f44791c7784124b7b",
+  "restart_seed": 413,
+  "refined_latent_sha256": "6fec44a70a1821cb85985485e3b647e3aa5c33954284ae4b16e58da07e389b87",
+  "outputs": {
+    "base.png": "66c7ea5d5674d7fcbf573f37b9cd66b822bc4ce65ca4cc4f23844df02fa2e0ec",
+    "image.png": "dc70606102cec6dcdac9ad984b70075972271ddf72502ca3f99ccc1dbfbe7fec"
+  },
+  "unet_calls": 50,
+  "width": 1152,
+  "height": 896,
+  "process_rss_bytes": 1349091328,
+  "base_s": 24.395775666926056,
+  "refine_s": 46.77936058305204,
+  "elapsed_s": 71.1751362499781
+}

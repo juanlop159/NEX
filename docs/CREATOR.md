@@ -949,3 +949,11 @@ Offline gate: python3 tests/sd15_sequence_resume_check.py bin/nex-darwin-arm64
 changed identity, altered committed PNG, missing/wrong-sized frame,
 and no-weight AVI finalization). Synthetic test PNGs do not constitute
 neural-render evidence.
+
+### Layered neural shots and constrained 2x stills
+
+Use [these commands and brief examples](../tools/neural/LAYERS.md) for
+the source beta. See the [retained trials](../tools/neural/temporal-study/README.md)
+for original frames, motion boundaries, held-out errors and failure cases.
+The hosted worker needs separate licensed weights for diffusion. The
+interpolation, quality checks and evidence replay run without those weights.

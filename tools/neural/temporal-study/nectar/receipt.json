@@ -1,0 +1,362 @@
+{
+  "version": "nex-motion/1",
+  "backend": "metal",
+  "mlx": "0.32.2",
+  "mlx_peak_bytes": 3593361642,
+  "device": "Apple M4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "prompt": "a wildlife photograph of a small green hummingbird in flight, centered, wings extended upwards, suspended above orange flowers, soft forest bokeh, backlit emerald feathers, shot from a distance with a telephoto lens",
+    "end": "a wildlife photograph of a small green hummingbird in flight, centered, wings extended downwards, suspended above orange flowers, soft forest bokeh, backlit emerald feathers, shot from a distance with a telephoto lens",
+    "negative": "drawing, painting, text, signature, watermark, CGI, low resolution, duplicate, deformed, oversaturated, cartoon, plastic, bad anatomy",
+    "width": 576,
+    "height": 448,
+    "frames": 13,
+    "fps": 6,
+    "steps": 18,
+    "seed": 932,
+    "guidance": 6,
+    "share": 0,
+    "layers": {
+      "restart": 14,
+      "features": 0.71,
+      "fields": [
+        {
+          "box": [
+            35,
+            46,
+            289,
+            239
+          ],
+          "feather": 67,
+          "pivot": [
+            218,
+            208
+          ],
+          "move": [
+            0,
+            0
+          ],
+          "degrees": 14,
+          "zoom": 0,
+          "wave": 0,
+          "cycles": 2
+        },
+        {
+          "box": [
+            268,
+            154,
+            549,
+            438
+          ],
+          "feather": 69,
+          "pivot": [
+            389,
+            276
+          ],
+          "move": [
+            0,
+            0
+          ],
+          "degrees": 3,
+          "zoom": 0,
+          "wave": 0,
+          "cycles": 1
+        },
+        {
+          "box": [
+            192,
+            90,
+            455,
+            301
+          ],
+          "feather": 65,
+          "pivot": [
+            288,
+            224
+          ],
+          "move": [
+            0,
+            0
+          ],
+          "degrees": 0,
+          "zoom": 0,
+          "wave": 0,
+          "cycles": 0
+        },
+        {
+          "box": [
+            1,
+            256,
+            245,
+            447
+          ],
+          "feather": 70,
+          "pivot": [
+            288,
+            224
+          ],
+          "move": [
+            0,
+            3
+          ],
+          "degrees": 0,
+          "zoom": 0,
+          "wave": 0,
+          "cycles": 0
+        }
+      ]
+    }
+  },
+  "source_sha256": {
+    "temporal.nex": "858f71404f6f42c7ec01ca05d55cf9be22488cbf173adc23abde0b2f793b61ad",
+    "motion.py": "5bc8fc535014fd085fa96cea3f406dd36484957d5166593ef3a5b2d61deedb83",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "layers.nex": "086b6a504b0613b0236ed6f3381a2a6e1896e3e19d1edc4767d12b0b95ff21e5",
+    "layers.py": "d079373cfa75b9ac906a7b83872abc925dbf72d81f8a2249681f747668de00e6",
+    "articulation.py": "e81773b852e1b501aeacc38ff003b72c9ef46e3cc772d09ce9f9821b4160ea0b"
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "ba328c756c5eb34fc984a76f8f366a977373c5a6c1e8406cff191ff02c9306a0",
+      "negative_prompt_sha256": "074804172c7ba19bb25f76b15c645976dd18f49fe6f14eb818ab15d3861445d7"
+    },
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "559a6c73d70e345df05132e21e72d446c1f65b951d2f5c0611f7396bcf6c27a3",
+      "negative_prompt_sha256": "074804172c7ba19bb25f76b15c645976dd18f49fe6f14eb818ab15d3861445d7"
+    }
+  ],
+  "noise_sha256": "32e3a68f2f883f5f8c104875bf340040d29ebcc61ee803910ba36ece5b54c3aa",
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "sha256": "5bd79c951749a9637336b3c7edb92fc38819f01a40298206f576470b12875b39",
+      "latent": "f4043fe6173a5e0c1434c99e3691d7e15888cd09b61e194e5c149bab3e26269b"
+    },
+    {
+      "file": "frame_001.png",
+      "sha256": "e78fc28153750815e7aa67263ebabee8586786a643e8d3af1ac61987b3c58d37",
+      "latent": "2b2c5ea4f41c85b009bcf333d27ad43dcd1fe678255d2ca19db85bd1d1c283ed"
+    },
+    {
+      "file": "frame_002.png",
+      "sha256": "6bbd4641a015e0c41d865eab1099ceacf14f1cb9a627dfd3bdc98e7a7075834d",
+      "latent": "ed10a068f6f0c001aa82d237b53327a20de2e960eccd7579fa3b1ceaa8a57d1e"
+    },
+    {
+      "file": "frame_003.png",
+      "sha256": "a01817e6e3fe3b1652b5551577bf022a6af1e9d14df4fccbfc1b96ee8deea53a",
+      "latent": "0305bec29693dc6c3115c3693d2325afcadfd6638dce473bb123321f9bc24bbe"
+    },
+    {
+      "file": "frame_004.png",
+      "sha256": "c6985c5f1165853b705604d03e6685c6ce9d0e48987ec0022640e2f2eeeb7829",
+      "latent": "2c5422f12d21b57912bc1cd5d7f4a174c093e1a2c9f60276bd9cc38a58a8ae1e"
+    },
+    {
+      "file": "frame_005.png",
+      "sha256": "39c7072be5661bff38bb98928082ef277c94a7fbc0b2a069aaad8008e930bde7",
+      "latent": "5e05ec7fd2dda21b4d0cddff98ba456d95cf72d5e4b4e4c0a147efdee8b5a069"
+    },
+    {
+      "file": "frame_006.png",
+      "sha256": "71dc0a6025ef48d90c48431b3205de054b0529232db462fbe716df9ee45ca576",
+      "latent": "97d6659a34e67468250dfdb464901a89e4be4cb307514d9e6dfe9fa8af34b302"
+    },
+    {
+      "file": "frame_007.png",
+      "sha256": "41ccbefafded7c30ee23a66956242faa2dbbda3dfdb57ace30122f5cff00bf4d",
+      "latent": "22e88d8374f5ddc058dd037aa691123bc4356eb102d2d0d1e99eed8a8ffac60c"
+    },
+    {
+      "file": "frame_008.png",
+      "sha256": "0123478acb6d13ae339f47aab7b75a12c3decdfd76121740137fa8c98532c4be",
+      "latent": "3c00eff8a67198514da957db3b7de50955a93ae8d345e91644602148b4677fbe"
+    },
+    {
+      "file": "frame_009.png",
+      "sha256": "e07d9ea1b5021a3e55770d60d6bf1fb8f4505070e369d9d071a0ae9bfcda1205",
+      "latent": "8b1dec60282ea069d8a2dd4a8ed2c7f2cf2e21fafd04ea63b17b83f8f1f16f58"
+    },
+    {
+      "file": "frame_010.png",
+      "sha256": "4b32954bb24f2dc67d62ff23aa40c540bb113620009570026fed3bc59270c807",
+      "latent": "611f108ca3e503944f070ecddf2b24f69158e5d6f96637f8805f51432389851d"
+    },
+    {
+      "file": "frame_011.png",
+      "sha256": "f10292a2c8d393eeb6e43ddb71ba07ce1d167edbdbff2bb90a7e37fa1221506b",
+      "latent": "ca85477685c39ca4e13b838e206cf748ee8eec6be86d1acb6218d29c00ed87ab"
+    },
+    {
+      "file": "frame_012.png",
+      "sha256": "c8fd6a438d5111473dd59708cff6354736d9b6fdaf9813aa502b9a8acc324a0b",
+      "latent": "c0cdf45b9772711f6c5ce1dff8f9fd65619d06bc8071424c60312b754116fa3e"
+    }
+  ],
+  "track": [
+    0.0,
+    0.019675925925925927,
+    0.07407407407407407,
+    0.15625,
+    0.25925925925925924,
+    0.37615740740740744,
+    0.5,
+    0.6238425925925927,
+    0.7407407407407407,
+    0.84375,
+    0.925925925925926,
+    0.9803240740740741,
+    1.0
+  ],
+  "sharing": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "layer_track": [
+    {
+      "phase": 0.0,
+      "minimum_area": 1.0,
+      "outside": 0,
+      "active": 0,
+      "sha256": "c91a0743fb643fb644a520b49e9f9f8ffaa1f371b33b6526ae4587c7d29e03ad"
+    },
+    {
+      "phase": 0.019675925925925927,
+      "minimum_area": 0.9883063435554504,
+      "outside": 0,
+      "active": 2563,
+      "sha256": "50956fcf84937ed9a3a872553adc0a235240814d300c62f03f629bcb1f8e6f76"
+    },
+    {
+      "phase": 0.07407407407407407,
+      "minimum_area": 0.8446035981178284,
+      "outside": 0,
+      "active": 2563,
+      "sha256": "85034f8e7ef0ff7b2d0206144c59cef86646e89323451e8fe55ef0fcdd5dbf39"
+    },
+    {
+      "phase": 0.15625,
+      "minimum_area": 0.4638620615005493,
+      "outside": 0,
+      "active": 2563,
+      "sha256": "31c66091806663a99f6cf1e3bdfd9d13281bb294f4c775251edb243531c33a16"
+    },
+    {
+      "phase": 0.25925925925925924,
+      "minimum_area": 0.22650404274463654,
+      "outside": 0,
+      "active": 2563,
+      "sha256": "8fa39f0c9a92d0cb6c44c78738139778bf40684a5cbe1e541610a5e489eda5bb"
+    },
+    {
+      "phase": 0.37615740740740744,
+      "minimum_area": 0.6184667944908142,
+      "outside": 0,
+      "active": 2563,
+      "sha256": "89b95e1df466d5d19e443882543cb4922b0792dff84d52032e510add2fad139a"
+    },
+    {
+      "phase": 0.5,
+      "minimum_area": 0.859626829624176,
+      "outside": 0,
+      "active": 1839,
+      "sha256": "2b108abe52361a3294eb3bb55a028183465ebe4e2f3c6e61219ea93bf5c5afec"
+    },
+    {
+      "phase": 0.6238425925925927,
+      "minimum_area": 0.6184667944908142,
+      "outside": 0,
+      "active": 2563,
+      "sha256": "5d03bc58e2a2528918427e9ec2d320ed148c0a2e6044107eb6ad352ecb39a030"
+    },
+    {
+      "phase": 0.7407407407407407,
+      "minimum_area": 0.22650404274463654,
+      "outside": 0,
+      "active": 2563,
+      "sha256": "4a97855c72f82df49c196f774cb35d6c1edab8ad429324c1855b9d5e34d39131"
+    },
+    {
+      "phase": 0.84375,
+      "minimum_area": 0.4638620615005493,
+      "outside": 0,
+      "active": 2563,
+      "sha256": "78c76da50570a2c2a62847dc72fed80002a3c51f8696be3528909545f3a6786b"
+    },
+    {
+      "phase": 0.925925925925926,
+      "minimum_area": 0.8446035981178284,
+      "outside": 0,
+      "active": 2563,
+      "sha256": "3e8d6065b8112460e176efa39a5df316f326bb4e1367e2b9f488dcd1482c953d"
+    },
+    {
+      "phase": 0.9803240740740741,
+      "minimum_area": 0.937716543674469,
+      "outside": 0,
+      "active": 2563,
+      "sha256": "c8a29c914597070c81c6b99fdaab5b3665542f6bbdd4a53432ebf9ca19aecc11"
+    },
+    {
+      "phase": 1.0,
+      "minimum_area": 0.9364664554595947,
+      "outside": 0,
+      "active": 744,
+      "sha256": "9ce7515b45afd023c0d67559cf6ab6785799d571ed2288af7039e5143e8136cf"
+    }
+  ],
+  "frame_seconds": [
+    20.12805216619745,
+    4.771359458100051,
+    4.6710290419869125,
+    4.777745833154768,
+    4.802975208032876,
+    4.834040292073041,
+    4.931121250148863,
+    4.794248249847442,
+    4.759237083140761,
+    4.99400629196316,
+    4.822410833090544,
+    4.727185000199825,
+    4.718394166324288
+  ],
+  "movie_sha256": "2743f12213f202aa154c9cfa55c927ece6e8ae93ca639fe59564c5f450b42828",
+  "audio": "silent PCM",
+  "process_rss_bytes": 1388707840,
+  "elapsed_s": 94.65404720930383
+}

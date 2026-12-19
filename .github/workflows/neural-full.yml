@@ -1,11 +1,15 @@
 name: Linux full neural render
 on:
   push:
-    branches: [beta/neural-loop]
+    branches: [beta/neural-loop, beta/neural-temporal]
     paths:
       - '.github/workflows/neural-full.yml'
   workflow_dispatch:
     inputs:
+      render_layers:
+        description: Also exercise layered motion, midpoint interpolation and 2x windows
+        type: boolean
+        default: false
       render_finger:
         description: Also generate the six-frame finger experiment
         type: boolean
@@ -64,6 +68,16 @@ jobs:
           python tests/neural_cpu_check.py "$RUNNER_TEMP/models"
           python tools/brief.py --request examples/brief/surface-cpu.json --out output/turn --render --nex bin/nex-linux-amd64 --backend cpu --weights "$RUNNER_TEMP/models"
           sha256sum output/turn/render/*.png output/turn/render/motion.avi
+      - name: Verify learned midpoints, generate the layered coast and refine the full portrait
+        if: (github.event_name == 'workflow_dispatch' && inputs.render_layers) || (github.event_name == 'push' && github.ref == 'refs/heads/beta/neural-temporal')
+        env:
+          NEX_CPU_WEIGHTS: stream
+        run: |
+          python tests/neural_layers_check.py bin/nex-linux-amd64
+          python tests/neural_temporal_evidence.py bin/nex-linux-amd64
+          python tools/brief.py --request examples/brief/harbour-cpu.json --out output/harbour --render --inbetween --nex bin/nex-linux-amd64 --backend cpu --weights "$RUNNER_TEMP/models"
+          python tools/brief.py --request examples/brief/helmet.json --out output/helmet --render --mosaic 11 --nex bin/nex-linux-amd64 --backend cpu --weights "$RUNNER_TEMP/models"
+          sha256sum output/harbour/double/motion.avi output/helmet/checked/consistent.png
       - name: Render optional CPU finger sequence
         if: github.event_name == 'workflow_dispatch' && inputs.render_finger
         env:
@@ -95,3 +109,5 @@ jobs:
             output/finger/render/receipt.json
             output/finger/render/frame_*.png
             output/finger/render/motion.avi
+            output/harbour/
+            output/helmet/

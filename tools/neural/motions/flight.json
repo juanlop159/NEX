@@ -1,0 +1,82 @@
+{
+  "prompt": "award winning wildlife photograph, side view of one iridescent emerald hummingbird hovering with its long beak at a bright orange flower, wings extended upwards, backlit, dark rainforest bokeh, sharp eye detail, telephoto lens",
+  "end": "award winning wildlife photograph, side view of one iridescent emerald hummingbird hovering with its long beak at a bright orange flower, wings extended downwards, backlit, dark rainforest bokeh, sharp eye detail, telephoto lens",
+  "negative": "drawing, painting, text, signature, watermark, CGI, low resolution, duplicate, deformed, oversaturated, cartoon, plastic, bad anatomy",
+  "width": 576,
+  "height": 448,
+  "frames": 13,
+  "fps": 6,
+  "steps": 18,
+  "seed": 93,
+  "guidance": 6,
+  "share": 0,
+  "layers": {
+    "restart": 15,
+    "features": 0.82,
+    "fields": [
+      {
+        "box": [
+          0,
+          0,
+          576,
+          448
+        ],
+        "feather": 64,
+        "pivot": [
+          398,
+          205
+        ],
+        "move": [
+          0,
+          0
+        ],
+        "degrees": 0,
+        "zoom": 5,
+        "wave": 0,
+        "cycles": 0
+      },
+      {
+        "box": [
+          0,
+          0,
+          427,
+          364
+        ],
+        "feather": 106,
+        "pivot": [
+          361,
+          201
+        ],
+        "move": [
+          0,
+          0
+        ],
+        "degrees": -11,
+        "zoom": 0,
+        "wave": 0,
+        "cycles": 2
+      },
+      {
+        "box": [
+          302,
+          0,
+          576,
+          448
+        ],
+        "feather": 100,
+        "pivot": [
+          398,
+          205
+        ],
+        "move": [
+          0,
+          0
+        ],
+        "degrees": 0,
+        "zoom": 5,
+        "wave": 0,
+        "cycles": 0
+      }
+    ]
+  }
+}

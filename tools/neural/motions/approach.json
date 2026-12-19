@@ -1,0 +1,40 @@
+{
+  "width": 512,
+  "height": 512,
+  "steps": 18,
+  "guidance": 6,
+  "seed": 175,
+  "prompt": "portrait photograph of a single adult female astronaut wearing a white space suit and helmet, gazing forward, face centered in frame, cinematic studio lighting, dark background, beautiful detailed eyes, film grain, sharp, 85mm",
+  "negative": "two people, multiple people, group, extra heads, double, text, watermark, art, painting, CGI, cartoon, blurry deformed eyes",
+  "end": "portrait photograph of a single adult female astronaut wearing a white space suit and helmet, eyes looking into the distance, face centered in frame, cinematic studio lighting, dark background, beautiful detailed eyes, film grain, sharp, 85mm",
+  "frames": 12,
+  "fps": 6,
+  "share": 0,
+  "layers": {
+    "features": 0.78,
+    "restart": 14,
+    "fields": [
+      {
+        "box": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "feather": 48,
+        "pivot": [
+          249,
+          238
+        ],
+        "move": [
+          12,
+          -13
+        ],
+        "degrees": 1.8,
+        "zoom": 17,
+        "wave": 0,
+        "cycles": 0
+      }
+    ]
+  }
+}

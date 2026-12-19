@@ -237,3 +237,13 @@ detail and screen displacement. The shared decoder path must reject
 unequal diffusion inputs and reproduce the control and an independent
 take exactly. Outstanding work includes calibrated 3D pose, retargeting,
 interactions, external CPU validation and general temporal synthesis.
+
+### Layered motion, midpoint estimation and shared high-resolution windows
+
+The [temporal study](tools/neural/temporal-study/README.md) checks ordered
+motion fields, inverse map orientation, exact recovery of every source
+RGB block mean, unchanged original frames and missing-frame errors against
+four baselines. The learned selector only interpolates an existing shot.
+Open gates include reliable object separation, physical occlusion, unseen
+prompt and identity tests, improved detail retention, longer trained video
+synthesis and an independent external Linux run.
