@@ -1,0 +1,31 @@
+{
+  "eyes": [
+    [
+      237,
+      71,
+      26,
+      15
+    ],
+    [
+      327,
+      53,
+      30,
+      16
+    ]
+  ],
+  "closed": {
+    "width": 512,
+    "height": 512,
+    "steps": 18,
+    "seed": 608,
+    "guidance": 4.2,
+    "prompt": "cinematic closeup portrait, adult black man with a short beard at rest, both eyes closed, sleeping, golden sunlight, tropical garden, detailed natural skin, 85mm film still",
+    "negative": "open eyes, looking at viewer, glitter, makeup, eyeshadow, mascara, wrinkles, plastic skin, deformity, smiling, open mouth, teeth, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+    "regions": []
+  },
+  "peaks": [
+    45,
+    149,
+    258
+  ]
+}

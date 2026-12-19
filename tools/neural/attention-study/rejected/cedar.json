@@ -1,0 +1,41 @@
+{
+  "backend": "metal",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "image_sha256": "fd3eaa2fc283cdc4432dfb233739d01425d1114b3fa7a79e397f6cd8daed2d4e",
+  "job": {
+    "guidance": 5.5,
+    "height": 512,
+    "negative": "teeth, laughing, sunglasses, makeup, closed eyes, plastic skin, painting, blurry, two people, sketch, text, logo, watermark",
+    "prompt": "cinematic close-up portrait of a middle aged woman with wavy silver hair, warm brown eyes, looking directly at camera, lips closed, relaxed expression, natural daylight by a window, realistic skin pores, fine lines, 85mm film still",
+    "regions": [],
+    "seed": 947,
+    "steps": 20,
+    "width": 512
+  },
+  "keys_sha256": null,
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "rss_bytes": 1233371136,
+  "seconds": 24.31663216697052,
+  "sha256": "a4abcd9df13596cf1bccab3faec7edf2afe5d7e5bfa02856b7aa310b6714714b",
+  "source_sha256": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "7e21afe7f33b1f34c05bbd1264a8d516ecff8697acfafe2f250f67718d7416c2",
+      "positive_prompt_sha256": "1684f2b3a066ada9cdb6e3da9b6aace19f72117d0697b4fd3c389661787c61b0",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 20,
+  "version": "nex-actor/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

@@ -47,10 +47,14 @@ jobs:
           sh build.sh
           sha256sum bin/nex-linux-amd64
           python tests/neural_detail_check.py bin/nex-linux-amd64
+          python tests/neural_preflight_check.py bin/nex-linux-amd64
       - name: Provision ephemeral CPU environment
         run: |
           python -m pip install --disable-pip-version-check --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --disable-pip-version-check --no-cache-dir numpy==2.2.6 safetensors==0.6.2 pillow==11.3.0 packaging==25.0
+          python tools/neural/probe.py --backend cpu --nex bin/nex-linux-amd64 --runtime-only > output/runtime.json
+      - name: Download and verify pinned assets only after the runtime passes
+        run: |
           python tests/neural_provision.py --download "$RUNNER_TEMP/models"
       - name: Generate the base and two independent candidates from text and noise
         run: |
@@ -87,6 +91,9 @@ jobs:
         env:
           NEX_CPU_WEIGHTS: stream
         run: |
+          python tests/neural_attention_check.py bin/nex-linux-amd64
+          python tests/neural_attention_evidence.py bin/nex-linux-amd64
+          python tests/neural_conduct_check.py bin/nex-linux-amd64
           python tests/neural_parallax_check.py bin/nex-linux-amd64
           python tests/neural_parallax_evidence.py bin/nex-linux-amd64
           shot() {
@@ -113,6 +120,7 @@ jobs:
           if-no-files-found: error
           path: |
             output/commit.txt
+            output/runtime.json
             output/probe.json
             output/review.json
             output/render/image.png

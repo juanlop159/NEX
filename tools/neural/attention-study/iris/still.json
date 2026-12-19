@@ -1,0 +1,174 @@
+{
+  "elapsed_s": 0.5631973752751946,
+  "frames": [
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_000.png",
+      "sha256": "fd134723afc7c361ecb1ee7b4cb6a9171203848fd7ff234ecf5c968c7e71a926",
+      "tick": 0
+    },
+    {
+      "controls": [
+        -12.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_016.png",
+      "sha256": "e6e68fc57604bad3a06d568071ef975c7cb2eaa7cce0bf3326642308a64baac5",
+      "tick": 16
+    },
+    {
+      "controls": [
+        12.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_042.png",
+      "sha256": "5a291db902c8eb584b0196553e6ea7a40bccc70ad438a12430b43dddf8f24318",
+      "tick": 42
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_064.png",
+      "sha256": "fd134723afc7c361ecb1ee7b4cb6a9171203848fd7ff234ecf5c968c7e71a926",
+      "tick": 64
+    }
+  ],
+  "inputs": {
+    "actor": "c264c0e513803c2110abd1a264db4ae50af6d6e79cf14db605f53384d7ec11c7",
+    "backend": "metal",
+    "closed": null,
+    "decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019",
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "smiling, open mouth, teeth, plastic skin, extra eyes, deformed, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+      "prompt": "cinematic extreme closeup film still, thoughtful young adult woman, quiet expression, hazel eyes, loose strands of dark hair, freckles, sunset rim lighting, deep shadows, green garden bokeh, 85mm f1.8, detailed natural skin, analog film",
+      "regions": [],
+      "seed": 211,
+      "steps": 18,
+      "width": 512
+    },
+    "mouth_only": false,
+    "nex": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+    "origin": "metal",
+    "rig": {
+      "eyes": [
+        [
+          158.29860281195292,
+          145.33008946127484,
+          44.64695319031967,
+          13.324436650480244,
+          0.12723428443879725
+        ],
+        [
+          362.8251168524087,
+          141.8756377169569,
+          47.422091122949496,
+          13.7692687669104,
+          -0.15652631551821355
+        ]
+      ],
+      "job": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "smiling, open mouth, teeth, plastic skin, extra eyes, deformed, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+        "prompt": "cinematic extreme closeup film still, thoughtful young adult woman, quiet expression, hazel eyes, loose strands of dark hair, freckles, sunset rim lighting, deep shadows, green garden bokeh, 85mm f1.8, detailed natural skin, analog film",
+        "regions": [],
+        "seed": 211,
+        "steps": 18,
+        "width": 512
+      },
+      "mouth": [
+        267.1368331530166,
+        362.31565503446836,
+        80.07428295254127,
+        -0.0017257089685053107
+      ],
+      "nose": [
+        257.6370935006257,
+        283.55417787435294
+      ]
+    },
+    "score": {
+      "blinks": [],
+      "cues": [
+        [
+          0.4,
+          1,
+          1.26,
+          1.8,
+          -12,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          2.6,
+          2.86,
+          3.4,
+          12,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "fps": 16,
+      "intervals": 64,
+      "still": true
+    },
+    "source": {
+      "articulation.py": "e81773b852e1b501aeacc38ff003b72c9ef46e3cc772d09ce9f9821b4160ea0b",
+      "attention.nex": "f2677aee709314b985ae3d4f2d4568c74bcf8def38af9d6361e4c7d0b42bd6f5",
+      "attention.py": "24da44dbc97263126c3e105a31e61206d9ebbaf405ff28dbf58b3477a9c326d8",
+      "motion.py": "5bc8fc535014fd085fa96cea3f406dd36484957d5166593ef3a5b2d61deedb83",
+      "parallax.py": "1aeb78f3f479cbc307ba1e1b9d36f017f49dc193c48b7ede976e3487bb7be1ae",
+      "portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+      "portrait_take.py": "949f2b317ff3cdad5e04677d9a234e488bf7f27f5dbef48fa371587f55efc1b9",
+      "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+    }
+  },
+  "movie_sha256": null,
+  "preview": true,
+  "rss_bytes": 329744384,
+  "version": "nex-attention/1"
+}

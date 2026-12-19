@@ -1,0 +1,63 @@
+{
+  "backend": "metal",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "image_sha256": "7e68b01b060dfc53cbc650f61649675606eeb3666d227f3cc903705fd5497680",
+  "job": {
+    "closed": {
+      "guidance": 6.0,
+      "height": 512,
+      "negative": "eyes open, pupils, iris, gaze, looking at camera, dark shadows, wide eyes, awake, makeup, sunglasses, deformation, two people, text, logo",
+      "prompt": "face of a mature woman with short white hair resting peacefully, both eyes completely closed, eyelids shut, sleeping, natural skin wrinkles and fine lines, soft window light, analog portrait photograph",
+      "regions": [],
+      "seed": 1984,
+      "steps": 18,
+      "width": 512
+    },
+    "eyes": [
+      [
+        80,
+        290,
+        30,
+        17
+      ],
+      [
+        179,
+        273,
+        32,
+        19
+      ]
+    ],
+    "peaks": [
+      49,
+      141,
+      211,
+      299
+    ]
+  },
+  "keys_sha256": "2535624f09d34a29b91ec6500ffaf980c87a1da29ed06144e70c8ded68860eb3",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "rss_bytes": 1553039360,
+  "seconds": 22.00966779096052,
+  "sha256": "b37f8f1de0ffd7ab26f6918a5c865532ed1989a2ab25339aafc8b158397c0c04",
+  "source_sha256": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "1b3640432e26cee0dcc3f55166416f09ce4993c8a6fc2459e18b5304eb0d6c9f",
+      "positive_prompt_sha256": "f655d0082690c15b9ba1b96fad5250e8d11bc8a94920bee7ec984296956ab277",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 18,
+  "version": "nex-eyes/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

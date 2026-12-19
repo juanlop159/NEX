@@ -1,0 +1,174 @@
+{
+  "elapsed_s": 0.6720907501876354,
+  "frames": [
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_000.png",
+      "sha256": "c21db6064cfb2f9dfe87237b21cce5d0dd1c48e027ea750e5d3254c112d235c3",
+      "tick": 0
+    },
+    {
+      "controls": [
+        -12.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_016.png",
+      "sha256": "45bb2154e913b3c08ec67679126162113df8b6c0a3fe086dc72a7b14d3d91357",
+      "tick": 16
+    },
+    {
+      "controls": [
+        12.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_042.png",
+      "sha256": "32c8be39282a0aaed357510332d3219637a280dc3bc7ea7859bf630cb5b046a5",
+      "tick": 42
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_064.png",
+      "sha256": "c21db6064cfb2f9dfe87237b21cce5d0dd1c48e027ea750e5d3254c112d235c3",
+      "tick": 64
+    }
+  ],
+  "inputs": {
+    "actor": "2535624f09d34a29b91ec6500ffaf980c87a1da29ed06144e70c8ded68860eb3",
+    "backend": "metal",
+    "closed": null,
+    "decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019",
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "extreme close up, cropped head, half face, teeth, laughing, glasses, makeup, cartoon, low quality, closed eyes, side view, plastic skin, painting, blurry, two people, sketch, text, logo",
+      "prompt": "centered head and shoulders portrait of a middle aged woman with silver hair, facing the viewer, both eyes open, lips closed, full face in frame, framed by soft window light, dark blue linen shirt, calm neutral expression, color film photography",
+      "regions": [],
+      "seed": 1204,
+      "steps": 20,
+      "width": 512
+    },
+    "mouth_only": false,
+    "nex": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+    "origin": "metal",
+    "rig": {
+      "eyes": [
+        [
+          78.11393254309417,
+          289.89085367479976,
+          20.246768125313604,
+          7.4648533032111,
+          0.010488884533828721
+        ],
+        [
+          178.65792080407437,
+          273.3734167833236,
+          23.471356965785837,
+          8.003924937453633,
+          -0.31745864716100614
+        ]
+      ],
+      "job": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "extreme close up, cropped head, half face, teeth, laughing, glasses, makeup, cartoon, low quality, closed eyes, side view, plastic skin, painting, blurry, two people, sketch, text, logo",
+        "prompt": "centered head and shoulders portrait of a middle aged woman with silver hair, facing the viewer, both eyes open, lips closed, full face in frame, framed by soft window light, dark blue linen shirt, calm neutral expression, color film photography",
+        "regions": [],
+        "seed": 1204,
+        "steps": 20,
+        "width": 512
+      },
+      "mouth": [
+        145.95339963695278,
+        400.0149512240015,
+        36.241343699601956,
+        -0.10763734451126575
+      ],
+      "nose": [
+        132.16723932278154,
+        354.25870431919526
+      ]
+    },
+    "score": {
+      "blinks": [],
+      "cues": [
+        [
+          0.4,
+          1,
+          1.26,
+          1.8,
+          -12,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          2.6,
+          2.86,
+          3.4,
+          12,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "fps": 16,
+      "intervals": 64,
+      "still": true
+    },
+    "source": {
+      "articulation.py": "e81773b852e1b501aeacc38ff003b72c9ef46e3cc772d09ce9f9821b4160ea0b",
+      "attention.nex": "f2677aee709314b985ae3d4f2d4568c74bcf8def38af9d6361e4c7d0b42bd6f5",
+      "attention.py": "24da44dbc97263126c3e105a31e61206d9ebbaf405ff28dbf58b3477a9c326d8",
+      "motion.py": "5bc8fc535014fd085fa96cea3f406dd36484957d5166593ef3a5b2d61deedb83",
+      "parallax.py": "1aeb78f3f479cbc307ba1e1b9d36f017f49dc193c48b7ede976e3487bb7be1ae",
+      "portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+      "portrait_take.py": "949f2b317ff3cdad5e04677d9a234e488bf7f27f5dbef48fa371587f55efc1b9",
+      "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+    }
+  },
+  "movie_sha256": null,
+  "preview": true,
+  "rss_bytes": 345505792,
+  "version": "nex-attention/1"
+}

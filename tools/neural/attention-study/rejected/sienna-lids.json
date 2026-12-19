@@ -1,0 +1,62 @@
+{
+  "backend": "metal",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "image_sha256": "e7285485dd96e177f369357a25f41276bc34ab8947be30d44b94552e4aac5741",
+  "job": {
+    "closed": {
+      "guidance": 4.2,
+      "height": 512,
+      "negative": "open eyes, looking at viewer, glitter, makeup, eyeshadow, mascara, wrinkles, plastic skin, deformity, smiling, open mouth, teeth, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+      "prompt": "cinematic closeup portrait, adult black man with a short beard at rest, both eyes closed, sleeping, golden sunlight, tropical garden, detailed natural skin, 85mm film still",
+      "regions": [],
+      "seed": 608,
+      "steps": 18,
+      "width": 512
+    },
+    "eyes": [
+      [
+        237,
+        71,
+        26,
+        15
+      ],
+      [
+        327,
+        53,
+        30,
+        16
+      ]
+    ],
+    "peaks": [
+      45,
+      149,
+      258
+    ]
+  },
+  "keys_sha256": "9417f97ba9eb05a9f3e9d46ecedeee3c6ed1a94a2cc4acfd33a1afb0578f9c74",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "rss_bytes": 1175093248,
+  "seconds": 21.839915708173066,
+  "sha256": "d42e0a1d697ee41a02d94af46c623816f7755fa2338305a130c2893e9095e721",
+  "source_sha256": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "636e42790def84c23d3069ca7e5da5f07ca46d19b627a466e73df81b0c50fe71",
+      "positive_prompt_sha256": "11de110759d10e6d6a7e64bf5ccb45c009e79c2f422fe7d0322244b9cec6cd4b",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 18,
+  "version": "nex-eyes/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

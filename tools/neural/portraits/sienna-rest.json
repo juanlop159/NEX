@@ -1,0 +1,31 @@
+{
+  "eyes": [
+    [
+      237,
+      71,
+      28,
+      17
+    ],
+    [
+      327,
+      53,
+      32,
+      18
+    ]
+  ],
+  "closed": {
+    "width": 512,
+    "height": 512,
+    "steps": 18,
+    "seed": 1984,
+    "guidance": 6.0,
+    "prompt": "sleeping adult black man, eyes completely closed, shut eyelids, eyes shut, asleep, peaceful, beard, golden sunlight on dark skin, 85mm film portrait",
+    "negative": "eyes open, pupils, iris, gaze, looking at camera, dark shadows, wide eyes, awake, makeup, sunglasses, deformation, two people, text, logo",
+    "regions": []
+  },
+  "peaks": [
+    45,
+    149,
+    258
+  ]
+}

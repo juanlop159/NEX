@@ -975,3 +975,12 @@ preset from text and noise. Compare [measured mouth motion, the cost of
 late diffusion and visible limitations](../tools/neural/gesture-study/README.md).
 Both presets require manual facial calibration. Keep neural refinement
 optional while its visual benefit is unproven.
+
+### Reusing the same performance
+
+[Direct a 16-second gaze and smile](../tools/neural/ATTENTION.md) or
+export ten channels from NEX without any actor model. The new worker
+reuses a generated neutral subject and a registered eyelid counterpose.
+It evaluates each tick independently in decoder features. See the
+[paired controls, rejected casts and Linux logs](../tools/neural/attention-study/README.md).
+This calibrated portrait route does not infer arbitrary body motion.

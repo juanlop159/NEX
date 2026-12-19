@@ -1,0 +1,26 @@
+# Three documented instructions, two languages. Return actor and score index.
+use "../../lib/score.nex";
+fn main() {
+  let w=sc_words(read("line.txt")); let n=len(w);
+  assert(n>=2 && n<=5);
+  let actor=0;
+  if w[0]=="cedar" {actor=2;}
+  else {if w[0]=="sienna" {actor=1;} else {assert(w[0]=="iris");}}
+  let mode=0;
+  if w[1]=="smiles" || w[1]=="sonríe" || w[1]=="sonrie" {
+    assert(n==2); mode=1;
+  } else {
+    assert(n==3 || n==5);
+    if w[1]=="mira" {
+      assert(w[2]=="alrededor");
+      if n==3 {mode=2;}
+      else {assert(n==5 && w[3]=="y" && (w[4]=="sonríe" || w[4]=="sonrie"));}
+    } else {
+      assert(w[1]=="looks" && w[2]=="around");
+      if n==3 {mode=2;}
+      else {assert(n==5 && w[3]=="and" && w[4]=="smiles");}
+    }
+  }
+  let answer=array(2); answer[0]=actor; answer[1]=mode;
+  print(answer); return 0;
+}

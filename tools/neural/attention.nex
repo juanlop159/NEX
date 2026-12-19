@@ -1,0 +1,57 @@
+# A performance in seconds. Each cue has a separate onset and release
+# for fixation, head turn, brow, lower lid, cheek and lip corners.
+fn ease(x) {
+  let t=min(1,max(0,x));
+  return t*t*t*(10+t*(6*t-15));
+}
+fn hold(t,a,b,c,d) {
+  return ease((t-a)/(b-a))*(1-ease((t-c)/(d-c)));
+}
+fn main() {
+  let n=arg(0); let rate=arg(1); let count=arg(2);
+  assert(rate==16 || rate==20 || rate==24 || rate==30);
+  assert(n>=rate && n<=960 && floor(n)==n);
+  assert(count>=1 && count<=16 && floor(count)==count);
+  let i=0;
+  while i<n {
+    let t=i/rate; let out=array(10);
+    let j=0;
+    while j<count {
+      let k=3+j*9;
+      let a=arg(k); let b=arg(k+1); let c=arg(k+2); let d=arg(k+3);
+      let x=arg(k+4); let y=arg(k+5); let brow=arg(k+6);
+      let smile=arg(k+7); let yaw=arg(k+8);
+      assert(a>=0 && b-a>=0.25 && c>=b && d-c>=0.25 && d<=(n-1)/rate);
+      assert(abs(x)<=14 && abs(y)<=7 && abs(brow)<=1 && smile>=0 && smile<=1 && abs(yaw)<=8);
+      let head=hold(t,a+0.11,b,c,d);
+      let look=hold(t,a,a+0.118,c,c+0.155);
+      # A small correction after landing, and partial head compensation.
+      let settle=hold(t,a+0.115,a+0.19,a+0.21,a+0.32);
+      out[0]=out[0]+x*(look-0.048*settle)-0.55*yaw*head;
+      out[1]=out[1]+y*look;
+      out[2]=out[2]+brow*hold(t,a+0.03,b-0.05,c,d-0.06);
+      out[3]=out[3]+smile*hold(t,a+0.11,b,c,d-0.05);
+      out[4]=out[4]+smile*hold(t,a+0.16,b+0.055,c+0.055,d);
+      out[5]=out[5]+smile*hold(t,a+0.09,b-0.03,c+0.04,d);
+      out[6]=out[6]+smile*hold(t,a+0.18,b+0.075,c+0.075,d);
+      out[7]=out[7]+yaw*head;
+      j=j+1;
+    }
+    let start=3+count*9; let blinks=arg(start);
+    assert(blinks>=0 && blinks<=10 && floor(blinks)==blinks);
+    j=0;
+    while j<blinks {
+      let peak=arg(start+1+j);
+      assert(peak>=4 && peak<n-6 && floor(peak)==peak);
+      let u=(i-peak)/rate; let amount=ease(1+u/0.104);
+      if u>0 { amount=ease(1-u/0.195); }
+      out[8]=out[8]+amount; j=j+1;
+    }
+    let gate=ease(t/0.68)*ease(((n-1)/rate-t)/0.68);
+    out[9]=gate*(0.66*sin(1.54*t)+0.34*sin(1.92*t));
+    assert(abs(out[0])<=19 && abs(out[1])<=7 && abs(out[2])<=1 && abs(out[7])<=8 && out[8]<=1);
+    j=3; while j<=6 { assert(out[j]>=0 && out[j]<=1); j=j+1; }
+    print(out); i=i+1;
+  }
+  return 0;
+}

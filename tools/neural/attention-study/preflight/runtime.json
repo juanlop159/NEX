@@ -1,0 +1,21 @@
+{
+  "backend": "cpu",
+  "system": "Linux",
+  "arch": "aarch64",
+  "python": "3.12.16",
+  "nex": "NEX 0.0.18 bytecode NEXBC1",
+  "packages": {
+    "numpy": "2.2.6",
+    "torch": "2.8.0",
+    "safetensors": "0.6.2"
+  },
+  "verified": [],
+  "disk_free_bytes": 8664854528,
+  "cpu_count": 4,
+  "errors": [],
+  "missing_import": null,
+  "scope": "runtime",
+  "preflight_passed": false,
+  "cgroup_memory_limit": "3145728000",
+  "cgroup_cpu_limit": "400000 100000"
+}

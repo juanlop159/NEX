@@ -1,0 +1,38 @@
+{
+  "eyes": [
+    [
+      158.29860281195292,
+      145.33008946127484,
+      44.64695319031967,
+      13.324436650480244,
+      0.12723428443879725
+    ],
+    [
+      362.8251168524087,
+      141.8756377169569,
+      47.422091122949496,
+      13.7692687669104,
+      -0.15652631551821355
+    ]
+  ],
+  "job": {
+    "guidance": 5.5,
+    "height": 512,
+    "negative": "smiling, open mouth, teeth, plastic skin, extra eyes, deformed, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+    "prompt": "cinematic extreme closeup film still, thoughtful young adult woman, quiet expression, hazel eyes, loose strands of dark hair, freckles, sunset rim lighting, deep shadows, green garden bokeh, 85mm f1.8, detailed natural skin, analog film",
+    "regions": [],
+    "seed": 211,
+    "steps": 18,
+    "width": 512
+  },
+  "mouth": [
+    267.1368331530166,
+    362.31565503446836,
+    80.07428295254127,
+    -0.0017257089685053107
+  ],
+  "nose": [
+    257.6370935006257,
+    283.55417787435294
+  ]
+}

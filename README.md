@@ -117,6 +117,11 @@ These fenced examples are executed automatically on each CI run. See [documentat
 
 ## Try the experimental motion branch
 
+[Watch three generated actors follow the same 16-second direction](tools/neural/attention-study/README.md)
+or [export the controls for your own program](tools/neural/ATTENTION.md).
+Try `Sienna mira alrededor y sonríe`. Plan and verify the study without
+model files. Rendering requires a compatible host and licensed weights.
+
 [Direct a smile in Spanish or English](tools/neural/PERFORM.md) with
 `Iris sonríe al final` or `Sienna smiles slightly`. [Compare the paired
 movies and rejected samples](tools/neural/gesture-study/README.md).

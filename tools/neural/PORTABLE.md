@@ -9,7 +9,7 @@ the procedural examples and the original Metal-only command.
 ## On a provisioned Linux worker
 
 Start from a trusted checkout of this branch. Use Go 1.23.x and Python
-3.11 with NumPy, PyTorch and safetensors for CPU. Pillow is needed for
+3.11 with NumPy, PyTorch, safetensors and packaging for CPU. Pillow is needed for
 the review command. Tested package versions on macOS arm64 were
 NumPy 2.4.4, PyTorch 2.12.0, safetensors 0.7.0 and Pillow 10.4.0.
 Provision packages and [the five immutable model files](README.md#prepare-the-worker)
@@ -22,6 +22,7 @@ and use a new directory for every attempt. No credentials are required.
 ```sh
 sh build.sh
 NEX=bin/nex-linux-amd64
+python3 -B tools/neural/probe.py --backend cpu --nex "$NEX" --runtime-only
 python3 -B tools/neural/probe.py --backend cpu --nex "$NEX" --weights "$NEX_WEIGHTS"
 python3 -B tests/neural_detail_check.py "$NEX"
 python3 -B tests/neural_linux_decoder.py "$NEX" --weights "$NEX_WEIGHTS/taesd_decoder.safetensors"
@@ -99,3 +100,13 @@ the rejected second person in the hand region.
 [Linux ARM64 instructions](DOCKER.md) describe a tested low-memory
 configuration and the separate package volume. See the
 [measured image and motion experiments](surface-study/README.md).
+
+## Before provisioning a runner
+
+Use the runtime-only probe before downloading any weights. Its exit status
+checks Python host imports and the NEX executable. Its scope is `runtime`,
+its verified file list is empty and `preflight_passed` stays false until
+the full probe with weights succeeds. A missing transitive import is named
+in `missing_import`. Linux CI pins `packaging==25.0` for the safetensors
+Torch import. Run `python3 tests/neural_preflight_check.py "$NEX"` to
+exercise both a missing transitive module and a working synthetic host.

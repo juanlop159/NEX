@@ -1,0 +1,7 @@
+# Prueba de transferencia
+
+Aceptar la primera toma de Cedar con una sola cara y dos ojos de al menos 30 px de ancho a más de 48 px del borde superior, una boca de ancho entre 48 y 208 px y todos los rasgos dentro del encuadre. Mantener el texto centrado e intentar en orden las semillas 1457, 915, 1204. Conservar los rechazos. La calibración se obtiene una vez del actor generado, sin fotos. Revisar la pose cerrada antes del parpadeo.
+
+Comparar por lado en un control fijo sin flores y sin parpadeo, con la misma base e idéntico movimiento de boca en las dos rutas. Medir cambio de apertura y desplazamiento de la piel del pómulo frente al cuadro base. Mantener los signos de los errores. El objetivo es que se levanten los dos pómulos y que los dos ojos se estrechen al sonreír. El tono de la piel y el ceño se juzgan visualmente. No cambiar los límites de pruebas anteriores ni tratar el seguimiento de rasgos como identificación biométrica.
+
+En la secuencia larga buscar pérdidas de detección, comprobar los dos sentidos de la mirada y el cierre por separado, comparar el retorno a la pose neutra con el inicio y examinar el desvío de la textura en zonas no dirigidas tras compensar la cámara. Todos los fotogramas se obtienen desde el mismo actor. El primer y último cuadro neutros deben ser idénticos antes de comprimir. Comparar un segmento dividido con la ejecución directa para detectar dependencia del estado acumulado.

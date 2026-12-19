@@ -1,0 +1,40 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2649424 kB
+MemAvailable:    3228336 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+PASS missing packaging identified before download, separate host and five asset checks
+{
+  "backend": "cpu",
+  "system": "Linux",
+  "arch": "aarch64",
+  "python": "3.12.16",
+  "nex": "NEX 0.0.18 bytecode NEXBC1",
+  "packages": {
+    "numpy": "2.2.6",
+    "torch": "2.8.0",
+    "safetensors": "0.6.2"
+  },
+  "verified": [
+    "clip-sd15.safetensors",
+    "sd15-unet.safetensors",
+    "taesd_decoder.safetensors",
+    "tokenizer/vocab.json",
+    "tokenizer/merges.txt"
+  ],
+  "disk_free_bytes": 9735364608,
+  "cpu_count": 4,
+  "errors": [],
+  "missing_import": null,
+  "scope": "full",
+  "preflight_passed": true,
+  "cgroup_memory_limit": "3145728000",
+  "cgroup_cpu_limit": "400000 100000"
+}
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0
