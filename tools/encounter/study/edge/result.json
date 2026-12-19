@@ -1,0 +1,328 @@
+{
+  "actor": "1677836201261abd642e1d8e8afa67c7f670c480e15fc0c937926d7e9cb7da9c",
+  "backend": "metal",
+  "frames": [
+    {
+      "minimum": 0.932289568288574,
+      "residual": 3.6191158760919767e-07,
+      "role": 1,
+      "sha256": "8606942676830fedf4cd1d1b620ab49b98a0c9495a93f4e41a796d3848b77471",
+      "tick": 43
+    },
+    {
+      "minimum": 0.9477555209360553,
+      "residual": 2.456053582551287e-07,
+      "role": 1,
+      "sha256": "0efacff1edb8e1d6184a8781b3bd43f33d9c056d9bfa0d0e53a5b6de684bf7e7",
+      "tick": 47
+    },
+    {
+      "minimum": 0.7100411305293859,
+      "residual": 2.562181754076008e-06,
+      "role": 1,
+      "sha256": "f296eae4e35cb0efefd9421db29cd7838caddba5fd526284db3ab6cc05dce1c8",
+      "tick": 73
+    },
+    {
+      "minimum": 0.6651841780840906,
+      "residual": 3.3223390889828422e-06,
+      "role": 1,
+      "sha256": "689f693ce43ef970f7598cbc4ef2bcf474631416ad1373bd4648fcfdfe42a3f4",
+      "tick": 84
+    },
+    {
+      "minimum": 0.7056189179435703,
+      "residual": 2.713885791368937e-06,
+      "role": 1,
+      "sha256": "7b1619ef41af79e85920e24adfcd395435cee07ae6cb223d2159465f2560336b",
+      "tick": 158
+    },
+    {
+      "minimum": 0.6909926591677006,
+      "residual": 2.8136632736282286e-06,
+      "role": 1,
+      "sha256": "af8edd73d29869968194da2c5941bc468317a218c8889161b22ac09336687e20",
+      "tick": 181
+    },
+    {
+      "minimum": 0.6639075815875479,
+      "residual": 2.9848055478614563e-06,
+      "role": 1,
+      "sha256": "d6696a6822f3a5d173adb0534cdadf32b3abdc35d5e1308dac5c3495300c6215",
+      "tick": 199
+    },
+    {
+      "minimum": 0.7325274953211932,
+      "residual": 2.1002304382835815e-06,
+      "role": 1,
+      "sha256": "afe9d9a8816fd6b877d266097b708cd1573150a2c1d9c4048561e8941ab53815",
+      "tick": 259
+    },
+    {
+      "minimum": 0.8638392611419261,
+      "residual": 9.249194898752705e-07,
+      "role": 1,
+      "sha256": "a19fa0101a9682a096e989bd1e291cf43223a29f6b57dae6635a57c8ab7b0995",
+      "tick": 266
+    },
+    {
+      "minimum": 0.7852790076742847,
+      "residual": 1.608631250708425e-06,
+      "role": 1,
+      "sha256": "a9a0f972ed6b9beba701fa13cc4e43f25820c028ea7128aa4e28ef218360694a",
+      "tick": 279
+    }
+  ],
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 4710717520
+  },
+  "job": {
+    "guidance": 5.5,
+    "height": 512,
+    "negative": "people, crowd, face, arms, hands, sharp foreground objects, white wall, daylight, monochrome, illustration, border, logo, watermark",
+    "prompt": "distant defocused background, ferry terminal at night, distant harbour lights, golden reflections on deep blue water, soft bokeh, cinematic photograph, 85mm f1.4",
+    "regions": [],
+    "seed": 9868,
+    "steps": 20,
+    "width": 768
+  },
+  "locked": 2322,
+  "mask": "e87c46d502eff3ad4dee7b7c9db110475915e4448d1e75ff8c2d360da4cccac8",
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "original": 1660,
+  "parent": "6e652d85806c170a8803a315211445fd36789695650d476cb19bc3d08c0e21d3",
+  "png": "8bee508a41a0b71a93374d408b5019c9840779fb7e469d12a5db4f250704600a",
+  "role": 1,
+  "rss": 1898659840,
+  "seconds": 38.532448291778564,
+  "sha256": "8ec45ca9d2b8686771af6ede1524047cc07b242bf84c194f9a1d596c7706b934",
+  "source": "d3d5e2debb2810f74761c15f9de0a495951afc86a543315af7b92f4ab444dad7",
+  "support": {
+    "band": 24,
+    "job": {
+      "guidance": 6.5,
+      "height": 512,
+      "negative": "child, side view, profile, looking away, hand, hat, glasses, multiple people, full body, cropped forehead, cropped chin, teeth, deformed eyes, closed eyes, anime, text, logo, monochrome, extreme closeup, cropped clothing, makeup, lipstick",
+      "prompt": "color film still, adult Black woman with tightly curled black hair, indigo denim jacket, centered face portrait, eyes open staring directly at camera, upper torso visible, soft light, detailed skin, sharp focus",
+      "regions": [],
+      "seed": 9538,
+      "steps": 20,
+      "width": 512
+    },
+    "outline": [
+      [
+        219.08,
+        0.0
+      ],
+      [
+        201.08,
+        22.26
+      ],
+      [
+        184.08,
+        44.52
+      ],
+      [
+        184.08,
+        66.78
+      ],
+      [
+        180.08,
+        89.04
+      ],
+      [
+        171.08,
+        111.3
+      ],
+      [
+        172.08,
+        133.57
+      ],
+      [
+        171.08,
+        155.83
+      ],
+      [
+        167.08,
+        178.09
+      ],
+      [
+        168.08,
+        200.35
+      ],
+      [
+        168.08,
+        222.61
+      ],
+      [
+        173.08,
+        244.87
+      ],
+      [
+        184.08,
+        267.13
+      ],
+      [
+        193.08,
+        289.39
+      ],
+      [
+        187.08,
+        311.65
+      ],
+      [
+        162.08,
+        333.91
+      ],
+      [
+        100.08,
+        356.17
+      ],
+      [
+        66.08,
+        378.43
+      ],
+      [
+        43.08,
+        400.7
+      ],
+      [
+        30.08,
+        422.96
+      ],
+      [
+        22.08,
+        445.22
+      ],
+      [
+        18.08,
+        467.48
+      ],
+      [
+        12.08,
+        489.74
+      ],
+      [
+        12.08,
+        512.0
+      ],
+      [
+        499.92,
+        512.0
+      ],
+      [
+        499.92,
+        489.74
+      ],
+      [
+        492.92,
+        467.48
+      ],
+      [
+        488.92,
+        445.22
+      ],
+      [
+        480.92,
+        422.96
+      ],
+      [
+        472.92,
+        400.7
+      ],
+      [
+        460.92,
+        378.43
+      ],
+      [
+        439.92,
+        356.17
+      ],
+      [
+        382.92,
+        333.91
+      ],
+      [
+        393.92,
+        311.65
+      ],
+      [
+        443.92,
+        289.39
+      ],
+      [
+        467.92,
+        267.13
+      ],
+      [
+        479.92,
+        244.87
+      ],
+      [
+        484.92,
+        222.61
+      ],
+      [
+        493.92,
+        200.35
+      ],
+      [
+        493.92,
+        178.09
+      ],
+      [
+        482.92,
+        155.83
+      ],
+      [
+        487.92,
+        133.57
+      ],
+      [
+        482.92,
+        111.3
+      ],
+      [
+        488.92,
+        89.04
+      ],
+      [
+        471.92,
+        66.78
+      ],
+      [
+        455.92,
+        44.52
+      ],
+      [
+        417.92,
+        22.26
+      ],
+      [
+        328.92,
+        0.0
+      ]
+    ],
+    "shift": [
+      0,
+      0
+    ]
+  },
+  "tokens": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "553af449fc54c4faadde6d0c7d04546ea65c57d058db98afd8ee3780bc73c539",
+      "positive_prompt_sha256": "a41af032ed63c5323b89c6129fdbc52f3bc67985357c0800a1751218ce998d97",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 20,
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

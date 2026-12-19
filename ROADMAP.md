@@ -291,3 +291,15 @@ The checks measure held-out landmark error, iris texture versus reflection
 travel, hair displacement and deterministic replay. Remaining gates include
 independent hosted inference, visual review, physically consistent relighting,
 a larger range of poses and new casts without manual calibration.
+
+### Two-person night scene and selective editing
+
+[Encounter](tools/encounter/README.md) tests six programmed shots over 14 s.
+The evidence covers two endings, a new cast pairing and setting, a bounded
+silhouette repair, 280-frame pause/replay equality, separate stereo mixes
+and a Linux CPU decode from trusted states. Run
+`python3 tests/encounter_check.py "$NEX" --probe` on the study.
+The next gates are an independent full render on hosted Ubuntu, larger
+turns with disocclusion, consistent wardrobe, stable shared backgrounds
+and blind review on held-out casts. Cross-backend decode, feature
+correlation and command length measure different properties.

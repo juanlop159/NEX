@@ -1,0 +1,31 @@
+{
+  "audio": {
+    "accent_sample": 129600,
+    "lufs": -17.5,
+    "seconds": 12.219103709,
+    "stems": {
+      "accent": "3f43973ea7eb017286c4c4151b246b10287b5cdb157ea236d99fe8daac4e6b12",
+      "air": "f1a598c8b013b6a4f2720bb8cef829a705a20b2842530697cc5b16abb4030e14",
+      "music": "f233748cc5eca1ba865c0b488eaa4bc0191f6c802833fe0b594d67e7490e0245",
+      "resonance": "cf1a520cc7c22dd1db86eaf6710b0b6cef92bbc10a6a50d68828ee4bf2c6f3fa"
+    }
+  },
+  "job": "7fbeafb0603da64bb005da684f6200d248b8c55247f4db9fd904a100b2bfd569",
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "sources": {
+    "assets.py": "8059381ad24e400a75afbe5ae0c00da0fd05bead3c7d4116a88d1286b70ac2a4",
+    "block.nex": "bcb770650e6807c5578b40dfed65e0bf8afaa1e1beba589b74ab9847e58f62fe",
+    "director.py": "684d531358f29044f3c6beb21a2bb38375787df156acc5966c841a02fd9cc492",
+    "expose.py": "4f7f98dbecade212c76c27a0bcc89d168ad433e1a24cf7de9484c60a060b94ab",
+    "lift.nex": "08a7769adfa3e0c1240e6583e20ae85732850eb1973bd42e51ff4309f244ae96",
+    "line.nex": "f27a5c7d66581f417547928b60b679137bbc60723f91a61fcf40a422498c663b",
+    "movie.py": "acd30f711f99a1d2c1b763e3fc09383e52ee58b1aa633e27b961561d44b52e69",
+    "parent": "f05174b892a25ad0bf9e9bca0e498a1409322d602c5665723335c03ca6eca888",
+    "relief.py": "cc5f117afc6ad2bf53820b2e5ecd6378131348107c49439cf69df9418aa5ddfd",
+    "sets.py": "490bb377bd7230e7ebf8c25aceb24d22ddaeaff19042c7b81aa29f836a222fbd",
+    "shot.py": "e539e29e6f38e70e10ab4989bf7957755841638014e73a16a9af5c4d0604294e",
+    "smile.py": "4161643e6d9a8e183948abecb320790476e311c47579871613eefcc78eeb29cf",
+    "trim.py": "2866f54c82ba7e2888d40236c61dd87c610c7be310fb554463a4f8d00c3fc3c4",
+    "wide.py": "5fb2b753a9ded01e9c9f39833ac8ea818249e57e6a55e8580c38e41f95609edd"
+  }
+}

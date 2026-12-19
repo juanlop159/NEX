@@ -1,0 +1,150 @@
+{
+  "frames": [
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "role": 1,
+      "sha256": "daaa0e685e994dabbbfd8f998d0420d1d4cb9e4570148545c4bad2574440c080",
+      "tick": 43
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "role": 1,
+      "sha256": "4549039916fa5daf63352226e9576361c59f8b506716824eae3d5b4a20523f0c",
+      "tick": 73
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "role": 2,
+      "sha256": "0e0a472226de357d1e377abf0440d7e24bece720f2e0181a3b3ada2243bdc2c5",
+      "tick": 96
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "role": 2,
+      "sha256": "1b128e90be1347842632e599c2ca8b4eb2fc17c52155221d80b405e4cdc3e62d",
+      "tick": 123
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "role": 1,
+      "sha256": "cc03ef81d665d9bcedd0c3a0d36c508f72bbd6db8e15fef01678e889d78b36a4",
+      "tick": 181
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "role": 2,
+      "sha256": "887442c7d20c4e8600a5eea1d64e44c30f153d4e3a0f53490e830daa074be9a4",
+      "tick": 213
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "role": 1,
+      "sha256": "1558becaba8e109b18d7b89a7c05787ff403390feda7ff71bf0a105382cc1f1b",
+      "tick": 259
+    }
+  ],
+  "identity": {
+    "backend": "metal",
+    "inputs": [
+      "bb9f936d809082784b0faeb5d8bce8c551457759fe90941068101436d9eeb918",
+      "9719587173eb90112b53d2df966b0c8ebf70d0f4cc2a5aee338614918dfbfb28",
+      "669791bdc13b822b44683cdb3b6b7ba917a23261627aef6ae9d2d18772c94de1"
+    ],
+    "job": {
+      "blinks": [
+        [
+          47,
+          84,
+          158,
+          199,
+          266
+        ],
+        [
+          110,
+          139,
+          226
+        ]
+      ],
+      "cut": [
+        0,
+        38,
+        94,
+        146,
+        207,
+        248,
+        280
+      ],
+      "farewell": 1,
+      "first": "luz",
+      "hit": 54,
+      "place": "ferry terminal at night, distant harbour lights, golden reflections on deep blue water",
+      "rain": 0,
+      "second": "nai",
+      "strength": 1.0,
+      "variant": [
+        0,
+        0,
+        0
+      ],
+      "version": "nex-encounter/1",
+      "voice": 1
+    },
+    "mode": "still",
+    "mp4": false,
+    "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+    "preview": [
+      43,
+      73,
+      96,
+      123,
+      181,
+      213,
+      259
+    ],
+    "sources": {
+      "assets.py": "8059381ad24e400a75afbe5ae0c00da0fd05bead3c7d4116a88d1286b70ac2a4",
+      "block.nex": "bcb770650e6807c5578b40dfed65e0bf8afaa1e1beba589b74ab9847e58f62fe",
+      "director.py": "684d531358f29044f3c6beb21a2bb38375787df156acc5966c841a02fd9cc492",
+      "expose.py": "4f7f98dbecade212c76c27a0bcc89d168ad433e1a24cf7de9484c60a060b94ab",
+      "lift.nex": "08a7769adfa3e0c1240e6583e20ae85732850eb1973bd42e51ff4309f244ae96",
+      "line.nex": "f27a5c7d66581f417547928b60b679137bbc60723f91a61fcf40a422498c663b",
+      "movie.py": "acd30f711f99a1d2c1b763e3fc09383e52ee58b1aa633e27b961561d44b52e69",
+      "parent": "f05174b892a25ad0bf9e9bca0e498a1409322d602c5665723335c03ca6eca888",
+      "relief.py": "cc5f117afc6ad2bf53820b2e5ecd6378131348107c49439cf69df9418aa5ddfd",
+      "sets.py": "490bb377bd7230e7ebf8c25aceb24d22ddaeaff19042c7b81aa29f836a222fbd",
+      "shot.py": "e539e29e6f38e70e10ab4989bf7957755841638014e73a16a9af5c4d0604294e",
+      "smile.py": "4161643e6d9a8e183948abecb320790476e311c47579871613eefcc78eeb29cf",
+      "trim.py": "2866f54c82ba7e2888d40236c61dd87c610c7be310fb554463a4f8d00c3fc3c4",
+      "wide.py": "5fb2b753a9ded01e9c9f39833ac8ea818249e57e6a55e8580c38e41f95609edd"
+    }
+  },
+  "plan": {
+    "audio_samples": 0,
+    "fps": 20,
+    "frames": 7,
+    "max_unet": 0,
+    "render": true,
+    "shots": 6,
+    "size": [
+      704,
+      396
+    ],
+    "version": "nex-encounter/1"
+  },
+  "runs": [
+    {
+      "count": 7,
+      "first": 0,
+      "rss_bytes": 493764608,
+      "seconds": 4.92995833279565,
+      "unet": 0
+    }
+  ]
+}
