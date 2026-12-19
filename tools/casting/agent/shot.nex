@@ -1,0 +1,48 @@
+# Select an actor by handle. The same controls drive images and stereo cues.
+use "../../../lib/score.nex";
+
+fn setting(a,p) {
+  a[2]=5; a[3]=0; a[4]=1; a[5]=2.5;
+  if p=="calle" || p=="street" {a[1]=1; a[3]=1; a[4]=-1; return 1;}
+  if p=="libreria" || p=="bookshop" {a[1]=2; a[2]=2; return 1;}
+  if p=="hotel" {a[1]=3; return 1;}
+  if p=="puerto" || p=="port" {
+    a[1]=4; a[2]=2; a[3]=1; a[4]=-1; a[5]=1.6; return 1;
+  }
+  assert(p=="set");
+  return 1;
+}
+
+# Return the group of the argument so contradictory directions fail early.
+fn cue(a,key) {
+  if key=="piano" {a[2]=5;return 0;}
+  if key=="pad" {a[2]=2;return 0;}
+  if key=="cuerdas" || key=="pluck" {a[2]=1;return 0;}
+  if key=="lluvia" || key=="rain" {a[3]=1;return 1;}
+  if key=="seco" || key=="dry" {a[3]=0;return 1;}
+  if key=="izquierda" || key=="left" {a[4]=-1;return 2;}
+  if key=="derecha" || key=="right" {a[4]=1;return 2;}
+  if key=="quieto" || key=="still" {a[5]=0;return 3;}
+  if key=="suave" || key=="soft" {a[5]=1.6;return 3;}
+  assert(key=="giro" || key=="turn");a[5]=2.5;return 3;
+}
+
+fn main(){
+  let w=sc_words(read("shot.txt"));let n=len(w);
+  assert(n>=2 && n<=6);
+  let cast=json_parse(read("cast.json"));
+  let i=0;let found=0;let a=array(6);
+  while i<len(cast) {
+    let row=cast[i];
+    if row[0]==w[0] {found=found+1;a[0]=i;}
+    i=i+1;
+  }
+  assert(found==1);
+  setting(a,w[1]);
+  let mask=array(4);i=2;
+  while i<n {
+    let group=cue(a,w[i]);
+    assert(mask[group]==0);mask[group]=1;i=i+1;
+  }
+  print(a);return 0;
+}

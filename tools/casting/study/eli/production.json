@@ -1,0 +1,267 @@
+{
+  "fit": {
+    "boxes": {
+      "eyes": [
+        [
+          264.5,
+          216.5,
+          65,
+          64
+        ],
+        [
+          372.0,
+          194.0,
+          90,
+          31
+        ],
+        [
+          375.0,
+          197.0,
+          54,
+          66
+        ],
+        [
+          267.0,
+          217.0,
+          52,
+          42
+        ]
+      ],
+      "face": [
+        325.0,
+        238.0,
+        312,
+        48
+      ],
+      "models": {
+        "haarcascade_eye.xml": "71cc64fc305a355dc60067880f6fbbd43dd155bd63ee3844661a1bda34b2fd8c",
+        "haarcascade_eye_tree_eyeglasses.xml": "e32f9c67935c33e9d1331eb14fa58554ff17835c03742663bcb97a892e936a57",
+        "haarcascade_frontalface_alt2.xml": "7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4",
+        "haarcascade_frontalface_default.xml": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0"
+      },
+      "observer": "4.13.0"
+    },
+    "measured": [
+      [
+        264.5,
+        216.5,
+        375.0,
+        197.0,
+        24.7,
+        21.5475,
+        330.74488,
+        278.575,
+        2.6223397435897438,
+        -0.17647058823529413
+      ],
+      [
+        269.4725,
+        218.71,
+        15.870270000000003
+      ],
+      [
+        375.0,
+        199.21,
+        26.583534999999998
+      ],
+      [
+        337.52750000000003,
+        327.52650000000006,
+        38.22650000000001
+      ]
+    ],
+    "rig": {
+      "eyes": [
+        [
+          264.5,
+          216.5,
+          24.7,
+          8.2745,
+          -0.17467219900823971
+        ],
+        [
+          375.0,
+          197.0,
+          21.5475,
+          7.2184125,
+          -0.17467219900823971
+        ]
+      ],
+      "job": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+        "prompt": "centered closeup photo, adult man with short dark brown hair, short beard, charcoal wool coat, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+        "regions": [],
+        "seed": 2654,
+        "steps": 20,
+        "width": 512
+      },
+      "mouth": [
+        337.52750000000003,
+        327.52650000000006,
+        49.062,
+        -0.17467219900823971
+      ],
+      "nose": [
+        330.74488,
+        278.575
+      ]
+    },
+    "style": {
+      "eyes": [
+        [
+          269.17415,
+          217.5829,
+          11.491999999999999
+        ],
+        [
+          375.0,
+          198.0829,
+          11.491999999999999
+        ]
+      ],
+      "locks": [],
+      "pigment": [
+        0.89,
+        0.73,
+        0.51,
+        0.39
+      ],
+      "seed": 2654
+    },
+    "subject": "c3b8028b8496cc5dd588da559e3bbb3beede87e7e8b5e07108a97e6eb6c86a78",
+    "wardrobe": null
+  },
+  "pose": {
+    "closed": {
+      "guidance": 7.0,
+      "height": 512,
+      "negative": "open eyes, eyeballs, iris, pupils, gaze, looking at camera, wide awake, eye contact, eyeshadow, makeup, tears, drawing, painting, scars, text",
+      "prompt": "close up film still of a sleeping adult with closed eyes, both eyes shut tight, dark curved eyelashes touching cheeks, peaceful deep sleep, photorealistic",
+      "regions": [],
+      "seed": 9317,
+      "steps": 18,
+      "width": 512
+    },
+    "eyes": [
+      [
+        264.5,
+        216.5,
+        38.532000000000004,
+        25.688
+      ],
+      [
+        375.0,
+        197.0,
+        33.6141,
+        22.4094
+      ]
+    ],
+    "peaks": [
+      54,
+      79,
+      132
+    ]
+  },
+  "scene": {
+    "band": 32,
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "crowd, multiple faces, text, daylight, washed out, watermark, painting, plastic skin, deformed, raised arms, hands, fingers, elbows, person in background, bright light",
+      "prompt": "empty background, night, old hotel lobby, copper lamps, shallow focus, 85mm cinematic film photograph, bokeh",
+      "regions": [],
+      "seed": 3395,
+      "steps": 20,
+      "width": 512
+    },
+    "outline": [
+      [
+        249.03,
+        10.06
+      ],
+      [
+        195.99,
+        49.84
+      ],
+      [
+        173.89,
+        120.56
+      ],
+      [
+        172.78,
+        226.64
+      ],
+      [
+        183.84,
+        286.31
+      ],
+      [
+        213.67,
+        348.52
+      ],
+      [
+        231.35,
+        398.25
+      ],
+      [
+        171.68,
+        430.29
+      ],
+      [
+        65.6,
+        464.55
+      ],
+      [
+        32.45,
+        512.0
+      ],
+      [
+        512.0,
+        512.0
+      ],
+      [
+        512.0,
+        464.55
+      ],
+      [
+        467.82,
+        430.29
+      ],
+      [
+        408.15,
+        398.25
+      ],
+      [
+        425.83,
+        348.52
+      ],
+      [
+        455.66,
+        286.31
+      ],
+      [
+        466.72,
+        226.64
+      ],
+      [
+        465.61,
+        120.56
+      ],
+      [
+        443.51,
+        49.84
+      ],
+      [
+        390.47,
+        10.06
+      ]
+    ],
+    "shift": [
+      0,
+      0
+    ]
+  },
+  "wardrobe_after": null
+}

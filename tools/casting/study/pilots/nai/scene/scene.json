@@ -1,0 +1,155 @@
+{
+  "actor": "d14d81874c91a51a5db70f9c66571a9bbc72224fb68c46a2382dc4a856c8c965",
+  "actor_job": {
+    "guidance": 5.5,
+    "height": 512,
+    "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+    "prompt": "centered closeup photo, adult Japanese woman, short straight black bob haircut, mustard yellow coat, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+    "regions": [],
+    "seed": 4512,
+    "steps": 20,
+    "width": 512
+  },
+  "backend": "metal",
+  "elapsed_s": 23.57439991598949,
+  "free": false,
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "locked": 1828,
+  "mask": "6fd87ed8c909135645ddb9e93b61cbe484e695de446832bb15099f1494293f7c",
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "noise": "e1feb1d58f42edda97b43bcbd3dd28e998b9ef41fa9c7ebffcfad85871b545da",
+  "origin": "metal",
+  "png": "4a7ef738ebf566bad88c5d8b5bdb5eba6ee02e3b203c32f5d15af9d50addd99f",
+  "rss_bytes": 1524596736,
+  "sha256": "c9162745c28ce607de4697f8d9b0d61fbdaf70c1440f3a5a96df89b7bb99bba4",
+  "source": {
+    "continuity.nex": "329d6f0d850d7d474c3b8e3686558045240522ddc3653de97a2a9a66169e8898",
+    "depth_keys.py": "28185cee28a93088d565810df6790e04a798734e7b5e60b6afd79ef0fe3ed06c",
+    "depth_take.py": "f6c4a527b84240a674223793352126ba10387cad02d2216ddc14ff23f35a9519",
+    "portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+    "recast.py": "40453fdb2b210a85bab7b62aedf35d32f06c943aad431a98cf7ee638d5516b85",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9"
+  },
+  "spec": {
+    "band": 32,
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "crowd, multiple faces, text, daylight, washed out, watermark, painting, plastic skin, deformed",
+      "prompt": "adult Japanese woman, short straight black bob haircut, mustard yellow coat, night street in Tokyo, rainy alley, red paper lanterns, bokeh, cinematic portrait, 85mm film",
+      "regions": [],
+      "seed": 5212,
+      "steps": 20,
+      "width": 512
+    },
+    "outline": [
+      [
+        180.52,
+        0.0
+      ],
+      [
+        129.16,
+        33.56
+      ],
+      [
+        107.76,
+        102.04
+      ],
+      [
+        106.69,
+        204.76
+      ],
+      [
+        117.39,
+        262.54
+      ],
+      [
+        146.28,
+        337.23
+      ],
+      [
+        163.4,
+        385.38
+      ],
+      [
+        105.62,
+        416.41
+      ],
+      [
+        2.9,
+        449.58
+      ],
+      [
+        0.0,
+        512.0
+      ],
+      [
+        512.0,
+        512.0
+      ],
+      [
+        495.1,
+        449.58
+      ],
+      [
+        392.38,
+        416.41
+      ],
+      [
+        334.6,
+        385.38
+      ],
+      [
+        351.72,
+        337.23
+      ],
+      [
+        380.61,
+        262.54
+      ],
+      [
+        391.31,
+        204.76
+      ],
+      [
+        390.24,
+        102.04
+      ],
+      [
+        368.84,
+        33.56
+      ],
+      [
+        317.48,
+        0.0
+      ]
+    ],
+    "shift": [
+      0,
+      0
+    ]
+  },
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "cee6bdc602b767f16bb32e0121f254a99b9a476055ae14d02d24d534e495e76a",
+      "positive_prompt_sha256": "a918db9d719696ad287e10216b15d82eb6c2e104b39474f7070398fbc5c2caa9",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 20,
+  "version": "nex-scene/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

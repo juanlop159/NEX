@@ -9,6 +9,8 @@ An experimental source build currently uses the hosted bootstrap; see the
 repository build guide. No separate generative service account is required
 for the local workflows below.
 
+[Casting beta](../tools/casting/README.md) adds text-only portraits, automatic eye fitting, short bilingual directions and a five-clip offline viewer.
+
 ## Choose the right route
 
 | Task | Route | Current boundary |

@@ -1,0 +1,131 @@
+{
+  "actor": "1677836201261abd642e1d8e8afa67c7f670c480e15fc0c937926d7e9cb7da9c",
+  "actor_job": {
+    "guidance": 6.5,
+    "height": 512,
+    "negative": "child, side view, profile, looking away, hand, hat, glasses, multiple people, full body, cropped forehead, cropped chin, teeth, deformed eyes, closed eyes, anime, text, logo, monochrome, extreme closeup, cropped clothing, makeup, lipstick",
+    "prompt": "color film still, adult Black woman with tightly curled black hair, indigo denim jacket, centered face portrait, eyes open staring directly at camera, upper torso visible, soft light, detailed skin, sharp focus",
+    "regions": [],
+    "seed": 9538,
+    "steps": 20,
+    "width": 512
+  },
+  "backend": "metal",
+  "elapsed_s": 23.903590582776815,
+  "free": false,
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "locked": 798,
+  "mask": "b94c386014dbb4730a85079c921c968920cac0fe693a3cb376f74ce333ffa7aa",
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "noise": "ca54dde6a26e444e9d07394b7401eaabb8fa853e6aa039ecabf1b75a9b89e684",
+  "origin": "metal",
+  "png": "c7919d497cc997f885a76861b1223e0f9bb00d9f96745b40704b0177abc90c0f",
+  "rss_bytes": 1259552768,
+  "sha256": "4e361502e53c93fe3b172543acf8153872350e5f5bea408f24762faa660cb311",
+  "source": {
+    "continuity.nex": "329d6f0d850d7d474c3b8e3686558045240522ddc3653de97a2a9a66169e8898",
+    "depth_keys.py": "28185cee28a93088d565810df6790e04a798734e7b5e60b6afd79ef0fe3ed06c",
+    "depth_take.py": "f6c4a527b84240a674223793352126ba10387cad02d2216ddc14ff23f35a9519",
+    "portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+    "recast.py": "40453fdb2b210a85bab7b62aedf35d32f06c943aad431a98cf7ee638d5516b85",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9"
+  },
+  "spec": {
+    "band": 32,
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "crowd, multiple faces, text, daylight, washed out, watermark, painting, plastic skin, deformed",
+      "prompt": "indigo jacket, indigo fabric, adult Black woman with tightly curled black hair, indigo denim jacket, old bookstore at night, amber tungsten lights, rows of books, cinematic portrait, 85mm film",
+      "regions": [],
+      "seed": 9827,
+      "steps": 20,
+      "width": 512
+    },
+    "outline": [
+      [
+        257.97,
+        10.44
+      ],
+      [
+        215.01,
+        42.66
+      ],
+      [
+        197.11,
+        99.94
+      ],
+      [
+        196.21,
+        185.86
+      ],
+      [
+        205.17,
+        234.19
+      ],
+      [
+        229.33,
+        287.0
+      ],
+      [
+        243.65,
+        327.27
+      ],
+      [
+        386.85,
+        327.27
+      ],
+      [
+        401.17,
+        287.0
+      ],
+      [
+        425.33,
+        234.19
+      ],
+      [
+        434.29,
+        185.86
+      ],
+      [
+        433.39,
+        99.94
+      ],
+      [
+        415.49,
+        42.66
+      ],
+      [
+        372.53,
+        10.44
+      ]
+    ],
+    "shift": [
+      0,
+      0
+    ]
+  },
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "cee6bdc602b767f16bb32e0121f254a99b9a476055ae14d02d24d534e495e76a",
+      "positive_prompt_sha256": "80dcd2fa00c02d47618a8f8a2f7f8c4fc62fa252726553e685060846de96b61c",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 20,
+  "version": "nex-scene/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

@@ -1,0 +1,28 @@
+# Take a second shot inside a generated state. No RGB resampling.
+use "../../lib/taesd.nex";
+fn main() {
+  let cx=arg(0); let cy=arg(1); let span=arg(2);
+  assert(span>=128 && span<=222 && cx>=82 && cx<=430 && cy>=80 && cy<=426);
+  let width=512*span/304;
+  let u=min(512-width,max(0,cx-width*.5));
+  let v=min(512-width,max(0,cy-width*.43));
+  let region=array(3);region[0]=u;region[1]=v;region[2]=width;print(region);
+  let raw=read("subject.f32");assert(len(raw)==65536);
+  let powers=ta_f32_powers();let field=array(16384);
+  let i=0;while i<16384 {field[i]=ta_f32_at(raw,4*i,powers);i=i+1;}
+  let result=array(16384);i=0;
+  while i<4096 {
+    let x=min(63,max(0,(u+(i%64+.5)*width/64)/8-.5));
+    let y=min(63,max(0,(v+(floor(i/64)+.5)*width/64)/8-.5));
+    let ix=min(62,floor(x));let iy=min(62,floor(y));
+    let fx=x-ix;let fy=y-iy;let c=0;
+    while c<4 {
+      let k=4*(ix+iy*64)+c;
+      let a=field[k]+fx*(field[k+4]-field[k]);
+      let b=field[k+256]+fx*(field[k+260]-field[k+256]);
+      result[4*i+c]=a+fy*(b-a);c=c+1;
+    }
+    i=i+1;
+  }
+  print(result);return 0;
+}

@@ -1,0 +1,344 @@
+{
+  "frames": [
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sha256": "09b59ad13225d5eefd8bc7fa138f04e527d6264ada9c41b77425a821cf91c629",
+      "signal": [
+        1.36,
+        -0.48,
+        0.0,
+        0.53,
+        0.0
+      ],
+      "step": 1.0,
+      "tick": 0
+    },
+    {
+      "controls": [
+        7.525,
+        -2.0,
+        0.6,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        4.5,
+        0.0,
+        0.4374091566856908
+      ],
+      "sha256": "27c843e80b177fa2dfb2301c6d336a7a7cce1742eb046e1babe66732e93d93e4",
+      "signal": [
+        0.9957002258300781,
+        -0.349515903673872,
+        0.4349469877537602,
+        0.49124059044500284,
+        11.25
+      ],
+      "step": 0.6306480584989629,
+      "tick": 32
+    },
+    {
+      "controls": [
+        -2.4022244023776866,
+        0.0,
+        0.5800245472975997,
+        0.04837005322481167,
+        0.0492892102132041,
+        0.049108956192500886,
+        0.049496746289238995,
+        4.367680731595794,
+        1.0,
+        -0.8640314455968487
+      ],
+      "sha256": "caf7da38430487ef39e34b24ebde61c7716c79442aeb94339d2430feafbf15ea",
+      "signal": [
+        0.24888412714004482,
+        -0.18137974060876555,
+        0.9954008646374481,
+        0.32570920024009414,
+        10.919201828989484
+      ],
+      "step": 0.6404627818025403,
+      "tick": 54
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.19644214940071947
+      ],
+      "sha256": "16f03f498d56b47b3e4e2220f8739678ec7f085de2cd9e109ae7c9f2044544dd",
+      "signal": [
+        -0.6720208594202994,
+        -0.3460440962099125,
+        0.4465196793002915,
+        0.3472834440630622,
+        0.0
+      ],
+      "step": 1.0,
+      "tick": 79
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.34,
+        0.65,
+        0.65,
+        0.65,
+        0.65,
+        0.0,
+        0.0,
+        -0.20563873121787818
+      ],
+      "sha256": "e45326481e26549295ef129678b8acfcd9b3800e0c1421f064082e060d6e9908",
+      "signal": [
+        -1.0691633129953988,
+        -0.48,
+        0.0,
+        0.5077823125753604,
+        0.0
+      ],
+      "step": 1.0,
+      "tick": 121
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.33499249796724934,
+        0.6406271749457133,
+        0.6471376166522962,
+        0.6459364725746116,
+        0.648374778855966,
+        0.0,
+        1.0,
+        -0.4088034744215541
+      ],
+      "sha256": "1d69187fdd476eec09da5a5943d4ebad5a496e7b5dab10576ecd59d16ed9e7ff",
+      "signal": [
+        -0.29716312864431504,
+        -0.48,
+        0.0,
+        0.519011710962042,
+        0.0
+      ],
+      "step": 1.0,
+      "tick": 132
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -0.00022607939958002758
+      ],
+      "sha256": "6e3147ba792525d9064fbde09db1ec70dcf475d20c20f4764ef4422476c725c4",
+      "signal": [
+        1.36,
+        -0.48,
+        0.0,
+        0.5299384363385263,
+        0.0
+      ],
+      "step": 1.0,
+      "tick": 159
+    }
+  ],
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "parent": "1677836201261abd642e1d8e8afa67c7f670c480e15fc0c937926d7e9cb7da9c",
+  "plan": {
+    "attempts": 4,
+    "backend": "metal",
+    "baseline": true,
+    "blink": 2,
+    "fps": 20,
+    "frames": 7,
+    "max_unet": 0,
+    "place": "old bookstore at night, amber tungsten lights, rows of books",
+    "preview": [
+      0,
+      32,
+      54,
+      79,
+      121,
+      132,
+      159
+    ],
+    "rain": false,
+    "seed": 9127,
+    "setting": 1,
+    "side": 1,
+    "subject": "adult Black woman with tightly curled black hair, indigo denim jacket",
+    "turn": 2.5,
+    "version": "nex-cast/1",
+    "voice": 2,
+    "wardrobe": false
+  },
+  "production": "d250274593bf083cc0697c1a60710f71234d8ae37cf9c5f61ef733ed3c867fd4",
+  "rss_bytes": 456540160,
+  "seconds": 2.503873458132148,
+  "sources": {
+    "casting/casting_prompt.py": "2403736093fe1a927c2bc3d1db22b3abf801dec11d121ca225cf46bec20821cc",
+    "casting/fit.nex": "fb3b38d68787ab5fcd5e82161226d8d13c686a1ff99b9f1f316fb8642f316b72",
+    "casting/fit.py": "cce9d7f4bfc67d0fe3d5f2acc74576e084a1837e4daf4ec980243de678a9aacb",
+    "casting/focus.nex": "f6110381506fd1db11e234e89fdcf7631a6ad968066771dfebd8a139b22868d6",
+    "casting/focus.py": "34d3ed09ddb7f8fc9def5557cc53e916c224a1b7abe6b31101ed84ce27f146c9",
+    "casting/optics.py": "89b63ae8218933b92e5357fd03fd9b1e750fbf0c777bc4c5d1474bc290386ff7",
+    "casting/production.py": "ba60a5b279d944d47870c4b2bc70e6056b980d783af15dde1c0e97c32ef034a4",
+    "casting/sample.json": "37c3167b62148ab642b90c685b0200e0c986bc72049b260006855b2a021a1a7c",
+    "casting/shoot.py": "8196dbb05afe413dbc9666b1438925f3f41fd31547b429dac6f34b5ef15d206e",
+    "casting/stages.py": "e0723115ea4d8881753a76287b3b6e4be540117d149fdc5309d43e8c0711d601",
+    "casting/take.py": "b312a10cdcf3b1042939a26efa04392aead27d1a3c6d1b68f1364f3226bb7c09",
+    "neural/articulation.py": "e81773b852e1b501aeacc38ff003b72c9ef46e3cc772d09ce9f9821b4160ea0b",
+    "neural/continuity.nex": "329d6f0d850d7d474c3b8e3686558045240522ddc3653de97a2a9a66169e8898",
+    "neural/depth_keys.py": "28185cee28a93088d565810df6790e04a798734e7b5e60b6afd79ef0fe3ed06c",
+    "neural/depth_take.py": "f6c4a527b84240a674223793352126ba10387cad02d2216ddc14ff23f35a9519",
+    "neural/eyepose.py": "957f66ff310635051b2d83446ddb575d700d16caec7c117631fa6eb4b05e99ea",
+    "neural/parallax.py": "1aeb78f3f479cbc307ba1e1b9d36f017f49dc193c48b7ede976e3487bb7be1ae",
+    "neural/performances/arrival.json": "423ed320ea939ecba5d563039d5431fa721200650b6a286a5a01402bc155dd07",
+    "neural/render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "neural/sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "neural/worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9",
+    "stage/../neural/attention.nex": "f2677aee709314b985ae3d4f2d4568c74bcf8def38af9d6361e4c7d0b42bd6f5",
+    "stage/../neural/attention.py": "24da44dbc97263126c3e105a31e61206d9ebbaf405ff28dbf58b3477a9c326d8",
+    "stage/../neural/breeze.nex": "a41f3fc1cd1049f9a35d6a827a1d979204e1017f6069d4aa5170208d403b0231",
+    "stage/../neural/nocturne.nex": "0b07848f196a83c35071003eaae361cd6d8910baad711741de1303ebbb585806",
+    "stage/../neural/nocturne.py": "8788011635107859255c442f7807ce18eccf8edc12fd1356337c2720949dd9d8",
+    "stage/../neural/nocturne_take.py": "639731c439178755a9bbbe8474d17e92a5fa810cb08daeba1e4ec940c0c082e4",
+    "stage/../neural/portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+    "stage/../neural/portrait_take.py": "949f2b317ff3cdad5e04677d9a234e488bf7f27f5dbef48fa371587f55efc1b9",
+    "stage/../neural/portraits/sol-1721.json": "e941990626cc4b1b1830b6a23bf50bd32e7da05d9e1cd61a886d0ecce55ae4b1",
+    "stage/../neural/portraits/sol-lids.json": "0a4791a834099f4d27792b780f1cc1f9a2dd44de4b2659e185dfb81077449733",
+    "stage/../neural/portraits/sol-rig.json": "daf6d8dc1c176e87143cf2a911645c54036ccd11b81d05a1000089619e5f9bbd",
+    "stage/../neural/portraits/sol-style.json": "260b282bb9c931307e0be40ae8cf7b7e737165de368c5176d5988f08dcd2902b",
+    "stage/../neural/recast.py": "40453fdb2b210a85bab7b62aedf35d32f06c943aad431a98cf7ee638d5516b85",
+    "stage/../neural/sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "stage/../neural/sd15_torch.py": "06e80a425ee03097501e4d4f5c9991d88dfa39c792293fd56d0e695712815cd8",
+    "stage/../neural/weather.py": "32b45b88816f8c1f7e904e053d29893489d7a0a8fc16812538601f9d9c256c60",
+    "stage/camera.py": "a1e53bf5dfbc523f09c0ec6451eac6b6fd93ad0fa47b1841d1a5cae2b87723f8",
+    "stage/direct.nex": "8ddd33503b2868d67448a656a66250a45db01c8ea5b1b84cf748355704b121f8",
+    "stage/direction.py": "da40f025a876415ea7f8a2e058e254bcca791dcab3e1eaed031a60bfa1923ea2",
+    "stage/film.py": "4082ef6f3afa3ffc1aa9afc7da16b6fb480fcea8150bdab7bae345977280ae1a",
+    "stage/rain.nex": "580ef34ba590979affd42651151c936e3049ddbb0851b97183c991c226027801",
+    "stage/sound.nex": "d668622e4086d3b79b65ea2dcfa0ee0e59f5c5bd628b8bec649485a5a559a234"
+  },
+  "stages": [
+    {
+      "cached": true,
+      "image": "5e60ea49358637d62c9f8ae816d2a13f6a0ee05609d5b4b7113a4f3b835878e2",
+      "receipt": "8c33c19cf8eaa10053bd6bfe9fafc83bacd5d2f62bccf5930980c9599d86fdd7",
+      "rejected": "no frontal face",
+      "rss_bytes": 1201438720,
+      "seconds": 23.421752667054534,
+      "stage": "0/actor",
+      "unet": 20
+    },
+    {
+      "cached": true,
+      "image": "ee2096978468999b1539a7dba4ca8629ece940b10f9b3188e48cd4dc6ec6c84f",
+      "receipt": "277c7be46f9211376898cd046b5a0f662860193cc4130d50c69339704dc16e3e",
+      "rejected": "no eye pair",
+      "rss_bytes": 1542438912,
+      "seconds": 23.35132195800543,
+      "stage": "1/actor",
+      "unet": 20
+    },
+    {
+      "cached": true,
+      "image": "1a34a5f2ac38140b0e97d0200c8c61a8956965df79d8ad3567035824b95c4f2a",
+      "receipt": "e98ff149608a44268e2f0cd1fce237015619f95701e390f81d71fea388ca8f94",
+      "rejected": "no frontal face",
+      "rss_bytes": 1418280960,
+      "seconds": 23.403736083302647,
+      "stage": "2/actor",
+      "unet": 20
+    },
+    {
+      "cached": true,
+      "image": "4c8d40d1525fe072c1b96933db3751235daff24630c6fb535520a520ce2ece8f",
+      "receipt": "1677836201261abd642e1d8e8afa67c7f670c480e15fc0c937926d7e9cb7da9c",
+      "rss_bytes": 1788280832,
+      "seconds": 23.156858041882515,
+      "stage": "3/actor",
+      "unet": 20
+    },
+    {
+      "cached": true,
+      "image": "dd3ef7181f73ce371d7439d0a74a562ed8ec447a024eb6690a90777a4892fd33",
+      "receipt": "9b13e77ded4bd1aac4763b21a1d38c2d8bb12a42abd081901a09315eea649d7e",
+      "rss_bytes": 1579352064,
+      "seconds": 21.482818834017962,
+      "stage": "lids-f3578fc13362d8fe",
+      "unet": 18
+    },
+    {
+      "cached": true,
+      "image": "62d518459b82b3104574b785a62577f599c807d74edaaa9cd063ad0468e370fd",
+      "receipt": "2250e14ff717ee82ee90533155d7528a7008e3483a69b0f9f9f0ae215ce29537",
+      "rss_bytes": 1523400704,
+      "seconds": 23.464837749954313,
+      "stage": "place-ff76620762d72f51",
+      "unet": 20
+    }
+  ],
+  "timing": {
+    "blinks": [
+      54,
+      79,
+      132
+    ],
+    "cues": [
+      [
+        0.23,
+        1.11,
+        2.49,
+        3.84,
+        10,
+        -2,
+        0.6,
+        0.05,
+        4.5
+      ],
+      [
+        4.11,
+        5.75,
+        6.44,
+        7.82,
+        0,
+        0,
+        0.34,
+        0.65,
+        0
+      ]
+    ],
+    "fps": 20,
+    "intervals": 160,
+    "still": false
+  },
+  "unet": 0
+}
