@@ -1,0 +1,21 @@
+# Normalized lid descent at evenly timed samples. Monotone, faster
+# closure than recovery. One fully closed pose, no duplicated endpoint.
+fn ease(p) {
+  let x=min(1,max(0,p));
+  return x*x*x*(10+x*(6*x-15));
+}
+fn main() {
+  let total=arg(0); let fps=arg(1); let peak=arg(2);
+  assert(total>=1 && total<=241 && floor(total)==total);
+  assert(fps>=12 && fps<=24 && floor(fps)==fps);
+  assert(peak>=4 && peak<total-6 && floor(peak)==peak);
+  let i=0; let out=array(total);
+  while i<total {
+    let s=(i-peak)/fps;
+    let v=0;
+    if s<0 { v=ease(1+s/0.115); }
+    else { v=ease(1-s/0.205); }
+    out[i]=v; i=i+1;
+  }
+  print(out); return 0;
+}

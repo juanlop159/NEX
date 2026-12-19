@@ -1,0 +1,48 @@
+{
+  "subject": {
+    "width": 512,
+    "height": 512,
+    "steps": 18,
+    "seed": 211,
+    "guidance": 5.5,
+    "prompt": "cinematic extreme closeup film still, thoughtful young adult woman, quiet expression, hazel eyes, loose strands of dark hair, freckles, sunset rim lighting, deep shadows, green garden bokeh, 85mm f1.8, detailed natural skin, analog film",
+    "negative": "smiling, open mouth, teeth, plastic skin, extra eyes, deformed, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+    "regions": []
+  },
+  "prop": {
+    "width": 512,
+    "height": 512,
+    "steps": 18,
+    "seed": 326,
+    "guidance": 6,
+    "prompt": "studio macro photograph of a branch of white apple blossoms and tiny green leaves growing diagonally upwards, isolated on pure black background, delicate petals, side light, botanical specimen",
+    "negative": "vase, pot, people, table, water, wallpaper, text, watermark, painting, white background, gray background, pattern",
+    "regions": []
+  },
+  "face": [
+    264,
+    209,
+    168,
+    9
+  ],
+  "camera": [
+    750,
+    166,
+    66,
+    1650,
+    2550
+  ],
+  "object": [
+    286,
+    250,
+    -26,
+    190,
+    5,
+    6
+  ],
+  "seconds": 2,
+  "fps": 8,
+  "stride": 4,
+  "restart": 16,
+  "guide": 0.86
+}

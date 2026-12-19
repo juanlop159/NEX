@@ -1,0 +1,18 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2611404 kB
+MemAvailable:    3211328 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+prop 1/6 18 calls 130.19s
+subject 2/6 18 calls 98.09s
+key_004 3/6 2 calls 11.23s
+key_008 4/6 2 calls 16.64s
+key_012 5/6 2 calls 16.83s
+key_016 6/6 2 calls 15.50s
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

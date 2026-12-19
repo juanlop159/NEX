@@ -1,0 +1,12 @@
+PASS camera
+PASS network
+PASS occlusion
+PASS checkpoint
+PASS lids
+PASS matched memory experiment iris 129 45
+PASS matched memory experiment sienna 97 32
+PASS 5 resumed files, 119 untouched frames, 10 eyelid edits, 24 independently diffused targets
+motion.avi
+PASS all latents, clean and opacity planes, composed PNGs and exact NEX AVI replay 129
+motion.avi
+PASS all latents, clean and opacity planes, composed PNGs and exact NEX AVI replay 97

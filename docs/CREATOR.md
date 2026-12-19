@@ -957,3 +957,12 @@ the source beta. See the [retained trials](../tools/neural/temporal-study/README
 for original frames, motion boundaries, held-out errors and failure cases.
 The hosted worker needs separate licensed weights for diffusion. The
 interpolation, quality checks and evidence replay run without those weights.
+
+### Portraits with a moving foreground
+
+[Run the compact shot command](../tools/neural/PARALLAX.md) or [inspect
+the controls](../tools/neural/parallax-study/README.md). This worker uses
+a calibrated relief, analytic NEX camera, bounded diffusion keys, learned
+latent interpolation and reprojected activation memory. An optional
+second pose supports timed eyelid motion in the Iris example. No external
+image input is required. Manual casting and calibration remain necessary.
