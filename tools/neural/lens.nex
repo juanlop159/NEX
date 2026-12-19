@@ -1,0 +1,39 @@
+# A translating pinhole camera aimed by an off-axis lens shift.
+# Distances are shared scene units. Focal length and pivots use pixels.
+# Output rows are sampled from continuous time; no integration per frame.
+fn phase(x) {
+  let t=min(1,max(0,x));
+  return t*t*t*(10+t*(6*t-15));
+}
+
+fn main() {
+  let seconds=arg(0); let rate=arg(1); let f=arg(2);
+  let rail=arg(3); let push=arg(4); let face=arg(5); let far=arg(6);
+  let near=arg(7); let start=arg(8); let yaw=arg(9); let wind=arg(10);
+  assert(seconds>=1 && seconds<=12 && floor(seconds)==seconds);
+  assert(rate>=4 && rate<=24 && floor(rate)==rate && rate*seconds<=240);
+  assert(f>=256 && f<=1400 && near>=240 && near<face && far>face && far<=12000);
+  assert(abs(rail)<=400 && push>=0 && push<=near*0.4);
+  assert(abs(start)<=1024 && abs(yaw)<=15 && wind>=0 && wind<=15);
+  let tau=6.283185307179586; let i=0;
+  while i<=rate*seconds {
+    let u=i/(rate*seconds); let s=i/rate;
+    let a=phase(u); let x=rail*a; let z=push*phase(u*0.94+0.06*u*u);
+    let pan=f*x/(face-z);
+    # A slow turn and partial return. The shoulder and head have different phases.
+    let turn=phase((u-0.08)/0.48)-0.77*phase((u-0.55)/0.42);
+    let nod=phase((u-0.22)/0.14)-phase((u-0.36)/0.19);
+    let breath=(1-cos(tau*s/4.1))/2;
+    # Response of a damped stem to a gust, plus low amplitude periodic forcing.
+    let v=max(0,s-seconds*0.28);
+    let sway=wind*(0.32*sin(3.7*s)+0.17*sin(5.6*s)+exp(0-1.35*v)*sin(6.2*v)*sin(6.2*v));
+    let r=array(14);
+    r[0]=s; r[1]=x; r[2]=z; r[3]=pan;
+    r[4]=yaw*turn; r[5]=0.16*yaw*turn+0.35*breath; r[6]=nod; r[7]=breath;
+    r[8]=(start*near-f*x)/(near-z)+pan;
+    r[9]=near/(near-z); r[10]=sway;
+    r[11]=pan-f*x/(far-z); r[12]=far/(far-z); r[13]=face/(face-z);
+    print(r); i=i+1;
+  }
+  return 0;
+}
