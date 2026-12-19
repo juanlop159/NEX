@@ -47,6 +47,7 @@ jobs:
           sh build.sh
           sha256sum bin/nex-linux-amd64
           python tests/neural_detail_check.py bin/nex-linux-amd64
+          python tests/neural_preflight_check.py bin/nex-linux-amd64
       - name: Provision ephemeral CPU environment
         run: |
           python -m pip install --disable-pip-version-check --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
@@ -90,6 +91,9 @@ jobs:
         env:
           NEX_CPU_WEIGHTS: stream
         run: |
+          python tests/neural_attention_check.py bin/nex-linux-amd64
+          python tests/neural_attention_evidence.py bin/nex-linux-amd64
+          python tests/neural_conduct_check.py bin/nex-linux-amd64
           python tests/neural_parallax_check.py bin/nex-linux-amd64
           python tests/neural_parallax_evidence.py bin/nex-linux-amd64
           shot() {

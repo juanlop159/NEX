@@ -274,3 +274,11 @@ corner lift, motion timing, foreground leakage and failed detections in
 the encoded movie. Preserve failed samples. Before generalizing, test
 unseen faces and side views, coordinate the eyes with cheeks, and ask
 independent viewers to compare equally timed clips without method labels.
+
+### Reusable attention controls
+
+[Transfer study](tools/neural/attention-study/README.md) uses one score
+on three generated actors. Recheck motion at both eyes, cheeks and
+mouth, compare the fixed camera controls blind, and retain the failed
+takes. Next gates include profiles, larger turns, eye reflections,
+spontaneous expression, identity in novel shots and external CPU inference.
