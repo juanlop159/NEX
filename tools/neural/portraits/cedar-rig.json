@@ -1,0 +1,38 @@
+{
+  "eyes": [
+    [
+      78.11393254309417,
+      289.89085367479976,
+      20.246768125313604,
+      7.4648533032111,
+      0.010488884533828721
+    ],
+    [
+      178.65792080407437,
+      273.3734167833236,
+      23.471356965785837,
+      8.003924937453633,
+      -0.31745864716100614
+    ]
+  ],
+  "job": {
+    "guidance": 5.5,
+    "height": 512,
+    "negative": "extreme close up, cropped head, half face, teeth, laughing, glasses, makeup, cartoon, low quality, closed eyes, side view, plastic skin, painting, blurry, two people, sketch, text, logo",
+    "prompt": "centered head and shoulders portrait of a middle aged woman with silver hair, facing the viewer, both eyes open, lips closed, full face in frame, framed by soft window light, dark blue linen shirt, calm neutral expression, color film photography",
+    "regions": [],
+    "seed": 1204,
+    "steps": 20,
+    "width": 512
+  },
+  "mouth": [
+    145.95339963695278,
+    400.0149512240015,
+    36.241343699601956,
+    -0.10763734451126575
+  ],
+  "nose": [
+    132.16723932278154,
+    354.25870431919526
+  ]
+}

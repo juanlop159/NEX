@@ -1,0 +1,32 @@
+{
+  "eyes": [
+    [
+      80,
+      290,
+      30,
+      17
+    ],
+    [
+      179,
+      273,
+      32,
+      19
+    ]
+  ],
+  "closed": {
+    "width": 512,
+    "height": 512,
+    "steps": 18,
+    "seed": 1984,
+    "guidance": 6.0,
+    "prompt": "face of a mature woman with short white hair resting peacefully, both eyes completely closed, eyelids shut, sleeping, natural skin wrinkles and fine lines, soft window light, analog portrait photograph",
+    "negative": "eyes open, pupils, iris, gaze, looking at camera, dark shadows, wide eyes, awake, makeup, sunglasses, deformation, two people, text, logo",
+    "regions": []
+  },
+  "peaks": [
+    49,
+    141,
+    211,
+    299
+  ]
+}
