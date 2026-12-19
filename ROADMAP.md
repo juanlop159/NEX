@@ -312,3 +312,11 @@ cold hosted CPU run with a verified interruption, blind expression tests
 on new faces, gaze convergence and learned disocclusion on larger turns.
 The actor motions remain programmed. The token comparison covers CLI
 text only. The CPU replay starts from private states.
+
+[Orbit](tools/orbit/README.md) tests a roughly 31° turn in each direction
+over four shots. An SD 1.5 pass for each new side restores the occluded
+material. The paired controls isolate geometry and gaze. Try
+`python3 tests/orbit_check.py "$NEX" --probe`. The original cheek texture
+test misses Nai at frame 158. Two other pairings, a moving neck and
+shoulders, held-out observers and a cold hosted Ubuntu run remain open.
+The 99-token score covers CLI input for a fixed delivery using o200k_base.

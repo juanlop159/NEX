@@ -1,0 +1,7 @@
+# Órbita · Criterios anteriores a los ensayos
+
+Partir de los estados verificados del andén de Encuentro (Nai y Eli) y trasladar el mismo sistema al muelle (Luz y Nai). Conservar todas las variantes y fallos. Probar dos miradas opuestas con ángulo geométrico de al menos 30 grados y evaluar las transiciones hacia el extremo. Los ángulos ordenados no son mediciones de pose. Observar por separado la apertura, posición relativa de nariz y ojos, boca, estabilidad de un cuadro al siguiente, textura con la referencia frente a los otros actores y detección de caras con rasgos (objetivo ≥95 %). Mantener los criterios existentes en sus programas.
+
+Ensayar generación de la franja que no estaba visible con difusión SD 1.5. Comparar la misma pose con la geometría sola. Restringir la reparación a la zona de soporte y comprobar igualdad exacta del latente bloqueado. Rechazar artefactos visuales aunque pase la cuenta de caras. Comparar la mirada a un punto en el espacio con la que gira rígidamente con la cabeza. Validar la intersección de rayos de ambos ojos por cálculo externo, registrar los fallos de la imagen, evitar claims de contacto visual o identidad basados solo en matemática.
+
+Exigir que las consultas directas coincidan con la película y una segunda ejecución recupere el progreso sin difusión adicional. Medir el coste y la memoria en el equipo real, distinguir CPU local, Metal y Ubuntu externo, conservar el audio y los tiempos. Medir el texto intercambiado por asistentes por separado del cómputo. Los ejemplos de la investigación siguen en beta.

@@ -1,0 +1,53 @@
+# One unit is the measured distance between the eyes. The surface extends
+# over the temples into a second hemisphere, beyond the frontal texture.
+fn bump(t,r) {
+  let q=t/r;
+  return exp(0-q*q);
+}
+fn ease(t) {
+  let v=max(0,min(1,t));
+  return v*v*(3-2*v);
+}
+fn main() {
+  let nose=arg(0);
+  let mouth=arg(1);
+  let nx=arg(2);
+  let mx=arg(3);
+  let width=arg(4);
+  assert(nose>.28 && nose<1.05 && mouth>nose+.15 && mouth<1.63);
+  assert(abs(nx)<.24 && abs(mx)<.28 && width>=.96 && width<=1.36);
+  let j=0;
+  while j<=192 {
+    let y=(j-88)/56;
+    let jaw=ease((y-mouth+.44)/.99);
+    let w=width*(1-.23*jaw-.14*ease((0-y-.55)/.78));
+    let gain=ease((y+1.45)/.96)*(1-ease((y-mouth-.20)/.55));
+    let bridge=.139*bump(y-nose*.55,.33);
+    let tip=.239*bump(y-nose,.162);
+    let brow=.064*bump(y+.26,.122);
+    let socket=.078*bump(y,.166);
+    let cheek=.054*bump(y-.43,.29);
+    let lips=.122*bump(y-mouth,.244);
+    let chin=.119*bump(y-mouth-.38,.227);
+    let row=array(324);
+    row[0]=w;row[1]=gain;row[2]=y;
+    let i=0;
+    while i<=320 {
+      let arc=(i-160)*.015;
+      let x=w*sin(arc);
+      let z=w*cos(arc);
+      if z>0 {
+        let detail=bridge*bump(x-nx*.59,.188)+tip*bump(x-nx,.219);
+        detail=detail+(brow-socket)*bump(abs(x)-.49,.32);
+        detail=detail+cheek*bump(abs(x)-.59,.41);
+        detail=detail+lips*bump(x-mx,.49)+chin*bump(x-mx,.47);
+        z=z+detail*ease(z/.51);
+      }
+      row[3+i]=z;
+      i=i+1;
+    }
+    print(row);
+    j=j+1;
+  }
+  return 0;
+}

@@ -1,0 +1,222 @@
+{
+  "a": {
+    "receipt": "49583bd266573108d24cc315be842fd647b0c965317a10261e547deb65402ea7",
+    "result": {
+      "copied": 0,
+      "frames": 280,
+      "recovered": 0,
+      "seconds": 68.83,
+      "unet": 0
+    },
+    "task": {
+      "audio": "98b846ff8dd7e4cc282854e3f3a55f4c81395b6f58fe126a67ac3f7f9c917b1e",
+      "job": {
+        "cuts": [
+          82,
+          146,
+          211
+        ],
+        "degrees": 32,
+        "delay": 56,
+        "distance": 17,
+        "leave": 1,
+        "lift": 0.01,
+        "near": 1,
+        "pair": [
+          "nai",
+          "eli"
+        ],
+        "place": "rail",
+        "seeds": [
+          8311,
+          8391
+        ],
+        "start": 7,
+        "version": "nex-orbit/1",
+        "voice": 5
+      },
+      "line": "Nai Eli tren",
+      "name": "a",
+      "reuse": 0,
+      "source": null,
+      "type": "film"
+    }
+  },
+  "b": {
+    "receipt": "58411ae3c5015e7e49e86aab101bf8c53a79efcf8e743812e65f035d9ed57944",
+    "result": {
+      "copied": 232,
+      "frames": 280,
+      "recovered": 0,
+      "seconds": 28.63,
+      "unet": 0
+    },
+    "task": {
+      "audio": "feb58c71b320ac5770f3decfb10aaeadb6b57311496737a7ff50b98393571d7f",
+      "job": {
+        "cuts": [
+          82,
+          146,
+          211
+        ],
+        "degrees": 32,
+        "delay": 56,
+        "distance": 17,
+        "leave": 0,
+        "lift": 0.01,
+        "near": 1,
+        "pair": [
+          "nai",
+          "eli"
+        ],
+        "place": "rail",
+        "seeds": [
+          8311,
+          8391
+        ],
+        "start": 7,
+        "version": "nex-orbit/1",
+        "voice": 5
+      },
+      "line": "sostiene",
+      "name": "b",
+      "reuse": 232,
+      "source": "a",
+      "type": "film"
+    }
+  },
+  "c": {
+    "receipt": "11cc52e009fe0c63dd9f0319f8c425a41ae8588002025ceeb7fa573e65292b21",
+    "result": {
+      "copied": 0,
+      "frames": 280,
+      "recovered": 0,
+      "seconds": 66.3,
+      "unet": 0
+    },
+    "task": {
+      "audio": "b29ebeebbb0f3ba6ab979f4bec105dafa53632916c14aa8e274a58f64b27bf38",
+      "job": {
+        "cuts": [
+          82,
+          146,
+          211
+        ],
+        "degrees": 32,
+        "delay": 56,
+        "distance": 17,
+        "leave": 1,
+        "lift": 0.01,
+        "near": 1,
+        "pair": [
+          "luz",
+          "nai"
+        ],
+        "place": "pier",
+        "seeds": [
+          8337,
+          8311
+        ],
+        "start": 7,
+        "version": "nex-orbit/1",
+        "voice": 1
+      },
+      "line": "Luz Nai muelle cuerdas",
+      "name": "c",
+      "reuse": 0,
+      "source": null,
+      "type": "film"
+    }
+  },
+  "f": {
+    "files": {
+      "frame_040.png": "57575107b06725d98923c07aaf70c18011a855e639fa6562e5adae81514e5786",
+      "frame_061.png": "731146af4f4082f16936498dde512a22ca7d45b51a8fde0083da75ec98a1e622",
+      "frame_132.png": "b59c4047a207c69af5789a9469b9fbb8a9cdb3907ee870ffe9e5833091a23dcd",
+      "frame_158.png": "400f7cfa8cced6d0b48c1be7110e36dd1e1f1768f9bb1973cc95725f597b24f4",
+      "frame_217.png": "9c4ecd4c8991530fd8c0a714195cfd370227aa0ea48c3c6dc200c8fdb548cb86",
+      "frame_250.png": "f40c8e4c37da43a0c6e2532cc5709e2429c9f3b51932702816a2e047bce4ac96"
+    },
+    "task": {
+      "name": "f",
+      "source": "a",
+      "ticks": [
+        40,
+        61,
+        132,
+        158,
+        217,
+        250
+      ],
+      "type": "photo"
+    }
+  },
+  "g": {
+    "files": {
+      "frame_040.png": "947cf278776e61ac12c80b3f4662014d7557eb9f15787b290e63a479d4b296f5",
+      "frame_061.png": "147fa42e995339ddf52fa469113f394c35296398acea7ddaa3f4adec7ee20aa3",
+      "frame_132.png": "16c242736c0ae3609b3c331b1cbfc14769e64d98945e669cd503ef4d159bd1ee",
+      "frame_158.png": "a9371388e8e7922ef007ffe3797fa7893815a1146abff20dc84e03b6f3f79bdc",
+      "frame_217.png": "673f3babc438c4ddc8bf8c52f486705f88773c8cd795fb274a54ae151c2be963",
+      "frame_250.png": "3c8729a7bdcaa6615a70a3f0e10de9b6a616b741c1278db19f8fe07f5d18d074"
+    },
+    "task": {
+      "name": "g",
+      "source": "c",
+      "ticks": [
+        40,
+        61,
+        132,
+        158,
+        217,
+        250
+      ],
+      "type": "photo"
+    }
+  },
+  "h": {
+    "files": {
+      "frame_250.png": "8411a5ba367707a69e24e370a3c8c238022aff4cc39fe0710a121e129766db44"
+    },
+    "task": {
+      "name": "h",
+      "source": "b",
+      "ticks": [
+        250
+      ],
+      "type": "photo"
+    }
+  },
+  "m": {
+    "files": {
+      "accent.wav": "6008a92d8974f15a72eeee6cdbbde8d56e8636abd3c7568fc60d34bd471df4e8",
+      "air.wav": "d59dca1e9d0345f68f4cdf0f5c754d70778b2108e8a7147ef8e5b00534bdf1a4",
+      "music.wav": "7506ded4c36c2e0b3c419cb8ef4ed50f6e65ef75e72ab312773f20d499b11a30",
+      "resonance.wav": "7a9f7b527aa691b6ed6ca0e6d2f9494f9e3e773324a75cc392c809341c692e64"
+    },
+    "task": {
+      "name": "m",
+      "source": "a",
+      "stems": [
+        "music",
+        "air",
+        "accent",
+        "resonance"
+      ],
+      "type": "sound"
+    }
+  },
+  "n": {
+    "files": {
+      "music.wav": "7b344069dd0bbca11cbc862ceaf6427f4442abaff1a9b78b33d2aab3af36fbba"
+    },
+    "task": {
+      "name": "n",
+      "source": "c",
+      "stems": [
+        "music"
+      ],
+      "type": "sound"
+    }
+  }
+}

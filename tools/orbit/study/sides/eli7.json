@@ -1,0 +1,59 @@
+{
+  "control": "5a4efd25fcc291d9d0bb9789e8f1686b28195a1a09a7648b190eee3ad41f2ca7",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 4710717520
+  },
+  "identity": {
+    "backend": "metal",
+    "base": "e53c279c0f0080282891554e6a2955245c60640276f0571132cf59cb4eeb7ac7",
+    "hidden": 80,
+    "mask": "6512af3d89b57ab574550fc4c42d370a3797c45718ffa866e2dd302b36d8fd7c",
+    "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+    "plate": "5d60465f02915ae22a733d27e41799b33d8f56697dda6c5ca37365173b99654a",
+    "request": {
+      "job": {
+        "guidance": 5.2,
+        "height": 512,
+        "negative": "deformed face, duplicate eyes, double face, extra ear, illustration, lettering, open mouth, blur, watermark",
+        "prompt": "close up portrait of one adult man with short dark brown hair, short beard, charcoal wool coat, three quarter view facing left, anatomically correct, realistic skin and hair texture, film photograph, night",
+        "regions": [],
+        "seed": 8391,
+        "steps": 16,
+        "width": 768
+      },
+      "start": 7,
+      "yaw": -32
+    },
+    "source": {
+      "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+      "mesh.py": "9ed7511bde6aba5de044d06579fc532c9449b368f0bb3b84a531b8053bb55a99",
+      "sculpt.py": "7f27688405e8df37febff4b95303c51f7e701d9685661b84ff138843ff7edf3f",
+      "shell.nex": "169ac2aa6bf4bdcb76d34866ff9f29bdf2439dfd8e7a6ce99067ab25fa9de988"
+    },
+    "version": "nex-orbit-key/1",
+    "weights": {
+      "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+      "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+      "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+    }
+  },
+  "locked": 5157,
+  "matte": "c0b19bb46d76a689a6396b995e9613eb9ebfb756fd4598501ec29a1960ee5953",
+  "plate_steps": 0,
+  "png": "1676dabaf9a8c0ae408da1a7a5b80245eee699d60dd92bcf111b10f80e81bd00",
+  "rss_bytes": 1114767360,
+  "seconds": 20.342950375285,
+  "sha256": "b0b08c90b1269fe81949662b32c9088c187403b887a6838120beb1aa2585b7fa",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "cca900c05c16f1d105d7c2a27b40e9347b3a77f4a35ec73cc1536a8dbe93f2e8",
+      "positive_prompt_sha256": "19c9272e2666c34bff236e92c6af978f237e8e0f53574a008b62522154a5740c",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 9
+}

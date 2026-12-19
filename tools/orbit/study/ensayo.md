@@ -1,0 +1,3 @@
+# Prueba de geometría ocular · segunda pasada
+
+El primer estudio se conserva íntegro. Detectamos una confusión de texturas en el cuadro 158 y alargamiento de un iris. Ensayar en la segunda pasada dos apoyos orbitarios en la malla, conservando ojos y párpados en el mismo espacio. Comparar contra la primera pasada los ocho giros de dos escenas, las texturas de control y los parpadeos, sin usar las referencias en la generación. Rechazar la promoción si cae el total de coincidencias de textura o la separación de pupilas respecto del control rígido deja de tener la dirección prevista. Las muestras son exploratorias. Dejar las dos versiones, incluidos los defectos.
