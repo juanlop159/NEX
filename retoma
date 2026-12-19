@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Finish a local Lumen scene without repeating the direction or enabling diffusion."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT=Path(__file__).resolve().parent
+
+
+def run():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('scene',type=Path)
+    p.add_argument('--cache',type=Path,default=Path('reparto'))
+    p.add_argument('--nex',type=Path)
+    p.add_argument('--photos',action='store_true',help='also select four photos into scene/picks')
+    a=p.parse_args()
+    source,final,picks=(a.scene/name for name in ('control','final','picks'))
+    pause=final/'progress.json'
+    if any(f.is_symlink() for f in (a.scene,source,final,pause,source/'result.json',final/'result.json',picks)):
+        p.error('linked scene')
+    if a.photos and picks.exists():
+        p.error('picks already exist')
+    if not pause.is_file() or pause.stat().st_size>4_000_000 or not (source/'result.json').is_file():
+        p.error('expected a Lumen scene with completed control and a final checkpoint')
+    if (final/'result.json').exists():
+        p.error('scene complete, use lumen --from with --photos')
+    # Read only the role. Never load an executable, command, prompt, budget,
+    # output path or model path from the receipt. Lumen checks the full identity.
+    proof=json.loads(pause.read_text())['identity']['lumen']
+    actor=proof['actor']
+    if (proof['version']!='nex-lumen/1' or proof['tint'] is not None or
+            not isinstance(actor,str) or not re.fullmatch('[a-z][a-z0-9]{0,23}',actor)):
+        p.error('expected an untinted Lumen scene')
+    cmd=[ROOT/'lumen','--from',source.resolve(),'--cache',a.cache.resolve(),'--actor',actor]
+    if a.cache.is_symlink():
+        p.error('linked cache')
+    if a.nex:
+        cmd+=['--nex',a.nex.resolve()]
+    def call(*args):
+        line=subprocess.check_output([*cmd,*args],env=dict(os.environ,NEX_NO_UPDATE='1'))
+        msg=json.loads(line)
+        if msg['unet']!=0:
+            raise ValueError('unexpected diffusion')
+        return msg
+    reply=call('-o',final.resolve(),'--resume')
+    if a.photos:
+        reply['photos']=call('-o',picks.resolve(),'--photos')['frames']
+    print(json.dumps(reply,separators=(',',':')))
+
+
+if __name__=='__main__':
+    try:
+        run()
+    except subprocess.CalledProcessError as e:
+        sys.exit(e.returncode)
+    except (KeyError,ValueError,TypeError,OSError,RecursionError) as e:
+        raise SystemExit('invalid scene: '+str(e))

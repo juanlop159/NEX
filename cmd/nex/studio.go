@@ -18,6 +18,7 @@ const studioMaxSide = 4000
 
 var studioArities = map[string]int{
 	"img_raster": 5,
+	"img_surface": 7,
 	"tensor_pack_f32": 1,
 	"image_read": 1,
 	"img_scale":  5,
@@ -89,6 +90,8 @@ func clamp01(x float64) float64 {
 
 func studioBuiltin(s string, a []Val) Val {
 	switch s {
+	case "img_surface":
+		return studioSurface(a[0].arr(), a[1].int(), a[2].int(), a[3].arr(), a[4].int(), a[5].int(), a[6].arr())
 	case "img_raster":
 		return studioRaster(a[0].int(), a[1].int(), a[2].arr(), a[3].int(), a[4].arr())
 	case "tensor_pack_f32":

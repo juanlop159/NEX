@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es-MX">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lumen · NEX</title>
+<style>
+:root{color-scheme:dark;--ink:#f3f1e9;--dim:#b0b4b2;--edge:#303948;--lime:#9bebef}
+*{box-sizing:border-box}body{font:16px system-ui;background:#0d1119;color:var(--ink);margin:0}
+main{max-width:1080px;margin:auto;padding:clamp(12px,3vw,35px)}
+header,.line,nav,.sides{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid var(--edge);padding:0 0 14px}
+small,output,.label{font:13px ui-monospace,monospace;letter-spacing:.04em}
+small{color:var(--lime)}h1{font:normal clamp(32px,5vw,56px)/1.04 Georgia;margin:22px 0 8px;letter-spacing:-.035em}
+p{margin:9px 0 18px;line-height:1.5;color:var(--dim)}button,select,a{min-height:44px;color:inherit;
+font:inherit;background:transparent;border:1px solid var(--edge);border-radius:8px;padding:9px 14px;cursor:pointer}
+select{max-width:100%}option{background:#181a19}button[aria-pressed=true],#play{background:var(--lime);color:#0a1820}
+a{display:inline-flex;align-items:center;text-decoration:none}button:hover,a:hover,select:hover{border-color:var(--lime)}
+:focus-visible{outline:3px solid #ffc681;outline-offset:3px}.stage{background:black;aspect-ratio:16/9;overflow:hidden;position:relative;
+border-radius:10px;--cut:44%;isolation:isolate}.stage video{position:absolute;inset:0;width:100%;height:100%;transform-origin:var(--eye,45%) 27%}
+.stage.zoom video{transform:scale(1.9)}#wrap{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#divider{position:absolute;left:var(--cut);top:0;height:100%;width:2px;background:var(--lime);transform:translateX(-50%)}
+#divider:after{content:'↔';position:absolute;top:68%;left:1px;transform:translate(-50%,-50%);border-radius:50%;
+font:600 20px/36px system-ui;text-align:center;width:36px;color:#101312;background:var(--lime)}
+#split{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:pan-y}
+.stage:focus-within{outline:3px solid #ffc681}.sides{justify-content:space-between;margin:12px 0 7px}.sides b{color:var(--lime)}
+#track{flex:1;min-width:92px;min-height:44px;accent-color:var(--lime);cursor:pointer}
+.controls{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-top:6px}
+article{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin-top:18px;border-top:1px solid var(--edge);padding:18px 0}
+article div{flex:1 1 250px}strong{font-weight:570}article p{font-size:15px}output{min-width:75px;text-align:right}
+#notice:not(:empty){padding:10px;border-left:3px solid #ff9767;color:var(--ink)}
+@media(max-width:550px){body{font-size:14px}button,a,select{padding:8px 10px}.sides .label{font-size:11px}nav{gap:5px}
+.line{gap:6px}header{gap:12px}p{line-height:1.4}h1{margin-top:16px}article{gap:0}}
+details{cursor:pointer;border-top:1px solid var(--edge);padding:16px 0}footer{margin-top:14px}#counts,#gaze{font-variant-numeric:tabular-nums;color:var(--lime)}
+</style>
+<main>
+<header><small>NEX　/　LUMEN　·　β</small>
+<nav aria-label="Protagonista"><button data-id="ciro" aria-pressed="true">Ciro</button><button data-id="natural" aria-pressed="false">Inés</button><button data-id="ines" aria-pressed="false">Inés con tinte</button>
+<button data-id="luz" aria-pressed="false">Luz</button><button data-id="nai" aria-pressed="false">Nai</button></nav></header>
+<h1 id="title">Ciro en el muelle</h1>
+<p id="hint">Desliza la línea sobre los ojos. A la izquierda está la toma original y a la derecha, la luz y la textura de Lumen.</p>
+<div class="line"><button id="zoom" aria-pressed="false">Acercar</button><button id="audio" aria-pressed="false">Sonido</button>
+<a id="save" download>Guardar MP4</a></div>
+<p id="notice" role="alert"></p>
+<div class="sides"><span class="label" id="side">ORIGINAL</span><b class="label">LUMEN</b></div>
+<div class="stage" id="stage"><video id="right" playsinline preload="auto" muted></video>
+<div id="wrap"><video id="left" playsinline preload="auto" muted></video></div><div id="divider"></div>
+<input id="split" type="range" aria-label="Porcentaje visible de la versión izquierda" min="0" max="100" value="44"></div>
+<div class="controls"><button id="play">Reproducir</button><input id="track" type="range" min="0" max="279" value="158" aria-label="Fotograma">
+<output id="tick" for="track">158 / 279</output></div>
+<div class="line" id="marks">
+<button data-k="0">Frente</button><button data-k="61">Giro</button><button data-k="158">Mirada</button>
+<button data-k="170">Parpadeo</button><button data-k="208">Regreso</button>
+<button id="eye">Pupilas</button><button id="loss">Revisar pérdida</button></div>
+<article><div><strong id="host"></strong><p id="counts" aria-live="polite"></p><p id="loss-info"></p></div>
+<div><strong>Movimiento de las pupilas</strong><p id="gaze"></p><p id="read"></p></div></article>
+<details><summary>Cómo leer los resultados</summary>
+<p>Medimos los cuadros 146 a 210. Una coincidencia significa que la textura facial se acercó más al retrato previsto que a los demás candidatos. No certifica identidad.</p>
+<p>La segunda diferencia de la posición de cada pupila respecto al contorno del ojo mide cambios bruscos. Incluye movimiento intencional y ruido de Vision. Se excluyen los parpadeos programados. Pulsa Pupilas para revisar el mayor cambio de Lumen y usa las flechas sobre la barra de tiempo para avanzar de cuadro en cuadro.</p>
+<p>Actores ficticios generados desde texto. NEX usa geometría aproximada y estados neuronales. Conserva las cuatro pistas de audio y los cuadros originales de la segunda persona antes de la compresión.</p></details>
+<footer><small>704 × 396　/　20 FPS　/　14 S　/　ESTÉREO</small></footer>
+</main>
+<script src="study/results.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const L=$('left'),R=$('right'),stage=$('stage'),track=$('track');
+let id='ciro',t=158,playing=false,generation=0,anim;
+function label(k){
+ t=Math.min(279,Math.max(0,k));track.value=t;$('tick').textContent=t+' / 279';
+ for(const b of document.querySelectorAll('[data-k]'))b.setAttribute('aria-pressed',Number(b.dataset.k)===t)
+}
+function stop(){playing=false;cancelAnimationFrame(anim);L.pause();R.pause();$('play').textContent='Reproducir'}
+function seek(k){stop();label(k);for(const v of [L,R])if(v.readyState>=1)v.currentTime=(t+.15)/20}
+function fail(){stop();$('notice').textContent='No se pudo abrir la película. Descomprime la carpeta completa y verifica los archivos de video.'}
+const notes={
+ ciro:['Ciro en el muelle','Revisa la barba y el ojo en sombra. Se ven líneas verticales en el borde de la cara.',34],
+ natural:['Inés en el muelle','El material de partida deja manchas en la piel y junto a los labios.',44],
+ ines:['Inés con tinte','Se reutilizó el pigmento de Prisma. Compara el contorno de los labios con la versión de Inés sin tinte.',44],
+ luz:['Luz en el muelle','Mejora la coincidencia de textura, pero aumenta la variación de las pupilas. Revisa el ojo del lado en sombra.',46],
+ nai:['Nai en el andén','El control usa los PNG de Linux y el mismo codificador de la Mac. Observa el ojo lejano durante el giro.',44]
+};
+function load(){
+ stop();++generation;$('notice').textContent='';
+ const {control:a,lumen:b,loss}=window.lumen[id];
+ const [title,note,x]=notes[id],actor=id==='natural'?'ines':id;
+ $('title').textContent=title;$('read').textContent=note;
+ stage.style.setProperty('--eye',x+'%');stage.style.setProperty('--cut',x+'%');$('split').value=x;
+ $('host').textContent='Coincidencias de textura en 65 cuadros';
+ $('counts').textContent='PNG  '+a.png+' → '+b.png+'   ·   MP4  '+a.mp4+' → '+b.mp4;
+ $('gaze').textContent=(a.gaze[3]/1000).toFixed(3)+' → '+(b.gaze[3]/1000).toFixed(3)+' px/cuadro² · '+b.gaze[0]+' intervalos';
+ $('loss').hidden=!loss.length;
+ $('loss').textContent='Revisar '+loss.join('–');
+ $('loss-info').textContent=loss.length?'En los cuadros '+loss.join(' a ')+', el MP4 original conserva la coincidencia y Lumen la pierde.':'';
+ for(const button of document.querySelectorAll('[data-id]'))button.setAttribute('aria-pressed',button.dataset.id===id);
+ const before=(actor==='ines'||actor==='luz'?'../prism/':'')+'study/'+actor+'/before.mp4';
+ for(const [v,f] of [[L,before],[R,'study/'+id+'/final.mp4']]){
+  v.onerror=fail;v.onloadedmetadata=()=>{v.currentTime=(t+.15)/20};
+  v.src=f;
+ }
+ $('save').href=R.src;$('save').download='NEX-'+id+'.mp4';label(t)
+}
+function step(){
+ if(!playing)return;
+ if(R.ended){stop();label(279);return}
+ if(Math.abs(L.currentTime-R.currentTime)>.045&&!L.seeking)L.currentTime=R.currentTime;
+ label(Math.floor(R.currentTime*20));anim=requestAnimationFrame(step)
+}
+$('play').onclick=async()=>{
+ if(playing){seek(t);return}
+ if(t>=279)seek(0);
+ const g=generation;playing=true;
+ try{await Promise.all([L.play(),R.play()]);if(g===generation&&playing){$('play').textContent='Pausa';step()}}
+ catch(e){if(g===generation&&playing)fail()}
+};
+$('audio').onclick=()=>{R.muted=!R.muted;$('audio').setAttribute('aria-pressed',!R.muted)};
+$('zoom').onclick=()=>$('zoom').setAttribute('aria-pressed',stage.classList.toggle('zoom'));
+$('split').oninput=e=>stage.style.setProperty('--cut',e.target.value+'%');
+track.oninput=()=>seek(Number(track.value));
+$('loss').onclick=()=>seek(window.lumen[id].loss[0]);
+$('eye').onclick=()=>seek(window.lumen[id].lumen.gaze[2]);
+document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{id=b.dataset.id;label(158);load()});
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>seek(Number(b.dataset.k)));
+load()
+</script>
+</html>

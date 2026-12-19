@@ -1,0 +1,44 @@
+# One 65-frame shot. Coordinates are pupil minus eyelid centroid, in
+# thousandths of a pixel. Skip triples crossing a blink or a missing pupil.
+use "../../lib/json.nex";
+fn main() {
+    let rows=json_parse(read("gaze.json"));
+    assert(len(rows)==65);
+    let total=0;let peak=0;let at=0-1;let used=0;let absent=0;
+    let k=0;
+    while k<65 {
+        let row=rows[k];
+        assert(len(row)==6 && row[0]==146+k);
+        assert(row[1]==0 || row[1]==1 || row[1]==2);
+        if row[1]==2 {absent=absent+1;}
+        let j=2;
+        while j<6 {
+            assert(abs(row[j])<=704000 && floor(row[j])==row[j]);
+            j=j+1;
+        }
+        if k>=2 {
+            if rows[k-2][1]==1 && rows[k-1][1]==1 && row[1]==1 {
+                let energy=0;
+                j=2;
+                while j<6 {
+                    let d=row[j]-2*rows[k-1][j]+rows[k-2][j];
+                    energy=energy+d*d;
+                    j=j+1;
+                }
+                if energy>peak || used==0 {peak=energy;at=145+k;}
+                used=used+1;total=total+energy;
+            }
+        }
+        k=k+1;
+    }
+    assert(used>0);
+    let summary=array(4);
+    summary[0]=used;summary[1]=absent;summary[2]=at;
+    summary[3]=floor(sqrt(total/(2*used))+.5);
+    let line=concat("[",text(summary[0]));
+    line=concat(line,concat(",",text(summary[1])));
+    line=concat(line,concat(",",text(summary[2])));
+    line=concat(line,concat(",",text(summary[3])));
+    print(concat(line,"]"));
+    return 0;
+}

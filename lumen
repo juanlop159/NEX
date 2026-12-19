@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Plan by default. Render from a short direction or finish a local Faro take."""
+import argparse
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+
+ROOT=Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT/'tools/lumen'))
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+
+
+def parse():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('line',nargs='?')
+    p.add_argument('-o','--out',type=Path)
+    p.add_argument('--from',dest='source',type=Path)
+    p.add_argument('--new',help='English description of the first named adult actor')
+    p.add_argument('--seed',type=int)
+    p.add_argument('--actor',type=str.lower)
+    p.add_argument('--cache',type=Path,default=Path('reparto'))
+    p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    p.add_argument('--pause',type=int)
+    p.add_argument('--resume',action='store_true')
+    p.add_argument('--photos',action='store_true',help='select four frames from a completed source')
+    p.add_argument('--tint',action='store_true',help='require a matching cached Prisma material')
+    group=p.add_mutually_exclusive_group()
+    for key in ('cpu','metal','cuda'):
+        group.add_argument('--'+key,type=int,metavar='LIMIT')
+    a=p.parse_args()
+    a.backend=next((k for k in ('cpu','metal','cuda') if getattr(a,k) is not None),None)
+    a.steps=getattr(a,a.backend) if a.backend else 0
+    a.nex=a.nex.resolve()
+    if not __debug__ or not a.nex.is_file() or not os.access(a.nex,os.X_OK):
+        p.error('build NEX with --scene and enable assertions')
+    if bool(a.source)==bool(a.line) or a.steps<0:
+        p.error('supply one scene or --from, nonnegative budget')
+    if a.source and (a.backend or a.new is not None or a.seed is not None):
+        p.error('no sampling options on existing footage')
+    if a.source is None and (a.photos or a.tint):
+        p.error('select --from for four stills or a verified tint')
+    if a.seed is not None and not a.new:
+        p.error('seed requires --new')
+    if a.pause is not None and not 0<a.pause<(4 if a.photos else 280):
+        p.error('invalid pause')
+    if not a.out and (a.pause or a.resume):
+        p.error('choose output')
+    if a.out and (not a.source and not a.backend or not a.photos and not shutil.which('ffmpeg')):
+        p.error('select a generation backend for new footage and supply ffmpeg for movies')
+    if a.source and (a.source.is_symlink() or not a.source.is_dir()):
+        p.error('missing source')
+    if a.out:
+        paths=[a.out,a.weights,a.cache]
+        if a.source:
+            paths.append(a.source)
+        for i,path in enumerate(paths):
+            if path.is_symlink() or path.name in ('','.','..'):
+                p.error('use dedicated directories')
+            u=path.resolve()
+            for other in paths[:i]:
+                v=other.resolve()
+                if u==v or u in v.parents or v in u.parents:
+                    p.error('separate inputs and output')
+        if a.out.exists()!=a.resume:
+            p.error('new output or --resume')
+    return a
+
+
+def run(a):
+    from chart import control,beacon,require,orbit,m
+    from casting import plan,compile_scene,render
+    from finish import grade
+    from types import SimpleNamespace
+    if a.source:
+        if not a.out:
+            d,_,_,_=control(a.nex,a.source)
+            pair=d['identity']['take']['job']['pair']
+            require(not a.actor or a.actor in pair,'actor outside scene')
+            return dict(pair=pair,frames=4 if a.photos else 280,max_unet=0)
+        return grade(a,a.source)
+    require(a.line.strip(),'empty direction')
+    person=None
+    if a.new is not None:
+        person=[a.line.split()[0].lower(),6431 if a.seed is None else a.seed,a.new]
+    take=plan(a.nex,a.line,person)
+    require(not a.actor or a.actor in take['job']['pair'],'actor outside scene')
+    compiled=compile_scene(a.nex,take,person)
+    limit=beacon.budget(a.cache,compiled[0])
+    if not a.out:
+        return dict(pair=take['job']['pair'],frames=280,max_unet=limit)
+    require(a.steps>=limit,'insufficient steps')
+    if not a.resume:
+        a.out.mkdir(parents=True)
+    source=a.out/'control'
+    cost=0
+    require(not source.is_symlink() and not (a.out/'final').is_symlink(),'linked take')
+    if a.resume and (source/'result.json').exists():
+        old=m.manifest(source/'result.json')['identity']
+        require(old['take']==take and old['casting']['person']==person and old['backend']==a.backend
+                and old['nex']==beacon.digest(a.nex),'different scene')
+    else:
+        first=SimpleNamespace(**dict(vars(a),out=source))
+        cost=render(first,take,compiled,person)
+    a.out=a.out/'final'
+    a.resume=a.resume and a.out.exists()
+    return dict(grade(a,source),unet=cost)
+
+
+if __name__=='__main__':
+    args=parse()
+    try:
+        import json
+        print(json.dumps(run(args),separators=(',',':')))
+    except (KeyError,OSError,ValueError,subprocess.CalledProcessError) as e:
+        raise SystemExit(str(e))

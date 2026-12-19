@@ -4,6 +4,8 @@
 <p align="center"><b>Programa más allá de los límites.</b></p>
 <p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — versión de desarrollo</a></p>
 
+[Lumen · beta de imagen, video y sonido](tools/lumen/README.md) incluye un visor local, instrucciones para asistentes y las pruebas con giros de cabeza bajo luz nocturna.
+
 ## Atlas de desarrollo
 
 [![Registro de desarrollo de NEX con evidencia](assets/atlas.png)](ROADMAP.md)
