@@ -1,0 +1,66 @@
+# Two light paths. A carriage or a harbour beam sweeps through a
+# stationary overcast fill. Track the lateral source in head space
+# without snapping to a constant direction at the cut.
+use "../../lib/json.nex";
+fn ease(u) {
+    let t=min(1,max(0,u));
+    return t*t*t*(10+t*(6*t-15));
+}
+fn main() {
+    let doc=json_parse(read("lamps.json"));
+    let frames=json_get(doc,"frames");
+    let speed=json_get(doc,"speed");
+    let density=json_get(doc,"density");
+    assert(len(frames)==280 && speed>=.6 && speed<=1.6);
+    assert(density>=0 && density<=1);
+    let history=array(len(frames));
+    let pupil=.485;
+    let follow=0;
+    let inertia=0;
+    let k=0;
+    while k<len(frames) {
+        let f=frames[k];
+        let yaw=f[0];
+        let side=f[1];
+        let carriage=f[2];
+        let beam=f[3];
+        let tint=f[4];
+        assert(abs(yaw)<=39 && abs(side)==1 && abs(carriage)<=1.4);
+        assert(beam>=0 && beam<=1 && tint>=0 && tint<=1);
+        let u=speed*(k/20);
+        let turn=1.39*u-.84;
+        let sweep=sin(turn);
+        let aperture=exp(-4.7*sweep*sweep);
+        let hot=aperture*(.43+.57*cos(turn)*cos(turn));
+        let response=ease((abs(yaw)-3)/24);
+        let offset=0-.98+.30*sweep+.16*carriage;
+        let key=side*(carriage*(1-response)+offset*response);
+        let height=0-.37-.23*beam-.11*cos(turn);
+        let power=min(.98,.07+.62*beam+.29*hot);
+        # Constriction responds faster than dilation. Preserve the
+        # trajectory even when the other actor owns the camera.
+        history[k]=power;
+        let target=.548-.255*history[max(0,k-4)];
+        let rate=.067;
+        if target<pupil {rate=.28;}
+        pupil=pupil+rate*(target-pupil);
+        # Damp the air disturbance that trails the sweeping light.
+        let wind=.56*sin(2.31*u)+.31*sin(4.44*u)+.13*cos(.59*u);
+        inertia=.76*inertia+.085*(wind-follow);
+        follow=follow+inertia;
+        let row=array(10);
+        row[0]=key;
+        row[1]=height;
+        row[2]=power;
+        row[3]=pupil;
+        row[4]=tint;
+        row[5]=side*sweep;
+        row[6]=hot;
+        row[7]=density;
+        row[8]=side*follow/sqrt(1+follow*follow);
+        row[9]=sweep*.82;
+        print(row);
+        k=k+1;
+    }
+    return 0;
+}

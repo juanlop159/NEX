@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Faro · Sala de proyección NEX</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--sand:#f4ebd9;--muted:#b6b5ac;--glow:#ffc576;--line:#38413f}
+body{margin:0;background:#101514;color:var(--sand);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:24px clamp(14px,4vw,56px) 56px}
+header,.bar,.projection,.panel,.scale{display:flex;gap:14px;align-items:center;justify-content:space-between}
+header,footer{font:12px/1.6 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}
+header{padding-bottom:16px;border-bottom:1px solid var(--line)}
+header strong{color:var(--glow);font-size:15px}header span{text-align:right}
+h1,h2{font:normal clamp(38px,6vw,73px)/1.06 Georgia,serif;letter-spacing:-.04em;margin:0}
+h2{font-size:clamp(27px,4vw,39px);margin:8px 0 18px}
+p{color:var(--muted);max-width:62ch;margin:.4em 0 1.1em}
+section{border-top:1px solid var(--line);margin-top:30px;padding-top:24px}
+.bar{margin:24px 0 22px;align-items:flex-end;flex-wrap:wrap}
+.bar p{margin:0;max-width:43ch}
+label,output,.meta{font:12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--glow)}
+.projection,.panel{align-items:flex-start;gap:24px}
+.projection>div:first-child,.panel>div:first-child{flex:1;min-width:0}
+aside{width:25%;min-width:200px}
+video,.stage{background:#060909;display:block;width:100%;aspect-ratio:16/9}
+video{object-fit:contain}
+button,a{min-height:44px;padding:9px 12px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:14px;letter-spacing:.01em;cursor:pointer;text-decoration:none;border-radius:4px;display:inline-flex;justify-content:center;align-items:center}
+button:hover,a:hover{border-color:var(--glow)}button[aria-pressed=true]{background:var(--glow);color:#1a1a13;border-color:var(--glow)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #8ccad1;outline-offset:3px}
+#takes{display:grid;gap:5px;margin:8px 0 12px}
+#takes button{justify-content:space-between;text-align:left;line-height:1.3}
+button small{font:12px ui-monospace,monospace;opacity:.88}
+#note,#reason{font-size:14px}
+.scale{margin:8px 0;flex-wrap:wrap;gap:6px}
+#jump,.group{display:flex;flex-wrap:wrap;gap:4px}
+#jump button,.group button{padding-inline:11px}
+#clock{font-variant-numeric:tabular-nums}
+#save{border:0;color:var(--glow);text-decoration:underline;text-underline-offset:4px}
+.stage{position:relative;overflow:hidden}
+.stage img{display:block;position:absolute;inset:0;width:100%;height:100%}
+#divider{position:absolute;inset:0 auto 0 50%;width:1px;background:white}
+#top{clip-path:inset(0 0 0 50%)}
+input[type=range]{display:block;width:100%;accent-color:var(--glow);margin:0;height:44px;cursor:ew-resize}
+.strips{width:clamp(210px,29%,310px)}
+.strips img{display:block;width:100%;margin:3px 0 10px;background:#222;aspect-ratio:3}
+small,.fine{font-size:13px;color:var(--muted)}button small{color:inherit}
+#chart{padding-bottom:8px}.row{display:grid;grid-template-columns:80px minmax(0,1fr) 48px;align-items:center;gap:12px;margin:8px 0;font-size:14px}
+.cells{display:flex;gap:2px;height:28px}
+.cells b{flex:1;background:#636869}.cells .ok{background:#8dd2c4}.cells b:nth-child(13){outline:1px solid white;outline-offset:2px}
+.duo{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr))}.duo img{width:100%;display:block}
+details{margin-top:24px;border-top:1px solid var(--line);padding:10px 0}
+summary{cursor:pointer;min-height:44px;padding:10px 0}
+code{color:var(--glow);overflow-wrap:anywhere}
+footer{margin-top:24px;color:var(--muted)}
+@media(max-width:800px){main{padding-top:14px}.projection,.panel{display:block}.bar{margin:18px 0;gap:10px}.bar p{font-size:14px}.strips,aside{width:100%;margin-top:12px}#takes{grid-template-columns:repeat(2,1fr)}#takes button{padding:7px}#takes small{font-size:11px}#jump{display:grid;grid-template-columns:repeat(4,1fr);width:100%}#jump button{padding-inline:3px!important}.strips{display:grid;grid-template-columns:1fr 1fr;gap:8px}.strips p{grid-column:span 2}button,a{font-size:13px}header{font-size:10px}.cells{gap:1px}.row{gap:6px;grid-template-columns:70px minmax(0,1fr) 40px;font-size:12px}.cells b:nth-child(13){outline-offset:0}#jump button{padding:6px 9px}.scale{margin:4px 0}}
+</style>
+<main>
+<header><strong>NEX / Faro</strong><span>Cine experimental · Beta</span></header>
+<div class="bar"><h1>Faro</h1><p>Dos miradas al pasar la última luz del tren. Cambia de toma conservando el instante y escucha el pulso que acompaña al barrido.</p></div>
+<div class="projection">
+<div>
+<video controls playsinline preload="auto" aria-label="Película de 14 segundos, con música sin diálogo"></video>
+<div class="scale"><output id="clock">000 / 279</output><a id="save" download>Guardar MP4 ↓</a></div>
+<div id="jump" aria-label="Instantes de la película"></div>
+</div>
+<aside><span class="meta">Proyección · 20 fps</span><div id="takes"></div><p id="note" aria-live="polite"></p></aside>
+</div>
+<section>
+<div class="meta">01 / Fotogramas</div>
+<h2>Donde cambia la cara</h2>
+<div class="scale"><div class="group" id="faces"></div><div class="group" id="poses"></div></div>
+<div class="panel">
+<div>
+<div class="stage"><img id="old" alt="Control con la iluminación anterior"><img id="top" alt="La misma pose con luz móvil y nuevas sombras"><div id="divider"></div></div>
+<input type="range" id="split" value="50" aria-label="Cuánto de la versión anterior queda visible">
+<div class="scale"><span>← Axis</span><a id="still" download>Guardar Faro ↓</a><span>Faro →</span></div>
+</div>
+<div class="strips">
+<div><span class="meta">Luz izquierda</span><img id="west" alt="Recorte de los ojos con luz desde la izquierda"></div>
+<div><span class="meta">Luz derecha</span><img id="east" alt="Misma pose, luz desde la derecha"></div>
+<p id="reason"></p>
+</div>
+</div>
+</section>
+<section>
+<div class="meta">02 / Caso de fallo</div>
+<h2>El puerto en la sien</h2>
+<p>El agua se coló en la vista lateral de Eli. Alterna las tomas de Niebla en el cuadro 78 para ver la intervención. Fíjate también en la textura que falta cerca de la oreja.</p>
+<div class="duo"><div><img src="study/night/frame_078.png" alt="Reflejos del puerto y cielo en la sien de Eli"><small>Vista lateral original</small></div><div><img src="study/repair/frame_078.png" alt="Vista de Eli tras corregir el muestreo en la sien"><small>Reconstrucción en ocho pasos</small></div></div>
+</section>
+<section>
+<div class="meta">03 / De 7.30 a 10.50 s</div>
+<h2>¿Qué pasa durante el giro?</h2>
+<p>Cada marca es un PNG del plano completo. Verde indica que la textura de la mejilla coincidió más con la del personaje esperado. La línea blanca señala el cuadro 158.</p>
+<div id="chart"></div>
+<p class="fine">El andén mejora con tres candidatos. En el muelle, con una cuarta referencia, Inés pierde siete coincidencias. Este indicador cambia con la iluminación y no demuestra que reconozcamos a la misma persona.</p>
+</section>
+<details><summary>Cómo se hizo</summary>
+<p>Dos personajes ficticios por película. NEX dirige cuatro planos, los párpados, la luz y la música. SD 1.5 genera los retratos y las superficies que se descubren al girar. La proyección usa geometría aproximada y un decodificador neuronal. Se ven costuras en la mandíbula y deformación del pelo. Todos los ejemplos miden 704 × 396.</p>
+<p><code>Nai Eli tren+asiente+pulso/pad/sostiene</code> pide un gesto con música, cambia el instrumento y después sostiene la mirada. La gramática admite un vocabulario limitado. Cada versión se guarda por separado.</p>
+</details>
+<footer>Faro / NEX · Sin conexión · 14 segundos por toma</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),v=document.querySelector('video')
+const axis='../axis/study/',here='study/'
+const films=[
+ [here+'station','Andén','Faro','Nai y Eli. Mira el reflejo en la pupila y el borde inferior del pelo al girar.'],
+ [axis+'station','Andén','Axis','Misma actuación y encuadre, con la luz de la versión anterior.'],
+ [axis+'hold','Luz fija','Control','El control inmoviliza la luz del tercer plano. Conserva más textura en esta prueba.'],
+ [here+'variants/1','Asiente','Pulso','El gesto modifica 25 cuadros. El sonido viaja con la luz.'],
+ [here+'night','Niebla','Original','Eli mira desde el muelle. En el cuadro 78 parte del puerto aparece dentro de la sien.'],
+ [here+'repair','Niebla','Retoque','Ocho pasos adicionales para la sien. El defecto disminuye, pero la textura se estira cerca de la oreja.'],
+ [here+'linux','Andén','Linux','Generación desde texto en CPU de Linux ARM64 con una caché vacía. El equipo físico es un Mac M4.'],
+ [here+'quay','Muelle','Inés','La textura de la piel se rompe en el giro. Prueba el cuadro 158 y el ojo más lejano.']
+]
+function button(parent,name,action,tag=''){
+ const b=document.createElement('button')
+ b.textContent=name
+ if(tag){const s=document.createElement('small');s.textContent=tag;b.append(s)}
+ b.onclick=()=>{action(b);if(parent!=='jump')for(const peer of $(parent).children)peer.setAttribute('aria-pressed',String(peer===b))}
+ $(parent).append(b);return b
+}
+let instant=0,resume=false,loading=false
+function film([src,name,tag,text]){
+ if(!loading){instant=v.currentTime;resume=!v.paused&&!v.ended}
+ loading=true
+ v.onloadedmetadata=()=>{v.currentTime=Math.min(13.95,instant);loading=false;if(resume)v.play().catch(()=>{})}
+ v.src=src+'/film.mp4'
+ $('save').href=v.src;$('save').download='NEX-'+name+'-'+tag+'.mp4'
+ $('note').textContent=text
+}
+films.forEach(row=>button('takes',row[1],()=>film(row),row[2]).dataset.film=row[0])
+$('takes').firstChild.click()
+function clock(){const k=Math.min(279,Math.floor(v.currentTime*20+.0001));$('clock').value=String(k).padStart(3,'0')+' / 279 · '+v.currentTime.toFixed(2)+' s'}
+v.ontimeupdate=clock
+v.onseeked=clock
+for(const [k,title] of [[0,'Inicio'],[61,'Giro'],[78,'Sien'],[116,'Gesto'],[132,'Perfil'],[158,'Luz'],[170,'Parpadeo'],[217,'Vuelta']]){
+ button('jump',title,()=>{resume=false;v.pause();instant=k/20;if(!loading)v.currentTime=instant;clock()}).dataset.t=k
+}
+let scene='station',pose=158
+function compare(){
+ const frame='/frame_'+String(pose).padStart(3,'0')+'.png'
+ $('old').src=(scene==='quay'?here+'original-ines':axis+scene)+frame
+ $('top').src=here+scene+frame
+ $('still').href=$('top').src
+ $('still').download='Faro-'+scene+'-'+pose+'.png'
+ for(const lamp of ['west','east'])$(lamp).src=here+'lamps/'+scene+'_'+pose+'_'+lamp+'.png'
+ $('reason').textContent=scene==='quay'&&[61,158].includes(pose)?
+ 'Aquí el máximo de contraste del ojo derecho de la imagen viaja en la dirección contraria. El retrato de partida ya muestra reflejos fuertes.':
+ 'Solo se invirtió la dirección horizontal de la lámpara. Un máximo de contraste también puede corresponder a una pestaña.'
+}
+for(const [key,label] of [['station','Andén'],['pier','Muelle · Luz'],['quay','Muelle · Inés']])button('faces',label,()=>{scene=key;compare()}).dataset.scene=key
+for(const k of [61,132,158,217])button('poses',k,()=>{pose=k;compare()}).dataset.pose=k
+$('faces').firstChild.click();$('poses').children[2].click()
+$('split').oninput=e=>{const x=e.target.value+'%';$('top').style.clipPath='inset(0 0 0 '+x+')';$('divider').style.left=x}
+const tracks=[
+ ['Nai · Axis','00000000000000100000000000000001000000001111111111111111111111111'],
+ ['Nai · Faro','00011111101011111111000100101100010111111111111111111111111111111'],
+ ['Inés · Axis','11101100001000100100000111111010010111111111111111111111111111111'],
+ ['Inés · Faro','11000001101000000010001111000100000010111111111111111111111111111']
+]
+for(const [who,line] of tracks){
+ const row=document.createElement('div');row.className='row'
+ const count=line.split('1').length-1
+ row.textContent=who;row.setAttribute('aria-label',who.replace('· Axis','en Axis').replace('· Faro','en Faro')+', '+count+' de 65')
+ const cells=document.createElement('div');cells.className='cells'
+ for(const val of line){const bar=document.createElement('b');bar.className=val==='1'?'ok':'';cells.append(bar)}
+ row.append(cells,count+'/65');$('chart').append(row)
+}
+</script>
+</html>

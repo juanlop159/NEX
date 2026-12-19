@@ -1,0 +1,36 @@
+# One editorial selection from each continuous shot.
+# Read uniform controls to avoid decoding the entire sequence for stills.
+use "../../lib/json.nex";
+fn main() {
+    let doc=json_parse(read("contact.json"));
+    let frames=json_get(doc,"frames");
+    let theme=json_get(doc,"theme");
+    assert(theme=="giro" || theme=="reflejo" || theme=="gesto");
+    assert(len(frames)==280);
+    let shots=array(4);
+    let high=array(4);
+    let k=0;
+    while k<280 {
+        let row=frames[k];
+        let shot=row[0];
+        assert(shot>=0 && shot<=3 && floor(shot)==shot);
+        # Select open eyes, avoid cut boundaries. Charge for velocity
+        # when choosing a print, reward it when choosing a gesture.
+        if k>=3 && k<277 && row[1]<.05 && frames[k-3][0]==shot && frames[k+3][0]==shot {
+            let motion=abs(frames[k-1][2]-frames[k+1][2]);
+            let head=abs(row[2])/32;
+            let score=1+head+.15*row[3]-.05*motion;
+            if theme=="reflejo" {score=1+.80*row[4]+.25*row[3]+.05*head-.04*motion;}
+            if theme=="gesto" {score=1+row[5]+.33*row[6]+.07*motion;}
+            if score>high[shot] {high[shot]=score;shots[shot]=k;}
+        }
+        k=k+1;
+    }
+    k=0;
+    while k<4 {
+        assert(high[k]>0);
+        k=k+1;
+    }
+    print(shots);
+    return 0;
+}

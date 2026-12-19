@@ -15,6 +15,7 @@ for the local workflows below.
 
 | Task | Route | Current boundary |
 | --- | --- | --- |
+| Moving night lights, selected stills and panned music | [Faro beta](../tools/beacon/README.md) | Up to five incremental takes. Includes a held-out regression, exact scene arithmetic and a known native AAC discrepancy. |
 | Articulated night portraits, nod and light edits | [Axis beta](../tools/axis/README.md) | Five offline takes, a hosted triangle rasterizer and an incremental audio edit. One of eight original turn probes still misses. |
 | Night dialogue without speech | [Orbit beta](../tools/orbit/README.md) | Two fictional actors, four reverse angles, binocular gaze, diffusion of newly exposed surfaces, stereo music and compact frame selects. Includes a 14-second viewer and a known identity failure. |
 | Two faces in one shot | [Duet beta](../tools/duet/README.md) | Two fitted actors in one SD field, a response edit, two locations and a compact batch for photos, music and eight-second films. Includes an offline blind comparison. |
