@@ -1,0 +1,14 @@
+# Vertex streams contain x, y, z and any linearly varying attributes.
+# Coordinates are already projected. No input path comes from the brief.
+fn floats(file) {
+    let n=file_size(file);
+    assert(n>0 && n<=4194304 && n%4==0);
+    return tensor_widen(read_range(file,0,n),0,"F32",n/4);
+}
+fn main() {
+    let v=floats("v.f32");
+    let t=floats("i.f32");
+    let frame=img_raster(arg(0),arg(1),v,arg(2),t);
+    write_text("out.f32",tensor_pack_f32(frame));
+    return 0;
+}

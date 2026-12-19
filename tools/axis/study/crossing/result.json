@@ -1,0 +1,236 @@
+{
+  "frames": [
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        13656,
+        4035,
+        21072
+      ],
+      "neck_px": 0.2030825620885208,
+      "role": 0,
+      "sha256": "d91f095e88bd384b957e2df7e74876e83fd8cf5b35c2c7697af0706fc9c852ac",
+      "side": 0,
+      "tick": 40,
+      "yaw": 0.0
+    },
+    {
+      "coverage": 0.4344978470941264,
+      "hidden": 726,
+      "layers": [
+        14156,
+        3997,
+        20711
+      ],
+      "neck_px": 3.7932176731000204,
+      "role": 0,
+      "sha256": "2bd612a01720e075a1938ff39adab92dcd7c2bb4ef7d911ff8985f46f5c7d97e",
+      "side": 10721,
+      "tick": 61,
+      "yaw": 28.772892687808053
+    },
+    {
+      "coverage": 0.5223780582113563,
+      "hidden": 877,
+      "layers": [
+        14186,
+        4131,
+        20823
+      ],
+      "neck_px": 6.5217423463749435,
+      "role": 0,
+      "sha256": "9ca7c1610270b9c85be2c2e799b3bfbf826c10e12b41adf51b3d11ae23ab34fc",
+      "side": 11262,
+      "tick": 70,
+      "yaw": 30.691489430917045
+    },
+    {
+      "coverage": 0.4137227058342684,
+      "hidden": 1005,
+      "layers": [
+        22298,
+        1712,
+        12334
+      ],
+      "neck_px": 8.96039700176187,
+      "role": 1,
+      "sha256": "c41900457b93d8d962bec461824ec5dc3bc2d68182642742c7c27647ce2697d9",
+      "side": 16162,
+      "tick": 116,
+      "yaw": -27.45922007382633
+    },
+    {
+      "coverage": 0.5298016376430003,
+      "hidden": 1343,
+      "layers": [
+        22579,
+        1762,
+        12269
+      ],
+      "neck_px": 16.05492805769744,
+      "role": 1,
+      "sha256": "829eabca1c524002930856bccb0daec0fee7b7130677c0f0dd983a7ffeb12917",
+      "side": 17304,
+      "tick": 126,
+      "yaw": -30.537011713644617
+    },
+    {
+      "coverage": 0.5469531151880856,
+      "hidden": 1376,
+      "layers": [
+        22860,
+        1713,
+        12213
+      ],
+      "neck_px": 17.596310724597224,
+      "role": 1,
+      "sha256": "335aa1ed6eeb16d013eac7e31dae5f83b76b8eb57e69f7f9d1c0712d5fd2700f",
+      "side": 17548,
+      "tick": 132,
+      "yaw": -30.6780035672247
+    },
+    {
+      "coverage": 0.5586652545229884,
+      "hidden": 948,
+      "layers": [
+        15037,
+        4221,
+        21048
+      ],
+      "neck_px": 8.083173430439093,
+      "role": 0,
+      "sha256": "6da2f58c759ccc0e9cec5cc5144031b858193fa1ef9e8909a48304f4a55beb6b",
+      "side": 11957,
+      "tick": 158,
+      "yaw": 30.980236053834826
+    },
+    {
+      "coverage": 0.5476024178409448,
+      "hidden": 919,
+      "layers": [
+        15026,
+        4140,
+        20772
+      ],
+      "neck_px": 7.88138533598919,
+      "role": 0,
+      "sha256": "72d62d82b0e83eff582dc589ca3dc2bc3b24a5fef6bb0e38cb918e7779289ea6",
+      "side": 11953,
+      "tick": 170,
+      "yaw": 30.69565392420343
+    },
+    {
+      "coverage": 0.5491427532981608,
+      "hidden": 1446,
+      "layers": [
+        24030,
+        1654,
+        11796
+      ],
+      "neck_px": 18.25573813280074,
+      "role": 1,
+      "sha256": "27a9814c2595b6731029a0e7346614b0da8b281601d245442fa4ed80cc39014b",
+      "side": 18224,
+      "tick": 217,
+      "yaw": -30.767385019554403
+    },
+    {
+      "coverage": 0.5505995039399848,
+      "hidden": 1308,
+      "layers": [
+        23119,
+        1568,
+        12128
+      ],
+      "neck_px": 18.124537241733407,
+      "role": 1,
+      "sha256": "2648e250ca5d62856eb76828197538dc753277ef6eec2212811801c5086249e4",
+      "side": 17567,
+      "tick": 250,
+      "yaw": -30.323459518155495
+    }
+  ],
+  "identity": {
+    "backend": "metal",
+    "inputs": [
+      "36bef368f5b182e5b0d901fe866cc27d04bcae6800b3820a6c709a6955e02e87",
+      "80d04c975f0adcb1b94ecfdaf9122d64ff1a1699a2982fc788d001d433267693"
+    ],
+    "job": {
+      "cuts": [
+        82,
+        146,
+        211
+      ],
+      "degrees": 32,
+      "delay": 56,
+      "distance": 17,
+      "leave": 0,
+      "lift": 0.01,
+      "near": 1,
+      "pair": [
+        "luz",
+        "eli"
+      ],
+      "place": "rail",
+      "seeds": [
+        8337,
+        8391
+      ],
+      "start": 7,
+      "version": "nex-orbit/1",
+      "voice": 5
+    },
+    "mp4": false,
+    "nex": "80cafc0c508b95c166cd503fb669d1210048981934c1af6e7aae56914a7a7894",
+    "performance": {
+      "amplitude": 1,
+      "nod": 0,
+      "pace": 1,
+      "peak": 60
+    },
+    "preview": [
+      40,
+      61,
+      70,
+      116,
+      126,
+      132,
+      158,
+      170,
+      217,
+      250
+    ],
+    "sources": {
+      "direct.py": "7d6f2295c22f3faad9f93e7e60a7950341c2a0615bf856e66228178f984b70aa",
+      "orbit": {
+        "base": {
+          "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+          "mesh.py": "9ed7511bde6aba5de044d06579fc532c9449b368f0bb3b84a531b8053bb55a99",
+          "sculpt.py": "7f27688405e8df37febff4b95303c51f7e701d9685661b84ff138843ff7edf3f",
+          "shell.nex": "169ac2aa6bf4bdcb76d34866ff9f29bdf2439dfd8e7a6ce99067ab25fa9de988"
+        },
+        "duet": "898e705cdeab3f31159fe45bd4e10768f2d21217eb82c00c1b19636e4904fa81",
+        "focus.nex": "a77b048fa8e26603ed3ed49f7d19719782045d4db902eba7e1ab8198658a921f",
+        "look.py": "218db8f2ce59b241729cdf36db2bbb1bb4b9467740ec7c0382f615852decd5c9",
+        "projector.py": "1ecc5b183d6d3891697a0b09ea4cd8f47c125319cd07bb25d73e342eb19f67c8",
+        "read.nex": "ee0fd651f259bf8e1cfb7d366f08bedb139f99875bfc094c1b09c87ce2d8a343",
+        "scene_turn.py": "f9f9413329d2b870c074ecd88aabfa9795efc8ae75f76c28953ca36fa495d27b"
+      },
+      "raster.nex": "ed2f974f4c1c828d9c915c05d15ed68f0499d0b00052575f65c52d7538f7ae55",
+      "spine.nex": "5fa9a6641a17423ff9c7482bfcd64f72c01384e31b3c1c1d9ac163f17be5d522",
+      "volume.py": "2dc8588b70a2c9bd5c65e207d7b2298d1c5b94e5ccc179259d0af673d964f351"
+    }
+  },
+  "runs": [
+    {
+      "copied": [],
+      "count": 10,
+      "first": 0,
+      "rss_bytes": 592625664,
+      "seconds": 61.85684020770714,
+      "unet": 29
+    }
+  ]
+}

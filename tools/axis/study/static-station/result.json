@@ -1,0 +1,172 @@
+{
+  "frames": [
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19866,
+        2420,
+        17600
+      ],
+      "neck_px": 0.0009456529924198324,
+      "role": 0,
+      "sha256": "8b3bd5327c8f1d7b0db93fd673fce29196f6938975fc173f9fa97768b67acd85",
+      "side": 0,
+      "tick": 40,
+      "yaw": 0.0
+    },
+    {
+      "coverage": 0.33794427064472476,
+      "hidden": 1091,
+      "layers": [
+        20451,
+        2359,
+        17334
+      ],
+      "neck_px": 4.3574422723636905,
+      "role": 0,
+      "sha256": "6478b03cedd6bd8c7e287468e445aef72705f51b28b57d8713f50bb4f7358afa",
+      "side": 15045,
+      "tick": 61,
+      "yaw": 28.772892687808053
+    },
+    {
+      "coverage": 0.3605242090360658,
+      "hidden": 1336,
+      "layers": [
+        22790,
+        1886,
+        12111
+      ],
+      "neck_px": 3.4423140229488176,
+      "role": 1,
+      "sha256": "a61c1a3e0effa746aa3787cf130bb14dff242c621982a733a1e23577334398c5",
+      "side": 16749,
+      "tick": 132,
+      "yaw": -30.6780035672247
+    },
+    {
+      "coverage": 0.35590722967030214,
+      "hidden": 1419,
+      "layers": [
+        21865,
+        2344,
+        17487
+      ],
+      "neck_px": 5.153766106866467,
+      "role": 0,
+      "sha256": "b4f25f3f1dbd37d8511e07c1de63671f4828184d199c051a4b953a5e5242d2db",
+      "side": 16712,
+      "tick": 158,
+      "yaw": 30.980236053834826
+    },
+    {
+      "coverage": 0.3635443358269839,
+      "hidden": 1444,
+      "layers": [
+        23991,
+        1821,
+        11645
+      ],
+      "neck_px": 3.85949695440676,
+      "role": 1,
+      "sha256": "9ad69dcd0b714b5028b9956470d1e105a8e598508316e63c8b1c0caea7aaf265",
+      "side": 17424,
+      "tick": 217,
+      "yaw": -30.767385019554403
+    },
+    {
+      "coverage": 0.19249203869400325,
+      "hidden": 130,
+      "layers": [
+        23019,
+        1668,
+        12353
+      ],
+      "neck_px": 0.9184490182002516,
+      "role": 1,
+      "sha256": "747ffe48b2b8808666e4b298f694c559f11ece3eef8a3c02e5edcee28ec0323e",
+      "side": 14049,
+      "tick": 250,
+      "yaw": -9.62587898944328
+    }
+  ],
+  "identity": {
+    "backend": "metal",
+    "inputs": [
+      "e81ffad510141d83a8b0864f8d0ac98695ab24855e266e6ada1d725f1e33546c",
+      "80d04c975f0adcb1b94ecfdaf9122d64ff1a1699a2982fc788d001d433267693"
+    ],
+    "job": {
+      "cuts": [
+        82,
+        146,
+        211
+      ],
+      "degrees": 32,
+      "delay": 56,
+      "distance": 17,
+      "leave": 1,
+      "lift": 0.01,
+      "near": 1,
+      "pair": [
+        "nai",
+        "eli"
+      ],
+      "place": "rail",
+      "seeds": [
+        8311,
+        8391
+      ],
+      "start": 7,
+      "version": "nex-orbit/1",
+      "voice": 5
+    },
+    "mp4": false,
+    "nex": "80cafc0c508b95c166cd503fb669d1210048981934c1af6e7aae56914a7a7894",
+    "performance": {
+      "amplitude": 0,
+      "nod": 0,
+      "pace": 1,
+      "peak": 60
+    },
+    "preview": [
+      40,
+      61,
+      132,
+      158,
+      217,
+      250
+    ],
+    "sources": {
+      "direct.py": "7d6f2295c22f3faad9f93e7e60a7950341c2a0615bf856e66228178f984b70aa",
+      "orbit": {
+        "base": {
+          "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+          "mesh.py": "9ed7511bde6aba5de044d06579fc532c9449b368f0bb3b84a531b8053bb55a99",
+          "sculpt.py": "7f27688405e8df37febff4b95303c51f7e701d9685661b84ff138843ff7edf3f",
+          "shell.nex": "169ac2aa6bf4bdcb76d34866ff9f29bdf2439dfd8e7a6ce99067ab25fa9de988"
+        },
+        "duet": "898e705cdeab3f31159fe45bd4e10768f2d21217eb82c00c1b19636e4904fa81",
+        "focus.nex": "a77b048fa8e26603ed3ed49f7d19719782045d4db902eba7e1ab8198658a921f",
+        "look.py": "218db8f2ce59b241729cdf36db2bbb1bb4b9467740ec7c0382f615852decd5c9",
+        "projector.py": "1ecc5b183d6d3891697a0b09ea4cd8f47c125319cd07bb25d73e342eb19f67c8",
+        "read.nex": "ee0fd651f259bf8e1cfb7d366f08bedb139f99875bfc094c1b09c87ce2d8a343",
+        "scene_turn.py": "f9f9413329d2b870c074ecd88aabfa9795efc8ae75f76c28953ca36fa495d27b"
+      },
+      "raster.nex": "ed2f974f4c1c828d9c915c05d15ed68f0499d0b00052575f65c52d7538f7ae55",
+      "spine.nex": "5fa9a6641a17423ff9c7482bfcd64f72c01384e31b3c1c1d9ac163f17be5d522",
+      "volume.py": "2dc8588b70a2c9bd5c65e207d7b2298d1c5b94e5ccc179259d0af673d964f351"
+    }
+  },
+  "runs": [
+    {
+      "copied": [],
+      "count": 6,
+      "first": 0,
+      "rss_bytes": 611188736,
+      "seconds": 6.620734833180904,
+      "unet": 0
+    }
+  ]
+}

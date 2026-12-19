@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es-MX">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>El último tren · NEX</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;background:#101416;color:#f3efe3;max-width:1050px;padding:24px clamp(12px,4vw,38px) 60px;font:16px/1.48 system-ui,sans-serif}
+header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,.row{justify-content:space-between}
+header{border-bottom:1px solid #516064;padding-bottom:13px}
+h1,h2,p{margin:.35em 0 .6em}
+h1,h2{font:normal clamp(40px,7vw,76px)/1.04 Georgia,serif;letter-spacing:-.04em}
+h2{font-size:clamp(31px,4.5vw,48px);margin-top:1em}
+h1 i,output,b,a{color:#f4bd78}
+a,button,input{touch-action:manipulation}
+header,small,output{font:13px/1.4 ui-monospace,monospace;letter-spacing:.065em;text-transform:uppercase}
+header b{font:bold 22px system-ui;letter-spacing:-.035em}
+p{max-width:74ch;color:#ccd4d2;text-wrap:pretty}
+button{background:#1a2224;color:#eff4ee;font:inherit;font-size:15px;min-height:44px;min-width:44px;border:1px solid #445255;border-radius:7px;padding:7px 13px;cursor:pointer}
+button[aria-pressed=true]{background:#f3e0ba;color:#182326;border-color:#f3e0ba}
+button:hover{border-color:#f4bd78}
+:focus-visible{outline:3px solid #8ad9ff;outline-offset:3px}
+nav{margin:16px 0 12px}
+video,figure{width:100%;aspect-ratio:16/9;background:#070b0e;border-radius:8px;display:block;overflow:hidden}
+figure{position:relative;margin:0}
+img{width:100%;display:block}
+figure img{position:absolute;inset:0}
+#top{clip-path:inset(0 0 0 50%)}
+#divider{position:absolute;inset:0 0 0 50%;border-left:2px solid #f9eac4}
+input{width:100%;accent-color:#f4bd78;min-height:42px;margin:0}
+label{display:block;margin-top:10px}
+.row a{min-height:44px;padding:10px 0}
+summary{cursor:pointer;padding:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px}
+figcaption{font-size:15px;color:#ced6ce}
+footer{margin-top:26px;border-top:1px solid #516064;padding-top:16px}
+@media(max-width:550px){nav{gap:5px}button{padding:6px 9px;font-size:14px}header{font-size:11px}}
+</style>
+<header><b>NEX / Axis</b><span>Estudio 01 · Beta</span></header>
+<main>
+<h1>El último <i>tren</i></h1>
+<p>Dos personas se miran en el andén. En la toma «Asiente», Eli responde con un gesto. Cambia de toma en el mismo instante para comparar la actuación o el sonido.</p>
+<nav aria-label="Tomas">
+<button data-film="station" aria-pressed="true">Andén</button>
+<button data-film="station-2" aria-pressed="false">Asiente</button>
+<button data-film="station-3" aria-pressed="false">Otro timbre</button>
+<button data-film="hold" aria-pressed="false">Luz fija</button>
+<button data-film="pier" aria-pressed="false">Muelle</button>
+</nav>
+<video controls playsinline preload="auto" src="study/station/film.mp4" aria-label="Primeros planos de dos actores ficticios con música instrumental"></video>
+<div class="row"><output id="time">000 / 279</output><a id="save" href="study/station/film.mp4" download="NEX-anden.mp4">Guardar MP4</a></div>
+<nav aria-label="Momentos">
+<button data-t="0">Inicio</button><button data-t="61">Giro</button>
+<button data-t="70">Parpadeo</button><button data-t="116">Gesto</button>
+<button data-t="158">Mandíbula</button><button data-t="217">Contraplano</button>
+</nav>
+<p id="scene" aria-live="polite">Nai y Eli · Piano y lluvia · 14 segundos</p>
+<h2>La línea del rostro</h2>
+<p>Desliza para comparar el mismo instante con y sin el nuevo movimiento de cuello y hombros. Ambas versiones giran la cabeza.</p>
+<nav aria-label="Fotografías">
+<button data-still="station/158" aria-pressed="true">Nai</button>
+<button data-still="station/217" aria-pressed="false">Eli</button>
+<button data-still="pier/061" aria-pressed="false">Luz</button>
+<button data-still="pier/217" aria-pressed="false">Nai al muelle</button>
+</nav>
+<figure>
+<img id="under" src="study/static-station/frame_158.png" alt="Giro con cuello en reposo">
+<img id="top" src="study/station/frame_158.png" alt="Giro con cuello articulado">
+<div id="divider"></div>
+</figure>
+<label for="split" class="row"><small>Cuello en reposo</small><small>Articulado</small></label>
+<input type="range" min="0" max="100" value="50" id="split" aria-label="Posición de la división entre las fotos">
+<div class="row"><a id="savePhoto" download="NEX-station-158.png" href="study/station/frame_158.png">Guardar foto PNG</a><output id="pose">Cuadro 158</output></div>
+<p>La textura de las mejillas acertó en siete de ocho giros. En el cuadro 158 del andén eligió a Eli cuando aparecía Nai. La prueba mide parecido local y puede confundirse con los cambios de ángulo y luz.</p>
+<p>En <strong>Luz fija</strong> mantuvimos la luz y el ajuste de pupila del cuadro 61 durante todo el tercer plano. En el MP4 la prueba eligió a Nai en 56 de 65 cuadros, frente a 34 con la luz original. Salta a «Mandíbula» y alterna entre «Andén» y «Luz fija» para ver el efecto.</p>
+<details><summary>Tres errores que descartamos</summary>
+<div class="grid">
+<div><img src="study/rejected/stripe.png" alt="Mancha bajo la mandíbula"><figcaption>La textura del pelo invade el cuello.</figcaption></div>
+<div><img src="study/rejected/double.png" alt="Doble exposición durante el giro"><figcaption>Dos superficies se superponen.</figcaption></div>
+<div><img src="study/rejected/seam.png" alt="Costura en la parte inferior"><figcaption>Una línea corta la base del cuello.</figcaption></div>
+</div></details>
+</main>
+<footer><small>704 × 396 · 20 fps · Estéreo · SD 1.5 y TAESD</small>
+<p>Personajes ficticios. El movimiento combina vistas neuronales con superficies articuladas. No hay diálogo hablado.</p></footer>
+<script>
+const $=s=>document.querySelector(s),v=$('video')
+const films={'hold':'Nai y Eli · Luz del primer giro durante el tercer plano','station':'Nai y Eli · Piano y lluvia','station-2':'Eli asiente · Acento de piano en el gesto','station-3':'Eli asiente · Sintetizador','pier':'Luz y Nai · Cuerdas en el muelle'}
+let next=null,playing=false
+function mark(btn,key){document.querySelectorAll('[data-'+key+']').forEach(el=>el.setAttribute('aria-pressed',String(el===btn)))}
+function update(){const k=Math.min(279,Math.floor(v.currentTime*20+.001));$('#time').value=String(k).padStart(3,'0')+' / 279'}
+v.ontimeupdate=v.onseeked=update
+v.onloadedmetadata=()=>{if(next===null)return;v.currentTime=next;next=null;if(playing)v.play().catch(()=>{})}
+document.querySelectorAll('[data-film]').forEach(btn=>btn.onclick=()=>{
+ if(btn.getAttribute('aria-pressed')==='true')return
+ if(next===null){next=v.ended?0:v.currentTime;playing=!v.paused}
+ const name=btn.dataset.film
+ mark(btn,'film')
+ v.src='study/'+name+'/film.mp4'
+ $('#scene').textContent=films[name]+' · 14 segundos'
+ $('#save').href=v.src
+ $('#save').download='NEX-'+name+'.mp4'
+})
+document.querySelectorAll('[data-t]').forEach(btn=>btn.onclick=()=>{
+ playing=false;v.pause()
+ if(v.readyState>=1){next=null;v.currentTime=Number(btn.dataset.t)/20}
+ else next=Number(btn.dataset.t)/20
+})
+document.querySelectorAll('[data-still]').forEach(btn=>btn.onclick=()=>{
+ mark(btn,'still')
+ const [key,id]=btn.dataset.still.split('/'),src=key+'/frame_'+id+'.png'
+ $('#under').src='study/static-'+src
+ $('#top').src=$('#savePhoto').href='study/'+src
+ $('#savePhoto').download='NEX-'+key+'-'+id+'.png'
+ $('#pose').value='Cuadro '+id
+})
+$('#split').oninput=e=>{const pct=e.target.value+'%';$('#top').style.clipPath='inset(0 0 0 '+pct+')';$('#divider').style.left=pct}
+</script>
+</html>
