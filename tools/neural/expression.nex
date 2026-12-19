@@ -1,0 +1,44 @@
+# Signed displacements in a coordinate system whose unit is half the mouth
+# width. The first two columns drive the lip corners. The cheek lift lags.
+fn ramp(x) {
+  let t=min(1,max(0,x));
+  return t*t*t*(10+t*(6*t-15));
+}
+fn pulse(t,a,b,c,d) {
+  return ramp((t-a)/(b-a))*(1-ramp((t-c)/(d-c)));
+}
+fn main() {
+  let n=arg(0); let fps=arg(1);
+  let a=arg(2); let b=arg(3); let c=arg(4); let d=arg(5);
+  let lift=arg(6); let spread=arg(7);
+  assert(n>=5 && n<=241 && n==floor(n) && fps>=8 && fps<=24);
+  assert(a>=0 && b-a>=4 && c>=b && d-c>=4 && d<n);
+  assert(lift>=0 && lift<=0.32 && spread>=0 && spread<=0.21);
+  let field=array(41*33*5);
+  let k=0;
+  while k<41*33 {
+    let y=(floor(k/41)-16)/10; let x=(k-41*floor(k/41)-20)/10;
+    let ax=abs(x);
+    let rim=ramp((2-ax)/0.48)*ramp((1.6-abs(y))/0.6);
+    let jaw=exp(0-1.95*(ax-1.07)*(ax-1.07)-2.4*y*y);
+    let cheek=exp(0-2.3*(ax-1.25)*(ax-1.25)-3*(y+0.55)*(y+0.55));
+    let side=ramp((x+0.55)/1.1);
+    field[5*k]=0-spread*x*exp(0-0.92*(ax-0.90)*(ax-0.90)-2.5*y*y)*rim;
+    field[5*k+1]=lift*jaw*rim;
+    field[5*k+2]=0.34*lift*cheek*rim;
+    field[5*k+3]=side;
+    field[5*k+4]=rim;
+    k=k+1;
+  }
+  print(field);
+  let lag=min(fps*0.072,(b-a)*0.22);
+  let i=0;
+  while i<n {
+    let frame=array(3);
+    frame[0]=pulse(i,a,b,c,d);
+    frame[1]=pulse(i,a+lag*0.6,b,c+lag*0.45,d);
+    frame[2]=pulse(i,a+lag,b+lag,c+lag,d);
+    print(frame); i=i+1;
+  }
+  return 0;
+}
