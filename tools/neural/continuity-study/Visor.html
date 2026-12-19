@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEX · Entre escenas</title>
+<style>
+:root{color-scheme:dark;--paper:#f9eedb;--mute:#bbbab5;--gold:#ffbc85;--rule:#41413f;--ink:#141616}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.48 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:22px 4.2% 50px}
+header,footer,.line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule);padding-bottom:10px}
+b{letter-spacing:-1px;font-size:1.5em}
+small,dt,figcaption{font:600 12px/1.45 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--gold)}
+h1,h2{margin:0;font:normal clamp(40px,6.1vw,76px)/1.02 Georgia,serif;letter-spacing:-.045em}
+h2{font-size:clamp(30px,4.6vw,51px)}
+.lead{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:end;padding:26px 0}
+p{color:var(--mute);margin:0;max-width:66ch}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+button,select{font:inherit;font-size:15px;min-height:44px;padding:9px 14px;border-radius:5px;border:1px solid #535555;color:inherit;background:#212525;cursor:pointer}
+button:hover,select:hover{border-color:var(--gold)}
+button[aria-pressed=true]{color:#151917;background:var(--gold);border-color:var(--gold)}
+:focus-visible{outline:3px solid #96ddfa;outline-offset:3px}
+.stage{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(236px,1fr);gap:24px;align-items:center}
+video{display:block;width:100%;height:auto;max-height:540px;aspect-ratio:1/1;object-fit:contain;background:#080909;border-radius:6px}
+aside{display:grid;gap:14px}
+h3{margin:0;font:normal 30px/1.1 Georgia,serif}
+#marks{display:grid;gap:6px}
+#marks button{text-align:left}
+dl{display:flex;gap:22px;margin:8px 0}
+dd{font-size:22px;line-height:1.3;margin:3px 0 0;font-variant-numeric:tabular-nums}
+a{color:var(--gold);text-underline-offset:3px}
+section{border-top:1px solid var(--rule);margin-top:30px;padding-top:26px;display:grid;gap:18px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{margin:0}
+img{width:100%;display:block;border-radius:4px}
+figcaption{margin-top:8px}
+footer{border-top:1px solid var(--rule);margin-top:26px;padding-top:15px}
+@media(max-width:740px){main{padding:14px 16px 36px}.lead,.stage{grid-template-columns:1fr;gap:14px}.lead{padding:16px 0}button{padding:8px 10px}nav{gap:5px}nav button{flex:1}header small{font-size:10px}#marks{grid-template-columns:repeat(3,minmax(0,1fr))}#marks button{font-size:14px;padding:7px}.grid{grid-template-columns:1fr 1fr;gap:10px}.grid figure:first-child{grid-column:1 / -1;width:50%;justify-self:center}figcaption{font-size:11px}aside{gap:10px}}
+</style>
+<main>
+<header><b>NEX</b><small>Prueba visual · 05 / Continuidad</small></header>
+<div class="lead"><h1>Entre escenas</h1><p>Sol pasa del jardín al puerto y de ahí a una calle con faroles. Sigue las pecas, los párpados y los mechones junto al hombro.</p></div>
+<nav id="tabs" aria-label="Película"></nav>
+<div class="stage">
+<video id="reel" controls playsinline muted preload="auto" aria-label="Película sin sonido"></video>
+<aside>
+<small id="tag"></small>
+<h3 id="heading"></h3>
+<p id="note"></p>
+<div id="marks"></div>
+<div class="line"><button id="back" aria-label="Cuadro anterior">←</button><button id="forth" aria-label="Cuadro siguiente">→</button><select id="speed" aria-label="Velocidad"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option></select><a id="open">Abrir MP4</a></div>
+<p id="clock"></p>
+</aside>
+</div>
+<section>
+<div class="line"><h2>¿Sigue siendo la misma persona?</h2><select id="location" aria-label="Escenario"><option value="port">Puerto</option><option value="night">Faroles</option><option value="books">Biblioteca</option></select></div>
+<p>Compara los fotogramas antes de aplicar la óptica. Las dos generaciones del nuevo lugar usan la misma indicación, semilla y ruido. La última conserva el interior del retrato durante la difusión.</p>
+<div class="grid">
+<figure><a id="ref"><img alt="Retrato de partida"></a><figcaption>Original</figcaption></figure>
+<figure><a id="free"><img alt="Generación libre en el nuevo lugar"></a><figcaption>Libre</figcaption></figure>
+<figure><a id="locked"><img alt="Resultado con continuidad"></a><figcaption>Con continuidad</figcaption></figure>
+</div>
+<dl><div><dt>Error libre</dt><dd id="pre"></dd></div><div><dt>Con continuidad</dt><dd id="post"></dd></div></dl>
+<p>Se alinean los centros de los ojos y se mide el error medio de nariz y boca como porcentaje de la distancia entre ojos. El parecido entre personas requiere revisión visual. Toca una foto para ampliarla.</p>
+</section>
+<footer><a href="README.md">Informe y límites</a><a href="assessment.json">Mediciones</a><a href="rejected/sol-sleep/closed.png">Primer parpadeo descartado</a></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id),v=el('reel')
+const clips=[
+['Sol',20,480,'Una cara en tres lugares','Cada plano dura ocho segundos y tiene una actuación distinta. Observa cuánto cambia la luz del rostro al pasar del jardín a la calle.',[[0,'Jardín'],[160,'Puerto'],[320,'Faroles']]],
+['Ojos',16,65,'La luz en la mirada','Izquierda, decodificación original. Derecha, pupila y reflejo calculados. De arriba abajo aparecen Sol, Iris y Cedar. Observa si el brillo parece demasiado redondo.',[[0,'Centro'],[16,'Izquierda'],[42,'Derecha']]],
+['Cabello',16,65,'De raíz a puntas','A la izquierda el aire está apagado. A la derecha las puntas se mueven más que la raíz. Fíjate también si el fondo se arrastra junto con el pelo.',[[0,'Reposo'],[13,'Brisa'],[37,'Retorno']]],
+['Cedar',20,160,'La biblioteca','Se conservan los ojos y el pelo plateado. El surco del entrecejo persiste al sonreír. La unión del hombro y el fondo sigue siendo irregular.',[[13,'Giro'],[39,'Cierre'],[129,'Sonrisa']]]]
+let current=0
+function showTime(){const [,fps,count]=clips[current];el('clock').textContent='Cuadro '+Math.min(count-1,Math.floor(v.currentTime*fps+1e-6))+' de '+(count-1)+' · '+v.currentTime.toFixed(2)+' s'}
+function seek(k){v.pause();const [,fps,count]=clips[current];v.currentTime=Math.max(0,Math.min(count-1,k))/fps;showTime()}
+function step(delta){seek(Math.floor(v.currentTime*clips[current][1]+1e-6)+delta)}
+function choose(i){
+ current=i
+ const [title,fps,count,head,note,marks]=clips[i]
+ v.pause();v.src=title+'.mp4';el('open').href=v.src
+ v.style.aspectRatio=['1','1200/666','800/720','1'][i]
+ el('tag').textContent=count+' cuadros · '+fps+' fps · sin audio'
+ el('heading').textContent=head;el('note').textContent=note
+ Array.from(el('tabs').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+ el('marks').replaceChildren()
+ marks.forEach(([k,text])=>{const b=document.createElement('button');b.textContent=text;b.onclick=()=>seek(k);el('marks').append(b)})
+}
+v.onloadedmetadata=()=>{v.playbackRate=Number(el('speed').value);showTime()}
+v.ontimeupdate=showTime
+el('back').onclick=()=>step(-1);el('forth').onclick=()=>step(1)
+el('speed').onchange=()=>v.playbackRate=Number(el('speed').value)
+clips.forEach(([title],i)=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>choose(i);el('tabs').append(b)})
+function compare(){
+ const place=el('location').value,cedar=place==='books'
+ const files={ref:(cedar?'cedar':'close1721')+'/subject.png',free:(cedar?'stacks':place)+'-free/scene.png',locked:place+'/scene.png'}
+ for (const k in files){el(k).href=files[k];el(k).firstElementChild.src=files[k]}
+ const [before,after]={port:['18.33','1.16'],night:['22.01','1.03'],books:['8.94','2.20']}[place]
+ el('pre').textContent=before+' %';el('post').textContent=after+' %'
+}
+el('location').onchange=compare
+choose(0);compare()
+</script>
+</html>

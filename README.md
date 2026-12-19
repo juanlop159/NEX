@@ -117,6 +117,10 @@ These fenced examples are executed automatically on each CI run. See [documentat
 
 ## Try the experimental motion branch
 
+[Watch Sol move through three settings](tools/neural/continuity-study/README.md)
+or [plan the 24-second sequence on an authorized host](tools/neural/CONTINUITY.md).
+The beta uses a generated actor with calibrated eyes and hair guides.
+
 [Watch three generated actors follow the same 16-second direction](tools/neural/attention-study/README.md)
 or [export the controls for your own program](tools/neural/ATTENTION.md).
 Try `Sienna mira alrededor y sonríe`. Plan and verify the study without

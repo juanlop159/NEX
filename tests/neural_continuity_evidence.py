@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import numpy as np
+from PIL import Image
 
 HERE = Path(__file__).resolve().parents[1]/'tools/neural'
 sys.path.insert(0,str(HERE))
@@ -125,6 +126,30 @@ def film(nex,films):
     print('PASS 4 x 161 timing receipts, 27 exact replay samples and 6 closed-lid pairs')
 
 
+def linux():
+    stats = manifest(ROOT/'linux/comparison.json')
+    cpu = manifest(ROOT/'linux/port/scene.json')
+    metal = manifest(ROOT/'port/scene.json')
+    assert cpu['backend']=='cpu' and metal['backend']=='metal'
+    assert all(cpu[k]==metal[k] for k in ('actor','spec','noise','mask','weights','locked','unet'))
+    clip = manifest(ROOT/'linux/clip/take.json')
+    ref = manifest(ROOT/'movie/port/take.json')
+    assert clip['inputs']['scene']==digest(ROOT/'linux/port/scene.json')
+    assert all(clip['inputs'][k]==ref['inputs'][k] for k in ('actor','pose','style','score','light','wind'))
+    samples = stats['samples']
+    assert [r['tick'] for r in samples]==[r['tick'] for r in clip['frames']]==[0,12,39,55,80,101,119,140,160]
+    for s,r in zip(samples,clip['frames']):
+        assert s['cpu']==r['sha256'] and s['metal']==ref['frames'][s['tick']]['sha256']
+    close(stats['mean'],np.mean([r['mae'] for r in samples]))
+    for first,second,data in [('port/scene.png','linux/port/scene.png',stats['still']),
+                             ('movie/port/frame_039.png','linux/clip/frame_039.png',samples[2])]:
+        assert digest(ROOT/first)==data['metal'] and digest(ROOT/second)==data['cpu']
+        a,b = [np.asarray(Image.open(ROOT/f),dtype='f') for f in (first,second)]
+        close(abs(a-b).mean(dtype='d'),data['mae'])
+        assert abs(a-b).max()==data['peak']
+    print('PASS Linux ARM64 versus Metal, two original PNG pairs and nine frame receipts')
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('nex',type=Path)
@@ -140,6 +165,7 @@ def main():
         eyes(patches,doc['gaze'])
         hair(patches,doc['air'])
     film(args.nex,doc['films'])
+    linux()
     if args.probe:
         for name,w,h,fps,n in [('Sol',512,512,20,480),('Cedar',512,512,20,160),
                                 ('Cabello',800,720,16,65),('Ojos',1200,666,16,65)]:

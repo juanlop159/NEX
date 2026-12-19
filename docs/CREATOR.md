@@ -984,3 +984,10 @@ reuses a generated neutral subject and a registered eyelid counterpose.
 It evaluates each tick independently in decoder features. See the
 [paired controls, rejected casts and Linux logs](../tools/neural/attention-study/README.md).
 This calibrated portrait route does not infer arbitrary body motion.
+
+### Continuity between generated shots
+
+[Plan a three-shot portrait sequence](../tools/neural/CONTINUITY.md).
+The experiment separates the generated actor, the text-conditioned setting,
+the gaze and the air controls. [Videos and measurements](../tools/neural/continuity-study/README.md)
+include the free generations and the failed portraits.

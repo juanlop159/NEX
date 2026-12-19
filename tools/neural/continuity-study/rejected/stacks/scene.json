@@ -1,0 +1,147 @@
+{
+  "actor": "2535624f09d34a29b91ec6500ffaf980c87a1da29ed06144e70c8ded68860eb3",
+  "actor_job": {
+    "guidance": 5.5,
+    "height": 512,
+    "negative": "extreme close up, cropped head, half face, teeth, laughing, glasses, makeup, cartoon, low quality, closed eyes, side view, plastic skin, painting, blurry, two people, sketch, text, logo",
+    "prompt": "centered head and shoulders portrait of a middle aged woman with silver hair, facing the viewer, both eyes open, lips closed, full face in frame, framed by soft window light, dark blue linen shirt, calm neutral expression, color film photography",
+    "regions": [],
+    "seed": 1204,
+    "steps": 20,
+    "width": 512
+  },
+  "backend": "metal",
+  "elapsed_s": 27.531635083258152,
+  "free": false,
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "locked": 1296,
+  "mask": "64486b577338e41b04db5e17863866d683ff86912aafa6b87971c21ffe054f0c",
+  "nex": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "noise": "296b20779e2dd3cfb6900d350fd71152b006563b9fdc1d3a2456cb239948c703",
+  "origin": "metal",
+  "png": "f2ca7b380226332ddcc2787cba81e76b99a154e028f212294048d718778827e9",
+  "rss_bytes": 877854720,
+  "sha256": "1782b107d64d036335bf19fed8b803d1d9a4297473419f4333a287396d0d8f8c",
+  "source": {
+    "continuity.nex": "329d6f0d850d7d474c3b8e3686558045240522ddc3653de97a2a9a66169e8898",
+    "depth_keys.py": "28185cee28a93088d565810df6790e04a798734e7b5e60b6afd79ef0fe3ed06c",
+    "depth_take.py": "f6c4a527b84240a674223793352126ba10387cad02d2216ddc14ff23f35a9519",
+    "portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+    "recast.py": "40453fdb2b210a85bab7b62aedf35d32f06c943aad431a98cf7ee638d5516b85",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9"
+  },
+  "spec": {
+    "band": 36,
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "two people, group, crowd, man, duplicate, twins, cut off face, extra head, hat, frame, bad anatomy, blurry face, cartoon, low quality, flat background, plastic skin, logo, text",
+      "prompt": "cinematic close-up photo of a silver haired older woman in a dark navy linen shirt, antique library interior, rows of old books and shelves behind her, soft window light, warm wood, shallow depth of field, 85mm",
+      "regions": [],
+      "seed": 3421,
+      "steps": 20,
+      "width": 512
+    },
+    "outline": [
+      [
+        1,
+        156
+      ],
+      [
+        31,
+        104
+      ],
+      [
+        82,
+        67
+      ],
+      [
+        141,
+        47
+      ],
+      [
+        208,
+        53
+      ],
+      [
+        268,
+        95
+      ],
+      [
+        303,
+        155
+      ],
+      [
+        323,
+        219
+      ],
+      [
+        300,
+        287
+      ],
+      [
+        267,
+        322
+      ],
+      [
+        280,
+        407
+      ],
+      [
+        240,
+        495
+      ],
+      [
+        149,
+        502
+      ],
+      [
+        113,
+        441
+      ],
+      [
+        83,
+        418
+      ],
+      [
+        54,
+        361
+      ],
+      [
+        39,
+        293
+      ],
+      [
+        1,
+        302
+      ]
+    ],
+    "shift": [
+      72,
+      -24
+    ]
+  },
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "bb661c892962bb578023b51d216248c7f2b11085b730a60c4fd885f798ec0279",
+      "positive_prompt_sha256": "a844131479cd50450800082eafdb20d730b20fa3f04c09290d64ded293ce7bae",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 20,
+  "version": "nex-scene/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}
