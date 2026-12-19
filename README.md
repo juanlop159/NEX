@@ -117,6 +117,11 @@ These fenced examples are executed automatically on each CI run. See [documentat
 
 ## Try the experimental motion branch
 
+[Run two continuous portrait shots](tools/neural/PARALLAX.md) with a
+moving foreground and optional timed blinks. [Watch both takes and inspect
+the controls](tools/neural/parallax-study/README.md). These programs use
+manual scene calibration and separately supplied model files.
+
 [Render a lighthouse, hummingbird or astronaut](tools/neural/LAYERS.md)
 with a short JSON request. The [comparison and original PNGs](tools/neural/temporal-study/README.md)
 include missed prompts, doubling artifacts, timings and an offline test

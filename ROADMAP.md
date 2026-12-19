@@ -247,3 +247,12 @@ four baselines. The learned selector only interpolates an existing shot.
 Open gates include reliable object separation, physical occlusion, unseen
 prompt and identity tests, improved detail retention, longer trained video
 synthesis and an independent external Linux run.
+
+### Depth and portrait continuity
+
+The [portrait study](tools/neural/parallax-study/README.md) compares
+clean and occluded landmarks, a zero-memory control, a separately diffused
+eyelid pose, 24 held-out diffusion targets and checkpoint recovery. Gate
+further work on unseen prompts and actors, recovery of fully hidden
+surfaces, a stronger first interval, deformation under expression,
+independent external Ubuntu execution and longer action sequences.

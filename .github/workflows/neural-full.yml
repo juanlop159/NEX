@@ -1,11 +1,15 @@
 name: Linux full neural render
 on:
   push:
-    branches: [beta/neural-loop, beta/neural-temporal]
+    branches: [beta/neural-loop, beta/neural-temporal, beta/neural-parallax]
     paths:
       - '.github/workflows/neural-full.yml'
   workflow_dispatch:
     inputs:
+      render_depth:
+        description: Render and resume a short parallax portrait
+        type: boolean
+        default: false
       render_layers:
         description: Also exercise layered motion, midpoint interpolation and 2x windows
         type: boolean
@@ -78,6 +82,22 @@ jobs:
           python tools/brief.py --request examples/brief/harbour-cpu.json --out output/harbour --render --inbetween --nex bin/nex-linux-amd64 --backend cpu --weights "$RUNNER_TEMP/models"
           python tools/brief.py --request examples/brief/helmet.json --out output/helmet --render --mosaic 11 --nex bin/nex-linux-amd64 --backend cpu --weights "$RUNNER_TEMP/models"
           sha256sum output/harbour/double/motion.avi output/helmet/checked/consistent.png
+      - name: Pause and resume a portrait behind a moving foreground
+        if: (github.event_name == 'workflow_dispatch' && inputs.render_depth) || (github.event_name == 'push' && github.ref == 'refs/heads/beta/neural-parallax')
+        env:
+          NEX_CPU_WEIGHTS: stream
+        run: |
+          python tests/neural_parallax_check.py bin/nex-linux-amd64
+          python tests/neural_parallax_evidence.py bin/nex-linux-amd64
+          shot() {
+            python tools/neural/shot.py --shot iris-cpu --nex bin/nex-linux-amd64 --render --backend cpu --weights "$RUNNER_TEMP/models" --out output/depth "$@"
+          }
+          shot --until 3
+          sha256sum output/depth/keys/*.f32 > output/depth-prefix.sha256
+          shot --resume --plates
+          sha256sum -c output/depth-prefix.sha256
+          python tests/neural_parallax_evidence.py bin/nex-linux-amd64 --render output/depth
+          sha256sum output/depth/render/motion.avi
       - name: Render optional CPU finger sequence
         if: github.event_name == 'workflow_dispatch' && inputs.render_finger
         env:
@@ -111,3 +131,8 @@ jobs:
             output/finger/render/motion.avi
             output/harbour/
             output/helmet/
+            output/depth-prefix.sha256
+            output/depth/keys/keys.json
+            output/depth/render/receipt.json
+            output/depth/render/motion.avi
+            output/depth/render/frame_*.png
