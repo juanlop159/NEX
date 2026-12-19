@@ -1,0 +1,155 @@
+{
+  "actor": "268bc27d183d92e91d0e55eaaebf575d23fbe8da68c683de104fa63ad84845be",
+  "actor_job": {
+    "guidance": 5.5,
+    "height": 512,
+    "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+    "prompt": "centered closeup photo, adult man with short dark brown hair, short beard, charcoal wool coat, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+    "regions": [],
+    "seed": 2654,
+    "steps": 20,
+    "width": 512
+  },
+  "backend": "metal",
+  "elapsed_s": 26.97264162497595,
+  "free": false,
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "locked": 1757,
+  "mask": "62794a4e33ebd8b9e41571765deab60057e4c820e266a242f3fe5ce7bf313931",
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "noise": "bf7bc9d55f4ea07d077fc64107e31632eae05692ae31e055cebb4e6b972c559e",
+  "origin": "metal",
+  "png": "57baa64662ec0b694ef49ba1b9e707fa7a6a2892fe7b90a785c8cf6d64a8e4bf",
+  "rss_bytes": 1457438720,
+  "sha256": "2d238d627f691ac637d1ff0b5bf64be75cb37aa727f0204aedd21a8c0f5c39c6",
+  "source": {
+    "continuity.nex": "329d6f0d850d7d474c3b8e3686558045240522ddc3653de97a2a9a66169e8898",
+    "depth_keys.py": "28185cee28a93088d565810df6790e04a798734e7b5e60b6afd79ef0fe3ed06c",
+    "depth_take.py": "f6c4a527b84240a674223793352126ba10387cad02d2216ddc14ff23f35a9519",
+    "portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+    "recast.py": "40453fdb2b210a85bab7b62aedf35d32f06c943aad431a98cf7ee638d5516b85",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9"
+  },
+  "spec": {
+    "band": 32,
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "crowd, multiple faces, text, daylight, washed out, watermark, painting, plastic skin, deformed, raised arms, hands, fingers, elbows, person in background, bright light",
+      "prompt": "empty background, harbour at night, blue fishing boats, rain, lighthouse, 85mm cinematic film photograph, bokeh",
+      "regions": [],
+      "seed": 3395,
+      "steps": 20,
+      "width": 512
+    },
+    "outline": [
+      [
+        249.03,
+        10.06
+      ],
+      [
+        195.99,
+        49.84
+      ],
+      [
+        173.89,
+        120.56
+      ],
+      [
+        172.78,
+        226.64
+      ],
+      [
+        183.84,
+        286.31
+      ],
+      [
+        213.67,
+        348.52
+      ],
+      [
+        231.35,
+        398.25
+      ],
+      [
+        171.68,
+        430.29
+      ],
+      [
+        65.6,
+        464.55
+      ],
+      [
+        32.45,
+        512.0
+      ],
+      [
+        512.0,
+        512.0
+      ],
+      [
+        512.0,
+        464.55
+      ],
+      [
+        467.82,
+        430.29
+      ],
+      [
+        408.15,
+        398.25
+      ],
+      [
+        425.83,
+        348.52
+      ],
+      [
+        455.66,
+        286.31
+      ],
+      [
+        466.72,
+        226.64
+      ],
+      [
+        465.61,
+        120.56
+      ],
+      [
+        443.51,
+        49.84
+      ],
+      [
+        390.47,
+        10.06
+      ]
+    ],
+    "shift": [
+      0,
+      0
+    ]
+  },
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "3f458380e21b5490c966216a77ad71db3776848f33b85bbbfbf90627ef6c4b9b",
+      "positive_prompt_sha256": "23bcbacef4584d35486d90d3e5b1085958a8bb087c0c0cdba67483f68025b990",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 20,
+  "version": "nex-scene/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

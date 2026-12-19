@@ -1,0 +1,62 @@
+{
+  "backend": "metal",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "image_sha256": "a7edc36a7597bd483283a6770bd65bc98fef27ea218d382260ffb53efdcac81a",
+  "job": {
+    "closed": {
+      "guidance": 4.4,
+      "height": 512,
+      "negative": "eyes open, looking at camera, visible irises, pupils, makeup, sunglasses, plastic skin, melted, blurry, group, watermark",
+      "prompt": "closeup portrait photo of adult Black woman with tightly curled black hair, indigo denim jacket, both eyes gently closed, long dark eyelashes resting, sleeping peacefully, relaxed face, detailed skin",
+      "regions": [],
+      "seed": 1431,
+      "steps": 18,
+      "width": 512
+    },
+    "eyes": [
+      [
+        270.5,
+        168.5,
+        27.519599999999997,
+        16.860599999999998
+      ],
+      [
+        360.0,
+        171.0,
+        30.2176,
+        18.5136
+      ]
+    ],
+    "peaks": [
+      54,
+      79,
+      132
+    ]
+  },
+  "keys_sha256": "1677836201261abd642e1d8e8afa67c7f670c480e15fc0c937926d7e9cb7da9c",
+  "nex_sha256": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "rss_bytes": 1555005440,
+  "seconds": 21.600590374786407,
+  "sha256": "36b5f2f3961055a86f2651a9b76d0230150292b10bcba3ba8d20f17f4ff94b2d",
+  "source_sha256": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "4e5f19806b0e56fecae581376bd703b3d2a4997dd59b91b60cdc06bcfb0e9f8b",
+      "positive_prompt_sha256": "15643db70bd4491eecfaaf6723536555529b39a66a40c093e9f9bc4654112bb1",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 18,
+  "version": "nex-eyes/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

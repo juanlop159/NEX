@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es-MX">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEX · Cinco tomas de noche</title>
+<style>
+*{box-sizing:border-box}html{background:#101313;color:#f4f2e9;font:16px/1.5 system-ui,sans-serif}body{margin:auto;max-width:1120px;padding:clamp(14px,4vw,54px)}
+header,.controls,.clock{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap}header{justify-content:space-between;letter-spacing:.12em;font:600 .85rem monospace;padding-bottom:20px;border-bottom:1px solid #495152}header span{color:#b5e8d7}
+main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr);gap:clamp(18px,4vw,56px);margin-top:2rem}
+video{width:100%;display:block;aspect-ratio:1;background:#090909}h1{font:400 clamp(30px,4vw,48px)/1.07 Georgia,serif;margin:.35em 0 .45em;letter-spacing:-.03em}p{color:#c2c9c6}small,output{font:500 .85rem/1.5 monospace;color:#b5e8d7}
+button{font:inherit;line-height:1.25;color:inherit;background:#1d2221;border:1px solid #434d4b;min-height:44px;padding:9px 13px;text-align:left;cursor:pointer;border-radius:6px}
+button[aria-pressed=true]{color:#0a1915;background:#b5e8d7;border-color:#b5e8d7}button:hover,button:focus-visible{outline:2px solid #e7bc79;outline-offset:2px}
+nav{display:grid;gap:6px;margin:1rem 0}nav button{display:flex;justify-content:space-between;gap:6px;align-items:center}nav span{font-size:.8rem}
+.clock{justify-content:space-between;margin:.7rem 0}.controls button{font-size:.87rem;flex:1}
+#note{padding-left:14px;border-left:2px solid #e7bc79}
+@media(max-width:750px){main{display:flex;flex-direction:column;margin-top:1rem}h1{font-size:30px}nav{grid-template-columns:1fr 1fr}nav button{display:block;font-size:.9rem}nav span{display:block}.controls{gap:6px}.controls button{padding:6px 9px}}
+</style>
+<header><b>NEX / REPARTO</b><span>PRUEBAS DE NOCHE · BETA</span></header>
+<main>
+<section aria-label="Reproductor">
+<video controls playsinline loop preload="auto" aria-label="Retrato generado, música instrumental sin diálogo"></video>
+<div class="clock"><output>Cuadro 000</output><small>512 × 512 · 20 fps</small></div>
+<div class="controls"><button data-t="0">Frente</button><button data-t="32">Giro</button><button data-t="54">Cierre</button><button data-t="121">Gesto</button></div>
+</section>
+<section>
+<small>01 — 05 / OCHO SEGUNDOS POR TOMA</small>
+<h1>Cinco tomas de noche</h1>
+<p>Elige un instante y cambia de toma. Compara el pelo, la mirada y el borde de la cara al pasar del vestíbulo al puerto.</p>
+<nav aria-label="Tomas"></nav>
+<p id="note" aria-live="polite"></p>
+<small>SD 1.5 · TAESD · NEX · SONIDO ESTÉREO</small>
+<p>Cada toma usa un retrato generado y una pose de párpados. NEX controla el giro, la iluminación y la música. La cámara ve un relieve frontal con un giro máximo programado de 11,25°.</p>
+</section>
+</main>
+<script>
+const entries=[
+ ['eli','Eli · Vestíbulo','Origen','La luz recorre la barba. Fíjate en la ventana clara detrás de la cabeza.'],
+ ['port','Eli · Puerto','Primera toma','Quedó parte de la ventana anterior junto al pelo y entre el cuello y el barco.'],
+ ['harbour','Eli · Puerto','Contorno ajustado','Se volvió a generar el fondo y el cierre. La sien aún se difumina y la lluvia se ve regular.'],
+ ['nai','Nai · Calle','Lluvia','El primer retrato quedó lejos. NEX lo reencuadró antes de localizar los ojos. Los dos primeros intentos de cerrar los ojos fallaron.'],
+ ['luz','Luz · Librería','Interior','La chaqueta debía ser índigo. Se conservó la naranja porque los intentos de cambiarla alteraban el cuello.']
+]
+const video=document.querySelector('video'),nav=document.querySelector('nav'),note=document.querySelector('#note'),out=document.querySelector('output')
+let time=0,running=false,loading=false
+function picture(){out.textContent='Cuadro '+String(Math.min(159,Math.floor(time*20+.001))).padStart(3,'0')}
+function show(i){
+ if(!loading){time=video.currentTime;running=!video.paused}
+ loading=true
+ const [name,title,variant,info]=entries[i]
+ for(const b of nav.children)b.setAttribute('aria-pressed',String(+b.dataset.id===i))
+ note.textContent=info
+ video.onloadedmetadata=()=>{video.currentTime=time;loading=false;picture();if(running)video.play().catch(()=>{running=false})}
+ video.onerror=()=>{note.textContent='No se pudo abrir el video. Conserva los cinco archivos con el visor al descomprimir.'}
+ video.src='study/'+name+'/film.mp4'
+}
+entries.forEach(([name,title,variant],i)=>{
+ const b=document.createElement('button'),span=document.createElement('span')
+ b.dataset.id=i;b.textContent=title;span.textContent=variant;b.append(span);nav.append(b);b.onclick=()=>show(i)
+})
+for(const b of document.querySelectorAll('[data-t]'))b.onclick=()=>{
+ video.pause();running=false;time=Number(b.dataset.t)/20
+ if(!loading)video.currentTime=time
+ picture()
+}
+video.ontimeupdate=()=>{if(!loading){time=video.currentTime;picture()}}
+show(0)
+</script>
+</html>

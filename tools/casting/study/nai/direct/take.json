@@ -1,0 +1,323 @@
+{
+  "frames": [
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sha256": "df6fd21350267902e315f53b274e8699b2a8f12f1c99e01b33c0f6d508ef300b",
+      "signal": [
+        -1.36,
+        -0.48,
+        0.0,
+        0.53,
+        0.0
+      ],
+      "step": 1.0,
+      "tick": 0
+    },
+    {
+      "controls": [
+        7.525,
+        -2.0,
+        0.6,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        4.5,
+        0.0,
+        0.4374091566856908
+      ],
+      "sha256": "2a610b427266fdd8360ff438b68613d644f701bf5af4751000d03930d8193937",
+      "signal": [
+        -0.9957002258300781,
+        -0.349515903673872,
+        0.4349469877537602,
+        0.49124059044500284,
+        11.25
+      ],
+      "step": 0.6220010326874501,
+      "tick": 32
+    },
+    {
+      "controls": [
+        -2.4022244023776866,
+        0.0,
+        0.5800245472975997,
+        0.04837005322481167,
+        0.0492892102132041,
+        0.049108956192500886,
+        0.049496746289238995,
+        4.367680731595794,
+        1.0,
+        -0.8640314455968487
+      ],
+      "sha256": "cede5f3da9dcb70a206fbbb3e7db33dc2870d66361fceb5a5f2cfbc5bdfc6b57",
+      "signal": [
+        -0.24888412714004482,
+        -0.18137974060876555,
+        0.9954008646374481,
+        0.32570920024009414,
+        10.919201828989484
+      ],
+      "step": 0.6320106487615362,
+      "tick": 54
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.19644214940071947
+      ],
+      "sha256": "9451d25fcfeb619c98118700df26e39678dc9ab3003190eac45b73a7b037c153",
+      "signal": [
+        0.6720208594202994,
+        -0.3460440962099125,
+        0.4465196793002915,
+        0.3472834440630622,
+        0.0
+      ],
+      "step": 1.0,
+      "tick": 79
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.34,
+        0.65,
+        0.65,
+        0.65,
+        0.65,
+        0.0,
+        0.0,
+        -0.20563873121787818
+      ],
+      "sha256": "634af1d8880de46fb87d8ee05fc7bc9f2d743747fc00e2194a01fb2e14a26fe1",
+      "signal": [
+        1.0691633129953988,
+        -0.48,
+        0.0,
+        0.5077823125753604,
+        0.0
+      ],
+      "step": 1.0,
+      "tick": 121
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.33499249796724934,
+        0.6406271749457133,
+        0.6471376166522962,
+        0.6459364725746116,
+        0.648374778855966,
+        0.0,
+        1.0,
+        -0.4088034744215541
+      ],
+      "sha256": "1b638dba232286e151d05de45c1e3f78eae365a24cb547010fa63cae07204dc0",
+      "signal": [
+        0.29716312864431504,
+        -0.48,
+        0.0,
+        0.519011710962042,
+        0.0
+      ],
+      "step": 1.0,
+      "tick": 132
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -0.00022607939958002758
+      ],
+      "sha256": "dd77653ea2917c4a25a62895ea19c630462df1f94a7bb0ea50ccac2d41ba7e9a",
+      "signal": [
+        -1.36,
+        -0.48,
+        0.0,
+        0.5299384363385263,
+        0.0
+      ],
+      "step": 1.0,
+      "tick": 159
+    }
+  ],
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "parent": "d14d81874c91a51a5db70f9c66571a9bbc72224fb68c46a2382dc4a856c8c965",
+  "plan": {
+    "attempts": 4,
+    "backend": "metal",
+    "baseline": false,
+    "blink": 3,
+    "fps": 20,
+    "frames": 7,
+    "max_unet": 0,
+    "place": "night street in Tokyo, rainy alley, red paper lanterns, bokeh",
+    "preview": [
+      0,
+      32,
+      54,
+      79,
+      121,
+      132,
+      159
+    ],
+    "rain": true,
+    "seed": 4512,
+    "setting": 1,
+    "side": -1,
+    "subject": "adult Japanese woman, short straight black bob haircut, mustard yellow coat",
+    "turn": 2.5,
+    "version": "nex-cast/1",
+    "voice": 5,
+    "wardrobe": false
+  },
+  "production": "00382bf602e512571b0567c389c4d2fd2c332ac8a479a5348021d89417c28603",
+  "rss_bytes": 467238912,
+  "seconds": 3.069118458312005,
+  "sources": {
+    "casting/casting_prompt.py": "2403736093fe1a927c2bc3d1db22b3abf801dec11d121ca225cf46bec20821cc",
+    "casting/fit.nex": "fb3b38d68787ab5fcd5e82161226d8d13c686a1ff99b9f1f316fb8642f316b72",
+    "casting/fit.py": "2623c570cf1e2fed43eaaaa883f609277dd099e95456c9586db1dde8c9d7e806",
+    "casting/focus.nex": "f6110381506fd1db11e234e89fdcf7631a6ad968066771dfebd8a139b22868d6",
+    "casting/focus.py": "34d3ed09ddb7f8fc9def5557cc53e916c224a1b7abe6b31101ed84ce27f146c9",
+    "casting/optics.py": "89b63ae8218933b92e5357fd03fd9b1e750fbf0c777bc4c5d1474bc290386ff7",
+    "casting/production.py": "ba60a5b279d944d47870c4b2bc70e6056b980d783af15dde1c0e97c32ef034a4",
+    "casting/sample.json": "37c3167b62148ab642b90c685b0200e0c986bc72049b260006855b2a021a1a7c",
+    "casting/shoot.py": "8196dbb05afe413dbc9666b1438925f3f41fd31547b429dac6f34b5ef15d206e",
+    "casting/stages.py": "65fa1ddefc3d9b6f9433e20fe0397777d66c26262f9516e2f53fe6b4df15c127",
+    "casting/take.py": "997434fee6b517e7f10a326d10b3378fc51ea8195d02fe07e7df6008c004ee5b",
+    "neural/articulation.py": "e81773b852e1b501aeacc38ff003b72c9ef46e3cc772d09ce9f9821b4160ea0b",
+    "neural/continuity.nex": "329d6f0d850d7d474c3b8e3686558045240522ddc3653de97a2a9a66169e8898",
+    "neural/depth_keys.py": "28185cee28a93088d565810df6790e04a798734e7b5e60b6afd79ef0fe3ed06c",
+    "neural/depth_take.py": "f6c4a527b84240a674223793352126ba10387cad02d2216ddc14ff23f35a9519",
+    "neural/eyepose.py": "957f66ff310635051b2d83446ddb575d700d16caec7c117631fa6eb4b05e99ea",
+    "neural/parallax.py": "1aeb78f3f479cbc307ba1e1b9d36f017f49dc193c48b7ede976e3487bb7be1ae",
+    "neural/performances/arrival.json": "423ed320ea939ecba5d563039d5431fa721200650b6a286a5a01402bc155dd07",
+    "neural/render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "neural/sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "neural/worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9",
+    "stage/../neural/attention.nex": "f2677aee709314b985ae3d4f2d4568c74bcf8def38af9d6361e4c7d0b42bd6f5",
+    "stage/../neural/attention.py": "24da44dbc97263126c3e105a31e61206d9ebbaf405ff28dbf58b3477a9c326d8",
+    "stage/../neural/breeze.nex": "a41f3fc1cd1049f9a35d6a827a1d979204e1017f6069d4aa5170208d403b0231",
+    "stage/../neural/nocturne.nex": "0b07848f196a83c35071003eaae361cd6d8910baad711741de1303ebbb585806",
+    "stage/../neural/nocturne.py": "8788011635107859255c442f7807ce18eccf8edc12fd1356337c2720949dd9d8",
+    "stage/../neural/nocturne_take.py": "639731c439178755a9bbbe8474d17e92a5fa810cb08daeba1e4ec940c0c082e4",
+    "stage/../neural/portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+    "stage/../neural/portrait_take.py": "949f2b317ff3cdad5e04677d9a234e488bf7f27f5dbef48fa371587f55efc1b9",
+    "stage/../neural/portraits/sol-1721.json": "e941990626cc4b1b1830b6a23bf50bd32e7da05d9e1cd61a886d0ecce55ae4b1",
+    "stage/../neural/portraits/sol-lids.json": "0a4791a834099f4d27792b780f1cc1f9a2dd44de4b2659e185dfb81077449733",
+    "stage/../neural/portraits/sol-rig.json": "daf6d8dc1c176e87143cf2a911645c54036ccd11b81d05a1000089619e5f9bbd",
+    "stage/../neural/portraits/sol-style.json": "260b282bb9c931307e0be40ae8cf7b7e737165de368c5176d5988f08dcd2902b",
+    "stage/../neural/recast.py": "40453fdb2b210a85bab7b62aedf35d32f06c943aad431a98cf7ee638d5516b85",
+    "stage/../neural/sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "stage/../neural/sd15_torch.py": "06e80a425ee03097501e4d4f5c9991d88dfa39c792293fd56d0e695712815cd8",
+    "stage/../neural/weather.py": "32b45b88816f8c1f7e904e053d29893489d7a0a8fc16812538601f9d9c256c60",
+    "stage/camera.py": "a1e53bf5dfbc523f09c0ec6451eac6b6fd93ad0fa47b1841d1a5cae2b87723f8",
+    "stage/direct.nex": "8ddd33503b2868d67448a656a66250a45db01c8ea5b1b84cf748355704b121f8",
+    "stage/direction.py": "da40f025a876415ea7f8a2e058e254bcca791dcab3e1eaed031a60bfa1923ea2",
+    "stage/film.py": "4082ef6f3afa3ffc1aa9afc7da16b6fb480fcea8150bdab7bae345977280ae1a",
+    "stage/rain.nex": "580ef34ba590979affd42651151c936e3049ddbb0851b97183c991c226027801",
+    "stage/sound.nex": "d668622e4086d3b79b65ea2dcfa0ee0e59f5c5bd628b8bec649485a5a559a234"
+  },
+  "stages": [
+    {
+      "cached": true,
+      "image": "f101d2b8496c22d79e7187c2ad541478ad468cfe9e01ae943f4f310143594f22",
+      "receipt": "3e7b87cfbee0eb89b334c1d87c6f8701e633a7b55e57e81c509e77f0d57b06d1",
+      "rss_bytes": 1281490944,
+      "seconds": 23.274897790979594,
+      "stage": "0/actor",
+      "unet": 20
+    },
+    {
+      "cached": true,
+      "image": "edbf59b23827b4e045ea5d0cfc4995a0c439ec7ffdd5d5902403cb628102cea7",
+      "receipt": "d14d81874c91a51a5db70f9c66571a9bbc72224fb68c46a2382dc4a856c8c965",
+      "rss_bytes": 1499529216,
+      "seconds": 17.555244584102184,
+      "stage": "0/refine",
+      "unet": 13
+    },
+    {
+      "cached": true,
+      "image": "23311983168341d198cdcec8ab472ac7799bb08fefbac7f33c4a94edc81b291e",
+      "receipt": "ee9fa157e6902b24d3d233309afabd9da77ba52f8a1ac930808b990f0b5d11b1",
+      "rss_bytes": 1425276928,
+      "seconds": 21.583333250135183,
+      "stage": "lids-7af82b9afd563040",
+      "unet": 18
+    },
+    {
+      "cached": true,
+      "image": "2476f53c56a66d5f8a9b8bb8934f43ca58e48c6441e9b354c99edce9f4c71dc9",
+      "receipt": "910f941e7d0d85e5eaa1da2a5e37cafdd119bc017e005dbc48313cc317e0a20c",
+      "rss_bytes": 1240645632,
+      "seconds": 24.27161508332938,
+      "stage": "place-1a73eeb4c44698fc",
+      "unet": 20
+    }
+  ],
+  "timing": {
+    "blinks": [
+      54,
+      79,
+      132
+    ],
+    "cues": [
+      [
+        0.23,
+        1.11,
+        2.49,
+        3.84,
+        10,
+        -2,
+        0.6,
+        0.05,
+        4.5
+      ],
+      [
+        4.11,
+        5.75,
+        6.44,
+        7.82,
+        0,
+        0,
+        0.34,
+        0.65,
+        0
+      ]
+    ],
+    "fps": 20,
+    "intervals": 160,
+    "still": false
+  },
+  "unet": 0
+}
