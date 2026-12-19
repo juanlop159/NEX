@@ -1,0 +1,77 @@
+{
+  "a": {
+    "receipt": "68b5f8a1b5c6de0712927e95ae432672450577d8b3b7650de36e17ba6a57741a",
+    "result": {
+      "copied": 0,
+      "frames": 280,
+      "recovered": 0,
+      "seconds": 287.58,
+      "unet": 147
+    },
+    "task": {
+      "audio": "98b846ff8dd7e4cc282854e3f3a55f4c81395b6f58fe126a67ac3f7f9c917b1e",
+      "job": {
+        "cuts": [
+          82,
+          146,
+          211
+        ],
+        "degrees": 32,
+        "delay": 56,
+        "distance": 17,
+        "leave": 1,
+        "lift": 0.01,
+        "near": 1,
+        "pair": [
+          "nai",
+          "eli"
+        ],
+        "place": "rail",
+        "seeds": [
+          8311,
+          8391
+        ],
+        "start": 7,
+        "version": "nex-orbit/1",
+        "voice": 5
+      },
+      "line": "Nai Eli tren",
+      "name": "a",
+      "reuse": 0,
+      "source": null,
+      "type": "film"
+    }
+  },
+  "f": {
+    "files": {
+      "frame_061.png": "731146af4f4082f16936498dde512a22ca7d45b51a8fde0083da75ec98a1e622",
+      "frame_132.png": "b59c4047a207c69af5789a9469b9fbb8a9cdb3907ee870ffe9e5833091a23dcd",
+      "frame_158.png": "400f7cfa8cced6d0b48c1be7110e36dd1e1f1768f9bb1973cc95725f597b24f4",
+      "frame_217.png": "9c4ecd4c8991530fd8c0a714195cfd370227aa0ea48c3c6dc200c8fdb548cb86"
+    },
+    "task": {
+      "name": "f",
+      "source": "a",
+      "ticks": [
+        61,
+        132,
+        158,
+        217
+      ],
+      "type": "photo"
+    }
+  },
+  "m": {
+    "files": {
+      "music.wav": "7506ded4c36c2e0b3c419cb8ef4ed50f6e65ef75e72ab312773f20d499b11a30"
+    },
+    "task": {
+      "name": "m",
+      "source": "a",
+      "stems": [
+        "music"
+      ],
+      "type": "sound"
+    }
+  }
+}

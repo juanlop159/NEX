@@ -1,0 +1,88 @@
+# Clock and binocular fixation, in units of one interocular distance.
+use "../../lib/json.nex";
+fn ramp(t,a,b) {
+  let x=max(0,min(1,(t-a)/(b-a)));
+  return x*x*x*(10+x*(6*x-15));
+}
+fn span(t,a,b,c,d) { return ramp(t,a,b)*(1-ramp(t,c,d)); }
+fn blink(t,k) { return span(t,k-2.1,k,k+.18,k+4.2); }
+fn main() {
+  let req=json_parse(read("focus.json"));
+  let track=json_get(req,"track");
+  let distance=json_get(req,"distance");
+  let approach=json_get(req,"near");
+  let depart=json_get(req,"leave");
+  let degrees=json_get(req,"degrees");
+  let lift=json_get(req,"lift");
+  let cut=json_get(req,"cuts");
+  let delay=json_get(req,"delay");
+  let rad=.017453292519943295;
+  assert(degrees>=26 && degrees<=38 && distance>=6 && distance<=32);
+  let k=0;
+  let history=list();let iris=.485;
+  while k<280 {
+    let shot=0;
+    while shot<3 && k>=cut[shot] { shot=shot+1; }
+    let role=shot%2;
+    let sign=1-2*role;
+    let t=k-role*delay;
+    let breath=sin(.095*k+role)*.54+sin(.047*k-role)*.38;
+    let late=0;
+    if role==1 && depart==0 { late=90; }
+    let head=span(t,41,66,179+late,204+late);
+    let dart=span(t,36,40,49,69);
+    let back=span(t,175+late,181+late,191+late,205+late);
+    let nod=span(t,87,99,100,114);
+    let smile=span(t,76,104,150,176);
+    let glint=span(t,122,125,131,134);
+    let yaw=sign*(degrees-1.38+.52*breath+.66*nod)*head;
+    let theta=yaw*rad;
+    let eye=sign*(degrees*.305*head+11.5*dart-9.5*back-2.7*glint);
+    let look=(yaw+eye)*rad;
+    let length=distance-(distance-6.25)*ramp(k,35,140)*approach;
+    let fx=length*sin(look);
+    let fy=length*(lift-.018*head+.039*glint+.004*breath);
+    let fz=length*cos(look)+.94;
+    let ax=cos(theta)*fx-sin(theta)*fz;
+    let az=sin(theta)*fx+cos(theta)*fz;
+    let row=array(32);
+    row[0]=role;row[1]=yaw;row[2]=fx;row[3]=fy;row[4]=fz;
+    let e=0;
+    while e<2 {
+      let x=ax+.5-e;
+      let z=az-.94;
+      assert(z>1);
+      let d=sqrt(x*x+fy*fy+z*z);
+      row[5+3*e]=x/d;row[6+3*e]=fy/d;row[7+3*e]=z/d;
+      if track==0 {
+        row[5+3*e]=0;row[6+3*e]=0;row[7+3*e]=1;
+      }
+      e=e+1;
+    }
+    row[11]=max(max(blink(t,19),blink(t,70)),max(blink(t,117),blink(t,170)));
+    if role==1 { row[11]=max(row[11],blink(t,214)); }
+    row[12]=span(t,31,44,49,61)*.86-.12*smile;
+    row[13]=smile*.78;
+    row[14]=span(t,82,106,150,174)*.84;
+    row[15]=breath;
+    # One key crosses the set, then the tail lights of the last carriage.
+    let beam=.13+.82*span(k,11,34,39,72)+.61*span(k,85,118,128,160)+.57*span(k,174,209,217,251);
+    let lamp=1.27-2.48*ramp(k,10,66)+2.2*ramp(k,79,142)-2.31*ramp(k,168,249);
+    push(history,beam);
+    let target=.54-.238*history[max(0,k-4)];
+    let rate=.067;
+    if target<iris { rate=.28; }
+    iris=iris+rate*(target-iris);
+    row[16]=sign*lamp;row[17]=0-.42-.26*beam;row[18]=beam;row[19]=iris;
+    row[20]=.12+.7*ramp(k,130,223);
+    row[21]=1+.083*ramp(t,14,136)-.056*ramp(t,152,225);
+    row[22]=1.5*sin(.078*k)+sign*(7*head+3*nod);
+    row[23]=breath*2.6-3.1*nod;
+    row[24]=sign*(.31*breath+1.31*smile);
+    row[25]=k;row[26]=shot;row[27]=sign;row[28]=lamp;
+    row[29]=nod;row[30]=length;row[31]=head;
+    print(row);
+    k=k+1;
+  }
+  return 0;
+}

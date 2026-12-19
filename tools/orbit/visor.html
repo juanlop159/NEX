@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Último tren · NEX Órbita</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111418;color:#f4f1e9;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1110px;padding:0 clamp(15px,4vw,44px) 48px;margin:auto}
+header,footer,.rail,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:24px 0 17px;border-bottom:1px solid #424549}
+small,header,footer,time,.tag{font:12px/1.45 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:#b9c5cf}
+b,.tag{color:#ffc077}header b{font-size:16px}h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.03;letter-spacing:-.044em;margin:.42em 0}
+h1{font-size:clamp(44px,8vw,84px)}h2{font-size:clamp(30px,4vw,42px)}
+p{margin:8px 0 15px;color:#ccd3d8;max-width:67ch}.scene{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,256px);gap:24px;align-items:center}
+video,img{width:100%;height:auto;display:block;background:#090a0c;aspect-ratio:16/9;border-radius:6px}
+button,a{touch-action:manipulation;cursor:pointer;font:inherit;color:inherit}button{min-height:44px;background:#1b2025;border:1px solid #44505a;border-radius:6px;padding:9px 13px}
+button:focus-visible,a:focus-visible{outline:3px solid #96ddfb;outline-offset:3px}
+button:hover{border-color:#e2e7e9}button[aria-pressed=true]{background:#ffbe76;color:#1a140f;border-color:#ffbe76}
+nav{display:grid;gap:8px}nav button{text-align:left;display:grid;gap:3px}nav span{font-size:13px;opacity:.87}
+.row{justify-content:start;gap:7px}.row button{font-size:14px}.rail{margin:12px 0 20px}.rail a,footer a{text-decoration:underline;text-underline-offset:4px}
+article{margin:35px 0 26px;border-block:1px solid #424549;padding:26px 0}
+#blind{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+figure{margin:0;min-width:0}figcaption{margin-top:8px;text-align:center}#verdict{min-height:26px;color:#ffcd92;margin:10px 0 0}
+audio{width:100%;margin:6px 0 16px}#caption{font-size:15px;margin:0 0 12px}#shot{color:#ffc077}.tracks{display:grid;grid-template-columns:1fr 1fr;gap:20px}label{display:block}
+@media(max-width:760px){.scene{grid-template-columns:1fr;gap:12px}nav{grid-template-columns:repeat(3,1fr);gap:5px}nav button{text-align:center;padding:7px 4px;font-size:14px}nav span{display:none}#blind,.tracks{grid-template-columns:1fr;gap:10px}h1{margin:.52em 0}.rail{gap:12px}.row{gap:5px}.row button{font-size:13px;padding:8px}header,footer,small,time,.tag{font-size:11px}#ticks{display:grid;grid-template-columns:repeat(3,1fr);width:100%}article{margin:22px 0}.tracks{gap:0}}
+#light img{aspect-ratio:3;width:min(100%,480px);border-radius:4px}#light{margin:22px 0 38px;display:grid;gap:12px}
+</style>
+<main>
+<header><b>NEX / ÓRBITA</b><span>Estudio de movimiento · Beta</span></header>
+<div class="rail"><h1>Último tren</h1><small>04 planos &nbsp; 14 s &nbsp; 20 fps</small></div>
+<section class="scene" aria-label="Películas">
+<video preload="auto" playsinline controls src="study/station/film.mp4" poster="study/station/frame_132.png" aria-label="Último tren. Música instrumental y ambiente sin diálogo."></video>
+<nav aria-label="Cambiar de toma sin perder el momento">
+<button data-film="station" aria-pressed="true">El andén<span>Eli aparta la mirada</span></button>
+<button data-film="hold" aria-pressed="false">Otro final<span>Eli sostiene la mirada</span></button>
+<button data-film="pier" aria-pressed="false">El muelle<span>Luz y Nai · cuerdas</span></button>
+</nav></section>
+<div class="rail"><div class="row" id="ticks">
+<button data-t="0">Inicio</button><button data-t="40">Mirada</button><button data-t="61">Giro</button><button data-t="132">Respuesta</button><button data-t="158">Regreso</button><button data-t="250">Final</button>
+</div><time id="shot">00.00 s · 000</time></div>
+<p id="caption" aria-live="polite">Elige Final y alterna las dos tomas del andén para comparar la mirada y el acorde de cierre.</p>
+<a id="save" href="study/station/film.mp4" download="anden.mp4">Guardar película</a>
+<article><span class="tag">Prueba a ciegas</span><h2>¿Cuál te resulta más natural?</h2>
+<p id="tip">Observa el pelo, la oreja y el contorno de la mandíbula. Las dos imágenes corresponden al mismo instante del giro.</p>
+<div class="row"><button id="kind">Comparar pupilas</button><button id="next">Otra toma</button><small id="case"></small></div>
+<div id="blind"><figure><img alt="Versión A"><figcaption>A</figcaption></figure><figure><img alt="Versión B"><figcaption>B</figcaption></figure></div>
+<div class="row"><button data-v="0">Prefiero A</button><button data-v="1">Prefiero B</button><button data-v="2">Sin diferencia</button></div>
+<p id="verdict" role="status"></p></article>
+<h2>El reflejo en los ojos</h2>
+<p>La pose y la mirada permanecen quietas. Mueve la luz y observa el punto brillante en cada ojo. En el muelle, el detector pierde uno de los dos reflejos.</p>
+<section id="light" aria-label="Estudio de la luz">
+<img id="strip" src="study/lamps/station_132_west.png" alt="Ojos de Eli en el andén con luz desde la izquierda">
+<div class="row"><button id="west" aria-pressed="true">Luz izquierda</button><button id="east" aria-pressed="false">Luz derecha</button>
+<button id="person">Ver a Nai</button></div>
+</section>
+<h2>La música a solas</h2>
+<p>Escucha las pistas instrumentales sin el ambiente ni la mezcla final. Los dos reproductores se detienen al iniciar la película.</p>
+<div class="tracks"><label>Andén · piano<audio controls preload="metadata" src="rail.m4a"></audio></label><label>Muelle · cuerdas<audio controls preload="metadata" src="pier.m4a"></audio></label></div>
+<footer><span>Actores ficticios · Movimiento programado</span><a href="study/station/frame_158.png">Ver el cuadro 158 en PNG</a></footer>
+</main>
+<script>
+'use strict'
+const $=q=>document.querySelector(q), all=q=>Array.from(document.querySelectorAll(q))
+const v=$('video'), save=$('#save'), vids=all('video,audio')
+const films={station:['anden','Elige Final y alterna las dos tomas del andén para comparar la mirada y el acorde de cierre.'],hold:['sostiene','La misma noche. El cambio de gesto empieza en el cuadro 232 y la última nota cambia a los 12 segundos.'],pier:['muelle','Luz y Nai intercambian miradas en el muelle. Nai gira en el sentido opuesto al del andén.']}
+let active='station',serial=0,pending=null,playing=false
+for(const e of vids)e.addEventListener('play',()=>vids.forEach(a=>{if(e!==a)a.pause()}))
+function stamp(){let t=v.currentTime;$('#shot').textContent=t.toFixed(2).padStart(5,'0')+' s · '+String(Math.min(279,Math.floor(t*20+.00001))).padStart(3,'0')}
+v.ontimeupdate=stamp
+for(const b of all('[data-film]'))b.onclick=()=>{
+ const f=b.dataset.film
+ if(f===active)return
+ const id=++serial
+ if(pending===null){playing=!v.paused;pending=Math.min(v.currentTime,13.95)}
+ active=f
+ for(const x of all('[data-film]'))x.setAttribute('aria-pressed',x===b)
+ v.pause();v.removeAttribute('poster')
+ v.onloadedmetadata=()=>{
+   if(id!==serial||pending===null)return
+   v.currentTime=pending;pending=null
+   if(playing)v.play().catch(()=>{})
+ }
+ v.src=save.href='study/'+f+'/film.mp4';save.download=films[f][0]+'.mp4'
+ $('#caption').textContent=films[f][1]
+ v.load()
+}
+for(const b of all('[data-t]'))b.onclick=()=>{
+ playing=false;v.pause();const t=Number(b.dataset.t)/20
+ if(pending!==null)pending=t
+ else v.currentTime=t
+}
+const samples=[['station',132,'Eli'],['station',61,'Nai'],['pier',158,'Luz'],['pier',217,'Nai'],['station',158,'Nai'],['station',217,'Eli'],['pier',61,'Luz'],['pier',132,'Nai']]
+let idx=0,eye=false,answer=0
+function compare(){
+ const [main,k,who]=samples[idx]
+ const other=eye?(main==='station'?'rigid':'fixed'):(main==='station'?'geometry':'plain')
+ answer=crypto.getRandomValues(new Uint8Array(1))[0]%2
+ $('#verdict').textContent=''
+ $('#case').textContent=who+' · '+(main==='station'?'Andén':'Muelle')+' · '+(k/20).toFixed(2)+' s'
+ $('#tip').textContent=eye?'Compara la dirección de las pupilas. Una versión mantiene fija la orientación local de los ojos al girar la cabeza.':'Observa el pelo, la oreja y el contorno de la mandíbula. Las dos imágenes corresponden al mismo instante del giro.'
+ $('#kind').textContent=eye?'Comparar contorno':'Comparar pupilas'
+ all('#blind img').forEach((e,i)=>{e.src='study/'+(i===answer?main:other)+'/frame_'+String(k).padStart(3,'0')+'.png'})
+}
+$('#kind').onclick=()=>{eye=!eye;compare()}
+$('#next').onclick=()=>{idx=(idx+1)%samples.length;compare()}
+for(const b of all('[data-v]'))b.onclick=()=>{
+ const letter=answer?'B':'A'
+ $('#verdict').textContent=letter+(eye?' dirige ambos ojos a un punto en 3D. La otra mantiene la mirada rígida.':' usa la vista lateral generada por difusión. La otra solo usa la textura frontal.')+' Tu elección se queda en este navegador.'
+}
+compare()
+let place='station',side='west'
+function light(){
+ const eli=place==='station',left=side==='west'
+ $('#strip').src='study/lamps/'+place+'_132_'+side+'.png'
+ $('#strip').alt='Ojos de '+(eli?'Eli en el andén':'Nai en el muelle')+' con luz desde la '+(left?'izquierda':'derecha')
+ $('#person').textContent=eli?'Ver a Nai':'Ver a Eli'
+ $('#west').setAttribute('aria-pressed',left);$('#east').setAttribute('aria-pressed',!left)
+}
+$('#west').onclick=()=>{side='west';light()}
+$('#east').onclick=()=>{side='east';light()}
+$('#person').onclick=()=>{place=place==='station'?'pier':'station';light()}
+</script></html>

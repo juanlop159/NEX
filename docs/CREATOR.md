@@ -15,6 +15,7 @@ for the local workflows below.
 
 | Task | Route | Current boundary |
 | --- | --- | --- |
+| Night dialogue without speech | [Orbit beta](../tools/orbit/README.md) | Two fictional actors, four reverse angles, binocular gaze, diffusion of newly exposed surfaces, stereo music and compact frame selects. Includes a 14-second viewer and a known identity failure. |
 | Two faces in one shot | [Duet beta](../tools/duet/README.md) | Two fitted actors in one SD field, a response edit, two locations and a compact batch for photos, music and eight-second films. Includes an offline blind comparison. |
 | Two-person shot / reverse shot | [Encounter beta](../tools/encounter/README.md) | Six scheduled shots at 704 × 396, two endings, still previews and audio variants. Includes an offline viewer and a second setting. |
 | Portrait, score or soundtrack edit | [Soundstage beta](../tools/soundstage/README.md) | One calibrated character, 512² at 20 fps. Try the supplied MP4 without model weights. |
