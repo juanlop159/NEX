@@ -1,0 +1,25 @@
+{
+  "backend": "cpu",
+  "system": "Linux",
+  "arch": "x86_64",
+  "python": "3.11.18",
+  "nex": "NEX 0.0.18 bytecode NEXBC1",
+  "packages": {
+    "numpy": "2.2.6",
+    "torch": "2.8.0+cpu",
+    "safetensors": "0.6.2"
+  },
+  "verified": [
+    "clip-sd15.safetensors",
+    "sd15-unet.safetensors",
+    "taesd_decoder.safetensors",
+    "tokenizer/vocab.json",
+    "tokenizer/merges.txt"
+  ],
+  "disk_free_bytes": 87065772032,
+  "cpu_count": 4,
+  "errors": [
+    "ModuleNotFoundError loading host libraries"
+  ],
+  "preflight_passed": false
+}

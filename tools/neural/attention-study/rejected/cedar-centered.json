@@ -1,0 +1,41 @@
+{
+  "backend": "metal",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "image_sha256": "8d5b4e4b03d92758a8c2f3bd4e7acfbe6a34286066352a5793127649c6c8cdee",
+  "job": {
+    "guidance": 5.5,
+    "height": 512,
+    "negative": "extreme close up, cropped head, half face, teeth, laughing, glasses, makeup, cartoon, low quality, closed eyes, side view, plastic skin, painting, blurry, two people, sketch, text, logo",
+    "prompt": "centered head and shoulders portrait of a middle aged woman with silver hair, facing the viewer, both eyes open, lips closed, full face in frame, framed by soft window light, dark blue linen shirt, calm neutral expression, color film photography",
+    "regions": [],
+    "seed": 947,
+    "steps": 20,
+    "width": 512
+  },
+  "keys_sha256": null,
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "rss_bytes": 1356103680,
+  "seconds": 23.789884333033115,
+  "sha256": "f5a62a2ae57dd71f5102167af17aeb14d1f5be1c7ca08e43215111a626fff029",
+  "source_sha256": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "d2b31caba384a2a574e95c5e6bf40e5ba76d027abd78a4061848a33760b42ee6",
+      "positive_prompt_sha256": "49b0ce2871a04aaf3289d6508adc573e663dbdc7408f61b78f496a8981a28d0d",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 20,
+  "version": "nex-actor/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

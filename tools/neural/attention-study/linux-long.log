@@ -1,0 +1,35 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2611668 kB
+MemAvailable:    3155604 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+PASS NEX timing, absolute clock, four blink peaks, delays and 22 input refusals
+PASS binocular 3D rotation, actor validation, no feedback, counterpose and neutral return
+PASS independent patch direction and metric scale
+PASS missing packaging identified before download, separate host and five asset checks
+PASS NEX timing, absolute clock, four blink peaks, delays and 22 input refusals
+PASS binocular 3D rotation, actor validation, no feedback, counterpose and neutral return
+PASS independent patch direction and metric scale
+PASS missing packaging identified before download, separate host and five asset checks
+Sat Dec 19 04:53:15 UTC 2026
+{"frames": 321, "fps": 20, "seconds": 16.0, "blinks": [49, 141, 211, 299], "seed": 211, "extra_unet": 0}
+tick 0 elapsed 3.94
+tick 40 elapsed 20.83
+tick 80 elapsed 38.88
+tick 120 elapsed 57.38
+tick 160 elapsed 75.87
+tick 200 elapsed 93.45
+tick 240 elapsed 112.68
+tick 280 elapsed 134.53
+tick 320 elapsed 155.43
+motion.avi
+elapsed 159.98055019800086 rss 896774144
+Sat Dec 19 04:55:56 UTC 2026
+feb818aa3762fcfcbf681e92ddaa1c0bff5230e39c23497577a08d6a6dccf074  /evidence/result/motion.avi
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

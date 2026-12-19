@@ -1,0 +1,174 @@
+{
+  "elapsed_s": 0.6028653332032263,
+  "frames": [
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_000.png",
+      "sha256": "1a87c8ac389323d9a0e574fa44df5dfe1fe0351f09ccf39560b94e215c6d47db",
+      "tick": 0
+    },
+    {
+      "controls": [
+        -12.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_016.png",
+      "sha256": "6ff26578b5718293963b5c049fcbb53bfa7c065398e742f9ae9c8459a6a0c938",
+      "tick": 16
+    },
+    {
+      "controls": [
+        12.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_042.png",
+      "sha256": "5a661848c4cefd8861705cb9c9631d2cbc4a965198e795a71dca619e3a1aaff0",
+      "tick": 42
+    },
+    {
+      "controls": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "file": "frame_064.png",
+      "sha256": "1a87c8ac389323d9a0e574fa44df5dfe1fe0351f09ccf39560b94e215c6d47db",
+      "tick": 64
+    }
+  ],
+  "inputs": {
+    "actor": "9417f97ba9eb05a9f3e9d46ecedeee3c6ed1a94a2cc4acfd33a1afb0578f9c74",
+    "backend": "metal",
+    "closed": null,
+    "decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019",
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "smiling, open mouth, teeth, plastic skin, extra eyes, deformed, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+      "prompt": "cinematic close up film portrait of an adult black man with short curly hair, calm brown eyes looking into the camera, olive cotton jacket, golden sunlight on his face, dramatic lighting, tropical forest bokeh, sharp natural skin texture, 85mm",
+      "regions": [],
+      "seed": 381,
+      "steps": 18,
+      "width": 512
+    },
+    "mouth_only": false,
+    "nex": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+    "origin": "metal",
+    "rig": {
+      "eyes": [
+        [
+          237.0976920710336,
+          70.91681615502632,
+          17.791404507516326,
+          6.3755317289259565,
+          -0.12974606889355306
+        ],
+        [
+          326.30808837677813,
+          52.07005663647093,
+          23.082025702880024,
+          6.893982436193724,
+          -0.24875794044789304
+        ]
+      ],
+      "job": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "smiling, open mouth, teeth, plastic skin, extra eyes, deformed, group, two people, blurry, painting, doll, sketch, 3D, text, logo, watermark",
+        "prompt": "cinematic close up film portrait of an adult black man with short curly hair, calm brown eyes looking into the camera, olive cotton jacket, golden sunlight on his face, dramatic lighting, tropical forest bokeh, sharp natural skin texture, 85mm",
+        "regions": [],
+        "seed": 381,
+        "steps": 18,
+        "width": 512
+      },
+      "mouth": [
+        287.4276569965398,
+        178.602316508056,
+        40.734595508065766,
+        -0.09905365950087076
+      ],
+      "nose": [
+        273.73318125658363,
+        119.19365917175412
+      ]
+    },
+    "score": {
+      "blinks": [],
+      "cues": [
+        [
+          0.4,
+          1,
+          1.26,
+          1.8,
+          -12,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          2.6,
+          2.86,
+          3.4,
+          12,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "fps": 16,
+      "intervals": 64,
+      "still": true
+    },
+    "source": {
+      "articulation.py": "e81773b852e1b501aeacc38ff003b72c9ef46e3cc772d09ce9f9821b4160ea0b",
+      "attention.nex": "f2677aee709314b985ae3d4f2d4568c74bcf8def38af9d6361e4c7d0b42bd6f5",
+      "attention.py": "24da44dbc97263126c3e105a31e61206d9ebbaf405ff28dbf58b3477a9c326d8",
+      "motion.py": "5bc8fc535014fd085fa96cea3f406dd36484957d5166593ef3a5b2d61deedb83",
+      "parallax.py": "1aeb78f3f479cbc307ba1e1b9d36f017f49dc193c48b7ede976e3487bb7be1ae",
+      "portrait_cast.py": "c134175ef532c69a4bba3937581b1a7ba65eb03d25661f3410619321807e1e81",
+      "portrait_take.py": "949f2b317ff3cdad5e04677d9a234e488bf7f27f5dbef48fa371587f55efc1b9",
+      "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+    }
+  },
+  "movie_sha256": null,
+  "preview": true,
+  "rss_bytes": 329875456,
+  "version": "nex-attention/1"
+}
