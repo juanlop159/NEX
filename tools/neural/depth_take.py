@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import time
@@ -90,23 +89,42 @@ def matte(rgb,spec):
     require(.015<float(a.mean())<.94,'foreground matte requires an isolated subject')
     rgba = np.concatenate([rgb*rgb*a[...,None],a[...,None]],axis=-1)
     r = round(spec['object'][5]*512/spec['object'][3])
+    # Convolution spreads colour beyond the original image boundary. Keep
+    # one fully transparent texel outside its full three-pass support so
+    # clamped texture addressing never stretches the bokeh into stripes.
+    margin = 3*r+1
+    rgba = np.pad(rgba,((margin,margin),(margin,margin),(0,0)))
     if r:
         for _ in range(3):
             rgba = box(rgba,r)
     return rgba
 
 
-def foreground(layer,spec,r):
+def foreground(layer,spec,r,top=32):
     # The stem bends more at its free end. The root only follows the camera.
     y,x = np.indices((448,448),dtype='f')+.5-224
     _,_,y0,size,_,_ = spec['object']
     scale = r['near_scale']
-    dx,dy = x-r['near_x'],y-y0*scale
+    dx,dy = x-r['near_x'],y+top-32-y0*scale
     arm = size*scale
     t = np.deg2rad(r['wind'])*smooth(.50-dy/arm)
     u = (dx*np.cos(t)+(dy-arm*.5)*np.sin(t))/arm+.5
     v = ((dy-arm*.5)*np.cos(t)-dx*np.sin(t))/arm+1
-    return sample(layer,u*512-.5,v*512-.5)
+    offset = (len(layer)-512)//2-.5
+    return sample(layer,u*512+offset,v*512+offset)
+
+
+def framing(seq):
+    # Keep a high face in the gate as the camera advances. The top is
+    # fixed for the full shot. Check every newly exposed latent cell.
+    top = min(32,max(8,8*round((seq.spec['face'][1]-176)/8)))
+    y,x = np.indices((64,64),dtype='f')*8+4
+    if top<32:
+        gate = np.s_[top//8:4,4:-4]
+        for flow,_,_ in seq.maps:
+            edges = np.stack((x[gate],y[gate]),-1)+8*flow[gate]
+            require(edges.min()>=4 and edges.max()<=508,'high framing exceeds projection')
+    return top
 
 
 def compose(base,rgba):
@@ -138,6 +156,7 @@ def generate(args):
     before = {s:digest(HERE/s) for s in sources}
     keys = {rec['tick']:load_key(args.keys,rec)[0] for rec in data['records'][1:]}
     seq = Sequence(spec,clock,keys)
+    top = framing(seq)
     selection = list(range(len(clock)))
     if args.preview:
         selection = sorted(set(args.preview))
@@ -159,8 +178,8 @@ def generate(args):
         t0 = time.monotonic()
         memory.current = seq.maps[tick]
         z = seq.latent(tick,args.nex)
-        plate = (base if tick==0 else np.clip(decode(z),0,1))[32:-32,32:-32]
-        rgba = foreground(layer,spec,clock[tick])
+        plate = (base if tick==0 else np.clip(decode(z),0,1))[top:top+448,32:-32]
+        rgba = foreground(layer,spec,clock[tick],top)
         result = rgb8(compose(plate,rgba))
         name = f'frame_{tick:03d}.png'
         dst = args.out/name
@@ -183,7 +202,7 @@ def generate(args):
     require(state_hash==digest(state) and before=={s:digest(HERE/s) for s in sources}
             and lineage(original,args.nex,identity['backend'],identity['tokenization'],plan(args.nex,original))==signature,
             'inputs changed during decode')
-    receipt = dict(version='nex-parallax/1',preview=bool(args.preview),job=spec,keys_sha256=state_hash,
+    receipt = dict(version='nex-parallax/2',crop=[32,top,448,448],preview=bool(args.preview),job=spec,keys_sha256=state_hash,
                    source_sha256=before,frames=records,movie_sha256=movie,
                    subject_sha256=digest(args.out/'subject.png'),prop_sha256=digest(args.out/'prop.png'),
                    decoder_calls=len(selection)+1+int(0 not in selection),unet_calls=0,
