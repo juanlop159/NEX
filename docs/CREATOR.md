@@ -15,6 +15,7 @@ for the local workflows below.
 
 | Task | Route | Current boundary |
 | --- | --- | --- |
+| Compare eyes, moving light and turn failures | [Prisma beta](../tools/prism/README.md) | Compact plan, audio, stills and film commands. Optional 30-step edit. Includes regressions on all three actors. |
 | Moving night lights, selected stills and panned music | [Faro beta](../tools/beacon/README.md) | Up to five incremental takes. Includes a held-out regression, exact scene arithmetic and a known native AAC discrepancy. |
 | Articulated night portraits, nod and light edits | [Axis beta](../tools/axis/README.md) | Five offline takes, a hosted triangle rasterizer and an incremental audio edit. One of eight original turn probes still misses. |
 | Night dialogue without speech | [Orbit beta](../tools/orbit/README.md) | Two fictional actors, four reverse angles, binocular gaze, diffusion of newly exposed surfaces, stereo music and compact frame selects. Includes a 14-second viewer and a known identity failure. |

@@ -1,0 +1,62 @@
+# Compress a paired measurement into actionable review points. A missing
+# observation is a miss. A favourable count never approves a film.
+use "../../lib/json.nex";
+
+fn tally(group,n) {
+    let hits=json_get(group,"hits");
+    assert(hits>=0 && hits<=n && floor(hits)==hits);
+    return hits;
+}
+
+fn compare(old,new) {
+    let a=json_get(old,"frames");let b=json_get(new,"frames");
+    assert(len(a)==136 && len(b)==136);
+    let before=0;let after=0;let first=0-1;let worst=0;let span=0;
+    let turns=0;let prev=0;let lost=0;let missing=0;
+    let i=0;
+    while i<68 {
+        let t=144+i;
+        if i==0 {t=61;}
+        if i==1 {t=132;}
+        if i==67 {t=217;}
+        let base=json_get(a,text(t));let next=json_get(b,text(t));
+        let target=json_get(base,"target");
+        assert(len(target)>0 && target==json_get(next,"target"));
+        let x=json_get(base,"chosen");let y=json_get(next,"chosen");
+        let win=0;let hit=0;
+        if x==target {win=1;}
+        if y==target {hit=1;}
+        if x==0 || y==0 {missing=missing+1;}
+        if t>=146 && t<=210 {
+            before=before+win;after=after+hit;
+            if win>hit {
+                span=span+1;
+                if span>worst {worst=span;first=t-span+1;}
+            } else {span=0;}
+        }
+        if t==61 || t==132 || t==158 || t==217 {
+            prev=prev+win;turns=turns+hit;
+            if win>hit {lost=lost+1;}
+        }
+        i=i+1;
+    }
+    assert(before==tally(json_get(old,"shot"),65) && after==tally(json_get(new,"shot"),65));
+    assert(prev==tally(json_get(old,"turns"),4) && turns==tally(json_get(new,"turns"),4));
+    let s=concat("{\"delta\":",text(after-before));
+    s=concat(s,concat(",\"lost_turns\":",text(lost)));
+    s=concat(s,concat(",\"missing\":",text(missing)));
+    s=concat(s,concat(",\"start\":",text(first)));
+    s=concat(s,concat(",\"length\":",text(worst)));
+    return concat(s,"}");
+}
+fn main() {
+    let raw=read("measure.json");assert(len(raw)<1048576);
+    let d=json_parse(raw);let a=json_get(d,"control");let b=json_get(d,"prism");
+    assert(json_get(d,"changed")==147 && json_get(d,"preserved")==133);
+    let png=compare(json_get(a,"png"),json_get(b,"png"));
+    let mp4=compare(json_get(a,"mp4"),json_get(b,"mp4"));
+    let line=concat("{\"png\":",png);
+    line=concat(line,concat(",\"mp4\":",mp4));
+    print(concat(line,"}"));
+    return 0;
+}

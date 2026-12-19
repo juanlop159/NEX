@@ -1,0 +1,46 @@
+{
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3632929514
+  },
+  "identity": {
+    "actor": "f746abb0ddd1943e1d6147d287bc7915b632b01e7a73d796406f8f05c7512a80",
+    "backend": "metal",
+    "host": "c885f046ed93aee0d5fc159796d6a4fdd0cdaa60c539b2260b9a736b6eac13ef",
+    "job": {
+      "guidance": 4.6,
+      "height": 512,
+      "negative": "paint, oversaturated, grain, artificial, makeup, acne, stains, harsh light, jewelry, text, open mouth, blurry",
+      "prompt": "editorial photograph of adult Black woman with tightly curled black hair, indigo denim jacket, soft light, 85mm portrait, clear eyes, looking at the camera, natural skin tones",
+      "regions": [],
+      "seed": 12449,
+      "steps": 20,
+      "width": 512
+    },
+    "nex": "80cafc0c508b95c166cd503fb669d1210048981934c1af6e7aae56914a7a7894",
+    "program": "5cfaa68fd5996434c07b23880b1f2d7bef31935c4091ed3e6f3cf7c10373f047",
+    "rig": "2e3ee89652e799a8fa3e06c3e603f320cc13f0e2dc3c25b4474399635699c9db",
+    "start": 8,
+    "version": "nex-prism/1",
+    "weights": {
+      "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+      "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+      "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+    }
+  },
+  "png": "8a0011bce41f914f6307e42d83f7fd6e05be79825cf78a4b04f4d895572cdd04",
+  "proof": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "6e2a0e9d41c7175a0080effdfcb49a368f7a4d3b87d7bf7df0f0d0842a13cfcd",
+      "positive_prompt_sha256": "f8fa3a0b60d6ba24efc168195250be8b0711cda2196866f975d56b46d3622952",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "rss": 1123385344,
+  "seconds": 16.54678454203531,
+  "sha256": "b94334f715999fd437b0ced957b9e4c5d1a4969bc599ad9ad860d9fd46c94e44",
+  "unet": 12
+}

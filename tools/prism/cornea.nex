@@ -1,0 +1,26 @@
+# Reflection on a spherical tear film. Approximate a broad, dim window
+# near the camera receiving light from the moving source.
+use "../../lib/json.nex";
+fn main() {
+    let path=json_parse(read("eye.json"));
+    assert(len(path)>0 && len(path)<=280);
+    let i=0;
+    while i<len(path) {
+        let a=path[i];assert(len(a)==5);
+        let yaw=a[0];let u=a[1];let v=a[2];let power=a[3];let pupil=a[4];
+        assert(abs(yaw)<=39 && abs(u)<=1.6 && abs(v)<=1 && power>=0 && power<=1);
+        assert(pupil>.2 && pupil<.65);
+        let x=.39*u-.12*sin(yaw*.017453292519943295);
+        let y=.21*v-.23;
+        let r=sqrt(1+x*x+y*y);
+        let h=sqrt(x*x+y*y+(1+r)*(1+r));
+        let z=(1+r)/h;
+        let o=array(6);
+        o[0]=1.43*x/h;o[1]=1.43*y/h;
+        o[2]=.052*z;o[3]=.073*z;
+        o[4]=.18+.38*power;
+        o[5]=.105-.045*pupil+.06*power;
+        print(o);i=i+1;
+    }
+    return 0;
+}
