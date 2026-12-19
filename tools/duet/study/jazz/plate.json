@@ -1,0 +1,894 @@
+{
+  "anchor": "3e1e3d780620b5b68d41ed99f4c6fa007867e267ee556a9d245b352f48861797",
+  "backend": "metal",
+  "free": false,
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 4710717520
+  },
+  "mask": "6622e472de439b6b2163b8e779fedaf99ba0878eef90000183700f3d1dca3991",
+  "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+  "noise": "b352bb0e5ecae017db03046a963bb3a7ce46b769755fe9bc63c32e638f279d74",
+  "people": [
+    {
+      "info": {
+        "actor": "1677836201261abd642e1d8e8afa67c7f670c480e15fc0c937926d7e9cb7da9c",
+        "fit": {
+          "boxes": {
+            "eyes": [
+              [
+                270.5,
+                168.5,
+                51,
+                206
+              ],
+              [
+                360.0,
+                171.0,
+                56,
+                40
+              ],
+              [
+                412.5,
+                448.5,
+                77,
+                21
+              ],
+              [
+                269.0,
+                169.0,
+                48,
+                54
+              ],
+              [
+                365.0,
+                173.0,
+                50,
+                36
+              ]
+            ],
+            "face": [
+              321.0,
+              196.0,
+              230,
+              103
+            ],
+            "models": {
+              "haarcascade_eye.xml": "71cc64fc305a355dc60067880f6fbbd43dd155bd63ee3844661a1bda34b2fd8c",
+              "haarcascade_eye_tree_eyeglasses.xml": "e32f9c67935c33e9d1331eb14fa58554ff17835c03742663bcb97a892e936a57",
+              "haarcascade_frontalface_alt2.xml": "7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4",
+              "haarcascade_frontalface_default.xml": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0"
+            },
+            "observer": "4.13.0"
+          },
+          "measured": [
+            [
+              270.5,
+              168.5,
+              360.0,
+              171.0,
+              19.38,
+              21.28,
+              316.05575999999996,
+              227.925,
+              2.651280193236715,
+              0.027932960893854747
+            ],
+            [
+              270.5,
+              171.185,
+              38.580664999999996
+            ],
+            [
+              364.833,
+              176.37,
+              33.04879499999999
+            ],
+            [
+              318.178,
+              269.99,
+              55.55199999999999
+            ]
+          ],
+          "rig": {
+            "eyes": [
+              [
+                270.5,
+                168.5,
+                19.38,
+                6.4923,
+                0.02792569939261241
+              ],
+              [
+                360.0,
+                171.0,
+                21.28,
+                7.128800000000001,
+                0.02792569939261241
+              ]
+            ],
+            "job": {
+              "guidance": 6.5,
+              "height": 512,
+              "negative": "child, side view, profile, looking away, hand, hat, glasses, multiple people, full body, cropped forehead, cropped chin, teeth, deformed eyes, closed eyes, anime, text, logo, monochrome, extreme closeup, cropped clothing, makeup, lipstick",
+              "prompt": "color film still, adult Black woman with tightly curled black hair, indigo denim jacket, centered face portrait, eyes open staring directly at camera, upper torso visible, soft light, detailed skin, sharp focus",
+              "regions": [],
+              "seed": 9538,
+              "steps": 20,
+              "width": 512
+            },
+            "mouth": [
+              318.178,
+              269.99,
+              39.738,
+              0.02792569939261241
+            ],
+            "nose": [
+              316.05575999999996,
+              227.925
+            ]
+          },
+          "style": {
+            "eyes": [
+              [
+                270.5,
+                169.81565,
+                9.308
+              ],
+              [
+                364.54302,
+                173.6313,
+                9.308
+              ]
+            ],
+            "locks": [],
+            "pigment": [
+              0.89,
+              0.73,
+              0.51,
+              0.39
+            ],
+            "seed": 9538
+          },
+          "subject": "4c8d40d1525fe072c1b96933db3751235daff24630c6fb535520a520ce2ece8f",
+          "wardrobe": {
+            "coverage": 0.0,
+            "matched": false,
+            "requested": "indigo"
+          }
+        },
+        "job": {
+          "guidance": 5.5,
+          "height": 512,
+          "negative": "people, face, hands, text, illustration, watermark, sunny day, sharp background, border",
+          "prompt": "intimate jazz club at night, amber pendant lamps, dark red velvet curtains, polished wood booth, out of focus stage lights, cinematic photography",
+          "regions": [],
+          "seed": 3839,
+          "steps": 20,
+          "width": 768
+        },
+        "lids": {
+          "closed": {
+            "guidance": 5.5,
+            "height": 512,
+            "negative": "eyes open, looking at camera, visible irises, pupils, makeup, sunglasses, plastic skin, melted, blurry, group, watermark",
+            "prompt": "eyes tightly closed, resting eyelids, sleeping, adult Black woman with tightly curled black hair, indigo denim jacket, closeup film photograph, eyelashes resting on cheeks, detailed skin",
+            "regions": [],
+            "seed": 608,
+            "steps": 18,
+            "width": 512
+          },
+          "eyes": [
+            [
+              270.5,
+              168.5,
+              27.519599999999997,
+              16.860599999999998
+            ],
+            [
+              360.0,
+              171.0,
+              30.2176,
+              18.5136
+            ]
+          ],
+          "peaks": [
+            54,
+            79,
+            132
+          ]
+        },
+        "offset": 0,
+        "pose": "9b13e77ded4bd1aac4763b21a1d38c2d8bb12a42abd081901a09315eea649d7e",
+        "receipts": [
+          "8c33c19cf8eaa10053bd6bfe9fafc83bacd5d2f62bccf5930980c9599d86fdd7",
+          "277c7be46f9211376898cd046b5a0f662860193cc4130d50c69339704dc16e3e",
+          "e98ff149608a44268e2f0cd1fce237015619f95701e390f81d71fea388ca8f94",
+          "1677836201261abd642e1d8e8afa67c7f670c480e15fc0c937926d7e9cb7da9c",
+          "9b13e77ded4bd1aac4763b21a1d38c2d8bb12a42abd081901a09315eea649d7e"
+        ],
+        "support": {
+          "band": 24,
+          "job": {
+            "guidance": 6.5,
+            "height": 512,
+            "negative": "child, side view, profile, looking away, hand, hat, glasses, multiple people, full body, cropped forehead, cropped chin, teeth, deformed eyes, closed eyes, anime, text, logo, monochrome, extreme closeup, cropped clothing, makeup, lipstick",
+            "prompt": "color film still, adult Black woman with tightly curled black hair, indigo denim jacket, centered face portrait, eyes open staring directly at camera, upper torso visible, soft light, detailed skin, sharp focus",
+            "regions": [],
+            "seed": 9538,
+            "steps": 20,
+            "width": 512
+          },
+          "outline": [
+            [
+              219.08,
+              0.0
+            ],
+            [
+              201.08,
+              22.26
+            ],
+            [
+              184.08,
+              44.52
+            ],
+            [
+              184.08,
+              66.78
+            ],
+            [
+              180.08,
+              89.04
+            ],
+            [
+              171.08,
+              111.3
+            ],
+            [
+              172.08,
+              133.57
+            ],
+            [
+              171.08,
+              155.83
+            ],
+            [
+              167.08,
+              178.09
+            ],
+            [
+              168.08,
+              200.35
+            ],
+            [
+              168.08,
+              222.61
+            ],
+            [
+              173.08,
+              244.87
+            ],
+            [
+              184.08,
+              267.13
+            ],
+            [
+              193.08,
+              289.39
+            ],
+            [
+              187.08,
+              311.65
+            ],
+            [
+              162.08,
+              333.91
+            ],
+            [
+              100.08,
+              356.17
+            ],
+            [
+              66.08,
+              378.43
+            ],
+            [
+              43.08,
+              400.7
+            ],
+            [
+              30.08,
+              422.96
+            ],
+            [
+              22.08,
+              445.22
+            ],
+            [
+              18.08,
+              467.48
+            ],
+            [
+              12.08,
+              489.74
+            ],
+            [
+              12.08,
+              512.0
+            ],
+            [
+              499.92,
+              512.0
+            ],
+            [
+              499.92,
+              489.74
+            ],
+            [
+              492.92,
+              467.48
+            ],
+            [
+              488.92,
+              445.22
+            ],
+            [
+              480.92,
+              422.96
+            ],
+            [
+              472.92,
+              400.7
+            ],
+            [
+              460.92,
+              378.43
+            ],
+            [
+              439.92,
+              356.17
+            ],
+            [
+              382.92,
+              333.91
+            ],
+            [
+              393.92,
+              311.65
+            ],
+            [
+              443.92,
+              289.39
+            ],
+            [
+              467.92,
+              267.13
+            ],
+            [
+              479.92,
+              244.87
+            ],
+            [
+              484.92,
+              222.61
+            ],
+            [
+              493.92,
+              200.35
+            ],
+            [
+              493.92,
+              178.09
+            ],
+            [
+              482.92,
+              155.83
+            ],
+            [
+              487.92,
+              133.57
+            ],
+            [
+              482.92,
+              111.3
+            ],
+            [
+              488.92,
+              89.04
+            ],
+            [
+              471.92,
+              66.78
+            ],
+            [
+              455.92,
+              44.52
+            ],
+            [
+              417.92,
+              22.26
+            ],
+            [
+              328.92,
+              0.0
+            ]
+          ],
+          "shift": [
+            0,
+            0
+          ]
+        }
+      },
+      "local": "3aca42dbda4d2d9ef44ba0a13542bcb7d517de3ef15cdeb85b3a04c2318b14fc",
+      "locked": 2032,
+      "mask": "28e6461bd84260c8232e53cb73a70d8fa3f98480e86a8a4ac3bcafc0240e4b7e",
+      "offset": [
+        -15,
+        3
+      ]
+    },
+    {
+      "info": {
+        "actor": "d14d81874c91a51a5db70f9c66571a9bbc72224fb68c46a2382dc4a856c8c965",
+        "fit": {
+          "boxes": {
+            "eyes": [
+              [
+                302.5,
+                180.5,
+                67,
+                369
+              ],
+              [
+                195.5,
+                190.5,
+                57,
+                358
+              ],
+              [
+                272.5,
+                263.5,
+                39,
+                122
+              ],
+              [
+                236.0,
+                265.0,
+                44,
+                62
+              ],
+              [
+                477.0,
+                446.0,
+                42,
+                16
+              ],
+              [
+                306.5,
+                182.5,
+                59,
+                121
+              ],
+              [
+                193.5,
+                189.5,
+                53,
+                93
+              ],
+              [
+                274.5,
+                262.5,
+                35,
+                29
+              ]
+            ],
+            "face": [
+              253.5,
+              219.5,
+              263,
+              121
+            ],
+            "models": {
+              "haarcascade_eye.xml": "71cc64fc305a355dc60067880f6fbbd43dd155bd63ee3844661a1bda34b2fd8c",
+              "haarcascade_eye_tree_eyeglasses.xml": "e32f9c67935c33e9d1331eb14fa58554ff17835c03742663bcb97a892e936a57",
+              "haarcascade_frontalface_alt2.xml": "7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4",
+              "haarcascade_frontalface_default.xml": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0"
+            },
+            "observer": "4.13.0"
+          },
+          "measured": [
+            [
+              195.5,
+              190.5,
+              302.5,
+              180.5,
+              21.66,
+              25.46,
+              252.52384,
+              255.05,
+              2.654600760456274,
+              -0.09345794392523364
+            ],
+            [
+              198.389,
+              192.64,
+              42.361504999999994
+            ],
+            [
+              311.167,
+              181.57,
+              27.541505000000004
+            ],
+            [
+              254.432,
+              316.896,
+              46.716833333333334
+            ]
+          ],
+          "rig": {
+            "eyes": [
+              [
+                195.5,
+                190.5,
+                21.66,
+                7.256100000000001,
+                -0.09318726176887912
+              ],
+              [
+                302.5,
+                180.5,
+                25.46,
+                8.529100000000001,
+                -0.09318726176887912
+              ]
+            ],
+            "job": {
+              "guidance": 5.5,
+              "height": 512,
+              "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+              "prompt": "centered closeup photo, adult Japanese woman, short straight black bob haircut, mustard yellow coat, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+              "regions": [],
+              "seed": 4512,
+              "steps": 20,
+              "width": 512
+            },
+            "mouth": [
+              254.432,
+              316.896,
+              47.508,
+              -0.09318726176887912
+            ],
+            "nose": [
+              252.52384,
+              255.05
+            ]
+          },
+          "style": {
+            "eyes": [
+              [
+                198.21566,
+                191.5486,
+                11.128
+              ],
+              [
+                310.64698,
+                181.02429999999998,
+                11.128
+              ]
+            ],
+            "locks": [],
+            "pigment": [
+              0.89,
+              0.73,
+              0.51,
+              0.39
+            ],
+            "seed": 4512
+          },
+          "subject": "edbf59b23827b4e045ea5d0cfc4995a0c439ec7ffdd5d5902403cb628102cea7",
+          "wardrobe": {
+            "coverage": 0.6405557682840107,
+            "matched": true,
+            "requested": "yellow"
+          }
+        },
+        "job": {
+          "guidance": 5.5,
+          "height": 512,
+          "negative": "people, face, hands, text, illustration, watermark, sunny day, sharp background, border",
+          "prompt": "intimate jazz club at night, amber pendant lamps, dark red velvet curtains, polished wood booth, out of focus stage lights, cinematic photography",
+          "regions": [],
+          "seed": 3839,
+          "steps": 20,
+          "width": 768
+        },
+        "lids": {
+          "closed": {
+            "guidance": 7.0,
+            "height": 512,
+            "negative": "open eyes, eyeballs, iris, pupils, gaze, looking at camera, wide awake, eye contact, eyeshadow, makeup, tears, drawing, painting, scars, text",
+            "prompt": "close up film still of a sleeping adult with closed eyes, both eyes shut tight, dark curved eyelashes touching cheeks, peaceful deep sleep, photorealistic",
+            "regions": [],
+            "seed": 9317,
+            "steps": 18,
+            "width": 512
+          },
+          "eyes": [
+            [
+              195.5,
+              190.5,
+              33.7896,
+              22.526400000000002
+            ],
+            [
+              302.5,
+              180.5,
+              39.717600000000004,
+              26.4784
+            ]
+          ],
+          "peaks": [
+            54,
+            79,
+            132
+          ]
+        },
+        "offset": 0,
+        "pose": "ee9fa157e6902b24d3d233309afabd9da77ba52f8a1ac930808b990f0b5d11b1",
+        "receipts": [
+          "3e7b87cfbee0eb89b334c1d87c6f8701e633a7b55e57e81c509e77f0d57b06d1",
+          "d14d81874c91a51a5db70f9c66571a9bbc72224fb68c46a2382dc4a856c8c965",
+          "ee9fa157e6902b24d3d233309afabd9da77ba52f8a1ac930808b990f0b5d11b1"
+        ],
+        "support": {
+          "band": 32,
+          "job": {
+            "guidance": 5.5,
+            "height": 512,
+            "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+            "prompt": "centered closeup photo, adult Japanese woman, short straight black bob haircut, mustard yellow coat, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+            "regions": [],
+            "seed": 4512,
+            "steps": 20,
+            "width": 512
+          },
+          "outline": [
+            [
+              180.52,
+              0.0
+            ],
+            [
+              129.16,
+              33.56
+            ],
+            [
+              107.76,
+              102.04
+            ],
+            [
+              106.69,
+              204.76
+            ],
+            [
+              117.39,
+              262.54
+            ],
+            [
+              146.28,
+              337.23
+            ],
+            [
+              163.4,
+              385.38
+            ],
+            [
+              105.62,
+              416.41
+            ],
+            [
+              2.9,
+              449.58
+            ],
+            [
+              0.0,
+              512.0
+            ],
+            [
+              512.0,
+              512.0
+            ],
+            [
+              495.1,
+              449.58
+            ],
+            [
+              392.38,
+              416.41
+            ],
+            [
+              334.6,
+              385.38
+            ],
+            [
+              351.72,
+              337.23
+            ],
+            [
+              380.61,
+              262.54
+            ],
+            [
+              391.31,
+              204.76
+            ],
+            [
+              390.24,
+              102.04
+            ],
+            [
+              368.84,
+              33.56
+            ],
+            [
+              317.48,
+              0.0
+            ]
+          ],
+          "shift": [
+            0,
+            0
+          ]
+        }
+      },
+      "local": "6fd87ed8c909135645ddb9e93b61cbe484e695de446832bb15099f1494293f7c",
+      "locked": 1740,
+      "mask": "c30f2b84848117dbf1c3c9a685cdbe531de7add956a64354cc3059eb89086bf5",
+      "offset": [
+        40,
+        1
+      ]
+    }
+  ],
+  "png": "f3ea78a49396eea98433a2ac55ffa0cff59c7d85ea68802b2f57eb63d3cde2e2",
+  "rss": 1879130112,
+  "seconds": 36.62367091700435,
+  "sha256": "73c9ad02837562a2f95cc462cebd4d361259264b7017938a3988842464682b62",
+  "source": {
+    "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+    "edge": "d3d5e2debb2810f74761c15f9de0a495951afc86a543315af7b92f4ab444dad7",
+    "layout": "2da2bffdb779c559fcbbd885fc1c3b5f2604e332cd19a0db3ebbeeea727ae868",
+    "plate": "26b7577baceb0374c7dfee43980af3b659f5d1ba13f781aecf44e6a4f3dd19bd"
+  },
+  "spec": {
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "people, face, hands, text, illustration, watermark, sunny day, sharp background, border",
+      "prompt": "intimate jazz club at night, amber pendant lamps, dark red velvet curtains, polished wood booth, out of focus stage lights, cinematic photography",
+      "regions": [],
+      "seed": 3839,
+      "steps": 20,
+      "width": 768
+    },
+    "roles": [
+      {
+        "attempts": 4,
+        "blink": 2,
+        "name": "luz",
+        "seed": 9127,
+        "side": 1,
+        "text": "adult Black woman with tightly curled black hair, indigo denim jacket",
+        "trim": false
+      },
+      {
+        "attempts": 4,
+        "blink": 3,
+        "name": "nai",
+        "seed": 4512,
+        "side": -1,
+        "text": "adult Japanese woman, short straight black bob haircut, mustard yellow coat",
+        "trim": false
+      }
+    ],
+    "room": "jazz",
+    "spacing": 188,
+    "version": "nex-duet-set/1"
+  },
+  "stages": [
+    [
+      {
+        "cached": true,
+        "image": "5e60ea49358637d62c9f8ae816d2a13f6a0ee05609d5b4b7113a4f3b835878e2",
+        "receipt": "8c33c19cf8eaa10053bd6bfe9fafc83bacd5d2f62bccf5930980c9599d86fdd7",
+        "rejected": "no frontal face",
+        "rss_bytes": 1201438720,
+        "seconds": 23.421752667054534,
+        "stage": "0/actor",
+        "unet": 20
+      },
+      {
+        "cached": true,
+        "image": "ee2096978468999b1539a7dba4ca8629ece940b10f9b3188e48cd4dc6ec6c84f",
+        "receipt": "277c7be46f9211376898cd046b5a0f662860193cc4130d50c69339704dc16e3e",
+        "rejected": "no eye pair",
+        "rss_bytes": 1542438912,
+        "seconds": 23.35132195800543,
+        "stage": "1/actor",
+        "unet": 20
+      },
+      {
+        "cached": true,
+        "image": "1a34a5f2ac38140b0e97d0200c8c61a8956965df79d8ad3567035824b95c4f2a",
+        "receipt": "e98ff149608a44268e2f0cd1fce237015619f95701e390f81d71fea388ca8f94",
+        "rejected": "no frontal face",
+        "rss_bytes": 1418280960,
+        "seconds": 23.403736083302647,
+        "stage": "2/actor",
+        "unet": 20
+      },
+      {
+        "cached": true,
+        "image": "4c8d40d1525fe072c1b96933db3751235daff24630c6fb535520a520ce2ece8f",
+        "receipt": "1677836201261abd642e1d8e8afa67c7f670c480e15fc0c937926d7e9cb7da9c",
+        "rss_bytes": 1788280832,
+        "seconds": 23.156858041882515,
+        "stage": "3/actor",
+        "unet": 20
+      },
+      {
+        "cached": true,
+        "image": "dd3ef7181f73ce371d7439d0a74a562ed8ec447a024eb6690a90777a4892fd33",
+        "receipt": "9b13e77ded4bd1aac4763b21a1d38c2d8bb12a42abd081901a09315eea649d7e",
+        "rss_bytes": 1579352064,
+        "seconds": 21.482818834017962,
+        "stage": "lids-f3578fc13362d8fe",
+        "unet": 18
+      }
+    ],
+    [
+      {
+        "cached": true,
+        "image": "f101d2b8496c22d79e7187c2ad541478ad468cfe9e01ae943f4f310143594f22",
+        "receipt": "3e7b87cfbee0eb89b334c1d87c6f8701e633a7b55e57e81c509e77f0d57b06d1",
+        "rss_bytes": 1281490944,
+        "seconds": 23.274897790979594,
+        "stage": "0/actor",
+        "unet": 20
+      },
+      {
+        "cached": true,
+        "image": "edbf59b23827b4e045ea5d0cfc4995a0c439ec7ffdd5d5902403cb628102cea7",
+        "receipt": "d14d81874c91a51a5db70f9c66571a9bbc72224fb68c46a2382dc4a856c8c965",
+        "rss_bytes": 1499529216,
+        "seconds": 17.555244584102184,
+        "stage": "0/refine",
+        "unet": 13
+      },
+      {
+        "cached": true,
+        "image": "23311983168341d198cdcec8ab472ac7799bb08fefbac7f33c4a94edc81b291e",
+        "receipt": "ee9fa157e6902b24d3d233309afabd9da77ba52f8a1ac930808b990f0b5d11b1",
+        "rss_bytes": 1425276928,
+        "seconds": 21.583333250135183,
+        "stage": "lids-7af82b9afd563040",
+        "unet": 18
+      }
+    ]
+  ],
+  "tokens": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "78f7ef89db9832c89bb95bb49ad64747a398d35a6c936e27d5ffe7fb18167ecd",
+      "positive_prompt_sha256": "4f0d318fe32f24db87ed54beb5ce70f22108de7b91ab9e39eda7edfbb42456e6",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 20,
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

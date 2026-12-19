@@ -1,0 +1,119 @@
+[
+  {
+    "job": {
+      "angle": 15.4,
+      "blinks": [
+        [
+          13,
+          75,
+          137
+        ],
+        [
+          28,
+          94,
+          149
+        ]
+      ],
+      "doubt": 0,
+      "gain": 1.0,
+      "hit": 36,
+      "pair": [
+        "nai",
+        "eli"
+      ],
+      "room": "taxi",
+      "spacing": 188,
+      "variant": 0,
+      "version": "nex-duet/1",
+      "voice": 5,
+      "wait": 17
+    },
+    "result": {
+      "copied": 0,
+      "frames": 160,
+      "resumed": 0,
+      "seconds": 42.57,
+      "unet": 0
+    },
+    "set": "8668f4443e402fee",
+    "sound": "bb213dc0e32d4307c6f347f9c053fbc716d96a445b96cd8be2bff5b2305ba86b"
+  },
+  {
+    "job": {
+      "angle": 15.4,
+      "blinks": [
+        [
+          13,
+          75,
+          137
+        ],
+        [
+          28,
+          94,
+          149
+        ]
+      ],
+      "doubt": 1,
+      "gain": 1.0,
+      "hit": 36,
+      "pair": [
+        "nai",
+        "eli"
+      ],
+      "room": "taxi",
+      "spacing": 188,
+      "variant": 0,
+      "version": "nex-duet/1",
+      "voice": 5,
+      "wait": 17
+    },
+    "result": {
+      "copied": 83,
+      "frames": 160,
+      "resumed": 0,
+      "seconds": 27.25,
+      "unet": 0
+    },
+    "set": "8668f4443e402fee",
+    "sound": "bb213dc0e32d4307c6f347f9c053fbc716d96a445b96cd8be2bff5b2305ba86b"
+  },
+  {
+    "job": {
+      "angle": 15.4,
+      "blinks": [
+        [
+          13,
+          75,
+          137
+        ],
+        [
+          28,
+          94,
+          149
+        ]
+      ],
+      "doubt": 0,
+      "gain": 1.0,
+      "hit": 36,
+      "pair": [
+        "luz",
+        "nai"
+      ],
+      "room": "jazz",
+      "spacing": 188,
+      "variant": 0,
+      "version": "nex-duet/1",
+      "voice": 1,
+      "wait": 17
+    },
+    "result": {
+      "copied": 0,
+      "frames": 160,
+      "resumed": 0,
+      "seconds": 41.91,
+      "unet": 0
+    },
+    "set": "aa2e513affc7847d",
+    "sound": "7a2cbfa9a4bedd227fd4056116323c8b01ff2b795d26b0fa9dc6dcd8050fc83e"
+  }
+]

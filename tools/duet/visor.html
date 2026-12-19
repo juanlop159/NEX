@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>NEX · Dos miradas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111318;color:#f6eddf;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+main{max-width:1060px;margin:auto;padding:26px 32px 56px}
+nav,header,.row,.controls{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+nav{border-bottom:1px solid #44434a;padding-bottom:18px}
+mark{color:#ffb769;background:none;font:900 22px system-ui;letter-spacing:-.045em}
+small,code,output,.tag{font:13px/1.45 ui-monospace,monospace;letter-spacing:.035em;color:#babac5}
+h1,h2{font:normal clamp(42px,7vw,78px)/1.06 Georgia,serif;letter-spacing:-.048em;margin:26px 0 22px}
+h2{font-size:clamp(28px,4vw,39px);margin:5px 0 12px}
+p{margin:4px 0 18px;color:#cbc9cd;max-width:74ch}
+header>div{padding-bottom:10px}
+.screen{display:grid;grid-template-columns:minmax(0,704px) minmax(180px,1fr);gap:24px;align-items:center}
+video,img{width:100%;display:block;background:black;aspect-ratio:16/9;object-fit:contain}
+video{border-radius:3px}
+aside{display:grid;gap:10px}aside>small{color:#ffb769}
+button,a{touch-action:manipulation;color:inherit}
+button{background:#202329;border:1px solid #494a50;border-radius:5px;font:inherit;padding:10px 13px;min-height:44px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #ffdaa5;outline-offset:3px}
+button:hover{border-color:#ffb769}
+button[aria-pressed=true]{color:#151519;background:#ffb769;border-color:#ffb769}
+button strong,button span{display:block;text-align:left}
+button span{font-size:13px;opacity:.86}button strong{font-weight:650}
+.controls{margin-top:16px;justify-content:flex-start;gap:8px}
+.controls button{font-size:14px}
+.controls output{margin-left:auto;color:#ffb769}
+section{margin-top:38px;padding-top:28px;border-top:1px solid #44434a}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+figure{margin:0;position:relative}
+figcaption{margin-top:8px;color:#cbc9cd}
+figcaption button{width:100%}
+audio{width:100%;margin-top:10px;height:44px}
+.tag{color:#ffb769;text-transform:uppercase}
+#blind img{aspect-ratio:1;object-fit:cover;object-position:92% 50%}#blind.left img{object-position:8% 50%}
+#reveal{color:#ffca8b;margin:12px 0;min-height:24px}
+code{display:block;color:#f8d4a7;background:#202329;padding:16px;margin-top:10px;overflow-wrap:anywhere}
+a{text-underline-offset:4px;font-size:14px}
+@media(max-width:835px){main{padding:18px 16px 38px}.screen{grid-template-columns:1fr;gap:12px}aside{display:flex;gap:6px}aside button{flex:1;padding:10px 7px}aside button strong{font-size:15px}aside button span{font-size:12px}aside small{display:none}header>div{padding-bottom:18px}.controls output{margin-left:0}.controls button{flex:1;padding:9px 7px}h1{margin:18px 0 12px}.split{grid-template-columns:1fr}#blind{grid-template-columns:1fr 1fr;gap:8px}#blind img{aspect-ratio:1;object-fit:cover;object-position:92% 50%}#blind.left img{object-position:8% 50%}small{font-size:12px}}
+@media(max-width:380px){aside button span{display:none}aside button strong{text-align:center;font-size:14px}main{padding-inline:12px}.controls button{min-width:40%}}
+</style>
+<main>
+<nav><mark>NEX</mark><small>DUETO &nbsp; / &nbsp; ESTUDIO 01 &nbsp; · &nbsp; BETA</small></nav>
+<header><h1>Dos miradas</h1><div><small>8 s por toma &nbsp; · &nbsp; 20 fps &nbsp; · &nbsp; Estéreo</small></div></header>
+<div class="screen">
+<video playsinline preload="auto" controls src="study/smile/film.mp4" poster="study/smile/frame_106.png" aria-label="Dos pasajeros se miran al cambiar la luz. Música instrumental sin diálogo."></video>
+<aside aria-label="Elegir una toma">
+<small>CAMBIAR DE TOMA</small>
+<button data-film="smile" aria-pressed="true"><strong>Sonrisa</strong><span>Taxi · Nai y Eli</span></button>
+<button data-film="doubt" aria-pressed="false"><strong>Duda</strong><span>Taxi · Nai y Eli</span></button>
+<button data-film="jazz" aria-pressed="false"><strong>Jazz</strong><span>Club · Luz y Nai</span></button>
+</aside></div>
+<div class="controls">
+<button data-t="0">Inicio</button><button data-t="36">Luz</button><button data-t="61">Giro</button><button data-t="106">Respuesta</button><button data-t="120">Pausa</button>
+<output id="time">0.00 s</output>
+</div>
+<p style="margin-top:14px">Pulsa <b>Respuesta</b> y alterna Sonrisa y Duda. Fíjate en los párpados de Eli y en la inclinación de la cabeza. En Jazz, Nai pasa al otro lado del encuadre.</p>
+<div class="row"><a id="movie" download href="study/smile/film.mp4">Guardar video</a><a id="photo" download href="study/smile/frame_106.png">Guardar foto de la respuesta</a></div>
+<section>
+<div class="tag">01 &nbsp; / &nbsp; Prueba a ciegas</div>
+<h2>¿En qué cara sonríen también los ojos?</h2>
+<p>La boca sigue la misma trayectoria. Compara el párpado inferior y la mejilla. El orden cambia al repetir. Tu elección se queda en esta página.</p>
+<div id="blind" class="split">
+<figure><img alt="Vista A"><figcaption><button data-pick="0">Elegir A</button></figcaption></figure>
+<figure><img alt="Vista B"><figcaption><button data-pick="1">Elegir B</button></figcaption></figure>
+</div>
+<div class="controls"><button id="who">Ver a Nai</button><button data-pick="-1">No distingo</button><button id="again">Mezclar</button></div>
+<div id="reveal" aria-live="polite"></div>
+</section>
+<section>
+<div class="tag">02 &nbsp; / &nbsp; La misma semilla</div>
+<h2>Del fondo al plano compartido</h2>
+<div class="split">
+<figure><img src="study/free/plate.png" alt="Luces de tráfico tras una ventana mojada" style="aspect-ratio:3/2"><figcaption>Fondo generado sin personajes.</figcaption></figure>
+<figure><img src="study/taxi/plate.png" alt="Nai y Eli en primer plano ante el tráfico" style="aspect-ratio:3/2"><figcaption>Dos identidades dentro de la misma generación.</figcaption></figure></div>
+<p style="margin-top:16px">NEX dirige el giro, el parpadeo, el foco y la luz sobre un relieve facial. La red decodifica cada cuadro. La toma todavía conserva rasgos rígidos y el giro es corto. El modelo no aprendió a actuar.</p>
+</section>
+<section><div class="tag">03 &nbsp; / &nbsp; Música sin diálogo</div>
+<h2>Una señal y dos respuestas</h2>
+<p>Escucha con audífonos. Los dos motivos entran desde lados opuestos. Los dos finales del taxi conservan la misma mezcla.</p>
+<div class="split">
+<div><a href="smile.m4a" download>Taxi · Piano y lluvia</a><audio controls preload="metadata" aria-label="Piano y lluvia" src="smile.m4a"></audio></div>
+<div><a href="jazz.m4a" download>Jazz · Cuerdas pulsadas</a><audio controls preload="metadata" aria-label="Cuerdas pulsadas" src="jazz.m4a"></audio></div>
+</div>
+</section>
+<section>
+<div class="tag">04 &nbsp; / &nbsp; Para tu asistente</div>
+<h2>Las tres tomas en una línea</h2>
+<p>Usa esta orden con el programa <b>tools/duet/takes.py</b> de la beta. El plan se puede validar sin descargar modelos. Generar imágenes requiere un ejecutor con los pesos verificados.</p>
+<code>Nai Eli taxi / duda / Luz Nai jazz cuerdas</code>
+</section>
+</main>
+<script>
+const el=q=>document.querySelector(q), many=q=>Array.from(document.querySelectorAll(q))
+const video=el('video'), media=[video,...many('audio')]
+media.forEach(m=>m.addEventListener('play',()=>media.forEach(other=>{if(other!==m)other.pause()})))
+let current='smile',serial=0,target=0,resume=false
+function show(name,time,run){
+  const n=++serial
+  target=Math.min(7.95,Math.max(0,time))
+  resume=run
+  media.forEach(m=>m.pause())
+  const play=()=>{
+    if(n!==serial)return
+    video.currentTime=target
+    if(resume)video.play().catch(()=>{})
+    resume=false
+  }
+  if(current!==name){
+    current=name
+    const url='study/'+name+'/'
+    video.addEventListener('loadedmetadata',play,{once:true})
+    el('#movie').href=video.src=url+'film.mp4'
+    video.load()
+    el('#photo').href=video.poster=url+'frame_106.png'
+    video.setAttribute('aria-label',name==='jazz'?'Luz y Nai en el club con cuerdas pulsadas':'Nai y Eli en el taxi, con piano y lluvia')
+    many('[data-film]').forEach(b=>b.setAttribute('aria-pressed',String(name===b.dataset.film)))
+    return
+  }
+  if(video.readyState)play()
+  else video.addEventListener('loadedmetadata',play,{once:true})
+}
+many('[data-film]').forEach(b=>b.onclick=()=>show(b.dataset.film,video.readyState?video.currentTime:target,resume||!video.paused))
+many('[data-t]').forEach(b=>b.onclick=()=>show(current,Number(b.dataset.t)/20,false))
+video.ontimeupdate=()=>el('#time').textContent=video.currentTime.toFixed(2)+' s'
+let answer,person=1
+function mix(){
+  answer=crypto.getRandomValues(new Uint8Array(1))[0]%2
+  el('#reveal').textContent=''
+  el('#blind').classList.toggle('left',!person)
+  many('#blind img').forEach((img,i)=>img.src='study/'+(i===answer?'smile':'lips')+'/frame_106.png')
+  el('#who').textContent=person?'Ver a Nai':'Ver a Eli'
+}
+el('#who').onclick=()=>{person=1-person;mix()}
+el('#again').onclick=mix
+many('[data-pick]').forEach(b=>b.onclick=()=>{
+  const picked=Number(b.dataset.pick)
+  const text=picked<0?'Elegiste «No distingo». ':'Elegiste '+['A','B'][picked]+'. '
+  el('#reveal').textContent=text+['A','B'][answer]+' incluye la actuación de ojos y mejillas. '+['B','A'][answer]+' conserva solo el gesto de la boca.'
+})
+mix()
+</script>
+</html>

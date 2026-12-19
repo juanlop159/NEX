@@ -1,0 +1,92 @@
+# The first person's motion is independent of the listener's answer.
+use "../../lib/json.nex";
+fn rise(t,length){
+  let u=max(0,min(1,t/length));
+  return u*u*u*(10+u*(6*u-15));
+}
+fn hold(t,a,b,c,d){
+  return rise(t-a,b-a)*(1-rise(t-c,d-c));
+}
+fn lids(k,markers){
+  let j=0;let q=0;
+  while j<len(markers){
+    let h=k-markers[j];
+    q=max(q,hold(h,0-2.3,0,.22,4.35));
+    j=j+1;
+  }
+  return q;
+}
+fn player(k,i,hit,wait,response,peaks,gain,angle) {
+  let s=1-2*i;
+  let t=k-hit-i*wait;
+  let f=array(16);
+  let breath=.67*sin(.088*k+.63*i)+.33*sin(.121*k+1.43*i);
+  let scan=hold(t,3,5.7,6,13);
+  let turn=hold(t,6,25,94-11*i,114-9*i);
+  let returning=rise(t-89+13*i,3);
+  let lost=hold(t,41,48,52,63);
+  let gesture=t-21-8*i;
+  let doubt=response*i;
+  let joy=1-doubt;
+  let warm=joy*hold(gesture,0,19,57,92)*gain;
+  let cheek=joy*hold(gesture,3,16,52,87)*gain;
+  let nod=hold(gesture,12,19,20,30);
+  let away=doubt*hold(gesture,8,21,40,60);
+  let up=hold(t,1,9,16,27);
+  let look=rise(t-3,2.8)-returning;
+  let pose=hold(gesture,0,12,42,68);
+  let curl=doubt*pose;
+  # Fixation precedes the head. The second glance is down and away.
+  f[0]=s*(14*look+2.7*scan-4.05*turn-1.7*lost-18*away);
+  f[1]=.3*breath-1.36*look+.8*lost+3.5*away+1.05*returning;
+  f[2]=.88*up+.13*warm-.94*curl;
+  f[3]=warm*(1-.08*lost)-.32*curl;
+  f[4]=warm*(.83+.17*rise(gesture-6,15))-.13*curl;
+  f[5]=.99*cheek-.22*up+.25*away;
+  f[6]=cheek-.42*curl;
+  f[7]=s*(angle*turn-15*away+.61*breath);
+  f[8]=lids(k,peaks);
+  f[9]=breath;
+  f[10]=.43*breath+3.2*nod*joy+4.5*away-.9*turn;
+  f[11]=s*(.41*breath+2.5*cheek-2.9*curl-.74*turn);
+  f[12]=curl;
+  f[13]=s*(1.81*breath+3.2*turn+3.6*warm-4.6*curl);
+  f[14]=1.93*breath-.6*turn+1.8*nod+3.2*away;
+  f[15]=s*(.56*sin(.14*k+1.9*i)+.44*up);
+  return f;
+}
+fn main(){
+  let job=json_parse(read("act.json"));
+  let hit=json_get(job,"hit");let wait=json_get(job,"wait");
+  let reply=json_get(job,"doubt");let angle=json_get(job,"angle");
+  let gain=json_get(job,"gain");let eyes=json_get(job,"blinks");
+  let club=json_get(job,"club");
+  assert(hit>=32 && hit<=40 && wait>=13 && wait<=21);
+  assert(angle>=0 && angle<=18 && gain>=0 && gain<=1);
+  let k=0;let old=0;let iris=.512;
+  let history=list();
+  while k<160 {
+    let t=k-hit;
+    let beam=.08+.86*hold(t,0-23,0,3,27)+.48*hold(t,47,73,76,105);
+    let key=1.27-2.54*rise(t+24,54)+2.45*rise(t-43,70);
+    let tint=rise(t-21,17)*(1-club);
+    push(history,beam);
+    let target=.52-.224*history[max(k-4,0)];
+    let rate=.072;if target<iris {rate=.29;}
+    iris=iris+rate*(target-iris);
+    let c=array(12);
+    c[0]=key;c[1]=0-.38-.25*beam;c[2]=beam;c[3]=iris;c[4]=tint;
+    c[5]=.991+.043*rise(k+3,159);
+    c[6]=3.9*sin(.029*k)+1.24*sin(.081*k);
+    c[7]=1.3*sin(.058*k)-.85*sin(.027*k);
+    c[8]=rise(t-9,21)-.87*rise(t-66,35);
+    c[9]=.36*rise(t-6,28);
+    c[10]=old;c[11]=k;
+    old=beam;
+    print(c);
+    print(player(k,0,hit,wait,reply,eyes[0],gain,angle));
+    print(player(k,1,hit,wait,reply,eyes[1],gain,angle));
+    k=k+1;
+  }
+  return 0;
+}
