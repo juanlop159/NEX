@@ -3,8 +3,9 @@
 A trusted assistant with NEX, Python, NumPy and the [portable worker
 dependencies and verified weights](PORTABLE.md) can render these jobs.
 The executor supplies the compute. SD 1.5 and TAESD remain still-image
-networks under their own licenses. There is no trained temporal model
-here. Every output has a generated latent and a neural decode. Pose
+networks under their own licenses. Every original frame has a generated
+latent and a neural decode. A separate [optional midpoint pass](LAYERS.md)
+uses learned confidence to combine registered frames. Pose
 controls are explicit geometric priors. No source photograph, reference
 video or frame interpolation service is used.
 

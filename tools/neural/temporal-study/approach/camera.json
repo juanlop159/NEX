@@ -1,0 +1,40 @@
+{
+  "frames": 23,
+  "observations": "9c1a6cd956c46a57b662dcc697f738d9565eb708145149785d857455c402d2e8",
+  "original_excluding_anchor": {
+    "leftEye": {
+      "mean_px": 0.7058,
+      "peak_px": 1.9574
+    },
+    "rightEye": {
+      "mean_px": 0.7759,
+      "peak_px": 1.1839
+    },
+    "nose": {
+      "mean_px": 0.6126,
+      "peak_px": 1.0796
+    },
+    "outerLips": {
+      "mean_px": 0.5124,
+      "peak_px": 1.0696
+    }
+  },
+  "estimated": {
+    "leftEye": {
+      "mean_px": 0.9578,
+      "peak_px": 1.5238
+    },
+    "rightEye": {
+      "mean_px": 0.7068,
+      "peak_px": 1.3941
+    },
+    "nose": {
+      "mean_px": 0.885,
+      "peak_px": 1.5075
+    },
+    "outerLips": {
+      "mean_px": 0.6444,
+      "peak_px": 1.209
+    }
+  }
+}

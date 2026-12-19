@@ -1,0 +1,60 @@
+{
+  "version": "nex-mosaic/1",
+  "backend": "cpu",
+  "torch": "2.8.0+cpu",
+  "threads": 4,
+  "os": "Linux",
+  "arch": "aarch64",
+  "python": "3.12.16",
+  "numpy": "2.2.6",
+  "pillow": "11.3.0",
+  "source_sha256": {
+    "mosaic.nex": "4df8dd22e7e4be65f620bb74703ac971eda512fa4cc0d7a896eda09441f13558",
+    "mosaic.py": "3d83d0da2c761c11abb1f42c6de5afff8603564544d65d3ff88125aeee3f115e",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9",
+    "sd15_torch.py": "06e80a425ee03097501e4d4f5c9991d88dfa39c792293fd56d0e695712815cd8"
+  },
+  "nex_sha256": "3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "job": {
+    "width": 256,
+    "height": 256,
+    "steps": 6,
+    "guidance": 6,
+    "seed": 175,
+    "prompt": "portrait photograph of a single adult female astronaut wearing a white space suit and helmet, gazing forward, face centered in frame, cinematic studio lighting, dark background, beautiful detailed eyes, film grain, sharp, 85mm",
+    "negative": "two people, multiple people, group, extra heads, double, text, watermark, art, painting, CGI, cartoon, blurry deformed eyes",
+    "regions": []
+  },
+  "tokenization": [
+    {
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "positive_prompt_sha256": "df1fc1785462dc67e11c42adc9cd581f97cd5e6ad40d176ba1dacb6ef437a27c",
+      "negative_prompt_sha256": "92148dbb4d8ce4a2b4937ba03c06f93ab9879391adc38433f6960d683ea18eae"
+    }
+  ],
+  "restart": 4,
+  "sigma": 0.16975657575723677,
+  "initial_latent_sha256": "8f61a45a2fb787d7e6da7e0d8c4d6a4e4609f7e8d4ba200e27a3c8dd6dbc3283",
+  "restart_seed": 176,
+  "refined_latent_sha256": "9d8426070a6fad794515c340050f2cf339632797df0c1b1c62d62584bdb3598d",
+  "outputs": {
+    "base.png": "a50274b5fddd690e2649058715c1baef48895562c6309728b0135d469a92545c",
+    "image.png": "49c43a3967d1ec7433509b026393aff3d2fe4670115534ace49ea2801f7a4d8c"
+  },
+  "unet_calls": 14,
+  "width": 512,
+  "height": 512,
+  "process_rss_bytes": 2350825472,
+  "base_s": 49.01129873102764,
+  "refine_s": 27.956696637964342,
+  "elapsed_s": 76.96799536899198
+}

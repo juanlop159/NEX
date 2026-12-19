@@ -1,0 +1,94 @@
+{
+  "version": "nex-inbetween/1",
+  "fps": 6,
+  "frames": [
+    {
+      "file": "frame_000.png",
+      "sha256": "c2dbbc6c0ed31733edac95f52bcd295d00ae4a4ff02f0c007ea8e874011f3d63",
+      "seconds": 0.0005901670083403587,
+      "original": 0
+    },
+    {
+      "file": "frame_001.png",
+      "sha256": "9e5f347a8251460efcec16837f3b9c1cb5da22e6ffc4550a74016034c3608b79",
+      "seconds": 0.748448833823204,
+      "pair": [
+        0,
+        1
+      ],
+      "mean_weights": [
+        0.13378922128241685,
+        0.03826236152902289,
+        0.8279484170507492
+      ]
+    },
+    {
+      "file": "frame_002.png",
+      "sha256": "2c35bcfd53b15f8b12754be05145ce0b3a98412cdb02a1c7ac9ea2f5b46d4b00",
+      "seconds": 0.0006776661612093449,
+      "original": 1
+    },
+    {
+      "file": "frame_003.png",
+      "sha256": "9dcbce320cadf6bf74b68827427c07d824290688ce117a3cd280056001402de5",
+      "seconds": 0.7569907498545945,
+      "pair": [
+        1,
+        2
+      ],
+      "mean_weights": [
+        0.1141039639094189,
+        0.036332679703221696,
+        0.849563356343655
+      ]
+    },
+    {
+      "file": "frame_004.png",
+      "sha256": "92a4e33119d286040dd1469b06bc2d0718a4cc3ebd74da3cd0ecd096c83849f6",
+      "seconds": 0.0006656250916421413,
+      "original": 2
+    },
+    {
+      "file": "frame_005.png",
+      "sha256": "d2d6493bccd9e69a6f1f55aabdf40f482d0e0e94492ba49b4d374d30b996b51e",
+      "seconds": 0.762958416249603,
+      "pair": [
+        2,
+        3
+      ],
+      "mean_weights": [
+        0.1159901744022965,
+        0.04202542520136783,
+        0.8419843999759501
+      ]
+    },
+    {
+      "file": "frame_006.png",
+      "sha256": "14dfc25d8a3d98cf6b610f498ced03ffb4ffbf2a8a37fe235cdabf44247d3b7b",
+      "seconds": 0.0007020831108093262,
+      "original": 3
+    }
+  ],
+  "source_sha256": {
+    "inbetween.py": "ff650246a01846b1e0c424255f95e958f4285e6d6381b1bcaae34d45062b9524",
+    "flow.py": "45cceeb7d8708b3226dd9521e3f4c853d42c33f348fe585cedf6ae86eab74ea3",
+    "fusion.json": "82c3e940ab01e3148c4e93fac9f0830857c67459f69281ef1e4c81d4368ad4f9",
+    "fusion.nex": "e3908fcdcba663351f3978f9bcf0435e9760e0e7387b07daeecb5e8c21a665ae",
+    "motion.py": "5bc8fc535014fd085fa96cea3f406dd36484957d5166593ef3a5b2d61deedb83",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "review.py": "b76fc8ea04684eeeb459086f2b69e458662e62aa9a7be3dfdfeace511992d9b8",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9"
+  },
+  "original_receipt_sha256": "ae622e690740acc78def6387538dd00ac1e10dd6096dda5b59df9cd7ea016a3d",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "movie_sha256": "f30400c8ca6c416d31e34e5ab25083ba4e6859c2058d0e2e076ec495fe1f10b4",
+  "os": "Darwin",
+  "arch": "arm64",
+  "python": "3.11.15",
+  "numpy": "2.4.4",
+  "pillow": "10.4.0",
+  "audio": "silent PCM",
+  "unet_calls": 0,
+  "process_rss_bytes": 162611200,
+  "elapsed_s": 2.403437875211239
+}

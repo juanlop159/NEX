@@ -1,0 +1,32 @@
+Linux aarch64
+MemTotal:        4010880 kB
+MemFree:         2620388 kB
+MemAvailable:    3130172 kB
+3921f6a2da194da9bc36259ca639d1514fda4da909d68a24e07a9c69c8b2f50d  bin/nex-linux-arm64
+PASS fields
+PASS mixture
+mosaic 1/2 0.00s
+mosaic 2/2 0.00s
+PASS mosaic
+PASS color
+motion.avi
+3 frames at 8 fps in 0.24s
+PASS archive
+PASS fields
+PASS mixture
+mosaic 1/2 0.00s
+mosaic 2/2 0.00s
+PASS mosaic
+PASS color
+motion.avi
+3 frames at 8 fps in 0.36s
+PASS archive
+PASS exact reconstruction metrics for 29 frames in 9 clips
+{"version": "nex-consistency/1", "source_sha256": {"consistency.py": "475e1d2fab81c07d5789e3a89dd7602ba7b65df575001f489a93ea6545b4770b", "flow.py": "45cceeb7d8708b3226dd9521e3f4c853d42c33f348fe585cedf6ae86eab74ea3"}, "receipt_sha256": "46dde425765c9996e8223403981075071c92e9843e1c63e5b6b677d57d961476", "png_sha256": "cc9c59a11b713a4d6c3ad7ad1e430703a271688dc40d847eb26cc506e75b0a3b", "numpy": "2.2.6", "pillow": "11.3.0", "elapsed_s": 0.22716854204190895, "raw_area_mae": 15.232248306274414, "raw_area_max": 190.9166717529297, "area_mae": 0, "maximum_luma_transfer": 10, "pixels_with_transfer": 18567, "mean_abs_transfer": 0.09323883056640625}
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0

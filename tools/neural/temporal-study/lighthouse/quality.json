@@ -1,0 +1,18 @@
+{
+  "version": "nex-consistency/1",
+  "source_sha256": {
+    "consistency.py": "475e1d2fab81c07d5789e3a89dd7602ba7b65df575001f489a93ea6545b4770b",
+    "flow.py": "45cceeb7d8708b3226dd9521e3f4c853d42c33f348fe585cedf6ae86eab74ea3"
+  },
+  "receipt_sha256": "9a3bc8495ce58739ffb12c5056dcb581989416e57ab0aca2690816838f1a2466",
+  "png_sha256": "5b1aa4bb5d26e57d566e532320ea7e8bc30e5a77916b5fe9d418f0bcae4c2674",
+  "numpy": "2.4.4",
+  "pillow": "10.4.0",
+  "elapsed_s": 0.7997938338667154,
+  "raw_area_mae": 14.311904907226562,
+  "raw_area_max": 182.3333282470703,
+  "area_mae": 0,
+  "maximum_luma_transfer": 10,
+  "pixels_with_transfer": 437168,
+  "mean_abs_transfer": 0.9264904203869048
+}
