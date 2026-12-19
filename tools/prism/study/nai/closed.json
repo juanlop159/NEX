@@ -1,0 +1,63 @@
+{
+  "host": {
+    "threads": 3,
+    "torch": "2.8.0+cpu"
+  },
+  "identity": {
+    "actor": "e3a2ca511be591c7261cd0588acfbb1ef14310eca040d735787ae40cfeb02e4a",
+    "backend": "cpu",
+    "nex": "3fec3fccbdddf9d69bf9f13986eea54909d420e6a65f1d10fb5ae3094149cdbe",
+    "pose": {
+      "closed": {
+        "guidance": 7.0,
+        "height": 512,
+        "negative": "open eyes, eyeballs, iris, pupils, gaze, looking at camera, wide awake, eye contact, eyeshadow, makeup, tears, drawing, painting, scars, text",
+        "prompt": "close up film still of a sleeping adult with closed eyes, both eyes shut tight, dark curved eyelashes touching cheeks, peaceful deep sleep, photorealistic",
+        "regions": [],
+        "seed": 9317,
+        "steps": 18,
+        "width": 512
+      },
+      "eyes": [
+        [
+          194.0,
+          189.0,
+          32.7015,
+          21.801000000000002
+        ],
+        [
+          301.5,
+          180.5,
+          38.532000000000004,
+          25.688
+        ]
+      ],
+      "peaks": [
+        54,
+        79,
+        132
+      ]
+    },
+    "script": "a55bd2769065e1be096b164b1119e36a1934586e7154063c345088e6c3258b81",
+    "version": "nex-prism-lids/1",
+    "weights": {
+      "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+      "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+      "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+    }
+  },
+  "png": "2ad966b263604f73c4b551c25b12e4ffacbb5cad8c09433ce36f681c5e091793",
+  "proof": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "c7d86763748d9762075d4694d47d61b1194bd4a2ca0912c4b9abeb291a8cfd80",
+      "positive_prompt_sha256": "0ff097273f9f1ec7eac82d80cbb77038656be25d66db7e388920cc818d9e9e45",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "rss": 2513698816,
+  "seconds": 131.06804360204842,
+  "sha256": "062ad46a823076a23012d95df9d0df38d3f04ac9f11cbd4596c189f25283efaa",
+  "unet": 18
+}

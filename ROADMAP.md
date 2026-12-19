@@ -337,3 +337,10 @@ setting. Measure the far iris, temple and jaw on new actors before
 promotion. Verify the full Ubuntu job and resolve the one-sample
 native AAC discrepancy while keeping the historical reference intact.
 The optional nexscene build checks scalar traces on ARM64 and x86-64.
+
+[Prisma](tools/prism/README.md) adds an opt-in eye and material pass,
+paired PNG/MP4 diagnostics and targeted review of failed turns. Recheck
+the lost matches at frames 148–150, 156–157 and 154–157 before promotion.
+Require a fresh actor outside this tuning set, independent visual review,
+cold Ubuntu evidence and the original strict audio checks. Port surface
+mixing to NEX against the hosted per-pixel oracle.

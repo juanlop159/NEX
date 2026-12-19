@@ -1,0 +1,45 @@
+{
+  "host": {
+    "threads": 3,
+    "torch": "2.8.0+cpu"
+  },
+  "identity": {
+    "actor": "cc3d5bc80d06bc5bac91608501db2ed33f29ae4882916df5933171066da7f2ea",
+    "backend": "cpu",
+    "host": "c885f046ed93aee0d5fc159796d6a4fdd0cdaa60c539b2260b9a736b6eac13ef",
+    "job": {
+      "guidance": 4.6,
+      "height": 512,
+      "negative": "paint, oversaturated, grain, artificial, makeup, acne, stains, harsh light, jewelry, text, open mouth, blurry",
+      "prompt": "editorial photograph of adult Japanese woman, short straight black bob haircut, mustard yellow coat, soft light, 85mm portrait, clear eyes, looking at the camera, natural skin tones",
+      "regions": [],
+      "seed": 7423,
+      "steps": 20,
+      "width": 512
+    },
+    "nex": "3fec3fccbdddf9d69bf9f13986eea54909d420e6a65f1d10fb5ae3094149cdbe",
+    "program": "5cfaa68fd5996434c07b23880b1f2d7bef31935c4091ed3e6f3cf7c10373f047",
+    "rig": "83e0eddded151aabeab2074797db261edcd5e772c8e4c31e4961f5f1a306befd",
+    "start": 8,
+    "version": "nex-prism/1",
+    "weights": {
+      "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+      "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+      "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+    }
+  },
+  "png": "2f8127d774ef304c2cca22ce11461154e6cb6d6c81333e0451829860e41e2da8",
+  "proof": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "6e2a0e9d41c7175a0080effdfcb49a368f7a4d3b87d7bf7df0f0d0842a13cfcd",
+      "positive_prompt_sha256": "df84b858827bec4bcb91ef3b3fb559aa3323c84a1e13c60ee9564cd79cc6cf2a",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "rss": 2510467072,
+  "seconds": 101.98499196395278,
+  "sha256": "f332235259ce84e7a56639230c93cec028d5c5bc4ed5cacefcc65e4262bd3a94",
+  "unet": 12
+}

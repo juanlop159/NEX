@@ -1,0 +1,5802 @@
+{
+  "audio": {
+    "accent_sample": 136800,
+    "lufs": -17.5,
+    "seconds": 13.468069667,
+    "stems": {
+      "accent": "3438a763dffcd5aa17e2f8377cb46f49c87933a711c2803c15409102e9e69af3",
+      "air": "703a7e2a1e47fa4ccfd6b4a21bb55c72e5da2ba282389ca3a15e988594b01f0e",
+      "music": "a15d1f49b0253338e208c3f194095fb48aa51ffc7345a68f59b78d2fbc1b18cd",
+      "resonance": "eca21c27440d6e6f01dbe8b3787c3b56fe834de6ef81c69f4309192659213e94"
+    }
+  },
+  "exports": {
+    "film.avi": "f7edb60700cefa0acc68f9b4df293f16acd719cfebc8fd0531d3345aea1391e3",
+    "film.mp4": "1b1ecf4cb9b8f417e2c90855b34dfdb33ff131f552e57faa643810f41b3da4d9"
+  },
+  "frames": [
+    {
+      "changed_px": 59973,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26047,
+        2210,
+        18220
+      ],
+      "neck_px": 0.0015891419845674272,
+      "protected_px": 212673,
+      "role": 0,
+      "sha256": "5cf6cf990357420efc7d20c2dc33728b58c8e071562aef845dfd74009463f17b",
+      "shadow_mean": 0.15183793008327484,
+      "shadow_pixels": 5951,
+      "side": 0,
+      "tick": 0,
+      "wet_px": 580,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59854,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26008,
+        2237,
+        18238
+      ],
+      "neck_px": 0.25579902056678294,
+      "protected_px": 212760,
+      "role": 0,
+      "sha256": "3d146bf6be8efdbfaf770387bace553ab76a9cf24a79c3ea30db1b552192df76",
+      "shadow_mean": 0.15202830731868744,
+      "shadow_pixels": 5978,
+      "side": 0,
+      "tick": 1,
+      "wet_px": 595,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59777,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25980,
+        2262,
+        18248
+      ],
+      "neck_px": 0.5096130980319131,
+      "protected_px": 212842,
+      "role": 0,
+      "sha256": "790e9421911473ffc7467b3c6df01d045df0f71f312d8e4296a593e7a5aee843",
+      "shadow_mean": 0.15236549079418182,
+      "shadow_pixels": 5990,
+      "side": 0,
+      "tick": 2,
+      "wet_px": 597,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59688,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25948,
+        2281,
+        18264
+      ],
+      "neck_px": 0.7593736702737033,
+      "protected_px": 212909,
+      "role": 0,
+      "sha256": "7e6808e804e0fc765618c69e7e30435d71f17a7b1efdd933ddcf7c6fcdc361c3",
+      "shadow_mean": 0.1528848558664322,
+      "shadow_pixels": 6013,
+      "side": 0,
+      "tick": 3,
+      "wet_px": 618,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59665,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25914,
+        2302,
+        18280
+      ],
+      "neck_px": 1.003163465736884,
+      "protected_px": 213010,
+      "role": 0,
+      "sha256": "effe6d678f7014932bc3c0314d743dc610dcf9fac5951f503a43dc4ccdc1993e",
+      "shadow_mean": 0.15317243337631226,
+      "shadow_pixels": 6017,
+      "side": 0,
+      "tick": 4,
+      "wet_px": 614,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59558,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25886,
+        2322,
+        18296
+      ],
+      "neck_px": 1.2388917157830173,
+      "protected_px": 213073,
+      "role": 0,
+      "sha256": "64cdbd263c39a15e52626f4f30365e406145677a40fc106fdd479825f82e39f4",
+      "shadow_mean": 0.15354090929031372,
+      "shadow_pixels": 6036,
+      "side": 0,
+      "tick": 5,
+      "wet_px": 589,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59492,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25853,
+        2346,
+        18314
+      ],
+      "neck_px": 1.4645925913730395,
+      "protected_px": 213135,
+      "role": 0,
+      "sha256": "a90a00f0cf1974e669df126769c6b29f6e657829efc01cc49d8c438afdf1d15e",
+      "shadow_mean": 0.15363037586212158,
+      "shadow_pixels": 6044,
+      "side": 0,
+      "tick": 6,
+      "wet_px": 610,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59463,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25814,
+        2377,
+        18327
+      ],
+      "neck_px": 1.6785611940045686,
+      "protected_px": 213197,
+      "role": 0,
+      "sha256": "6fae449495fbab3f5cd6fb5566e62da75a8ba97f5d53aa31436fd56cc59824ee",
+      "shadow_mean": 0.15355432033538818,
+      "shadow_pixels": 6059,
+      "side": 0,
+      "tick": 7,
+      "wet_px": 614,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59451,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25793,
+        2388,
+        18344
+      ],
+      "neck_px": 1.8786193139468,
+      "protected_px": 213249,
+      "role": 0,
+      "sha256": "536ed70af045938b54e796a8b4d0003bef5ac448c1849198878ab74f6b306d8c",
+      "shadow_mean": 0.15387959778308868,
+      "shadow_pixels": 6066,
+      "side": 0,
+      "tick": 8,
+      "wet_px": 615,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59384,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25769,
+        2405,
+        18360
+      ],
+      "neck_px": 2.063564969679512,
+      "protected_px": 213317,
+      "role": 0,
+      "sha256": "62692dff6bd7c5364a3da39dd7f74714a23afa0f0cc3d8625e743f0ec5c11580",
+      "shadow_mean": 0.15402616560459137,
+      "shadow_pixels": 6071,
+      "side": 0,
+      "tick": 9,
+      "wet_px": 625,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59308,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25750,
+        2415,
+        18373
+      ],
+      "neck_px": 2.2317023200873765,
+      "protected_px": 213370,
+      "role": 0,
+      "sha256": "9d55fa699f250c56ef461a1b5d5aad4fec112f9b881c9f14e08dc5b4b8b37aa3",
+      "shadow_mean": 0.15421342849731445,
+      "shadow_pixels": 6066,
+      "side": 0,
+      "tick": 10,
+      "wet_px": 629,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59265,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25722,
+        2434,
+        18385
+      ],
+      "neck_px": 2.3814391090573985,
+      "protected_px": 213410,
+      "role": 0,
+      "sha256": "64dad2d453080fbd2a3dcec411443d286de9ca384d1fba0d44c460043e49f763",
+      "shadow_mean": 0.15439271926879883,
+      "shadow_pixels": 6073,
+      "side": 0,
+      "tick": 11,
+      "wet_px": 638,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59238,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25704,
+        2450,
+        18391
+      ],
+      "neck_px": 2.512003859751894,
+      "protected_px": 213469,
+      "role": 0,
+      "sha256": "64d69adb4c110ab2664ff11a2132da85890c0e9084464f45148d8ccc6e0330b0",
+      "shadow_mean": 0.15443773567676544,
+      "shadow_pixels": 6080,
+      "side": 0,
+      "tick": 12,
+      "wet_px": 651,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59226,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25691,
+        2463,
+        18392
+      ],
+      "neck_px": 2.6224571835184425,
+      "protected_px": 213511,
+      "role": 0,
+      "sha256": "6d1afae64399a5512411e1047efaced3a842feba5206432b4dff8c5204903a58",
+      "shadow_mean": 0.1539304405450821,
+      "shadow_pixels": 6071,
+      "side": 0,
+      "tick": 13,
+      "wet_px": 648,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59197,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25684,
+        2471,
+        18396
+      ],
+      "neck_px": 2.7120100799810136,
+      "protected_px": 213529,
+      "role": 0,
+      "sha256": "d1944473c79d9bed061b8bbb182b6e984e787c6b5d44eb9d5959089bf8f81f7f",
+      "shadow_mean": 0.15333667397499084,
+      "shadow_pixels": 6057,
+      "side": 0,
+      "tick": 14,
+      "wet_px": 645,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59179,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25675,
+        2477,
+        18401
+      ],
+      "neck_px": 2.780199601806082,
+      "protected_px": 213540,
+      "role": 0,
+      "sha256": "b8abc7ff9326f46356d290af1f82b28fbed473333ccce9b5f3c4ad360fdaf9ae",
+      "shadow_mean": 0.15228241682052612,
+      "shadow_pixels": 6043,
+      "side": 0,
+      "tick": 15,
+      "wet_px": 656,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59187,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25666,
+        2481,
+        18409
+      ],
+      "neck_px": 2.827134743237872,
+      "protected_px": 213576,
+      "role": 0,
+      "sha256": "57d4c424b383a799ba8861f71e5021fb6131e52e99cf8a75be64962428ee38a8",
+      "shadow_mean": 0.15064913034439087,
+      "shadow_pixels": 6012,
+      "side": 0,
+      "tick": 16,
+      "wet_px": 656,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59158,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25661,
+        2487,
+        18408
+      ],
+      "neck_px": 2.852271464411743,
+      "protected_px": 213584,
+      "role": 0,
+      "sha256": "365659ac5e054845dbd6d41d445a387dc45986302433dace0c7ccb9063894f74",
+      "shadow_mean": 0.14821141958236694,
+      "shadow_pixels": 5944,
+      "side": 0,
+      "tick": 17,
+      "wet_px": 653,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59147,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25660,
+        2487,
+        18410
+      ],
+      "neck_px": 2.8551290351392375,
+      "protected_px": 213596,
+      "role": 0,
+      "sha256": "e0c207663b6a85a038193b5e967c1be98c7e9298283a8f1dd38f5752394c443e",
+      "shadow_mean": 0.14532570540905,
+      "shadow_pixels": 5887,
+      "side": 0,
+      "tick": 18,
+      "wet_px": 389,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59169,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25661,
+        2484,
+        18411
+      ],
+      "neck_px": 2.837186784314853,
+      "protected_px": 213596,
+      "role": 0,
+      "sha256": "ddf07e5c388b2a28f07c74c7b7df45f780350c50cb8a5ed1fe88e9373ec8bf5a",
+      "shadow_mean": 0.14164921641349792,
+      "shadow_pixels": 5801,
+      "side": 0,
+      "tick": 19,
+      "wet_px": 0,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59195,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25663,
+        2484,
+        18409
+      ],
+      "neck_px": 2.7979285733467174,
+      "protected_px": 213581,
+      "role": 0,
+      "sha256": "709dc606bb5832206f18050efc133630e34522957f448574583163cd3dfb8d00",
+      "shadow_mean": 0.13739736378192902,
+      "shadow_pixels": 5689,
+      "side": 0,
+      "tick": 20,
+      "wet_px": 0,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59213,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25671,
+        2479,
+        18405
+      ],
+      "neck_px": 2.737814887295475,
+      "protected_px": 213563,
+      "role": 0,
+      "sha256": "6c34db1cebbe95a7892f6e69bdfe1b47ee93efbc0fbb85abeaa2a94ef0570ca1",
+      "shadow_mean": 0.13185620307922363,
+      "shadow_pixels": 5502,
+      "side": 0,
+      "tick": 21,
+      "wet_px": 315,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59282,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25681,
+        2474,
+        18399
+      ],
+      "neck_px": 2.6585936897789604,
+      "protected_px": 213520,
+      "role": 0,
+      "sha256": "c819d3889da3994b9a8a35b81af18caa974f9b5403cc12f687f5c87052f675f0",
+      "shadow_mean": 0.1259487122297287,
+      "shadow_pixels": 5382,
+      "side": 0,
+      "tick": 22,
+      "wet_px": 696,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59338,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25697,
+        2466,
+        18392
+      ],
+      "neck_px": 2.5608373755291596,
+      "protected_px": 213488,
+      "role": 0,
+      "sha256": "1f7da8fe5af9cecccae7365986eeec73803cf322086864d9f90dfcc01e976ed6",
+      "shadow_mean": 0.11935344338417053,
+      "shadow_pixels": 5224,
+      "side": 0,
+      "tick": 23,
+      "wet_px": 687,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59430,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25717,
+        2458,
+        18381
+      ],
+      "neck_px": 2.445715452569024,
+      "protected_px": 213446,
+      "role": 0,
+      "sha256": "20878dbae43d19567949003537b27ef735efcd52117877a7d704740b9882ea08",
+      "shadow_mean": 0.11212924867868423,
+      "shadow_pixels": 5050,
+      "side": 0,
+      "tick": 24,
+      "wet_px": 705,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59527,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25733,
+        2444,
+        18378
+      ],
+      "neck_px": 2.3145613216168033,
+      "protected_px": 213402,
+      "role": 0,
+      "sha256": "7a919a7341c5de72c7741e1f10f82c97d644ecc785cedf258b2a33f56ecb931c",
+      "shadow_mean": 0.10410239547491074,
+      "shadow_pixels": 4856,
+      "side": 0,
+      "tick": 25,
+      "wet_px": 713,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59623,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25757,
+        2433,
+        18368
+      ],
+      "neck_px": 2.16927491662682,
+      "protected_px": 213345,
+      "role": 0,
+      "sha256": "98a5ec78f4e9c784a14e4872061f9033c15882b02c7eafd7b771201b25996163",
+      "shadow_mean": 0.09540686011314392,
+      "shadow_pixels": 4624,
+      "side": 0,
+      "tick": 26,
+      "wet_px": 716,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59716,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25784,
+        2416,
+        18357
+      ],
+      "neck_px": 2.01053224659806,
+      "protected_px": 213284,
+      "role": 0,
+      "sha256": "6b1029fb7b7f22f023b073515d45736d52e975c52cbaea5e2e73e46fafc41097",
+      "shadow_mean": 0.08580250293016434,
+      "shadow_pixels": 4399,
+      "side": 0,
+      "tick": 27,
+      "wet_px": 730,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59830,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25815,
+        2398,
+        18343
+      ],
+      "neck_px": 1.8407619344339428,
+      "protected_px": 213212,
+      "role": 0,
+      "sha256": "57dba974c06f9e3b11f1e5400c109328f145c2009ecc9210b2dbd60eef7c8561",
+      "shadow_mean": 0.07599245011806488,
+      "shadow_pixels": 4159,
+      "side": 0,
+      "tick": 28,
+      "wet_px": 746,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 59957,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25846,
+        2380,
+        18332
+      ],
+      "neck_px": 1.661341792516734,
+      "protected_px": 213144,
+      "role": 0,
+      "sha256": "a2af2198cba3eaca4713aa655b01a2f7a3631c300c0ee6ecaaac5956c5e38cc0",
+      "shadow_mean": 0.06604693830013275,
+      "shadow_pixels": 3911,
+      "side": 0,
+      "tick": 29,
+      "wet_px": 757,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 60080,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25875,
+        2358,
+        18328
+      ],
+      "neck_px": 1.4739567388115677,
+      "protected_px": 213072,
+      "role": 0,
+      "sha256": "c08287103a90c67f0f3efda3f15d17a13fba6a21e1d7329957ce60bedb8186a7",
+      "shadow_mean": 0.05602026730775833,
+      "shadow_pixels": 3650,
+      "side": 0,
+      "tick": 30,
+      "wet_px": 792,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 60177,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25906,
+        2340,
+        18313
+      ],
+      "neck_px": 1.2805066758868398,
+      "protected_px": 212989,
+      "role": 0,
+      "sha256": "6d9ef18955bd0145862178afdfcb1b983ccb6f797c25b236ef805ca7fb1e28d0",
+      "shadow_mean": 0.04635435342788696,
+      "shadow_pixels": 3433,
+      "side": 0,
+      "tick": 31,
+      "wet_px": 786,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 60287,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25949,
+        2316,
+        18299
+      ],
+      "neck_px": 1.082623721953318,
+      "protected_px": 212887,
+      "role": 0,
+      "sha256": "a6cee8163a5ba5d6e346721a7baf7aa5c431d1d163a1a1c0bd123072fccbc914",
+      "shadow_mean": 0.03748847916722298,
+      "shadow_pixels": 3288,
+      "side": 0,
+      "tick": 32,
+      "wet_px": 786,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 60410,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        25988,
+        2302,
+        18279
+      ],
+      "neck_px": 0.882031939533276,
+      "protected_px": 212810,
+      "role": 0,
+      "sha256": "8fe34005b1d0fab759c08ed3e460020a6bd61c1d62e83a74e7338f5b16f4c288",
+      "shadow_mean": 0.02996661700308323,
+      "shadow_pixels": 3151,
+      "side": 0,
+      "tick": 33,
+      "wet_px": 800,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 60531,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26017,
+        2285,
+        18273
+      ],
+      "neck_px": 0.6806538728427385,
+      "protected_px": 212722,
+      "role": 0,
+      "sha256": "4ef165b6b06c20c22c9dc2ef765aa8d25d6f23067203f0e1f86213c60bff0d12",
+      "shadow_mean": 0.022959958761930466,
+      "shadow_pixels": 2980,
+      "side": 0,
+      "tick": 34,
+      "wet_px": 817,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 60679,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26063,
+        2263,
+        18258
+      ],
+      "neck_px": 0.48022330863859364,
+      "protected_px": 212609,
+      "role": 0,
+      "sha256": "fb4d0951ff78a0dba7db83aedb8d1e52567062638f22254f60811a6ab2d8a18c",
+      "shadow_mean": 0.018046464771032333,
+      "shadow_pixels": 2817,
+      "side": 0,
+      "tick": 35,
+      "wet_px": 834,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 60798,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26109,
+        2237,
+        18249
+      ],
+      "neck_px": 0.2824414803071445,
+      "protected_px": 212514,
+      "role": 0,
+      "sha256": "2f736691072a2f7f4d2baf7f6ad43cc910cf950933ad38795c823d3ff14db011",
+      "shadow_mean": 0.014827815815806389,
+      "shadow_pixels": 2782,
+      "side": 0,
+      "tick": 36,
+      "wet_px": 865,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 60916,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26151,
+        2219,
+        18232
+      ],
+      "neck_px": 0.08894039186385638,
+      "protected_px": 212409,
+      "role": 0,
+      "sha256": "3b0260effc80e2c06928d9b9d1a86e016f607259e8b223ffcae5ba8a10bc1521",
+      "shadow_mean": 0.012637169100344181,
+      "shadow_pixels": 2671,
+      "side": 0,
+      "tick": 37,
+      "wet_px": 883,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 61050,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26191,
+        2207,
+        18214
+      ],
+      "neck_px": 0.09886959232481408,
+      "protected_px": 212311,
+      "role": 0,
+      "sha256": "5b726f42b38f3a0db77d17426d8347f501b523d5f91780b6014cab640a067a08",
+      "shadow_mean": 0.011709735728800297,
+      "shadow_pixels": 2624,
+      "side": 0,
+      "tick": 38,
+      "wet_px": 869,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 61179,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26233,
+        2186,
+        18206
+      ],
+      "neck_px": 0.2794390051706032,
+      "protected_px": 212204,
+      "role": 0,
+      "sha256": "1844e5d8e09c190e92b5d563413c2cf7498ce36a2a3b35095a8de51660a059a4",
+      "shadow_mean": 0.011492498219013214,
+      "shadow_pixels": 2587,
+      "side": 0,
+      "tick": 39,
+      "wet_px": 872,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 61295,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26278,
+        2166,
+        18193
+      ],
+      "neck_px": 0.4516691017567481,
+      "protected_px": 212102,
+      "role": 0,
+      "sha256": "1bfc32f8e429ffca52ae007c1c47b338f6bd385a9157b723adaf832b4618409c",
+      "shadow_mean": 0.012465119361877441,
+      "shadow_pixels": 2512,
+      "side": 0,
+      "tick": 40,
+      "wet_px": 882,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 61379,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26327,
+        2139,
+        18186
+      ],
+      "neck_px": 0.6143401493317137,
+      "protected_px": 211988,
+      "role": 0,
+      "sha256": "7dfbcbb7de4f43c81e3ee141fe7925166555c5d6ea5fb60b64460930772e9d8e",
+      "shadow_mean": 0.015052270144224167,
+      "shadow_pixels": 2466,
+      "side": 0,
+      "tick": 41,
+      "wet_px": 887,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 61474,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26374,
+        2122,
+        18168
+      ],
+      "neck_px": 0.7665460140886549,
+      "protected_px": 211887,
+      "role": 0,
+      "sha256": "06c711575545e09b78f7105e1dd887cb1a8779bd61f3eb3c7a3017a8bdffabb0",
+      "shadow_mean": 0.01903661899268627,
+      "shadow_pixels": 2501,
+      "side": 15191,
+      "tick": 42,
+      "wet_px": 891,
+      "yaw": 0.018422394960658766
+    },
+    {
+      "changed_px": 61543,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        26418,
+        2100,
+        18161
+      ],
+      "neck_px": 0.9078633895051479,
+      "protected_px": 211766,
+      "role": 0,
+      "sha256": "86617077037722cad9accc28309b7a7fc715cdafa6496f6a6c6843d3ac2956c8",
+      "shadow_mean": 0.024457650259137154,
+      "shadow_pixels": 2571,
+      "side": 15199,
+      "tick": 43,
+      "wet_px": 902,
+      "yaw": 0.13833987238608006
+    },
+    {
+      "changed_px": 61606,
+      "coverage": 0.0007784710355293008,
+      "hidden": 1,
+      "layers": [
+        26457,
+        2086,
+        18148
+      ],
+      "neck_px": 1.0412863014269391,
+      "protected_px": 211666,
+      "role": 0,
+      "sha256": "028ade0dc4e5c07e009431f7560c5ab6ca0afcad750d734048aa7617a6279e1d",
+      "shadow_mean": 0.03122871182858944,
+      "shadow_pixels": 2630,
+      "side": 15232,
+      "tick": 44,
+      "wet_px": 907,
+      "yaw": 0.43746725873805975
+    },
+    {
+      "changed_px": 61723,
+      "coverage": 0.002217047481015045,
+      "hidden": 3,
+      "layers": [
+        26501,
+        2076,
+        18125
+      ],
+      "neck_px": 1.1759129940862083,
+      "protected_px": 211576,
+      "role": 0,
+      "sha256": "af9590ef4daeda4a94af8ae44a4ebf8457eea368bcc534e29d2fcbaf93cdcce5",
+      "shadow_mean": 0.03905463218688965,
+      "shadow_pixels": 2752,
+      "side": 15383,
+      "tick": 45,
+      "wet_px": 919,
+      "yaw": 0.9697434194742476
+    },
+    {
+      "changed_px": 61778,
+      "coverage": 0.007727440727275021,
+      "hidden": 4,
+      "layers": [
+        26547,
+        2053,
+        18112
+      ],
+      "neck_px": 1.3242410805911533,
+      "protected_px": 211459,
+      "role": 0,
+      "sha256": "89820d6f7f3b26e10ec8948c8c24132fc060fa66f542e990324ef5e763f276ae",
+      "shadow_mean": 0.048045139759778976,
+      "shadow_pixels": 2912,
+      "side": 15616,
+      "tick": 46,
+      "wet_px": 917,
+      "yaw": 1.7676929376712935
+    },
+    {
+      "changed_px": 61806,
+      "coverage": 0.023522699264524157,
+      "hidden": 17,
+      "layers": [
+        26588,
+        2040,
+        18096
+      ],
+      "neck_px": 1.5051170505186457,
+      "protected_px": 211410,
+      "role": 0,
+      "sha256": "b92fe2c0508347537d2c23ab1a65d456afa888aac43bd273dd320013976da873",
+      "shadow_mean": 0.057499900460243225,
+      "shadow_pixels": 3078,
+      "side": 15803,
+      "tick": 47,
+      "wet_px": 881,
+      "yaw": 2.844762734299163
+    },
+    {
+      "changed_px": 61769,
+      "coverage": 0.04698319851769082,
+      "hidden": 36,
+      "layers": [
+        26635,
+        2027,
+        18074
+      ],
+      "neck_px": 1.7276756038200725,
+      "protected_px": 211389,
+      "role": 0,
+      "sha256": "205c77a13a9b4488a533935dbe1189ca066ae0579bc348449ad487d79463b20d",
+      "shadow_mean": 0.0687212198972702,
+      "shadow_pixels": 3351,
+      "side": 15971,
+      "tick": 48,
+      "wet_px": 891,
+      "yaw": 4.197632767934924
+    },
+    {
+      "changed_px": 61685,
+      "coverage": 0.084877835418641,
+      "hidden": 66,
+      "layers": [
+        26678,
+        2013,
+        18050
+      ],
+      "neck_px": 2.0878586393988403,
+      "protected_px": 211389,
+      "role": 0,
+      "sha256": "b1fb28165cdb2669957e468627421dd61d894718899c7e76948fa892c56f9f6a",
+      "shadow_mean": 0.08170651644468307,
+      "shadow_pixels": 3667,
+      "side": 16193,
+      "tick": 49,
+      "wet_px": 873,
+      "yaw": 5.808501282975156
+    },
+    {
+      "changed_px": 61703,
+      "coverage": 0.1391104000746775,
+      "hidden": 115,
+      "layers": [
+        26773,
+        1972,
+        18000
+      ],
+      "neck_px": 2.7829401094111277,
+      "protected_px": 211364,
+      "role": 0,
+      "sha256": "b3a814a7678adabeea1c35c15b8c1eae123474a724d7441ba3464a2a00d058f3",
+      "shadow_mean": 0.09709528833627701,
+      "shadow_pixels": 4077,
+      "side": 16592,
+      "tick": 50,
+      "wet_px": 884,
+      "yaw": 7.647346291715705
+    },
+    {
+      "changed_px": 61729,
+      "coverage": 0.19466966874750982,
+      "hidden": 185,
+      "layers": [
+        26898,
+        1905,
+        17946
+      ],
+      "neck_px": 3.7526691433771346,
+      "protected_px": 211274,
+      "role": 0,
+      "sha256": "de6a01a78d05ad9be2b67831c8adcf60492e4dbbfabad485771a64ba3be92806",
+      "shadow_mean": 0.1137331873178482,
+      "shadow_pixels": 4464,
+      "side": 16950,
+      "tick": 51,
+      "wet_px": 855,
+      "yaw": 9.674166040362362
+    },
+    {
+      "changed_px": 61675,
+      "coverage": 0.242039970012736,
+      "hidden": 267,
+      "layers": [
+        27017,
+        1839,
+        17895
+      ],
+      "neck_px": 4.817236291322539,
+      "protected_px": 211351,
+      "role": 0,
+      "sha256": "9b66a814a4326f19c787e899f164afff786d1a51186a78cc3ba0733b69f4e6a1",
+      "shadow_mean": 0.12506094574928284,
+      "shadow_pixels": 4666,
+      "side": 17281,
+      "tick": 52,
+      "wet_px": 838,
+      "yaw": 11.841202091095827
+    },
+    {
+      "changed_px": 61363,
+      "coverage": 0.275077495561173,
+      "hidden": 375,
+      "layers": [
+        27113,
+        1796,
+        17850
+      ],
+      "neck_px": 5.7509779737378315,
+      "protected_px": 211678,
+      "role": 0,
+      "sha256": "157858bc6961b881949e3af0f77c2e581598650a13377920951c8fbbc0413ba9",
+      "shadow_mean": 0.13279220461845398,
+      "shadow_pixels": 4820,
+      "side": 17679,
+      "tick": 53,
+      "wet_px": 833,
+      "yaw": 14.095149327068876
+    },
+    {
+      "changed_px": 60756,
+      "coverage": 0.2909135090345456,
+      "hidden": 505,
+      "layers": [
+        27155,
+        1794,
+        17819
+      ],
+      "neck_px": 6.574325050840015,
+      "protected_px": 212304,
+      "role": 0,
+      "sha256": "7faa8428de41086abf3b48da92db302101211da4e762e1fe4baeec6d3f255179",
+      "shadow_mean": 0.13932375609874725,
+      "shadow_pixels": 4965,
+      "side": 18225,
+      "tick": 54,
+      "wet_px": 820,
+      "yaw": 16.37935763689854
+    },
+    {
+      "changed_px": 60014,
+      "coverage": 0.30789208723924566,
+      "hidden": 646,
+      "layers": [
+        27186,
+        1798,
+        17792
+      ],
+      "neck_px": 7.45733575651605,
+      "protected_px": 213075,
+      "role": 0,
+      "sha256": "ad44385f1791b33ad4745d9f43b4bc9e06b3747f5c06db87e48021ddeb645124",
+      "shadow_mean": 0.14764773845672607,
+      "shadow_pixels": 5180,
+      "side": 18680,
+      "tick": 55,
+      "wet_px": 789,
+      "yaw": 18.63603024935441
+    },
+    {
+      "changed_px": 59160,
+      "coverage": 0.3317742438049032,
+      "hidden": 818,
+      "layers": [
+        27236,
+        1804,
+        17751
+      ],
+      "neck_px": 8.459326622092043,
+      "protected_px": 213925,
+      "role": 0,
+      "sha256": "80eb7ef1826b1c20f0b77ae383b58870dd0bd7d6de788101f7c1f8d5b6b2203b",
+      "shadow_mean": 0.15756309032440186,
+      "shadow_pixels": 5474,
+      "side": 19098,
+      "tick": 56,
+      "wet_px": 777,
+      "yaw": 20.80842366454816
+    },
+    {
+      "changed_px": 58308,
+      "coverage": 0.35885302495683075,
+      "hidden": 996,
+      "layers": [
+        27272,
+        1811,
+        17725
+      ],
+      "neck_px": 9.571403908135727,
+      "protected_px": 214766,
+      "role": 0,
+      "sha256": "5869d94024c04d5dc983e3af27c1eeb9ccacee7a7c1cd8d93857fd68d3d54b66",
+      "shadow_mean": 0.1606494039297104,
+      "shadow_pixels": 5387,
+      "side": 19528,
+      "tick": 57,
+      "wet_px": 750,
+      "yaw": 22.843053869516634
+    },
+    {
+      "changed_px": 57394,
+      "coverage": 0.379948069170844,
+      "hidden": 1171,
+      "layers": [
+        27298,
+        1826,
+        17700
+      ],
+      "neck_px": 10.721737784365603,
+      "protected_px": 215654,
+      "role": 0,
+      "sha256": "ea19860db653ad2cf0d5e42232580cf1f240637537e00f628af85a2798a039a4",
+      "shadow_mean": 0.15684953331947327,
+      "shadow_pixels": 5240,
+      "side": 19926,
+      "tick": 58,
+      "wet_px": 735,
+      "yaw": 24.691913045521204
+    },
+    {
+      "changed_px": 56541,
+      "coverage": 0.4073164038553107,
+      "hidden": 1328,
+      "layers": [
+        27323,
+        1848,
+        17675
+      ],
+      "neck_px": 11.898760662473585,
+      "protected_px": 216486,
+      "role": 0,
+      "sha256": "b1fca4014d1737b9fd7af92ac84ab455b3f91a199e080634fdf182123e561eb8",
+      "shadow_mean": 0.1525600701570511,
+      "shadow_pixels": 5082,
+      "side": 20393,
+      "tick": 59,
+      "wet_px": 716,
+      "yaw": 26.314700290512448
+    },
+    {
+      "changed_px": 55737,
+      "coverage": 0.43038293140209166,
+      "hidden": 1466,
+      "layers": [
+        27335,
+        1868,
+        17669
+      ],
+      "neck_px": 12.9969167403858,
+      "protected_px": 217246,
+      "role": 0,
+      "sha256": "f52b254127560ffc01bda8685befc14e70eb42379d8358ab4534a5df6d6fef95",
+      "shadow_mean": 0.14881500601768494,
+      "shadow_pixels": 4967,
+      "side": 20717,
+      "tick": 60,
+      "wet_px": 675,
+      "yaw": 27.68106901836522
+    },
+    {
+      "changed_px": 55010,
+      "coverage": 0.4521839344744495,
+      "hidden": 1596,
+      "layers": [
+        27337,
+        1897,
+        17665
+      ],
+      "neck_px": 14.097462980591695,
+      "protected_px": 217929,
+      "role": 0,
+      "sha256": "8fe3f05f156d56721736ff943329e578a114ff1496b03dd08bfcecd0ea9a7ab6",
+      "shadow_mean": 0.1458648443222046,
+      "shadow_pixels": 4887,
+      "side": 21002,
+      "tick": 61,
+      "wet_px": 663,
+      "yaw": 28.772892687808053
+    },
+    {
+      "changed_px": 54424,
+      "coverage": 0.4728752476613977,
+      "hidden": 1702,
+      "layers": [
+        27340,
+        1933,
+        17662
+      ],
+      "neck_px": 15.201276799491865,
+      "protected_px": 218481,
+      "role": 0,
+      "sha256": "5ed65ba934d03042ccf0d922b4354b819d4f0dfa3bdf03c47f453ad3b89f275a",
+      "shadow_mean": 0.14417815208435059,
+      "shadow_pixels": 4813,
+      "side": 21235,
+      "tick": 62,
+      "wet_px": 633,
+      "yaw": 29.58654939457039
+    },
+    {
+      "changed_px": 53920,
+      "coverage": 0.49018837789907005,
+      "hidden": 1772,
+      "layers": [
+        27314,
+        1979,
+        17667
+      ],
+      "neck_px": 16.124445481056885,
+      "protected_px": 218909,
+      "role": 0,
+      "sha256": "8342623b500ecdcf947a9e82a9848a66ba06b5e5793f563c6d231a6cdd8ae0c2",
+      "shadow_mean": 0.14289230108261108,
+      "shadow_pixels": 4775,
+      "side": 21411,
+      "tick": 63,
+      "wet_px": 631,
+      "yaw": 30.135224670296616
+    },
+    {
+      "changed_px": 53604,
+      "coverage": 0.503077628861998,
+      "hidden": 1818,
+      "layers": [
+        27316,
+        2010,
+        17689
+      ],
+      "neck_px": 17.06009432028189,
+      "protected_px": 219201,
+      "role": 0,
+      "sha256": "2c609f9b1fd88b92b4af9b348b3c9dea5c3784cf5d6d98e453152a5b3929e73d",
+      "shadow_mean": 0.14344990253448486,
+      "shadow_pixels": 4792,
+      "side": 21595,
+      "tick": 64,
+      "wet_px": 619,
+      "yaw": 30.451230614352276
+    },
+    {
+      "changed_px": 53328,
+      "coverage": 0.5136954701497781,
+      "hidden": 1855,
+      "layers": [
+        27300,
+        2043,
+        17697
+      ],
+      "neck_px": 17.8959872341047,
+      "protected_px": 219407,
+      "role": 0,
+      "sha256": "6570ac9b8679ff00be0b3468924f3ac79b3ec7a6982615ae4408a2443bb3d9e8",
+      "shadow_mean": 0.14331138134002686,
+      "shadow_pixels": 4773,
+      "side": 21642,
+      "tick": 65,
+      "wet_px": 594,
+      "yaw": 30.58833828473921
+    },
+    {
+      "changed_px": 53206,
+      "coverage": 0.5234893566030718,
+      "hidden": 1874,
+      "layers": [
+        27314,
+        2074,
+        17715
+      ],
+      "neck_px": 18.63758616053152,
+      "protected_px": 219501,
+      "role": 0,
+      "sha256": "28a444118d3d43295808902cdbe1739d1094e6463b179f84707a8670ec0455b5",
+      "shadow_mean": 0.1447380781173706,
+      "shadow_pixels": 4834,
+      "side": 21777,
+      "tick": 66,
+      "wet_px": 600,
+      "yaw": 30.624119137538504
+    },
+    {
+      "changed_px": 53086,
+      "coverage": 0.5352982283723721,
+      "hidden": 1888,
+      "layers": [
+        27309,
+        2091,
+        17730
+      ],
+      "neck_px": 19.314050379472203,
+      "protected_px": 219530,
+      "role": 0,
+      "sha256": "c944fc30fffb1595523bf8a131438b43e8af801b00a9bb9897002816bb948a67",
+      "shadow_mean": 0.14523693919181824,
+      "shadow_pixels": 4844,
+      "side": 21792,
+      "tick": 67,
+      "wet_px": 581,
+      "yaw": 30.641484266576537
+    },
+    {
+      "changed_px": 53037,
+      "coverage": 0.5397827501962355,
+      "hidden": 1898,
+      "layers": [
+        27324,
+        2102,
+        17736
+      ],
+      "neck_px": 19.941252609907128,
+      "protected_px": 219581,
+      "role": 0,
+      "sha256": "a9685e7b32407d94ee4034f1f4ad6292d6c17dd286abaeee79132bcb2924d8c8",
+      "shadow_mean": 0.14568735659122467,
+      "shadow_pixels": 4861,
+      "side": 21880,
+      "tick": 68,
+      "wet_px": 580,
+      "yaw": 30.65864567879603
+    },
+    {
+      "changed_px": 53044,
+      "coverage": 0.5475871660616691,
+      "hidden": 1900,
+      "layers": [
+        27359,
+        2108,
+        17744
+      ],
+      "neck_px": 20.463891294012537,
+      "protected_px": 219566,
+      "role": 0,
+      "sha256": "2494101826f69b641f596c691e473f63eaa618199c5ea90f3ed89ee1d34482f8",
+      "shadow_mean": 0.14663521945476532,
+      "shadow_pixels": 4891,
+      "side": 21933,
+      "tick": 69,
+      "wet_px": 410,
+      "yaw": 30.675385402609713
+    },
+    {
+      "changed_px": 53141,
+      "coverage": 0.5514104651596923,
+      "hidden": 1907,
+      "layers": [
+        27404,
+        2112,
+        17746
+      ],
+      "neck_px": 20.948292460688613,
+      "protected_px": 219476,
+      "role": 0,
+      "sha256": "18a3be8305089dd6aa8450f62c8adb962632637025720dcb350d8f1059c5b5be",
+      "shadow_mean": 0.1475212275981903,
+      "shadow_pixels": 4923,
+      "side": 22019,
+      "tick": 70,
+      "wet_px": 0,
+      "yaw": 30.691489430917045
+    },
+    {
+      "changed_px": 53187,
+      "coverage": 0.5569248790911163,
+      "hidden": 1910,
+      "layers": [
+        27432,
+        2110,
+        17746
+      ],
+      "neck_px": 21.346844897558846,
+      "protected_px": 219393,
+      "role": 0,
+      "sha256": "d017c8f9994ffd169a36b892d80f0a4bffca5dc42d4d3bc83d070bd3a0473b25",
+      "shadow_mean": 0.1477806717157364,
+      "shadow_pixels": 4937,
+      "side": 22045,
+      "tick": 71,
+      "wet_px": 0,
+      "yaw": 30.706749790306247
+    },
+    {
+      "changed_px": 53217,
+      "coverage": 0.5607782334002993,
+      "hidden": 1913,
+      "layers": [
+        27465,
+        2109,
+        17746
+      ],
+      "neck_px": 21.688559083869222,
+      "protected_px": 219350,
+      "role": 0,
+      "sha256": "87981259d819d8e360976a04f802bf69f9f4fe85400131ad2d008dda22128a34",
+      "shadow_mean": 0.14822708070278168,
+      "shadow_pixels": 4961,
+      "side": 22073,
+      "tick": 72,
+      "wet_px": 346,
+      "yaw": 30.720966555178727
+    },
+    {
+      "changed_px": 53285,
+      "coverage": 0.5643689632712225,
+      "hidden": 1919,
+      "layers": [
+        27501,
+        2108,
+        17742
+      ],
+      "neck_px": 21.960247844067112,
+      "protected_px": 219278,
+      "role": 0,
+      "sha256": "5ab767c81eb9ea9e75c343b0d7cfffa4b34f3997ee28d89af4d82d6ba0b93df2",
+      "shadow_mean": 0.14844942092895508,
+      "shadow_pixels": 4980,
+      "side": 22102,
+      "tick": 73,
+      "wet_px": 559,
+      "yaw": 30.733949788326104
+    },
+    {
+      "changed_px": 53321,
+      "coverage": 0.5676882765777062,
+      "hidden": 1927,
+      "layers": [
+        27535,
+        2104,
+        17742
+      ],
+      "neck_px": 22.18186915082717,
+      "protected_px": 219211,
+      "role": 0,
+      "sha256": "979287208f4071f2c653043bd9cee3d9cf0626887724d7cdbbd9ebba73af8205",
+      "shadow_mean": 0.14873838424682617,
+      "shadow_pixels": 4997,
+      "side": 22152,
+      "tick": 74,
+      "wet_px": 558,
+      "yaw": 30.74552139015537
+    },
+    {
+      "changed_px": 53361,
+      "coverage": 0.5680468397289138,
+      "hidden": 1935,
+      "layers": [
+        27571,
+        2105,
+        17742
+      ],
+      "neck_px": 22.418385794359153,
+      "protected_px": 219140,
+      "role": 0,
+      "sha256": "7c2e50ff6e33c0ef9c1593b480c0d953f682686c620faf51c90ea377783da4b3",
+      "shadow_mean": 0.14904135465621948,
+      "shadow_pixels": 5015,
+      "side": 22211,
+      "tick": 75,
+      "wet_px": 559,
+      "yaw": 30.755516839584367
+    },
+    {
+      "changed_px": 53417,
+      "coverage": 0.5688085184640873,
+      "hidden": 1948,
+      "layers": [
+        27621,
+        2098,
+        17738
+      ],
+      "neck_px": 22.557784991026352,
+      "protected_px": 219072,
+      "role": 0,
+      "sha256": "5efc5eca319dd4e60f22080eca1cf7a0d2ab83c15ccd765575fda68826fb63f3",
+      "shadow_mean": 0.14944405853748322,
+      "shadow_pixels": 5033,
+      "side": 22235,
+      "tick": 76,
+      "wet_px": 564,
+      "yaw": 30.763786810610178
+    },
+    {
+      "changed_px": 53498,
+      "coverage": 0.5720566104584577,
+      "hidden": 1955,
+      "layers": [
+        27665,
+        2098,
+        17725
+      ],
+      "neck_px": 22.713013393856166,
+      "protected_px": 218991,
+      "role": 0,
+      "sha256": "37bf4f13f6eb7754cb4ca59470c28cfac13a8ccf471541e2e413f6168f3c4ed0",
+      "shadow_mean": 0.14962564408779144,
+      "shadow_pixels": 5053,
+      "side": 22244,
+      "tick": 77,
+      "wet_px": 562,
+      "yaw": 30.77019864967843
+    },
+    {
+      "changed_px": 53599,
+      "coverage": 0.5741230558998764,
+      "hidden": 1955,
+      "layers": [
+        27712,
+        2089,
+        17714
+      ],
+      "neck_px": 22.852524094818225,
+      "protected_px": 218891,
+      "role": 0,
+      "sha256": "0bf52ee3c6326665498a2fa92cca8cf941cbe4f3d4f3f2876d24c42a3a7d3dc5",
+      "shadow_mean": 0.1498933732509613,
+      "shadow_pixels": 5076,
+      "side": 22253,
+      "tick": 78,
+      "wet_px": 556,
+      "yaw": 30.774637700241545
+    },
+    {
+      "changed_px": 53698,
+      "coverage": 0.5753241890422758,
+      "hidden": 1939,
+      "layers": [
+        27765,
+        2074,
+        17709
+      ],
+      "neck_px": 22.95678032222877,
+      "protected_px": 218776,
+      "role": 0,
+      "sha256": "605367cd34e91d83f489b960eff1576cdc6e0fc0201b3be5cf31ef6ed655a62f",
+      "shadow_mean": 0.15024559199810028,
+      "shadow_pixels": 5086,
+      "side": 22259,
+      "tick": 79,
+      "wet_px": 546,
+      "yaw": 30.77700846227752
+    },
+    {
+      "changed_px": 53852,
+      "coverage": 0.5772541791407129,
+      "hidden": 1940,
+      "layers": [
+        27817,
+        2066,
+        17689
+      ],
+      "neck_px": 23.017066244884845,
+      "protected_px": 218642,
+      "role": 0,
+      "sha256": "16f8de0ee437760c945759cabd02df92d66a461faf4f2e63d8d09c889d024bf8",
+      "shadow_mean": 0.15037861466407776,
+      "shadow_pixels": 5099,
+      "side": 22249,
+      "tick": 80,
+      "wet_px": 554,
+      "yaw": 30.777235576035242
+    },
+    {
+      "changed_px": 54023,
+      "coverage": 0.5759510489876434,
+      "hidden": 1950,
+      "layers": [
+        27873,
+        2050,
+        17680
+      ],
+      "neck_px": 23.070723038036476,
+      "protected_px": 218476,
+      "role": 0,
+      "sha256": "116fcb7252386c8c6c7348961dc680c0905d65b61913884be086b2ef263e310e",
+      "shadow_mean": 0.15049715340137482,
+      "shadow_pixels": 5113,
+      "side": 22235,
+      "tick": 81,
+      "wet_px": 566,
+      "yaw": 30.775264620864103
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19667,
+        2492,
+        15408
+      ],
+      "neck_px": 0.07251677875834055,
+      "role": 1,
+      "sha256": "8f029c6769435f8cb2f6cf81039649210bb460a0f19f4ec2487096b2eeabb905",
+      "shadow_mean": 0.1387709230184555,
+      "shadow_pixels": 3770,
+      "side": 0,
+      "tick": 82,
+      "wet_px": 394,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19673,
+        2488,
+        15401
+      ],
+      "neck_px": 0.03346408897670793,
+      "role": 1,
+      "sha256": "5f7b434f1a2b939e4362e915ed0a6545b39776202dc81c6fd79a36f505e6ee79",
+      "shadow_mean": 0.13843852281570435,
+      "shadow_pixels": 3785,
+      "side": 0,
+      "tick": 83,
+      "wet_px": 394,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19679,
+        2484,
+        15396
+      ],
+      "neck_px": 0.1454288949906992,
+      "role": 1,
+      "sha256": "e96cfc16eae1d83f0843b889f7e7d00637f2adef20a0d0530e4227ee26fa3a42",
+      "shadow_mean": 0.13788476586341858,
+      "shadow_pixels": 3794,
+      "side": 0,
+      "tick": 84,
+      "wet_px": 401,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19689,
+        2479,
+        15387
+      ],
+      "neck_px": 0.2626286167798464,
+      "role": 1,
+      "sha256": "50e63642ef8182cc0d224173bff480064db9a3c54a4eef1ef622a78e7481da4f",
+      "shadow_mean": 0.1371220201253891,
+      "shadow_pixels": 3771,
+      "side": 0,
+      "tick": 85,
+      "wet_px": 395,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19703,
+        2469,
+        15379
+      ],
+      "neck_px": 0.384339348882535,
+      "role": 1,
+      "sha256": "7ffa9ad58e89ccf95350b9abbf984d83b14cb1ff969085d291aa2b9fb61a5faf",
+      "shadow_mean": 0.13580286502838135,
+      "shadow_pixels": 3752,
+      "side": 0,
+      "tick": 86,
+      "wet_px": 396,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19718,
+        2459,
+        15368
+      ],
+      "neck_px": 0.5098569325367766,
+      "role": 1,
+      "sha256": "18050bdebf8dcd5dbf069a0f6e26b4c44e2f377a11aa826579e0b8987618986f",
+      "shadow_mean": 0.13388341665267944,
+      "shadow_pixels": 3717,
+      "side": 0,
+      "tick": 87,
+      "wet_px": 399,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19731,
+        2455,
+        15357
+      ],
+      "neck_px": 0.6376828485059771,
+      "role": 1,
+      "sha256": "25b617fc221af3c92a58631e1d0d0d83ab9c676b32c8430ae1905ea06529712e",
+      "shadow_mean": 0.13168495893478394,
+      "shadow_pixels": 3688,
+      "side": 0,
+      "tick": 88,
+      "wet_px": 400,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19747,
+        2449,
+        15342
+      ],
+      "neck_px": 0.767123279071465,
+      "role": 1,
+      "sha256": "85ddf04eff7b46daa51a1d76db5ba22b1b8bd6073535e10e37676e1eb519e59c",
+      "shadow_mean": 0.1295834630727768,
+      "shadow_pixels": 3670,
+      "side": 0,
+      "tick": 89,
+      "wet_px": 399,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19765,
+        2436,
+        15329
+      ],
+      "neck_px": 0.8972167447526289,
+      "role": 1,
+      "sha256": "4ca49ad9380de7944999c9e10abc600e504f48cbee3c74a8b05df0af9e5b933a",
+      "shadow_mean": 0.1261894255876541,
+      "shadow_pixels": 3619,
+      "side": 0,
+      "tick": 90,
+      "wet_px": 403,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19776,
+        2434,
+        15317
+      ],
+      "neck_px": 1.0258356230349566,
+      "role": 1,
+      "sha256": "38ddec175b23495490fdaf0f41b9c8bc8226a1796d2f4a01248ec6b6d34c4a93",
+      "shadow_mean": 0.12262382358312607,
+      "shadow_pixels": 3567,
+      "side": 0,
+      "tick": 91,
+      "wet_px": 401,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19793,
+        2426,
+        15307
+      ],
+      "neck_px": 1.153069499254288,
+      "role": 1,
+      "sha256": "d91f1417f6b2feaa3ddf95dcddf869cf8af934cff09cf725d65875d888e00bac",
+      "shadow_mean": 0.1186097115278244,
+      "shadow_pixels": 3519,
+      "side": 0,
+      "tick": 92,
+      "wet_px": 404,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19812,
+        2419,
+        15295
+      ],
+      "neck_px": 1.2762852565768126,
+      "role": 1,
+      "sha256": "45bc7834b59386209d5716e8669e57f0ac29f8a5edaf068eabf1e351272578db",
+      "shadow_mean": 0.11431306600570679,
+      "shadow_pixels": 3447,
+      "side": 0,
+      "tick": 93,
+      "wet_px": 395,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19829,
+        2413,
+        15284
+      ],
+      "neck_px": 1.3952174606383916,
+      "role": 1,
+      "sha256": "52ee489ac182be78bc94446ce8a1d66dfcf2917f0821537739f7347b23f48635",
+      "shadow_mean": 0.10961347818374634,
+      "shadow_pixels": 3395,
+      "side": 0,
+      "tick": 94,
+      "wet_px": 389,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19849,
+        2403,
+        15271
+      ],
+      "neck_px": 1.508578797406236,
+      "role": 1,
+      "sha256": "1d730f2a44c858761456e799349e47abe6f08f6a217c0403487c03133ac954a6",
+      "shadow_mean": 0.10421817004680634,
+      "shadow_pixels": 3318,
+      "side": 0,
+      "tick": 95,
+      "wet_px": 375,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19872,
+        2400,
+        15250
+      ],
+      "neck_px": 1.6142127892908422,
+      "role": 1,
+      "sha256": "043626251e714517c0b3521e079bf3353d07da83a4a19f038e1449bc5e367ce3",
+      "shadow_mean": 0.09801621735095978,
+      "shadow_pixels": 3232,
+      "side": 0,
+      "tick": 96,
+      "wet_px": 374,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19892,
+        2394,
+        15243
+      ],
+      "neck_px": 1.7122420764415787,
+      "role": 1,
+      "sha256": "58c3da1c1c9e491b95f6ee7bb3229f3b0815b594eacf190a5e34038db96ced5d",
+      "shadow_mean": 0.09176509082317352,
+      "shadow_pixels": 3143,
+      "side": 0,
+      "tick": 97,
+      "wet_px": 389,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19919,
+        2392,
+        15220
+      ],
+      "neck_px": 1.7996381092949547,
+      "role": 1,
+      "sha256": "f801c719c733b5f4c2454eb489ae14ea52966a31168f7f16a17a4f591d9b6300",
+      "shadow_mean": 0.08500503748655319,
+      "shadow_pixels": 3041,
+      "side": 10837,
+      "tick": 98,
+      "wet_px": 401,
+      "yaw": -0.018255612556740745
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        19937,
+        2386,
+        15205
+      ],
+      "neck_px": 1.878126049194507,
+      "role": 1,
+      "sha256": "ac06490152e3d8a820bf0cb9b7e111c1063de5a25ed100ec0e1d17e5a79d771b",
+      "shadow_mean": 0.07746796309947968,
+      "shadow_pixels": 2939,
+      "side": 10875,
+      "tick": 99,
+      "wet_px": 420,
+      "yaw": -0.13707039935034698
+    },
+    {
+      "coverage": 0.0007642321183242841,
+      "hidden": 1,
+      "layers": [
+        19961,
+        2381,
+        15188
+      ],
+      "neck_px": 1.9453427245515569,
+      "role": 1,
+      "sha256": "07d02eb661278f8ad93249303a7dc2c99815bbb31b42fdae62bbb1c13d04a721",
+      "shadow_mean": 0.07025834172964096,
+      "shadow_pixels": 2821,
+      "side": 10961,
+      "tick": 100,
+      "wet_px": 420,
+      "yaw": -0.4334085334581015
+    },
+    {
+      "coverage": 0.002632481430450081,
+      "hidden": 4,
+      "layers": [
+        19989,
+        2374,
+        15173
+      ],
+      "neck_px": 2.0066112641564127,
+      "role": 1,
+      "sha256": "b55ad9ec143291422ceb7e0c542875460a035e1a65de864b1ed6fc7eaae66976",
+      "shadow_mean": 0.0628846064209938,
+      "shadow_pixels": 2723,
+      "side": 11048,
+      "tick": 101,
+      "wet_px": 433,
+      "yaw": -0.9606695122175183
+    },
+    {
+      "coverage": 0.004883304964868398,
+      "hidden": 3,
+      "layers": [
+        20012,
+        2370,
+        15148
+      ],
+      "neck_px": 2.0695940016358816,
+      "role": 1,
+      "sha256": "9c249ae79a10a22898c32ecefc7ef821b5fd41063634f8679ceed9caa88cf2a5",
+      "shadow_mean": 0.05581535026431084,
+      "shadow_pixels": 2611,
+      "side": 11140,
+      "tick": 102,
+      "wet_px": 444,
+      "yaw": -1.7510516343291658
+    },
+    {
+      "coverage": 0.01838866086550532,
+      "hidden": 11,
+      "layers": [
+        20044,
+        2362,
+        15125
+      ],
+      "neck_px": 2.1469416360774813,
+      "role": 1,
+      "sha256": "99a35d0784319d32b576ce917929048b9788d64fe6de14835402adec22019a98",
+      "shadow_mean": 0.04882936179637909,
+      "shadow_pixels": 2526,
+      "side": 11219,
+      "tick": 103,
+      "wet_px": 452,
+      "yaw": -2.817882149377549
+    },
+    {
+      "coverage": 0.05115706941572954,
+      "hidden": 26,
+      "layers": [
+        20067,
+        2364,
+        15092
+      ],
+      "neck_px": 2.26138289560238,
+      "role": 1,
+      "sha256": "a0d8ad15eda4dc56d1536f648c29bc2c5f596ca2bb341f33bb84573ff1768d09",
+      "shadow_mean": 0.04163862764835358,
+      "shadow_pixels": 2438,
+      "side": 11377,
+      "tick": 104,
+      "wet_px": 469,
+      "yaw": -4.157914202557159
+    },
+    {
+      "coverage": 0.07984885929544559,
+      "hidden": 43,
+      "layers": [
+        20100,
+        2349,
+        15063
+      ],
+      "neck_px": 2.3903479244089714,
+      "role": 1,
+      "sha256": "e72ab9fcd21e40474664a9b9db27b177a6eeab58355b2af468f374d7dea2ae84",
+      "shadow_mean": 0.03562353551387787,
+      "shadow_pixels": 2382,
+      "side": 11610,
+      "tick": 105,
+      "wet_px": 463,
+      "yaw": -5.7535921002527415
+    },
+    {
+      "coverage": 0.12727642221011165,
+      "hidden": 74,
+      "layers": [
+        20159,
+        2325,
+        15020
+      ],
+      "neck_px": 2.469582235441491,
+      "role": 1,
+      "sha256": "aaecbae333e1ff55961f21f3e2b87a7dbc6eeee214c8802e352cb80bf43e27d9",
+      "shadow_mean": 0.032104041427373886,
+      "shadow_pixels": 2362,
+      "side": 11745,
+      "tick": 106,
+      "wet_px": 467,
+      "yaw": -7.57528768985399
+    },
+    {
+      "coverage": 0.1807252016973707,
+      "hidden": 119,
+      "layers": [
+        20240,
+        2283,
+        14970
+      ],
+      "neck_px": 2.614507602792256,
+      "role": 1,
+      "sha256": "1c783f1d5fecae989351fe9ea6eaa935108920ae5a1ee4f7dc63aaa6eead1066",
+      "shadow_mean": 0.031897954642772675,
+      "shadow_pixels": 2372,
+      "side": 11990,
+      "tick": 107,
+      "wet_px": 472,
+      "yaw": -9.583511743669757
+    },
+    {
+      "coverage": 0.2252898082071639,
+      "hidden": 177,
+      "layers": [
+        20326,
+        2236,
+        14918
+      ],
+      "neck_px": 3.005620464254978,
+      "role": 1,
+      "sha256": "35714adc9fd82b5720c365749717e73bbff3a9ed89aa27bfe676ebe03b0c5be6",
+      "shadow_mean": 0.036402251571416855,
+      "shadow_pixels": 2386,
+      "side": 12292,
+      "tick": 108,
+      "wet_px": 472,
+      "yaw": -11.731105131854452
+    },
+    {
+      "coverage": 0.255551651541994,
+      "hidden": 250,
+      "layers": [
+        20385,
+        2214,
+        14867
+      ],
+      "neck_px": 3.6217170785952435,
+      "role": 1,
+      "sha256": "026d8568c0def919aabd7d5e95d4ef38da3b1c8f2b05b7f5b138b163a46cf007",
+      "shadow_mean": 0.04619556665420532,
+      "shadow_pixels": 2523,
+      "side": 12538,
+      "tick": 109,
+      "wet_px": 456,
+      "yaw": -13.965415239285983
+    },
+    {
+      "coverage": 0.2734190451161458,
+      "hidden": 332,
+      "layers": [
+        20418,
+        2214,
+        14825
+      ],
+      "neck_px": 4.3838765967214455,
+      "role": 1,
+      "sha256": "08c8b116179699261307090da511f9970f49c6d17cc91f3fcc5a5d298576f68e",
+      "shadow_mean": 0.06388235092163086,
+      "shadow_pixels": 2836,
+      "side": 12865,
+      "tick": 110,
+      "wet_px": 435,
+      "yaw": -16.230463509880337
+    },
+    {
+      "coverage": 0.28812922005348135,
+      "hidden": 430,
+      "layers": [
+        20458,
+        2209,
+        14791
+      ],
+      "neck_px": 5.245846952998667,
+      "role": 1,
+      "sha256": "133ac162ea4040968960a3c97bd0d1a12e58530e5de7b6485ca136004f60cc36",
+      "shadow_mean": 0.08034603297710419,
+      "shadow_pixels": 3002,
+      "side": 13222,
+      "tick": 111,
+      "wet_px": 417,
+      "yaw": -18.469110179897328
+    },
+    {
+      "coverage": 0.31061049660149304,
+      "hidden": 537,
+      "layers": [
+        20483,
+        2217,
+        14749
+      ],
+      "neck_px": 6.18353718294552,
+      "role": 1,
+      "sha256": "1a05d645165168f499ed6ba36e2be788e779f2729eb1b57ccf91d20542a548c3",
+      "shadow_mean": 0.08881344646215439,
+      "shadow_pixels": 3077,
+      "side": 13498,
+      "tick": 112,
+      "wet_px": 404,
+      "yaw": -20.625222188011605
+    },
+    {
+      "coverage": 0.3245934508134972,
+      "hidden": 653,
+      "layers": [
+        20512,
+        2220,
+        14718
+      ],
+      "neck_px": 7.162319474272942,
+      "role": 1,
+      "sha256": "ce9b8b5771e066fe058a8bf25fd50b1ca5a3e315a1d6afd7cb752fc2ab75c985",
+      "shadow_mean": 0.09154070168733597,
+      "shadow_pixels": 3062,
+      "side": 13805,
+      "tick": 113,
+      "wet_px": 395,
+      "yaw": -22.645849930513464
+    },
+    {
+      "coverage": 0.3532870370851019,
+      "hidden": 757,
+      "layers": [
+        20546,
+        2220,
+        14687
+      ],
+      "neck_px": 8.170414043523195,
+      "role": 1,
+      "sha256": "1eeeef43c74f324743cff4509a4ae2c531d801e7e4ad4402322390685fa74247",
+      "shadow_mean": 0.09113653004169464,
+      "shadow_pixels": 3027,
+      "side": 14104,
+      "tick": 114,
+      "wet_px": 388,
+      "yaw": -24.483417978571783
+    },
+    {
+      "coverage": 0.3797854703872736,
+      "hidden": 872,
+      "layers": [
+        20579,
+        2223,
+        14664
+      ],
+      "neck_px": 9.19159082310726,
+      "role": 1,
+      "sha256": "a3ff9bcb8d351b8c0a283e11af3a394a67d639ab54b442275d61f981bd32f733",
+      "shadow_mean": 0.08774983137845993,
+      "shadow_pixels": 2960,
+      "side": 14378,
+      "tick": 115,
+      "wet_px": 392,
+      "yaw": -26.097934111637226
+    },
+    {
+      "coverage": 0.4045233883193848,
+      "hidden": 977,
+      "layers": [
+        20605,
+        2233,
+        14637
+      ],
+      "neck_px": 10.206238065778155,
+      "role": 1,
+      "sha256": "37ce37e4ec8d088a765fe65478510c4b9aec3b621d77298a87a35f96bd96eae4",
+      "shadow_mean": 0.08376616984605789,
+      "shadow_pixels": 2873,
+      "side": 14620,
+      "tick": 116,
+      "wet_px": 389,
+      "yaw": -27.45922007382633
+    },
+    {
+      "coverage": 0.42720941251587125,
+      "hidden": 1052,
+      "layers": [
+        20624,
+        2249,
+        14621
+      ],
+      "neck_px": 11.20825884367952,
+      "role": 1,
+      "sha256": "9b37ebcba88d138b0707bbffcab974e09e72e60943f48b508560b797ecb9e71e",
+      "shadow_mean": 0.08005976676940918,
+      "shadow_pixels": 2822,
+      "side": 14855,
+      "tick": 117,
+      "wet_px": 395,
+      "yaw": -28.54916636126652
+    },
+    {
+      "coverage": 0.43978751479163986,
+      "hidden": 1121,
+      "layers": [
+        20623,
+        2264,
+        14616
+      ],
+      "neck_px": 12.134419603491711,
+      "role": 1,
+      "sha256": "62e57623b8d322decfbbb7b356c439564d3ea50984a2ce3c2736a2520f015ef0",
+      "shadow_mean": 0.0762803927063942,
+      "shadow_pixels": 2776,
+      "side": 15023,
+      "tick": 118,
+      "wet_px": 404,
+      "yaw": -29.36401213552499
+    },
+    {
+      "coverage": 0.4584570119786328,
+      "hidden": 1181,
+      "layers": [
+        20633,
+        2283,
+        14613
+      ],
+      "neck_px": 12.992813977031757,
+      "role": 1,
+      "sha256": "0b5a50aaccdc2a543ee074c3da8a2a33fa409347e47918bdedbbeafbef176dc1",
+      "shadow_mean": 0.07317962497472763,
+      "shadow_pixels": 2729,
+      "side": 15168,
+      "tick": 119,
+      "wet_px": 400,
+      "yaw": -29.91665007290158
+    },
+    {
+      "coverage": 0.4730465276394711,
+      "hidden": 1223,
+      "layers": [
+        20651,
+        2298,
+        14612
+      ],
+      "neck_px": 13.79730881813173,
+      "role": 1,
+      "sha256": "b99cbe5eea723c7f6791de0163d9b26791bee809bbc40cb84b94bf4e3cb1dccc",
+      "shadow_mean": 0.07043378055095673,
+      "shadow_pixels": 2692,
+      "side": 15257,
+      "tick": 120,
+      "wet_px": 403,
+      "yaw": -30.238954645853223
+    },
+    {
+      "coverage": 0.4835212659404708,
+      "hidden": 1242,
+      "layers": [
+        20658,
+        2307,
+        14618
+      ],
+      "neck_px": 14.515650468341027,
+      "role": 1,
+      "sha256": "bf9769b346e6cfd51033d658f4b4b43295b1068ac5dcbd8ed6c85d584ab6582c",
+      "shadow_mean": 0.06796959042549133,
+      "shadow_pixels": 2665,
+      "side": 15399,
+      "tick": 121,
+      "wet_px": 403,
+      "yaw": -30.384131037100214
+    },
+    {
+      "coverage": 0.4958013749614867,
+      "hidden": 1256,
+      "layers": [
+        20670,
+        2316,
+        14625
+      ],
+      "neck_px": 15.166736284853455,
+      "role": 1,
+      "sha256": "fe112ef487bd2f2f0b4aca964c9e17a656738284fc07b4ededd827b67dc33cc5",
+      "shadow_mean": 0.06560273468494415,
+      "shadow_pixels": 2647,
+      "side": 15458,
+      "tick": 122,
+      "wet_px": 407,
+      "yaw": -30.429080655430894
+    },
+    {
+      "coverage": 0.5061616436883146,
+      "hidden": 1278,
+      "layers": [
+        20702,
+        2321,
+        14622
+      ],
+      "neck_px": 15.744302462676542,
+      "role": 1,
+      "sha256": "3e227be53137ebff862d46c83dc2320a342980412b14b675b5468b3482a12beb",
+      "shadow_mean": 0.06376036256551743,
+      "shadow_pixels": 2611,
+      "side": 15505,
+      "tick": 123,
+      "wet_px": 399,
+      "yaw": -30.45609797137986
+    },
+    {
+      "coverage": 0.5132260354666667,
+      "hidden": 1281,
+      "layers": [
+        20723,
+        2323,
+        14619
+      ],
+      "neck_px": 16.22948603977374,
+      "role": 1,
+      "sha256": "bac09b74caa7150283f7b60bf61dd3620fa3cc3a08aa52c57614a42b3eb68952",
+      "shadow_mean": 0.06181114912033081,
+      "shadow_pixels": 2562,
+      "side": 15600,
+      "tick": 124,
+      "wet_px": 407,
+      "yaw": -30.48325097574941
+    },
+    {
+      "coverage": 0.5190870096123733,
+      "hidden": 1292,
+      "layers": [
+        20768,
+        2321,
+        14612
+      ],
+      "neck_px": 16.6749773445511,
+      "role": 1,
+      "sha256": "91657980fbd3e34b7a184be9ba88a1f762fcdfbe9b46b565056f028bde2e2131",
+      "shadow_mean": 0.060781221836805344,
+      "shadow_pixels": 2535,
+      "side": 15674,
+      "tick": 125,
+      "wet_px": 200,
+      "yaw": -30.510300613466715
+    },
+    {
+      "coverage": 0.526589784062022,
+      "hidden": 1294,
+      "layers": [
+        20804,
+        2314,
+        14613
+      ],
+      "neck_px": 17.06849736024028,
+      "role": 1,
+      "sha256": "8e51e45019c8e508b59b5b120c3a87761242462fce0021bd5b5c312fb8820211",
+      "shadow_mean": 0.05975091829895973,
+      "shadow_pixels": 2524,
+      "side": 15752,
+      "tick": 126,
+      "wet_px": 0,
+      "yaw": -30.537011713644617
+    },
+    {
+      "coverage": 0.5307452203279803,
+      "hidden": 1306,
+      "layers": [
+        20845,
+        2309,
+        14609
+      ],
+      "neck_px": 17.390452325485704,
+      "role": 1,
+      "sha256": "6c61f609a2ac9d40285d09df1a860396a08958e4b7ab7d6951d361027a5f167f",
+      "shadow_mean": 0.058990154415369034,
+      "shadow_pixels": 2499,
+      "side": 15779,
+      "tick": 127,
+      "wet_px": 0,
+      "yaw": -30.563155091036947
+    },
+    {
+      "coverage": 0.5337652930727357,
+      "hidden": 1314,
+      "layers": [
+        20880,
+        2308,
+        14603
+      ],
+      "neck_px": 17.67550556722011,
+      "role": 1,
+      "sha256": "51091dd08e16e0e7b37a7a159677132603e4095ab3d4a6a1e7e6ed2400f35897",
+      "shadow_mean": 0.05842169374227524,
+      "shadow_pixels": 2480,
+      "side": 15819,
+      "tick": 128,
+      "wet_px": 153,
+      "yaw": -30.58850958703711
+    },
+    {
+      "coverage": 0.5354520803897057,
+      "hidden": 1317,
+      "layers": [
+        20918,
+        2303,
+        14604
+      ],
+      "neck_px": 17.899942803494504,
+      "role": 1,
+      "sha256": "5bd02c9f27541d190a745026528ef38c28d7a2966a1c9154ef4cc90ff7761e45",
+      "shadow_mean": 0.05796452611684799,
+      "shadow_pixels": 2451,
+      "side": 15851,
+      "tick": 129,
+      "wet_px": 392,
+      "yaw": -30.61286403187071
+    },
+    {
+      "coverage": 0.5390747015496297,
+      "hidden": 1315,
+      "layers": [
+        20956,
+        2293,
+        14605
+      ],
+      "neck_px": 18.107784324590583,
+      "role": 1,
+      "sha256": "07df1cc8582bc3d72570781d60af5cc7ceb3dfb2a03c9e86e2352bec8c54b5ab",
+      "shadow_mean": 0.057948507368564606,
+      "shadow_pixels": 2433,
+      "side": 15887,
+      "tick": 130,
+      "wet_px": 408,
+      "yaw": -30.63601911035816
+    },
+    {
+      "coverage": 0.5452383787551742,
+      "hidden": 1324,
+      "layers": [
+        21002,
+        2287,
+        14595
+      ],
+      "neck_px": 18.267437896114192,
+      "role": 1,
+      "sha256": "698fd512f1b07f02d0651c3f37619f9221911138d4e23790c8d4b3471e4e7acc",
+      "shadow_mean": 0.05793102830648422,
+      "shadow_pixels": 2398,
+      "side": 15934,
+      "tick": 131,
+      "wet_px": 412,
+      "yaw": -30.65778911450654
+    },
+    {
+      "coverage": 0.5458619508556286,
+      "hidden": 1326,
+      "layers": [
+        21039,
+        2286,
+        14586
+      ],
+      "neck_px": 18.42657402749208,
+      "role": 1,
+      "sha256": "c8ad68818b30be5f2cdf7c64c735ab0655db75b8d53773d56448ab560eb3674b",
+      "shadow_mean": 0.058408722281455994,
+      "shadow_pixels": 2358,
+      "side": 15967,
+      "tick": 132,
+      "wet_px": 416,
+      "yaw": -30.6780035672247
+    },
+    {
+      "coverage": 0.5473246157391264,
+      "hidden": 1338,
+      "layers": [
+        21076,
+        2283,
+        14578
+      ],
+      "neck_px": 18.545703870957244,
+      "role": 1,
+      "sha256": "63aa7e5efcfa22b7b3c05673b063c5af736b2d3c827df5e986ae133462d76f6f",
+      "shadow_mean": 0.05901582911610603,
+      "shadow_pixels": 2357,
+      "side": 15987,
+      "tick": 133,
+      "wet_px": 413,
+      "yaw": -30.69650870263126
+    },
+    {
+      "coverage": 0.5471044018570939,
+      "hidden": 1341,
+      "layers": [
+        21117,
+        2271,
+        14575
+      ],
+      "neck_px": 18.637911406857484,
+      "role": 1,
+      "sha256": "0d1c1f942e600ee86e960bdeab93060183dd5c150eef7e145faeab3bb1a2daf3",
+      "shadow_mean": 0.059927258640527725,
+      "shadow_pixels": 2330,
+      "side": 16013,
+      "tick": 134,
+      "wet_px": 407,
+      "yaw": -30.71316878973185
+    },
+    {
+      "coverage": 0.5451716566130317,
+      "hidden": 1340,
+      "layers": [
+        21161,
+        2266,
+        14568
+      ],
+      "neck_px": 18.722353482382932,
+      "role": 1,
+      "sha256": "6f321eda0d73e70e4cc401995846fa372dc3ea388a6a0b466cbd18bac8cf9624",
+      "shadow_mean": 0.06151232868432999,
+      "shadow_pixels": 2334,
+      "side": 16034,
+      "tick": 135,
+      "wet_px": 411,
+      "yaw": -30.727867287667596
+    },
+    {
+      "coverage": 0.5472424760412675,
+      "hidden": 1350,
+      "layers": [
+        21198,
+        2261,
+        14558
+      ],
+      "neck_px": 18.76958590889507,
+      "role": 1,
+      "sha256": "a4aebf24ab02bac5c72afbe57efda976657b70545b36a73a3c6b53239895dd98",
+      "shadow_mean": 0.06286225467920303,
+      "shadow_pixels": 2353,
+      "side": 16084,
+      "tick": 136,
+      "wet_px": 414,
+      "yaw": -30.74050782226854
+    },
+    {
+      "coverage": 0.5497042924321622,
+      "hidden": 1347,
+      "layers": [
+        21232,
+        2259,
+        14554
+      ],
+      "neck_px": 18.81606288323564,
+      "role": 1,
+      "sha256": "eb9671a4cb8780b792bc9d2ef776e009aea2d81756985eabeb592a34ea996826",
+      "shadow_mean": 0.06438428163528442,
+      "shadow_pixels": 2350,
+      "side": 16110,
+      "tick": 137,
+      "wet_px": 410,
+      "yaw": -30.75101497526956
+    },
+    {
+      "coverage": 0.5521810218421653,
+      "hidden": 1350,
+      "layers": [
+        21275,
+        2252,
+        14546
+      ],
+      "neck_px": 18.84723897085788,
+      "role": 1,
+      "sha256": "f0a4f8f726a7d249afa26c410fa89b9338289b57c52ee43be932cce643ade9e2",
+      "shadow_mean": 0.06643269956111908,
+      "shadow_pixels": 2371,
+      "side": 16124,
+      "tick": 138,
+      "wet_px": 411,
+      "yaw": -30.759334879248037
+    },
+    {
+      "coverage": 0.5532646257455945,
+      "hidden": 1352,
+      "layers": [
+        21311,
+        2248,
+        14536
+      ],
+      "neck_px": 18.862443054527215,
+      "role": 1,
+      "sha256": "17e8bdc6c7f6823a0431f1d25c74ec616fa31c8e510773b57f3198b41629465e",
+      "shadow_mean": 0.06912511587142944,
+      "shadow_pixels": 2415,
+      "side": 16138,
+      "tick": 139,
+      "wet_px": 418,
+      "yaw": -30.76543561310612
+    },
+    {
+      "coverage": 0.5516535419972308,
+      "hidden": 1340,
+      "layers": [
+        21345,
+        2248,
+        14529
+      ],
+      "neck_px": 18.888577371639297,
+      "role": 1,
+      "sha256": "24ba76e6272f05508c088e85d4308167b2cead3910642ecfb517ffb8ad9e2002",
+      "shadow_mean": 0.0722007304430008,
+      "shadow_pixels": 2482,
+      "side": 16141,
+      "tick": 140,
+      "wet_px": 413,
+      "yaw": -30.76930739473049
+    },
+    {
+      "coverage": 0.5527275765042106,
+      "hidden": 1337,
+      "layers": [
+        21378,
+        2243,
+        14518
+      ],
+      "neck_px": 18.886362420950277,
+      "role": 1,
+      "sha256": "fc86ff768f6ee4dd3e5039c806b9d98568b66f3b4ff715688a96720d8ea071d1",
+      "shadow_mean": 0.07523959130048752,
+      "shadow_pixels": 2515,
+      "side": 16126,
+      "tick": 141,
+      "wet_px": 414,
+      "yaw": -30.77096256930248
+    },
+    {
+      "coverage": 0.5511575900992348,
+      "hidden": 1342,
+      "layers": [
+        21412,
+        2242,
+        14516
+      ],
+      "neck_px": 18.896485617666833,
+      "role": 1,
+      "sha256": "8b3600f0eb827d4e7a4cdfa8bf8af733f1e5e798f4819da65dfefb6666090e41",
+      "shadow_mean": 0.07883574813604355,
+      "shadow_pixels": 2574,
+      "side": 16133,
+      "tick": 142,
+      "wet_px": 417,
+      "yaw": -30.77043539358462
+    },
+    {
+      "coverage": 0.5537484670049331,
+      "hidden": 1340,
+      "layers": [
+        21437,
+        2241,
+        14509
+      ],
+      "neck_px": 18.88292873568565,
+      "role": 1,
+      "sha256": "feab1afe6f7e455b32365fe94c04d0efd29dff6b1bc462bc74733690d4e96615",
+      "shadow_mean": 0.08212129026651382,
+      "shadow_pixels": 2619,
+      "side": 16157,
+      "tick": 143,
+      "wet_px": 416,
+      "yaw": -30.767781618359493
+    },
+    {
+      "coverage": 0.5541725178017798,
+      "hidden": 1336,
+      "layers": [
+        21459,
+        2246,
+        14501
+      ],
+      "neck_px": 18.89104973877851,
+      "role": 1,
+      "sha256": "8dbc3de4731ef1ead27bb3b66e107b49d37989492978a83f60b3538ff29f8fa0",
+      "shadow_mean": 0.08625642955303192,
+      "shadow_pixels": 2712,
+      "side": 16190,
+      "tick": 144,
+      "wet_px": 408,
+      "yaw": -30.766435801267217
+    },
+    {
+      "coverage": 0.5536574670919632,
+      "hidden": 1357,
+      "layers": [
+        21499,
+        2241,
+        14470
+      ],
+      "neck_px": 18.879420911654613,
+      "role": 1,
+      "sha256": "8ff2df3f6515a262b25256c267d1cf91e913b65d1bd2d0df8bdb2fb710aa1b43",
+      "shadow_mean": 0.09081164002418518,
+      "shadow_pixels": 2815,
+      "side": 16187,
+      "tick": 145,
+      "wet_px": 406,
+      "yaw": -30.779846784080856
+    },
+    {
+      "changed_px": 56967,
+      "coverage": 0.596553182444888,
+      "hidden": 2025,
+      "layers": [
+        29061,
+        1934,
+        17495
+      ],
+      "neck_px": 23.95177087920258,
+      "protected_px": 215732,
+      "role": 0,
+      "sha256": "bdb1e6861c5b256f52428df6f457f19d95268d786006f7c4a834807cbd9cbf08",
+      "shadow_mean": 0.10248356312513351,
+      "shadow_pixels": 4048,
+      "side": 22343,
+      "tick": 146,
+      "wet_px": 508,
+      "yaw": 30.99893151269779
+    },
+    {
+      "changed_px": 56983,
+      "coverage": 0.5975799046786611,
+      "hidden": 2023,
+      "layers": [
+        29063,
+        1935,
+        17491
+      ],
+      "neck_px": 24.00975827552642,
+      "protected_px": 215733,
+      "role": 0,
+      "sha256": "f0b051c349f5427f2444730afb6b5019297f088dfef79078acbb2accb82cab0a",
+      "shadow_mean": 0.10695675015449524,
+      "shadow_pixels": 4133,
+      "side": 22346,
+      "tick": 147,
+      "wet_px": 507,
+      "yaw": 31.012394343554917
+    },
+    {
+      "changed_px": 56972,
+      "coverage": 0.5973844421577974,
+      "hidden": 2027,
+      "layers": [
+        29072,
+        1929,
+        17491
+      ],
+      "neck_px": 24.059645819207287,
+      "protected_px": 215735,
+      "role": 0,
+      "sha256": "103d582548250a0db804e9aece77a4c6c75ab8b16a9a97e3fb43bc6dd94422c3",
+      "shadow_mean": 0.11078598350286484,
+      "shadow_pixels": 4175,
+      "side": 22352,
+      "tick": 148,
+      "wet_px": 502,
+      "yaw": 31.02310666265168
+    },
+    {
+      "changed_px": 56960,
+      "coverage": 0.5968147548978244,
+      "hidden": 2037,
+      "layers": [
+        29091,
+        1920,
+        17481
+      ],
+      "neck_px": 24.10349433077242,
+      "protected_px": 215717,
+      "role": 0,
+      "sha256": "0b3ad3dcd3b213f5f2fea0de7848da8ba62369f67329ae8f623ee6fd1888ed57",
+      "shadow_mean": 0.11362797021865845,
+      "shadow_pixels": 4239,
+      "side": 22360,
+      "tick": 149,
+      "wet_px": 494,
+      "yaw": 31.031022231758577
+    },
+    {
+      "changed_px": 56940,
+      "coverage": 0.5970385597822108,
+      "hidden": 2042,
+      "layers": [
+        29099,
+        1913,
+        17476
+      ],
+      "neck_px": 24.121332192328907,
+      "protected_px": 215698,
+      "role": 0,
+      "sha256": "629696ecc711d771edca6c007a80690500c9f065086157da1af8d81296a280f5",
+      "shadow_mean": 0.11571886390447617,
+      "shadow_pixels": 4261,
+      "side": 22363,
+      "tick": 150,
+      "wet_px": 486,
+      "yaw": 31.0361181823162
+    },
+    {
+      "changed_px": 56943,
+      "coverage": 0.597017582182177,
+      "hidden": 2041,
+      "layers": [
+        29109,
+        1911,
+        17464
+      ],
+      "neck_px": 24.171914628525624,
+      "protected_px": 215675,
+      "role": 0,
+      "sha256": "ecccc22e242ed519cb1aa65d9df0992495125d8461dcaed121d1c40b88533664",
+      "shadow_mean": 0.11739154160022736,
+      "shadow_pixels": 4291,
+      "side": 22364,
+      "tick": 151,
+      "wet_px": 478,
+      "yaw": 31.038395114517265
+    },
+    {
+      "changed_px": 56926,
+      "coverage": 0.5964451600400337,
+      "hidden": 2047,
+      "layers": [
+        29117,
+        1905,
+        17454
+      ],
+      "neck_px": 24.20249749821681,
+      "protected_px": 215662,
+      "role": 0,
+      "sha256": "2b2e401d707a128fe472316d64ddc642a0cca772f091a6d273a2d64f41febae1",
+      "shadow_mean": 0.11883911490440369,
+      "shadow_pixels": 4329,
+      "side": 22369,
+      "tick": 152,
+      "wet_px": 467,
+      "yaw": 31.037876989069407
+    },
+    {
+      "changed_px": 56867,
+      "coverage": 0.5972637460746701,
+      "hidden": 2042,
+      "layers": [
+        29116,
+        1898,
+        17448
+      ],
+      "neck_px": 24.24933906734467,
+      "protected_px": 215654,
+      "role": 0,
+      "sha256": "cfa4f22f5d47f21a48f7b2c28188164136bde7a9532499c7dabfcf00ae2b92ab",
+      "shadow_mean": 0.12001059949398041,
+      "shadow_pixels": 4364,
+      "side": 22377,
+      "tick": 153,
+      "wet_px": 457,
+      "yaw": 31.03461081284198
+    },
+    {
+      "changed_px": 56874,
+      "coverage": 0.5976848303757082,
+      "hidden": 2041,
+      "layers": [
+        29126,
+        1893,
+        17442
+      ],
+      "neck_px": 24.28095495181073,
+      "protected_px": 215624,
+      "role": 0,
+      "sha256": "526c7e7b6772a03694f105bce3b96e23f61243683065641cc9ea296b683392bc",
+      "shadow_mean": 0.12145496159791946,
+      "shadow_pixels": 4406,
+      "side": 22382,
+      "tick": 154,
+      "wet_px": 460,
+      "yaw": 31.02866612144875
+    },
+    {
+      "changed_px": 56854,
+      "coverage": 0.598000397066353,
+      "hidden": 2037,
+      "layers": [
+        29126,
+        1886,
+        17447
+      ],
+      "neck_px": 24.327320276153767,
+      "protected_px": 215612,
+      "role": 0,
+      "sha256": "f3265cb72212f86b34fb7f93ed8fe17d1a3fdd9c15d63f8c67825ebe9d58981e",
+      "shadow_mean": 0.1225053071975708,
+      "shadow_pixels": 4439,
+      "side": 22416,
+      "tick": 155,
+      "wet_px": 468,
+      "yaw": 31.020134263639225
+    },
+    {
+      "changed_px": 56897,
+      "coverage": 0.5948296714963345,
+      "hidden": 2037,
+      "layers": [
+        29145,
+        1872,
+        17436
+      ],
+      "neck_px": 24.364773626113298,
+      "protected_px": 215583,
+      "role": 0,
+      "sha256": "3aa6b83aef79fdb81f0ace630a6363622f24c01d6a55d5107482c0763033a424",
+      "shadow_mean": 0.12374025583267212,
+      "shadow_pixels": 4467,
+      "side": 22419,
+      "tick": 156,
+      "wet_px": 473,
+      "yaw": 31.009127494147574
+    },
+    {
+      "changed_px": 56893,
+      "coverage": 0.5955208234738127,
+      "hidden": 2037,
+      "layers": [
+        29156,
+        1865,
+        17429
+      ],
+      "neck_px": 24.399456582553242,
+      "protected_px": 215572,
+      "role": 0,
+      "sha256": "eb043f7925ad658b2a7ad97980589c38e0ae7f49271e8452266b08f00c8508f4",
+      "shadow_mean": 0.12486587464809418,
+      "shadow_pixels": 4500,
+      "side": 22405,
+      "tick": 157,
+      "wet_px": 460,
+      "yaw": 30.995777883364184
+    },
+    {
+      "changed_px": 56880,
+      "coverage": 0.5946495596236917,
+      "hidden": 2038,
+      "layers": [
+        29172,
+        1854,
+        17427
+      ],
+      "neck_px": 24.42765373254651,
+      "protected_px": 215536,
+      "role": 0,
+      "sha256": "30b88180b470fa5962b1fd03ef6df37388a59724e2f87f828430b733a3f8c2bf",
+      "shadow_mean": 0.126090869307518,
+      "shadow_pixels": 4532,
+      "side": 22376,
+      "tick": 158,
+      "wet_px": 457,
+      "yaw": 30.980236053834826
+    },
+    {
+      "changed_px": 56858,
+      "coverage": 0.5929307486079224,
+      "hidden": 2041,
+      "layers": [
+        29182,
+        1840,
+        17432
+      ],
+      "neck_px": 24.487602510948594,
+      "protected_px": 215500,
+      "role": 0,
+      "sha256": "a6f7dc4eda20d55d2eccc39e86fa52d661f86901b3bb36e9f88a9e472f83ee7b",
+      "shadow_mean": 0.1270616501569748,
+      "shadow_pixels": 4589,
+      "side": 22367,
+      "tick": 159,
+      "wet_px": 480,
+      "yaw": 30.96266975514208
+    },
+    {
+      "changed_px": 56864,
+      "coverage": 0.5924973945268642,
+      "hidden": 2040,
+      "layers": [
+        29193,
+        1827,
+        17430
+      ],
+      "neck_px": 24.507824276673908,
+      "protected_px": 215463,
+      "role": 0,
+      "sha256": "7499f47a29fdcb46d1d76ed3aa0c2b71186226cbed801e2856074ab93771d6c3",
+      "shadow_mean": 0.12816894054412842,
+      "shadow_pixels": 4607,
+      "side": 22389,
+      "tick": 160,
+      "wet_px": 480,
+      "yaw": 30.943262290168455
+    },
+    {
+      "changed_px": 56904,
+      "coverage": 0.5935312760382259,
+      "hidden": 2032,
+      "layers": [
+        29201,
+        1818,
+        17432
+      ],
+      "neck_px": 24.53912352795704,
+      "protected_px": 215450,
+      "role": 0,
+      "sha256": "f2990ec056d85ed727d7c9250b31f573066282e6287d46bf824e1e1833143e2a",
+      "shadow_mean": 0.12921316921710968,
+      "shadow_pixels": 4642,
+      "side": 22401,
+      "tick": 161,
+      "wet_px": 497,
+      "yaw": 30.922210807068105
+    },
+    {
+      "changed_px": 56924,
+      "coverage": 0.5906177192138035,
+      "hidden": 2024,
+      "layers": [
+        29209,
+        1803,
+        17434
+      ],
+      "neck_px": 24.5461303446012,
+      "protected_px": 215433,
+      "role": 0,
+      "sha256": "13df051cc86fa05bf03bdc56f6ddc2a886d2706f1326ee20e7f2cc123c1e16d8",
+      "shadow_mean": 0.12994343042373657,
+      "shadow_pixels": 4644,
+      "side": 22380,
+      "tick": 162,
+      "wet_px": 507,
+      "yaw": 30.8997244724719
+    },
+    {
+      "changed_px": 56866,
+      "coverage": 0.5896665884157263,
+      "hidden": 2030,
+      "layers": [
+        29213,
+        1791,
+        17435
+      ],
+      "neck_px": 24.583636964640387,
+      "protected_px": 215444,
+      "role": 0,
+      "sha256": "0edbe5c1ab8e87629e888014554557f59840374b87e8f3129d0ebef5df0729d9",
+      "shadow_mean": 0.13062983751296997,
+      "shadow_pixels": 4670,
+      "side": 22390,
+      "tick": 163,
+      "wet_px": 524,
+      "yaw": 30.876022542508224
+    },
+    {
+      "changed_px": 56868,
+      "coverage": 0.5889022832294659,
+      "hidden": 2027,
+      "layers": [
+        29199,
+        1779,
+        17441
+      ],
+      "neck_px": 24.577760391255246,
+      "protected_px": 215460,
+      "role": 0,
+      "sha256": "ea1228d71ad17d94283a5d6393e0e9240b8116b6e2c9cfcd086c14fe3594d95d",
+      "shadow_mean": 0.13092395663261414,
+      "shadow_pixels": 4673,
+      "side": 22401,
+      "tick": 164,
+      "wet_px": 548,
+      "yaw": 30.85133234912965
+    },
+    {
+      "changed_px": 56824,
+      "coverage": 0.5883167294089102,
+      "hidden": 2021,
+      "layers": [
+        29191,
+        1772,
+        17441
+      ],
+      "neck_px": 24.599925088710478,
+      "protected_px": 215464,
+      "role": 0,
+      "sha256": "76d5f1878839c31d1dc7ca50c9298dbc4129040f40b6ca1dd2dd1f3e32986f79",
+      "shadow_mean": 0.13144449889659882,
+      "shadow_pixels": 4698,
+      "side": 22399,
+      "tick": 165,
+      "wet_px": 572,
+      "yaw": 30.825887219985606
+    },
+    {
+      "changed_px": 56812,
+      "coverage": 0.5873350161679888,
+      "hidden": 2018,
+      "layers": [
+        29184,
+        1764,
+        17449
+      ],
+      "neck_px": 24.587414994308123,
+      "protected_px": 215463,
+      "role": 0,
+      "sha256": "3eb4bdc67d52ba300782ec90880c8d5ca2c425bcb4d78b2c9bcc442c430cfc39",
+      "shadow_mean": 0.13197559118270874,
+      "shadow_pixels": 4726,
+      "side": 22406,
+      "tick": 166,
+      "wet_px": 571,
+      "yaw": 30.79992435066632
+    },
+    {
+      "changed_px": 56844,
+      "coverage": 0.5865454293027731,
+      "hidden": 2011,
+      "layers": [
+        29170,
+        1762,
+        17447
+      ],
+      "neck_px": 24.5852917937636,
+      "protected_px": 215452,
+      "role": 0,
+      "sha256": "ae8603e5766a7b62e1e6d85f0d048e01e5c901127c06116619047eb25d2292f9",
+      "shadow_mean": 0.13244177401065826,
+      "shadow_pixels": 4731,
+      "side": 22402,
+      "tick": 167,
+      "wet_px": 580,
+      "yaw": 30.77368264855861
+    },
+    {
+      "changed_px": 56856,
+      "coverage": 0.5863764060277001,
+      "hidden": 2003,
+      "layers": [
+        29162,
+        1758,
+        17444
+      ],
+      "neck_px": 24.552315875184004,
+      "protected_px": 215446,
+      "role": 0,
+      "sha256": "920a645e396ef1830f8d2e2d8e98d10088c350315b3e2df2cbf3e0f3ad972acd",
+      "shadow_mean": 0.13296546041965485,
+      "shadow_pixels": 4751,
+      "side": 22407,
+      "tick": 168,
+      "wet_px": 601,
+      "yaw": 30.747400567795783
+    },
+    {
+      "changed_px": 56827,
+      "coverage": 0.5847474902972526,
+      "hidden": 1998,
+      "layers": [
+        29146,
+        1763,
+        17444
+      ],
+      "neck_px": 24.53893184063287,
+      "protected_px": 215462,
+      "role": 0,
+      "sha256": "9d8324566026350b6b8a4bbc4e3b98db8ca4a1eb3bb9ce75165b6610be618640",
+      "shadow_mean": 0.1335618793964386,
+      "shadow_pixels": 4776,
+      "side": 22400,
+      "tick": 169,
+      "wet_px": 433,
+      "yaw": 30.721313954849805
+    },
+    {
+      "changed_px": 56802,
+      "coverage": 0.5841341020415879,
+      "hidden": 1991,
+      "layers": [
+        29124,
+        1765,
+        17447
+      ],
+      "neck_px": 24.475944087209722,
+      "protected_px": 215521,
+      "role": 0,
+      "sha256": "215f86a8fbfd73b673c869ab81a02ecc5425f69476511e240468d87b65fed207",
+      "shadow_mean": 0.13380034267902374,
+      "shadow_pixels": 4787,
+      "side": 22356,
+      "tick": 170,
+      "wet_px": 0,
+      "yaw": 30.69565392420343
+    },
+    {
+      "changed_px": 56764,
+      "coverage": 0.5823295889368402,
+      "hidden": 1993,
+      "layers": [
+        29098,
+        1766,
+        17447
+      ],
+      "neck_px": 24.391773132134848,
+      "protected_px": 215561,
+      "role": 0,
+      "sha256": "76ce19c8af053e61cdd3d410f85dc3608555644f586ebf6f7cca617c1f4c2026",
+      "shadow_mean": 0.13401378691196442,
+      "shadow_pixels": 4791,
+      "side": 22353,
+      "tick": 171,
+      "wet_px": 0,
+      "yaw": 30.670644783254215
+    },
+    {
+      "changed_px": 56708,
+      "coverage": 0.5811076666662573,
+      "hidden": 1980,
+      "layers": [
+        29059,
+        1768,
+        17455
+      ],
+      "neck_px": 24.31978127355181,
+      "protected_px": 215621,
+      "role": 0,
+      "sha256": "bdec727bbb1424f3f518db0d5bfca3beac7eedc1a58abfd08584d0dacd3349b1",
+      "shadow_mean": 0.13391941785812378,
+      "shadow_pixels": 4783,
+      "side": 22343,
+      "tick": 172,
+      "wet_px": 395,
+      "yaw": 30.646502025143885
+    },
+    {
+      "changed_px": 56629,
+      "coverage": 0.581362096460759,
+      "hidden": 1966,
+      "layers": [
+        29002,
+        1779,
+        17451
+      ],
+      "neck_px": 24.272532557725338,
+      "protected_px": 215692,
+      "role": 0,
+      "sha256": "694a07cf3b22896f2861090eff82dafb739ac8717c759c4678dbd5a8e5ee6117",
+      "shadow_mean": 0.1337329000234604,
+      "shadow_pixels": 4776,
+      "side": 22339,
+      "tick": 173,
+      "wet_px": 615,
+      "yaw": 30.62343040757952
+    },
+    {
+      "changed_px": 56553,
+      "coverage": 0.5792338490822584,
+      "hidden": 1958,
+      "layers": [
+        28952,
+        1784,
+        17455
+      ],
+      "neck_px": 24.196972195154782,
+      "protected_px": 215805,
+      "role": 0,
+      "sha256": "1b5063c6f45dd703fbaa5b3db161b066a5d39d79f30684fd93f60367700d2f17",
+      "shadow_mean": 0.13354304432868958,
+      "shadow_pixels": 4771,
+      "side": 22335,
+      "tick": 174,
+      "wet_px": 601,
+      "yaw": 30.60162213492317
+    },
+    {
+      "changed_px": 56466,
+      "coverage": 0.5801506864215521,
+      "hidden": 1951,
+      "layers": [
+        28896,
+        1797,
+        17453
+      ],
+      "neck_px": 24.10705414598535,
+      "protected_px": 215891,
+      "role": 0,
+      "sha256": "bcc143c0b04b11530564024f65a19e5549ee8c03ddf506b28a13cbe31c1650c6",
+      "shadow_mean": 0.13315284252166748,
+      "shadow_pixels": 4750,
+      "side": 22263,
+      "tick": 175,
+      "wet_px": 598,
+      "yaw": 30.581255159880936
+    },
+    {
+      "changed_px": 56395,
+      "coverage": 0.5783421754490763,
+      "hidden": 1954,
+      "layers": [
+        28834,
+        1810,
+        17459
+      ],
+      "neck_px": 24.05889532316909,
+      "protected_px": 215991,
+      "role": 0,
+      "sha256": "517182f7fc7cccfd55dffa49e629e1732aedba121601ad68d2433586d02ed1dd",
+      "shadow_mean": 0.1327529400587082,
+      "shadow_pixels": 4744,
+      "side": 22226,
+      "tick": 176,
+      "wet_px": 593,
+      "yaw": 30.562491620029903
+    },
+    {
+      "changed_px": 56297,
+      "coverage": 0.5765597826380844,
+      "hidden": 1953,
+      "layers": [
+        28784,
+        1823,
+        17459
+      ],
+      "neck_px": 23.996043709546438,
+      "protected_px": 216072,
+      "role": 0,
+      "sha256": "21f6f70515e0d8f83380e849829d2400f4ba0a3e8839a9cb15ccdde2a1018fc9",
+      "shadow_mean": 0.1323014348745346,
+      "shadow_pixels": 4737,
+      "side": 22236,
+      "tick": 177,
+      "wet_px": 598,
+      "yaw": 30.545476423191346
+    },
+    {
+      "changed_px": 56216,
+      "coverage": 0.5755699369249547,
+      "hidden": 1946,
+      "layers": [
+        28729,
+        1843,
+        17458
+      ],
+      "neck_px": 23.92452489774008,
+      "protected_px": 216172,
+      "role": 0,
+      "sha256": "87a9abb9220aedaf347275cb9682533d13f7b29005ea331f05b441101637922c",
+      "shadow_mean": 0.13201266527175903,
+      "shadow_pixels": 4728,
+      "side": 22239,
+      "tick": 178,
+      "wet_px": 604,
+      "yaw": 30.53033599430254
+    },
+    {
+      "changed_px": 56131,
+      "coverage": 0.5745726601038121,
+      "hidden": 1934,
+      "layers": [
+        28667,
+        1858,
+        17464
+      ],
+      "neck_px": 23.84401833569466,
+      "protected_px": 216286,
+      "role": 0,
+      "sha256": "50a92d7cf76a67b5d2b57442846b901910ff7dff9853e7a050caaa53755cf852",
+      "shadow_mean": 0.13160720467567444,
+      "shadow_pixels": 4726,
+      "side": 22244,
+      "tick": 179,
+      "wet_px": 612,
+      "yaw": 30.51717719496966
+    },
+    {
+      "changed_px": 56021,
+      "coverage": 0.5747716756066722,
+      "hidden": 1927,
+      "layers": [
+        28613,
+        1869,
+        17462
+      ],
+      "neck_px": 23.74401177494,
+      "protected_px": 216392,
+      "role": 0,
+      "sha256": "7294988393f519d8c2b69215dc175983b7307bab3050f4bae5ef0e937a279292",
+      "shadow_mean": 0.1312340795993805,
+      "shadow_pixels": 4704,
+      "side": 22233,
+      "tick": 180,
+      "wet_px": 614,
+      "yaw": 30.4877152207806
+    },
+    {
+      "changed_px": 55989,
+      "coverage": 0.5776732402865914,
+      "hidden": 1898,
+      "layers": [
+        28544,
+        1883,
+        17477
+      ],
+      "neck_px": 23.636290045052924,
+      "protected_px": 216438,
+      "role": 0,
+      "sha256": "4af9fba71336fa0f449a47e2584cbb0c6b8e10aa4d82bbe7c2f249dea570daa4",
+      "shadow_mean": 0.1312464326620102,
+      "shadow_pixels": 4702,
+      "side": 22143,
+      "tick": 181,
+      "wet_px": 628,
+      "yaw": 30.359121454067164
+    },
+    {
+      "changed_px": 56089,
+      "coverage": 0.5717062396015996,
+      "hidden": 1857,
+      "layers": [
+        28483,
+        1893,
+        17494
+      ],
+      "neck_px": 23.492903573307373,
+      "protected_px": 216368,
+      "role": 0,
+      "sha256": "97a54a238fad884baf02e18fde417972b4692df1a071bd40ae70d32cabc2c316",
+      "shadow_mean": 0.13177122175693512,
+      "shadow_pixels": 4726,
+      "side": 22035,
+      "tick": 182,
+      "wet_px": 624,
+      "yaw": 30.05375999443179
+    },
+    {
+      "changed_px": 56292,
+      "coverage": 0.5658529815074722,
+      "hidden": 1796,
+      "layers": [
+        28424,
+        1906,
+        17509
+      ],
+      "neck_px": 23.305046348548164,
+      "protected_px": 216189,
+      "role": 0,
+      "sha256": "38960573e7e933b65d1037d0b7dc42cb340ad7b076dd304b286d163741f1a274",
+      "shadow_mean": 0.1329972743988037,
+      "shadow_pixels": 4775,
+      "side": 21942,
+      "tick": 183,
+      "wet_px": 636,
+      "yaw": 29.51757620383959
+    },
+    {
+      "changed_px": 56666,
+      "coverage": 0.5589336347877559,
+      "hidden": 1696,
+      "layers": [
+        28353,
+        1922,
+        17534
+      ],
+      "neck_px": 23.017656411047604,
+      "protected_px": 215848,
+      "role": 0,
+      "sha256": "cb84532c3dbdd8769acdb66c5090755d98fb7e63e9682d9407974e0601812d72",
+      "shadow_mean": 0.13467319309711456,
+      "shadow_pixels": 4830,
+      "side": 21787,
+      "tick": 184,
+      "wet_px": 651,
+      "yaw": 28.71778393625692
+    },
+    {
+      "changed_px": 57217,
+      "coverage": 0.5512300258648345,
+      "hidden": 1554,
+      "layers": [
+        28284,
+        1924,
+        17576
+      ],
+      "neck_px": 22.598844060028902,
+      "protected_px": 215353,
+      "role": 0,
+      "sha256": "9a1fe3079c5f46cfe9276e74287dc5649a24968b7e39a5e73c379b04b37e5e03",
+      "shadow_mean": 0.1358594298362732,
+      "shadow_pixels": 4945,
+      "side": 21567,
+      "tick": 185,
+      "wet_px": 663,
+      "yaw": 27.640580568984653
+    },
+    {
+      "changed_px": 57860,
+      "coverage": 0.536981517395844,
+      "hidden": 1415,
+      "layers": [
+        28221,
+        1931,
+        17615
+      ],
+      "neck_px": 22.081645572012608,
+      "protected_px": 214747,
+      "role": 0,
+      "sha256": "dd36a2535264c610c07cebc7897e0bd76d6cfe15f38df3111ee41cc0255bb89d",
+      "shadow_mean": 0.13442645967006683,
+      "shadow_pixels": 4990,
+      "side": 21294,
+      "tick": 186,
+      "wet_px": 673,
+      "yaw": 26.28888725117798
+    },
+    {
+      "changed_px": 58629,
+      "coverage": 0.5221218376538496,
+      "hidden": 1251,
+      "layers": [
+        28163,
+        1937,
+        17655
+      ],
+      "neck_px": 21.46988545077637,
+      "protected_px": 214010,
+      "role": 0,
+      "sha256": "919191c81fc379888657d5a0f578fb390821e88c32299addb77cd92180b17e4a",
+      "shadow_mean": 0.12957768142223358,
+      "shadow_pixels": 4873,
+      "side": 20933,
+      "tick": 187,
+      "wet_px": 698,
+      "yaw": 24.680110814458182
+    },
+    {
+      "changed_px": 59461,
+      "coverage": 0.503028369364804,
+      "hidden": 1064,
+      "layers": [
+        28097,
+        1946,
+        17696
+      ],
+      "neck_px": 20.758293671563298,
+      "protected_px": 213206,
+      "role": 0,
+      "sha256": "c844b823533207816519cef46dec96fcdcbfff6e46a2c07e50f63f2af7dbae46",
+      "shadow_mean": 0.11858663707971573,
+      "shadow_pixels": 4588,
+      "side": 20584,
+      "tick": 188,
+      "wet_px": 746,
+      "yaw": 22.843923037052907
+    },
+    {
+      "changed_px": 60345,
+      "coverage": 0.47980323328697977,
+      "hidden": 873,
+      "layers": [
+        28016,
+        1950,
+        17760
+      ],
+      "neck_px": 19.91554596607965,
+      "protected_px": 212417,
+      "role": 0,
+      "sha256": "51faeb208df196b595816bbd1c8f127acd37c0e37aa0c43c7dbb62908743a365",
+      "shadow_mean": 0.0995408371090889,
+      "shadow_pixels": 4140,
+      "side": 20217,
+      "tick": 189,
+      "wet_px": 775,
+      "yaw": 20.820052433105808
+    },
+    {
+      "changed_px": 61270,
+      "coverage": 0.4464930287293291,
+      "hidden": 715,
+      "layers": [
+        27961,
+        1948,
+        17807
+      ],
+      "neck_px": 18.983191788048718,
+      "protected_px": 211598,
+      "role": 0,
+      "sha256": "bf59b724eec5d991502343695761ff075faf7c1e1cdb2c33c0875df4de10b080",
+      "shadow_mean": 0.06455729156732559,
+      "shadow_pixels": 3477,
+      "side": 19807,
+      "tick": 190,
+      "wet_px": 833,
+      "yaw": 18.656083461679017
+    },
+    {
+      "changed_px": 62149,
+      "coverage": 0.4275504026718585,
+      "hidden": 541,
+      "layers": [
+        27888,
+        1957,
+        17860
+      ],
+      "neck_px": 17.979077044611632,
+      "protected_px": 210859,
+      "role": 0,
+      "sha256": "381deadd1b3b8c99da6706b189b68150ef67bbbf1c0c1516099491f6a6f624cc",
+      "shadow_mean": 0.02179703302681446,
+      "shadow_pixels": 2519,
+      "side": 19390,
+      "tick": 191,
+      "wet_px": 857,
+      "yaw": 16.40525801688816
+    },
+    {
+      "changed_px": 62781,
+      "coverage": 0.3992133873239607,
+      "hidden": 405,
+      "layers": [
+        27829,
+        1962,
+        17905
+      ],
+      "neck_px": 16.90723566253366,
+      "protected_px": 210223,
+      "role": 0,
+      "sha256": "4aec6a557604265e74e58363f04182685ef6522bb740c83ea0522c5081820436",
+      "shadow_mean": 0.01267562247812748,
+      "shadow_pixels": 2445,
+      "side": 18879,
+      "tick": 192,
+      "wet_px": 861,
+      "yaw": 14.124274265355593
+    },
+    {
+      "changed_px": 63252,
+      "coverage": 0.3593240283454832,
+      "hidden": 294,
+      "layers": [
+        27766,
+        1972,
+        17945
+      ],
+      "neck_px": 15.760188781655788,
+      "protected_px": 209707,
+      "role": 0,
+      "sha256": "eea40ce252829142a99e5b399efcf4f3b73acaa911c5d4116d20891c73e587a1",
+      "shadow_mean": 0.016079505905508995,
+      "shadow_pixels": 2631,
+      "side": 18449,
+      "tick": 193,
+      "wet_px": 855,
+      "yaw": 11.871078326249231
+    },
+    {
+      "changed_px": 63596,
+      "coverage": 0.27122451277662446,
+      "hidden": 194,
+      "layers": [
+        27695,
+        1984,
+        17990
+      ],
+      "neck_px": 14.56224421699924,
+      "protected_px": 209356,
+      "role": 0,
+      "sha256": "2d0c5a43e351acc74731373d045a4b574bbbbb363baa7cde19f30da96cc56401",
+      "shadow_mean": 0.024273166432976723,
+      "shadow_pixels": 2878,
+      "side": 18063,
+      "tick": 194,
+      "wet_px": 852,
+      "yaw": 9.702644922254612
+    },
+    {
+      "changed_px": 63769,
+      "coverage": 0.19317494790632475,
+      "hidden": 109,
+      "layers": [
+        27635,
+        2001,
+        18032
+      ],
+      "neck_px": 13.360201647574536,
+      "protected_px": 209111,
+      "role": 0,
+      "sha256": "9005862cfd8e9ac184faac261f5ba687664f34898f44225b369e5f92d4d2d4ef",
+      "shadow_mean": 0.03071724995970726,
+      "shadow_pixels": 3098,
+      "side": 17703,
+      "tick": 195,
+      "wet_px": 869,
+      "yaw": 7.672743940337471
+    },
+    {
+      "changed_px": 63910,
+      "coverage": 0.11581786646814256,
+      "hidden": 68,
+      "layers": [
+        27592,
+        2003,
+        18069
+      ],
+      "neck_px": 12.100214654475396,
+      "protected_px": 208999,
+      "role": 0,
+      "sha256": "521e6a6dbffa757a83fdb55ece689c12bc11d1f181bac78c249056bd63467174",
+      "shadow_mean": 0.03236702084541321,
+      "shadow_pixels": 3121,
+      "side": 17365,
+      "tick": 196,
+      "wet_px": 879,
+      "yaw": 5.829690797047332
+    },
+    {
+      "changed_px": 63930,
+      "coverage": 0.06226567322824043,
+      "hidden": 40,
+      "layers": [
+        27536,
+        2020,
+        18096
+      ],
+      "neck_px": 10.883753164856667,
+      "protected_px": 208982,
+      "role": 0,
+      "sha256": "2a016452735467311533bfdea94714ec843aed84a5fa3422b43c69477ded81c1",
+      "shadow_mean": 0.029616618528962135,
+      "shadow_pixels": 3077,
+      "side": 17027,
+      "tick": 197,
+      "wet_px": 881,
+      "yaw": 4.214079567765603
+    },
+    {
+      "changed_px": 63924,
+      "coverage": 0.025080597719341985,
+      "hidden": 14,
+      "layers": [
+        27481,
+        2024,
+        18131
+      ],
+      "neck_px": 9.68975445352367,
+      "protected_px": 209033,
+      "role": 0,
+      "sha256": "587e43fd95b37df92bd6e4823cd8e233a69b7d002ead1e513869e8cc0708bb9e",
+      "shadow_mean": 0.025846220552921295,
+      "shadow_pixels": 2971,
+      "side": 16729,
+      "tick": 198,
+      "wet_px": 877,
+      "yaw": 2.8564989725096126
+    },
+    {
+      "changed_px": 63804,
+      "coverage": 0.014988814319173045,
+      "hidden": 9,
+      "layers": [
+        27435,
+        2029,
+        18168
+      ],
+      "neck_px": 8.536474752154303,
+      "protected_px": 209123,
+      "role": 0,
+      "sha256": "36bdb8dec09cddbee5badeae18c7617f07b7bc09d20a4d289dd8ff6125a7eca0",
+      "shadow_mean": 0.022412367165088654,
+      "shadow_pixels": 2808,
+      "side": 16494,
+      "tick": 199,
+      "wet_px": 861,
+      "yaw": 1.7752324699818722
+    },
+    {
+      "changed_px": 63712,
+      "coverage": 0.004337477182760423,
+      "hidden": 1,
+      "layers": [
+        27379,
+        2060,
+        18173
+      ],
+      "neck_px": 7.444155558064053,
+      "protected_px": 209236,
+      "role": 0,
+      "sha256": "bd2f8248e14ef4f139383fd0cb7e4fe9ba3d922027dfab88413422994d25aed6",
+      "shadow_mean": 0.019126873463392258,
+      "shadow_pixels": 2721,
+      "side": 16266,
+      "tick": 200,
+      "wet_px": 860,
+      "yaw": 0.9739448524895505
+    },
+    {
+      "changed_px": 63664,
+      "coverage": 0.000860192500625432,
+      "hidden": 1,
+      "layers": [
+        27331,
+        2063,
+        18199
+      ],
+      "neck_px": 6.439882382282006,
+      "protected_px": 209354,
+      "role": 0,
+      "sha256": "716d4a5c50361864e79fbed4f63f48fe026d2b37d517871b640b1854cf8fd88f",
+      "shadow_mean": 0.01695643551647663,
+      "shadow_pixels": 2716,
+      "side": 16134,
+      "tick": 201,
+      "wet_px": 847,
+      "yaw": 0.4393588130191877
+    },
+    {
+      "changed_px": 63543,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        27305,
+        2057,
+        18217
+      ],
+      "neck_px": 5.522405949424193,
+      "protected_px": 209459,
+      "role": 0,
+      "sha256": "2fbec8b3c59ae124b8e4d7a936a651343659e87ee7612ebebff46e56e4cb222f",
+      "shadow_mean": 0.015535465441644192,
+      "shadow_pixels": 2688,
+      "side": 15998,
+      "tick": 202,
+      "wet_px": 856,
+      "yaw": 0.13892592908922632
+    },
+    {
+      "changed_px": 63521,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        27264,
+        2072,
+        18223
+      ],
+      "neck_px": 4.700156802244619,
+      "protected_px": 209548,
+      "role": 0,
+      "sha256": "5638628d10f6db3231848e2bff2c9c26a3601c03a7820b477f60444b214eb889",
+      "shadow_mean": 0.014147961512207985,
+      "shadow_pixels": 2622,
+      "side": 15958,
+      "tick": 203,
+      "wet_px": 852,
+      "yaw": 0.018497335255296465
+    },
+    {
+      "changed_px": 63416,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        27221,
+        2079,
+        18238
+      ],
+      "neck_px": 3.9733134083035258,
+      "protected_px": 209643,
+      "role": 0,
+      "sha256": "3db0517b78183a1b9f378398b3d3fdc19857db358cdcc7264de51a0c2d2d6fbf",
+      "shadow_mean": 0.013367192819714546,
+      "shadow_pixels": 2567,
+      "side": 0,
+      "tick": 204,
+      "wet_px": 843,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 63336,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        27185,
+        2092,
+        18245
+      ],
+      "neck_px": 3.3310098040801996,
+      "protected_px": 209733,
+      "role": 0,
+      "sha256": "ab48cd5d229cca628d1135464aca6dabfe2c943032d9fb465f115e19e7c5aae9",
+      "shadow_mean": 0.012933403253555298,
+      "shadow_pixels": 2558,
+      "side": 0,
+      "tick": 205,
+      "wet_px": 848,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 63292,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        27173,
+        2080,
+        18252
+      ],
+      "neck_px": 2.767220384787776,
+      "protected_px": 209811,
+      "role": 0,
+      "sha256": "0bbe3f59767e0a4c4fcd14660079713658105991de894a4ae3d17a6c10b425d2",
+      "shadow_mean": 0.013053533621132374,
+      "shadow_pixels": 2552,
+      "side": 0,
+      "tick": 206,
+      "wet_px": 843,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 63198,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        27151,
+        2079,
+        18263
+      ],
+      "neck_px": 2.2742652433760453,
+      "protected_px": 209876,
+      "role": 0,
+      "sha256": "c369eb14f7d812fe356d361ad1b6ab62c388a75f0cb2afc8cea451442adbccf0",
+      "shadow_mean": 0.013149939477443695,
+      "shadow_pixels": 2538,
+      "side": 0,
+      "tick": 207,
+      "wet_px": 853,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 63145,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        27124,
+        2085,
+        18269
+      ],
+      "neck_px": 1.8482448157124924,
+      "protected_px": 209940,
+      "role": 0,
+      "sha256": "db0e9d9231463aa04021359631aafa26c2c02c3617b3ecdb88764c71e8bb8479",
+      "shadow_mean": 0.01410538237541914,
+      "shadow_pixels": 2562,
+      "side": 0,
+      "tick": 208,
+      "wet_px": 857,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 63063,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        27103,
+        2087,
+        18272
+      ],
+      "neck_px": 1.482471091204683,
+      "protected_px": 209994,
+      "role": 0,
+      "sha256": "25c96018a3ee88318032a34b1706b536f3afbb45398eeeb3d4c0ddff633cd97a",
+      "shadow_mean": 0.015463926829397678,
+      "shadow_pixels": 2558,
+      "side": 0,
+      "tick": 209,
+      "wet_px": 869,
+      "yaw": 0.0
+    },
+    {
+      "changed_px": 63045,
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        27086,
+        2090,
+        18274
+      ],
+      "neck_px": 1.1707706343355075,
+      "protected_px": 210018,
+      "role": 0,
+      "sha256": "73b6dc4dd69ee464fc1fbd313acabfe9c001943082cdbf1103d9d1630843f767",
+      "shadow_mean": 0.01728731393814087,
+      "shadow_pixels": 2509,
+      "side": 0,
+      "tick": 210,
+      "wet_px": 874,
+      "yaw": 0.0
+    },
+    {
+      "coverage": 0.5524572390716701,
+      "hidden": 1406,
+      "layers": [
+        21964,
+        2350,
+        14471
+      ],
+      "neck_px": 18.88042233064393,
+      "role": 1,
+      "sha256": "aa6f774a9f619c85b451aaac781231e6595db4fba83dc61819a2360663732f7a",
+      "shadow_mean": 0.08789975196123123,
+      "shadow_pixels": 3029,
+      "side": 16545,
+      "tick": 211,
+      "wet_px": 336,
+      "yaw": -30.94385668848268
+    },
+    {
+      "coverage": 0.5519147652100409,
+      "hidden": 1411,
+      "layers": [
+        21976,
+        2338,
+        14455
+      ],
+      "neck_px": 18.90604206405178,
+      "role": 1,
+      "sha256": "095b16c6057e3ad8ff06754af52dd9e5d1aa46aaa3199b2ba9520d74f3defd10",
+      "shadow_mean": 0.08805332332849503,
+      "shadow_pixels": 3008,
+      "side": 16568,
+      "tick": 212,
+      "wet_px": 344,
+      "yaw": -30.919034121350094
+    },
+    {
+      "coverage": 0.5513070619253349,
+      "hidden": 1396,
+      "layers": [
+        21983,
+        2329,
+        14439
+      ],
+      "neck_px": 18.945133152181082,
+      "role": 1,
+      "sha256": "d10060bdde483dbd90843f0697b0acecf9d3b41668a69272e836eebaf76010cf",
+      "shadow_mean": 0.08836154639720917,
+      "shadow_pixels": 3006,
+      "side": 16573,
+      "tick": 213,
+      "wet_px": 344,
+      "yaw": -30.892113106381863
+    },
+    {
+      "coverage": 0.550604514260446,
+      "hidden": 1399,
+      "layers": [
+        22007,
+        2314,
+        14418
+      ],
+      "neck_px": 18.96987815551804,
+      "role": 1,
+      "sha256": "68ed872655e33db252bdca53beb3a152aab3cf364263256ef57b5011bf7d38d1",
+      "shadow_mean": 0.08936688303947449,
+      "shadow_pixels": 3020,
+      "side": 16570,
+      "tick": 214,
+      "wet_px": 354,
+      "yaw": -30.863279136637793
+    },
+    {
+      "coverage": 0.5505104921778345,
+      "hidden": 1397,
+      "layers": [
+        22018,
+        2296,
+        14404
+      ],
+      "neck_px": 18.99422755287785,
+      "role": 1,
+      "sha256": "667d0a29f7a71fb2bb472c7eb492e07112ccc31168a90f6c6bb4184532566d85",
+      "shadow_mean": 0.09001389890909195,
+      "shadow_pixels": 3024,
+      "side": 16568,
+      "tick": 215,
+      "wet_px": 355,
+      "yaw": -30.832733761721904
+    },
+    {
+      "coverage": 0.5503398224974865,
+      "hidden": 1397,
+      "layers": [
+        22035,
+        2277,
+        14386
+      ],
+      "neck_px": 19.026972088324463,
+      "role": 1,
+      "sha256": "6b9320a098178c9ea50c66063beb2f599fd130c587033e9e33c7b596c4b72416",
+      "shadow_mean": 0.09168889373540878,
+      "shadow_pixels": 3036,
+      "side": 16580,
+      "tick": 216,
+      "wet_px": 363,
+      "yaw": -30.800692899326314
+    },
+    {
+      "coverage": 0.5484801791777293,
+      "hidden": 1398,
+      "layers": [
+        22050,
+        2253,
+        14380
+      ],
+      "neck_px": 19.06530623755893,
+      "role": 1,
+      "sha256": "7eab944b91932cd8c8264594b2dc90e18c836ff809f8076fa6d0853c16560e3e",
+      "shadow_mean": 0.09292576462030411,
+      "shadow_pixels": 3053,
+      "side": 16603,
+      "tick": 217,
+      "wet_px": 371,
+      "yaw": -30.767385019554403
+    },
+    {
+      "coverage": 0.5507418824107285,
+      "hidden": 1384,
+      "layers": [
+        22071,
+        2231,
+        14357
+      ],
+      "neck_px": 19.09532323601283,
+      "role": 1,
+      "sha256": "d3c270f822518fe009dae9ccddc586ce2c5957aa7a007e66d600ed21949f9d64",
+      "shadow_mean": 0.09497341513633728,
+      "shadow_pixels": 3101,
+      "side": 16605,
+      "tick": 218,
+      "wet_px": 383,
+      "yaw": -30.733049218106935
+    },
+    {
+      "coverage": 0.5507457866368429,
+      "hidden": 1383,
+      "layers": [
+        22084,
+        2214,
+        14343
+      ],
+      "neck_px": 19.114715933099696,
+      "role": 1,
+      "sha256": "3c51d500ec076616c3d9720bc9d25480b8d435e4cb4405271fedbd41d5eb8afc",
+      "shadow_mean": 0.09682153165340424,
+      "shadow_pixels": 3132,
+      "side": 16642,
+      "tick": 219,
+      "wet_px": 395,
+      "yaw": -30.69793319541256
+    },
+    {
+      "coverage": 0.5497818831692247,
+      "hidden": 1380,
+      "layers": [
+        22092,
+        2194,
+        14326
+      ],
+      "neck_px": 19.159159032053658,
+      "role": 1,
+      "sha256": "657811a2643474919159eef8aa66e9de595ebf8bae538eb8f0dbf46ce638b89e",
+      "shadow_mean": 0.0989876389503479,
+      "shadow_pixels": 3175,
+      "side": 16656,
+      "tick": 220,
+      "wet_px": 392,
+      "yaw": -30.66229115962839
+    },
+    {
+      "coverage": 0.5472485038669204,
+      "hidden": 1378,
+      "layers": [
+        22103,
+        2175,
+        14316
+      ],
+      "neck_px": 19.190711213133255,
+      "role": 1,
+      "sha256": "5251a0b51a4480a568dfe9317bc9f2eb2dce907c010565e731db84d0213102bb",
+      "shadow_mean": 0.10138658434152603,
+      "shadow_pixels": 3172,
+      "side": 16653,
+      "tick": 221,
+      "wet_px": 399,
+      "yaw": -30.626381672119624
+    },
+    {
+      "coverage": 0.5476211828803851,
+      "hidden": 1379,
+      "layers": [
+        22112,
+        2155,
+        14300
+      ],
+      "neck_px": 19.229947277254094,
+      "role": 1,
+      "sha256": "6e11cb14ee864479691e767aa5f97a35ab1b91ecc2e2a05fc5c5c6d468efeffa",
+      "shadow_mean": 0.10378363728523254,
+      "shadow_pixels": 3204,
+      "side": 16688,
+      "tick": 222,
+      "wet_px": 414,
+      "yaw": -30.59046545454353
+    },
+    {
+      "coverage": 0.5465717546068624,
+      "hidden": 1380,
+      "layers": [
+        22126,
+        2135,
+        14285
+      ],
+      "neck_px": 19.231946677898776,
+      "role": 1,
+      "sha256": "0087100609cede6f49bed7d246802e992124f54573850a1ac0af70a37a252b3f",
+      "shadow_mean": 0.10581915080547333,
+      "shadow_pixels": 3208,
+      "side": 16677,
+      "tick": 223,
+      "wet_px": 410,
+      "yaw": -30.554803177007138
+    },
+    {
+      "coverage": 0.546495361360943,
+      "hidden": 1375,
+      "layers": [
+        22129,
+        2122,
+        14268
+      ],
+      "neck_px": 19.260876174962178,
+      "role": 1,
+      "sha256": "509090ee60dc60ee7fafa77d7035bad67545fead3ade568304e6becd2693ff30",
+      "shadow_mean": 0.10784349590539932,
+      "shadow_pixels": 3233,
+      "side": 16670,
+      "tick": 224,
+      "wet_px": 411,
+      "yaw": -30.51965324693779
+    },
+    {
+      "coverage": 0.5472064607582466,
+      "hidden": 1372,
+      "layers": [
+        22125,
+        2103,
+        14264
+      ],
+      "neck_px": 19.305772003092763,
+      "role": 1,
+      "sha256": "376d8e481462f2bda1d7f4002bf3bb8bbbc81f4d60cf904b3069e79652c4207e",
+      "shadow_mean": 0.10948485881090164,
+      "shadow_pixels": 3238,
+      "side": 16641,
+      "tick": 225,
+      "wet_px": 183,
+      "yaw": -30.48526961829846
+    },
+    {
+      "coverage": 0.5441500317426985,
+      "hidden": 1372,
+      "layers": [
+        22125,
+        2083,
+        14256
+      ],
+      "neck_px": 19.304664325859306,
+      "role": 1,
+      "sha256": "72d6863d280e9a4c0b1ca753409cb788f430639b670e2321050389979c994b77",
+      "shadow_mean": 0.11063960939645767,
+      "shadow_pixels": 3245,
+      "side": 16657,
+      "tick": 226,
+      "wet_px": 0,
+      "yaw": -30.451899640596565
+    },
+    {
+      "coverage": 0.5450880994585027,
+      "hidden": 1360,
+      "layers": [
+        22116,
+        2070,
+        14253
+      ],
+      "neck_px": 19.313940929544017,
+      "role": 1,
+      "sha256": "3b2e09f2ed0d047fe5ac1e09d877d81a193b3b1440fc3d46e3e59a0f592b4ae7",
+      "shadow_mean": 0.11216554045677185,
+      "shadow_pixels": 3269,
+      "side": 16648,
+      "tick": 227,
+      "wet_px": 0,
+      "yaw": -30.41978196677684
+    },
+    {
+      "coverage": 0.5437005988790586,
+      "hidden": 1354,
+      "layers": [
+        22107,
+        2064,
+        14240
+      ],
+      "neck_px": 19.323097904025925,
+      "role": 1,
+      "sha256": "9b16688ac134a63cd1fef9b35c7cc4eca1eff10024298edcd117b149cd7e40b5",
+      "shadow_mean": 0.11373742669820786,
+      "shadow_pixels": 3286,
+      "side": 16646,
+      "tick": 228,
+      "wet_px": 142,
+      "yaw": -30.389144538559428
+    },
+    {
+      "coverage": 0.5426942426468869,
+      "hidden": 1351,
+      "layers": [
+        22092,
+        2056,
+        14235
+      ],
+      "neck_px": 19.324597199715104,
+      "role": 1,
+      "sha256": "dc5975ba4386297f015c94935f32085b03a5ce7a45cf09eb02893e16c615b38f",
+      "shadow_mean": 0.11530090123414993,
+      "shadow_pixels": 3301,
+      "side": 16611,
+      "tick": 229,
+      "wet_px": 378,
+      "yaw": -30.36020266708796
+    },
+    {
+      "coverage": 0.5439562566085656,
+      "hidden": 1350,
+      "layers": [
+        22080,
+        2048,
+        14232
+      ],
+      "neck_px": 19.33941920920579,
+      "role": 1,
+      "sha256": "868a5f870338378e95f95fe821f74248be26775035f75d150cc66c65b0cc75cb",
+      "shadow_mean": 0.11706698685884476,
+      "shadow_pixels": 3328,
+      "side": 16590,
+      "tick": 230,
+      "wet_px": 421,
+      "yaw": -30.333157225895786
+    },
+    {
+      "coverage": 0.5439005250053252,
+      "hidden": 1337,
+      "layers": [
+        22060,
+        2044,
+        14223
+      ],
+      "neck_px": 19.333299169932733,
+      "role": 1,
+      "sha256": "d1b74775ec7459ca717fce453aa5d5aed893a064f2438962d2287faf38d92887",
+      "shadow_mean": 0.11887571215629578,
+      "shadow_pixels": 3359,
+      "side": 16563,
+      "tick": 231,
+      "wet_px": 419,
+      "yaw": -30.30819297218913
+    },
+    {
+      "coverage": 0.5452315523356664,
+      "hidden": 1333,
+      "layers": [
+        22040,
+        2043,
+        14222
+      ],
+      "neck_px": 19.32281614379058,
+      "role": 1,
+      "sha256": "6a17b5dd284c7a790bf2bd10208c45aedac0f67b2bc169207939a5fe33c4b8c1",
+      "shadow_mean": 0.12044418603181839,
+      "shadow_pixels": 3353,
+      "side": 16538,
+      "tick": 232,
+      "wet_px": 414,
+      "yaw": -30.285477011292887
+    },
+    {
+      "coverage": 0.548301155849064,
+      "hidden": 1325,
+      "layers": [
+        22009,
+        2036,
+        14230
+      ],
+      "neck_px": 19.29934727449603,
+      "role": 1,
+      "sha256": "3070c00236634aebbd0aa7a4e3221636ed674588bfaaa48ce160f8328034355a",
+      "shadow_mean": 0.12172607332468033,
+      "shadow_pixels": 3371,
+      "side": 16525,
+      "tick": 233,
+      "wet_px": 421,
+      "yaw": -30.265157417818465
+    },
+    {
+      "coverage": 0.5482190585132336,
+      "hidden": 1319,
+      "layers": [
+        21983,
+        2034,
+        14233
+      ],
+      "neck_px": 19.29114025076673,
+      "role": 1,
+      "sha256": "2e4abc2982a96dd8abe6b71e28c7c07f389877c543d7485601b7f7be24243cbe",
+      "shadow_mean": 0.12332584708929062,
+      "shadow_pixels": 3394,
+      "side": 16503,
+      "tick": 234,
+      "wet_px": 442,
+      "yaw": -30.247362025705307
+    },
+    {
+      "coverage": 0.5465463557587715,
+      "hidden": 1318,
+      "layers": [
+        21954,
+        2035,
+        14236
+      ],
+      "neck_px": 19.301475672065678,
+      "role": 1,
+      "sha256": "1ac28ba04dd88feb7ebbcafb5d5b3a22120dbde92ca9e73834ac6694d97572f3",
+      "shadow_mean": 0.12544946372509003,
+      "shadow_pixels": 3417,
+      "side": 16470,
+      "tick": 235,
+      "wet_px": 452,
+      "yaw": -30.2321973977707
+    },
+    {
+      "coverage": 0.5412561057267249,
+      "hidden": 1323,
+      "layers": [
+        21929,
+        2032,
+        14239
+      ],
+      "neck_px": 19.28321978772051,
+      "role": 1,
+      "sha256": "1455d5d251d914284103231bc28ee88dc824596a9c47d1a04f40bdf7e9f82a52",
+      "shadow_mean": 0.12712453305721283,
+      "shadow_pixels": 3432,
+      "side": 16448,
+      "tick": 236,
+      "wet_px": 463,
+      "yaw": -30.20154921639025
+    },
+    {
+      "coverage": 0.5415103789915221,
+      "hidden": 1307,
+      "layers": [
+        21894,
+        2030,
+        14252
+      ],
+      "neck_px": 19.23056482031747,
+      "role": 1,
+      "sha256": "cd668d7923b11612567389b638aef8d3ae6bc1f09921bf3e6e7332e61c812734",
+      "shadow_mean": 0.12896309792995453,
+      "shadow_pixels": 3452,
+      "side": 16421,
+      "tick": 237,
+      "wet_px": 456,
+      "yaw": -30.073367004130503
+    },
+    {
+      "coverage": 0.5424211834506653,
+      "hidden": 1268,
+      "layers": [
+        21851,
+        2036,
+        14273
+      ],
+      "neck_px": 19.15604237791652,
+      "role": 1,
+      "sha256": "6a95f2b4d211a8ccd2e6e4be2f329c266aca701f3b86d791ece94706e366ce1d",
+      "shadow_mean": 0.13156278431415558,
+      "shadow_pixels": 3494,
+      "side": 16335,
+      "tick": 238,
+      "wet_px": 451,
+      "yaw": -29.77074151750249
+    },
+    {
+      "coverage": 0.5360962366903115,
+      "hidden": 1223,
+      "layers": [
+        21820,
+        2034,
+        14294
+      ],
+      "neck_px": 18.987512254938213,
+      "role": 1,
+      "sha256": "80cf85faa93ae45896659a21f9232ea9c80d096fa9399fceef5765cd28e7a1b6",
+      "shadow_mean": 0.13475774228572845,
+      "shadow_pixels": 3571,
+      "side": 16242,
+      "tick": 239,
+      "wet_px": 459,
+      "yaw": -29.240103228550947
+    },
+    {
+      "coverage": 0.5310212001595964,
+      "hidden": 1155,
+      "layers": [
+        21775,
+        2037,
+        14320
+      ],
+      "neck_px": 18.78108268125849,
+      "role": 1,
+      "sha256": "34cb605d46f24fd4fa3cecc21465700ba8959e588d678c9ba2dafb0cef44436f",
+      "shadow_mean": 0.13869443535804749,
+      "shadow_pixels": 3648,
+      "side": 16088,
+      "tick": 240,
+      "wet_px": 454,
+      "yaw": -28.448919588746143
+    },
+    {
+      "coverage": 0.5236472432204441,
+      "hidden": 1072,
+      "layers": [
+        21732,
+        2042,
+        14350
+      ],
+      "neck_px": 18.4460855539139,
+      "role": 1,
+      "sha256": "68388ff9db64aebd00c28dc0f8c0e81061dd3dc98c56f22e435fa19299227749",
+      "shadow_mean": 0.14385613799095154,
+      "shadow_pixels": 3752,
+      "side": 15897,
+      "tick": 241,
+      "wet_px": 453,
+      "yaw": -27.383426977941866
+    },
+    {
+      "coverage": 0.5059151763842399,
+      "hidden": 982,
+      "layers": [
+        21679,
+        2039,
+        14397
+      ],
+      "neck_px": 18.03876403832291,
+      "role": 1,
+      "sha256": "9c8275dafe5fd0dede0d87e444d8c2d734e190de1c2f0b7786e81bbf2e6da554",
+      "shadow_mean": 0.14954303205013275,
+      "shadow_pixels": 3881,
+      "side": 15689,
+      "tick": 242,
+      "wet_px": 449,
+      "yaw": -26.046393638329494
+    },
+    {
+      "coverage": 0.4926725971439581,
+      "hidden": 858,
+      "layers": [
+        21637,
+        2039,
+        14438
+      ],
+      "neck_px": 17.53579016656104,
+      "role": 1,
+      "sha256": "c5ff2cbd33858758ecc2d27670078a7a458782b10c1b9141caafafcac386402c",
+      "shadow_mean": 0.15611866116523743,
+      "shadow_pixels": 4032,
+      "side": 15460,
+      "tick": 243,
+      "wet_px": 433,
+      "yaw": -24.454908896993715
+    },
+    {
+      "coverage": 0.48082538038614303,
+      "hidden": 726,
+      "layers": [
+        21577,
+        2043,
+        14493
+      ],
+      "neck_px": 16.937299467225213,
+      "role": 1,
+      "sha256": "46dec7d5567571fed7f94777ce19340d1d91848f66a0e5d5262d96b147c763a9",
+      "shadow_mean": 0.16303130984306335,
+      "shadow_pixels": 4165,
+      "side": 15145,
+      "tick": 244,
+      "wet_px": 427,
+      "yaw": -22.63819321920525
+    },
+    {
+      "coverage": 0.4552064300686783,
+      "hidden": 613,
+      "layers": [
+        21534,
+        2048,
+        14541
+      ],
+      "neck_px": 16.230072026905265,
+      "role": 1,
+      "sha256": "a7ce768707cd6f6f0d51ec67bf0ab42f627c684b811f1afe99d49c042d2af4f8",
+      "shadow_mean": 0.17057961225509644,
+      "shadow_pixels": 4342,
+      "side": 14798,
+      "tick": 245,
+      "wet_px": 443,
+      "yaw": -20.635423123220868
+    },
+    {
+      "coverage": 0.4283563127348599,
+      "hidden": 493,
+      "layers": [
+        21478,
+        2052,
+        14598
+      ],
+      "neck_px": 15.435843851631681,
+      "role": 1,
+      "sha256": "31326034a4cbbbec5cf8aca0883181fc5584819e87e0877f082fd3fbcd72e0ab",
+      "shadow_mean": 0.17756211757659912,
+      "shadow_pixels": 4505,
+      "side": 14499,
+      "tick": 246,
+      "wet_px": 450,
+      "yaw": -18.493564733641136
+    },
+    {
+      "coverage": 0.41420684150956477,
+      "hidden": 376,
+      "layers": [
+        21418,
+        2062,
+        14657
+      ],
+      "neck_px": 14.556495558369788,
+      "role": 1,
+      "sha256": "8f0443e975f04c58bc9e7416126d590883feeba5f9705d4f87330eef83bf7e06",
+      "shadow_mean": 0.1823943555355072,
+      "shadow_pixels": 4653,
+      "side": 14170,
+      "tick": 247,
+      "wet_px": 449,
+      "yaw": -16.265209754077347
+    },
+    {
+      "coverage": 0.38640950991754874,
+      "hidden": 276,
+      "layers": [
+        21371,
+        2066,
+        14716
+      ],
+      "neck_px": 13.623651438532235,
+      "role": 1,
+      "sha256": "ed4790382a87a256ba75e196ac07bb838fb9f7bb361667cdf50766eb89fc7684",
+      "shadow_mean": 0.17942413687705994,
+      "shadow_pixels": 4755,
+      "side": 13852,
+      "tick": 248,
+      "wet_px": 463,
+      "yaw": -14.0064078931463
+    },
+    {
+      "coverage": 0.3330068178665894,
+      "hidden": 194,
+      "layers": [
+        21314,
+        2081,
+        14768
+      ],
+      "neck_px": 12.639360695270803,
+      "role": 1,
+      "sha256": "87229dcdb7d6e213005025f84cedd6126241843a032e82ed38d6b0714c16d5e3",
+      "shadow_mean": 0.17028838396072388,
+      "shadow_pixels": 4476,
+      "side": 13510,
+      "tick": 249,
+      "wet_px": 450,
+      "yaw": -11.774490265473512
+    },
+    {
+      "coverage": 0.26555639438247575,
+      "hidden": 126,
+      "layers": [
+        21250,
+        2098,
+        14823
+      ],
+      "neck_px": 11.620247485966,
+      "role": 1,
+      "sha256": "6dc532f65ea710221c23c1570ddfc84def8c4c899fd34486b352ffe00d89824b",
+      "shadow_mean": 0.16475340723991394,
+      "shadow_pixels": 4344,
+      "side": 13177,
+      "tick": 250,
+      "wet_px": 466,
+      "yaw": -9.62587898944328
+    },
+    {
+      "coverage": 0.18408390903754376,
+      "hidden": 87,
+      "layers": [
+        21201,
+        2107,
+        14876
+      ],
+      "neck_px": 10.577691846825115,
+      "role": 1,
+      "sha256": "b182b9b1c568b20ebb917c74c2ed2d55caf25b67be05315c8dac51f05ba8b58a",
+      "shadow_mean": 0.16276007890701294,
+      "shadow_pixels": 4316,
+      "side": 12892,
+      "tick": 251,
+      "wet_px": 470,
+      "yaw": -7.613879087711456
+    },
+    {
+      "coverage": 0.1075289698789396,
+      "hidden": 53,
+      "layers": [
+        21151,
+        2118,
+        14926
+      ],
+      "neck_px": 9.527475294282066,
+      "role": 1,
+      "sha256": "c0186834d5e958d7e22ab945237dbf2bfe4852ae5506f9f56b2de350a6e4d346",
+      "shadow_mean": 0.16133393347263336,
+      "shadow_pixels": 4303,
+      "side": 12636,
+      "tick": 252,
+      "wet_px": 455,
+      "yaw": -5.786449831433959
+    },
+    {
+      "coverage": 0.06319628532770508,
+      "hidden": 23,
+      "layers": [
+        21096,
+        2144,
+        14963
+      ],
+      "neck_px": 8.506702824752228,
+      "role": 1,
+      "sha256": "0939be3980cb37e6a526d24ec3c2cd030c055c3d39b2e64321ad8a689826f967",
+      "shadow_mean": 0.16088710725307465,
+      "shadow_pixels": 4313,
+      "side": 12365,
+      "tick": 253,
+      "wet_px": 453,
+      "yaw": -4.183953816744546
+    },
+    {
+      "coverage": 0.026056540336819912,
+      "hidden": 9,
+      "layers": [
+        21035,
+        2166,
+        15004
+      ],
+      "neck_px": 7.517226595151163,
+      "role": 1,
+      "sha256": "4b50023d454bab7daeb6503a7d406272dac908d1e86fd12447a36c4b732ee0a1",
+      "shadow_mean": 0.15944398939609528,
+      "shadow_pixels": 4319,
+      "side": 12154,
+      "tick": 254,
+      "wet_px": 443,
+      "yaw": -2.836883280795253
+    },
+    {
+      "coverage": 0.002179544037612294,
+      "hidden": 1,
+      "layers": [
+        20977,
+        2185,
+        15044
+      ],
+      "neck_px": 6.573607311062672,
+      "role": 1,
+      "sha256": "92253864bd4992a4a5de774fa6fd364704ceb521d790e35895f69e838b5962d1",
+      "shadow_mean": 0.15860521793365479,
+      "shadow_pixels": 4301,
+      "side": 11995,
+      "tick": 255,
+      "wet_px": 447,
+      "yaw": -1.763564410898993
+    },
+    {
+      "coverage": 0.0043658490863121985,
+      "hidden": 2,
+      "layers": [
+        20932,
+        2199,
+        15075
+      ],
+      "neck_px": 5.700281211166167,
+      "role": 1,
+      "sha256": "d366d522f19c2de5e71263f76117119f109255cbf1336415d9b06ce3995c4018",
+      "shadow_mean": 0.15726056694984436,
+      "shadow_pixels": 4303,
+      "side": 11843,
+      "tick": 256,
+      "wet_px": 433,
+      "yaw": -0.9678416290960132
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20884,
+        2219,
+        15104
+      ],
+      "neck_px": 4.903834210476254,
+      "role": 1,
+      "sha256": "179033b716e28944f1de7cd644cc8ae5865e799748967a91da805c70fff9ed8e",
+      "shadow_mean": 0.15601597726345062,
+      "shadow_pixels": 4274,
+      "side": 11684,
+      "tick": 257,
+      "wet_px": 426,
+      "yaw": -0.4367450009913488
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20835,
+        2241,
+        15125
+      ],
+      "neck_px": 4.1871525030249,
+      "role": 1,
+      "sha256": "f4886e913075ea0b57ff783d12a83554cd8c1252db60f5089fdb0891d32a78e5",
+      "shadow_mean": 0.15608158707618713,
+      "shadow_pixels": 4287,
+      "side": 11627,
+      "tick": 258,
+      "wet_px": 420,
+      "yaw": -0.13814497845553086
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20782,
+        2267,
+        15149
+      ],
+      "neck_px": 3.5610251909499273,
+      "role": 1,
+      "sha256": "7674115fbfafc8c9e29c1d68be2973d1ead96d3f4b5e76ca7bb295656f880045",
+      "shadow_mean": 0.1563875377178192,
+      "shadow_pixels": 4297,
+      "side": 11597,
+      "tick": 259,
+      "wet_px": 417,
+      "yaw": -0.018399599706397998
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20737,
+        2283,
+        15170
+      ],
+      "neck_px": 3.0201653239580666,
+      "role": 1,
+      "sha256": "8d1b37039cda3cc2b611ba24dff7e0125d2f0d35ca79e5af4c8cd7da4511ef2e",
+      "shadow_mean": 0.1568049043416977,
+      "shadow_pixels": 4299,
+      "side": 0,
+      "tick": 260,
+      "wet_px": 414,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20688,
+        2304,
+        15195
+      ],
+      "neck_px": 2.558126010483608,
+      "role": 1,
+      "sha256": "55cef9d1c575e6344b5bba299455b9077c62598df6e76b6a2227c2cdc4eff150",
+      "shadow_mean": 0.1571805328130722,
+      "shadow_pixels": 4314,
+      "side": 0,
+      "tick": 261,
+      "wet_px": 410,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20655,
+        2319,
+        15205
+      ],
+      "neck_px": 2.180747742054091,
+      "role": 1,
+      "sha256": "9e0de8e400f2dc41d6a381806bf345111a97c7f36d20fdf05f25b8da0a42c7a2",
+      "shadow_mean": 0.15779295563697815,
+      "shadow_pixels": 4332,
+      "side": 0,
+      "tick": 262,
+      "wet_px": 408,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20607,
+        2339,
+        15226
+      ],
+      "neck_px": 1.8927148743184992,
+      "role": 1,
+      "sha256": "b9940582adf03e4eafe83381696550e868bc1cec382389aad7f5bbccd1d50803",
+      "shadow_mean": 0.15766526758670807,
+      "shadow_pixels": 4324,
+      "side": 0,
+      "tick": 263,
+      "wet_px": 408,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20573,
+        2356,
+        15237
+      ],
+      "neck_px": 1.6967952558051078,
+      "role": 1,
+      "sha256": "01d2f00387776e7b4bde6cd61104671df39a8609dc36cf81d66001359aee595d",
+      "shadow_mean": 0.15828964114189148,
+      "shadow_pixels": 4338,
+      "side": 0,
+      "tick": 264,
+      "wet_px": 404,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20539,
+        2369,
+        15250
+      ],
+      "neck_px": 1.5913845479726192,
+      "role": 1,
+      "sha256": "acd5016208a1b9e5954c00bc7636e6d7fccbf02aab986bcfd79526efa476566f",
+      "shadow_mean": 0.15873336791992188,
+      "shadow_pixels": 4353,
+      "side": 0,
+      "tick": 265,
+      "wet_px": 409,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20504,
+        2384,
+        15264
+      ],
+      "neck_px": 1.5638156969834993,
+      "role": 1,
+      "sha256": "d785abd3ad84cfef028764873148acadc5e0460e37792d99cf3a9a2f1c09dd3e",
+      "shadow_mean": 0.15897604823112488,
+      "shadow_pixels": 4357,
+      "side": 0,
+      "tick": 266,
+      "wet_px": 413,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20478,
+        2396,
+        15273
+      ],
+      "neck_px": 1.5952453758827276,
+      "role": 1,
+      "sha256": "72e3fe147e8b6ae95bd5df39248b4a5c6f577b783f984177ce5afd08c25782e3",
+      "shadow_mean": 0.15947362780570984,
+      "shadow_pixels": 4361,
+      "side": 0,
+      "tick": 267,
+      "wet_px": 408,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20447,
+        2413,
+        15281
+      ],
+      "neck_px": 1.6655055969046597,
+      "role": 1,
+      "sha256": "d73c6ba598b8a59e4f0806c2fa24911198fedc492c0c768ac8c09008756a0a7b",
+      "shadow_mean": 0.15953531861305237,
+      "shadow_pixels": 4373,
+      "side": 0,
+      "tick": 268,
+      "wet_px": 407,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20420,
+        2423,
+        15289
+      ],
+      "neck_px": 1.757491654740242,
+      "role": 1,
+      "sha256": "8815c1bbc70e4734346de3c9eca0e7ca45e76bf368a519ca3bb1fb211975802c",
+      "shadow_mean": 0.1600407510995865,
+      "shadow_pixels": 4389,
+      "side": 0,
+      "tick": 269,
+      "wet_px": 188,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20393,
+        2437,
+        15298
+      ],
+      "neck_px": 1.857922851871317,
+      "role": 1,
+      "sha256": "1b6daf5707e40f4c2f926e52f82cefa126b391a98a37461e08cc2e03f8ef0ad2",
+      "shadow_mean": 0.16032160818576813,
+      "shadow_pixels": 4398,
+      "side": 0,
+      "tick": 270,
+      "wet_px": 0,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20372,
+        2445,
+        15304
+      ],
+      "neck_px": 1.9589012167646713,
+      "role": 1,
+      "sha256": "8d46625a3ca0522ca84fc3b4128dc58c5d7c614269bc993091e322634bebb55b",
+      "shadow_mean": 0.16051752865314484,
+      "shadow_pixels": 4412,
+      "side": 0,
+      "tick": 271,
+      "wet_px": 0,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20358,
+        2452,
+        15304
+      ],
+      "neck_px": 2.0535451317173306,
+      "role": 1,
+      "sha256": "197b632402fffc2519cdb9f0e61e3d868993e35f3cd4454f0c970c6ba1178881",
+      "shadow_mean": 0.16098515689373016,
+      "shadow_pixels": 4415,
+      "side": 0,
+      "tick": 272,
+      "wet_px": 141,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20347,
+        2455,
+        15307
+      ],
+      "neck_px": 2.139607897038998,
+      "role": 1,
+      "sha256": "ca5723e8a3969d95580f3e45fdcfec65dedf1affcc94a1c063fc858cf37aae0b",
+      "shadow_mean": 0.16144713759422302,
+      "shadow_pixels": 4423,
+      "side": 0,
+      "tick": 273,
+      "wet_px": 401,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20334,
+        2457,
+        15304
+      ],
+      "neck_px": 2.2139302716851286,
+      "role": 1,
+      "sha256": "249f8645c334bd9c457e459dc409f98821ca20866ba7529e66e3e6fa8eae9f19",
+      "shadow_mean": 0.16147686541080475,
+      "shadow_pixels": 4431,
+      "side": 0,
+      "tick": 274,
+      "wet_px": 406,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20332,
+        2460,
+        15297
+      ],
+      "neck_px": 2.2732303730864265,
+      "role": 1,
+      "sha256": "f165802e80cc91cea484c381f5213433e73a995ed92cdd046ab1309956cfffc9",
+      "shadow_mean": 0.16204114258289337,
+      "shadow_pixels": 4443,
+      "side": 0,
+      "tick": 275,
+      "wet_px": 411,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20329,
+        2457,
+        15296
+      ],
+      "neck_px": 2.318486211550499,
+      "role": 1,
+      "sha256": "4732983cbfebdf0847bb0cced26e60364a317d848720496146286948a65a67a7",
+      "shadow_mean": 0.16211442649364471,
+      "shadow_pixels": 4447,
+      "side": 0,
+      "tick": 276,
+      "wet_px": 415,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20316,
+        2457,
+        15291
+      ],
+      "neck_px": 2.346708590080054,
+      "role": 1,
+      "sha256": "f732aa3a961bb40f1690dd6ad489e11f2febc8f64c9f39e12dc481fcf5340603",
+      "shadow_mean": 0.16188526153564453,
+      "shadow_pixels": 4448,
+      "side": 0,
+      "tick": 277,
+      "wet_px": 418,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20327,
+        2453,
+        15278
+      ],
+      "neck_px": 2.3580005519728293,
+      "role": 1,
+      "sha256": "b3dbbbc608f6bca594b6987450f523dc58928b762718dc245b4a49d3695ef065",
+      "shadow_mean": 0.16202911734580994,
+      "shadow_pixels": 4445,
+      "side": 0,
+      "tick": 278,
+      "wet_px": 419,
+      "yaw": -0.0
+    },
+    {
+      "coverage": 0.0,
+      "hidden": 0,
+      "layers": [
+        20323,
+        2449,
+        15266
+      ],
+      "neck_px": 2.3517270978322626,
+      "role": 1,
+      "sha256": "9929902bfec6c14ac1516f8b37b42c4a05119c879d824dbc868474152a645e9c",
+      "shadow_mean": 0.1619696170091629,
+      "shadow_pixels": 4441,
+      "side": 0,
+      "tick": 279,
+      "wet_px": 433,
+      "yaw": -0.0
+    }
+  ],
+  "identity": {
+    "audio": "18297eb4aad30fdbb2becefde08d6e2303207a4aee7661a833bda4d9ddd5df8b",
+    "backend": "metal",
+    "inputs": [
+      "f68839c7df04685135f7f1eb2196399bdfe911f114ecf29712fa53f652f2492c",
+      "dec254bd9daf036df99fd3a60a0fc8b841b136807f4ff9189f085a0a915925fe"
+    ],
+    "nex": "80cafc0c508b95c166cd503fb669d1210048981934c1af6e7aae56914a7a7894",
+    "prism": {
+      "actor": "ines",
+      "correction": {
+        "eyelid": "f6856c6fc48e0456e3f8db46765f59ee6b6a17101f791423ab6d2fdea68dcbc5",
+        "fit": {
+          "centers": [
+            [
+              161.07356000000001,
+              163.9892
+            ],
+            [
+              290.95,
+              165.9164
+            ]
+          ],
+          "displacement": [
+            0.03297753799204959,
+            0.021498724499543143,
+            0.030261788819197482
+          ]
+        },
+        "iris": {
+          "color": [
+            0.47,
+            0.66,
+            0.56
+          ],
+          "origin": "grey green eyes"
+        },
+        "latent": {
+          "locked": 4558,
+          "mask": "2495d5559705246265333e13f407e9c53b8ce859a06dddc9f81ff244bf11400b",
+          "opened": "c4380abedb99e83c688a3a375c9c8282069d5e73493e38cb2a0efff00227ea22",
+          "shut": "32bd321b714c830980f43a838ccaca54044591cc2da0cabc20f1c33906eff9ea"
+        },
+        "material": "d6d4fad25458a2bb28036ae551e6f4e064c660b363faf398a78e2846775b836d",
+        "parent": "9374d64fe5297118ad5a179a8b8c06def1f85b4d969e545bf7fd3084c1987e0b"
+      },
+      "sources": {
+        "beacon": {
+          "axis": {
+            "direct.py": "7d6f2295c22f3faad9f93e7e60a7950341c2a0615bf856e66228178f984b70aa",
+            "orbit": {
+              "base": {
+                "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+                "mesh.py": "9ed7511bde6aba5de044d06579fc532c9449b368f0bb3b84a531b8053bb55a99",
+                "sculpt.py": "7f27688405e8df37febff4b95303c51f7e701d9685661b84ff138843ff7edf3f",
+                "shell.nex": "169ac2aa6bf4bdcb76d34866ff9f29bdf2439dfd8e7a6ce99067ab25fa9de988"
+              },
+              "duet": "898e705cdeab3f31159fe45bd4e10768f2d21217eb82c00c1b19636e4904fa81",
+              "focus.nex": "a77b048fa8e26603ed3ed49f7d19719782045d4db902eba7e1ab8198658a921f",
+              "look.py": "218db8f2ce59b241729cdf36db2bbb1bb4b9467740ec7c0382f615852decd5c9",
+              "projector.py": "1ecc5b183d6d3891697a0b09ea4cd8f47c125319cd07bb25d73e342eb19f67c8",
+              "read.nex": "ee0fd651f259bf8e1cfb7d366f08bedb139f99875bfc094c1b09c87ce2d8a343",
+              "scene_turn.py": "f9f9413329d2b870c074ecd88aabfa9795efc8ae75f76c28953ca36fa495d27b"
+            },
+            "raster.nex": "ed2f974f4c1c828d9c915c05d15ed68f0499d0b00052575f65c52d7538f7ae55",
+            "spine.nex": "5fa9a6641a17423ff9c7482bfcd64f72c01384e31b3c1c1d9ac163f17be5d522",
+            "volume.py": "2dc8588b70a2c9bd5c65e207d7b2298d1c5b94e5ccc179259d0af673d964f351"
+          },
+          "cast.json": "f1359d0f571ac39dc796e1c9940b603b6037532b8b563281cf0ff4d9f1c2b1b6",
+          "engine.py": "5771a580ab6d5a6f3bf9901432a130652e62359d3dce45a3de41f94519bcba10",
+          "lighting.py": "fc4bf253f24d2cd534780e9ea1b122a0a4db81e1c4f3c82f287669876ac09771",
+          "sweep.nex": "85375f9505bbe88b22457e4f888cea3dfe6c7025c4c9f9d903e25ca147eb0e7f"
+        },
+        "cli": "0b0d370dfb1cdcb75d490d39ef969ddc0c6ac37a1a14172194dfbacab17a4b36",
+        "cornea.nex": "ad620765a21e1cb94b36a40da33e4b09b721b18f3c100c06694e3b5a6a869692",
+        "fidelity.py": "674b6e99eac0a0747d455b6d4bb4407a8dfe626a6738cd9e2dfe36908df11c14",
+        "material.nex": "5cfaa68fd5996434c07b23880b1f2d7bef31935c4091ed3e6f3cf7c10373f047",
+        "material.py": "c885f046ed93aee0d5fc159796d6a4fdd0cdaa60c539b2260b9a736b6eac13ef",
+        "prism_lids.py": "a55bd2769065e1be096b164b1119e36a1934586e7154063c345088e6c3258b81",
+        "prism_surface.py": "065015df00ab6628e319238ed9f58c95255ba318d6b0d5ca2f4137da99d4137f",
+        "studio.py": "031fb68b4e2e1867bf51d44e269e3d60fa1b2853e4da0ee34be9a886fa65a860"
+      },
+      "theme": "giro"
+    },
+    "rows": "97627a8797513e6f68833741bf0bc574ebf5ddee4330211df857402e3a28fd9e",
+    "sources": {
+      "axis": {
+        "direct.py": "7d6f2295c22f3faad9f93e7e60a7950341c2a0615bf856e66228178f984b70aa",
+        "orbit": {
+          "base": {
+            "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+            "mesh.py": "9ed7511bde6aba5de044d06579fc532c9449b368f0bb3b84a531b8053bb55a99",
+            "sculpt.py": "7f27688405e8df37febff4b95303c51f7e701d9685661b84ff138843ff7edf3f",
+            "shell.nex": "169ac2aa6bf4bdcb76d34866ff9f29bdf2439dfd8e7a6ce99067ab25fa9de988"
+          },
+          "duet": "898e705cdeab3f31159fe45bd4e10768f2d21217eb82c00c1b19636e4904fa81",
+          "focus.nex": "a77b048fa8e26603ed3ed49f7d19719782045d4db902eba7e1ab8198658a921f",
+          "look.py": "218db8f2ce59b241729cdf36db2bbb1bb4b9467740ec7c0382f615852decd5c9",
+          "projector.py": "1ecc5b183d6d3891697a0b09ea4cd8f47c125319cd07bb25d73e342eb19f67c8",
+          "read.nex": "ee0fd651f259bf8e1cfb7d366f08bedb139f99875bfc094c1b09c87ce2d8a343",
+          "scene_turn.py": "f9f9413329d2b870c074ecd88aabfa9795efc8ae75f76c28953ca36fa495d27b"
+        },
+        "raster.nex": "ed2f974f4c1c828d9c915c05d15ed68f0499d0b00052575f65c52d7538f7ae55",
+        "spine.nex": "5fa9a6641a17423ff9c7482bfcd64f72c01384e31b3c1c1d9ac163f17be5d522",
+        "volume.py": "2dc8588b70a2c9bd5c65e207d7b2298d1c5b94e5ccc179259d0af673d964f351"
+      },
+      "cast.json": "f1359d0f571ac39dc796e1c9940b603b6037532b8b563281cf0ff4d9f1c2b1b6",
+      "engine.py": "5771a580ab6d5a6f3bf9901432a130652e62359d3dce45a3de41f94519bcba10",
+      "lighting.py": "fc4bf253f24d2cd534780e9ea1b122a0a4db81e1c4f3c82f287669876ac09771",
+      "sweep.nex": "85375f9505bbe88b22457e4f888cea3dfe6c7025c4c9f9d903e25ca147eb0e7f"
+    },
+    "take": {
+      "actor": {
+        "amplitude": 1,
+        "nod": 0,
+        "pace": 1,
+        "peak": 60
+      },
+      "density": 0.55,
+      "follow": true,
+      "job": {
+        "cuts": [
+          82,
+          146,
+          211
+        ],
+        "degrees": 32,
+        "delay": 56,
+        "distance": 17,
+        "leave": 1,
+        "lift": 0.01,
+        "near": 1,
+        "pair": [
+          "ines",
+          "nai"
+        ],
+        "place": "pier",
+        "seeds": [
+          8994,
+          8311
+        ],
+        "start": 7,
+        "version": "nex-orbit/1",
+        "voice": 1
+      },
+      "speed": 1.0,
+      "version": "nex-beacon/1"
+    },
+    "ticks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132,
+      133,
+      134,
+      135,
+      136,
+      137,
+      138,
+      139,
+      140,
+      141,
+      142,
+      143,
+      144,
+      145,
+      146,
+      147,
+      148,
+      149,
+      150,
+      151,
+      152,
+      153,
+      154,
+      155,
+      156,
+      157,
+      158,
+      159,
+      160,
+      161,
+      162,
+      163,
+      164,
+      165,
+      166,
+      167,
+      168,
+      169,
+      170,
+      171,
+      172,
+      173,
+      174,
+      175,
+      176,
+      177,
+      178,
+      179,
+      180,
+      181,
+      182,
+      183,
+      184,
+      185,
+      186,
+      187,
+      188,
+      189,
+      190,
+      191,
+      192,
+      193,
+      194,
+      195,
+      196,
+      197,
+      198,
+      199,
+      200,
+      201,
+      202,
+      203,
+      204,
+      205,
+      206,
+      207,
+      208,
+      209,
+      210,
+      211,
+      212,
+      213,
+      214,
+      215,
+      216,
+      217,
+      218,
+      219,
+      220,
+      221,
+      222,
+      223,
+      224,
+      225,
+      226,
+      227,
+      228,
+      229,
+      230,
+      231,
+      232,
+      233,
+      234,
+      235,
+      236,
+      237,
+      238,
+      239,
+      240,
+      241,
+      242,
+      243,
+      244,
+      245,
+      246,
+      247,
+      248,
+      249,
+      250,
+      251,
+      252,
+      253,
+      254,
+      255,
+      256,
+      257,
+      258,
+      259,
+      260,
+      261,
+      262,
+      263,
+      264,
+      265,
+      266,
+      267,
+      268,
+      269,
+      270,
+      271,
+      272,
+      273,
+      274,
+      275,
+      276,
+      277,
+      278,
+      279
+    ]
+  },
+  "runs": [
+    {
+      "correction": 0,
+      "count": 43,
+      "first": 0,
+      "rss_bytes": 586842112,
+      "seconds": 30.799334791954607,
+      "unet": 0
+    },
+    {
+      "correction": 0,
+      "count": 237,
+      "first": 43,
+      "rss_bytes": 609845248,
+      "seconds": 136.44349491689354,
+      "unet": 0
+    }
+  ]
+}

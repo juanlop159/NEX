@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es-MX">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prisma · NEX</title>
+<style>
+:root{color-scheme:dark;--ink:#f3f1e9;--dim:#b0b4b2;--edge:#383b3c;--lime:#d5f89c}
+*{box-sizing:border-box}body{font:16px system-ui;background:#121414;color:var(--ink);margin:0}
+main{max-width:1080px;margin:auto;padding:clamp(12px,3vw,35px)}
+header,.line,nav,.sides{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid var(--edge);padding:0 0 14px}
+small,output,.label{font:13px ui-monospace,monospace;letter-spacing:.04em}
+small{color:var(--lime)}h1{font:normal clamp(32px,5vw,56px)/1.04 Georgia;margin:22px 0 8px;letter-spacing:-.035em}
+p{margin:9px 0 18px;line-height:1.5;color:var(--dim)}button,select,a{min-height:44px;color:inherit;
+font:inherit;background:transparent;border:1px solid var(--edge);border-radius:8px;padding:9px 14px;cursor:pointer}
+select{max-width:100%}option{background:#181a19}button[aria-pressed=true],#play{background:var(--lime);color:#151e11}
+a{display:inline-flex;align-items:center;text-decoration:none}button:hover,a:hover,select:hover{border-color:var(--lime)}
+:focus-visible{outline:3px solid #ffc681;outline-offset:3px}.stage{background:black;aspect-ratio:16/9;overflow:hidden;position:relative;
+border-radius:10px;--cut:50%;isolation:isolate}.stage video{position:absolute;inset:0;width:100%;height:100%;transform-origin:45% 29%}
+.stage.zoom video{transform:scale(1.9)}#wrap{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#divider{position:absolute;left:var(--cut);top:0;height:100%;width:2px;background:var(--lime);transform:translateX(-50%)}
+#divider:after{content:'↔';position:absolute;top:68%;left:1px;transform:translate(-50%,-50%);border-radius:50%;
+font:600 20px/36px system-ui;text-align:center;width:36px;color:#101312;background:var(--lime)}
+#split{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:pan-y}
+.stage:focus-within{outline:3px solid #ffc681}.sides{justify-content:space-between;margin:12px 0 7px}.sides b{color:var(--lime)}
+#track{flex:1;min-width:92px;min-height:44px;accent-color:var(--lime);cursor:pointer}
+.controls{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-top:6px}
+article{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin-top:18px;border-top:1px solid var(--edge);padding:18px 0}
+article div{flex:1 1 250px}strong{font-weight:570}article p{font-size:15px}output{min-width:75px;text-align:right}
+#notice:not(:empty){padding:10px;border-left:3px solid #ff9767;color:var(--ink)}
+@media(max-width:550px){body{font-size:14px}button,a,select{padding:8px 10px}.sides .label{font-size:11px}nav{gap:5px}
+.line{gap:6px}header{gap:12px}p{line-height:1.4}h1{margin-top:16px}article{gap:0}}
+</style>
+<main>
+<header><small>NEX　/　PRISMA　·　β</small>
+<nav aria-label="Protagonista"><button data-id="ines" aria-pressed="true">Inés</button>
+<button data-id="luz" aria-pressed="false">Luz</button><button data-id="nai" aria-pressed="false">Nai</button></nav></header>
+<h1 id="title">Inés en el muelle</h1>
+<p id="hint">Desliza el separador para comparar la misma pose. Prueba el parpadeo y el giro con la luz en movimiento.</p>
+<div class="line"><select id="version" aria-label="Versión izquierda">
+<option value="before">Faro original</option><option value="trial">Primera corrección</option><option value="balance">Sin proteger la boca</option></select>
+<button id="zoom" aria-pressed="false">Acercar</button><button id="audio" aria-pressed="false">Sonido</button>
+<a id="save" download>Guardar MP4</a></div>
+<p id="notice" role="alert"></p>
+<div class="sides"><span class="label" id="side">FARO</span><b class="label">PRISMA</b></div>
+<div class="stage" id="stage"><video id="right" playsinline preload="auto" muted></video>
+<div id="wrap"><video id="left" playsinline preload="auto" muted></video></div><div id="divider"></div>
+<input id="split" type="range" aria-label="Porcentaje visible de la versión izquierda" min="0" max="100" value="50"></div>
+<div class="controls"><button id="play">Reproducir</button><input id="track" type="range" min="0" max="279" value="158" aria-label="Fotograma">
+<output id="tick" for="track">158 / 279</output></div>
+<div class="line" id="marks">
+<button data-k="0">Frente</button><button data-k="61">Giro</button><button data-k="158">Mirada</button>
+<button data-k="170">Parpadeo</button><button data-k="208">Regreso</button>
+<button id="loss">Revisar pérdida</button></div>
+<article><div><strong id="host"></strong><p id="counts" aria-live="polite"></p><p id="read"></p><p id="loss-info"></p></div><div><strong>Qué mide la prueba</strong>
+<p>En 65 cuadros se compara la textura de la mejilla con los retratos de partida. Un acierto indica que la referencia prevista obtuvo la mayor puntuación. La prueba no certifica identidad ni realismo.</p></div></article>
+<small>704 × 396　/　20 FPS　/　14 S　/　ESTÉREO</small>
+<p>Actores ficticios generados a partir de texto. Movimiento programado sobre geometría aproximada y estados neuronales. Las dos versiones usan la misma música. Las personas cambian al cortar de plano.</p>
+</main>
+<script src="study/results.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const L=$('left'),R=$('right'),stage=$('stage'),track=$('track'),version=$('version');
+let id='ines',t=158,playing=false,generation=0,anim;
+function label(k){
+ t=Math.min(279,Math.max(0,k));track.value=t;$('tick').textContent=t+' / 279';
+ for(const b of document.querySelectorAll('[data-k]'))b.setAttribute('aria-pressed',Number(b.dataset.k)===t)
+}
+function stop(){playing=false;cancelAnimationFrame(anim);L.pause();R.pause();$('play').textContent='Reproducir'}
+function seek(k){stop();label(k);for(const v of [L,R])if(v.readyState>=1)v.currentTime=(t+.15)/20}
+function fail(){stop();$('notice').textContent='No se pudo abrir la película. Descomprime la carpeta completa y verifica los archivos de video.'}
+function load(){
+ stop();const info=window.prisma[id];++generation;$('notice').textContent='';
+ version.options[1].disabled=!info.trial;
+ if(!info.trial&&version.value==='trial')version.value='before';
+ $('side').textContent=({before:'FARO',trial:'PRIMERA PRUEBA',balance:'SIN PROTECCIÓN'})[version.value];
+ const other=({before:info.scores.control,trial:info.first,balance:info.intermediate})[version.value];
+ const change=fmt=>(other[fmt]?.[0]??'sin dato')+' → '+info.scores.prism[fmt][0];
+ const loss=info.review.mp4;
+ $('loss').hidden=!loss.length;
+ $('loss').textContent='Revisar '+loss.start+'–'+(loss.start+loss.length-1);
+ $('loss-info').textContent=loss.length?'En los cuadros '+loss.start+' a '+(loss.start+loss.length-1)+', el MP4 original acierta y Prisma falla. El botón de revisión vuelve al original.':'';
+ $('host').textContent=info.host+' · Coincidencias de 65';
+ $('counts').textContent='PNG  '+change('png')+'   ·   MP4  '+change('mp4');
+ $('title').textContent=info.title;$('read').textContent=info.note;
+ for(const button of document.querySelectorAll('[data-id]'))button.setAttribute('aria-pressed',button.dataset.id===id);
+ for(const [v,f] of [[L,version.value],[R,'final']]){
+  v.onerror=fail;v.onloadedmetadata=()=>{v.currentTime=(t+.15)/20};
+  v.src='study/'+id+'/'+f+'.mp4';
+ }
+ $('save').href=R.src;$('save').download='NEX-'+id+'.mp4';label(t)
+}
+function step(){
+ if(!playing)return;
+ if(R.ended){stop();label(279);return}
+ if(Math.abs(L.currentTime-R.currentTime)>.045&&!L.seeking)L.currentTime=R.currentTime;
+ label(Math.floor(R.currentTime*20));anim=requestAnimationFrame(step)
+}
+$('play').onclick=async()=>{
+ if(playing){seek(t);return}
+ if(t>=279)seek(0);
+ const g=generation;playing=true;
+ try{await Promise.all([L.play(),R.play()]);if(g===generation&&playing){$('play').textContent='Pausa';step()}}
+ catch(e){if(g===generation&&playing)fail()}
+};
+$('audio').onclick=()=>{R.muted=!R.muted;$('audio').setAttribute('aria-pressed',!R.muted)};
+$('zoom').onclick=()=>$('zoom').setAttribute('aria-pressed',stage.classList.toggle('zoom'));
+$('split').oninput=e=>stage.style.setProperty('--cut',e.target.value+'%');
+track.oninput=()=>seek(Number(track.value));
+version.onchange=load;
+$('loss').onclick=()=>{
+ const start=window.prisma[id].review.mp4.start;
+ if(start<0)return;
+ if(version.value!=='before'){version.value='before';label(start);load()}else seek(start)
+};
+document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{id=b.dataset.id;load()});
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>seek(Number(b.dataset.k)));
+load()
+</script>
+</html>

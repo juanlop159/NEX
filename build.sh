@@ -8,10 +8,16 @@ case "$(uname -s):$(uname -m)" in
   Linux:x86_64) target=linux-amd64 ;;
   *) echo 'Unsupported platform for this preview.' >&2; exit 1 ;;
 esac
+# Explicit portable scene arithmetic. Plain builds retain the Go defaults.
+case "$#:${1-}" in
+  0:) ;;
+  1:--scene) set -- -tags=nexscene ;;
+  *) echo 'Usage: sh build.sh [--scene]' >&2; exit 2 ;;
+esac
 mkdir -p bin
 TMP=$(mktemp "bin/.nex-build.XXXXXX")
 trap 'rm -f "$TMP"' EXIT HUP INT TERM
-CGO_ENABLED=0 go build -trimpath -o "$TMP" ./cmd/nex
+CGO_ENABLED=0 go build "$@" -trimpath -o "$TMP" ./cmd/nex
 if [ "$(uname -s)" = Darwin ]; then
   /usr/bin/codesign --verify --strict "$TMP"
 fi

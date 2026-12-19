@@ -1,0 +1,52 @@
+# Form a noise-conditioned prior in the actor's 64x64 latent space.
+# Preserve a high-frequency component. Never interpolate a rendered face.
+use "../../lib/taesd.nex";
+fn blend(t) {
+    let q=min(1,max(0,t));
+    return q*q*(3-2*q);
+}
+fn main() {
+    let cx=arg(0);let cy=arg(1);let d=arg(2);let lip=arg(3);
+    assert(cx>0 && cx<512 && cy>0 && cy<512 && d>40 && d<244 && lip>cy && lip<512);
+    let raw=read("subject.f32");assert(len(raw)==65536);
+    let pow2=ta_f32_powers();
+    let z=array(16384);let i=0;
+    while i<len(z) {z[i]=ta_f32_at(raw,i*4,pow2);i=i+1;}
+    let coeff=array(7);let sum=0;i=0;
+    while i<7 {
+        coeff[i]=exp(0-.5*(i-3)*(i-3)/(.74*.74));
+        sum=sum+coeff[i];i=i+1;
+    }
+    let tmp=array(16384);let prior=array(16384);
+    let support=array(4096);
+    i=0;
+    while i<len(z) {
+        let col=floor(i/4)%64;
+        let j=0;let v=0;
+        while j<7 {
+            let u=min(63,max(0,col+j-3));
+            v=v+coeff[j]*z[i+(u-col)*4];j=j+1;
+        }
+        tmp[i]=v/sum;i=i+1;
+    }
+    i=0;
+    while i<len(z) {
+        let row=floor(i/256);
+        let j=0;let v=0;
+        while j<7 {
+            let u=min(63,max(0,row+j-3));
+            v=v+coeff[j]*tmp[i+(u-row)*256];j=j+1;
+        }
+        prior[i]=.51*z[i]+.43*v/sum;
+        if i%4==0 {
+            let x=(8*(floor(i/4)%64)+4-cx)/d;
+            let y=(8*row+4-cy)/d;
+            let h=(lip-cy)/d;
+            let chin=max(0,y-h+.11);
+            let side=sqrt(x*x+chin*chin*.86);
+            support[floor(i/4)]=blend((1.04-side)/.28)*blend((y+1.27)/.53)*blend((h+.62-y)/.30);
+        }
+        i=i+1;
+    }
+    print(prior);print(support);return 0;
+}

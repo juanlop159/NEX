@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Plan a NEX take by default. Choose audio, photo or film to write files."""
+import argparse
+import os
+import platform
+from pathlib import Path
+import sys
+
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+ROOT=Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT/'tools/prism'))
+
+
+def binary(system,arch):
+    machine={'x86_64':'amd64','aarch64':'arm64'}.get(arch,arch)
+    return ROOT/'bin'/('nex-'+system.lower()+'-'+machine)
+
+
+def parse(args):
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('line',help='e.g. "Nai Eli tren+asiente+pulso"')
+    p.add_argument('mode',nargs='?',choices=['plan','audio','photo','film'],default='plan')
+    p.add_argument('out',type=Path,nargs='?')
+    p.add_argument('--nex',type=Path,default=binary(platform.system(),platform.machine()))
+    p.add_argument('--cache',type=Path,default=Path('reparto'))
+    p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    p.add_argument('--base',type=Path)
+    p.add_argument('--fix',type=str.lower,metavar='NAME',help='rebuild one generated face and its eyelids')
+    p.add_argument('--theme',choices=['giro','reflejo','gesto'],default='giro')
+    p.add_argument('--resume',action='store_true')
+    p.add_argument('--pause-after',type=int)
+    group=p.add_mutually_exclusive_group()
+    for name in ('metal','cpu','cuda'):
+        group.add_argument('--'+name,type=int,metavar='STEPS',help='maximum diffusion steps, zero for replay')
+    a=p.parse_args(args)
+    a.photos,a.render,a.audio=(a.mode==k for k in ('photo','film','audio'))
+    a.backend=next((n for n in ('cpu','metal','cuda') if getattr(a,n) is not None),None)
+    a.steps=getattr(a,a.backend) if a.backend else 0
+    if not __debug__ or not a.nex.is_file() or not os.access(a.nex,os.X_OK):
+        p.error('build NEX and enable assertions')
+    if (a.mode=='plan')!=(a.out is None):
+        p.error('use an output folder only for audio, photo or film')
+    if a.steps<0 or ((a.render or a.photos) and not a.backend):
+        p.error('select --cpu, --metal or --cuda and a nonnegative step limit')
+    if a.audio and (a.fix is not None or a.backend or a.base or a.pause_after is not None):
+        p.error('visual controls are not audio')
+    if a.mode=='plan' and (a.resume or a.pause_after is not None):
+        p.error('select a render mode')
+    if a.out:
+        for x in (a.cache,a.weights):
+            u,v=x.resolve(),a.out.resolve()
+            if x.is_symlink() or u==v or u in v.parents or v in u.parents:
+                p.error('use a separate output')
+        if not a.audio and (a.cache.resolve()==a.weights.resolve() or
+                a.cache.resolve() in a.weights.resolve().parents or
+                a.weights.resolve() in a.cache.resolve().parents):
+            p.error('keep cache and weights separate')
+    return a
+
+
+if __name__=='__main__':
+    a=parse(sys.argv[1:])
+    from studio import takes,project,orbit
+    try:
+        result=project(a,a.fix,a.mode=='plan') if a.fix is not None else takes.run(a)
+        print(orbit.packed(result))
+    except (OSError,KeyError,ValueError) as error:
+        raise SystemExit(str(error))
