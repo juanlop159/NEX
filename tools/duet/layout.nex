@@ -1,0 +1,24 @@
+# Fit two eye baselines to disjoint seats. Placement stays on the 8 px grid.
+fn align(x,y,span,side,spacing) {
+  assert(span>=60 && span<=265 && x>32 && x<480 && y>=48 && y<=400);
+  let result=array(2);
+  result[0]=floor((384+spacing*side-x)/8+.5);
+  result[1]=floor((197-min(13,max(0,(span-92)*.38))-y)/8+.5);
+  return result;
+}
+
+fn main(){
+  let gap=arg(6);
+  assert(gap>=168 && gap<=207);
+  let a=align(arg(0),arg(1),arg(2),0-1,gap);
+  let b=align(arg(3),arg(4),arg(5),1,gap);
+  print(a);print(b);
+  let row=array(96);let i=0;
+  while i<96 {
+    let x=8*i+4;
+    let u=max(0,min(1,(abs(x-384)-8)/32));
+    row[i]=u*u*(3-2*u);i=i+1;
+  }
+  print(row);
+  return 0;
+}

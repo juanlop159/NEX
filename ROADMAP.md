@@ -303,3 +303,12 @@ The next gates are an independent full render on hosted Ubuntu, larger
 turns with disocclusion, consistent wardrobe, stable shared backgrounds
 and blind review on held-out casts. Cross-backend decode, feature
 correlation and command length measure different properties.
+
+[Duet](tools/duet/README.md) places two generated actors in one shared
+768 × 512 diffusion field. Three 160-frame takes exercise eye and cheek
+controls, focus, lighting, sound, a reaction edit and a second cast.
+Run `python3 tests/duet_check.py "$NEX" --probe`. The next gates are a
+cold hosted CPU run with a verified interruption, blind expression tests
+on new faces, gaze convergence and learned disocclusion on larger turns.
+The actor motions remain programmed. The token comparison covers CLI
+text only. The CPU replay starts from private states.

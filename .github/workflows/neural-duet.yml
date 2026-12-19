@@ -1,0 +1,91 @@
+name: Duet from text on Ubuntu
+on:
+  push:
+    branches: [beta/neural-duet]
+    paths: ['.github/workflows/neural-duet.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cold:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      NEX_NO_UPDATE: '1'
+      NEX_CPU_WEIGHTS: stream
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build the exact revision and install host libraries in the temporary runner
+        run: |
+          mkdir output
+          git rev-parse HEAD > output/commit.txt
+          uname -sm
+          sh build.sh
+          sha256sum bin/nex-linux-amd64
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir numpy==2.2.6 safetensors==0.6.2 pillow==11.3.0 packaging==25.0 opencv-python-headless==4.13.0.92
+          python tools/neural/probe.py --backend cpu --nex bin/nex-linux-amd64 --runtime-only > output/runtime.json
+          python tests/duet_check.py bin/nex-linux-amd64 --probe
+      - name: Verify pinned public assets outside the checkout
+        run: |
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+          python tools/neural/probe.py --backend cpu --nex bin/nex-linux-amd64 --weights "$RUNNER_TEMP/models" > output/probe.json
+      - name: Generate both actors, lids and scene in a fresh cache, then resume without sampling
+        run: |
+          test ! -e "$RUNNER_TEMP/cast"
+          test ! -e "$RUNNER_TEMP/taxi"
+          shoot() {
+            python tools/duet/scene.py 'Nai Eli taxi' --nex bin/nex-linux-amd64 --render \
+              --cache "$RUNNER_TEMP/cast" --set "$RUNNER_TEMP/taxi" --backend cpu \
+              --weights "$RUNNER_TEMP/models" "$@"
+          }
+          # A guarded pause requires replay. Sample from an empty cache
+          # first, with witness frames from both sides of the pause.
+          shoot --out output/sample --preview 0 38 39 159
+          shoot --out output/film --mp4 --replay --pause-after 39
+          cp output/film/progress.json output/pause.json
+          sha256sum output/film/frame_*.png > output/prefix.sha256
+          shoot --out output/film --mp4 --replay --resume
+          sha256sum -c output/prefix.sha256
+          python tests/duet_cold.py bin/nex-linux-amd64 output "$RUNNER_TEMP/taxi" --sample output/sample
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: duet-cpu-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            output/commit.txt
+            output/runtime.json
+            output/probe.json
+            output/sample/result.json
+            output/sample/frame_*.png
+            output/pause.json
+            output/prefix.sha256
+            output/film/progress.json
+            output/film/result.json
+            output/film/film.mp4
+            output/film/resonance.wav
+            output/film/frame_000.png
+            output/film/frame_038.png
+            output/film/frame_106.png
+            output/film/frame_159.png
+            ${{ runner.temp }}/taxi/plate.png
+            ${{ runner.temp }}/taxi/plate.json
+            ${{ runner.temp }}/cast/*/*/actor/subject.png
+            ${{ runner.temp }}/cast/*/*/refine/subject.png

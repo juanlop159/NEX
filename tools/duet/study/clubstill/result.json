@@ -1,0 +1,202 @@
+{
+  "frames": [
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "12ad0483b8e61107c1cc23fcf5931805446dbd3055dc63e9fb1a56fac77a29f5",
+      "tick": 0
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "bcb339e2e520aeec9e23f0695920783c4348cf12f925b0c5f79803696f347047",
+      "tick": 13
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "a114bd93f2fa41f66412b427718cebb85d8b3eeb2202d24c115c17d4515c51d0",
+      "tick": 28
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "ed13d35b32621992f837f941063b670fffdb9c4d337b309e1f95ff53c9761122",
+      "tick": 36
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "ec2943a6a624e24ccbe6bcbf65623b136db8852c606024f8d0dda6c572e79ec8",
+      "tick": 45
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "b9faa90ae6ecf8219410215720ad13e4fd69318d501e2c7e85debda5a39293ab",
+      "tick": 61
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "4bbdfb3c28dfddc9fca86637f9869a21b870162b07ac8c61953ae45f311ece38",
+      "tick": 70
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "b257c105f99961707d00a100ba26f2f7c1a7aafbad771e710c486b58160ebe5f",
+      "tick": 75
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "2a1be7947447c78873172c2644da476a4b9dddd1be2a35e3cfcfe10e27d06d36",
+      "tick": 85
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "3529686d1b8da4ed376cda9396a27778aa61964bcc4eaad75d7c0c6f17109600",
+      "tick": 94
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "e5cb016a82b61fcb26e8cf75653a3dc13b921e9179d7136e4826a27fcc6296cb",
+      "tick": 99
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "0869dd1f13b3cae4f85b10f4fa5cacde80890ecd4e226d2a3a3056e724faa610",
+      "tick": 103
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "8ade39f111825867fd675dfd183d7cf28967faaa9c72ae2d79098c18edcfa3d7",
+      "tick": 106
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "6fea2859d22b8bfbad4e6e55ebc81ed6f33aa874ec0ec16e3885f4f1f66a586c",
+      "tick": 109
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "7392a86cddfcc3cfc2735123f17380da101f20469777c7efcb09f74bba3133a1",
+      "tick": 117
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "a385a518019812a2deb480ae89d1443fe3e9cff5df929c9da7041e64c003ec9f",
+      "tick": 120
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "62397c3b31f8f6006e84c87b8f0cc129703e0f57bad8c7d971a2418efb3c0eda",
+      "tick": 130
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "f0f9b9294de6e32f465349e4152ab2864033f9ad861e46a5f1d7d952fddc00ae",
+      "tick": 137
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "da1370210bd73c739c715af5a08c4ce2350e687db9900e252c7e8fa80de41c96",
+      "tick": 149
+    },
+    {
+      "minimum": 1.0,
+      "residual": 0.0,
+      "sha256": "ab6417314761bbfbcb4de8705efe5d3f7ee8c0f08e604c5841a5aca5e5be7970",
+      "tick": 159
+    }
+  ],
+  "identity": {
+    "backend": "metal",
+    "inputs": "a4d0debeefe10a01698795500a4794baef04c3643a7b7164769828db69c8add2",
+    "job": {
+      "angle": 15.4,
+      "blinks": [
+        [
+          13,
+          75,
+          137
+        ],
+        [
+          28,
+          94,
+          149
+        ]
+      ],
+      "doubt": 0,
+      "gain": 1.0,
+      "hit": 36,
+      "pair": [
+        "luz",
+        "nai"
+      ],
+      "room": "jazz",
+      "spacing": 188,
+      "variant": 0,
+      "version": "nex-duet/1",
+      "voice": 1,
+      "wait": 17
+    },
+    "mode": "still",
+    "mp4": false,
+    "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+    "preview": [
+      0,
+      13,
+      28,
+      36,
+      45,
+      61,
+      70,
+      75,
+      85,
+      94,
+      99,
+      103,
+      106,
+      109,
+      117,
+      120,
+      130,
+      137,
+      149,
+      159
+    ],
+    "sources": {
+      "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+      "beat.nex": "cb8225e6046a51912833ca79552814d59a1d232d27f59a6b3c9b501a1b3935ec",
+      "direction_pair.py": "9ef2af1c9844ad61182d41c286f3670c17678b672f092ad005534b1641fa0e1b",
+      "edge": "d3d5e2debb2810f74761c15f9de0a495951afc86a543315af7b92f4ab444dad7",
+      "layout": "2da2bffdb779c559fcbbd885fc1c3b5f2604e332cd19a0db3ebbeeea727ae868",
+      "pair.py": "898e705cdeab3f31159fe45bd4e10768f2d21217eb82c00c1b19636e4904fa81",
+      "plate": "26b7577baceb0374c7dfee43980af3b659f5d1ba13f781aecf44e6a4f3dd19bd",
+      "read.nex": "27217fb296e2afa6085dca404fff549799621063b8753badf2eaa048548fea81",
+      "scene.py": "7feb519e92bf82a8cff86f5527e51dff0f2a40a4c3f644a944b2bb2d54b99c75"
+    }
+  },
+  "runs": [
+    {
+      "copied": [],
+      "count": 20,
+      "first": 0,
+      "rss_bytes": 452493312,
+      "seconds": 9.14428179198876,
+      "unet": 0
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "frames": [
+    {
+      "minimum": 0.954958541713064,
+      "residual": 2.7789891182217966e-07,
+      "sha256": "27ba269827ba8e3f27941bd9fd6594bfbeb1e998d3653ead27ef6db8a5bae32f",
+      "tick": 36
+    },
+    {
+      "minimum": 0.571598575703223,
+      "residual": 4.621941131968167e-06,
+      "sha256": "3007ff3f65b3a5978347ddb44a86267764d4df1750bdae15262acf6acafacc7f",
+      "tick": 61
+    },
+    {
+      "minimum": 0.5195267249133587,
+      "residual": 4.558412158893964e-06,
+      "sha256": "075237ad67fdbb95ce8a560ea1df88cea648187a1dbfda18448e82aaba8cac42",
+      "tick": 106
+    },
+    {
+      "minimum": 0.5395415913909802,
+      "residual": 4.755921450949796e-06,
+      "sha256": "34acc42e5e71db1a9235e1f29ec1243fd1e727ca7b1b877cdb17a78dc687745b",
+      "tick": 120
+    }
+  ],
+  "identity": {
+    "backend": "metal",
+    "inputs": "2fa639e126fb4d424d9135112050fb9a716ef2dee2b9cb6193e7afa08d7dde1a",
+    "job": {
+      "angle": 15.4,
+      "blinks": [
+        [
+          13,
+          75,
+          137
+        ],
+        [
+          28,
+          94,
+          149
+        ]
+      ],
+      "doubt": 1,
+      "gain": 1.0,
+      "hit": 36,
+      "pair": [
+        "nai",
+        "eli"
+      ],
+      "room": "taxi",
+      "spacing": 188,
+      "variant": 0,
+      "version": "nex-duet/1",
+      "voice": 5,
+      "wait": 17
+    },
+    "mode": "live",
+    "mp4": false,
+    "nex": "8a8c3572a41627c0a0eaf885051bb35556f1a019394c4f9194739308c9fcc21a",
+    "preview": [
+      36,
+      61,
+      106,
+      120
+    ],
+    "sources": {
+      "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+      "beat.nex": "cb8225e6046a51912833ca79552814d59a1d232d27f59a6b3c9b501a1b3935ec",
+      "direction_pair.py": "9ef2af1c9844ad61182d41c286f3670c17678b672f092ad005534b1641fa0e1b",
+      "edge": "d3d5e2debb2810f74761c15f9de0a495951afc86a543315af7b92f4ab444dad7",
+      "layout": "2da2bffdb779c559fcbbd885fc1c3b5f2604e332cd19a0db3ebbeeea727ae868",
+      "pair.py": "898e705cdeab3f31159fe45bd4e10768f2d21217eb82c00c1b19636e4904fa81",
+      "plate": "26b7577baceb0374c7dfee43980af3b659f5d1ba13f781aecf44e6a4f3dd19bd",
+      "read.nex": "27217fb296e2afa6085dca404fff549799621063b8753badf2eaa048548fea81",
+      "scene.py": "7feb519e92bf82a8cff86f5527e51dff0f2a40a4c3f644a944b2bb2d54b99c75"
+    }
+  },
+  "runs": [
+    {
+      "copied": [],
+      "count": 4,
+      "first": 0,
+      "rss_bytes": 454672384,
+      "seconds": 3.5850567501038313,
+      "unet": 0
+    }
+  ]
+}
