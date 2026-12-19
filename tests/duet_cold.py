@@ -24,7 +24,26 @@ def probe(path):
             and abs(float(a['duration'])-8)<.024,'audio timing')
 
 
-def check(nex,pause,folder,plate,warm=False):
+def verify_sample(sample,film):
+    # The first render owns the cold sampling. Both film segments are
+    # read-only replays. Compare frames on both sides of the boundary.
+    recorded=m.manifest(sample/'result.json')
+    ticks=[0,38,39,159]
+    expected=dict(film['identity'],preview=ticks,mp4=False)
+    require(recorded['identity']==expected,'different sample inputs')
+    require(len(recorded['runs'])==1 and len(recorded['frames'])==4,'sample length')
+    run=recorded['runs'][0]
+    require(run['first']==0 and run['count']==4 and not run['copied'] and run['unet']>0,
+            'not a fresh sample')
+    require(all(r['unet']==0 and not r['copied'] for r in film['runs']),'sampled during replay')
+    for k,frame in zip(ticks,recorded['frames']):
+        path=sample/f'frame_{k:03d}.png'
+        require(frame==film['frames'][k] and not path.is_symlink() and digest(path)==frame['sha256'],
+                'sample differs from film')
+    return run['unet']
+
+
+def check(nex,pause,folder,plate,warm=False,sample=None):
     early=m.manifest(pause)
     film=m.manifest(folder/'result.json')
     ident=film['identity']
@@ -42,13 +61,15 @@ def check(nex,pause,folder,plate,warm=False):
             not receipt['free'] and len(receipt['people'])==len(receipt['stages'])==2 and
             receipt['weights']==s.plate.WEIGHTS,'input changed')
     load(plate,'plate',receipt)
+    require(len(film['frames'])==160,'incomplete')
+    require(not (warm and sample is not None),'separate sample requires a cold run')
     if not warm:
         stages=receipt['stages']
         require(receipt['backend']==ident['backend']=='cpu' and all(len(group)>=2 for group in stages)
                 and all(not r['cached'] for group in stages for r in group),'expected a cold CPU run')
         steps=sum(r['unet'] for group in stages for r in group)+spec['job']['steps']
-        require(steps==receipt['unet']==early['runs'][0]['unet'],'sampling accounting')
-    require(len(film['frames'])==160,'incomplete')
+        sampled=early['runs'][0]['unet'] if sample is None else verify_sample(sample,film)
+        require(steps==receipt['unet']==sampled,'sampling accounting')
     for k,frame in enumerate(film['frames']):
         require(frame['tick']==k and frame['sha256']==digest(folder/f'frame_{k:03d}.png') and
                 frame['minimum']>.12 and 0<=frame['residual']<.06,'bad frame')
@@ -69,5 +90,6 @@ if __name__=='__main__':
     p.add_argument('nex',type=Path)
     p.add_argument('root',type=Path)
     p.add_argument('plate',type=Path)
+    p.add_argument('--sample',type=Path,help='cold four-frame pass preceding the replay')
     a=p.parse_args()
-    check(a.nex,a.root/'pause.json',a.root/'film',a.plate)
+    check(a.nex,a.root/'pause.json',a.root/'film',a.plate,sample=a.sample)

@@ -1,12 +1,14 @@
 """Duet language, timing, geometry, continuity, edit scope and published evidence."""
 import argparse
+import json
+import tempfile
 from pathlib import Path
 import sys
 
 import numpy as np
 
 from duet_measure import FILMS, SAMPLES, measure, picture, media, split
-from duet_cold import probe
+from duet_cold import probe, verify_sample
 from duet_tokens import cases, BATCH
 import scene as s
 from takes import compile_list
@@ -19,6 +21,42 @@ def reject(fn,*args):
     except ValueError:
         return
     raise AssertionError('unexpected acceptance')
+
+
+def sample_contract():
+    # Unit fixture for the witness verifier only. The real CPU job must
+    # separately generate the actors, PNGs and 39 + 121 film from scratch.
+    ticks=[0,38,39,159]
+    with tempfile.TemporaryDirectory() as td:
+        folder=Path(td)
+        frames=[dict(tick=k) for k in range(160)]
+        for k in ticks:
+            f=folder/f'frame_{k:03d}.png'
+            f.write_bytes(bytes([k]))
+            frames[k]['sha256']=digest(f)
+        film=dict(identity=dict(inputs='set',preview=None,mp4=True),frames=frames,
+                  runs=[dict(unet=0,copied=[]) for _ in range(2)])
+        run=dict(count=4,first=0,unet=6,copied=[])
+        sample=dict(identity=dict(film['identity'],preview=ticks,mp4=False),
+                    runs=[run],frames=[frames[k] for k in ticks])
+        path=folder/'result.json'
+        path.write_text(json.dumps(sample))
+        assert verify_sample(folder,film)==6
+        for patch in ({'unet':0},{'copied':[0]},{'count':3},{'first':1}):
+            path.write_text(json.dumps(dict(sample,runs=[dict(run,**patch)])))
+            reject(verify_sample,folder,film)
+        path.write_text(json.dumps(sample))
+        reject(verify_sample,folder,dict(film,identity=dict(film['identity'],inputs='other')))
+        for r in film['runs']:
+            r['unet']=1
+            reject(verify_sample,folder,film)
+            r['unet']=0
+        for k in ticks:
+            f=folder/f'frame_{k:03d}.png'
+            f.write_bytes(b'changed')
+            reject(verify_sample,folder,film)
+            f.write_bytes(bytes([k]))
+    print('PASS four witnesses, sample provenance, resumed sampling and byte drift refusals')
 
 
 def contracts(nex):
@@ -174,6 +212,7 @@ if __name__=='__main__':
     a=p.parse_args()
     if not __debug__:
         raise SystemExit('enable assertions')
+    sample_contract()
     contracts(a.nex)
     if a.probe or a.study:
         evidence(a.nex,HERE/'study',a.probe)

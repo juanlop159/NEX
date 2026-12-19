@@ -93,3 +93,22 @@ python3 tests/duet_tokens.py "$NEX"
 ```
 
 La primera prueba requiere FFmpeg y ffprobe. La segunda usa las observaciones de Vision guardadas. La tercera requiere tiktoken con su vocabulario. [SHA256SUMS](study/SHA256SUMS) cubre los archivos de estudio. [duet_transfer.py](../../tests/duet_transfer.py) valida el traslado privado de una toma con el mismo código. El [flujo de Ubuntu](../../.github/workflows/neural-duet.yml) solicita desde cero el taxi, una pausa y recuperación con los pesos verificados. El resultado se consulta por commit en Actions.
+
+### Pausar con el reparto inicialmente vacío
+
+La pausa exige una escena que ya se pueda reproducir. El flujo de Ubuntu crea esa escena al pedir cuatro PNG desde texto, con carpetas nuevas. Los cuadros 38 y 39 quedan a los lados del corte de recuperación. Las dos llamadas posteriores deben reutilizar la escena sin ejecutar difusión ni copiar cuadros de otra toma.
+
+```sh
+# Desde la raíz, en Linux x86-64 y con los pesos verificados en $PESOS
+rodar() {
+  python3 tools/duet/scene.py 'Nai Eli taxi' --nex bin/nex-linux-amd64 --render \
+    --cache reparto --set taxi --backend cpu --weights "$PESOS" "$@"
+}
+rodar --out resultado/sample --preview 0 38 39 159
+rodar --out resultado/film --mp4 --replay --pause-after 39
+cp resultado/film/progress.json resultado/pause.json
+rodar --out resultado/film --mp4 --replay --resume
+python3 tests/duet_cold.py bin/nex-linux-amd64 resultado taxi --sample resultado/sample
+```
+
+La prueba exige que las etapas de los dos actores se hayan muestreado sin caché, que sus pasos y los de la escena sumen el total de la primera orden y que los cuatro PNG coincidan con la película de 160 cuadros. Una prueba con pesos o escenas ya preparados no acredita este caso.
