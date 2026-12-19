@@ -256,3 +256,12 @@ eyelid pose, 24 held-out diffusion targets and checkpoint recovery. Gate
 further work on unseen prompts and actors, recovery of fully hidden
 surfaces, a stronger first interval, deformation under expression,
 independent external Ubuntu execution and longer action sequences.
+
+### Motion-compensated facial texture
+
+[Steady portrait trial](tools/neural/STEADY.md) tracks temporal second
+differences on the clean actor and the decoded composite, separately.
+Preserve the original endpoints, marked blinks and masked foreground.
+Test more expressions, identities and camera speeds before enabling the
+pass by default. External Linux generation and independent visual
+comparisons remain separate gates.
