@@ -54,7 +54,39 @@ def soften(pixels,part):
     alpha=np.clip(mean(slope)*guide+mean(p-slope*g),0,1)
     alpha[d>10]=1
     alpha[d==0]=0
-    return alpha
+    # Recover fractional coverage at the rim. A bright studio can show
+    # between dark curls. Estimate the two colours from opposite banks
+    # of the trimap, then project the pixel onto their local colour line.
+    def bank(mask):
+        _,labels=cv2.distanceTransformWithLabels(mask.astype('uint8'),cv2.DIST_L2,5,
+                                                labelType=cv2.DIST_LABEL_PIXEL)
+        values=np.zeros((int(labels.max())+1,3),'f')
+        values[labels[~mask]]=pixels[~mask]
+        return cv2.GaussianBlur(values[labels],(0,0),2.)
+    outside=cv2.distanceTransform(1-part,cv2.DIST_L2,5)
+    if d.max()>14 and outside.max()>8:
+        fg=bank(d<14)
+        bg=bank(outside<8)
+        axis=fg-bg
+        diff=(axis*axis).sum(2)
+        fraction=np.clip(((pixels-bg)*axis).sum(2)/np.maximum(diff,1),0,1)
+        certainty=smooth((diff-550)/4200)*smooth((17-d)/6)*smooth((7-outside)/7)
+        # Unassociated edge colours still contain the original light.
+        # Suppress that spill where it is brightest in the new night.
+        light=smooth((bg.mean(2)-fg.mean(2))/65)
+        residual=np.linalg.norm(pixels-bg-fraction[...,None]*axis,axis=2)
+        certainty*=1-.92*smooth((residual-12)/42)
+        alpha+=certainty*(fraction**(1+1.2*light)-alpha)
+        # Keep saturated contours (e.g. ears) when neither bank is a
+        # good colour match. Remove achromatic gaps in textured dark hair.
+        saturation=np.ptp(pixels,axis=2).astype('f')
+        colour=smooth((saturation-36)/45)
+        alpha=np.maximum(alpha,colour*smooth(d/4.))
+        shade=cv2.erode(guide,np.ones((31,31),np.uint8))
+        spill=smooth((guide-.60)/.34)*smooth((.42-shade)/.23)
+        alpha*=1-spill*(1-colour)*smooth((24-d)/10)*smooth((bg.mean(2)-115)/88)
+        alpha=cv2.GaussianBlur(alpha,(3,3),.55)
+    return np.clip(alpha,0,1)
 
 
 class Backdrop:
