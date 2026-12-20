@@ -117,7 +117,7 @@ def movie(nex,source,base,film):
     assert doc['programs']==fingerprint(nex)
     assert doc['volume'] and not prior.get('volume')
     assert doc['source']==prior['source']==sha(source/'result.json')
-    for key in ('stages','parent','timing','plan','cue','side','rain','eyelid','reflections','alignment'):
+    for key in ('stages','parent','timing','plan','cue','side','rain','eyelid','reflections','alignment','iris'):
         assert doc[key]==prior[key],key
     n=doc['plan']['frames']
     for folder,item in [(base,prior),(film,doc)]:

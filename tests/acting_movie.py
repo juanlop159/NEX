@@ -93,7 +93,7 @@ def decode(folder,n):
 def compare_light(folder,base,doc,n):
     other=read(base/'result.json')
     assert doc['reflections'] and not other['reflections']
-    assert all(doc[k]==other[k] for k in ('programs','source','plan','timing','cue','parent','alignment','eyelid'))
+    assert all(doc[k]==other[k] for k in ('programs','source','plan','timing','cue','parent','alignment','eyelid','iris'))
     assert doc['audio']['stems']==other['audio']['stems']
     assert stream(folder/'film.mp4','0:a','adts')==stream(base/'film.mp4','0:a','adts')
     frames(base,other,n)
@@ -131,7 +131,7 @@ def compare_eyelid(folder,variant,doc,n):
     assert not doc['eyelid'] and alt['eyelid']
     assert all(doc[key]==alt[key] for key in (
         'version','source','programs','parent','stages','plan','timing','cue',
-        'alignment','reflections','minimum_step','side','rain','backend','preview'))
+        'alignment','iris','reflections','minimum_step','side','rain','backend','preview'))
     assert sha(variant/'cue.json')==doc['cue']
     assert doc['audio']['stems']==alt['audio']['stems']
     wav(variant,alt,n,doc['plan']['accent'])
@@ -166,6 +166,14 @@ def audit(a):
     assert doc['version']=='nex-directed/1' and not doc['preview']
     assert doc['programs']==fingerprint(a.nex) and doc['source']==sha(a.source/'result.json')
     assert doc['parent']==parent['parent']==sha(a.source/'assets/actor/actor.json')
+    if doc['iris'] is not None:
+        from types import SimpleNamespace
+        from performance import identity
+        from registration import register
+        _,_,face,alignment,_,target=identity(SimpleNamespace(nex=a.nex,source=a.source))
+        assert doc['alignment']==alignment
+        _,_,fit=register(a.nex,a.source/'assets/actor/subject.png',target[2],face['style'],alignment)
+        assert fit==doc['iris']
     for i,name in enumerate(('actor','pose','scene')):
         where=a.source/'assets'/name
         record=where/(name+'.json')
@@ -187,7 +195,7 @@ def audit(a):
     if a.preview:
         stills=read(a.preview/'result.json')
         assert stills['preview'] and stills['audio'] is None and stills['exports'] is None
-        assert all(stills[k]==doc[k] for k in ('programs','source','plan','cue','reflections','eyelid'))
+        assert all(stills[k]==doc[k] for k in ('programs','source','plan','cue','reflections','eyelid','iris'))
         for f in stills['frames']:
             assert sha(picture(a.preview,f['tick']))==f['sha256'] and f==doc['frames'][f['tick']]
         report['photos']=len(stills['frames'])
@@ -205,6 +213,7 @@ def audit(a):
     if a.resume:
         repeat=read(a.resume/'result.json')
         frames(a.resume,repeat,n)
+        assert repeat['iris']==doc['iris']
         assert repeat['programs']==doc['programs'] and repeat['source']==doc['source']
         assert 0<len(repeat['reused'])<n and repeat['frames']==doc['frames']
         assert repeat['exports']==doc['exports'] and repeat['audio']['stems']==doc['audio']['stems']
@@ -212,6 +221,7 @@ def audit(a):
     if a.remix:
         sound=read(a.remix/'result.json')
         frames(a.remix,sound,n)
+        assert sound['iris']==doc['iris']
         assert sound['programs']==doc['programs'] and sound['source']==doc['source']
         assert sound['plan']['voice']!=plan['voice'] and sound['frames']==doc['frames']
         assert sound['reused']==list(range(n))
@@ -224,6 +234,7 @@ def audit(a):
     if a.edit:
         changed=read(a.edit/'result.json')
         frames(a.edit,changed,n)
+        assert changed['iris']==doc['iris']
         assert changed['programs']==doc['programs'] and changed['source']==doc['source']
         assert changed['plan']['turns']!=plan['turns']
         assert bool(doc['volume'])==bool(changed['volume'])
