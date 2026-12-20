@@ -1,0 +1,15 @@
+# Keep only the indices that got worse, without rounding measurements.
+# A direction of 1 prefers higher values. -1 prefers lower values.
+use "../../lib/json.nex";
+fn main() {
+    let rows=json_parse(read("pairs.json"));
+    assert(len(rows)>0 && len(rows)<=4096);
+    let i=0;
+    while i<len(rows) {
+        let r=rows[i];
+        assert(len(r)==3 && (r[2]==1 || r[2]==0-1));
+        if (r[1]-r[0])*r[2]<0 {print(i);}
+        i=i+1;
+    }
+    return 0;
+}

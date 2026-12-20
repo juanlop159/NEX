@@ -8,11 +8,12 @@ import subprocess
 import tiktoken
 
 
-def measure(exe):
+def measure(exe,skin=False):
     codec=tiktoken.get_encoding('o200k_base')
     messages={}
+    program='tests/lumen_relief_review.py' if skin else 'tests/lumen_eyes_review.py'
     for mode,flags in [('detail',['--details']),('alerts',[])]:
-        cmd=['python3','tests/lumen_eyes_review.py',str(exe),'--gate',*flags]
+        cmd=['python3',program,str(exe),'--gate',*flags]
         proc=subprocess.run(cmd,text=True,capture_output=True,timeout=300)
         assert proc.returncode in (0,3),proc.stderr
         fields=[shlex.join(cmd),proc.stdout.rstrip('\n'),proc.stderr.rstrip('\n')]
@@ -28,10 +29,12 @@ def measure(exe):
         for medium,groups in media.items():
             for key,info in groups.items():
                 total+=1
-                if info['after']>info['before']:
+                higher=key=='correlation'
+                if (info['after']<info['before'] if higher else info['after']>info['before']):
                     out=exceptions.setdefault(name+'.'+medium,{})
                     out[key]=float(format(info['after']-info['before'],'.4g'))
-    assert total==48 and messages['alerts']['reply']==dict(checked=total,worse=exceptions)
+    assert total==(72 if skin else 48)
+    assert messages['alerts']['reply']==dict(checked=total,worse=exceptions)
     assert messages['detail']['exit']==messages['alerts']['exit']==(3 if exceptions else 0)
     assert messages['alerts']['tokens']<messages['detail']['tokens']
     return dict(encoding='o200k_base',messages=messages)
@@ -42,4 +45,6 @@ if __name__=='__main__':
         raise SystemExit('enable assertions')
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('nex',type=Path)
-    print(json.dumps(measure(p.parse_args().nex),separators=(',',':'),allow_nan=False))
+    p.add_argument('--skin',action='store_true',help='also include registered cheek scores')
+    args=p.parse_args()
+    print(json.dumps(measure(args.nex,args.skin),separators=(',',':'),allow_nan=False))

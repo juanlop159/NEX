@@ -12,7 +12,7 @@ from lumen_pupils import check,HERE
 from ocular import Geometry
 
 
-def collect(nex,name,job,src,before,cache,decoded,sibling=False):
+def collect(nex,name,job,src,before,cache,decoded,sibling=False,shots=None):
     base,specs,rows,_=control(nex,src)
     turn=job/'turn'
     parent=m.manifest(before/'result.json')
@@ -40,6 +40,18 @@ def collect(nex,name,job,src,before,cache,decoded,sibling=False):
         decoded=before/'decoded.jsonl'
     paths={'png':[decoded if portable else before/'obs.jsonl',turn/'obs.jsonl'],
            'mp4':[decoded,turn/'decoded.jsonl']}
+    if shots:
+        assert sibling and decoded==before/'decoded.jsonl'
+        receipt=m.manifest(shots/'receipt.json')
+        assert receipt['version']=='nex-shots/1'
+        videos=[]
+        paths['mp4']=[]
+        for label,folder in [('before',before),('after',turn)]:
+            output=receipt['outputs'][label]
+            assert output['source']==digest(folder/'result.json')
+            videos.append(digest(shots/(label+'.mp4')))
+            assert videos[-1]==output['sha256']
+            paths['mp4'].append(shots/(label+'.jsonl'))
     points={k:[obs(p) for p in pair] for k,pair in paths.items()}
     assert all(sorted(seq)==list(range(280)) for pair in points.values() for seq in pair)
     chart=Geometry(nex,cache,base['identity'],specs,index,lumen['subject'])
@@ -131,16 +143,19 @@ if __name__=='__main__':
     p.add_argument('--measure',nargs=5,metavar=('NAME','JOB','CONTROL','NIGHT','CACHE'))
     p.add_argument('--decoded',type=Path,help='original decoded MP4 observations')
     p.add_argument('--sibling',action='store_true',help='compare paired eye revisions with and without --skin')
+    p.add_argument('--shots',type=Path,help='use paired films and their own two Vision logs with --sibling')
     args=p.parse_args()
     exe=args.nex.resolve()
     if args.measure:
         if not args.records or args.records.exists():
             p.error('specify a new --records directory')
         name,*paths=args.measure
-        docs=list(collect(exe,name,*map(Path,paths),args.decoded,args.sibling))
+        if args.shots and (not args.sibling or args.decoded):
+            p.error('--shots requires --sibling without --decoded')
+        docs=list(collect(exe,name,*map(Path,paths),args.decoded,args.sibling,args.shots))
     else:
-        if args.decoded or args.sibling:
-            p.error('--decoded and --sibling require --measure')
+        if args.decoded or args.sibling or args.shots:
+            p.error('--decoded, --sibling and --shots require --measure')
         folder=args.records or HERE/'measurements/eyes'
         docs=[json.loads(f.read_bytes()) for f in sorted(folder.glob('*.json'))]
         if not args.records:
