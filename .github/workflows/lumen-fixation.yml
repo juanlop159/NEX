@@ -56,6 +56,19 @@ jobs:
           echo '987b58c430a688a18c56eba499b4e75aca5c09be4ee12af27d34b86f58bd211e  input.zip' | sha256sum -c -
           unzip -q input.zip -d parent
           test "$(cat parent/NEX/NEX/output/commit.txt)" = 7f56831a2201541ce25e6560be390e98a03dbeef
+      - name: Archive both eye shaders before RGB rounding on the disputed frame
+        if: github.event_name == 'push' || inputs.replay
+        shell: bash
+        run: |
+          python tests/lumen_eye_trace.py --trace "$EXE" parent/NEX/NEX/output/set parent/_temp/cast frame180 | tee frame180.json
+          cp frame180.json frame180/trace.json
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' || inputs.replay
+        with:
+          name: eye-trace-${{ github.sha }}
+          path: frame180/
+          retention-days: 4
+          if-no-files-found: error
       - name: Resume four movies and compare previews, stems and all 1120 RGB frames
         if: github.event_name == 'push' || inputs.replay
         shell: bash
@@ -103,9 +116,16 @@ jobs:
           done
           python tests/lumen_sight.py "$EXE" "$ctrl" "$cast" scene/turn matte/turn camera/turn | tee evidence/optics.json
           python tests/lumen_near.py "$EXE" --job "$ctrl" "$cast" scene/turn near/turn camera/turn | tee evidence/partial.json
+          mismatch=0
           for tag in scene matte camera near; do
-            cmp "tools/lumen/measurements/sight-study/$tag.sha256" "evidence/$tag/archive/rgb.sha256"
+            ref="tools/lumen/measurements/sight-study/$tag.sha256"
+            archive="evidence/$tag/archive"
+            python tests/lumen_eye_trace.py --audit "$tag/turn" "$ref" "$archive" > "evidence/$tag/parity.json" || mismatch=1
+            cat "evidence/$tag/parity.json"
+            cmp "$ref" "$archive/rgb.sha256" || mismatch=1
           done
+          cmp frame180/focus.png scene/turn/frame_180.png
+          exit "$mismatch"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
