@@ -1,0 +1,80 @@
+name: NEX wide portrait and audio packet verification on ARM
+on:
+  push:
+    branches: [beta/lumen-panorama]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONUNBUFFERED: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  NEX_CPU_WEIGHTS: stream
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+  EXE: bin/nex-linux-arm64
+jobs:
+  film:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build both engines and verify geometry before fetching weights
+        run: |
+          mkdir -p bin output
+          git rev-parse HEAD > output/commit.txt
+          uname -m > output/arch.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/acting_plan.py "$EXE" | tee output/plan.json
+          python tests/acting_volume.py "$EXE" | tee output/inertia.json
+      - name: Exercise both NEX camera solvers before model provisioning
+        run: |
+          python tests/acting_panorama.py "$EXE" | tee output/plans.json
+          python tests/acting_contour.py "$EXE" | tee output/contour.json
+          python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
+          python tests/acting_shoot.py "$EXE"
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+      - name: Generate the original performance at the verified jazz seed
+        run: |
+          line='der17 alerta izq15 duda frente sonrie cuerdas'
+          /usr/bin/time -v -o output/film.time ./rueda Luz "$line" --seed 5957 \
+            --place 'small jazz club stage, grand piano, amber lamps, midnight' \
+            --cine --contorno --cpu 58 --weights "$RUNNER_TEMP/models" -o shot | tee output/run.json
+          python tests/acting_shoot.py "$EXE" --result shot | tee output/verified.json
+          cp shot/toma/film.mp4 shot/toma/result.json shot/toma/resonance.wav output/
+          cp shot/foto/subject.png shot/noche/assets/scene/scene.png output/
+          cp shot/toma/frame_023.png output/control.png
+      - name: Plan and move the camera without a new model pass
+        run: |
+          ./plano shot | tee output/camera.json
+          ./plano shot --foto 0,23,54,55,76,81,130,159 --cache ready -o photos | tee output/photos.json
+          /usr/bin/time -v -o output/camera.time ./plano shot --cache ready -o wide | tee output/reframe.json
+          cp wide/result.json output/wide.json
+          cp wide/film.mp4 output/wide.mp4
+          cp photos/frame_*.png output/
+          python tests/acting_panorama.py "$EXE" --match shot/noche shot/toma photos wide | tee output/geometry.json
+          python tests/acting_wide_identity.py "$EXE" shot/noche shot/toma wide | tee output/identity.json
+          python tests/acting_wide_export.py --source shot/toma/film.mp4 --film wide | tee output/export.json
+          python tests/acting_wide_export.py --source shot/toma/film.mp4 --work mux-check | tee output/rejections.json
+          python tests/acting_wide_guard.py "$EXE" shot/noche shot/toma photos ready | tee output/guards.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: panorama-arm
+          path: output/
+          retention-days: 7

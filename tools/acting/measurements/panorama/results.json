@@ -1,0 +1,861 @@
+{
+  "source_revision": "851d1f58117fca10bd681e9048b1c21db5a03309",
+  "host": "darwin-arm64",
+  "exe": "d1024a11ad16c9e17af7f446d7a7d55006585b190df9c55dec42591a377100ac",
+  "tools": {
+    "entrega": "7bec91f9d65ccd4df0ae6cce6846453d829b355ee33884a70fb893fea95bfac2",
+    "panorama.nex": "b19e6a211ba4bd33149583b98e7f10bfa4c9ca098a3d06abb4ee7a1b34783032",
+    "panorama.py": "78719e987fcc934aea3d153c02cd4a7510213851cd64f7dbace11642f2ef177f",
+    "plano": "a2c2cfc7442a739e1e247cb45a24fffcf75cc829d5b939bb4dfd3ed66ffed132",
+    "wide_export.py": "a4cf457f93ac12cfca98271ed2974b91275fd6b25df99cb2c79cf7567136861d"
+  },
+  "scenes": {
+    "jazz": {
+      "source": "9eeab9f870b8b06f38c0782715ba6476f7d12e3941730bc78be2cf4fca22fc07",
+      "plan": {
+        "frames": 160,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.9866469956449623,
+          "left": 384,
+          "span": 512,
+          "target": null,
+          "top": 4,
+          "x": -32
+        },
+        "min_contrast": [
+          0.078563,
+          0.979958
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "correction": null,
+      "strict": {
+        "render": {
+          "frames": 160,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "276672f5077a39e5d07c18c0b87c48186783d1e0c716c7b4e1395fdeedf1035c"
+        },
+        "identity": {
+          "frames": 160,
+          "shift": -32,
+          "iris": "within_radius",
+          "closed": [
+            54,
+            55,
+            79,
+            80,
+            132,
+            133
+          ],
+          "yaw": [
+            -15.0,
+            17.0
+          ],
+          "eye_pixels": [
+            142186,
+            152759
+          ],
+          "mouth_pixels": 397505,
+          "opaque_pixels": 30120088,
+          "changes": 0
+        },
+        "export": {
+          "mp4": "276672f5077a39e5d07c18c0b87c48186783d1e0c716c7b4e1395fdeedf1035c",
+          "rgb": "82fd70dc0d04bb5ca297ae194ec5dd258794e2fb8dc866e9aee5809c502362b5",
+          "frames": 160,
+          "samples": 384000,
+          "packets": 376,
+          "aac_packets_sha256": "ecc06ac63de78db408e5790a4a71faa5df0f909ff9c6df165313b736ef10b2d9",
+          "max_frame_mae": 1.1232446971844294,
+          "last_frame_mae": 1.020462785808768
+        },
+        "wall": 17.39,
+        "rss": 229507072
+      },
+      "crown": {
+        "render": {
+          "frames": 160,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "69a966bf3fbb8e91d54aaf14409827393d2ecb5b9eeb8000ed40883ba1a10aa0"
+        },
+        "border": {
+          "frames": 160,
+          "changed_frames": 160,
+          "unchanged_frames": 0,
+          "changed_pixels": 31330,
+          "peak_pixels": 220,
+          "peak_limit": 4515,
+          "last_row": 5,
+          "outside": 0,
+          "eyes": [
+            142186,
+            152759
+          ],
+          "mouth": 397505,
+          "closed": [
+            54,
+            55,
+            79,
+            80,
+            132,
+            133
+          ],
+          "aac_packets": 376
+        },
+        "export": {
+          "mp4": "69a966bf3fbb8e91d54aaf14409827393d2ecb5b9eeb8000ed40883ba1a10aa0",
+          "rgb": "94ed3b31a3879e8d7a6efd3f4f93afa9922d78deffc121dd8c3321702831ea46",
+          "frames": 160,
+          "samples": 384000,
+          "packets": 376,
+          "aac_packets_sha256": "ecc06ac63de78db408e5790a4a71faa5df0f909ff9c6df165313b736ef10b2d9",
+          "max_frame_mae": 1.1250767668178383,
+          "last_frame_mae": 1.0203712561413454
+        },
+        "wall": 20.06,
+        "rss": 215515136
+      }
+    },
+    "costa": {
+      "source": "abe1cf814a02bcc9a4c4feccb02b0d5fd570631a6f91e4b5bcda6eec7a280083",
+      "plan": {
+        "frames": 280,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.9077872982073911,
+          "left": 0,
+          "span": 576,
+          "target": null,
+          "top": 36,
+          "x": 384
+        },
+        "min_contrast": [
+          0.512014,
+          0.920918
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "correction": null,
+      "strict": {
+        "render": {
+          "frames": 280,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "ee2ac23ae4725d41ab4a4a01288af516700beb617e28c0edbeaf648e84e08585"
+        },
+        "identity": {
+          "frames": 280,
+          "shift": 384,
+          "iris": "bilateral",
+          "closed": [
+            18,
+            19,
+            77,
+            78,
+            161,
+            162,
+            225,
+            226,
+            260,
+            261
+          ],
+          "yaw": [
+            -20.0,
+            16.0
+          ],
+          "eye_pixels": [
+            204401,
+            171899
+          ],
+          "mouth_pixels": 524177,
+          "opaque_pixels": 30758685,
+          "changes": 0
+        },
+        "export": {
+          "mp4": "ee2ac23ae4725d41ab4a4a01288af516700beb617e28c0edbeaf648e84e08585",
+          "rgb": "8e2d8de9b581d5d97a735165daed628b5e29121177f9294bdef4be8442c5305f",
+          "frames": 280,
+          "samples": 672000,
+          "packets": 658,
+          "aac_packets_sha256": "dc3b6e7757a07830696dfa3cf707c24170835fb7c6371e18291ab157dd1cea6d",
+          "max_frame_mae": 0.9370246362433863,
+          "last_frame_mae": 0.8078327251039304
+        },
+        "wall": 31.84,
+        "rss": 215285760
+      },
+      "crown": {
+        "render": {
+          "frames": 280,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "fb876ad5ed683dc83a8727e89b49bb6a7eccb48f48fb712683fab465e790e17a"
+        },
+        "border": {
+          "frames": 280,
+          "changed_frames": 280,
+          "unchanged_frames": 0,
+          "changed_pixels": 363252,
+          "peak_pixels": 1405,
+          "peak_limit": 4515,
+          "last_row": 52,
+          "outside": 0,
+          "eyes": [
+            204401,
+            171899
+          ],
+          "mouth": 524177,
+          "closed": [
+            18,
+            19,
+            77,
+            78,
+            161,
+            162,
+            225,
+            226,
+            260,
+            261
+          ],
+          "aac_packets": 658
+        },
+        "export": {
+          "mp4": "fb876ad5ed683dc83a8727e89b49bb6a7eccb48f48fb712683fab465e790e17a",
+          "rgb": "a467727316136e0a30baf96661b6174ca78102925ace69460a1ad4abf75e7101",
+          "frames": 280,
+          "samples": 672000,
+          "packets": 658,
+          "aac_packets_sha256": "dc3b6e7757a07830696dfa3cf707c24170835fb7c6371e18291ab157dd1cea6d",
+          "max_frame_mae": 0.937306606670446,
+          "last_frame_mae": 0.8107838187358276
+        },
+        "wall": 33.34,
+        "rss": 226459648
+      }
+    },
+    "nai": {
+      "source": "3689b279204cb7d5781a486c14318aa96535f701ebfdd054ff097c9a0f094d06",
+      "plan": {
+        "frames": 160,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.9660797249578208,
+          "left": 384,
+          "span": 512,
+          "target": null,
+          "top": 4,
+          "x": 0
+        },
+        "min_contrast": [
+          0.380289,
+          0.932787
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "correction": null,
+      "strict": {
+        "render": {
+          "frames": 160,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "7136b7c7c8cbfafc42a62d84279fcde6b89b53b04314621a736743311346f746"
+        },
+        "identity": {
+          "frames": 160,
+          "shift": 0,
+          "iris": "within_radius",
+          "closed": [
+            54,
+            55,
+            79,
+            80,
+            132,
+            133
+          ],
+          "yaw": [
+            -19.0,
+            18.0
+          ],
+          "eye_pixels": [
+            116017,
+            122625
+          ],
+          "mouth_pixels": 418507,
+          "opaque_pixels": 24012769,
+          "changes": 0
+        },
+        "export": {
+          "mp4": "7136b7c7c8cbfafc42a62d84279fcde6b89b53b04314621a736743311346f746",
+          "rgb": "27d1852a3f5d7e60b0aa886614401b3f7a4b669fe7d01764a17f0a1f527e2538",
+          "frames": 160,
+          "samples": 384000,
+          "packets": 376,
+          "aac_packets_sha256": "1abb7c0e9e7cbde56b079c4c220d4d057089f2bc158d4b6c28c9514a442afaa7",
+          "max_frame_mae": 1.1915501877834467,
+          "last_frame_mae": 1.09516797170257
+        },
+        "wall": 17.82,
+        "rss": 200261632
+      },
+      "crown": {
+        "render": {
+          "frames": 160,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "c0a2fc3e7d7e640b81330e2770f9a2bb249678e94e83bf87c130098742106ef7"
+        },
+        "border": {
+          "frames": 160,
+          "changed_frames": 160,
+          "unchanged_frames": 0,
+          "changed_pixels": 51975,
+          "peak_pixels": 388,
+          "peak_limit": 4515,
+          "last_row": 29,
+          "outside": 0,
+          "eyes": [
+            116017,
+            122625
+          ],
+          "mouth": 418507,
+          "closed": [
+            54,
+            55,
+            79,
+            80,
+            132,
+            133
+          ],
+          "aac_packets": 376
+        },
+        "export": {
+          "mp4": "c0a2fc3e7d7e640b81330e2770f9a2bb249678e94e83bf87c130098742106ef7",
+          "rgb": "ecdf363213d74cb57df77a268695c303be630d88d23548f6a9588b1dcd1213c4",
+          "frames": 160,
+          "samples": 384000,
+          "packets": 376,
+          "aac_packets_sha256": "1abb7c0e9e7cbde56b079c4c220d4d057089f2bc158d4b6c28c9514a442afaa7",
+          "max_frame_mae": 1.193114311696901,
+          "last_frame_mae": 1.0941139042422525
+        },
+        "wall": 18.9,
+        "rss": 238895104
+      }
+    },
+    "ines": {
+      "source": "771e1390115a468165dac1cf5fc29b6b69ceaf41f3b502091205b1bd098acdca",
+      "plan": {
+        "frames": 280,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.9620305559353242,
+          "left": 384,
+          "span": 512,
+          "target": null,
+          "top": 4,
+          "x": 0
+        },
+        "min_contrast": [
+          0.187521,
+          0.931009
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "correction": null,
+      "strict": {
+        "render": {
+          "frames": 280,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "63cef6501ad1b397a8e4fdbdb8b8d221f1e1f0a3d3bfa228ea20085fb729dc13"
+        },
+        "identity": {
+          "frames": 280,
+          "shift": 0,
+          "iris": "chromatic",
+          "closed": [
+            18,
+            19,
+            77,
+            78,
+            161,
+            162,
+            225,
+            226,
+            260,
+            261
+          ],
+          "yaw": [
+            -18.0,
+            16.0
+          ],
+          "eye_pixels": [
+            311923,
+            282070
+          ],
+          "mouth_pixels": 1036950,
+          "opaque_pixels": 58248184,
+          "changes": 0
+        },
+        "export": {
+          "mp4": "63cef6501ad1b397a8e4fdbdb8b8d221f1e1f0a3d3bfa228ea20085fb729dc13",
+          "rgb": "52584756177e7017b23607f6ba698ff2dc740e7f77746ea1dd9163b9304481fb",
+          "frames": 280,
+          "samples": 672000,
+          "packets": 658,
+          "aac_packets_sha256": "94b65a5a9098f5095b9e6eae1b142546d426d9de0c274c825ad9198b888e6141",
+          "max_frame_mae": 1.2572736559901738,
+          "last_frame_mae": 1.0332023868575209
+        },
+        "wall": 35.27,
+        "rss": 228409344
+      },
+      "crown": {
+        "render": {
+          "frames": 280,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "1376d3d1b2720f973b51fd6829bd1453e625edd63965bed2ba68f9c02cb45f74"
+        },
+        "border": {
+          "frames": 280,
+          "changed_frames": 280,
+          "unchanged_frames": 0,
+          "changed_pixels": 96588,
+          "peak_pixels": 409,
+          "peak_limit": 4515,
+          "last_row": 54,
+          "outside": 0,
+          "eyes": [
+            311923,
+            282070
+          ],
+          "mouth": 1036950,
+          "closed": [
+            18,
+            19,
+            77,
+            78,
+            161,
+            162,
+            225,
+            226,
+            260,
+            261
+          ],
+          "aac_packets": 658
+        },
+        "export": {
+          "mp4": "1376d3d1b2720f973b51fd6829bd1453e625edd63965bed2ba68f9c02cb45f74",
+          "rgb": "5825ef2b850d8201be3274bacba95796f11e7b5fb143e42503cd36f11bc491f9",
+          "frames": 280,
+          "samples": 672000,
+          "packets": 658,
+          "aac_packets_sha256": "94b65a5a9098f5095b9e6eae1b142546d426d9de0c274c825ad9198b888e6141",
+          "max_frame_mae": 1.2574079979213908,
+          "last_frame_mae": 1.0325941574546484
+        },
+        "wall": 32.78,
+        "rss": 259194880
+      }
+    },
+    "rodaje": {
+      "source": "3b17871a63f8833fa86ad27449cbb5fb38d317345d0656bf61086d44aeff3cd9",
+      "plan": {
+        "frames": 160,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.8950622279010748,
+          "left": 0,
+          "span": 640,
+          "target": null,
+          "top": 136,
+          "x": 416
+        },
+        "min_contrast": [
+          0.290263,
+          0.839215
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "correction": null,
+      "strict": {
+        "render": {
+          "frames": 160,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "5244bc63d13b9b7a92fe74183d194dabf57655f0446ececaa2932155ca2aba0b"
+        },
+        "identity": {
+          "frames": 160,
+          "shift": 416,
+          "iris": "bilateral",
+          "closed": [
+            54,
+            55,
+            79,
+            80,
+            132,
+            133
+          ],
+          "yaw": [
+            -15.0,
+            12.0
+          ],
+          "eye_pixels": [
+            115507,
+            100785
+          ],
+          "mouth_pixels": 303757,
+          "opaque_pixels": 17036364,
+          "changes": 0
+        },
+        "export": {
+          "mp4": "5244bc63d13b9b7a92fe74183d194dabf57655f0446ececaa2932155ca2aba0b",
+          "rgb": "5c5757728ccb4e91aaada2b83566fe970b221f83191d98dbb0dbc96ccbc3a731",
+          "frames": 160,
+          "samples": 384000,
+          "packets": 376,
+          "aac_packets_sha256": "ee0533232c21acd8c516357d31ca6001799f32e2d53ef123c8a46cd10653caa5",
+          "max_frame_mae": 0.8503770431783825,
+          "last_frame_mae": 0.760331780281557
+        },
+        "wall": 17.16,
+        "rss": 215154688
+      },
+      "crown": {
+        "render": {
+          "frames": 160,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "26cc793243d062ff1231bf37eddfd6902c3dac5771ac24899301a398cc129c65"
+        },
+        "border": {
+          "frames": 160,
+          "changed_frames": 160,
+          "unchanged_frames": 0,
+          "changed_pixels": 208362,
+          "peak_pixels": 1377,
+          "peak_limit": 4515,
+          "last_row": 52,
+          "outside": 0,
+          "eyes": [
+            115507,
+            100785
+          ],
+          "mouth": 303757,
+          "closed": [
+            54,
+            55,
+            79,
+            80,
+            132,
+            133
+          ],
+          "aac_packets": 376
+        },
+        "export": {
+          "mp4": "26cc793243d062ff1231bf37eddfd6902c3dac5771ac24899301a398cc129c65",
+          "rgb": "0fa5a8f909b5aa2fc2a6d417fc79736298e52e0894a27a92d6ad642af4f6c076",
+          "frames": 160,
+          "samples": 384000,
+          "packets": 376,
+          "aac_packets_sha256": "ee0533232c21acd8c516357d31ca6001799f32e2d53ef123c8a46cd10653caa5",
+          "max_frame_mae": 0.8498101497543462,
+          "last_frame_mae": 0.7598261526832956
+        },
+        "wall": 15.88,
+        "rss": 236765184
+      }
+    },
+    "reluz": {
+      "source": "1fb6d41ed2cec855b076eac2c6856c1e7c99d93eac666321021601332c5e9d45",
+      "plan": {
+        "frames": 160,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.8950622279010748,
+          "left": 0,
+          "span": 640,
+          "target": null,
+          "top": 136,
+          "x": 416
+        },
+        "min_contrast": [
+          0.290263,
+          0.839215
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "correction": null,
+      "strict": {
+        "render": {
+          "frames": 160,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "c6bfea9a8a3c8ef74967dfdc7544b31ef9b2d597b7f67e382dc6e59a608bee1f"
+        },
+        "identity": {
+          "frames": 160,
+          "shift": 416,
+          "iris": "bilateral",
+          "closed": [
+            54,
+            55,
+            79,
+            80,
+            132,
+            133
+          ],
+          "yaw": [
+            -15.0,
+            12.0
+          ],
+          "eye_pixels": [
+            115507,
+            100785
+          ],
+          "mouth_pixels": 303757,
+          "opaque_pixels": 17036364,
+          "changes": 0
+        },
+        "export": {
+          "mp4": "c6bfea9a8a3c8ef74967dfdc7544b31ef9b2d597b7f67e382dc6e59a608bee1f",
+          "rgb": "503fb2047f660cc57d6e2a311fa8f70cb50981c09ac4b012b1997048e2aae38c",
+          "frames": 160,
+          "samples": 384000,
+          "packets": 376,
+          "aac_packets_sha256": "db3d563dea21e95aa4e411b1c2e898e30cf7a98ba4b69d061616d4c4016c1a2e",
+          "max_frame_mae": 0.8479145998677249,
+          "last_frame_mae": 0.7544620712868481
+        },
+        "wall": 15.96,
+        "rss": 253788160
+      }
+    },
+    "local": {
+      "source": "e5dca0459dada9fbbceeea4e35c0ece4cd6340a9a283644d94bdabf189fa0f4c",
+      "plan": {
+        "frames": 160,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.9998608752112121,
+          "left": 0,
+          "span": 512,
+          "target": 0.9979166666666666,
+          "top": 4,
+          "x": 384
+        },
+        "min_contrast": [
+          0.532986,
+          0.988458
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "correction": {
+        "accepted": true,
+        "before": 0.531329,
+        "first": 0.527324,
+        "retry": 0.988458
+      },
+      "strict": {
+        "render": {
+          "frames": 160,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "8505fc6c965e9530174ee914367dfeda6edfc3e92a36ae2e899f8b6befc9ea6e"
+        },
+        "identity": {
+          "frames": 160,
+          "shift": 384,
+          "iris": "bilateral",
+          "closed": [
+            54,
+            55,
+            79,
+            80,
+            132,
+            133
+          ],
+          "yaw": [
+            -15.0,
+            12.0
+          ],
+          "eye_pixels": [
+            115507,
+            100785
+          ],
+          "mouth_pixels": 303757,
+          "opaque_pixels": 17661644,
+          "changes": 0
+        },
+        "export": {
+          "mp4": "8505fc6c965e9530174ee914367dfeda6edfc3e92a36ae2e899f8b6befc9ea6e",
+          "rgb": "915d0025b742c5de57e23d22f0196494e26a438dfef92d4b8b955545e4efadc9",
+          "frames": 160,
+          "samples": 384000,
+          "packets": 376,
+          "aac_packets_sha256": "ee0533232c21acd8c516357d31ca6001799f32e2d53ef123c8a46cd10653caa5",
+          "max_frame_mae": 0.9679277092781557,
+          "last_frame_mae": 0.8818403663548753
+        },
+        "wall": 19.48,
+        "rss": 224296960
+      }
+    },
+    "libreria": {
+      "source": "e5dca0459dada9fbbceeea4e35c0ece4cd6340a9a283644d94bdabf189fa0f4c",
+      "plan": {
+        "frames": 160,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.9998608752112121,
+          "left": 0,
+          "span": 512,
+          "target": 0.9979166666666666,
+          "top": 4,
+          "x": 384
+        },
+        "min_contrast": [
+          0.532986,
+          0.988458
+        ],
+        "min_focus": [
+          0.515913,
+          0.982731
+        ]
+      },
+      "correction": null,
+      "strict": {
+        "render": {
+          "frames": 160,
+          "reused": 8,
+          "unet": 0,
+          "mp4": "8505fc6c965e9530174ee914367dfeda6edfc3e92a36ae2e899f8b6befc9ea6e"
+        },
+        "identity": {
+          "frames": 160,
+          "shift": 384,
+          "iris": "bilateral",
+          "closed": [
+            54,
+            55,
+            79,
+            80,
+            132,
+            133
+          ],
+          "yaw": [
+            -15.0,
+            12.0
+          ],
+          "eye_pixels": [
+            115507,
+            100785
+          ],
+          "mouth_pixels": 303757,
+          "opaque_pixels": 17661644,
+          "changes": 0
+        },
+        "export": {
+          "mp4": "8505fc6c965e9530174ee914367dfeda6edfc3e92a36ae2e899f8b6befc9ea6e",
+          "rgb": "915d0025b742c5de57e23d22f0196494e26a438dfef92d4b8b955545e4efadc9",
+          "frames": 160,
+          "samples": 384000,
+          "packets": 376,
+          "aac_packets_sha256": "ee0533232c21acd8c516357d31ca6001799f32e2d53ef123c8a46cd10653caa5",
+          "max_frame_mae": 0.9679277092781557,
+          "last_frame_mae": 0.8818403663548753
+        },
+        "wall": 16.64,
+        "rss": 250888192
+      }
+    }
+  },
+  "commands": {
+    "encoding": "o200k_base",
+    "plan": [
+      {
+        "command": "./plano rodaje/noche rodaje/toma",
+        "tokens": 11
+      },
+      {
+        "command": "./plano rodaje",
+        "tokens": 5
+      }
+    ],
+    "samples": [
+      {
+        "command": "./plano rodaje/noche rodaje/toma --foto 0,23,76,130 -o fotos",
+        "tokens": 24
+      },
+      {
+        "command": "./plano rodaje --foto 0,23,76,130 -o fotos",
+        "tokens": 18
+      }
+    ],
+    "local": [
+      {
+        "command": "./plano local --foco 256,256,360 -o abierto",
+        "tokens": 16
+      },
+      {
+        "command": "./plano local -o abierto",
+        "tokens": 7
+      }
+    ],
+    "mp4": "8505fc6c965e9530174ee914367dfeda6edfc3e92a36ae2e899f8b6befc9ea6e"
+  },
+  "tests": {
+    "recuperar": {
+      "stopped": 23,
+      "wrong_rejected": true,
+      "files": 161,
+      "frames": 160,
+      "reused": 23,
+      "unet": 0,
+      "mp4": "276672f5077a39e5d07c18c0b87c48186783d1e0c716c7b4e1395fdeedf1035c"
+    },
+    "guardas": {
+      "refusals": 6,
+      "checks": [
+        "expected a matching --cine film",
+        "different camera or source",
+        "different frame controls",
+        "different head projection",
+        "different frame_",
+        "different frame.png"
+      ]
+    },
+    "solver": {
+      "cases": 3,
+      "engines": 2,
+      "refusals": 6,
+      "cli_refusals": 9
+    }
+  }
+}

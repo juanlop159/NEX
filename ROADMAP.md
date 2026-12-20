@@ -7,6 +7,8 @@ Use it alongside this measurable development register.
 
 The public register is maintained in [roadmap.json](roadmap.json). Its generated [interactive atlas](docs/index.html) and SVG share one source. Each gate states its bounded scope, prerequisites and evidence or plan. Counts are not overall completion estimates. The historical roadmap below is retained for context.
 
+The [wide shot beta](tools/acting/PANORAMA.md) keeps the existing performance and AAC timeline in a 16:9 frame. Remaining work includes hair edges, believable background extensions and continuous motion evaluation.
+
 The [night contour beta](tools/acting/CONTORNO.md) measures foreground boundaries, occlusion and edit costs. Remaining gates include readable locations, profile anatomy and external reproduction.
 
 The [paired iris and edit beta](tools/acting/AJUSTA.md) checks optical registration, preservation outside the eyelids and shorter instructions for edits. Keep it opt-in while testing additional identities, partial occlusion and cross-platform execution.

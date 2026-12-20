@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Reframe a finished --cine --contorno performance. Plan unless -o is set."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT=Path(__file__).resolve().parent
+HERE=ROOT/'tools/acting'
+sys.path.insert(0,str(HERE))
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+
+
+def plain(path):
+    path=path.absolute()
+    for part in (path,*path.parents):
+        if part.is_symlink() and not (sys.platform=='darwin' and str(part) in ('/tmp','/var')):
+            raise ValueError('linked path')
+    return path.resolve()
+
+
+def numbers(raw):
+    parts=raw.split(',')
+    if not all(p.isascii() and p.isdecimal() and 1<=len(p)<=3 for p in parts):
+        raise argparse.ArgumentTypeError('expected comma-separated integer coordinates or frame numbers')
+    return list(map(int,parts))
+
+
+def signature(nex):
+    from performance import fingerprint,digest
+    import cv2
+    import numpy as np
+    import PIL
+    files=[ROOT/'plano',ROOT/'entrega',HERE/'panorama.nex',HERE/'panorama.py',HERE/'wide_export.py']
+    return dict(renderer=fingerprint(nex),tools={p.name:digest(p) for p in files},
+                host=[platform.system(),platform.machine(),np.__version__,cv2.__version__,PIL.__version__])
+
+
+def produce(a,view,recipe,install):
+    from panorama import Lens,regular
+    from performance import publish,manifest,digest,require
+    from checkpoints import key
+    from depth_keys import rss
+    from PIL import Image
+    from wide_export import export
+    token=key(recipe)
+    dest=a.out
+    if a.cache:
+        if not a.cache.exists():
+            with tempfile.TemporaryDirectory(dir=a.cache.parent) as tmp:
+                init=Path(tmp)/'checkpoints'
+                init.mkdir()
+                publish(init/'identity.json',recipe)
+                install(init,a.cache)
+        require(manifest(regular(a.cache/'identity.json'))==recipe,'different camera or source')
+    lens=Lens(view,a.pelo)
+    frames=[]
+    hits=[]
+    for k in a.foto or range(view.n):
+        src=view.doc['frames'][k]
+        file=dest/f'frame_{k:03d}.png'
+        slot=a.cache/f'{k:03d}' if a.cache else None
+        if slot:
+            require(not slot.is_symlink(),'linked checkpoint')
+        if slot and slot.exists():
+            # Recheck both the original PNG and its head map on a cache hit.
+            regular(view.take/file.name,src['sha256'])
+            view.mask(k)
+            record=manifest(regular(slot/'record.json'))
+            require(record['camera']==token and record['tick']==k and record['input']==src['sha256']
+                    and slot.is_dir(),'changed checkpoint')
+            shutil.copyfile(regular(slot/'frame.png',record['sha256']),file)
+            require(digest(file)==record['sha256'],'corrupt checkpoint')
+            with Image.open(file,formats=['PNG']) as im:
+                require(im.size==(896,504) and im.mode=='RGB','invalid cached photo')
+                im.verify()
+            hits.append(k)
+        else:
+            pixels,ratios=lens.expose(k)
+            Image.fromarray(pixels).save(file,compress_level=2)
+            record=dict(camera=token,tick=k,sha256=digest(file),input=src['sha256'],visibility=ratios)
+            if slot:
+                with tempfile.TemporaryDirectory(dir=a.cache) as tmp:
+                    stage=Path(tmp)/'frame'
+                    stage.mkdir()
+                    shutil.copyfile(file,stage/'frame.png')
+                    publish(stage/'record.json',record)
+                    install(stage,slot)
+        frames.append(record)
+    movie=None if a.foto else export(dest,view.original,view.n)
+    regular(view.original,view.doc['exports']['film.mp4'])
+    regular(view.night/'result.json',view.source)
+    regular(view.take/'result.json',view.movie)
+    require(recipe['programs']==signature(view.exe),'renderer changed during take')
+    report=dict(version='nex-panorama/1',unet=0,frames=frames,preview=bool(a.foto),reused=hits,
+                camera=view.camera,request=recipe,export=movie,seconds=time.monotonic()-a.start,rss_bytes=rss())
+    publish(dest/'result.json',report)
+    return dict(frames=len(frames),reused=len(hits),unet=0,mp4=movie and movie['mp4'])
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('source',type=Path,help='rueda output or prepared night with a matching take')
+    p.add_argument('film',type=Path,nargs='?',help='dirige --cine movie when providing a night')
+    p.add_argument('--foco',type=numbers,default=[0,0,0],help='important plate region X,Y,R in pixels')
+    p.add_argument('--foto',type=numbers,help='select up to 16 frames for preview')
+    p.add_argument('--pelo',action='store_true',help='experimental spill cleanup in the first 56 rows')
+    p.add_argument('--cache',type=Path,help='save or resume checked frames')
+    p.add_argument('-o','--out',type=Path,help='new output folder')
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    a=p.parse_args()
+    a.start=time.monotonic()
+    if not __debug__ or not a.nex.is_file() or not os.access(a.nex,os.X_OK) or a.nex.is_symlink():
+        p.error('build NEX with --scene and enable assertions')
+    if not a.out and (a.foto or a.cache):
+        p.error('export options need a new output')
+    if len(a.foco)!=3 or max(a.foco[:2])>=512 or (a.foco!=[0,0,0] and not 24<=a.foco[2]<=360):
+        p.error('use X,Y in 0..511 and radius in 24..360')
+    if a.foto and (len(set(a.foto))!=len(a.foto) or len(a.foto)>16 or max(a.foto)>=280):
+        p.error('expected up to 16 distinct ticks')
+    try:
+        from panorama import View,require
+        root=plain(a.source)
+        night=plain(root/'noche') if not a.film else root
+        take=plain(a.film or root/'toma')
+        paths=[root]+([take] if a.film else [])
+        for item in paths:
+            require(item.is_dir(),'missing input')
+        if a.out:
+            out=plain(a.out)
+            require(not out.exists() and out.parent.is_dir(),'use a new output')
+            paths.append(out)
+            if a.cache:
+                a.cache=plain(a.cache)
+                require(a.cache.parent.is_dir(),'missing cache parent')
+                paths.append(a.cache)
+        for i,one in enumerate(paths):
+            for two in paths[i+1:]:
+                require(not one.is_relative_to(two) and not two.is_relative_to(one),'overlapping paths')
+        nex=a.nex.resolve()
+        programs=signature(nex)
+        view=View(nex,night,take,a.foco)
+        require(not a.foto or max(a.foto)<view.n,'frame outside source timeline')
+        recipe=dict(version='nex-wide-plan/1',source=view.source,film=view.movie,programs=programs,
+                    focus=a.foco,camera=view.camera,borde=a.pelo,correction=view.correction,
+                    frames=view.n,fps=20,size=[896,504],unet=0)
+        result=dict(camera=view.camera,correction=view.correction,frames=view.n,unet=0,size=[896,504])
+        if a.out:
+            install=runpy.run_path(str(ROOT/'entrega'))['publish']
+            with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+                a.out=Path(tmp)/'output'
+                a.out.mkdir()
+                result=produce(a,view,recipe,install)
+                install(a.out,out)
+        print(json.dumps(result,separators=(',',':'),allow_nan=False))
+    except (ValueError,KeyError,TypeError,IndexError,OSError,ImportError,subprocess.SubprocessError) as exc:
+        p.error(str(exc))
+
+
+if __name__=='__main__':
+    main()
