@@ -8,6 +8,7 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools/acting'))
 from shutter import select,windows,PROGRAM
+from delivery import low_contrast
 
 
 def row(t,*,lid=0,pose=0,speed=0,edge=16,span=85,clip=0):
@@ -42,7 +43,12 @@ def test(exe):
     assert list(windows(160,[0,5,15,159],[4,12]))==[
         [0,1,2],list(range(4,11)),list(range(12,24)),list(range(151,160))]
     assert list(windows(280,[0,1,2],[1,2]))==[[0],[1],list(range(2,11))]
-    print(json.dumps(dict(cases=len(cases),refusals=len(bad)+2,engines=2,window_tests=2)))
+    for left,right,expected in [(53.75,86.8,True),(84,49,True),(54,54,True),(55,90,False),
+                                (52,80,False),(52,79,False),(90,90,False)]:
+        r=row(0,span=left)
+        r[8]=right
+        assert low_contrast([r],0) is expected
+    print(json.dumps(dict(contrast_tests=7,cases=len(cases),refusals=len(bad)+2,engines=2,window_tests=2)))
 
 
 if __name__=='__main__':

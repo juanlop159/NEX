@@ -117,12 +117,11 @@ def main():
     try:
         result=run(args,exe)
         keys=['frames','photos','unet']
-        if result['review']:
-            keys.append('review')
+        keys.extend(k for k in ('review','contrast') if result[k])
         print(json.dumps({k:result[k] for k in keys},separators=(',',':')))
     except (ValueError,KeyError,TypeError,IndexError,OSError,ImportError,EOFError,wave.Error,OverflowError,
             RecursionError,subprocess.SubprocessError) as exc:
-        p.error(str(exc))
+        p.exit(2,'accion: '+str(exc)[:240]+'\n')
 
 
 if __name__=='__main__':

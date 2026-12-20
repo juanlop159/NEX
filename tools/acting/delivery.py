@@ -61,6 +61,12 @@ def pictures(folder,ticks):
     return errors
 
 
+def low_contrast(group,j):
+    # Advisory, in 8-bit gray levels. Darkness can be intentional.
+    small,large=sorted((group[j][5],group[j][8]))
+    return small<55 and (large<55 or small<.65*large)
+
+
 def check(exe,folder,expected=None):
     file=regular(folder/'result.json',expected)
     pinned=digest(file)
@@ -72,6 +78,8 @@ def check(exe,folder,expected=None):
             'different selector or clock')
     def valid(value):
         return type(value) is str and re.fullmatch('[0-9a-f]{64}',value)
+    require(all(k in d for k in ('program','export','files','origin','cascade','beats','cuts','photos')),
+            'incomplete delivery receipt')
     program=d['program']
     export=d['export']
     cells=d['cascade']['cells']
@@ -100,7 +108,10 @@ def check(exe,folder,expected=None):
                 and all(type(row) is list and len(row)==10 and all(type(x) in (int,float) for x in row)
                         for row in group) and [b+row[0] for row in group]==candidates,'invalid candidates')
         rows.append(group)
+    contrast=[]
     for entry,group,j in zip(picks,rows,select(exe,rows),strict=True):
+        if low_contrast(group,j):
+            contrast.append(entry['tick'])
         row=group[j]
         require(entry['beat']+row[0]==entry['tick'] and entry['review'] is (row[1]>.18 or row[2]>2.5),
                 'different photo decision')
@@ -120,7 +131,7 @@ def check(exe,folder,expected=None):
     for name in names:
         regular(folder/name,d['files'][name])
     return dict(frames=n,photos=ticks,mae=errors,audio=residual,unet=0,
-                review=[item['tick'] for item in picks if item['review']])
+                review=[item['tick'] for item in picks if item['review']],contrast=contrast)
 
 
 def bundle(exe,night,take,wide,stage,prior):
