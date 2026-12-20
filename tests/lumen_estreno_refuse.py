@@ -20,6 +20,10 @@ def run(a,tmp):
     scene,show,opening=a.scene,a.show,a.opening
     reject('iris','open-eye',scene,show,'-f','21','--cache',a.cache)
     reject('iris','not allowed',scene,show,'-f','57','--film','--cache',a.cache)
+    reject('estreno','--arco requires',scene,show,'--arco')
+    reject('estreno','--arco requires',scene,'--arco','--natural')
+    reject('estreno','without render flags',scene,show,opening,'--pivote')
+    reject('estreno','not allowed',scene,show,opening,'--arco','--iris',show)
     altered=tmp/'altered'
     altered.mkdir()
     doc=json.loads((opening/'result.json').read_bytes())

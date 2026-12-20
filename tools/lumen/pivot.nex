@@ -1,0 +1,26 @@
+# Recover the yaw chart of each visible sample of the lower head.
+# Inverse order of axis/volume.py Body.project: remove roll, then
+# pitch about the ear. Depth is relative to the head, not the plate.
+fn main() {
+    let n=arg(0);let pitch=arg(1);let tilt=arg(2);
+    assert(n>=1 && n<=69696 && n==floor(n));
+    assert(abs(pitch)<=90 && abs(tilt)<=90);
+    assert(file_size("pivot.f32")==16*n);
+    let p=tensor_widen(read_range("pivot.f32",0,16*n),0,"F32",4*n);
+    let out=array(2*n);
+    let rad=.017453292519943295;
+    let cp=cos(pitch*rad);let sp=sin(pitch*rad);
+    let ct=cos(tilt*rad);let st=sin(tilt*rad);
+    let k=0;
+    while k<n {
+        let x=p[k*4];let y=p[k*4+1]-.42;
+        let z=p[k*4+2];let w=p[k*4+3];
+        assert(abs(x)<=8 && abs(p[k*4+1])<=8 && abs(z)<=8 && w>=0 && w<=1);
+        let h=ct*y-st*x;
+        out[k*2]=w*((ct-1)*x+st*y);
+        out[k*2+1]=w*(cp*h-sp*z-y);
+        k=k+1;
+    }
+    write_text("pivot-out.f32",tensor_pack_f32(out));
+    return 0;
+}
