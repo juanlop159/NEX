@@ -1,7 +1,7 @@
 name: NEX eye geometry and Ubuntu film revision
 on:
   push:
-    branches: [beta/lumen-parpado]
+    branches: [beta/lumen-parpado, beta/lumen-relieve]
     paths: ['.github/workflows/lumen-eyes.yml']
   workflow_dispatch:
     inputs:
@@ -43,6 +43,8 @@ jobs:
           ffmpeg -version > evidence/codec.txt
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/lumen_eyes.py "$EXE" | tee evidence/geometry.txt
+          go test -tags=nexscene ./cmd/nex -run '^Test(Surface|Splat)' -count=1
+          python tests/lumen_skin.py "$EXE" | tee evidence/deposit.txt
       - name: Retrieve the pinned film generated on Ubuntu ARM64 in run 50559910687
         if: github.event_name == 'push' || inputs.replay
         env:
@@ -75,6 +77,43 @@ jobs:
           from PIL import Image
           from hashlib import sha256
           for path in sorted(Path('job/turn').glob('frame_*.png')):
+              with Image.open(path) as im:
+                  assert im.mode == 'RGB'
+                  print(sha256(im.tobytes()).hexdigest(), path.name)
+          PY
+      - name: Register seven views, resume at 67 and compare against eyes alone
+        if: github.event_name == 'push' || inputs.replay
+        shell: bash
+        run: |
+          scene=parent/NEX/NEX/output/set
+          cast=parent/_temp/cast
+          dir=evidence/skin
+          mkdir "$dir"
+          args=("$scene" --cache "$cast" --video -o relief)
+          /usr/bin/time -v ./ojos "${args[@]}" --skin --pause 67 > "$dir/paused.json"
+          cp relief/turn/progress.json "$dir/pause.json"
+          sha256sum relief/turn/frame_*.png > "$dir/prefix.sha256"
+          test "$(wc -l < "$dir/prefix.sha256")" = 67
+          if ./ojos "${args[@]}" --resume 2> "$dir/negative.log"; then exit 1; fi
+          grep -F 'changed resume request' "$dir/negative.log"
+          cmp relief/turn/progress.json "$dir/pause.json"
+          /usr/bin/time -v ./ojos "${args[@]}" --skin --resume > "$dir/complete.json"
+          sha256sum -c "$dir/prefix.sha256"
+          python tests/lumen_skin.py "$EXE" --job "$scene/scene/control" "$cast" job relief "$dir/pause.json" | tee "$dir/audit.json"
+          python tests/lumen_transport.py "$EXE" "$scene/scene/control" "$cast" job relief > "$dir/registration-png.json"
+          python tests/lumen_transport.py "$EXE" "$scene/scene/control" "$cast" job relief --delivery > "$dir/registration-mp4.json"
+          python tools/lumen/print_audio.py relief/kit > "$dir/print.json"
+          python tools/lumen/print_audio.py relief/kit --verify > "$dir/read.json"
+          cmp "$dir/print.json" "$dir/read.json"
+          cp -R relief/kit "$dir/"
+          cp relief/turn/result.json relief/turn/frame_{000,061,158,169,170,194}.png "$dir/"
+          python - <<'PY' > "$dir/rgb.sha256"
+          from pathlib import Path
+          from PIL import Image
+          from hashlib import sha256
+          files=sorted(Path('relief/turn').glob('frame_*.png'))
+          assert len(files)==280
+          for path in files:
               with Image.open(path) as im:
                   assert im.mode == 'RGB'
                   print(sha256(im.tobytes()).hexdigest(), path.name)

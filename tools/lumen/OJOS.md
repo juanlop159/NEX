@@ -1,5 +1,7 @@
 # Revisar los ojos de una toma nocturna
 
+La [beta de relieve y montaje por planos](RELIEVE.md) permite ensayar la continuidad de piel durante el giro, aislar la compresión del contraplano y revisar los retrocesos desde una terminal.
+
 Beta [#200](https://github.com/juanlop159/NEX/pull/200). Para asistentes con terminal, desde la raíz del repositorio. Admite una [toma nocturna de Lumen](TOMA.md) de 280 cuadros a 20 fps y la geometría de su reparto. Elige una carpeta nueva fuera de la toma y del reparto.
 
 ## Editar sin volver a generar

@@ -116,10 +116,14 @@ def stamp(a,hashes):
     files.extend([ROOT/'ojos',ROOT/'entrega',HERE/'print_audio.py'])
     if a.video:
         files.append(ROOT/'tests/creator_rgb.py')
+    if a.skin:
+        files.extend(HERE/f for f in ('baseline.nex','deposit.nex','surface_detail.py',
+                                     'chart.py','surface.nex','light.py','night.py','scatter.nex'))
     return dict(version='nex-eyes/1',nex=digest(a.nex),parent=digest(a.source/'result.json'),
                 control=digest(a.control/'result.json'),driver=digest(ROOT/'ojos'),
                 input='decoded-h264' if a.video else 'rgb',frames=content(hashes),
-                lids_only=a.lids_only,master=a.master,programs={p.name:digest(p) for p in files})
+                lids_only=a.lids_only,master=a.master,skin=a.skin,
+                programs={p.name:digest(p) for p in files})
 
 
 def packets(movie):
@@ -180,6 +184,13 @@ def revise(a,temp):
         items=work['frames']
         first=len(items)
         require(not a.pause or a.pause<280-first,'pause beyond end')
+        if a.skin:
+            from surface_detail import Detail
+            surface=Detail(a.nex,temp,chart,rows,load)
+            info=dict(views=surface.views,covered=surface.covered,atlas=digest(temp/'surface.f32'))
+            if first:
+                require(work.get('material')==info,'different material on resume')
+            work['material']=info
         for k,f in enumerate(items):
             require(f['role']==rows[k,0] and f['yaw']==rows[k,1] and
                     f['eyes']['input']==hashes[k],'different checkpoint frame')
@@ -188,11 +199,15 @@ def revise(a,temp):
             work['runs'].append(run)
         for k in ticks[first:]:
             active=rows[k,0]==index and (not a.lids_only or painter.motion[k,1]>=0)
-            change=0
+            change=detail=0
             if active:
-                pixels,change=painter.frame(k,load(k))
+                original=load(k)
+                pixels,change=painter.frame(k,original)
+                if a.skin:
+                    pixels,detail=surface.frame(k,pixels)
+                    require(change+detail==int((pixels!=original).any(-1).sum()),'skin overlaps eyes')
             target=a.out/f'frame_{k:03d}.png'
-            if change:
+            if change or detail:
                 buf=io.BytesIO()
                 Image.fromarray(pixels).save(buf,format='PNG',compress_level=2)
                 m.seal(target,buf.getvalue())
@@ -201,6 +216,8 @@ def revise(a,temp):
                 validate(target,hashes[k])
             f=dict(record['frames'][k],sha256=digest(target),
                    eyes=dict(input=hashes[k],changed=change,original=record['frames'][k]['sha256']))
+            if a.skin:
+                f['skin_pixels']=detail
             items.append(f)
             run.update(count=len(items)-first,seconds=time.monotonic()-start,rss_bytes=m.rss())
             m.publish(a.out/'progress.json',work)

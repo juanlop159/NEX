@@ -1,0 +1,27 @@
+# A role change marks a cut in this Lumen dialogue. A shot is reusable
+# only if every frame in its half-open interval has the same source bytes.
+use "../../lib/json.nex";
+fn emit_shot(first,end,role,changes) {
+    let s=array(4);
+    s[0]=first;s[1]=end;s[2]=role;s[3]=changes;
+    print(s);
+    return 0;
+}
+fn main() {
+    let data=json_parse(read("frames.json"));
+    assert(len(data)>0 && len(data)<=4096);
+    let i=0;let first=0;let role=data[0][1];let changes=0;
+    while i<len(data) {
+        let f=data[i];
+        assert(len(f)==3 && f[0]==i && (f[1]==0 || f[1]==1));
+        assert(f[2]==0 || f[2]==1);
+        if f[1]!=role {
+            emit_shot(first,i,role,changes);
+            role=f[1];first=i;changes=0;
+        }
+        changes=changes+f[2];
+        i=i+1;
+    }
+    emit_shot(first,i,role,changes);
+    return 0;
+}

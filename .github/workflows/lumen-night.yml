@@ -1,7 +1,7 @@
 name: NEX night lighting and assistant delivery
 on:
   push:
-    branches: [beta/lumen-nocturna]
+    branches: [beta/lumen-nocturna, beta/lumen-relieve]
     paths: ['.github/workflows/lumen-night.yml']
   workflow_dispatch:
 permissions:
@@ -19,7 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        # The independent x86-64 film replay is already queued for this beta.
+        runner: ${{ fromJSON(github.ref == 'refs/heads/beta/lumen-relieve' && '["ubuntu-24.04-arm"]' || '["ubuntu-24.04","ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 100
     steps:
@@ -97,6 +98,24 @@ jobs:
           python tools/lumen/print_audio.py output/set/kit > output/file.json
           python tools/lumen/print_audio.py output/set/kit --verify > output/read.json
           cmp output/read.json output/file.json
+      - name: Compare eye and material passes on the new uncompressed take
+        if: matrix.runner == 'ubuntu-24.04-arm' && github.ref == 'refs/heads/beta/lumen-relieve'
+        shell: bash
+        run: |
+          cast="$RUNNER_TEMP/cast"
+          ./ojos output/set --cache "$cast" -o output/eyes > output/eyes.json
+          /usr/bin/time -v ./ojos output/set --cache "$cast" -o output/skin --skin --pause 67 > output/hold.json
+          cp output/skin/turn/progress.json output/skin-checkpoint.json
+          sha256sum output/skin/turn/frame_*.png > output/skin-prefix.sha256
+          test "$(wc -l < output/skin-prefix.sha256)" -eq 67
+          /usr/bin/time -v ./ojos output/set --cache "$cast" -o output/skin --skin --resume > output/skin.json
+          sha256sum -c output/skin-prefix.sha256
+          python tests/lumen_eyes.py "$EXE" --job output/eyes output/set/scene/control output/set/turn
+          python tests/lumen_skin.py "$EXE" --job output/set/scene/control "$cast" output/eyes output/skin output/skin-checkpoint.json | tee output/audit.json
+          python tools/lumen/print_audio.py output/skin/kit > output/skin-print.json
+          python tools/lumen/print_audio.py output/skin/kit --verify > output/skin-verify.json
+          cmp output/skin-print.json output/skin-verify.json
+          sha256sum output/skin/turn/frame_*.png > output/skin.sha256
       - uses: actions/upload-artifact@v4
         if: always() && matrix.runner == 'ubuntu-24.04-arm'
         with:
@@ -114,5 +133,14 @@ jobs:
             output/set/turn/frame_158.png
             output/set/turn/frame_170.png
             output/set/kit/
+            output/eyes/turn/result.json
+            output/eyes/turn/film.mp4
+            output/eyes/turn/frame_158.png
+            output/skin/kit/
+            output/skin/turn/result.json
+            output/skin/turn/frame_061.png
+            output/skin/turn/frame_158.png
+            output/skin/turn/frame_169.png
+            output/skin/turn/frame_170.png
             ${{ runner.temp }}/cast/plate-*/plate.json
             ${{ runner.temp }}/cast/orbit-*/side.json
