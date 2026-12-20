@@ -195,6 +195,8 @@ def stamp(a,hashes):
         files.extend([HERE/'fixation.nex',HERE/'fixation.py'])
         if 'score' in cue:
             files.append(HERE/'cues.nex')
+    if any(score and 'points' in score for score in (cue,getattr(a,'respuesta',None))):
+        files.append(HERE/'accommodation.nex')
     reuse={}
     if getattr(a,'lateral',None) is not None:
         require(type(a.lateral) is int and 1<=a.lateral<=100 and not (a.skin or a.lids_only or

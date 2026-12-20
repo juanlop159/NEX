@@ -49,8 +49,9 @@ def parse():
     p.add_argument('--cache',type=Path,default=Path('reparto'))
     p.add_argument('--video',action='store_true',help='explicitly use kit/film.mp4 and re-encode')
     mode=p.add_mutually_exclusive_group()
-    from fixation import options,parse as cue
+    from fixation import dialogue,mark_option,options,parse as cue
     options(p,mode)
+    mark_option(mode)
     p.add_argument('--actor',type=str.lower,help='one named actor from the take, default is the graded actor')
     p.add_argument('--respuesta',metavar='SCORE',help='direct the other actor with a second --mirada score')
     p.add_argument('--pestanas',action='store_true',help='experimental contact shadow and lash detail during blinks')
@@ -71,6 +72,11 @@ def parse():
         from bundled import pier
         argv=pier(argv[1:],preview=False)
     a=p.parse_args(demo(argv[1:]) if argv[:1]==['--demo'] else argv)
+    if a.fijar is not None:
+        if a.actor is not None or a.respuesta is not None or a.reflejo is not None or a.base:
+            p.error('--fijar sets both scores, actors and reflection')
+        a.mirada,a.respuesta=dialogue(p,a.fijar)
+        a.pestanas=True
     if a.lateral is not None:
         if not 1<=a.lateral<=100 or a.perfil is not None or a.base or a.lids_only or a.skin:
             p.error('--lateral requires 1 to 100 without --perfil, --base, --skin or --lids-only')

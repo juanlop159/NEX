@@ -76,7 +76,7 @@ def audit(exe,folder,turn,ctrl,label,n):
     b=full['identity']['continuity']
     assert a['nex']==digest(exe) and a['control']==digest(ctrl/'result.json')
     assert a['parent']==doc['source']==b['parent']
-    if label in ('perfil','lateral'):
+    if label in ('perfil','lateral') or 'points' in a.get('fixation',{}):
         if label=='perfil':
             assert a['profile']==b['profile']
         if label=='lateral' and 'lateral' in b:

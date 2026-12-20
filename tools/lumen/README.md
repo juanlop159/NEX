@@ -1,5 +1,7 @@
 # Lumen · beta de NEX
 
+[Punto de mirada y contraplano](PUNTO.md) permite dirigir la atención durante el giro de la cabeza y exportar la actuación con su mezcla original.
+
 En la rama `beta/lumen-continuity` puedes [probar Mirada 3D](visor.html#giro), [procesar un video sin bajar pesos](turns/README.md) y entregar MP4, fotos, cuatro WAV y máster con `./entrega`. La prueba comparativa conserva también los casos que empeoraron.
 
 Abre [visor.html](visor.html) en un navegador desde una copia de la rama `beta/lumen-portraits`. Conserva también la carpeta vecina `prism`. Desliza la línea sobre los ojos en **Mirada**, revisa **Parpadeo** y pulsa **Pupilas**. Puedes escuchar la mezcla y guardar el MP4. El visor funciona sin red ni pesos.
