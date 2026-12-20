@@ -15,6 +15,19 @@ DEPTH=.36
 INDEX=1.34
 SCALE=1.69
 
+# The two shaders share the same 8-bit source. Preserve the original
+# binary32 input and exponent, evaluate in binary64 and round just once
+# into the table. SIMD-specific float32 power approximations can cross
+# a final half-code boundary even on the same decoded RGB frame.
+def _linear_table():
+    values=np.arange(256,dtype=np.float32)/np.float32(255)
+    table=np.power(values.astype(np.float64),float(np.float32(2.2))).astype(np.float32)
+    table.flags.writeable=False
+    return table
+
+
+LINEAR_RGB=_linear_table()
+
 
 def chief(nex,tmp,rig,rows,mode='run',angles=None):
     path=[]
@@ -264,7 +277,7 @@ class Cornea:
             window=window_shadow(self.chart.body,row)
             films=prepare(self.nex,self.tmp,dst,field,grids,eyes,controls)
         for g,d,refl,e,fit,film,shift in zip(grids,hits,lights,eyes,self.fits,films,self.shifts[k]):
-            old=(dst[g[0]].astype('f')/255)**2.2
+            old=LINEAR_RGB[dst[g[0]]]
             new=illuminate(old,field,g,d,refl,e,row,self.light[k],fit,film,window,self.exposure[k],shift)
             dst[g[0]]=np.rint(255*new**(1/2.2)).astype('uint8')
         return dst,int((dst!=rgb).any(axis=-1).sum())

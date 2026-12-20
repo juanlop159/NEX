@@ -4,6 +4,7 @@ import subprocess
 import numpy as np
 
 from chart import HERE,full,require,smooth
+from cap import LINEAR_RGB
 from lighting import shadow
 from continuity import ENV
 from eyelid import Patch
@@ -51,7 +52,7 @@ def prepare(nex,tmp,rgb,field,grids,eyes,controls):
         x=max(0,j.min()-2*radius)
         window=rgb[y:i.max()+2*radius+1,x:j.max()+2*radius+1]
         areas.append((i-y,j-x))
-        patches.append((gray((window.astype('f')/255)**2.2),radius))
+        patches.append((gray(LINEAR_RGB[window]),radius))
     films=[]
     gains=opening(nex,tmp,patches)
     for gain,area,eye,ctrl,(_,q,b,_) in zip(gains,areas,eyes,controls,grids):
