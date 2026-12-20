@@ -381,3 +381,8 @@ across three looks. Corrected axes reach 118/120 across Nai's MP4 takes.
 Keep the option experimental. Luz loses frames 153, 174 and 184 against
 the control. Direct gaze still exposes a grey iris at high yaw. Check
 the visible iris and near lid on each actor before tuning gaze strength.
+
+[Timed looks](tools/lumen/MIRADA.md#partitura) bind partial gaze and reflected light to
+audio and shot boundaries. Review before export. The current accent anticipates
+the sound, and the 65% reflection is subtle on two of three actors. Check other
+poses, the frozen regression suite and host parity before enabling it by default.

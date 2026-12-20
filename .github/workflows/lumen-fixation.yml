@@ -1,8 +1,8 @@
 name: NEX camera, stage lighting and sound
 on:
   push:
-    branches: [beta/lumen-mirada, beta/lumen-cerca]
-    paths: ['.github/workflows/lumen-fixation.yml', 'tools/lumen/fixation.*', 'tests/lumen_sight.py']
+    branches: [beta/lumen-mirada, beta/lumen-cerca, beta/lumen-partitura]
+    paths: ['.github/workflows/lumen-fixation.yml', 'tools/lumen/fixation.*', 'tools/lumen/cues.nex', 'tools/lumen/ocular.py', 'tools/lumen/cap.py', 'tools/lumen/moment.*', 'tests/lumen_sight.py', 'tests/lumen_score.py', 'tests/lumen_cues.py', 'tests/lumen_moment.py', 'ojos', 'muestra']
   workflow_dispatch:
     inputs:
       replay:
@@ -43,6 +43,8 @@ jobs:
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/lumen_fixation.py "$EXE" | tee evidence/rays.json
           python tests/lumen_near.py "$EXE" | tee evidence/near.json
+          python tests/lumen_cues.py "$EXE" | tee evidence/cues.json
+          python tests/lumen_score.py "$EXE" | tee evidence/score.json
           python tests/lumen_tear.py "$EXE" | tee evidence/tear.txt
           python tests/lumen_moment.py "$EXE" | tee evidence/moment.txt
           python tests/lumen_shape.py "$EXE" --sight | tee evidence/shape.json
@@ -69,7 +71,7 @@ jobs:
           path: frame180/
           retention-days: 4
           if-no-files-found: error
-      - name: Resume four movies and compare previews, stems and all 1120 RGB frames
+      - name: Check four historical movies and two equivalent score renders
         if: github.event_name == 'push' || inputs.replay
         shell: bash
         run: |
@@ -116,11 +118,39 @@ jobs:
           done
           python tests/lumen_sight.py "$EXE" "$ctrl" "$cast" scene/turn matte/turn camera/turn | tee evidence/optics.json
           python tests/lumen_near.py "$EXE" --job "$ctrl" "$cast" scene/turn near/turn camera/turn | tee evidence/partial.json
+          mkdir evidence/score
+          dir=evidence/score
+          cue='cerca@acento,cerca@regreso:65'
+          call=(./ojos "${args[@]}" --mirada "$cue")
+          /usr/bin/time -v -o "$dir/direct.txt" "${call[@]}" -o direct
+          /usr/bin/time -v -o "$dir/start.txt" "${call[@]}" -o reuse --base scene --pause 52
+          cp reuse/turn/progress.json "$dir/paused.json"
+          sha256sum reuse/turn/frame_*.png > "$dir/first.sha256"
+          test "$(wc -l < "$dir/first.sha256")" -eq 52
+          if ./ojos "${args[@]}" --mirada cerca@acento,cerca@regreso:66 --base scene -o reuse --resume 2> "$dir/negative.log"; then exit 1; fi
+          grep -F 'changed resume request' "$dir/negative.log"
+          cmp "$dir/paused.json" reuse/turn/progress.json
+          /usr/bin/time -v -o "$dir/end.txt" "${call[@]}" -o reuse --base scene --resume
+          sha256sum -c "$dir/first.sha256"
+          python tests/lumen_score.py "$EXE" --job scene/turn direct/turn reuse/turn --checkpoint "$dir/paused.json" | tee "$dir/replay.json"
+          python tests/lumen_eyes.py "$EXE" --job reuse "$ctrl" "$scene/turn" | tee "$dir/check.txt"
+          python tools/lumen/print_audio.py reuse/kit > "$dir/audio.json"
+          python tools/lumen/print_audio.py reuse/kit --verify > "$dir/verify.json"
+          cmp "$dir/audio.json" "$dir/verify.json"
+          ./muestra "${args[@]}" partitura --mirada "$cue" -o "$dir/pairs" | tee "$dir/pairs.json"
+          for mark in 57 156; do
+            python tests/lumen_moment.py "$EXE" --job "$dir/pairs/$mark/escena" scene/turn "$ctrl" "$mark" --frames 21 | tee "$dir/$mark-base.json"
+            python tests/lumen_moment.py "$EXE" --job "$dir/pairs/$mark/gesto" reuse/turn "$ctrl" "$mark" --frames 21 | tee "$dir/$mark.json"
+          done
+          cp -R reuse/kit "$dir/"
+          python tests/lumen_rgb.py reuse/turn "$dir/archive" --write
           mismatch=0
-          for tag in scene matte camera near; do
+          for tag in scene matte camera near score; do
             ref="tools/lumen/measurements/sight-study/$tag.sha256"
             archive="evidence/$tag/archive"
-            python tests/lumen_eye_trace.py --audit "$tag/turn" "$ref" "$archive" > "evidence/$tag/parity.json" || mismatch=1
+            job=$tag
+            if [ "$tag" = score ]; then job=reuse; fi
+            python tests/lumen_eye_trace.py --audit "$job/turn" "$ref" "$archive" > "evidence/$tag/parity.json" || mismatch=1
             cat "evidence/$tag/parity.json"
             cmp "$ref" "$archive/rgb.sha256" || mismatch=1
           done

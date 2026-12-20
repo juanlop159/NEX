@@ -48,7 +48,7 @@ class Geometry(Chart):
 
 
 def inspect_take(a):
-    base,specs,rows,_=control(a.nex,a.control)
+    base,specs,rows,score_clock=control(a.nex,a.control)
     record=m.manifest(a.source/'result.json')
     identity=record['identity']
     original=base['identity']
@@ -68,6 +68,13 @@ def inspect_take(a):
         validate(a.media/(name+'.wav'),sha)
     validate(a.media/'film.mp4',record['exports']['film.mp4'])
     index=identity['take']['job']['pair'].index(film['actor'])
+    if getattr(a,'mirada',None) and 'events' in a.mirada:
+        from fixation import resolve
+        sample=record['audio']['accent_sample']
+        require(type(sample) is int and sample==score_clock['accent']*2400 and
+                sample==base['audio']['accent_sample'],'changed score accent')
+        with tempfile.TemporaryDirectory() as scratch:
+            a.mirada=resolve(a.nex,Path(scratch),rows,index,sample,a.mirada)
     require(len(record['frames'])==280,'incomplete scene')
     for k,(item,row) in enumerate(zip(record['frames'],rows)):
         require(item['tick']==k and item['role']==row[0] and item['yaw']==row[1] and
@@ -130,12 +137,45 @@ def stamp(a,hashes):
     if cue:
         require(wet,'directed gaze requires a wet surface')
         files.extend([HERE/'fixation.nex',HERE/'fixation.py'])
+        if 'score' in cue:
+            files.append(HERE/'cues.nex')
+    reuse={}
+    if getattr(a,'base',None):
+        manifest=a.base/'result.json'
+        require(not manifest.is_symlink() and manifest.is_file() and
+                manifest.stat().st_size<2**20,'invalid base manifest')
+        reuse['reuse']=digest(manifest)
     return dict(version='nex-eyes/1',nex=digest(a.nex),parent=digest(a.source/'result.json'),
                 control=digest(a.control/'result.json'),driver=digest(ROOT/'ojos'),
                 input='decoded-h264' if a.video else 'rgb',frames=content(hashes),
                 lids_only=a.lids_only,master=a.master,skin=a.skin,cornea=a.cornea,
                 programs={p.name:digest(p) for p in files},**({'wet':True} if wet else {}),
-                **({'fixation':cue} if cue else {}))
+                **({'fixation':cue} if cue else {}),**reuse)
+
+
+def unchanged(a,record,hashes,rows,index,sha):
+    """Only skip work outside the open-eye interior of a directed gesture."""
+    prior=m.manifest(validate(a.base/'result.json',sha))
+    cue=a.mirada
+    neutral=dict(start=-1,stop=-1,reflection=cue['reflection'])
+    source=SimpleNamespace(**dict(vars(a),base=None,mirada=neutral))
+    expected=dict(record['identity'],continuity=stamp(source,hashes))
+    require(prior['identity']==expected and len(prior['frames'])==len(rows) and
+            prior['lens']['fixation']['cue']==neutral,'different scene base')
+    ranges=cue['score'] if 'score' in cue else [[cue['start'],cue['stop']]]
+    reuse={}
+    for k,item in enumerate(prior['frames']):
+        original=record['frames'][k]
+        changed=item['eyes']['changed']
+        eyes=dict(input=hashes[k],original=original['sha256'],changed=changed)
+        require(type(changed) is int and 0<=changed<=704*396 and
+                (item['sha256']==hashes[k])==(changed==0) and
+                (rows[k,0]==index or changed==0) and
+                item==dict(original,eyes=eyes,sha256=item['sha256']),'different base frame')
+        if rows[k,0]==index and rows[k,11]<=.04 and any(c[0]<k<c[1] for c in ranges):
+            continue
+        reuse[k]=item
+    return reuse
 
 
 def packets(movie):
@@ -187,6 +227,7 @@ def revise(a,temp):
     record,original,specs,rows,index=inspect_take(a)
     path,load,hashes=frames(a,record,temp/'decoded')
     proof=stamp(a,hashes)
+    reuse=unchanged(a,record,hashes,rows,index,proof['reuse']) if 'reuse' in proof else {}
     identity=dict(record['identity'],continuity=proof)
     chart=Geometry(a.nex,a.cache,original,specs,index,identity['lumen']['subject'])
     try:
@@ -212,13 +253,15 @@ def revise(a,temp):
         for k,f in enumerate(items):
             require(f['role']==rows[k,0] and f['yaw']==rows[k,1] and
                     f['eyes']['input']==hashes[k],'different checkpoint frame')
+            if k in reuse:
+                require(f==reuse[k],'different base on resume')
         if first<280:
             run=dict(first=first,count=0,unet=0)
             work['runs'].append(run)
         for k in ticks[first:]:
             active=rows[k,0]==index and (not a.lids_only or painter.motion[k,1]>=0)
             change=detail=0
-            if active:
+            if active and k not in reuse:
                 original=load(k)
                 # Use a single iris solution. The contact and release of the
                 # two eyelids retain the exact same material as the control.
@@ -230,15 +273,22 @@ def revise(a,temp):
                     pixels,detail=surface.frame(k,pixels)
                     require(change+detail==int((pixels!=original).any(-1).sum()),'skin overlaps eyes')
             target=a.out/f'frame_{k:03d}.png'
-            if change or detail:
+            if k in reuse:
+                f=reuse[k]
+                cached=validate(a.base/target.name,f['sha256'])
+                m.seal(target,cached.read_bytes())
+                validate(target,f['sha256'])
+                run['reused']=run.get('reused',0)+1
+            elif change or detail:
                 buf=io.BytesIO()
                 Image.fromarray(pixels).save(buf,format='PNG',compress_level=2)
                 m.seal(target,buf.getvalue())
             else:
                 m.seal(target,path(k).read_bytes())
                 validate(target,hashes[k])
-            f=dict(record['frames'][k],sha256=digest(target),
-                   eyes=dict(input=hashes[k],changed=change,original=record['frames'][k]['sha256']))
+            if k not in reuse:
+                f=dict(record['frames'][k],sha256=digest(target),
+                       eyes=dict(input=hashes[k],changed=change,original=record['frames'][k]['sha256']))
             if a.skin:
                 f['skin_pixels']=detail
             items.append(f)

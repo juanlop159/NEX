@@ -1,0 +1,84 @@
+# Resolve Lumen gaze cues before rendering. Each closed interval includes
+# the unmodified frame at either end of the four-tick entry and exit.
+use "../../lib/json.nex";
+
+fn second_shot(rows,role) {
+    let shots=0;let start=0-1;let k=0;
+    while k<280 {
+        let r=rows[k];
+        assert(len(r)==3 && (r[0]==0 || r[0]==1));
+        assert(abs(r[1])<=39 && r[2]>=0 && r[2]<=1);
+        if r[0]==role && (k==0 || rows[k-1][0]!=role) {
+            shots=shots+1;
+            if shots==2 {start=k;}
+        }
+        k=k+1;
+    }
+    return start;
+}
+
+fn resolve_cue(event,rows,role,accent,back,previous) {
+    assert(len(event)==5);
+    let kind=event[0];let anchor=event[1];
+    let first=event[2];let last=event[3];let light=event[4];
+    assert(kind==0 || kind==1);
+    assert(anchor==floor(anchor) && anchor>=0 && anchor<=3);
+    assert(first==floor(first) && last==floor(last));
+    assert(light==floor(light) && light>=0 && light<=100);
+    if anchor!=0 {
+        assert(last==0-1);
+        let center=first;
+        if anchor>1 {
+            assert(first==0-1);
+            if anchor==2 {center=floor(accent/2400);}
+            if anchor==3 {
+                assert(back>=0);
+                center=back+10;
+            }
+        }
+        assert(center>=10 && center<=269 && rows[center][2]<=.04);
+        first=center-10;
+        last=center+10;
+    }
+    assert(first>=previous && first+8<=last && last<280);
+    let k=first;let open=0;
+    while k<=last {
+        assert(rows[k][0]==role);
+        if k>=first+4 && k<=last-4 && rows[k][2]<=.04 {open=1;}
+        k=k+1;
+    }
+    assert(open==1);
+    let cue=array(4);
+    cue[0]=first;cue[1]=last;cue[2]=kind;cue[3]=light;
+    return cue;
+}
+
+fn main() {
+    let text=read("cues.json");
+    # The shared JSON reader maps true/false/null to numbers. Here the
+    # input is strictly numeric arrays, so reject those before coercion.
+    let pos=0;
+    while pos<len(text) {
+        let c=text[pos];
+        assert(c!=116 && c!=102 && c!=110 && c!=34 && c!=123);
+        pos=pos+1;
+    }
+    let spec=json_parse(text);
+    assert(len(spec)==4);
+    let rows=spec[0];let role=spec[1];let accent=spec[2];let events=spec[3];
+    assert(len(rows)==280 && (role==0 || role==1));
+    assert(accent==floor(accent) && accent>=0 && accent<672000);
+    assert(len(events)>=1 && len(events)<=12);
+    let back=second_shot(rows,role);
+    let result=list();let previous=0;let i=0;
+    while i<len(events) {
+        let cue=resolve_cue(events[i],rows,role,accent,back,previous);
+        push(result,cue);
+        previous=cue[1];
+        i=i+1;
+    }
+    # A malformed last cue must not leave a partial score on stdout.
+    i=0;
+    while i<len(result) {print(result[i]);i=i+1;}
+    return 0;
+}

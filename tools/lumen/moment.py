@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import subprocess
+from types import SimpleNamespace
 import wave
 
 from chart import HERE,Image,content,digest,np,require
@@ -19,9 +20,11 @@ COMMAND=HERE.parents[1]/'muestra'
 FF=['ffmpeg','-nostdin','-v','error','-xerror','-n']
 
 
-def plan(nex,tmp,rows,role,cue,label,count,mode='run'):
+def plan(nex,tmp,rows,role,cue,label,count,mode='run',paired=False):
     task={'giro':1,'parpadeo':2,'acento':3}.get(label,0)
     tick=-1 if task else int(label)
+    if paired:
+        task=4
     values=[rows[:,[0,1,11]].tolist(),role,cue,task,tick,count]
     (tmp/'moment.json').write_text(json.dumps(values,allow_nan=False))
     raw=subprocess.check_output([nex,mode,HERE/'moment.nex'],cwd=tmp,env=ENV,timeout=30)
@@ -114,51 +117,106 @@ def accent(nex,original,record):
     return sample
 
 
+def windows(a,tmp,rows,idx,sample):
+    if a.moment!='partitura':
+        return [plan(a.nex,tmp,rows,idx,sample,a.moment,a.frames)]
+    cue=a.mirada
+    ranges=cue['score'] if 'score' in cue else [[cue['start'],cue['stop']]]
+    result=[]
+    for left,right,*_ in ranges:
+        n=right-left+1
+        require(9<=n<=60,'paired preview accepts at most 60 frames per cue')
+        block=plan(a.nex,tmp,rows,idx,sample,str(left),n,paired=True)
+        require(block[0]==left and block[2]==right+1 and rows[block[1],11]<=.04,
+                'different preview interval')
+        result.append(block)
+    return result
+
+
 def produce(a,tmp):
     manifest=a.source/'result.json'
     require(not manifest.is_symlink() and manifest.is_file() and
             manifest.stat().st_size<2**20,'invalid source manifest')
     source=digest(manifest)
     record,original,specs,rows,idx=inspect_take(a)
-    first,focus,stop=plan(a.nex,tmp,rows,idx,accent(a.nex,original,record),a.moment,a.frames)
-    ticks=range(first,stop)
+    blocks=windows(a,tmp,rows,idx,accent(a.nex,original,record))
+    paired=a.moment=='partitura'
+    variants=[('gesto',a)]
+    if paired:
+        neutral=dict(start=-1,stop=-1,reflection=a.mirada['reflection'])
+        variants.insert(0,('escena',SimpleNamespace(**dict(vars(a),mirada=neutral))))
     chart=Geometry(a.nex,a.cache,original,specs,idx,record['identity']['lumen']['subject'])
     images={}
-    rgb={}
+    receipts={}
     try:
         painter=Eyelids(a.nex,chart,rows,images.__getitem__)
-        keys=needed(a,ticks,rows,idx,painter,tmp)
-        fill(a,keys,record,images)
-        inputs={str(k):hashlib.sha256(images[k].tobytes()).hexdigest() for k in keys}
-        proof=stamp(a,inputs)
+        groups=[needed(a,range(i,j),rows,idx,painter,tmp) for i,_,j in blocks]
+        fill(a,sorted(set().union(*groups)),record,images)
+        hashes={k:hashlib.sha256(x.tobytes()).hexdigest() for k,x in images.items()}
         scripts={p.name:digest(p) for p in [COMMAND,HERE/'moment.py',HERE/'moment.nex',
                                             HERE/'listen.py',HERE/'listen.nex']}
-        if a.cornea:
-            from cap import Cornea
-            lens=Cornea(a.nex,tmp,chart,rows,images.__getitem__,wet=proof.get('wet',False),
-                        cue=proof.get('fixation'))
+        surface=None
         if a.skin:
             from surface_detail import Detail
             surface=Detail(a.nex,tmp,chart,rows,images.__getitem__)
-        for k in ticks:
-            pixels=images[k]
-            if rows[k,0]==idx and (not a.lids_only or painter.motion[k,1]>=0):
-                if a.cornea and rows[k,11]<=.04:
-                    pixels,_=lens.frame(k,pixels,painter.disks[k])
-                else:
-                    pixels,_=painter.frame(k,pixels)
-                if a.skin:
-                    pixels,_=surface.frame(k,pixels)
-            rgb[str(k)]=hashlib.sha256(pixels.tobytes()).hexdigest()
-            path=tmp/f'part_{k-first:03d}.png'
-            Image.fromarray(pixels).save(path,compress_level=2)
-            if k==focus:
-                os.link(path,tmp/'focus.png')
+        for tag,job in variants:
+            lens=None
+            proofs=[stamp(job,{str(k):hashes[k] for k in group}) for group in groups]
+            if job.cornea:
+                from cap import Cornea
+                lens=Cornea(job.nex,tmp,chart,rows,images.__getitem__,wet=proofs[0].get('wet',False),
+                            cue=proofs[0].get('fixation'))
+            for block,group,proof in zip(blocks,groups,proofs):
+                focus=block[1]
+                stage=tmp/str(focus)/tag
+                stage.mkdir(parents=True)
+                inputs={str(k):hashes[k] for k in group}
+                receipts[focus,tag]=render(job,stage,record,source,rows,idx,block,images,
+                                           inputs,proof,scripts,painter,lens,surface)
     finally:
         chart.close()
+    changed=[]
+    for first,focus,stop in blocks:
+        if paired:
+            base=receipts[focus,'escena']
+            shot=receipts[focus,'gesto']
+            require(base['files']['mix.wav']==shot['files']['mix.wav'] and
+                    base['inputs']==shot['inputs'],'different audio or frames')
+            delta=[k for k in range(first,stop) if base['rgb'][str(k)]!=shot['rgb'][str(k)]]
+            require(all(first<k<stop-1 and rows[k,0]==idx and rows[k,11]<=.04 for k in delta),
+                    'changed an endpoint, blink or another actor')
+            changed.append(len(delta))
+    for (focus,tag),receipt in receipts.items():
+        dest=a.out/str(focus)/tag if paired else a.out
+        if paired:
+            dest.mkdir(parents=True)
+        for name in [*receipt['files'],'receipt.json']:
+            os.link(tmp/str(focus)/tag/name,dest/name)
+    if paired:
+        return dict(at=[b[1] for b in blocks],changed=changed,unet=0)
+    return dict(at=focus,frames=a.frames,samples=a.frames*2400,unet=0)
+
+
+def render(a,tmp,record,source,rows,idx,block,images,inputs,proof,scripts,painter,lens,surface):
+    first,focus,stop=block
+    rgb={}
+    for k in range(first,stop):
+        pixels=images[k]
+        if rows[k,0]==idx and (not a.lids_only or painter.motion[k,1]>=0):
+            if a.cornea and rows[k,11]<=.04:
+                pixels,_=lens.frame(k,pixels,painter.disks[k])
+            else:
+                pixels,_=painter.frame(k,pixels)
+            if a.skin:
+                pixels,_=surface.frame(k,pixels)
+        rgb[str(k)]=hashlib.sha256(pixels.tobytes()).hexdigest()
+        path=tmp/f'part_{k-first:03d}.png'
+        Image.fromarray(pixels).save(path,compress_level=2)
+        if k==focus:
+            os.link(path,tmp/'focus.png')
     path=validate(a.media/'resonance.wav',record['audio']['stems']['resonance'])
     extract(a.nex,path,tmp/'mix.wav',first,stop)
-    encode(tmp,a.frames)
+    encode(tmp,stop-first)
     validate(path,record['audio']['stems']['resonance'])
     if a.video:
         validate(a.media/'film.mp4',record['exports']['film.mp4'])
@@ -168,6 +226,4 @@ def produce(a,tmp):
     record=dict(version='nex-moment/1',source=source,method=proof,programs=scripts,
                 first=first,focus=focus,stop=stop,inputs=inputs,rgb=rgb,files=files,unet=0)
     (tmp/'receipt.json').write_text(json.dumps(record,allow_nan=False,separators=(',',':'))+'\n')
-    for f in [*files,'receipt.json']:
-        os.link(tmp/f,a.out/f)
-    return dict(at=focus,frames=a.frames,samples=a.frames*2400,unet=0)
+    return record

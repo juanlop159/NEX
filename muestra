@@ -18,9 +18,9 @@ os.environ['NEX_NO_UPDATE']='1'
 def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('scene',type=Path)
-    p.add_argument('moment',help='giro, parpadeo, acento or a frame from 0 to 279')
+    p.add_argument('moment',help='giro, parpadeo, acento, partitura (paired cues) or frame 0..279')
     p.add_argument('-o','--out',type=Path,required=True)
-    p.add_argument('--frames',type=int,default=20,help='1 to 60, centred on the selected frame')
+    p.add_argument('--frames',type=int,help='1 to 60, centred on the selected frame (default 20)')
     p.add_argument('--control',type=Path,help='use the turn folder directly with its original control')
     p.add_argument('--cache',type=Path,default=Path('reparto'))
     p.add_argument('--video',action='store_true',help='use the portable H.264 take')
@@ -36,9 +36,14 @@ def main():
     a=p.parse_args()
     cue(p,a)
     a.cornea=a.cornea or a.wet
-    if a.moment not in ('giro','parpadeo','acento'):
+    if a.moment=='partitura':
+        if not a.mirada or a.mirada.get('start')==-1 or a.frames is not None:
+            p.error('partitura takes its duration from directed --mirada cues')
+    elif a.moment not in ('giro','parpadeo','acento'):
         if not a.moment.isascii() or not a.moment.isdecimal() or len(a.moment)>3 or int(a.moment)>279:
             p.error('unknown moment')
+    if a.frames is None:
+        a.frames=20
     if not 1<=a.frames<=60 or (a.control and a.video):
         p.error('invalid duration or source mode')
     if not __debug__ or not a.nex.is_file() or a.nex.is_symlink() or not os.access(a.nex,os.X_OK):

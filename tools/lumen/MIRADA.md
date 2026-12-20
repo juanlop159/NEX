@@ -2,6 +2,44 @@
 
 Beta para una [toma nocturna ya generada](TOMA.md). La opción habitual de [ojos](OJOS.md) sigue disponible. Si la prioridad es un rostro convincente, empieza por la mirada de escena. La mirada al objetivo todavía puede dejar una zona gris o parecer lateral.
 
+## Partitura
+
+Para una IA con terminal y una toma nocturna ya generada, pide *anticipa el acento musical y, al regresar al personaje, acerca su mirada a cámara con menos reflejo*. Se necesita el código de esta rama y el [entorno de Toma](TOMA.md). Con los PNG originales omite `--video`. Una escena portátil necesita su película, sus controles, su mezcla y su reparto.
+
+```sh
+sh build.sh --scene
+./muestra set partitura --video --cache cast --mirada cerca@acento,cerca@regreso:65 -o pares
+```
+
+En la toma de Iria y Eli, devuelve `{"at":[57,156],"changed":[19,19],"unet":0}`. Abre `pares/57/escena` y `pares/57/gesto`. Repite con `156`. Cada carpeta tiene `focus.png`, `clip.mp4`, `mix.wav` y `receipt.json`. La foto elige un instante de ojos abiertos cercano al centro, con preferencia por el anterior en caso de empate. El clip conserva todo el intervalo. `changed` cuenta cuadros RGB modificados antes de comprimir.
+
+| Indicación | Efecto |
+|---|---|
+| `cerca@acento` | El centro de 21 cuadros cae en el acento original a 48 kHz. El primer cambio se adelanta 450 ms y alcanza su meseta 300 ms antes del golpe. |
+| `cerca@regreso:65` | Los primeros 21 cuadros de la segunda aparición. Reduce al 65 % la reflexión añadida por las lámparas durante el gesto. Conserva la iluminación de la cara. |
+| `camara@156` | Centra 21 cuadros en el 156 y apunta al eje óptico. Puede perder detalle del iris al girar. |
+| `cerca@10-30` | Incluye ambos extremos y respeta el parpadeo intermedio. La foto de Iria se toma en el cuadro 17. |
+
+Combina hasta doce gestos ordenados con comas. Pueden compartir el cuadro neutro de un extremo. Cada uno debe durar al menos nueve cuadros dentro del mismo plano del personaje, con ojos abiertos durante parte de la meseta. En los gestos centrados el centro debe estar abierto. Cada par de vistas admite hasta 60 cuadros. Para intervalos más largos usa `ojos` o inspecciona un momento por separado. Un sufijo de 0 a 100 modifica el valor global de `--reflejo` con entrada y salida de cuatro intervalos. El valor vuelve al global al terminar.
+
+Para entregar la película completa puedes calcularla directamente o reutilizar una revisión previa con `--mirada escena` del mismo código y con idénticos parámetros de origen, mezcla, reflejo global y exportación. La segunda opción requiere espacio para una copia de los archivos. Conserva la base hasta terminar la revisión.
+
+```sh
+./ojos set --video --cache cast --mirada escena -o base
+./ojos set --video --cache cast --base base --mirada cerca@acento,cerca@regreso:65 -o corte --pause 52
+./ojos set --video --cache cast --base base --mirada cerca@acento,cerca@regreso:65 -o corte --resume
+python3 tools/lumen/print_audio.py corte/kit
+python3 tools/lumen/print_audio.py corte/kit --verify
+```
+
+Para calcular directamente omite la primera orden y usa una sola llamada a `ojos` sin `--base`, `--pause` ni `--resume`. La salida para revisar es `corte/kit/film.mp4`. El ejemplo modifica 38 de 280 PNG. En Apple M4 la versión directa y la que reutiliza 242 cuadros dieron archivos de imagen y sonido idénticos. En Ciro e Inés la atenuación de luz es difícil de percibir. La mirada parcial conserva mejor el detalle que el movimiento completo en este piloto, con intención todavía ambigua.
+
+El [recuento de texto](measurements/sight-study/score-tokens.json) con o200k_base fue de 46 tokens para la revisión agrupada y 188 para cuatro llamadas con las mismas fotos, clips y pistas. Se cuentan opciones, rutas de ejemplo y respuestas de terminal. Quedan fuera la interpretación del encargo, las imágenes y la facturación. Para repetirlo usa las llamadas del archivo dentro de una carpeta `una` para las cuatro salidas individuales y ejecuta `python3 tests/lumen_score_tokens.py pares una` con tiktoken disponible. Las pruebas sin modelos son `python3 tests/lumen_cues.py "$exe"`, `python3 tests/lumen_score.py "$exe"` y `python3 tests/lumen_moment.py "$exe"`, con `exe` apuntando al binario de escena.
+
+Para la [prueba de continuidad de Iria](measurements/sight-study/score-shape.json) se fijaron 72 cuadros de la primera aparición sin dirigir y cinco personajes de contraste. En los 60 cuadros de ojos abiertos del regreso, la forma de Iria siguió siendo la más próxima en PNG y MP4. Con giro de al menos 15° la distancia media subió de 2.430 a 2.450 en PNG y de 2.527 a 2.535 en MP4. Esta prueba de geometría depende de 34 puntos de Vision. No certifica identidad ni realismo.
+
+Con las [observaciones de Vision](OJOS.md) de ambas películas en sus carpetas `turn`, ejecuta `python3 tests/lumen_return.py "$exe" base/turn corte/turn`. Sin Vision, para comprobar una versión directa y otra con reutilización sobre la toma portátil de Iria usa `python3 tests/lumen_score.py "$exe" --job base/turn directo/turn corte/turn`. La comparación entre equipos conserva [280 huellas RGB adicionales](measurements/sight-study/score.sha256) junto a las 1,120 de las cuatro tomas anteriores.
+
 ## Para una IA con terminal
 
 Usa el código de esta rama, una carpeta de salida nueva y las dependencias de [Toma](TOMA.md). El ejemplo emplea una escena portátil en `set` con su reparto en `cast`. Con una toma local que conserva los PNG omite `--video`. No hace falta volver a generar el reparto.

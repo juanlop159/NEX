@@ -31,6 +31,7 @@ def parse():
     mode.add_argument('--cornea',action='store_true',help='refract the iris and reflect stage lights on open eyes')
     mode.add_argument('--wet',action='store_true',help='separate inherited glare and shade reflected lights at the lid')
     p.add_argument('--master',action='store_true')
+    p.add_argument('--base',type=Path,help='reuse unchanged frames of a matching --mirada escena job')
     p.add_argument('--resume',action='store_true')
     p.add_argument('--pause',type=int)
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
@@ -50,13 +51,19 @@ def parse():
     dest=a.out
     if dest.exists()!=a.resume or not dest.parent.is_dir() or (a.resume and not dest.is_dir()):
         p.error('new output directory required or use --resume')
-    for folder in [dest,a.source,a.cache,a.control,a.media]:
+    extra=[]
+    if a.base is not None:
+        if not a.mirada or a.mirada.get('start')==-1:
+            p.error('--base requires a directed gaze')
+        extra=[a.base,a.base/'turn']
+        a.base=a.base/'turn'
+    for folder in [dest,a.source,a.cache,a.control,a.media,*extra]:
         path=folder.absolute()
         if any(d.is_symlink() and not (sys.platform=='darwin' and str(d) in ('/tmp','/var'))
                for d in [path,*path.parents]):
             p.error('linked folder')
     dest=dest.resolve()
-    for src in [a.scene,a.source,a.cache,a.control,a.media]:
+    for src in [a.scene,a.source,a.cache,a.control,a.media,*extra]:
         if not src.is_dir() or dest==src.resolve() or src.resolve() in dest.parents or dest in src.resolve().parents:
             p.error('use separate input and output')
     a.nex=a.nex.resolve()

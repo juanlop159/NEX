@@ -8,7 +8,7 @@ fn ease(x) {
 }
 fn main(){
     let job=json_parse(read("fixation.json"));
-    assert(len(job)==6 || len(job)==7);
+    assert(len(job)==6 || len(job)==7 || len(job)==8);
     let frames=job[0];let roll=job[1];let tilt=job[2];
     let first=job[3];let last=job[4];let role=job[5];
     assert(len(frames)>=1 && len(frames)<=280 && len(tilt)==2);
@@ -17,20 +17,53 @@ fn main(){
     assert((first==0-1 && last==0-1) || (first>=0 && first+8<=last && last<len(frames)));
     let r=.017453292519943295;
     let active=0;
+    let count=17;
+    let total=0;
+    let ambient=0;
+    let pos=0;
+    if len(job)==8 {
+        assert(first==0-1 && last==0-1 && len(job[7])==2);
+        count=18;
+        let score=job[7][1];ambient=job[7][0];
+        total=len(score);
+        assert(total>0 && total<=12 && ambient>=0 && ambient<=100);
+        let prior=0-1;
+        let idx=0;
+        while idx<len(score) {
+            let section=score[idx];assert(len(section)==4);
+            assert(section[0]>=0 && section[0]>=prior && section[0]+8<=section[1] && section[1]<len(frames));
+            assert(section[0]==floor(section[0]) && section[1]==floor(section[1]));
+            assert((section[2]==0 || section[2]==1) && section[3]>=0 && section[3]<=100);
+            prior=section[1];
+            idx=idx+1;
+        }
+    }
     let k=0;
     while k<len(frames) {
         let p=frames[k];assert(len(p)==21);
         let a=r*p[1];let b=r*p[2];let c=r*p[3]+roll;
         assert(abs(p[1])<=39 && abs(p[2])<=15 && abs(p[3])<=15);
         assert((p[0]==0 || p[0]==1) && p[4]>=0 && p[4]<=1);
-        let out=array(17);
+        let out=array(count);
         let weight=0;
-        if k>=first && k<=last {
-            assert(p[0]==role);
-            weight=ease((k-first)/4)*ease((last-k)/4);
-            if p[4]<=.04 && weight==1 {active=active+1;}
+        let partial=len(job)==7;
+        let left=first;let right=last;let lamp=ambient;
+        if pos<total {
+            let item=job[7][1][pos];left=item[0];right=item[1];
+            partial=item[2]==1;lamp=item[3];
         }
-        if len(job)==7 && weight>0 {
+        if k>=left && k<=right {
+            assert(p[0]==role);
+            weight=ease((k-left)/4)*ease((right-k)/4);
+            if p[4]<=.04 && weight==1 {active=active+1;}
+            if k==right && pos<total {
+                assert(active>0);active=0;pos=pos+1;
+            }
+        }
+        # Modulate only reflected radiance. Partial ocular travel does
+        # not attenuate the lighting cue a second time.
+        if count==18 {out[17]=ambient+(lamp-ambient)*weight;}
+        if partial && weight>0 {
             # Limit the chord of both eyeball directions together in
             # units of iris radius. Do not steer the camera or either lamp.
             let ratio=job[6];assert(len(ratio)==2);
@@ -86,6 +119,6 @@ fn main(){
         print(out);
         k=k+1;
     }
-    assert(first<0 || active>0);
+    assert(pos==total && (first<0 || active>0));
     return 0;
 }
