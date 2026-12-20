@@ -386,3 +386,8 @@ the visible iris and near lid on each actor before tuning gaze strength.
 audio and shot boundaries. Review before export. The current accent anticipates
 the sound, and the 65% reflection is subtle on two of three actors. Check other
 poses, the frozen regression suite and host parity before enabling it by default.
+
+[Blink contact](tools/lumen/MIRADA.md#cierres) is opt-in. Match all 280
+control frames and the 15 new blink hashes on both hosts. Address Iria's
+second fold, Inés's exposed lower iris and Ciro's straight release. Repeat
+blinded evaluation on other shot timings before considering promotion.

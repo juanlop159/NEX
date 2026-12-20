@@ -121,6 +121,9 @@ def frames(a,record,decoded):
 def stamp(a,hashes):
     files=[HERE/f for f in ('lid.nex','globe.nex','eyelid.py','ocular.py')]
     files.extend([ROOT/'ojos',ROOT/'entrega',HERE/'print_audio.py'])
+    lashes=getattr(a,'pestanas',False)
+    if lashes:
+        files.extend(HERE/f for f in ('lash.nex','lashes.py','chart.py','light.py'))
     if a.video:
         files.append(ROOT/'tests/creator_rgb.py')
     if a.skin:
@@ -150,7 +153,7 @@ def stamp(a,hashes):
                 input='decoded-h264' if a.video else 'rgb',frames=content(hashes),
                 lids_only=a.lids_only,master=a.master,skin=a.skin,cornea=a.cornea,
                 programs={p.name:digest(p) for p in files},**({'wet':True} if wet else {}),
-                **({'fixation':cue} if cue else {}),**reuse)
+                **({'pestanas':True} if lashes else {}),**({'fixation':cue} if cue else {}),**reuse)
 
 
 def unchanged(a,record,hashes,rows,index,sha):
@@ -231,7 +234,7 @@ def revise(a,temp):
     identity=dict(record['identity'],continuity=proof)
     chart=Geometry(a.nex,a.cache,original,specs,index,identity['lumen']['subject'])
     try:
-        painter=Eyelids(a.nex,chart,rows,load)
+        painter=Eyelids(a.nex,chart,rows,load,lashes=proof.get('pestanas',False))
         ticks=list(range(280))
         work=m.checkpoint(a,identity,ticks)
         items=work['frames']

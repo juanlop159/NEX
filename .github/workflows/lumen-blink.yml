@@ -1,0 +1,80 @@
+name: NEX blink material
+on:
+  push:
+    branches: [beta/lumen-pestanas]
+    paths: ['.github/workflows/lumen-blink.yml', 'muestra', 'ojos', 'tools/lumen/**', 'tests/lumen_*.py']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  EXE: bin/nex-linux-amd64
+jobs:
+  blink:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test contact timing, shots, and both NEX engines
+        run: |
+          mkdir -p bin evidence
+          git rev-parse HEAD > evidence/commit.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_lashes.py "$EXE" | tee evidence/schedule.json
+          python tests/lumen_moment.py "$EXE" | tee evidence/windows.log
+          python tests/lumen_cues.py "$EXE" | tee evidence/cues.json
+          python tests/lumen_linear.py | tee evidence/linear.json
+      - name: Check the archived Ubuntu ARM64 input before opening it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/juanlop159/NEX/actions/artifacts/17347416601/zip > input.zip
+          echo '987b58c430a688a18c56eba499b4e75aca5c09be4ee12af27d34b86f58bd211e  input.zip' | sha256sum -c -
+          unzip -q input.zip -d parent
+          test "$(cat parent/NEX/NEX/output/commit.txt)" = 7f56831a2201541ce25e6560be390e98a03dbeef
+      - name: Render both takes and interrupt between two closed frames
+        run: |
+          scene=parent/NEX/NEX/output/set
+          cast=parent/_temp/cast
+          ctrl=$scene/scene/control
+          args=("$scene" --video --cache "$cast" --nex "$EXE" --mirada 'cerca@acento,cerca@regreso:65')
+          /usr/bin/time -v -o evidence/pairs.time ./muestra "${args[@]}" cierres -o evidence/pairs | tee evidence/pairs.json
+          /usr/bin/time -v -o evidence/base.time ./ojos "${args[@]}" -o base
+          python tests/lumen_eyes.py "$EXE" --job base "$ctrl" "$scene/turn" | tee evidence/legacy.log
+          /usr/bin/time -v -o evidence/start.time ./ojos "${args[@]}" --pestanas --pause 71 -o blink
+          cp blink/turn/progress.json evidence/pause.json
+          if ./ojos "${args[@]}" --resume -o blink 2> evidence/negative.log; then exit 1; fi
+          grep -F 'changed resume request' evidence/negative.log
+          cmp blink/turn/progress.json evidence/pause.json
+          /usr/bin/time -v -o evidence/end.time ./ojos "${args[@]}" --pestanas --resume -o blink
+          cp -R blink/kit evidence/kit
+          python tools/lumen/print_audio.py evidence/kit > evidence/audio.json
+          python tools/lumen/print_audio.py evidence/kit --verify > evidence/verify.json
+          cmp evidence/audio.json evidence/verify.json
+          python tests/lumen_rgb.py blink/turn evidence/archive --write --base base/turn | tee evidence/reconstruct.json
+          python tests/lumen_lashes.py "$EXE" --jobs base blink "$ctrl" "$cast" "$scene/kit" --checkpoint evidence/pause.json --pairs evidence/pairs | tee evidence/checks.jsonl
+          python tests/lumen_lashes.py "$EXE" --host evidence/archive | tee evidence/host.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blink-${{ github.sha }}
+          path: evidence
+          retention-days: 10
+          if-no-files-found: error

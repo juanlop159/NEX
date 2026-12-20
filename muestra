@@ -18,7 +18,7 @@ os.environ['NEX_NO_UPDATE']='1'
 def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('scene',type=Path)
-    p.add_argument('moment',help='giro, parpadeo, acento, partitura (paired cues) or frame 0..279')
+    p.add_argument('moment',help='giro, parpadeo, cierres (paired blinks), acento, partitura or frame 0..279')
     p.add_argument('-o','--out',type=Path,required=True)
     p.add_argument('--frames',type=int,help='1 to 60, centred on the selected frame (default 20)')
     p.add_argument('--control',type=Path,help='use the turn folder directly with its original control')
@@ -27,6 +27,7 @@ def main():
     g=p.add_mutually_exclusive_group()
     from fixation import options,parse as cue
     options(p,g)
+    p.add_argument('--pestanas',action='store_true',help='experimental contact shadow and lash detail during blinks')
     g.add_argument('--cornea',action='store_true')
     g.add_argument('--wet',action='store_true',help='reconstruct reflections and the wet margin')
     g.add_argument('--skin',action='store_true')
@@ -39,6 +40,10 @@ def main():
     if a.moment=='partitura':
         if not a.mirada or a.mirada.get('start')==-1 or a.frames is not None:
             p.error('partitura takes its duration from directed --mirada cues')
+    elif a.moment=='cierres':
+        if a.frames is not None:
+            p.error('cierres selects one second per blink')
+        a.pestanas=True
     elif a.moment not in ('giro','parpadeo','acento'):
         if not a.moment.isascii() or not a.moment.isdecimal() or len(a.moment)>3 or int(a.moment)>279:
             p.error('unknown moment')

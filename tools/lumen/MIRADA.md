@@ -2,6 +2,31 @@
 
 Beta para una [toma nocturna ya generada](TOMA.md). La opción habitual de [ojos](OJOS.md) sigue disponible. Si la prioridad es un rostro convincente, empieza por la mirada de escena. La mirada al objetivo todavía puede dejar una zona gris o parecer lateral.
 
+## Cierres
+
+Pide a un asistente con terminal que compare los parpadeos durante el giro y al regresar al personaje. Para reproducir la prueba con una [toma portátil de Iria y Eli](https://github.com/juanlop159/NEX/actions/runs/50574183579), usa la carpeta de la escena como `set` y la de reparto como `cast`. En una sesión nueva con este código y el entorno de Toma ejecuta lo siguiente.
+
+```sh
+sh build.sh --scene
+./muestra set cierres --video --cache cast --mirada cerca@acento,cerca@regreso:65 -o pares
+```
+
+Abre `pares/70/base` y `pares/70/pestanas`. Cada una contiene una foto, un segundo de video con sonido sin pérdida, la mezcla WAV y un recibo. Compara también 19 y 170, elegidos a partir de la actuación. Un solo comando localizó los tres cierres y produjo los mismos 18 archivos de imagen, video y audio que [seis comandos individuales](measurements/lash-study/cli.json). Medimos 28 frente a 203 tokens de texto con o200k_base contando las órdenes, sin incluir adjuntos, instrucciones ni respuestas. Los recibos documentan las referencias cargadas por cada ruta y pueden diferir.
+
+| Control, cuadro 70 | Opción experimental |
+|---|---|
+| ![Párpados durante el giro](measurements/lash-study/base.png) | ![Sombra de contacto en el mismo instante](measurements/lash-study/pestanas.png) |
+
+Para imprimir toda la toma con el tratamiento activo usa una carpeta nueva.
+
+```sh
+./ojos set --video --cache cast --mirada cerca@acento,cerca@regreso:65 --pestanas -o giro
+```
+
+El programa [lash.nex](lash.nex) selecciona una apertura y un cierre de la misma ráfaga y desplaza los dos bordes hasta el contacto. Se necesita un parpadeo completo de hasta cinco cuadros con un cuadro abierto a cada lado en ese plano. El material mide contraste, surco y variación del borde por ojo en coordenadas de la cabeza. Estima la sombra a partir de la luz de la toma. No recupera fibras individuales ni ejecuta otra difusión. Combina con `--lids-only` para preservar también los ojos abiertos del video de entrada. Al reanudar o usar `--base`, mantén la misma opción de pestañas.
+
+En el M4 solo cambiaron 15 de 280 cuadros RGB frente a la misma orden sin la opción. Un observador sintético a ciegas prefirió el nuevo cierre en nueve de nueve pares de recortes de tres personajes. Calificó la calidad ocular en 5.5/10. A Iria le queda un doble arco en el ojo lejano, Inés conserva un borde turquesa durante la apertura y Ciro pierde curvatura al abrir. Los tres actores comparten la trayectoria. No extrapolar a personas reales, otros planos ni a la calidad de un modelo de video.
+
 ## Partitura
 
 Para una IA con terminal y una toma nocturna ya generada, pide *anticipa el acento musical y, al regresar al personaje, acerca su mirada a cámara con menos reflejo*. Se necesita el código de esta rama y el [entorno de Toma](TOMA.md). Con los PNG originales omite `--video`. Una escena portátil necesita su película, sus controles, su mezcla y su reparto.

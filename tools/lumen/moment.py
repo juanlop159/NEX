@@ -117,7 +117,12 @@ def accent(nex,original,record):
     return sample
 
 
-def windows(a,tmp,rows,idx,sample):
+def windows(a,tmp,rows,idx,sample,track=None):
+    if a.moment=='cierres':
+        centers=sorted({int(peak) for k,peak in enumerate(track[:,1])
+                        if rows[k,0]==idx and peak>=0})
+        require(0<len(centers)<=12,'expected one to twelve complete blinks')
+        return [plan(a.nex,tmp,rows,idx,sample,str(k),20) for k in centers]
     if a.moment!='partitura':
         return [plan(a.nex,tmp,rows,idx,sample,a.moment,a.frames)]
     cue=a.mirada
@@ -139,18 +144,28 @@ def produce(a,tmp):
             manifest.stat().st_size<2**20,'invalid source manifest')
     source=digest(manifest)
     record,original,specs,rows,idx=inspect_take(a)
-    blocks=windows(a,tmp,rows,idx,accent(a.nex,original,record))
-    paired=a.moment=='partitura'
+    sample=accent(a.nex,original,record)
+    blinks=a.moment=='cierres'
+    paired=blinks or a.moment=='partitura'
     variants=[('gesto',a)]
-    if paired:
+    if blinks:
+        variants=[('base',SimpleNamespace(**dict(vars(a),pestanas=False))),('pestanas',a)]
+    elif paired:
         neutral=dict(start=-1,stop=-1,reflection=a.mirada['reflection'])
         variants.insert(0,('escena',SimpleNamespace(**dict(vars(a),mirada=neutral))))
     chart=Geometry(a.nex,a.cache,original,specs,idx,record['identity']['lumen']['subject'])
     images={}
     receipts={}
     try:
-        painter=Eyelids(a.nex,chart,rows,images.__getitem__)
+        painter=Eyelids(a.nex,chart,rows,images.__getitem__,lashes=getattr(a,'pestanas',False))
+        blocks=windows(a,tmp,rows,idx,sample,painter.motion)
         groups=[needed(a,range(i,j),rows,idx,painter,tmp) for i,_,j in blocks]
+        if blinks:
+            # The legacy partial pose can reference the following open
+            # frame. Decode the union once so both previews sign the same keys.
+            baseline=Eyelids(a.nex,chart,rows,images.__getitem__)
+            for group,(i,_,j) in zip(groups,blocks):
+                group[:]=sorted(set(group).union(needed(a,range(i,j),rows,idx,baseline,tmp)))
         fill(a,sorted(set().union(*groups)),record,images)
         hashes={k:hashlib.sha256(x.tobytes()).hexdigest() for k,x in images.items()}
         scripts={p.name:digest(p) for p in [COMMAND,HERE/'moment.py',HERE/'moment.nex',
@@ -172,19 +187,23 @@ def produce(a,tmp):
                 stage.mkdir(parents=True)
                 inputs={str(k):hashes[k] for k in group}
                 receipts[focus,tag]=render(job,stage,record,source,rows,idx,block,images,
-                                           inputs,proof,scripts,painter,lens,surface)
+                                           inputs,proof,scripts,baseline if tag=='base' else painter,lens,surface)
     finally:
         chart.close()
     changed=[]
     for first,focus,stop in blocks:
         if paired:
-            base=receipts[focus,'escena']
-            shot=receipts[focus,'gesto']
+            base=receipts[focus,variants[0][0]]
+            shot=receipts[focus,variants[1][0]]
             require(base['files']['mix.wav']==shot['files']['mix.wav'] and
                     base['inputs']==shot['inputs'],'different audio or frames')
             delta=[k for k in range(first,stop) if base['rgb'][str(k)]!=shot['rgb'][str(k)]]
-            require(all(first<k<stop-1 and rows[k,0]==idx and rows[k,11]<=.04 for k in delta),
-                    'changed an endpoint, blink or another actor')
+            if blinks:
+                require(focus in delta and all(rows[k,0]==idx and rows[k,11]>.04 for k in delta),
+                        'unchanged closure or changed an open eye or another actor')
+            else:
+                require(all(first<k<stop-1 and rows[k,0]==idx and rows[k,11]<=.04 for k in delta),
+                        'changed an endpoint, blink or another actor')
             changed.append(len(delta))
     for (focus,tag),receipt in receipts.items():
         dest=a.out/str(focus)/tag if paired else a.out

@@ -78,7 +78,7 @@ def compare(folder,out,base):
     assert source(doc)==source(remote),'different source'
     a,b=(d['identity']['continuity'] for d in (doc,remote))
     assert a.get('fixation')==b.get('fixation'),'different direction or surface reflection'
-    assert all(a.get(k,False)==b.get(k,False) for k in ('cornea','wet','skin','lids_only'))
+    assert all(a.get(k,False)==b.get(k,False) for k in ('cornea','wet','skin','lids_only','pestanas'))
     if base:
         before=receipt(base)
         assert source(doc)==source(before)

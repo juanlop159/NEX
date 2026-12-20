@@ -12,14 +12,15 @@ from continuity import ENV, vector
 from light import gray
 
 
-def schedule(nex,rows,mode='run'):
+def schedule(nex,rows,mode='run',*,lashes=False):
     require(mode in ('interpret','run') and 0<len(rows)<=280,'invalid lid track')
     track=np.column_stack((np.arange(len(rows)),rows[:,[0,11,14]]))
     with tempfile.TemporaryDirectory() as temp:
         (Path(temp)/'lid.json').write_text(json.dumps(track.tolist(),allow_nan=False))
-        text=subprocess.check_output([nex.resolve(),mode,HERE/'lid.nex'],cwd=temp,env=ENV,timeout=30)
-    result=np.stack([vector(line,5) for line in text.splitlines()])
-    require(result.shape==(len(rows),5) and np.isfinite(result).all(),'invalid lid schedule')
+        program,width=('lash.nex',6) if lashes else ('lid.nex',5)
+        text=subprocess.check_output([nex.resolve(),mode,HERE/program],cwd=temp,env=ENV,timeout=30)
+    result=np.stack([vector(line,width) for line in text.splitlines()])
+    require(result.shape==(len(rows),width) and np.isfinite(result).all(),'invalid lid schedule')
     return result
 
 
@@ -138,9 +139,10 @@ def expose_globe(rgb,uv,rig,controls,row,style):
 
 
 class Eyelids:
-    def __init__(self,nex,chart,rows,load):
+    def __init__(self,nex,chart,rows,load,*,lashes=False):
         self.chart,self.rows,self.load=chart,rows,load
-        self.motion=schedule(nex,rows)
+        self.lashes=lashes
+        self.motion=schedule(nex,rows,lashes=lashes)
         self.disks=disks(nex,chart.rig,chart.style,rows)
         self.cache={}
 
@@ -153,7 +155,10 @@ class Eyelids:
         return self.cache[k]
 
     def frame(self,k,rgb):
-        rest,peak,phase,top,base=self.motion[k]
+        rest,peak,phase,top,base=self.motion[k,:5]
+        if self.lashes and peak>=0:
+            from lashes import contact
+            return contact(self,k,rgb)
         if phase==1:
             return rgb,0
         if peak<0:
