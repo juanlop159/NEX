@@ -117,6 +117,14 @@ def inspect_take(a):
         role=1-index
         a.partner=performer(pair[role])
         a.respuesta=resolve_score(role,a.respuesta)
+    if getattr(a,'lateral',None) is not None:
+        from flank import plate
+        roles=[index,1-index] if getattr(a,'respuesta',None) is not None else [index]
+        a.views={}
+        for role in roles:
+            path,sha=plate(a.cache,specs,role,original)
+            a.views[role]=(path,sha)
+            a.actor_files[path]=sha
     require(len(record['frames'])==280,'incomplete scene')
     for k,(item,row) in enumerate(zip(record['frames'],rows)):
         require(item['tick']==k and item['role']==row[0] and item['yaw']==row[1] and
@@ -188,6 +196,11 @@ def stamp(a,hashes):
         if 'score' in cue:
             files.append(HERE/'cues.nex')
     reuse={}
+    if getattr(a,'lateral',None) is not None:
+        require(type(a.lateral) is int and 1<=a.lateral<=100 and not (a.skin or a.lids_only or
+                getattr(a,'base',None) or getattr(a,'perfil',None)),'incompatible lateral pass')
+        files.extend(HERE/f for f in ('flank.py','regrain.nex','chart.py','light.py','surface_detail.py'))
+        reuse['lateral']=dict(level=a.lateral,plates={str(i):sha for i,(_,sha) in a.views.items()})
     if getattr(a,'perfil',None) is not None:
         require(not (a.base or a.skin or a.lids_only) and
                 type(a.perfil) is int and 1<=a.perfil<=100,'invalid profile revision')
@@ -326,6 +339,9 @@ def revise(a,temp):
         if 'profile' in proof:
             from flag import schedule,revise as profile
             lights=schedule(a.nex,rows,proof['profile'])
+        if 'lateral' in proof:
+            from flank import Flank
+            flanks={i:Flank(a.nex,temp,*a.views[i],a.lateral) for i in players}
         for k,f in enumerate(items):
             require(f['role']==rows[k,0] and f['yaw']==rows[k,1] and
                     f['eyes']['input']==hashes[k],'different checkpoint frame')
@@ -353,6 +369,9 @@ def revise(a,temp):
                 if 'profile' in proof:
                     pixels,detail=profile(painter.chart,rows[k],lights[k],pixels)
                     require(change+detail==int((pixels!=original).any(-1).sum()),'profile overlaps eyes')
+                if 'lateral' in proof:
+                    pixels,detail=flanks[int(rows[k,0])].frame(painter.chart,rows[k],pixels)
+                    require(change+detail==int((pixels!=original).any(-1).sum()),'lateral overlaps eyes')
             target=a.out/f'frame_{k:03d}.png'
             if k in reuse:
                 f=reuse[k]
@@ -374,6 +393,8 @@ def revise(a,temp):
                 f['skin_pixels']=detail
             if 'profile' in proof:
                 f['profile_pixels']=detail
+            if 'lateral' in proof:
+                f['lateral_pixels']=detail
             items.append(f)
             run.update(count=len(items)-first,seconds=time.monotonic()-start,rss_bytes=m.rss())
             m.publish(a.out/'progress.json',work)

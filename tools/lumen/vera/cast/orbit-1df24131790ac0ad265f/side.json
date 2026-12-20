@@ -1,0 +1,59 @@
+{
+  "control": "feaf2e2e0fed87701809b4fd51e3ba04727ab214097cbba44cbdd26e49d36800",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 4710717520
+  },
+  "identity": {
+    "backend": "metal",
+    "base": "24fa582cba994d6e0417749d4478c94248c494312c78c39668f472da47d521be",
+    "hidden": 93,
+    "mask": "f4c9ff1550dfe9a6df2d68bc8b3faff9a79f0fec354fc0ae6ee3692b8f24f801",
+    "nex": "bf9037eecb422da9a1becf7660eb854b8093897a6b43fea187bd0ce7e6e75852",
+    "plate": "db1071b9a59764127ee33c229082b0cf303d009ddcaf11bdbd4ad25658c651b6",
+    "request": {
+      "job": {
+        "guidance": 5.2,
+        "height": 512,
+        "negative": "deformed face, duplicate eyes, double face, extra ear, illustration, lettering, open mouth, blur, watermark",
+        "prompt": "close up portrait of one adult woman with wavy chestnut hair, green eyes, soft freckles, charcoal wool coat, three quarter view facing right, anatomically correct, realistic skin and hair texture, film photograph, night",
+        "regions": [],
+        "seed": 8994,
+        "steps": 16,
+        "width": 768
+      },
+      "start": 7,
+      "yaw": 32
+    },
+    "source": {
+      "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+      "mesh.py": "9ed7511bde6aba5de044d06579fc532c9449b368f0bb3b84a531b8053bb55a99",
+      "sculpt.py": "7f27688405e8df37febff4b95303c51f7e701d9685661b84ff138843ff7edf3f",
+      "shell.nex": "169ac2aa6bf4bdcb76d34866ff9f29bdf2439dfd8e7a6ce99067ab25fa9de988"
+    },
+    "version": "nex-orbit-key/1",
+    "weights": {
+      "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+      "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+      "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+    }
+  },
+  "locked": 4975,
+  "matte": "620c31edd4bb4df698fee090ad07691ef367e76b10c83f0fbe09e2955fa93ed5",
+  "plate_steps": 78,
+  "png": "0dac9ea38d0f4b6a22642ecf1920dd530141e1a9a24deb4211a96893b776dc24",
+  "rss_bytes": 1365377024,
+  "seconds": 133.51591149996966,
+  "sha256": "6460656ed62aae4b4687545c85a0b549b47c9d5188526f9376ac71ad89a271bb",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "cca900c05c16f1d105d7c2a27b40e9347b3a77f4a35ec73cc1536a8dbe93f2e8",
+      "positive_prompt_sha256": "f4a29f04d18a2850d18277727b5f6f8daab9adad8fc03c52f23412daffb92a30",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 87
+}

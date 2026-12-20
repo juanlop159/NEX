@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Make a lossless master from the finished RGB sequence of an ojos revision."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import wave
+
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(Path(__file__).resolve().parent/'tools/lumen'))
+from chart import content,digest,m,require
+from print_audio import sources as delivery
+from finish import validate
+from master import encode,verify
+
+
+def sources(src,dest):
+    receipt=delivery(dest)
+    manifest=m.manifest(dest/'manifest.json')
+    path=src/'result.json'
+    require(path.is_file() and not path.is_symlink(),'expected a finished turn')
+    stamp=digest(path)
+    doc=m.manifest(path)
+    frames=doc['frames']
+    require(len(frames)==280 and doc['identity']['continuity']['version']=='nex-eyes/1',
+            'expected a finished revision')
+    require(manifest['receipt']==stamp and manifest['identity']==content(doc['identity']) and
+            manifest['sha256']['resonance.wav']==doc['audio']['stems']['resonance'] and
+            manifest['sha256']['film.mp4']==doc['exports']['film.mp4'],'kit belongs to a different turn')
+    for k,row in enumerate(frames):
+        require(row['tick']==k,'wrong frame order')
+        validate(src/f'frame_{k:03d}.png',row['sha256'])
+    mix=validate(src/'resonance.wav',doc['audio']['stems']['resonance'])
+    with wave.open(str(mix),'rb') as stream:
+        require(stream.getparams()[:4]==(2,2,48000,672000),'expected 14 seconds of stereo PCM')
+    validate(path,stamp)
+    validate(dest/'manifest.json',receipt)
+    return (stamp,receipt),frames,mix
+
+
+def clock(movie):
+    args=['ffprobe','-v','error','-protocol_whitelist','file','-f','matroska','-i',movie,
+          '-show_entries','stream=time_base:frame=stream_index,pts,nb_samples','-of','json']
+    data=json.loads(subprocess.check_output(args,timeout=90))
+    require([s['time_base'] for s in data['streams']]==['1/1000','1/1000'],'unexpected master clock')
+    k=samples=0
+    for block in data['frames']:
+        if block['stream_index']==0:
+            require(block['pts']==k*50,'frame time mismatch')
+            k+=1
+        else:
+            # The muxer rounds each packet start to the nearest millisecond.
+            require(abs(block['pts']*48-samples)<=24 and block['nb_samples']>0,
+                    f'audio time mismatch at sample {samples}')
+            samples+=block['nb_samples']
+    require((k,samples)==(280,672000),'master duration')
+
+
+def publish(job,check):
+    src=job/'turn'
+    dest=job/'kit'
+    require(src.is_dir() and dest.is_dir() and not src.is_symlink() and not dest.is_symlink(),
+            'expected turn and kit directories')
+    delivery(dest)
+    src,dest=src.resolve(),dest.resolve()
+    target=dest/'master.mkv'
+    stamp,frames,mix=sources(src,dest)
+    if check:
+        require(target.is_file() and not target.is_symlink(),'missing master')
+        sha=digest(target)
+        evidence=verify(target,src,frames,mix)
+        clock(target)
+        require(stamp==sources(src,dest)[0],'changed source')
+    else:
+        require(not os.path.lexists(target),'master already exists')
+        with tempfile.TemporaryDirectory(dir=dest) as folder:
+            stage=Path(folder)
+            os.link(mix,stage/mix.name)
+            sha,evidence=encode(stage,src,frames)
+            clock(stage/target.name)
+            require(stamp==sources(src,dest)[0],'changed source')
+            os.link(validate(stage/target.name,sha),target)
+    validate(target,sha)
+    return dict(sha256=sha,turn=stamp[0],kit=stamp[1],**evidence)
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('job',type=Path)
+    p.add_argument('--verify',action='store_true')
+    a=p.parse_args()
+    try:
+        print(json.dumps(publish(a.job,a.verify),separators=(',',':')))
+    except (OSError,ValueError,KeyError,IndexError,TypeError,RecursionError,EOFError,
+            subprocess.SubprocessError,wave.Error) as exc:
+        raise SystemExit('master failed: '+str(exc))

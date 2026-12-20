@@ -14,15 +14,22 @@ ROOT=Path(__file__).resolve().parents[1]
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('nex',type=Path)
+    p.add_argument('--muelle',action='store_true')
     a=p.parse_args()
+    lead='vera' if a.muelle else 'iria'
     codec=tiktoken.get_encoding('o200k_base')
     def size(s):
         return len(codec.encode_ordinary(s))
     costs={}
-    for cmd,actor,name in [('ojos',None,'cine'),('muestra',None,'iria'),('muestra','eli','eli')]:
-        short=f'./{cmd} --demo --perfil 100'+(' --actor '+actor if actor else '')+' -o '+name
+    for cmd,actor,name in [('ojos',None,'cine'),('muestra',None,lead),('muestra','eli','eli')]:
+        option='--muelle --lateral' if a.muelle else '--demo --perfil'
+        short=f'./{cmd} {option} 100'+(' --actor '+actor if actor else '')+' -o '+name
         expand=runpy.run_path(str(ROOT/cmd))['demo']
-        args=expand(shlex.split(short)[2:])
+        tail=shlex.split(short)[2:]
+        if a.muelle:
+            args=runpy.run_path(str(ROOT/'tools/lumen/bundled.py'))['pier'](tail,preview=cmd=='muestra')
+        else:
+            args=expand(tail)
         parts=['./'+cmd]
         for arg in args:
             if arg.startswith('--out='):
@@ -36,6 +43,8 @@ def main():
     counts=[]
     for flags in (['--details'],[]):
         cmd=['python3','tests/lumen_flag_review.py','bin/nex',*flags,'--gate']
+        if a.muelle:
+            cmd.append('--muelle')
         job=subprocess.run([sys.executable,ROOT/cmd[1],a.nex.resolve(),*cmd[3:]],
                            stdout=subprocess.PIPE,check=False,text=True,timeout=120)
         assert job.returncode==3

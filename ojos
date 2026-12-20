@@ -65,8 +65,15 @@ def parse():
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
     p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
     flag_option(p)
+    p.add_argument('--lateral',type=int,metavar='LEVEL',help='transfer detail from the same actor at the endpoint, 1 to 100')
     argv=sys.argv[1:]
+    if argv[:1]==['--muelle']:
+        from bundled import pier
+        argv=pier(argv[1:],preview=False)
     a=p.parse_args(demo(argv[1:]) if argv[:1]==['--demo'] else argv)
+    if a.lateral is not None:
+        if not 1<=a.lateral<=100 or a.perfil is not None or a.base or a.lids_only or a.skin:
+            p.error('--lateral requires 1 to 100 without --perfil, --base, --skin or --lids-only')
     if a.perfil is not None:
         if not 1<=a.perfil<=100:
             p.error('--perfil requires 1 to 100')

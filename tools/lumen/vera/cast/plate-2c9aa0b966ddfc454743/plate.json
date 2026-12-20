@@ -1,0 +1,383 @@
+{
+  "backend": "metal",
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 4710717520
+  },
+  "info": {
+    "actor": "b07aa8c85d31b2666b3297ecec37da086f61020862c846211f9f87143dab8fe7",
+    "fit": {
+      "boxes": {
+        "eyes": [
+          [
+            226.5,
+            185.5,
+            63,
+            133
+          ],
+          [
+            352.5,
+            178.5,
+            69,
+            36
+          ],
+          [
+            283.0,
+            272.0,
+            28,
+            10
+          ],
+          [
+            384.5,
+            272.5,
+            49,
+            8
+          ],
+          [
+            230.5,
+            185.5,
+            63,
+            81
+          ],
+          [
+            352.5,
+            181.5,
+            59,
+            28
+          ]
+        ],
+        "face": [
+          301.0,
+          217.0,
+          308,
+          87
+        ],
+        "models": {
+          "haarcascade_eye.xml": "71cc64fc305a355dc60067880f6fbbd43dd155bd63ee3844661a1bda34b2fd8c",
+          "haarcascade_eye_tree_eyeglasses.xml": "e32f9c67935c33e9d1331eb14fa58554ff17835c03742663bcb97a892e936a57",
+          "haarcascade_frontalface_alt2.xml": "7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4",
+          "haarcascade_frontalface_default.xml": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0"
+        },
+        "observer": "4.13.0"
+      },
+      "measured": [
+        [
+          230.5,
+          185.5,
+          352.5,
+          178.5,
+          23.94,
+          26.22,
+          295.98,
+          261.3,
+          2.45051948051948,
+          -0.05737704918032787
+        ],
+        [
+          230.5,
+          189.16,
+          35.283989999999996
+        ],
+        [
+          353.598,
+          183.38,
+          23.149849999999997
+        ],
+        [
+          298.962,
+          312.052,
+          63.84
+        ]
+      ],
+      "rig": {
+        "eyes": [
+          [
+            230.5,
+            185.5,
+            23.94,
+            8.019900000000002,
+            -0.05731420910603989
+          ],
+          [
+            352.5,
+            178.5,
+            26.22,
+            8.7837,
+            -0.05731420910603989
+          ]
+        ],
+        "job": {
+          "guidance": 5.5,
+          "height": 512,
+          "negative": "child, side view, profile, looking away, hand, hat, glasses, multiple people, full body, cropped forehead, cropped chin, teeth, deformed eyes, closed eyes, anime, text, logo",
+          "prompt": "front view of adult woman with wavy chestnut hair, green eyes, soft freckles, charcoal wool coat, center of frame, close up portrait photo, looking straight into the lens, direct eye contact, neutral expression, soft light, 85mm film",
+          "regions": [],
+          "seed": 5820,
+          "steps": 20,
+          "width": 512
+        },
+        "mouth": [
+          298.962,
+          312.052,
+          54.168,
+          -0.05731420910603989
+        ],
+        "nose": [
+          295.98,
+          261.3
+        ]
+      },
+      "style": {
+        "eyes": [
+          [
+            230.5,
+            187.2934,
+            12.687999999999999
+          ],
+          [
+            353.53212,
+            180.8912,
+            12.687999999999999
+          ]
+        ],
+        "locks": [],
+        "pigment": [
+          0.89,
+          0.73,
+          0.51,
+          0.39
+        ],
+        "seed": 5820
+      },
+      "subject": "fb279df1634b47527827286c5191d9dafb9cc7661e86463c387e78c147e35f25",
+      "wardrobe": {
+        "coverage": 0.07945616211745243,
+        "matched": true,
+        "requested": "green"
+      }
+    },
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "people, crowd, face, arms, hands, sharp foreground objects, white wall, daylight, monochrome, illustration, border, logo, watermark",
+      "prompt": "distant defocused background, ferry terminal at night, distant harbour lights, golden reflections on deep blue water, soft bokeh, cinematic photograph, 85mm f1.4",
+      "regions": [],
+      "seed": 6424,
+      "steps": 20,
+      "width": 768
+    },
+    "lids": {
+      "closed": {
+        "guidance": 7.0,
+        "height": 512,
+        "negative": "open eyes, eyeballs, iris, pupils, gaze, looking at camera, wide awake, eye contact, eyeshadow, makeup, tears, drawing, painting, scars, text",
+        "prompt": "close up film still of a sleeping adult with closed eyes, both eyes shut tight, dark curved eyelashes touching cheeks, peaceful deep sleep, photorealistic",
+        "regions": [],
+        "seed": 9317,
+        "steps": 18,
+        "width": 512
+      },
+      "eyes": [
+        [
+          230.5,
+          185.5,
+          37.3464,
+          24.8976
+        ],
+        [
+          352.5,
+          178.5,
+          40.9032,
+          27.2688
+        ]
+      ],
+      "peaks": [
+        54,
+        79,
+        132
+      ]
+    },
+    "offset": 0,
+    "pose": "998367e1772caf6c596f6b9b06999089316b5ee0cea30806c3ea928ad2cc1af5",
+    "support": {
+      "band": 32,
+      "job": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "child, side view, profile, looking away, hand, hat, glasses, multiple people, full body, cropped forehead, cropped chin, teeth, deformed eyes, closed eyes, anime, text, logo",
+        "prompt": "front view of adult woman with wavy chestnut hair, green eyes, soft freckles, charcoal wool coat, center of frame, close up portrait photo, looking straight into the lens, direct eye contact, neutral expression, soft light, 85mm film",
+        "regions": [],
+        "seed": 5820,
+        "steps": 20,
+        "width": 512
+      },
+      "outline": [
+        [
+          213.42,
+          0.0
+        ],
+        [
+          154.86,
+          8.76
+        ],
+        [
+          130.46,
+          86.84
+        ],
+        [
+          129.24,
+          203.96
+        ],
+        [
+          141.44,
+          269.84
+        ],
+        [
+          174.38,
+          335.23
+        ],
+        [
+          193.9,
+          390.13
+        ],
+        [
+          128.02,
+          425.51
+        ],
+        [
+          10.9,
+          463.33
+        ],
+        [
+          0.0,
+          512.0
+        ],
+        [
+          512.0,
+          512.0
+        ],
+        [
+          512.0,
+          463.33
+        ],
+        [
+          454.98,
+          425.51
+        ],
+        [
+          389.1,
+          390.13
+        ],
+        [
+          408.62,
+          335.23
+        ],
+        [
+          441.56,
+          269.84
+        ],
+        [
+          453.76,
+          203.96
+        ],
+        [
+          452.54,
+          86.84
+        ],
+        [
+          428.14,
+          8.76
+        ],
+        [
+          369.58,
+          0.0
+        ]
+      ],
+      "shift": [
+        0,
+        0
+      ]
+    }
+  },
+  "locked": 2059,
+  "mask": "16c956a028cc2b9ce1e4f00c72e4656562e94e2790e2e341c2ebd2757267eba5",
+  "nex": "bf9037eecb422da9a1becf7660eb854b8093897a6b43fea187bd0ce7e6e75852",
+  "png": "c55a159459543b7a44c115ca4b2921b71f2c2ba0fceb48b4792f4ad02a8636af",
+  "rss_bytes": 1354956800,
+  "seconds": 110.74179624998942,
+  "sha256": "cc8bb1cc235d49425b914c4743eb52a4480f7a0666b56bbfa53d9a9d4ba5ff04",
+  "source": {
+    "parent": "f05174b892a25ad0bf9e9bca0e498a1409322d602c5665723335c03ca6eca888",
+    "shot.py": "e539e29e6f38e70e10ab4989bf7957755841638014e73a16a9af5c4d0604294e",
+    "trim.py": "2866f54c82ba7e2888d40236c61dd87c610c7be310fb554463a4f8d00c3fc3c4",
+    "wide.py": "5fb2b753a9ded01e9c9f39833ac8ea818249e57e6a55e8580c38e41f95609edd"
+  },
+  "spec": {
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "people, crowd, face, arms, hands, sharp foreground objects, white wall, daylight, monochrome, illustration, border, logo, watermark",
+      "prompt": "distant defocused background, ferry terminal at night, distant harbour lights, golden reflections on deep blue water, soft bokeh, cinematic photograph, 85mm f1.4",
+      "regions": [],
+      "seed": 6424,
+      "steps": 20,
+      "width": 768
+    },
+    "role": {
+      "attempts": 4,
+      "blink": 3,
+      "name": "vera",
+      "seed": 5683,
+      "side": 1,
+      "text": "adult woman with wavy chestnut hair, green eyes, soft freckles, charcoal wool coat",
+      "trim": false
+    }
+  },
+  "stages": [
+    {
+      "cached": false,
+      "image": "12a136c6aa4b20f47b8add30bb4822daaade9e6e00536b4cf5e4df3853eb7af1",
+      "receipt": "3596cf90f3784cdb588616558ce79a3ac33fabac9df83a69707571caf269eddf",
+      "rejected": "no eye pair",
+      "rss_bytes": 1140932608,
+      "seconds": 24.92597558302805,
+      "stage": "0/actor",
+      "unet": 20
+    },
+    {
+      "cached": false,
+      "image": "fb279df1634b47527827286c5191d9dafb9cc7661e86463c387e78c147e35f25",
+      "receipt": "b07aa8c85d31b2666b3297ecec37da086f61020862c846211f9f87143dab8fe7",
+      "rss_bytes": 1163198464,
+      "seconds": 24.288725417107344,
+      "stage": "1/actor",
+      "unet": 20
+    },
+    {
+      "cached": false,
+      "image": "b3e94b2c98572d63fb87a14920e6153ac8b917c61f87464513f1732bcb08563b",
+      "receipt": "998367e1772caf6c596f6b9b06999089316b5ee0cea30806c3ea928ad2cc1af5",
+      "rss_bytes": 1255587840,
+      "seconds": 22.120398082770407,
+      "stage": "lids-f14bf5c0e7b7edc2",
+      "unet": 18
+    }
+  ],
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "553af449fc54c4faadde6d0c7d04546ea65c57d058db98afd8ee3780bc73c539",
+      "positive_prompt_sha256": "a41af032ed63c5323b89c6129fdbc52f3bc67985357c0800a1751218ce998d97",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 78,
+  "version": "nex-wide/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

@@ -76,8 +76,17 @@ def audit(exe,folder,turn,ctrl,label,n):
     b=full['identity']['continuity']
     assert a['nex']==digest(exe) and a['control']==digest(ctrl/'result.json')
     assert a['parent']==doc['source']==b['parent']
-    if label=='perfil':
-        assert a['profile']==b['profile']
+    if label in ('perfil','lateral'):
+        if label=='perfil':
+            assert a['profile']==b['profile']
+        if label=='lateral' and 'lateral' in b:
+            level=b['lateral']
+            pair=full['identity']['take']['job']['pair']
+            default=pair.index(full['identity']['lumen']['actor'])
+            role=str(a.get('performer',{'role':default})['role'])
+            assert a['lateral']==dict(level=level['level'],plates={role:level['plates'][role]})
+        else:
+            assert 'lateral' not in a and 'lateral' not in b
         if 'response' in b:
             if 'performer' not in a:
                 # The short demo defaults to the graded role. The full
@@ -104,7 +113,7 @@ def audit(exe,folder,turn,ctrl,label,n):
     slots=[k for k in range(280) if rows[k,0]==role]
     if label=='parpadeo':
         focus=max(slots,key=lambda k:rows[k,11])
-    elif label in ('giro','perfil'):
+    elif label in ('giro','perfil','lateral'):
         focus=max((k for k in slots if rows[k,11]<=.04),key=lambda k:abs(rows[k,1]))
     elif label=='acento':
         focus=cue['accent']
@@ -119,7 +128,7 @@ def audit(exe,folder,turn,ctrl,label,n):
     else:
         focus=int(label)
     first=max(0,min(focus-n//2,280-n))
-    if label=='perfil':
+    if label in ('perfil','lateral'):
         lo=hi=focus
         while lo and rows[lo-1,0]==role:
             lo-=1

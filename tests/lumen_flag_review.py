@@ -13,13 +13,17 @@ from lumen_flag_return import metrics
 SOURCE='1cd912da3a4f7fa20ead7071c5c298d1e90a5869429f76fd0963c6d5c4912f7d'
 
 
-def replay(exe):
-    folder=HERE/'measurements/profile'
+PIER='38af87d942d27491f2db1ed2686af7fc436fd96b81ea5897b6682df6bda428a0'
+
+
+def replay(exe,pier=False):
+    pair=('vera' if pier else 'iria','eli')
+    folder=HERE/'measurements'/('pier' if pier else 'profile')
     source=folder/'source.json'
     path=folder/'marks.f64.z'
-    assert digest(source)==SOURCE
+    assert digest(source)==(PIER if pier else SOURCE)
     proof=json.loads(source.read_bytes())
-    ctrl=HERE/'iria/set/scene/control'
+    ctrl=HERE/pair[0]/'set/scene/control'
     assert digest(ctrl/'result.json')==proof['control']
     assert digest(HERE.parent/'orbit/observe.swift')==proof['observer']
     assert digest(path)==proof['sha256']
@@ -28,7 +32,7 @@ def replay(exe):
     _,_,rows,_=control(exe,ctrl)
     result=dict(movies=proof['movies'])
     for medium,(a,b) in zip(('png','mp4'),data):
-        result[medium]=dict(observed=proof[medium],people=metrics(exe,rows,a,b))
+        result[medium]=dict(observed=proof[medium],people=metrics(exe,rows,a,b,pair))
     return result
 
 
@@ -48,8 +52,9 @@ def main():
     parser.add_argument('nex',type=Path)
     parser.add_argument('--details',action='store_true')
     parser.add_argument('--gate',action='store_true')
+    parser.add_argument('--muelle',action='store_true')
     args=parser.parse_args()
-    result=replay(args.nex.resolve())
+    result=replay(args.nex.resolve(),args.muelle)
     brief=summary(result)
     print(json.dumps(result if args.details else brief,allow_nan=False,separators=(',',':')))
     if args.gate and brief['worse']:
