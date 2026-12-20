@@ -18,25 +18,17 @@ os.environ['NEX_NO_UPDATE']='1'
 def demo(argv):
     # Keep the preset separate from user scenes. Never infer a sample from
     # a missing folder, or silently override user-supplied creative options.
-    import hashlib
+    from bundled import SCORES,bundled
     p=argparse.ArgumentParser(prog='./muestra --demo',allow_abbrev=False,
         description='Compare blink contact on the included night take of Iria and Eli.')
     p.add_argument('-o','--out',required=True)
     p.add_argument('--nex')
+    p.add_argument('--actor',type=str.lower,choices=('iria','eli'))
     args=p.parse_args(argv)
-    root=ROOT/'tools/lumen/iria'
-    manifest=root/'SHA256SUMS'
-    listing=manifest.read_bytes()
-    if hashlib.sha256(listing).hexdigest()!='86248fb6aeced557b427541f88fce319aad2f007dce54319d19ae42bf51a9121':
-        p.error('changed demo manifest')
-    for line in listing.decode().splitlines():
-        expected,name=line.split('  ')
-        path=root/name
-        if (not path.is_file() or path.resolve()!=path or
-                hashlib.sha256(path.read_bytes()).hexdigest()!=expected):
-            p.error('changed demo file '+name)
+    root=bundled(p)
     return [str(root/'set'),'cierres','--video','--cache',str(root/'cast'),
-            '--mirada','cerca@acento,cerca@regreso:65','--out='+args.out,
+            '--mirada',SCORES[args.actor or 'iria'],
+            '--out='+args.out,*(['--actor='+args.actor] if args.actor else []),
             *(['--nex='+args.nex] if args.nex is not None else [])]
 
 
@@ -53,6 +45,7 @@ def main():
     g=p.add_mutually_exclusive_group()
     from fixation import options,parse as cue
     options(p,g)
+    p.add_argument('--actor',type=str.lower,help='one named actor from the take, default is the graded actor')
     p.add_argument('--pestanas',action='store_true',help='experimental contact shadow and lash detail during blinks')
     g.add_argument('--cornea',action='store_true')
     g.add_argument('--wet',action='store_true',help='reconstruct reflections and the wet margin')
@@ -95,9 +88,8 @@ def main():
         if folder!=a.out and (not folder.is_dir() or a.out.resolve().is_relative_to(folder.resolve())):
             p.error('use separate source, cache and output folders')
     from moment import produce
-    a.out.mkdir()
-    with tempfile.TemporaryDirectory(dir=a.out) as tmp:
-        result=produce(a,Path(tmp))
+    with tempfile.TemporaryDirectory(dir=a.out.parent) as tmp:
+        result=produce(a,Path(tmp),create=True)
     print(json.dumps(result,separators=(',',':')))
 
 

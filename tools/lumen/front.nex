@@ -1,0 +1,44 @@
+# Use three open apertures from ONE continuous shot of the chosen actor.
+# A reverse angle can start in profile and only return to camera after a cut.
+use "../../lib/json.nex";
+
+fn main() {
+    let data=read("front.json");
+    # JSON booleans and null otherwise alias numeric samples.
+    let pos=0;
+    while pos<len(data) {
+        let c=data[pos];
+        assert(c!=116 && c!=102 && c!=110 && c!=34 && c!=123);
+        pos=pos+1;
+    }
+    let request=json_parse(data);
+    let rows=request[0];let role=request[1];let n=len(rows);
+    assert(len(request)==2 && n>=3 && n<=280 && (role==0 || role==1));
+    let k=0;
+    while k<n {
+        let r=rows[k];
+        assert(len(r)==3 && (r[0]==0 || r[0]==1));
+        assert(abs(r[1])<=39 && r[2]>=0 && r[2]<=1);
+        k=k+1;
+    }
+    k=0;
+    while k<n {
+        let id=rows[k][0];
+        let front=list();
+        while k<n && rows[k][0]==id {
+            let r=rows[k];
+            if id==role && abs(r[1])<5 && r[2]<=.04 {push(front,k);}
+            k=k+1;
+        }
+        if len(front)>=3 {
+            let views=array(3);
+            views[0]=front[0];
+            views[1]=front[floor(len(front)/2)];
+            views[2]=front[len(front)-1];
+            print(views);
+            return 0;
+        }
+    }
+    assert(0==1);
+    return 0;
+}

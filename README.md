@@ -6,6 +6,8 @@
 
 [Try the night scene with sound](tools/lumen/MIRADA.md#prueba-sin-descargar-modelos) on this beta branch. With Go 1.23, Python 3.11, NumPy, Pillow, OpenCV and FFmpeg with ffprobe installed, run `sh build.sh --scene` and `./muestra --demo -o pairs`. Open `pairs/ojos.png` and compare both clips in `pairs/70`. This edits a bundled synthetic performance without downloading model weights.
 
+[Direct both sides of the cut](tools/lumen/MIRADA.md#plano-y-contraplano) with `./ojos --demo -o duo` and open `duo/kit/film.mp4`. Review the reverse angle with `./muestra --demo --actor eli -o eli`.
+
 ## Development atlas
 
 [![Evidence-linked NEX development register](assets/atlas.png)](ROADMAP.md)

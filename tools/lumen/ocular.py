@@ -67,18 +67,60 @@ def inspect_take(a):
     for name,sha in record['audio']['stems'].items():
         validate(a.media/(name+'.wav'),sha)
     validate(a.media/'film.mp4',record['exports']['film.mp4'])
-    index=identity['take']['job']['pair'].index(film['actor'])
-    if getattr(a,'mirada',None) and 'events' in a.mirada:
+    pair=identity['take']['job']['pair']
+    require(len(pair)==2 and pair[0]!=pair[1],'expected two distinct actors')
+    primary=pair.index(film['actor'])
+
+    a.actor_files={}
+    def performer(actor):
+        require(pair.count(actor)==1,'unknown or ambiguous actor')
+        index=pair.index(actor)
+        spec,request=specs[index]
+        require(spec['role']['name']==actor,'cast mismatch')
+        folder,_=paths(a.cache,spec)
+        path=folder/'plate.json'
+        require(not folder.is_symlink() and not path.is_symlink() and path.is_file(),
+                'missing actor plate')
+        side=orbit.keypath(a.cache,spec,request)/'side.json'
+        require(not side.parent.is_symlink() and side.is_file() and not side.is_symlink(),
+                'missing actor view')
+        a.actor_files[path]=digest(path)
+        a.actor_files[side]=digest(side)
+        plate=m.manifest(path)
+        subject=plate['info']['fit']['subject']
+        require(plate['spec']==spec and (index!=primary or subject==film['subject']),
+                'changed actor plate')
+        # Geometry independently binds this plate to the recorded source inputs.
+        return dict(actor=actor,role=index,subject=subject,plate=a.actor_files[path])
+
+    actor=getattr(a,'actor',None)
+    if getattr(a,'respuesta',None) is not None and actor is None:
+        actor=film['actor']
+        a.actor=actor
+    index=primary
+    if actor is not None:
+        a.performer=performer(actor)
+        index=a.performer['role']
+
+    def resolve_score(role,score):
+        if not score or 'events' not in score:
+            return score
         from fixation import resolve
         sample=record['audio']['accent_sample']
         require(type(sample) is int and sample==score_clock['accent']*2400 and
                 sample==base['audio']['accent_sample'],'changed score accent')
         with tempfile.TemporaryDirectory() as scratch:
-            a.mirada=resolve(a.nex,Path(scratch),rows,index,sample,a.mirada)
+            return resolve(a.nex,Path(scratch),rows,role,sample,score)
+
+    a.mirada=resolve_score(index,getattr(a,'mirada',None))
+    if getattr(a,'respuesta',None) is not None:
+        role=1-index
+        a.partner=performer(pair[role])
+        a.respuesta=resolve_score(role,a.respuesta)
     require(len(record['frames'])==280,'incomplete scene')
     for k,(item,row) in enumerate(zip(record['frames'],rows)):
         require(item['tick']==k and item['role']==row[0] and item['yaw']==row[1] and
-                (item['role']==index or item==base['frames'][k]),'different shot')
+                (item['role']==primary or item==base['frames'][k]),'different shot')
         if not a.video:
             validate(a.source/f'frame_{k:03d}.png',item['sha256'])
     return record,original,specs,rows,index
@@ -119,6 +161,9 @@ def frames(a,record,decoded):
 
 
 def stamp(a,hashes):
+    for path,expected in getattr(a,'actor_files',{}).items():
+        require(not path.parent.is_symlink(),'linked actor input')
+        validate(path,expected)
     files=[HERE/f for f in ('lid.nex','globe.nex','eyelid.py','ocular.py')]
     files.extend([ROOT/'ojos',ROOT/'entrega',HERE/'print_audio.py'])
     lashes=getattr(a,'pestanas',False)
@@ -130,7 +175,7 @@ def stamp(a,hashes):
         files.extend(HERE/f for f in ('baseline.nex','deposit.nex','band.nex','surface_detail.py',
                                      'chart.py','surface.nex','light.py','night.py','scatter.nex'))
     if a.cornea:
-        files.extend(HERE/f for f in ('chief.nex','dome.nex','cap.py','chart.py',
+        files.extend(HERE/f for f in ('front.nex','chief.nex','dome.nex','cap.py','chart.py',
                                      'light.py','night.py','scatter.nex'))
     wet=getattr(a,'wet',False)
     if wet:
@@ -143,6 +188,11 @@ def stamp(a,hashes):
         if 'score' in cue:
             files.append(HERE/'cues.nex')
     reuse={}
+    if getattr(a,'respuesta',None) is not None:
+        require(cue and not getattr(a,'base',None),'invalid reverse angle')
+        reuse['response']=dict(performer=a.partner,fixation=a.respuesta)
+        if 'score' in a.respuesta:
+            files.append(HERE/'cues.nex')
     if getattr(a,'base',None):
         manifest=a.base/'result.json'
         require(not manifest.is_symlink() and manifest.is_file() and
@@ -152,6 +202,7 @@ def stamp(a,hashes):
                 control=digest(a.control/'result.json'),driver=digest(ROOT/'ojos'),
                 input='decoded-h264' if a.video else 'rgb',frames=content(hashes),
                 lids_only=a.lids_only,master=a.master,skin=a.skin,cornea=a.cornea,
+                **({'performer':a.performer} if getattr(a,'actor',None) is not None else {}),
                 programs={p.name:digest(p) for p in files},**({'wet':True} if wet else {}),
                 **({'pestanas':True} if lashes else {}),**({'fixation':cue} if cue else {}),**reuse)
 
@@ -232,20 +283,34 @@ def revise(a,temp):
     proof=stamp(a,hashes)
     reuse=unchanged(a,record,hashes,rows,index,proof['reuse']) if 'reuse' in proof else {}
     identity=dict(record['identity'],continuity=proof)
-    chart=Geometry(a.nex,a.cache,original,specs,index,identity['lumen']['subject'])
+    charts=[]
     try:
-        painter=Eyelids(a.nex,chart,rows,load,lashes=proof.get('pestanas',False))
         ticks=list(range(280))
         work=m.checkpoint(a,identity,ticks)
         items=work['frames']
         first=len(items)
         require(not a.pause or a.pause<280-first,'pause beyond end')
-        if a.cornea:
-            from cap import Cornea
-            lens=Cornea(a.nex,temp,chart,rows,load,wet=proof.get('wet',False),cue=proof.get('fixation'))
-            if first:
-                require(work.get('lens')==lens.proof,'different cornea on resume')
-            work['lens']=lens.proof
+        # One decoded timeline, separate material, calibration and temporary
+        # ray files per actor. At a cut select the matching rig, never a blend.
+        assignments={index:(proof.get('performer',identity['lumen']),proof.get('fixation'),'lens')}
+        if 'response' in proof:
+            other=proof['response']
+            assignments[1-index]=(other['performer'],other['fixation'],'response_lens')
+        players={}
+        for role,(subject,score,label) in assignments.items():
+            chart=Geometry(a.nex,a.cache,original,specs,role,subject['subject'])
+            charts.append(chart)
+            painter=Eyelids(a.nex,chart,rows,load,lashes=proof.get('pestanas',False))
+            lens=None
+            if a.cornea:
+                from cap import Cornea
+                slot=temp/label
+                slot.mkdir()
+                lens=Cornea(a.nex,slot,chart,rows,load,wet=proof.get('wet',False),cue=score)
+                if first:
+                    require(work.get(label)==lens.proof,'different cornea on resume')
+                work[label]=lens.proof
+            players[role]=(painter,lens)
         if a.skin:
             from surface_detail import Detail
             surface=Detail(a.nex,temp,chart,rows,load)
@@ -262,9 +327,11 @@ def revise(a,temp):
             run=dict(first=first,count=0,unet=0)
             work['runs'].append(run)
         for k in ticks[first:]:
-            active=rows[k,0]==index and (not a.lids_only or painter.motion[k,1]>=0)
+            player=players.get(int(rows[k,0]))
+            active=player is not None and (not a.lids_only or player[0].motion[k,1]>=0)
             change=detail=0
             if active and k not in reuse:
+                painter,lens=player
                 original=load(k)
                 # Use a single iris solution. The contact and release of the
                 # two eyelids retain the exact same material as the control.
@@ -303,7 +370,8 @@ def revise(a,temp):
         require(stamp(a,hashes)==proof,'inputs changed')
         m.publish(a.out/'result.json',dict(work,**media))
     finally:
-        chart.close()
+        for chart in charts:
+            chart.close()
     return None
 
 
