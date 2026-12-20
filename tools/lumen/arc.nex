@@ -1,0 +1,63 @@
+# Eye socket in local half-width / half-height units. Sample each lid
+# across its full span, keeping the two light directions independent.
+use "../../lib/json.nex";
+fn main() {
+    let data=json_parse(read("arc.json"));
+    assert(len(data)==3);
+    assert(len(data[1])==2 && len(data[2])==2);
+    let pose=data[0];
+    assert(len(pose)==2 && abs(pose[0])<=90 && pose[1]>=0 && pose[1]<=1);
+    let t=min(1,abs(pose[0])/22);
+    let turn=t*t*(3-2*t);
+    let lift=pose[1];
+    let out=array(2*129*4);
+    let eye=0;
+    while eye<2 {
+        let e=data[1][eye];
+        assert(len(e)==4);
+        let radius=e[0];let height=e[1];let angle=e[2];let view=e[3];
+        assert(radius>0 && radius<=2 && height>0 && height<=4);
+        assert(abs(view)<=1 && abs(angle)<=7);
+        # The moving cheek presses on the flanks of the globe. Keep a
+        # rounder patch above it. The view is independent of fixation.
+        let mid=max(0-.29,min(.29,.46*view));
+        # Scale by anatomical lid height, not a fitted pigment radius.
+        let span=max(.27,min(.48,height));
+        let k=0;
+        while k<129 {
+            let q=k/64-1;
+            let r=(q-mid)/span;
+            let dome=max(0,1-r*r);
+            let j=4*(eye*129+k);
+            # The cheek lifts a wider band than the patch supported by
+            # the globe. At its centre both displacements cancel. The
+            # new aperture is always contained in the original.
+            let broad=max(0,1-.5*r*r);
+            out[j]=.22*lift*turn*dome*dome*dome;
+            out[j+3]=.22*lift*turn*broad*broad*broad;
+            k=k+1;
+        }
+        let lamp=0;
+        while lamp<2 {
+            let l=data[2][lamp];
+            assert(len(l)==5 && l[3]>=0 && l[4]>0 && l[4]<=1);
+            assert(abs(l[0])<=1 && abs(l[1])<=1 && abs(l[2])<=1);
+            # Trace the incoming ray across a short gap from the globe
+            # to the upper rim. At grazing angles cap the projection.
+            let d=.11*radius/max(.28,l[2]);
+            let dx=d*(l[0]*cos(angle)+l[1]*sin(angle));
+            let dy=d*(l[1]*cos(angle)-l[0]*sin(angle))/height;
+            k=0;
+            while k<129 {
+                let x=k/64-1+dx;
+                let top=(.21*lift-1)*max(0,1-x*x);
+                out[4*(eye*129+k)+1+lamp]=top-dy;
+                k=k+1;
+            }
+            lamp=lamp+1;
+        }
+        eye=eye+1;
+    }
+    write_text("arc.f32",tensor_pack_f32(out));
+    return 0;
+}

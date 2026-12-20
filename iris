@@ -31,6 +31,8 @@ def study(a,tmp,stage):
     programs=[ROOT/'iris',HERE/'bundle.py',HERE/'bundle.nex',HERE/'cap.py']
     if a.stroma:
         programs.extend(HERE/name for name in ('stroma.nex','stroma.py','dome.nex','tear.py','tear.nex'))
+    if a.arc:
+        programs.extend(HERE/name for name in ('arc.nex','arc.py','eyelid.py','dome.nex','tear.py','tear.nex'))
     signatures={p.name:digest(p) for p in programs}
     paths,hashes,docs,rows,_,links=chain(a)
     _,specs,_,_=control(a.nex,paths[0])
@@ -73,7 +75,7 @@ def study(a,tmp,stage):
             before=frame(paths[2],docs[2],k)
             expected=frame(a.eyes/'turn',eyes,k)
             measured=[]
-            original,candidate,maps=pair(lens,k,base,measured,stroma=a.stroma)
+            original,candidate,maps=pair(lens,k,base,measured,stroma=a.stroma,arc=a.arc)
             require(np.array_equal(original,expected),'optical replay mismatch')
             changed=(candidate!=original).any(-1)
             require(np.array_equal(original[changed],before[changed]),'edit outside the directed eyes')
@@ -95,6 +97,9 @@ def study(a,tmp,stage):
         validate(path,signatures[path.name])
     if a.stroma:
         media['optics']='nex-stroma/1'
+    if a.arc:
+        media['optics']='nex-arc/1'
+        media['arc']=a.arc
     m.publish(stage/'result.json',dict(version='nex-ray-study/1',**links,eyes=sha,nex=take['nex'],
               frames=report,unet=0,**media,programs=signatures))
     return dict(photos=len(report),pixels=sum(r['pixels'] for r in report),unet=0)
@@ -109,7 +114,10 @@ def main():
     group=p.add_mutually_exclusive_group()
     group.add_argument('-f','--frames',type=delivery['indices'],default=[57,120,149,214])
     group.add_argument('--film',action='store_true',help='all 280 frames, four stems, video and lossless master')
-    p.add_argument('--anillo',dest='stroma',action='store_true',
+    optics=p.add_mutually_exclusive_group()
+    optics.add_argument('--arco',dest='arc',nargs='?',choices=('ambos','borde','sombra'),const='ambos',
+                        help='test lower lid curvature and upper lamp occlusion, together or separately')
+    optics.add_argument('--anillo',dest='stroma',action='store_true',
                    help='preserve front-surface light samples and the outer iris ring')
     p.add_argument('--cache',type=Path,default=Path('reparto'))
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())

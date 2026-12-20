@@ -56,25 +56,34 @@ def check(exe,tmp):
     print(json.dumps(dict(engines=2,accepted=2*len(data),rejected=2*len(invalid))))
 
 
-def recipe(doc,anillo):
+def recipe(doc,anillo,arc=None):
     programs={'iris':HERE.parents[1]/'iris'}
     for name in ('cap.py','bundle.py','bundle.nex'):
         programs[name]=HERE/name
+    assert not (arc and anillo)
+    if arc:
+        assert arc in ('ambos','borde','sombra') and doc.get('arc')==arc
+        assert doc.get('optics')=='nex-arc/1'
+        for name in ('arc.nex','arc.py','eyelid.py','dome.nex','tear.py','tear.nex'):
+            programs[name]=HERE/name
+    else:
+        assert 'arc' not in doc
     if anillo:
         assert doc.get('optics')=='nex-stroma/1'
         for name in ('stroma.nex','stroma.py','dome.nex','tear.py','tear.nex'):
             programs[name]=HERE/name
-    else:
+    elif not arc:
         assert 'optics' not in doc
     assert doc['programs']=={name:digest(path) for name,path in programs.items()}
 
 
-def refused(doc,flag):
+def refused(doc,flag,arc=None):
     try:
-        recipe(doc,flag)
+        recipe(doc,flag,arc)
     except (AssertionError,KeyError):
         return
     raise AssertionError('accepted changed study')
+
 
 def check_recipe():
     paths=['cap.py','bundle.py','bundle.nex','stroma.nex','stroma.py','dome.nex','tear.py','tear.nex']
@@ -82,6 +91,18 @@ def check_recipe():
     stamps['iris']=digest(HERE.parents[1]/'iris')
     ring=dict(optics='nex-stroma/1',programs=stamps)
     basic=dict(programs={k:stamps[k] for k in ['iris',*paths[:3]]})
+    source={**basic['programs']}
+    for name in ('arc.nex','arc.py','eyelid.py','dome.nex','tear.py','tear.nex'):
+        source[name]=digest(HERE/name)
+    arc=dict(programs=source,optics='nex-arc/1',arc='ambos')
+    recipe(arc,False,'ambos')
+    refused(arc,False)
+    refused(arc,True)
+    refused(arc,False,'sombra')
+    refused(basic,False,'ambos')
+    refused(ring,False,'borde')
+    for name in source:
+        refused(dict(arc,programs={**source,name:'0'*64}),False,'ambos')
     recipe(basic,False)
     recipe(ring,True)
     refused(basic,True)
@@ -92,7 +113,7 @@ def check_recipe():
         refused(dict(ring,programs={**stamps,name:'0'*64}),True)
 
 
-def film(exe,scene,show,out,stills,anillo=False):
+def film(exe,scene,show,out,stills,anillo=False,arc=None):
     show=show/'final'
     _,_,rows,_=control(exe,scene/'scene/control')
     previous,doc=map(receipt,[show,out])
@@ -101,11 +122,11 @@ def film(exe,scene,show,out,stills,anillo=False):
     assert doc['night']==digest(scene/'turn/result.json')
     assert doc['performance']==digest(show/'result.json') and doc['nex']==digest(exe)
     assert doc['eyes']==previous['identity']['eyes']
-    recipe(doc,anillo)
+    recipe(doc,anillo,arc)
     assert len(doc['frames'])==280
     if stills:
         sample=json.loads((stills/'result.json').read_bytes())
-        recipe(sample,anillo)
+        recipe(sample,anillo,arc)
         assert all(sample[key]==doc[key] for key in
                    ('version','control','night','performance','eyes','nex','unet'))
         ticks=[f['tick'] for f in sample['frames']]
@@ -160,12 +181,14 @@ if __name__=='__main__':
     p.add_argument('nex',type=Path)
     p.add_argument('--film',type=Path,nargs=3,metavar=('SET','ACTUAR','IRIS'))
     p.add_argument('--stills',type=Path)
-    p.add_argument('--anillo',action='store_true',help='require a separate inner-layer study')
+    optics=p.add_mutually_exclusive_group()
+    optics.add_argument('--arco',nargs='?',choices=('ambos','borde','sombra'),const='ambos')
+    optics.add_argument('--anillo',action='store_true',help='require a separate inner-layer study')
     a=p.parse_args()
-    if (a.anillo or a.stills) and not a.film:
+    if (a.anillo or a.arco or a.stills) and not a.film:
         p.error('--film required')
     with tempfile.TemporaryDirectory() as t:
         check_recipe()
         check(a.nex.resolve(),Path(t))
     if a.film:
-        film(a.nex.resolve(),*a.film,a.stills,a.anillo)
+        film(a.nex.resolve(),*a.film,a.stills,a.anillo,a.arco)

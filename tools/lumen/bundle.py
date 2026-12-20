@@ -37,7 +37,7 @@ def adjust(rays,ctrl,matrix):
     return (rays-center)@matrix.T+center
 
 
-def pair(lens,k,base,rows,*,stroma=False):
+def pair(lens,k,base,rows,*,stroma=False,arc=None):
     # Rerun the native ray intersections, refraction, two lamps, shadow
     # and tear film. Eyelid coordinates and the fixation point stay put.
     row=lens.rows[k].copy()
@@ -67,16 +67,24 @@ def pair(lens,k,base,rows,*,stroma=False):
     # Both images share the projection, sclera, shadow and tear film.
     # Rebuild the uncorrected pixels too, so callers can still check
     # the entire optical replay against the original, at each open eye.
-    def shade(records,lamps):
-        rgb=dst.copy()
-        for g,d,refl,e,pigment,film,shift in zip(grids,records,lamps,eyes,lens.fits,films,lens.shifts[k]):
+    def shade(records,lamps,rims=None):
+        rgb,coats=dst.copy(),films
+        if rims is not None and any(r.bump is not None and r.bump.any() for r in rims):
+            rgb=expose_globe(base,field,lens.chart.rig,lens.disks[k],row,lens.chart.style,rims=rims)
+            coats=prepare(lens.nex,lens.tmp,rgb,field,grids,eyes,controls)
+        pairs=zip(grids,records,lamps,eyes,lens.fits,coats,lens.shifts[k],strict=True)
+        for i,(g,d,refl,e,pigment,film,shift) in enumerate(pairs):
             new=illuminate(LINEAR_RGB[rgb[g[0]]],field,g,d,refl,e,row,lens.light[k],pigment,
-                           film,shadow,lens.exposure[k],shift)
+                           film,shadow,lens.exposure[k],shift,rim=rims[i] if rims else None)
             rgb[g[0]]=np.rint(255*new**(1/2.2)).astype('uint8')
         return rgb
 
     original=shade(before,earlier)
-    corrected=original if hits is before else shade(hits,lights)
+    rims=None
+    if arc:
+        from arc import project
+        rims=project(lens,k,arc)
+    corrected=original if hits is before and not rims else shade(hits,lights,rims)
     return original,corrected,maps
 
 

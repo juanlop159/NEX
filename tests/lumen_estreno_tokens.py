@@ -27,4 +27,11 @@ if __name__=='__main__':
         a,b=(len(codec.encode_ordinary(s)) for s in (long,short))
         assert 0<b<a
         summary[mode]=dict(commands=[long,short],tokens=[a,b],saved_percent=round(100*(a-b)/a,1))
+    for label,prefix in [('join',''),('arc_and_join','./iris cine/set cine/actuacion --arco --film -o arco && ')]:
+        suffix=' --iris arco --master -o final'
+        long=prefix+'./estreno cine/set cine/actuacion cine/apertura'+suffix
+        short=prefix.replace('cine/set cine/actuacion','cine')+'./estreno cine'+suffix
+        a,b=(len(codec.encode_ordinary(s)) for s in (long,short))
+        assert 0<b<a
+        summary[label]=dict(commands=[long,short],tokens=[a,b],saved_percent=round(100*(a-b)/a,1))
     print(json.dumps(dict(codec=codec.name,tiktoken=tiktoken.__version__,counts=summary),separators=(',',':')))

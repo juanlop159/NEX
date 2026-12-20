@@ -141,13 +141,15 @@ def coordinates(field,eye,radius,ctrl,wet=False):
 
 
 def illuminate(old,field,grid,hit,reflection,eye,row,lights,material,film=None,window=None,
-               exposure=1.,shift=0.):
+               exposure=1.,shift=0.,*,rim=None):
     pts,q,b,_=grid
     x,y,nx,ny,nz,ci=hit.T
     valid=ci>0
     arch=np.maximum(0,1-q*q)
     top=-arch*(1-.21*row[14])
     lower=arch*(1-.55*row[14])
+    if rim is not None:
+        lower=lower+rim.edge(q)
     gate=smooth((b-top+.045)/.39)*smooth((lower-b+.045)/.34)*smooth((1-abs(q))/.36)
     shade=.18+.82*smooth((b-top)/1.47)
     # Normalize paraxial magnification once. One radius for pupil, stroma
@@ -167,8 +169,8 @@ def illuminate(old,field,grid,hit,reflection,eye,row,lights,material,film=None,w
     sclera=energy*falloff*np.clip(.75+.25*value/np.maximum(energy*falloff,.015),.7,1.23)
     base=sclera[:,None]*[1.04,1.,.96]
     pupil=smooth((rho-row[19]+.135)/.25)
-    rim=smooth((1.02-rho)/.24)
-    band=.32+.68*rim
+    limbus=smooth((1.02-rho)/.24)
+    band=.32+.68*limbus
     scatter=(.76+.37*smooth(.5+.76*py-.43*px*key[0]))*(.64+.59*key[3]*visible)
     radius,tint,tile,offset=material
     q0,b0=(offset[0]+radius*px)/eye[2],(offset[1]+radius*py)/eye[3]
@@ -210,7 +212,8 @@ def illuminate(old,field,grid,hit,reflection,eye,row,lights,material,film=None,w
     sample=old+(rgb-old)*mix[:,None]+coat*gloss[:,None]
     if film is not None:
         from tear import transmit
-        sample=transmit(film,old,coat*exposure,rgb,hit,mask,q,b,eye,top,lower,gate,radius,shift)
+        args=(film,old,coat*exposure,rgb,hit,mask,q,b,eye,top,lower,gate,radius,shift)
+        sample=transmit(*args) if rim is None else transmit(*args,lid=rim)
     return np.clip(sample.reshape(4,-1,3).mean(0),0,1)
 
 
