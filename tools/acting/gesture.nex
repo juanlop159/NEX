@@ -1,0 +1,77 @@
+# Gesture score, in units of the neutral actor instead of screen pixels.
+# Follow the signed cue and the hold time. The caller supplies the same
+# physical clock used for the head, lids, notes and moving lamp.
+fn ease(x) {
+    let t=max(0,min(1,x));
+    return t*t*t*(10+t*(6*t-15));
+}
+fn phrase(t,a,b,c,d) {
+    return ease((t-a)/(b-a))*(1-ease((t-c)/(d-c)));
+}
+fn main() {
+    let n=arg(0); let count=arg(1);
+    assert((n==160 || n==280) && count>=1 && count<=n/40 && count==floor(count));
+    let i=0;
+    while i<n {
+        let out=array(8); out[0]=i;
+        let j=0; let end=0;
+        while j<count {
+            let p=2+9*j;
+            let a=arg(p)*20; let b=arg(p+1)*20; let c=arg(p+2)*20; let d=arg(p+3)*20;
+            let look=arg(p+4); let brow=arg(p+6); let smile=arg(p+7);
+            assert(a>=end && b-a>=5 && c>=b && d-c>=5 && d<=n && abs(look)<=14);
+            assert(abs(brow)<=1 && smile>=0 && smile<=1);
+            end=d;
+            # An extra saccade, then a small correction when the head settles.
+            let side=1;
+            if look<0 {side=0-1;}
+            let aim=side*min(6.6,.75*abs(look));
+            let start=phrase(i,max(0,a-1.6),a+.55,c,c+3.1);
+            let settle=phrase(i,a+2,a+4,a+5,a+8);
+            out[1]=out[1]+aim*(start-.15*settle);
+            let near=2; let far=3;
+            if side>0 {near=3; far=2;}
+            let rise=phrase(i,a+.6,b-3,c,d-2.1);
+            let answer=phrase(i,a+3,b,c+1,d);
+            if brow<0 {
+                # Question the new target. Lift one inner brow and draw in
+                # the opposite lip corner only after the gaze has landed.
+                out[near]=out[near]+.278*rise;
+                out[far]=out[far]-.038*answer;
+                out[near+2]=out[near+2]+.033*rise;
+                out[far+2]=out[far+2]-.067*answer;
+                out[6]=out[6]+.024*answer;
+                out[7]=out[7]+.047*rise;
+            } else {
+                if smile>0 {
+                    # The original neural smile already controls the width.
+                    out[near]=out[near]+.077*rise;
+                    out[far]=out[far]+.042*answer;
+                    out[near+2]=out[near+2]+.048*rise;
+                    out[far+2]=out[far+2]-.018*answer;
+                } else {
+                    if brow>0 {
+                        out[near]=out[near]+.142*rise;
+                        out[far]=out[far]+.134*answer;
+                        out[6]=out[6]-.071*answer;
+                        out[7]=out[7]+.019*rise;
+                    } else {
+                        # On the final exhale keep the release of the brow
+                        # and lower lip, instead of snapping to frame zero.
+                        let rest=answer;
+                        if j==count-1 {rest=ease((i-a-3)/(b-a+5));}
+                        out[2]=out[2]+.092*rest;
+                        out[3]=out[3]+.092*rest;
+                        out[4]=out[4]+.047*rest;
+                        out[5]=out[5]+.047*rest;
+                        out[6]=out[6]-.041*rest;
+                    }
+                }
+            }
+            j=j+1;
+        }
+        print(out);
+        i=i+1;
+    }
+    return 0;
+}

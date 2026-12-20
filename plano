@@ -68,7 +68,7 @@ def produce(a,view,recipe,install):
     frames=[]
     hits=[]
     for k in a.foto or range(view.n):
-        src=view.doc['frames'][k]
+        src=view.records[k]
         file=dest/f'frame_{k:03d}.png'
         slot=a.cache/f'{k:03d}' if a.cache else None
         if slot:
@@ -99,7 +99,10 @@ def produce(a,view,recipe,install):
                     install(stage,slot)
         frames.append(record)
     movie=None if a.foto else export(dest,view.original,view.n)
-    regular(view.original,view.doc['exports']['film.mp4'])
+    if view.original is not None:
+        regular(view.original,view.doc['exports']['film.mp4'])
+    else:
+        require(a.foto and a.boceto and not movie,'stills cannot become a movie')
     regular(view.night/'result.json',view.source)
     regular(view.take/'result.json',view.movie)
     require(recipe['programs']==signature(view.exe),'renderer changed during take')
@@ -137,6 +140,7 @@ def main():
     p.add_argument('-r','--reloj',nargs='?',const='auto',help='set HH:MM:SS or infer midnight/noon from place')
     p.add_argument('--esfera',type=numbers,help='manual dial centre and radius X,Y,R in scene pixels')
     p.add_argument('--foco',type=numbers,default=[0,0,0],help='important plate region X,Y,R in pixels')
+    p.add_argument('--boceto',action='store_true',help='use an exact matching --foto set, no movie or cache')
     still=p.add_mutually_exclusive_group()
     still.add_argument('-m','--muestra',action='store_true',help='preview eight frames around the turns and first blink')
     still.add_argument('--foto',type=numbers,help='select up to 16 frames for preview')
@@ -161,6 +165,8 @@ def main():
         p.error('--esfera requires --reloj')
     if len(a.foco)!=3 or max(a.foco[:2])>=512 or (a.foco!=[0,0,0] and not 24<=a.foco[2]<=360):
         p.error('use X,Y in 0..511 and radius in 24..360')
+    if a.boceto and (not a.foto or a.cache):
+        p.error('--boceto needs --foto and cannot use a film cache')
     if a.foto and (len(set(a.foto))!=len(a.foto) or len(a.foto)>16 or max(a.foto)>=280):
         p.error('expected up to 16 distinct ticks')
     try:
@@ -184,7 +190,7 @@ def main():
                 require(not one.is_relative_to(two) and not two.is_relative_to(one),'overlapping paths')
         nex=a.nex.resolve()
         programs=signature(nex)
-        view=View(nex,night,take,a.foco)
+        view=View(nex,night,take,a.foco,a.foto if a.boceto else None)
         view.fiber=None
         payload=None
         if a.fibra:
@@ -213,6 +219,8 @@ def main():
             result['fiber']=payload
         if a.tejido:
             result['cloth']=cloth
+        if a.boceto:
+            recipe['stills']=a.foto
         if platform_plan is not None:
             recipe['platform']=platform_plan
             result['platform']={k:v for k,v in platform_plan.items() if k!='key'}

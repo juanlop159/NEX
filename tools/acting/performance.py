@@ -1,4 +1,5 @@
 """Read-only night assets, editable NEX acting cues and a shared picture/sound clock."""
+import copy
 from pathlib import Path
 import hashlib
 import json
@@ -29,13 +30,14 @@ from parallax import smooth
 from portrait_take import decoder
 from render import vector,WEIGHTS
 from glints import glints
+from gesture import Gesture,displacement,enabled
 from eyelid import partial,aligned_features
 
 
 def fingerprint(nex):
     paths=[ROOT/'dirige',ROOT/'nocturno',ROOT/'retrato',ROOT/'tools/lumen/registration.nex',
            ROOT/'tools/lumen/portrait.nex',HERE/'direct.nex',HERE/'light.nex',HERE/'glints.py',HERE/'eyelid.py',
-           HERE/'iris.nex',HERE/'registration.py',
+           HERE/'gesture.nex',HERE/'gesture.py',HERE/'iris.nex',HERE/'registration.py',
            HERE/'transport.py',HERE/'inertia.nex',
            HERE/'performance.py',HERE/'checkpoints.py',NEURAL/'performances/passage.json',ROOT/'lib/score.nex',
            ROOT/'lib/score_render.nex',ROOT/'lib/music.nex',ROOT/'lib/json.nex']
@@ -66,7 +68,7 @@ def latitude(linear,head,uv):
 
 
 def live(line):
-    return line.rstrip(' ').split(' ')[-1]=='vivo'
+    return enabled(line) or line.rstrip(' ').split(' ')[-1]=='vivo'
 
 
 def program(nex,line,mode='run'):
@@ -237,6 +239,14 @@ def render(a,start,programs):
     if a.iris:
         from registration import register
         optical,style,iris=register(a.nex,a.source/'assets/actor/subject.png',rig,style,alignment)
+    acting=None
+    expression=head
+    if enabled(plan['line']):
+        acting=Gesture(a.nex,spec,a.source/'assets/actor/subject.png',optical,style,rows)
+        # The neutral head and all pose-dependent light geometry stay fixed.
+        # Only animate features in the registered frame of the two eyes.
+        expression=copy.copy(head)
+        expression.rig=optical
     for k in ticks:
         row,s=rows[k],signals[k]
         # The same angle can have a different incoming velocity after an edit.
@@ -258,6 +268,8 @@ def render(a,start,programs):
             transport=[transport,iris]
         if vivid:
             transport=['vivo/1',transport]
+        if acting:
+            transport=['gesto/1',acting.offsets,acting.packets[k].tolist(),acting.gazes[k].tolist(),transport]
         slot=cache.slot(k,row,s,None if rays is None else rays[k],
                         None if drops is None else drops[k],align,transport)
         if cache.load(slot,dest,k):
@@ -266,7 +278,13 @@ def render(a,start,programs):
         if decode is None:
             prepare,decode=decoder(path,backend)
             field,closed=prepare(state),prepare(shut)
-        features=aligned_features(head,uv,row,field,closed) if align else head.features(uv,row,field,closed)
+        pose=row
+        local=uv
+        if acting:
+            pose=acting.gazes[k]
+            local=displacement(uv,optical,acting.offsets,acting.packets[k])
+        features=(aligned_features(expression,local,pose,field,closed) if align
+                  else expression.features(local,pose,field,closed))
         rgb=decode(features)
         linear=light_frame(rgb,head,uv,normal,s)
         inside=interpolate(protect[...,None],(uv[...,0]-1)*.5,(uv[...,1]-1)*.5)
@@ -276,9 +294,9 @@ def render(a,start,programs):
         if vivid:
             latitude(linear,head,uv)
         if rays is not None:
-            glints(linear,uv,optical,style,row,s,rays[k],vivid)
+            glints(linear,uv,optical,style,pose,s,rays[k],vivid)
         else:
-            lens(linear,uv,optical,style,shift,row,s)
+            lens(linear,uv,optical,style,shift,pose,s)
         if backdrop is not None:
             support=backdrop.compose(linear,uv)
         if drops is not None:
@@ -301,6 +319,8 @@ def render(a,start,programs):
                 cue=digest(a.out/'cue.json'),rain=prior['rain'],side=prior['side'],minimum_step=worst,
                 alignment=alignment,iris=iris,volume=volume,reused=cache.used,reflections=a.reflejos,eyelid=a.parpado,preview=bool(a.preview),
                 audio=audio,exports=exports,rss_bytes=rss(),seconds=time.monotonic()-start)
+    if acting:
+        report['gesture']=acting.info
     publish(a.out/'result.json',report)
     return dict(frames=len(frames),reused=len(cache.used),unet=0,samples=0 if a.preview else plan['samples'],
                 backend=backend,minimum_step=worst)

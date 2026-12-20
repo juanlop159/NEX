@@ -1,0 +1,135 @@
+{
+  "comparison": {
+    "aac_packets_sha256": "4a5b89d36dc8cff86c7960bf0bd0adf50816c1fc7c6f68b30cb06fc9b75d6a08",
+    "actor": "d78dda3ac8d4f47d2d6c6857e1aef7687852396b83005d13e3e2d3b4c66653bf",
+    "closed": [
+      54,
+      55,
+      91,
+      92,
+      132,
+      133
+    ],
+    "frames": 160,
+    "iris": "chromatic",
+    "max_frame_mae": [
+      1.4513689676920574,
+      1.4480018615722656
+    ],
+    "mp4": [
+      "0ca80d1eed9cebb4c75635ad7dacd248a096dc3ba779f618ce2dadc4696351e0",
+      "ba039e9dde82eea4d88df20cb1dfd2ecedd9c6bd71d2f1847062fbf27144a7b9"
+    ],
+    "packets": 376,
+    "png_rgb_sha256": [
+      "3aa27008df93ed4f18ce48a5ba24040d2bbb88108ca62ebd352eab0c1d9bc702",
+      "90f1859ef3105592375bd46e5e427819e592ba04ed2914a74ce4acc6ce5bda99"
+    ],
+    "samples": 384000,
+    "source": "b8a27ed8431b186732e7b621139faf34dc34d492c4fb1bbfbbf51e4bfc8919ba",
+    "unchanged_maps": 160,
+    "windows": {
+      "calm_brow_left": {
+        "h264_mae": 5.304186795491144,
+        "png_mae": 4.975684380032206,
+        "shared": 297,
+        "tick": 138
+      },
+      "calm_brow_right": {
+        "h264_mae": 4.74297385620915,
+        "png_mae": 4.416013071895425,
+        "shared": 237,
+        "tick": 136
+      },
+      "calm_mouth": {
+        "h264_mae": 2.851921997755331,
+        "png_mae": 2.154741863075196,
+        "shared": 147,
+        "tick": 135
+      },
+      "doubt_brow_left": {
+        "h264_mae": 2.502124183006536,
+        "png_mae": 1.834313725490196,
+        "shared": 11,
+        "tick": 29
+      },
+      "doubt_brow_right": {
+        "h264_mae": 6.714492753623189,
+        "png_mae": 6.362962962962963,
+        "shared": 504,
+        "tick": 20
+      },
+      "doubt_mouth": {
+        "h264_mae": 2.9248737373737375,
+        "png_mae": 2.372965768799102,
+        "shared": 184,
+        "tick": 30
+      },
+      "onset_left": {
+        "h264_mae": 9.252989000478241,
+        "png_mae": 8.830224772835964,
+        "shared": 190,
+        "tick": 4
+      },
+      "onset_right": {
+        "h264_mae": 5.449294532627866,
+        "png_mae": 4.811287477954145,
+        "shared": 111,
+        "tick": 4
+      }
+    },
+    "yaw": [
+      15.0,
+      -12.0,
+      0.0
+    ]
+  },
+  "review": {
+    "check_mouth": false,
+    "unet": 0
+  },
+  "square": {
+    "decode": {
+      "aac_bytes": 1536000,
+      "max_frame_mae": 1.4480018615722656,
+      "rgb": "90f1859ef3105592375bd46e5e427819e592ba04ed2914a74ce4acc6ce5bda99"
+    },
+    "first_nonzero": 124802,
+    "mp4": "ba039e9dde82eea4d88df20cb1dfd2ecedd9c6bd71d2f1847062fbf27144a7b9",
+    "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+    "photos": 16,
+    "plan": {
+      "accent": 52,
+      "beats": [
+        23,
+        76,
+        130
+      ],
+      "fps": 20,
+      "frames": 160,
+      "line": "der15 duda izq12 alerta frente calma pad gesto",
+      "samples": 384000,
+      "turns": [
+        15.0,
+        -12.0,
+        0.0
+      ],
+      "unet": 0,
+      "version": "nex-direction/1",
+      "voice": 2
+    },
+    "reused": 16,
+    "samples": 384000,
+    "steps": 0.646367639550931
+  },
+  "wide": {
+    "aac_packets_sha256": "4a5b89d36dc8cff86c7960bf0bd0adf50816c1fc7c6f68b30cb06fc9b75d6a08",
+    "frames": 160,
+    "last_frame_mae": 1.1281533446712018,
+    "max_frame_mae": 1.2783321227796673,
+    "mp4": "3245d7846ea5e4ee9acc29959ace633274f7aff620ee027e1ff8cf342b4b93ad",
+    "packets": 376,
+    "rgb": "01b715ff616d93828572c210bf7f9cc8d3b24c347ce23000303399563f931a30",
+    "samples": 384000
+  }
+}

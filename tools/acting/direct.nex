@@ -70,7 +70,7 @@ fn blink_schedule(peaks,ticks,beats,releases) {
 fn main() {
     let raw=read("direction.txt"); assert(len(raw)>0 && len(raw)<=192);
     let words=sc_words(raw); let n=len(words); assert(n>=3);
-    let vivo=words[n-1]=="vivo";
+    let vivo=words[n-1]=="vivo" || words[n-1]=="gesto" || words[n-1]=="act";
     if vivo { n=n-1; assert(n>=3); }
     let ticks=160;
     if words[n-1]=="largo" || words[n-1]=="long" { ticks=280; n=n-1; }

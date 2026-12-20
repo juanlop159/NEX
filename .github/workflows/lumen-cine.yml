@@ -1,7 +1,7 @@
 name: Portable NEX Cine on Ubuntu
 on:
   push:
-    branches: [beta/lumen-cine-kit, beta/lumen-anden, beta/lumen-latitud]
+    branches: [beta/lumen-cine-kit, beta/lumen-anden, beta/lumen-latitud, beta/lumen-gesto]
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,6 +36,8 @@ jobs:
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/acting_platform.py bin/nex-linux-amd64
           python tests/acting_latitude.py bin/nex-linux-amd64
+          python tests/acting_gesture.py bin/nex-linux-amd64
+          python tests/acting_mouth_band.py
           python tests/acting_platform_movie.py --self-test
           python tests/acting_package.py --target linux-amd64
           python tools/acting/package_cine.py --target linux-amd64 -o "$RUNNER_TEMP/nex-cine-amd64.tgz"
@@ -93,6 +95,8 @@ jobs:
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/acting_platform.py bin/nex-linux-arm64
           python tests/acting_latitude.py bin/nex-linux-arm64
+          python tests/acting_gesture.py bin/nex-linux-arm64
+          python tests/acting_mouth_band.py
           python tests/acting_platform_movie.py --self-test
           python tests/acting_package.py --target linux-arm64
           python tools/acting/package_cine.py --target linux-arm64 -o output/nex-cine-arm64.tgz
@@ -127,6 +131,16 @@ jobs:
           cp wide/result.json "$out/control.json"
           cp wide/film.mp4 "$out/platform.mp4"
           cp wide/frame_{000,023,054,076,130}.png "$out/"
+          /usr/bin/time -v -o "$out/preview.time" nex/actua platform stills -s -f 0,5,20,73,91,159 --weights "$RUNNER_TEMP/models" | tee "$out/preview.json"
+          /usr/bin/time -v -o "$out/gesture.time" nex/actua platform gesture -s --weights "$RUNNER_TEMP/models" | tee "$out/gesture.json"
+          for view in toma ancho; do
+            mkdir -p "$out/gesture/$view"
+            cp gesture/"$view"/{result.json,film.mp4} "$out/gesture/$view/"
+            for tick in 000 005 020 073 091 159; do
+              cmp "stills/$view/frame_$tick.png" "gesture/$view/frame_$tick.png"
+              cp "stills/$view/frame_$tick.png" "$out/gesture/$view/"
+            done
+          done
           python -I -B nex/tools/acting/package_cine.py --verify
       - name: Audit the package output against the checkout
         run: |
@@ -137,6 +151,10 @@ jobs:
           python tests/acting_wide_export.py --source "$project/rodaje/toma/film.mp4" --film "$RUNNER_TEMP/worker/wide" | tee output/export.json
           python tests/acting_platform_movie.py "$RUNNER_TEMP/worker/wide" "$RUNNER_TEMP/worker/signal" | tee output/lighting.json
           python tests/acting_latitude_movie.py "$RUNNER_TEMP/worker/original" "$project/rodaje/toma" | tee output/latitude.json
+          python tests/acting_retake.py "$project" "$RUNNER_TEMP/worker/stills/toma" | tee output/retake.json
+          gesture="$RUNNER_TEMP/worker/gesture"
+          python tests/acting_gesture_movie.py "$project/rodaje/toma" "$gesture/toma" | tee output/gesture-audit.json
+          python tests/acting_wide_export.py --source "$gesture/toma/film.mp4" --film "$gesture/ancho" | tee output/gesture-export.json
       - name: Retain renderer diagnostics
         if: always()
         run: |

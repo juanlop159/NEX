@@ -20,7 +20,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 'nex-cine-kit/1'
 TARGETS = ('darwin-arm64', 'linux-amd64', 'linux-arm64')
-COMMANDS = set('cine rueda dirige ajusta retrato nocturno encuadre plano entrega'.split())
+COMMANDS = set('actua cine rueda dirige ajusta retrato nocturno encuadre plano entrega'.split())
 
 # Enumerate the runtime, including files read by source fingerprints. A new
 # study, private local asset or checkpoint must never enter a kit by glob.
@@ -29,7 +29,7 @@ FILES = {
     'tools/lumen': 'portrait.nex registration.nex',
     'tools/acting': '''
         CINE.md package_cine.py checkpoints.py cloth.nex cloth.py dial.nex dial.py direct.nex
-        eyelid.py fiber.nex fiber.py framing.nex glints.py inertia.nex iris.nex light.nex
+        eyelid.py fiber.nex fiber.py framing.nex gesture.nex gesture.py glints.py inertia.nex iris.nex light.nex
         panorama.nex panorama.py platform_light.nex platform_light.py performance.py registration.py revise.nex transport.py wide_export.py
         measurements/iris_edges/subject.png measurements/iris_edges/origin.json''',
     'tools/casting': '''
