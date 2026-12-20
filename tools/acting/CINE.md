@@ -156,3 +156,18 @@ Revisa `../m/rest.png`. Es un diagnóstico de la postura interna. La toma usa ú
 Abre `../g/ancho/film.mp4` y `../g/toma/film.mp4`. La cámara conserva la mezcla del rodaje. Para una dirección distinta en el mismo escenario también se puede usar `./dirige ../p/rodaje/noche 'der17 alerta izq15 dudax2 frente sonrie cuerdas largo gesto' --cine -m ../m -o ../otro`.
 
 El modo añade una postura de boca. Las indicaciones de sonrisa activan la expresión original. Si la última indicación es sonreír, se mantiene hasta el final. La cámara conserva en la toma una copia de la postura para revisar su procedencia. No compartas tus pesos de modelo. [Ver la comparación, las mediciones y los límites](https://github.com/juanlop159/NEX/tree/beta/lumen-matiz/tools/acting/study/contact).
+
+## Iluminar el escenario con la misma fuente que los ojos
+
+Con el proyecto `p` y la retoma `g` del ejercicio anterior, pide al asistente que pruebe una luz lateral sobre el piano sin cambiar la cara ni volver a ejecutar U-Net. El escenario debe contener un instrumento oscuro contra una pared neutra clara. El modo es experimental y se activa de forma explícita.
+
+```sh
+./plano ../p ../g -ftj --foto 0,28,91,98,238,279 --cache ../luz -o ../fotos
+./plano ../p ../g -ftj --cache ../luz -o ../h
+```
+
+Abre `../h/film.mp4`. El comando sin caché es `./plano ../p ../g -ftj -o ../otra`. La forma larga equivalente es `./plano ../p/rodaje/noche ../g/toma --fibra --tejido --tablado -o ../otra`. Cada salida requiere una carpeta nueva. La retoma debe provenir de ese proyecto. Si conservas una noche y su toma de `dirige`, indica sus dos rutas directamente.
+
+La opción `-j` usa la dirección e intensidad de la luz de la cara en cada instante. Cambia la pared y el suelo en el plano ancho y conserva el instrumento generado. La opción `-f` de **plano** recupera pelo y `-t` recupera tela. Para elegir instantes usa `--foto`. Las imágenes son PNG y los índices empiezan en cero. Si el fondo no pasa las comprobaciones de contraste, omite `j` y usa las rutas largas para obtener un plano normal. No combines Tablado con el reloj o la señal del andén. Una caché de otra versión, cámara o iluminación se rechaza.
+
+[Ver el estudio de luz, el control y las medidas](https://github.com/juanlop159/NEX/tree/beta/lumen-tablado/tools/acting/study/stage).

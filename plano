@@ -34,7 +34,7 @@ def numbers(raw):
     return list(map(int,parts))
 
 
-def signature(nex):
+def signature(nex,stage=False):
     from performance import fingerprint,digest
     import cv2
     import numpy as np
@@ -42,6 +42,8 @@ def signature(nex):
     files=[ROOT/'plano',ROOT/'entrega',HERE/'panorama.nex',HERE/'panorama.py',HERE/'wide_export.py',
            HERE/'fiber.nex',HERE/'fiber.py',HERE/'dial.nex',HERE/'dial.py',
            HERE/'cloth.py',HERE/'cloth.nex',HERE/'platform_light.py',HERE/'platform_light.nex']
+    if stage:
+        files.extend([HERE/'stage_light.nex',HERE/'stage_light.py'])
     return dict(renderer=fingerprint(nex),dial_font=digest(ROOT/'art/sketch/font.nex'),
                 tools={p.name:digest(p) for p in files},
                 host=[platform.system(),platform.machine(),np.__version__,cv2.__version__,PIL.__version__])
@@ -105,7 +107,9 @@ def produce(a,view,recipe,install):
         require(a.foto and a.boceto and not movie,'stills cannot become a movie')
     regular(view.night/'result.json',view.source)
     regular(view.take/'result.json',view.movie)
-    require(recipe['programs']==signature(view.exe),'renderer changed during take')
+    if a.tablado:
+        regular(view.night/'assets/scene/scene.png',recipe['stage']['plate'])
+    require(recipe['programs']==signature(view.exe,a.tablado),'renderer changed during take')
     report=dict(version='nex-panorama/1',unet=0,frames=frames,preview=bool(a.foto),reused=hits,
                 camera=view.camera,request=recipe,export=movie,seconds=time.monotonic()-a.start,rss_bytes=rss())
     publish(dest/'result.json',report)
@@ -131,9 +135,10 @@ def moments(view):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
-    p.add_argument('source',type=Path,help='rueda output or prepared night with a matching take')
+    p.add_argument('source',type=Path,help='shoot, night with take, or Cine project with retake (-j)')
     p.add_argument('film',type=Path,nargs='?',help='dirige --cine movie when providing a night')
     p.add_argument('-s','--senal',action='store_true',help='mount a red signal and reflect the key on a wet platform')
+    p.add_argument('-j','--tablado',action='store_true',help='light an instrument against a neutral studio wall')
     p.add_argument('--poste',type=numbers,help='manual post foot X,Y and lens radius in wide pixels')
     p.add_argument('--horizonte',type=numbers,help='manual vanishing point X,Y in wide pixels')
     p.add_argument('-t','--tejido',action='store_true',help='recover enclosed cloth gaps from the original portrait')
@@ -159,6 +164,8 @@ def main():
         p.error('export options need a new output')
     if (a.poste or a.horizonte) and not a.senal:
         p.error('--poste and --horizonte require --senal')
+    if a.tablado and (a.senal or a.reloj is not None):
+        p.error('choose a stage, signal or clock')
     if a.senal and a.reloj is not None:
         p.error('choose a signal or a clock')
     if a.esfera is not None and a.reloj is None:
@@ -175,6 +182,25 @@ def main():
         night=plain(root/'noche') if not a.film else root
         take=plain(a.film or root/'toma')
         paths=[root]+([take] if a.film else [])
+        # A project and retake can stand in for their explicit night and
+        # take paths. Keep both outer directories protected from writes.
+        if a.tablado and a.film and (root/'job.json').is_file():
+            from performance import manifest,digest
+            from panorama import regular
+            def read(folder,name):
+                return manifest(regular(plain(folder/name)))
+            shoot=plain(root/'rodaje')
+            job=read(root,'job.json')
+            receipt=read(shoot,'result.json')
+            replay=read(take,'result.json')
+            night=plain(shoot/'noche')
+            take=plain(take/'toma')
+            require(job['version']=='nex-cine/1' and receipt['version']=='nex-shoot/1'
+                    and job['request']==read(shoot,'request.json')['request']
+                    and receipt['request']==digest(shoot/'request.json')
+                    and receipt['stages']['noche']==digest(regular(night/'result.json'))
+                    and replay['version']=='nex-retake/1' and replay['source']==digest(shoot/'result.json')
+                    and replay['plan']==read(take,'result.json')['plan'],'unrelated project and retake')
         for item in paths:
             require(item.is_dir(),'missing input')
         if a.out:
@@ -189,7 +215,7 @@ def main():
             for two in paths[i+1:]:
                 require(not one.is_relative_to(two) and not two.is_relative_to(one),'overlapping paths')
         nex=a.nex.resolve()
-        programs=signature(nex)
+        programs=signature(nex,a.tablado)
         view=View(nex,night,take,a.foco,a.foto if a.boceto else None)
         view.fiber=None
         payload=None
@@ -208,6 +234,9 @@ def main():
         if a.senal:
             from platform_light import prepare
             view.platform,platform_plan=prepare(nex,view,a.poste,a.horizonte)
+        if a.tablado:
+            from stage_light import prepare
+            view.stage,stage=prepare(nex,view)
         if a.muestra:
             a.foto=moments(view)
         require(not a.foto or max(a.foto)<view.n,'frame outside source timeline')
@@ -221,6 +250,9 @@ def main():
             result['cloth']=cloth
         if a.boceto:
             recipe['stills']=a.foto
+        if a.tablado:
+            recipe['stage']=stage
+            result['stage']=stage['version']
         if platform_plan is not None:
             recipe['platform']=platform_plan
             result['platform']={k:v for k,v in platform_plan.items() if k!='key'}
