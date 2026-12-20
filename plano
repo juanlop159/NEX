@@ -40,7 +40,8 @@ def signature(nex):
     import numpy as np
     import PIL
     files=[ROOT/'plano',ROOT/'entrega',HERE/'panorama.nex',HERE/'panorama.py',HERE/'wide_export.py',
-           HERE/'fiber.nex',HERE/'fiber.py',HERE/'dial.nex',HERE/'dial.py']
+           HERE/'fiber.nex',HERE/'fiber.py',HERE/'dial.nex',HERE/'dial.py',
+           HERE/'cloth.py',HERE/'cloth.nex']
     return dict(renderer=fingerprint(nex),dial_font=digest(ROOT/'art/sketch/font.nex'),
                 tools={p.name:digest(p) for p in files},
                 host=[platform.system(),platform.machine(),np.__version__,cv2.__version__,PIL.__version__])
@@ -129,6 +130,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('source',type=Path,help='rueda output or prepared night with a matching take')
     p.add_argument('film',type=Path,nargs='?',help='dirige --cine movie when providing a night')
+    p.add_argument('-t','--tejido',action='store_true',help='recover enclosed cloth gaps from the original portrait')
     p.add_argument('-r','--reloj',nargs='?',const='auto',help='set HH:MM:SS or infer midnight/noon from place')
     p.add_argument('--esfera',type=numbers,help='manual dial centre and radius X,Y,R in scene pixels')
     p.add_argument('--foco',type=numbers,default=[0,0,0],help='important plate region X,Y,R in pixels')
@@ -181,6 +183,10 @@ def main():
         if a.fibra:
             from fiber import prepare
             view.fiber,payload=prepare(nex,night/'assets/actor/subject.png',view.plate.alpha,view.eyes)
+        cloth=None
+        if a.tejido:
+            from cloth import prepare
+            view.cloth,cloth=prepare(nex,night/'assets/actor/subject.png',view)
         clock=None
         if a.reloj is not None:
             from dial import dial
@@ -189,11 +195,13 @@ def main():
             a.foto=moments(view)
         require(not a.foto or max(a.foto)<view.n,'frame outside source timeline')
         recipe=dict(version='nex-wide-plan/1',source=view.source,film=view.movie,programs=programs,
-                    focus=a.foco,camera=view.camera,borde=a.pelo,fiber=payload,clock=clock,correction=view.correction,
+                    focus=a.foco,camera=view.camera,borde=a.pelo,fiber=payload,clock=clock,cloth=cloth,correction=view.correction,
                     frames=view.n,fps=20,size=[896,504],unet=0)
         result=dict(camera=view.camera,correction=view.correction,frames=view.n,unet=0,size=[896,504])
         if a.fibra:
             result['fiber']=payload
+        if a.tejido:
+            result['cloth']=cloth
         if clock is not None:
             result['clock']=clock
         if a.out:

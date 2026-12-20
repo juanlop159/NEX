@@ -107,6 +107,8 @@ class View:
         self.model=Volume(head,protect,actor)
         self.fiber=None
         self.clock=None
+        self.cloth=None
+        self.protect=protect
         self.motion=response(nex,signals[:,4])[:-1]
         self.signals=signals[:-1]
         self.turns=self.signals[:,4]
@@ -336,6 +338,10 @@ class Lens:
                 sky+=weather[:56,self.square]
             band[:]=rgb8((self.linear[band]*(1-m)+sky*m)**(1/2.2))
             layer[:56,self.region]*=1-m[...,0]
+        if view.cloth is not None:
+            active,coverage=view.cloth.apply(view,k,dest,a,self.square)
+            layer[:,self.region][active]=coverage[active]
+            out[:,self.region][active]=rgb8(np.maximum(dest[active],0)**(1/2.2))
         return out,self.audit.compare(a,layer)
 
 class Visibility:
