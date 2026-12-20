@@ -12,6 +12,8 @@
 
 [Prueba la luz de perfil](tools/lumen/PERFIL.md) con `./muestra --demo --perfil 100 -o giro-demo`. La medición de forma empeoró con esta opción. La demo habitual conserva su luz original.
 
+[Prueba el giro en el muelle](tools/lumen/LATERAL.md) con `./muestra --muelle --lateral 100 -o vera`. Para los dos personajes, ejecuta `./ojos --muelle --lateral 100 -o cine` y `./fiel cine` para conservar los cuadros y el sonido sin pérdida. La película comprimida aún presenta un retroceso de forma.
+
 ## Atlas de desarrollo
 
 [![Registro de desarrollo de NEX con evidencia](assets/atlas.png)](ROADMAP.md)

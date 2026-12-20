@@ -22,7 +22,7 @@ FF=['ffmpeg','-nostdin','-v','error','-xerror','-n']
 
 
 def plan(nex,tmp,rows,role,cue,label,count,mode='run',paired=False):
-    task={'giro':1,'parpadeo':2,'acento':3,'perfil':5}.get(label,0)
+    task={'giro':1,'parpadeo':2,'acento':3,'perfil':5,'lateral':5}.get(label,0)
     tick=-1 if task else int(label)
     if paired:
         task=4
@@ -120,7 +120,7 @@ def windows(a,tmp,rows,idx,sample,track=None):
                         if rows[k,0]==idx and peak>=0})
         require(0<len(centers)<=12,'expected one to twelve complete blinks')
         return [plan(a.nex,tmp,rows,idx,sample,str(k),20) for k in centers]
-    if a.moment=='perfil':
+    if a.moment in ('perfil','lateral'):
         try:
             return [plan(a.nex,tmp,rows,idx,sample,a.moment,a.frames)]
         except subprocess.CalledProcessError as exc:
@@ -262,6 +262,10 @@ def render(a,tmp,record,source,rows,idx,block,images,inputs,proof,scripts,painte
         from flag import schedule,revise as profile
         require(a.moment=='perfil' and (rows[first:stop,0]==idx).all(),'profile crosses a cut')
         lights=schedule(a.nex,rows,proof['profile'])
+    if 'lateral' in proof:
+        from flank import Flank
+        require(a.moment=='lateral' and (rows[first:stop,0]==idx).all(),'lateral crosses a cut')
+        flank=Flank(a.nex,tmp,*a.views[idx],a.lateral)
     rgb={}
     for k in range(first,stop):
         path=tmp/f'part_{k-first:03d}.png'
@@ -286,6 +290,8 @@ def render(a,tmp,record,source,rows,idx,block,images,inputs,proof,scripts,painte
                 pixels,_=surface.frame(k,pixels)
             if 'profile' in proof:
                 pixels,_=profile(painter.chart,rows[k],lights[k],pixels)
+            if 'lateral' in proof:
+                pixels,_=flank.frame(painter.chart,rows[k],pixels)
         rgb[str(k)]=hashlib.sha256(pixels.tobytes()).hexdigest()
         Image.fromarray(pixels).save(path,compress_level=2)
         if k==focus:

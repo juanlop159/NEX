@@ -19,6 +19,7 @@ const studioMaxSide = 4000
 var studioArities = map[string]int{
 	"img_raster": 5,
 	"img_surface": 7,
+	"img_regrain": 8,
 	"img_splat": 6,
 	"ray_dome": 5,
 	"ray_emit": 3,
@@ -105,6 +106,8 @@ func studioBuiltin(s string, a []Val) Val {
 		return studioLogMoments(a[0].arr(),a[1].int(),a[2].int(),a[3].num())
 	case "img_detail_band":
 		return studioBand(a[0].arr(),a[1].int(),a[2].int(),a[3].num(),a[4].num(),a[5].num(),a[6].num())
+	case "img_regrain":
+		return studioRegrain(a[0].arr(), a[1].int(), a[2].int(), a[3].arr(), a[4].int(), a[5].int(), a[6].arr(), a[7].num())
 	case "img_surface":
 		return studioSurface(a[0].arr(), a[1].int(), a[2].int(), a[3].arr(), a[4].int(), a[5].int(), a[6].arr())
 	case "img_splat":

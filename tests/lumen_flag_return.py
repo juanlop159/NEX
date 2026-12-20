@@ -26,9 +26,9 @@ def landmarks(path):
     return np.array(data)
 
 
-def metrics(exe,rows,a,b):
+def metrics(exe,rows,a,b,pair=('iria','eli')):
     report={}
-    for person,role,cut in [('iria',0,146),('eli',1,211)]:
+    for person,role,cut in [(pair[0],0,146),(pair[1],1,211)]:
         include=(rows[:,0]==role)&(rows[:,11]<=.04)
         first=np.flatnonzero(include&(np.arange(len(rows))<cut))
         back=np.flatnonzero(include&(np.arange(len(rows))>=cut))
@@ -57,9 +57,9 @@ def metrics(exe,rows,a,b):
     return report
 
 
-def audit(exe,rows,original,after):
+def audit(exe,rows,original,after,pair):
     a,b=map(landmarks,[original,after])
-    return dict(observed=[digest(f) for f in (original,after)],people=metrics(exe,rows,a,b))
+    return dict(observed=[digest(f) for f in (original,after)],people=metrics(exe,rows,a,b,pair))
 
 
 def capture(root,takes):
@@ -109,15 +109,23 @@ def main():
     p.add_argument('after',type=Path)
     p.add_argument('observations',type=Path)
     p.add_argument('--capture',action='store_true',help='macOS only, use a new observations folder')
+    p.add_argument('--muelle',action='store_true')
     a=p.parse_args()
+    pair=['vera' if a.muelle else 'iria','eli']
     exe=a.nex.resolve()
-    _,_,rows,_=control(exe,HERE/'iria/set/scene/control')
+    _,_,rows,_=control(exe,HERE/pair[0]/'set/scene/control')
     takes=[a.before,a.after]
     docs=[receipt(d/'turn') for d in takes]
-    assert docs[0]['identity']['take']['job']['pair']==['iria','eli']
+    assert docs[0]['identity']['take']['job']['pair']==pair and docs[1]['identity']['take']['job']['pair']==pair
     assert docs[0]['lens']==docs[1]['lens'] and docs[0]['response_lens']==docs[1]['response_lens']
     base,active=[d['identity']['continuity'] for d in docs]
-    assert 'profile' not in base and active['profile']==100
+    if a.muelle:
+        assert not {'lateral','profile'}.intersection(base) and active['lateral']['level']==100
+        extra={name:digest(HERE/name) for name in ('flank.py','regrain.nex','surface_detail.py')}
+        assert active==dict(base,lateral=active['lateral'],programs={**base['programs'],**extra})
+    else:
+        assert 'lateral' not in base and 'lateral' not in active
+        assert 'profile' not in base and active['profile']==100
     for name in ('parent','control','input','frames','performer','response','nex','fixation'):
         assert base[name]==active[name]
     for folder,doc in zip(takes,docs):
@@ -131,7 +139,7 @@ def main():
     result=dict(movies=[digest(d/'kit/film.mp4') for d in takes])
     for mode in ('png','mp4'):
         files=[a.observations/f'{mode}-{tag}.jsonl' for tag in ('duo','perfil')]
-        result[mode]=audit(exe,rows,*files)
+        result[mode]=audit(exe,rows,*files,pair)
     print(json.dumps(result,allow_nan=False,separators=(',',':')))
 
 

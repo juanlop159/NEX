@@ -1,0 +1,77 @@
+name: NEX pier turn and lossless master
+on:
+  push:
+    branches: [beta/lumen-lateral]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  EXE: bin/nex-linux-amd64
+jobs:
+  pier:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build both engines and test the detail operator
+        run: |
+          mkdir -p bin evidence
+          git rev-parse HEAD > evidence/commit.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          go test -tags=nexscene ./cmd/nex -run '^TestRegrain'
+          "$EXE" run tests/studio_regrain.nex
+          "$EXE" interpret tests/studio_regrain.nex
+      - name: Control, interrupted revision and mismatched resume
+        run: |
+          ./ojos --muelle --nex "$EXE" -o control
+          ./ojos --muelle --lateral 100 --nex "$EXE" -o cine --pause 79
+          cp cine/turn/progress.json evidence/pause.json
+          if ./ojos --muelle --lateral 99 --nex "$EXE" -o cine --resume >evidence/refusal.txt 2>&1; then exit 1; fi
+          grep -F 'changed resume request' evidence/refusal.txt
+          cmp evidence/pause.json cine/turn/progress.json
+          ./ojos --muelle --lateral 100 --nex "$EXE" -o cine --resume
+          python tests/lumen_flank.py "$EXE" --jobs control cine --checkpoint evidence/pause.json > evidence/rgb.json
+          cp control/kit/film.mp4 evidence/control.mp4
+          cp cine/kit/film.mp4 evidence/
+          cp cine/turn/result.json evidence/
+      - name: Compare both previews to the resumed movie
+        run: |
+          for actor in vera eli; do
+            ./muestra --muelle --lateral 100 --nex "$EXE" --actor "$actor" -o "$actor"
+            python tests/lumen_moment.py "$EXE" --job "$actor" cine/turn tools/lumen/vera/set/scene/control lateral
+            cp "$actor/focus.png" "evidence/$actor.png"
+          done
+      - name: Verify RGB and stereo clock and reject invalid deliveries
+        run: |
+          ./fiel cine > evidence/master.json
+          ./fiel cine --verify > evidence/verify.json
+          cmp evidence/master.json evidence/verify.json
+          python tests/lumen_flank_guard.py "$EXE" control cine
+      - name: Replay recorded Apple Vision observations separately from the Linux render
+        run: |
+          python tests/lumen_flag_review.py "$EXE" --muelle > evidence/mac-observations.json
+          cat evidence/mac-observations.json
+          echo 'The visual gate remains separate and fails on the recorded MP4.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pier-evidence
+          path: evidence
+          retention-days: 7
