@@ -1,0 +1,38 @@
+# Affine transform from material position to a unit disk normal to gaze.
+# Local X and Y are measured in half-widths and half-heights of the eye.
+# The actor can change the radius and eccentricity, never the target ray.
+use "../../lib/json.nex";
+fn main() {
+    let spec=json_parse(read("globe.json"));
+    assert(len(spec)==3);
+    let rows=spec[2];
+    assert(len(rows)>0 && len(rows)<=280);
+    let k=0;
+    while k<len(rows) {
+        let p=rows[k];assert(len(p)==6);
+        let j=0;
+        while j<2 {
+            let eye=spec[j];assert(len(eye)==5);
+            let r=eye[0];let h=eye[1];let radius=eye[2];
+            assert(r>0 && r<=128 && h>0 && h<=r && radius>0 && radius<=r);
+            let u=eye[3];let v=eye[4];
+            assert(abs(u)<=2*r && abs(v)<=2*r);
+            let x=p[j*3];let y=p[j*3+1];let z=p[j*3+2];
+            assert(abs(x*x+y*y+z*z-1)<.000001 && z>.25);
+            let f=1/(z*(1+z));
+            let a=(1+x*x*f)/radius;
+            let b=x*y*f/radius;
+            let c=(1+y*y*f)/radius;
+            let out=array(7);
+            out[0]=a*r;out[1]=b*h;out[2]=0-1.14*r*(a*x+b*y);
+            out[3]=b*r;out[4]=c*h;out[5]=0-1.14*r*(b*x+c*y);
+            # Residual eccentricity of the old plate after horizontal compensation.
+            let t=min(1,sqrt(.24*.24*u*u+v*v)/(.23*radius));
+            out[6]=.94*t*t*(3-2*t);
+            print(out);
+            j=j+1;
+        }
+        k=k+1;
+    }
+    return 0;
+}

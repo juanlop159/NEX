@@ -1,0 +1,221 @@
+"""Reconstruct only the geometry needed to revise a completed night pass."""
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+from types import SimpleNamespace
+
+from chart import (Chart,HERE,Image,Mesh,Torso,WEIGHTS,content,control,cv2,digest,
+                   fingerprint,full,m,matte,np,orbit,pad,paths,require,versions)
+from eyelid import Eyelids
+from finish import sources,validate
+from softlight import programs
+from print_audio import clock
+
+ROOT=HERE.parents[1]
+
+
+class Geometry(Chart):
+    """A chart without the source portrait. The lighting is already baked."""
+    def __init__(self,nex,cache,base,specs,index,subject):
+        cv2.setNumThreads(1)
+        spec,request=specs[index]
+        folder,_=paths(cache,spec)
+        side=orbit.keypath(cache,spec,request)
+        require(not side.is_symlink() and not folder.is_symlink(),'linked plate')
+        proof=m.manifest(side/'side.json')
+        stamp=proof['identity']
+        plate=m.manifest(folder/'plate.json')
+        require(content(proof)==base['inputs'][index] and stamp['request']==request and
+                stamp['plate']==digest(folder/'plate.json') and plate['spec']==spec and
+                stamp['nex']==plate['nex']==base['nex'] and plate['weights']==stamp['weights']==WEIGHTS and
+                plate['backend']==stamp['backend']==base['backend'] and plate['source']==versions(),
+                'incompatible cast')
+        info=plate['info']
+        require(info['fit']['subject']==subject,'changed subject')
+        alpha=pad(matte(nex,info['support']),info['offset'])
+        require(plate['mask']==fingerprint(alpha),'changed matte')
+        self.role=index
+        self.rig=info['fit']['rig']
+        self.style=info['fit']['style']
+        self.endpoint=request['yaw']
+        self.body=Torso(nex,Mesh(nex,info))
+        soft=cv2.GaussianBlur(full(full(alpha))[...,0],(0,0),6.)
+        self.body.matte=np.stack([soft,np.gradient(soft,axis=1)*.5],axis=-1)
+
+
+def inspect_take(a):
+    base,specs,rows,_=control(a.nex,a.control)
+    record=m.manifest(a.source/'result.json')
+    identity=record['identity']
+    original=base['identity']
+    film=identity['lumen']
+    previous=identity['continuity']
+    require(film['version']=='nex-lumen/1' and film['programs']==sources() and
+            film['source']==previous['control']==digest(a.control/'result.json') and
+            previous['version']=='nex-night/1' and previous['programs']==programs() and
+            previous['driver']==digest(ROOT/'noche') and previous['optics']=={
+                name:digest(HERE/name) for name in ('scatter.nex','night.py','socket.nex','continuity.py')},
+            'expected original NEX night pass')
+    restored={k:v for k,v in identity.items() if k not in ('lumen','continuity','softlight')}
+    require(dict(restored,nex=film['base'])==original,'changed film')
+    require(record['audio']['stems']==base['audio']['stems'] and
+            set(record['audio']['stems'])=={'music','accent','air','resonance'},'changed audio')
+    for name,sha in record['audio']['stems'].items():
+        validate(a.media/(name+'.wav'),sha)
+    validate(a.media/'film.mp4',record['exports']['film.mp4'])
+    index=identity['take']['job']['pair'].index(film['actor'])
+    require(len(record['frames'])==280,'incomplete scene')
+    for k,(item,row) in enumerate(zip(record['frames'],rows)):
+        require(item['tick']==k and item['role']==row[0] and item['yaw']==row[1] and
+                (item['role']==index or item==base['frames'][k]),'different shot')
+        if not a.video:
+            validate(a.source/f'frame_{k:03d}.png',item['sha256'])
+    return record,original,specs,rows,index
+
+
+def frames(a,record,decoded):
+    original=record['frames']
+    if a.video:
+        # Use the original archived RGB conversion, with a forced local
+        # container/codec and validated stream layout before decoding.
+        from creator_rgb import rgb420
+        decoded.mkdir()
+        media=clock(a.media/'film.mp4',True)
+        cmd=['ffmpeg','-nostdin','-v','error','-xerror','-threads','2','-c:v','h264',
+             *media,'-map','0:v:0','-fps_mode','passthrough','-pix_fmt','+yuv420p',
+             '-threads','1','-f','rawvideo','pipe:1']
+        with subprocess.Popen(cmd,stdout=subprocess.PIPE) as stream:
+            try:
+                for k in range(280):
+                    rgb=rgb420(stream.stdout.read(704*396*3//2))
+                    Image.fromarray(rgb).save(decoded/f'frame_{k:03d}.png',compress_level=1)
+                require(not stream.stdout.read(1) and stream.wait(timeout=30)==0,'unexpected video length')
+            except BaseException:
+                stream.kill()
+                raise
+        directory=decoded
+        hashes=[digest(decoded/f'frame_{k:03d}.png') for k in range(280)]
+    else:
+        directory=a.source
+        hashes=[f['sha256'] for f in original]
+    def path(k):
+        return validate(directory/f'frame_{k:03d}.png',hashes[k])
+    def load(k):
+        with Image.open(path(k),formats=['PNG']) as photo:
+            require(photo.size==(704,396) and photo.mode=='RGB','invalid input frame')
+            return np.asarray(photo)
+    return path,load,hashes
+
+
+def stamp(a,hashes):
+    files=[HERE/f for f in ('lid.nex','globe.nex','eyelid.py','ocular.py')]
+    files.extend([ROOT/'ojos',ROOT/'entrega',HERE/'print_audio.py'])
+    if a.video:
+        files.append(ROOT/'tests/creator_rgb.py')
+    return dict(version='nex-eyes/1',nex=digest(a.nex),parent=digest(a.source/'result.json'),
+                control=digest(a.control/'result.json'),driver=digest(ROOT/'ojos'),
+                input='decoded-h264' if a.video else 'rgb',frames=content(hashes),
+                lids_only=a.lids_only,master=a.master,programs={p.name:digest(p) for p in files})
+
+
+def packets(movie):
+    fields='packet=pts,dts,duration,size,data_hash:stream=time_base,extradata_hash'
+    args=clock(movie,True)
+    raw=subprocess.check_output(['ffprobe','-v','error',*args,'-select_streams','a:0',
+        '-show_packets','-show_streams','-show_data_hash','sha256','-show_entries',fields,
+        '-of','json'],timeout=60)
+    doc=json.loads(raw)
+    require(doc['packets'] and all('data_hash' in p for p in doc['packets']),'missing audio')
+    return doc
+
+
+def export(a,source,audio):
+    # This is a visual revision. Preserve the actual source AAC packets.
+    # Encoding the WAV again on another host can change the preview mix.
+    movie=source/'film.mp4'
+    original=packets(movie)
+    stems=audio['stems']
+    with tempfile.TemporaryDirectory(dir=a.out) as tmp:
+        folder=Path(tmp)
+        for k in range(280):
+            name=f'frame_{k:03d}.png'
+            os.link(a.out/name,folder/name)
+        for stem,sha in stems.items():
+            name=stem+'.wav'
+            m.seal(folder/name,validate(source/name,sha).read_bytes())
+            validate(folder/name,sha)
+        exports=m.write_movie(SimpleNamespace(nex=a.nex,out=folder,mp4=False),280)
+        subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-n','-framerate','20',
+            '-i','frame_%03d.png','-protocol_whitelist','file','-f','mov','-i',movie.resolve(),
+            '-map','0:v:0','-map','1:a:0','-c:v','libx264','-pix_fmt','yuv420p','-crf','14',
+            '-preset','medium','-threads','3','-c:a','copy','-movflags','+faststart',
+            'film.mp4'],cwd=folder,check=True,timeout=300)
+        require(packets(folder/'film.mp4')==original,'source AAC or timing changed')
+        exports['film.mp4']=digest(folder/'film.mp4')
+        for name in [*(s+'.wav' for s in stems),*exports]:
+            dst=a.out/name
+            if dst.exists():
+                validate(dst,digest(folder/name))
+            else:
+                os.link(folder/name,dst)
+    return dict(audio=dict(stems=stems,lufs=audio['lufs'],accent_sample=audio['accent_sample'],
+                           copied=True,aac=content(original)),exports=exports)
+
+
+def revise(a,temp):
+    start=time.monotonic()
+    record,original,specs,rows,index=inspect_take(a)
+    path,load,hashes=frames(a,record,temp/'decoded')
+    proof=stamp(a,hashes)
+    identity=dict(record['identity'],continuity=proof)
+    chart=Geometry(a.nex,a.cache,original,specs,index,identity['lumen']['subject'])
+    try:
+        painter=Eyelids(a.nex,chart,rows,load)
+        ticks=list(range(280))
+        work=m.checkpoint(a,identity,ticks)
+        items=work['frames']
+        first=len(items)
+        require(not a.pause or a.pause<280-first,'pause beyond end')
+        for k,f in enumerate(items):
+            require(f['role']==rows[k,0] and f['yaw']==rows[k,1] and
+                    f['eyes']['input']==hashes[k],'different checkpoint frame')
+        if first<280:
+            run=dict(first=first,count=0,unet=0)
+            work['runs'].append(run)
+        for k in ticks[first:]:
+            active=rows[k,0]==index and (not a.lids_only or painter.motion[k,1]>=0)
+            change=0
+            if active:
+                pixels,change=painter.frame(k,load(k))
+            target=a.out/f'frame_{k:03d}.png'
+            if change:
+                buf=io.BytesIO()
+                Image.fromarray(pixels).save(buf,format='PNG',compress_level=2)
+                m.seal(target,buf.getvalue())
+            else:
+                m.seal(target,path(k).read_bytes())
+                validate(target,hashes[k])
+            f=dict(record['frames'][k],sha256=digest(target),
+                   eyes=dict(input=hashes[k],changed=change,original=record['frames'][k]['sha256']))
+            items.append(f)
+            run.update(count=len(items)-first,seconds=time.monotonic()-start,rss_bytes=m.rss())
+            m.publish(a.out/'progress.json',work)
+            if run['count']==a.pause:
+                return dict(paused=len(items),unet=0)
+        media=export(a,a.media,record['audio'])
+        require(stamp(a,hashes)==proof,'inputs changed')
+        m.publish(a.out/'result.json',dict(work,**media))
+    finally:
+        chart.close()
+    return None
+
+
+def deliver(a):
+    cmd=[ROOT/'entrega',a.out,'--nex',a.nex,'-o',a.out.parent/'kit']
+    result=json.loads(subprocess.check_output(cmd+(['--master'] if a.master else [])))
+    require(result==dict(files=9+int(a.master),unet=0),'wrong delivery')
+    return result

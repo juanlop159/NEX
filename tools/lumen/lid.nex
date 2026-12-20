@@ -1,0 +1,55 @@
+# Contact and release of two eyelids, in units of the measured eye height.
+# Each shot owns its own open and closed material. A reference must never
+# cross an edit, even if the same actor returns after a cut.
+use "../../lib/json.nex";
+
+fn main() {
+    let a=json_parse(read("lid.json"));
+    let n=len(a);
+    assert(n>=1 && n<=280);
+    let k=0;
+    while k<n {
+        let row=a[k];
+        assert(len(row)==4 && row[0]==k);
+        assert(row[1]==0 || row[1]==1);
+        assert(row[2]>=0 && row[2]<=1 && row[3]>=0 && row[3]<=1);
+        k=k+1;
+    }
+    k=0;
+    while k<n {
+        let r=a[k];
+        let blink=r[2];let smile=r[3];
+        let peak=0-1;let rest=0-1;
+        let contact=max(0,min(1,(blink-.04)/.86));
+        let phase=contact*contact*(3-2*contact);
+        # Keep a real fully closed pose for two ticks when specified.
+        if phase>0 && phase<1 {
+            let step=1;
+            let left=1;let right=1;
+            while step<=5 {
+                let side=0;
+                while side<2 {
+                    let t=k+step*(side*2-1);
+                    if t<0 || t>=n || a[t][1]!=r[1] {
+                        if side==0 {left=0;} else {right=0;}
+                    }
+                    if (side==0 && left==1) || (side==1 && right==1) {
+                        if a[t][2]>=.90 && peak<0 {peak=t;}
+                        if a[t][2]<=.04 && rest<0 {rest=t;}
+                    }
+                    side=side+1;
+                }
+                step=step+1;
+            }
+            assert(peak>=0 && rest>=0);
+        }
+        let out=array(5);
+        out[0]=rest;out[1]=peak;out[2]=phase;
+        out[3]=(0-1+.21*smile)*(1-phase);
+        out[4]=(1-.55*smile)*(1-phase);
+        assert(out[3]<=out[4]);
+        print(out);
+        k=k+1;
+    }
+    return 0;
+}

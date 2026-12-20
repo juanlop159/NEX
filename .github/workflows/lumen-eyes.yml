@@ -1,0 +1,88 @@
+name: NEX eye geometry and Ubuntu film revision
+on:
+  push:
+    branches: [beta/lumen-parpado]
+    paths: ['.github/workflows/lumen-eyes.yml']
+  workflow_dispatch:
+    inputs:
+      replay:
+        description: Replay the original ARM64 archive while retained
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONUNBUFFERED: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  EXE: bin/nex-linux-amd64
+jobs:
+  verify:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify blink envelope, iris projection and actor-free geometry
+        shell: bash
+        run: |
+          mkdir -p bin evidence
+          git rev-parse HEAD > evidence/commit.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version > evidence/codec.txt
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_eyes.py "$EXE" | tee evidence/geometry.txt
+      - name: Retrieve the pinned film generated on Ubuntu ARM64 in run 50559910687
+        if: github.event_name == 'push' || inputs.replay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/juanlop159/NEX/actions/artifacts/17340322359/zip > input.zip
+          echo 'bd6a0f467218aae7206f5ce9e6fe1a93ca8003839a14389ce8ead6004c38500c  input.zip' | sha256sum -c -
+          unzip -q input.zip -d parent
+          test "$(cat parent/NEX/NEX/output/commit.txt)" = 7c6fa2c07eb3d15865a086767f4d316ef7cd0a40
+      - name: Revise the portable film without inference and verify both audio paths
+        if: github.event_name == 'push' || inputs.replay
+        shell: bash
+        run: |
+          scene=parent/NEX/NEX/output/set
+          args=("$scene" --cache parent/_temp/cast --video -o job)
+          /usr/bin/time -v ./ojos "${args[@]}" --pause 43 > evidence/paused.json
+          cp job/turn/progress.json evidence/pause.json
+          sha256sum job/turn/frame_*.png > evidence/prefix.sha256
+          test "$(wc -l < evidence/prefix.sha256)" = 43
+          /usr/bin/time -v ./ojos "${args[@]}" --resume > evidence/complete.json
+          sha256sum -c evidence/prefix.sha256
+          python tests/lumen_eyes.py "$EXE" --job job "$scene/scene/control" "$scene/turn" --checkpoint evidence/pause.json | tee evidence/check.txt
+          python tools/lumen/print_audio.py job/kit > evidence/print.json
+          python tools/lumen/print_audio.py job/kit --verify > evidence/read.json
+          cmp evidence/print.json evidence/read.json
+          cp -R job/kit evidence/
+          cp job/turn/result.json job/turn/frame_16{8,9}.png job/turn/frame_17{0,1,2,3,4}.png evidence/
+          python - <<'PY' > evidence/rgb.sha256
+          from pathlib import Path
+          from PIL import Image
+          from hashlib import sha256
+          for path in sorted(Path('job/turn').glob('frame_*.png')):
+              with Image.open(path) as im:
+                  assert im.mode == 'RGB'
+                  print(sha256(im.tobytes()).hexdigest(), path.name)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eyes-amd64-${{ github.sha }}
+          path: evidence
+          retention-days: 7
+          if-no-files-found: error
