@@ -53,6 +53,60 @@ def guides(path,u,v,d):
     return (envelope*smooth(confidence/.46)).astype('f')
 
 
+def cascade(nex,turns,mode='run'):
+    program=PROGRAM.with_name('cascade.nex')
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d)/'turns.json').write_text(json.dumps(list(turns),allow_nan=False))
+        raw=subprocess.check_output([nex,mode,program],cwd=d,timeout=30)
+    a=np.stack([vector(row,2) for row in raw.splitlines()])
+    require(a.shape==(len(turns),2) and np.isfinite(a).all() and
+            np.abs(a).max()<=.064 and not a[[0,-1]].any(),'invalid outer guide')
+    return a
+
+
+def locks(x,y,u,v,d,alpha):
+    # Foreground evidence must start at the side of the head. A wide coat
+    # below an otherwise narrow haircut is not a reason to animate it.
+    require(alpha.shape==(512,512) and np.isfinite(alpha).all() and
+            alpha.min()>=0 and alpha.max()<=1,'invalid hair support')
+    near=blur(alpha[::2,::2],.054*d)
+    outer=smooth((near-.025)/.38)*smooth((abs(u)-1.42)/.42)
+    outer*=smooth((np.minimum(x,512-x)-2)/32)
+    for side in (-1,1):
+        area=(side*u>1.54)&(side*u<2.03)&(v>-.1)&(v<.83)
+        mass=float(near[area].mean()) if area.any() else 0.
+        # Only continue if the silhouette reaches the temples on this side.
+        outer[side*u>0]*=float(smooth((mass-.12)/.23))
+    root=outer*smooth((v+.42)/.90)
+    end=smooth((v-1.15)/.68)
+    fall=smooth((2.48-v)/.44)*smooth((453-y)/22)
+    bands=np.stack((root*(1-end),root*end*.49*fall)).astype('f')
+    # Tiny, disconnected tails of the blurred coverage can change the
+    # sampling grid even where no lock is visible. Require a rooted area
+    # on each side and keep the exact three-driver path for short hair.
+    for side in (-1,1):
+        zone=side*u>0
+        if np.count_nonzero(bands[0,zone]>.10)<.0075*d*d:
+            bands[:,zone]=0
+    return bands
+
+
+def trajectory(nex,head,protect,portrait,turns,alpha=None):
+    model=Volume(head,protect,portrait)
+    motion=response(nex,turns)
+    model.extension=None
+    if alpha is not None:
+        a,b=head.rig['eyes']
+        u=(head.x-.5*(a[0]+b[0]))/model.d
+        v=(head.y-.5*(a[1]+b[1]))/model.d
+        bands=locks(head.x,head.y,u,v,model.d,alpha)
+        model.extension=dict(version='nex-cascade/1',cells=[int((f>.01).sum()) for f in bands])
+        if model.extension['cells'][0]:
+            model.shape=np.concatenate((model.shape,model.d*bands))
+            motion=np.column_stack((motion,cascade(nex,turns)))
+    return model,motion[:-1]
+
+
 class Volume:
     def __init__(self,head,protect,path):
         a,b=head.rig['eyes']
@@ -99,8 +153,11 @@ class Volume:
         digest=hashlib.sha256()
         for f in (self.z,self.offset,self.shape):
             digest.update(f.tobytes())
-        return dict(field=digest.hexdigest(),motion=motion.tolist(),peak_bend_px=peak,
+        report=dict(field=digest.hexdigest(),motion=motion.tolist(),peak_bend_px=peak,
                     guide_cells=int((self.fiber>.5).sum()),minimum=minimum,maximum=maximum)
+        if getattr(self,"extension",None) is not None:
+            report["cascade"]=self.extension
+        return report
 
     def project(self,yaw,lag):
         head=self.head

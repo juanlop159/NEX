@@ -38,6 +38,8 @@ def main():
     p.add_argument('--volumen',action='store_true',help='turn the jaw independently and drive hair from head motion')
     p.add_argument('-m','--matiz',type=Path,help='verified mouth key for a gesto take with --cine')
     p.add_argument('--iris',action='store_true',help='check both pupil centres against the neutral portrait')
+    p.add_argument('-r','--rodaje',action='store_true',help='read the gesture and score from one completed Cine shoot folder')
+    p.add_argument('-g','--mechon',action='store_true',help='Cine with head-driven outer hair on a measured night')
     p.add_argument('--cine',action='store_true',help='enable eye registration, eyelid, glints and volume together')
     p.add_argument('--audio',action='store_true',help='only render the four WAV stems, no model weights')
     p.add_argument('--cache',type=Path,help='new or matching frame cache for recovery and selective reuse')
@@ -46,11 +48,33 @@ def main():
     p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
     p.add_argument('-o','--out',type=Path)
     a=p.parse_args()
-    if a.cine:
-        a.iris=a.volumen=a.reflejos=a.parpado=True
     if not __debug__ or not a.nex.is_file() or not os.access(a.nex,os.X_OK) or a.nex.is_symlink():
         p.error('build NEX with --scene and enable assertions')
     a.nex=a.nex.resolve()
+    prior=None
+    if a.rodaje:
+        if a.source or not a.line or not a.line.strip():
+            p.error('--rodaje expects only a completed shoot folder')
+        try:
+            replay=runpy.run_path(str(ROOT/'actua'))
+            shoot=replay['plain'](Path(a.line))
+            prior=replay['script'](shoot,a.nex)
+        except (ValueError,TypeError,KeyError,IndexError,OSError,ImportError,RecursionError,subprocess.SubprocessError) as exc:
+            p.error(str(exc))
+        a.source=shoot/'noche'
+        a.line=prior['plan']['line']
+        if not a.out and not (a.cache or a.audio or a.matiz or a.preview or a.mechon or a.cine or
+                              a.reflejos or a.parpado or a.iris or a.volumen):
+            print(json.dumps(prior['plan'],separators=(',',':')))
+            return
+        if not a.out:
+            p.error('render options require a new output')
+        if not a.audio:
+            a.cine=True
+    if a.mechon:
+        a.cine=True
+    if a.cine:
+        a.iris=a.volumen=a.reflejos=a.parpado=True
     a.line=a.line.strip(' ').lower()
     if a.matiz and (not a.cine or a.line.split(' ')[-1] not in ('gesto','act')):
         p.error('--matiz needs --cine and a direction ending in gesto or act')
@@ -68,6 +92,8 @@ def main():
             print(json.dumps(compile_take(a.nex,a.line,1,1,False)[0],separators=(',',':')))
             return
         inputs=([a.source] if a.source else [])+([] if a.audio else [a.weights])
+        if prior is not None:
+            inputs.append(shoot)
         if a.matiz:
             inputs.append(a.matiz)
         for path in [*inputs,a.out]+([a.cache] if a.cache else []):
@@ -92,6 +118,12 @@ def main():
             a.out.mkdir()
             programs=fingerprint(a.nex)
             result=soundtrack(a,programs) if a.audio else render(a,time.monotonic(),programs)
+            if prior is not None:
+                from performance import manifest,require
+                doc=manifest(a.out/'result.json')
+                require(prior==replay['script'](shoot,a.nex) and doc['plan']==prior['plan'],
+                        'shoot changed during replay')
+                require(a.preview or doc['audio']['stems']==prior['stems'],'different mix')
             runpy.run_path(str(ROOT/'entrega'))['publish'](a.out,out)
         print(json.dumps(result,separators=(',',':')))
     except (ValueError,TypeError,KeyError,IndexError,OSError,ImportError,subprocess.SubprocessError) as exc:
