@@ -1,7 +1,7 @@
 name: NEX wide portrait and audio packet verification on ARM
 on:
   push:
-    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera]
+    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro]
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,6 +41,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/acting_plan.py "$EXE" | tee output/plan.json
+          python tests/acting_cornea.py "$EXE" | tee output/cornea.json
+          python tests/acting_turn_eyes.py --self-test | tee output/eye-guards.json
           python tests/acting_volume.py "$EXE" | tee output/inertia.json
       - name: Exercise both NEX camera solvers before model provisioning
         run: |
@@ -58,7 +60,7 @@ jobs:
           line='der17 alerta izq15 duda frente sonrie cuerdas'
           subject=Luz
           set_args=(--place 'small jazz club stage, grand piano, amber lamps, midnight')
-          if [[ "$GITHUB_REF" == refs/heads/beta/lumen-esfera ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/beta/lumen-esfera || "$GITHUB_REF" == refs/heads/beta/lumen-reflejo-giro ]]; then
             subject='adult woman, short curly black hair, red scarf, dark wool coat'
             line='izq16 duda der17 alerta frente calma piano'
             set_args=(--rain --side -1 --place 'railway station, brass clock, amber light, midnight')
@@ -101,7 +103,7 @@ jobs:
           assert after>before
           PY
       - name: Check the projected dial across midnight in all PNG and H.264 frames
-        if: github.ref == 'refs/heads/beta/lumen-esfera'
+        if: github.ref == 'refs/heads/beta/lumen-esfera' || github.ref == 'refs/heads/beta/lumen-reflejo-giro'
         run: |
           ./plano shot -fmr 235956 -c track -o instants | tee output/instants.json
           /usr/bin/time -v -o output/dial.time ./plano shot -fr 235956 -c track -o dial | tee output/dial-run.json
@@ -110,6 +112,20 @@ jobs:
           cp dial/frame_080.png output/midnight.png
           python tests/acting_panorama.py "$EXE" --match shot/noche shot/toma instants dial | tee output/dial-geometry.json
           python tests/acting_dial_movie.py "$EXE" shot/noche shot/toma fiber dial | tee output/dial-audit.json
+      - name: Get the pre-change eye renderer for a paired control
+        if: github.ref == 'refs/heads/beta/lumen-reflejo-giro'
+        uses: actions/checkout@v4
+        with:
+          ref: c74c6f6eded2c7409fc147b28bc2d3d2a17d634e
+          persist-credentials: false
+          path: control-src
+      - name: Replay the same actor, lighting, directions and sound with the parent renderer
+        if: github.ref == 'refs/heads/beta/lumen-reflejo-giro'
+        run: |
+          control-src/dirige shot/noche 'izq16 duda der17 alerta frente calma piano' --cine \
+            --weights "$RUNNER_TEMP/models" --nex "$EXE" -o previous | tee output/previous.json
+          cp previous/film.mp4 output/previous.mp4
+          python tests/acting_turn_eyes.py "$EXE" shot/noche previous shot/toma | tee output/turn-eyes.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
