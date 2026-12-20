@@ -33,6 +33,10 @@ def combine(a,tmp,paths,docs,rows,links):
         require(all(check[key]==frame[key] for key in ('tick','role','yaw')),'Iris pose mismatch')
         data.append([k,float(rows[k,11]),*[int(seq[k]['sha256']!=frame['sha256']) for seq in pair]])
     order=choose(a.nex,tmp,data)
+    optical={}
+    if getattr(a,'foco',False):
+        from focus_layer import merge,replay
+        links['focus'],optical=replay(a,tmp,rows,links['control'])
     dest=tmp/'joined'
     dest.mkdir()
     frames=[]
@@ -42,6 +46,10 @@ def combine(a,tmp,paths,docs,rows,links):
             item=pair[part][k]
             path=validate(source/name,item['sha256'])
             if part==index:
+                if k in optical:
+                    src=validate(paths[0]/name,docs[0]['frames'][k]['sha256'])
+                    frames.append(merge(path,src,tmp/'focus'/name,dest/name,item,optical[k]))
+                    continue
                 m.seal(dest/name,path.read_bytes())
                 validate(dest/name,item['sha256'])
                 frames.append(item)

@@ -24,6 +24,10 @@ def run(a,tmp):
     reject('estreno','--arco requires',scene,'--arco','--natural')
     reject('estreno','without render flags',scene,show,opening,'--pivote')
     reject('estreno','not allowed',scene,show,opening,'--arco','--iris',show)
+    reject('estreno','--arco requires',scene,show,'--foco')
+    reject('estreno','--arco requires',scene,'--natural','--foco')
+    (tmp/'weights').mkdir()
+    reject('estreno','expected verified decoder',scene,show,opening,'--foco','--weights',tmp/'weights')
     altered=tmp/'altered'
     altered.mkdir()
     doc=json.loads((opening/'result.json').read_bytes())

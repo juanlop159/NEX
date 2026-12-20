@@ -1,7 +1,7 @@
 name: NEX premiere and iris from text on ARM
 on:
   push:
-    branches: [beta/lumen-estreno, beta/lumen-cornea-local, beta/lumen-arco, beta/lumen-pivote]
+    branches: [beta/lumen-estreno, beta/lumen-cornea-local, beta/lumen-arco, beta/lumen-foco, beta/lumen-pivote]
     paths: ['.github/workflows/lumen-estreno.yml']
   workflow_dispatch:
 permissions:
@@ -41,6 +41,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_focus_cap.py "$EXE" | tee output/focus-cap.jsonl
+          python tests/lumen_focus_guard.py | tee output/focus-guard.json
+          python tests/lumen_registration.py "$EXE" | tee output/registration.json
+          python tests/lumen_daylight.py "$EXE" | tee output/daylight.json
           python tests/lumen_pivot.py "$EXE" | tee output/pivot-math.jsonl
           python tests/lumen_jaw.py "$EXE" | tee output/geometry.json
           python tests/lumen_binocular.py "$EXE" | tee output/rays.json
@@ -115,6 +119,29 @@ jobs:
           python tests/lumen_pivot_film.py "$EXE" cine/set cine/actuacion pivot/actuacion "$RUNNER_TEMP/cast" | tee output/pivot-motion.json
           python tests/lumen_bundle.py "$EXE" --film cine/set pivot/actuacion pivot/arco --arco | tee output/pivot-arc.json
           python tests/lumen_join.py "$EXE" --film cine/set pivot/actuacion pivot/apertura pivot/arco pivot/kit --controls | tee output/pivot-join.jsonl
+      - name: Measure cheek and temple focus against the same directed eyes on ARM
+        if: github.ref_name == 'beta/lumen-foco'
+        run: |
+          /usr/bin/time -v -o output/focus.time ./estreno cine --iris arc --foco --master \
+            --cache "$RUNNER_TEMP/cast" --weights "$RUNNER_TEMP/models" -o focus-kit
+          python tests/lumen_focus_probe.py "$EXE" cine/set "$RUNNER_TEMP/cast" probe \
+            --weights "$RUNNER_TEMP/models" --sien --frames 85 94 108 112 116 245 248 259
+          python tests/lumen_focus_film.py "$EXE" cine/set cine/actuacion cine/apertura arc focus-kit --probe probe | tee output/focus.json
+          cp focus-kit/film.mp4 output/focus.mp4
+          cp focus-kit/manifest.json output/focus-kit.json
+      - name: Render a daylight portrait and carry the same eyes into a night take
+        if: github.ref_name == 'beta/lumen-foco'
+        run: |
+          person='adult woman, wavy copper hair, a few freckles, grey green eyes, forest green raincoat'
+          /usr/bin/time -v -o output/portrait.time ./retrato "$person" --seed 5957 --cpu 20 --weights "$RUNNER_TEMP/models" -o portrait
+          cp portrait/subject.png output/portrait.png
+          cp portrait/actor.json output/portrait.json
+          python tests/lumen_daylight.py "$EXE" --person "$person" --seed 5957 --result portrait | tee output/portrait-test.json
+          /usr/bin/time -v -o output/night.time ./nocturno portrait --cpu 38 --weights "$RUNNER_TEMP/models" -o pier
+          cp pier/film.mp4 output/pier.mp4
+          /usr/bin/time -v -o output/eyes.time ./nocturno pier --cpu 0 --alinear --weights "$RUNNER_TEMP/models" -o aligned
+          cp aligned/film.mp4 output/aligned.mp4
+          python tests/lumen_registration.py "$EXE" --compare pier aligned | tee output/night-test.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

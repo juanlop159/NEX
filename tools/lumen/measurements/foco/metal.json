@@ -1,0 +1,1472 @@
+{
+  "parent_revision": "baf12539ac9712c0dd1c3ca0402577214ae5a021",
+  "binary": "d1024a11ad16c9e17af7f446d7a7d55006585b190df9c55dec42591a377100ac",
+  "nex_platform": "darwin-arm64",
+  "portraits": {
+    "libre": {
+      "job": {
+        "guidance": 6.5,
+        "height": 512,
+        "negative": "child, profile, looking away, hands, hat, glasses, group, cropped face, teeth, deformed eyes, closed eyes, anime, text, watermark, monochrome, makeup, face paint, heavy contrast, grain, oversaturated, green cast, neon eyes",
+        "prompt": "natural color photograph, adult woman, wavy copper hair, a few freckles, grey green eyes, forest green raincoat, head and shoulders, direct gaze, diffuse daylight, 85mm lens",
+        "regions": [],
+        "seed": 5957,
+        "steps": 20,
+        "width": 512
+      },
+      "result": {
+        "version": "nex-portrait/1",
+        "program": "db1ed35545423a3b3f9f3a0f33859ccb63c4c288304531d2724626e02674932a",
+        "cast": "f1359d0f571ac39dc796e1c9940b603b6037532b8b563281cf0ff4d9f1c2b1b6",
+        "receipt": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+        "geometry": {
+          "accepted": true,
+          "eyes": [
+            [
+              160.5,
+              185.5,
+              21.5475,
+              7.2184125,
+              -0.004524855996455905
+            ],
+            [
+              271.0,
+              185.0,
+              21.5475,
+              7.2184125,
+              -0.004524855996455905
+            ]
+          ],
+          "face": [
+            219.0,
+            216.0,
+            258,
+            204
+          ]
+        },
+        "unet": 20,
+        "image_sha256": "d78dda3ac8d4f47d2d6c6857e1aef7687852396b83005d13e3e2d3b4c66653bf"
+      },
+      "host": {
+        "device": "Apple M4",
+        "mlx": "0.32.2",
+        "mlx_peak_bytes": 3632929002
+      },
+      "clock": {
+        "wall_s": 24.5,
+        "rss_bytes": 976830464
+      }
+    },
+    "nombre": {
+      "job": {
+        "guidance": 6.5,
+        "height": 512,
+        "negative": "child, profile, looking away, hands, hat, glasses, group, cropped face, teeth, deformed eyes, closed eyes, anime, text, watermark, monochrome, makeup, face paint, heavy contrast, grain, oversaturated, green cast, neon eyes",
+        "prompt": "natural color photograph, adult woman, copper red wavy hair, freckles, grey green eyes, forest green raincoat, head and shoulders, direct gaze, diffuse daylight, 85mm lens",
+        "regions": [],
+        "seed": 5957,
+        "steps": 20,
+        "width": 512
+      },
+      "result": {
+        "version": "nex-portrait/1",
+        "program": "db1ed35545423a3b3f9f3a0f33859ccb63c4c288304531d2724626e02674932a",
+        "cast": "f1359d0f571ac39dc796e1c9940b603b6037532b8b563281cf0ff4d9f1c2b1b6",
+        "receipt": "34dcbfffad0f9998e2570d24df38038dd58293915dd992114b6351a29251b153",
+        "geometry": {
+          "accepted": true,
+          "eyes": [
+            [
+              159.5,
+              184.5,
+              22.3275,
+              7.479712500000001,
+              -0.030558170277499512
+            ],
+            [
+              274.0,
+              181.0,
+              22.3275,
+              7.479712500000001,
+              -0.030558170277499512
+            ]
+          ],
+          "face": [
+            220.5,
+            216.5,
+            261,
+            216
+          ]
+        },
+        "unet": 20,
+        "image_sha256": "2c24ca0ac2305dd489e61f994a74fbdcf9be7d33a3ea2d86958af6ba69cd6d92"
+      },
+      "host": {
+        "device": "Apple M4",
+        "mlx": "0.32.2",
+        "mlx_peak_bytes": 3632929002
+      },
+      "clock": {
+        "wall_s": 25.4,
+        "rss_bytes": 1198243840
+      }
+    },
+    "eli": {
+      "job": {
+        "guidance": 6.5,
+        "height": 512,
+        "negative": "child, profile, looking away, hands, hat, glasses, group, cropped face, teeth, deformed eyes, closed eyes, anime, text, watermark, monochrome, makeup, face paint, heavy contrast, grain, oversaturated, green cast, neon eyes",
+        "prompt": "natural color photograph, adult man with short dark brown hair, short beard, charcoal wool coat, head and shoulders, direct gaze, diffuse daylight, 85mm lens",
+        "regions": [],
+        "seed": 2654,
+        "steps": 20,
+        "width": 512
+      },
+      "result": {
+        "version": "nex-portrait/1",
+        "program": "db1ed35545423a3b3f9f3a0f33859ccb63c4c288304531d2724626e02674932a",
+        "cast": "f1359d0f571ac39dc796e1c9940b603b6037532b8b563281cf0ff4d9f1c2b1b6",
+        "receipt": "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+        "geometry": {
+          "accepted": true,
+          "eyes": [
+            [
+              240.5,
+              178.5,
+              17.86,
+              5.9831,
+              -0.12043344602200143
+            ],
+            [
+              319.0,
+              169.0,
+              16.72,
+              5.6011999999999995,
+              -0.12043344602200143
+            ]
+          ],
+          "face": [
+            287.5,
+            200.5,
+            233,
+            101
+          ]
+        },
+        "unet": 20,
+        "image_sha256": "715df5ab38fb8816e6021a4f2b7ea056dfb70c6b9f9209ab04aa000314ee205f"
+      },
+      "host": {
+        "device": "Apple M4",
+        "mlx": "0.32.2",
+        "mlx_peak_bytes": 3632929002
+      },
+      "clock": {
+        "wall_s": 25.83,
+        "rss_bytes": 1349763072
+      }
+    },
+    "precisa": {
+      "job": {
+        "guidance": 6.5,
+        "height": 512,
+        "negative": "child, profile, looking away, hands, hat, glasses, group, cropped face, teeth, deformed eyes, closed eyes, anime, text, watermark, monochrome, makeup, face paint, heavy contrast, grain, oversaturated, green cast, neon eyes",
+        "prompt": "natural color photograph, adult woman wearing a forest green raincoat, grey-green eyes, wavy copper hair, light freckles, head and shoulders, direct gaze, diffuse daylight, 85mm lens",
+        "regions": [],
+        "seed": 5957,
+        "steps": 20,
+        "width": 512
+      },
+      "result": {
+        "version": "nex-portrait/1",
+        "program": "db1ed35545423a3b3f9f3a0f33859ccb63c4c288304531d2724626e02674932a",
+        "cast": "f1359d0f571ac39dc796e1c9940b603b6037532b8b563281cf0ff4d9f1c2b1b6",
+        "receipt": "ac88dd0b0768176001a17069b08cd24e2292e2407921a166529a151059bb77f7",
+        "geometry": {
+          "accepted": false,
+          "reason": "multiple faces"
+        },
+        "unet": 20,
+        "image_sha256": "bef9884890d48c7c06b4c76b93b96ca55868842b08480ca5a60ff62a984729b2"
+      },
+      "host": {
+        "device": "Apple M4",
+        "mlx": "0.32.2",
+        "mlx_peak_bytes": 3632929514
+      },
+      "clock": {
+        "wall_s": 24.4,
+        "rss_bytes": 1471348736
+      }
+    }
+  },
+  "nights": {
+    "puerto": {
+      "wall": {
+        "wall_s": 76.56,
+        "rss_bytes": 1457094656
+      },
+      "launcher": "408fc06f47b24baaa704107e297001860da76e65ae7fe3e186fe69fa67067ba0",
+      "mp4": "345546241606d75924c9ebc996bf30c7040de66262717bf5f197077be3feb1ec",
+      "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+      "scene": "empty pier at night, warm distant lights over dark water",
+      "unet": 38,
+      "audio": {
+        "accent_sample": 124800,
+        "lufs": -17.499999999999986,
+        "seconds": 7.63734775,
+        "stems": {
+          "accent": "6bfc26b3a172c72f4698320815d6f673da1639fd5f563e55b4195b5b3d2159b9",
+          "air": "57a315be4d3c258c566e2897659af175c9bf0291b7e9d4a746c6e05f32e1177c",
+          "music": "873b89b040568c690eeca5371ef256cc280d7cbbcc8dcd006f622a66587fa689",
+          "resonance": "8cb58108f4d49f72580779091acfadd7d0afa5469ed3dd20caa49323185ec4b2"
+        }
+      },
+      "latents": [
+        "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+        "56a369dfdc49cd665c217ab97c7ab3c64b0b040d3225e5a41cf75dcbdb8730c1",
+        "cfbe076b3dd07e1949d392ef6d4e8df1abe8731bed082f354e21ba7b2a94a90e"
+      ],
+      "pose_peak": 3632929514,
+      "scene_peak": 3632929514
+    },
+    "metro": {
+      "wall": {
+        "wall_s": 55.02,
+        "rss_bytes": 1513488384
+      },
+      "launcher": "408fc06f47b24baaa704107e297001860da76e65ae7fe3e186fe69fa67067ba0",
+      "mp4": "072609aa7849fb7c6f31a3016290b6aeb3301a3d94f6f6064d3814b330765170",
+      "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+      "scene": "subway station at night, cool blue signs, warm tungsten bulbs",
+      "unet": 20,
+      "audio": {
+        "accent_sample": 124800,
+        "lufs": -17.49999999999997,
+        "seconds": 7.3505835,
+        "stems": {
+          "accent": "81c6a8caa123a2dee21bf03b0debf80165a2bb5599e3459a915c7027d7617207",
+          "air": "9a680949b4a6cf6c51e926d1bff24981cba3f8f83b6b68d5afb6e33064cf35d0",
+          "music": "873b89b040568c690eeca5371ef256cc280d7cbbcc8dcd006f622a66587fa689",
+          "resonance": "c2b194dd43c2d2bfb748102275185f989acba7d712426f68c4cae1a0c528a08b"
+        }
+      },
+      "latents": [
+        "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+        "56a369dfdc49cd665c217ab97c7ab3c64b0b040d3225e5a41cf75dcbdb8730c1",
+        "d653df76c2692f03c7a0102046f3ca1f2a296bd23745174399988ea15ddc8f06"
+      ],
+      "pose_peak": 3632929514,
+      "scene_peak": 3632929514
+    },
+    "puerto2": {
+      "wall": {
+        "wall_s": 32.58,
+        "rss_bytes": 471810048
+      },
+      "launcher": "4da5532318b4a8b3efaaa87bcaa3a14534a1ea66376fe8afdff9cb7a5907218e",
+      "mp4": "550a9500789e26f661eda5bdf3be01cd854e321139ea4b1b1f482f2676137608",
+      "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+      "scene": "empty pier at night, warm distant lights over dark water",
+      "unet": 0,
+      "audio": {
+        "accent_sample": 124800,
+        "lufs": -17.499999999999986,
+        "seconds": 7.610430834,
+        "stems": {
+          "accent": "6bfc26b3a172c72f4698320815d6f673da1639fd5f563e55b4195b5b3d2159b9",
+          "air": "57a315be4d3c258c566e2897659af175c9bf0291b7e9d4a746c6e05f32e1177c",
+          "music": "873b89b040568c690eeca5371ef256cc280d7cbbcc8dcd006f622a66587fa689",
+          "resonance": "8cb58108f4d49f72580779091acfadd7d0afa5469ed3dd20caa49323185ec4b2"
+        }
+      },
+      "latents": [
+        "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+        "56a369dfdc49cd665c217ab97c7ab3c64b0b040d3225e5a41cf75dcbdb8730c1",
+        "cfbe076b3dd07e1949d392ef6d4e8df1abe8731bed082f354e21ba7b2a94a90e"
+      ],
+      "pose_peak": 3632929514,
+      "scene_peak": 3632929514
+    },
+    "metro2": {
+      "wall": {
+        "wall_s": 31.94,
+        "rss_bytes": 487309312
+      },
+      "launcher": "4da5532318b4a8b3efaaa87bcaa3a14534a1ea66376fe8afdff9cb7a5907218e",
+      "mp4": "d6fb6ee22847a03f088deb3f2ebafa2084708b792727c79754bb15df7b51569c",
+      "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+      "scene": "subway station at night, cool blue signs, warm tungsten bulbs",
+      "unet": 0,
+      "audio": {
+        "accent_sample": 124800,
+        "lufs": -17.49999999999997,
+        "seconds": 7.4680555,
+        "stems": {
+          "accent": "81c6a8caa123a2dee21bf03b0debf80165a2bb5599e3459a915c7027d7617207",
+          "air": "9a680949b4a6cf6c51e926d1bff24981cba3f8f83b6b68d5afb6e33064cf35d0",
+          "music": "873b89b040568c690eeca5371ef256cc280d7cbbcc8dcd006f622a66587fa689",
+          "resonance": "c2b194dd43c2d2bfb748102275185f989acba7d712426f68c4cae1a0c528a08b"
+        }
+      },
+      "latents": [
+        "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+        "56a369dfdc49cd665c217ab97c7ab3c64b0b040d3225e5a41cf75dcbdb8730c1",
+        "d653df76c2692f03c7a0102046f3ca1f2a296bd23745174399988ea15ddc8f06"
+      ],
+      "pose_peak": 3632929514,
+      "scene_peak": 3632929514
+    },
+    "repeticion": {
+      "wall": {
+        "wall_s": 35.51,
+        "rss_bytes": 471678976
+      },
+      "launcher": "4da5532318b4a8b3efaaa87bcaa3a14534a1ea66376fe8afdff9cb7a5907218e",
+      "mp4": "345546241606d75924c9ebc996bf30c7040de66262717bf5f197077be3feb1ec",
+      "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+      "scene": "empty pier at night, warm distant lights over dark water",
+      "unet": 0,
+      "audio": {
+        "accent_sample": 124800,
+        "lufs": -17.499999999999986,
+        "seconds": 7.49068,
+        "stems": {
+          "accent": "6bfc26b3a172c72f4698320815d6f673da1639fd5f563e55b4195b5b3d2159b9",
+          "air": "57a315be4d3c258c566e2897659af175c9bf0291b7e9d4a746c6e05f32e1177c",
+          "music": "873b89b040568c690eeca5371ef256cc280d7cbbcc8dcd006f622a66587fa689",
+          "resonance": "8cb58108f4d49f72580779091acfadd7d0afa5469ed3dd20caa49323185ec4b2"
+        }
+      },
+      "latents": [
+        "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+        "56a369dfdc49cd665c217ab97c7ab3c64b0b040d3225e5a41cf75dcbdb8730c1",
+        "cfbe076b3dd07e1949d392ef6d4e8df1abe8731bed082f354e21ba7b2a94a90e"
+      ],
+      "pose_peak": 3632929514,
+      "scene_peak": 3632929514
+    },
+    "libreria": {
+      "wall": {
+        "wall_s": 75.91,
+        "rss_bytes": 1323188224
+      },
+      "launcher": "4da5532318b4a8b3efaaa87bcaa3a14534a1ea66376fe8afdff9cb7a5907218e",
+      "mp4": "abde7075c0ac24fedd2674aef2d0cb9b396abede8b38914e5e79f593937a3668",
+      "parent": "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+      "scene": "late night bookstore, dark wood shelves and amber lamp light",
+      "unet": 38,
+      "audio": {
+        "accent_sample": 124800,
+        "lufs": -17.500000000000004,
+        "seconds": 6.78462975,
+        "stems": {
+          "accent": "6bfc26b3a172c72f4698320815d6f673da1639fd5f563e55b4195b5b3d2159b9",
+          "air": "c9c1180b58ae991b224515194d48523777d4cdb04ff76821267ec0bfbc19593d",
+          "music": "873b89b040568c690eeca5371ef256cc280d7cbbcc8dcd006f622a66587fa689",
+          "resonance": "7faa092c2eaf668355f7e117f98dff5474b35c8b3059bcf1f9146e37a1fc1c19"
+        }
+      },
+      "latents": [
+        "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+        "9adb77d11f3600b01baff33e5d5725cc31e6cc2378868d7a9991908a8e68f0c5",
+        "f97958631f9ddf71716ddfb2f258dc9c2a0cabfc4903ff84e8b1539689fa3d8c"
+      ],
+      "pose_peak": 3632929514,
+      "scene_peak": 3632929514
+    },
+    "puente": {
+      "wall": {
+        "wall_s": 53.69,
+        "rss_bytes": 1598177280
+      },
+      "launcher": "4da5532318b4a8b3efaaa87bcaa3a14534a1ea66376fe8afdff9cb7a5907218e",
+      "mp4": "51228cd1f6de6b7857dd96ef2e87f7a747a22349cd0a1a5fc5455618a0b4e9ef",
+      "parent": "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+      "scene": "city bridge at night, wet stone, distant buildings",
+      "unet": 20,
+      "audio": {
+        "accent_sample": 124800,
+        "lufs": -17.500000000000004,
+        "seconds": 7.036459584,
+        "stems": {
+          "accent": "81c6a8caa123a2dee21bf03b0debf80165a2bb5599e3459a915c7027d7617207",
+          "air": "82faf51597f8aefd42df11f7aa0b56032091521f7076dcff0c61724e877b3630",
+          "music": "873b89b040568c690eeca5371ef256cc280d7cbbcc8dcd006f622a66587fa689",
+          "resonance": "4c9335a8c6057838e819f9a126a132d884173878a35b084e2f5d6dabe6465a2b"
+        }
+      },
+      "latents": [
+        "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+        "9adb77d11f3600b01baff33e5d5725cc31e6cc2378868d7a9991908a8e68f0c5",
+        "ce702181935426930bbf1e81efdf1b646a0227e36be23e0bd78920afeaee1e5b"
+      ],
+      "pose_peak": 3632929514,
+      "scene_peak": 3632929514
+    },
+    "puente2": {
+      "wall": {
+        "wall_s": 29.55,
+        "rss_bytes": 477659136
+      },
+      "launcher": "4da5532318b4a8b3efaaa87bcaa3a14534a1ea66376fe8afdff9cb7a5907218e",
+      "mp4": "51228cd1f6de6b7857dd96ef2e87f7a747a22349cd0a1a5fc5455618a0b4e9ef",
+      "parent": "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+      "scene": "city bridge at night, wet stone, distant buildings",
+      "unet": 0,
+      "audio": {
+        "accent_sample": 124800,
+        "lufs": -17.500000000000004,
+        "seconds": 6.9527990410000005,
+        "stems": {
+          "accent": "81c6a8caa123a2dee21bf03b0debf80165a2bb5599e3459a915c7027d7617207",
+          "air": "82faf51597f8aefd42df11f7aa0b56032091521f7076dcff0c61724e877b3630",
+          "music": "873b89b040568c690eeca5371ef256cc280d7cbbcc8dcd006f622a66587fa689",
+          "resonance": "4c9335a8c6057838e819f9a126a132d884173878a35b084e2f5d6dabe6465a2b"
+        }
+      },
+      "latents": [
+        "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+        "9adb77d11f3600b01baff33e5d5725cc31e6cc2378868d7a9991908a8e68f0c5",
+        "ce702181935426930bbf1e81efdf1b646a0227e36be23e0bd78920afeaee1e5b"
+      ],
+      "pose_peak": 3632929514,
+      "scene_peak": 3632929514
+    }
+  },
+  "focus": {
+    "estacion": {
+      "clock": {
+        "wall_s": 63.86,
+        "rss_bytes": 553107456
+      },
+      "audit": {
+        "verified_frames": 280,
+        "verified_samples": 672000,
+        "changed": [
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255,
+          256,
+          257,
+          258,
+          259,
+          260,
+          261,
+          262,
+          263,
+          264,
+          265,
+          266,
+          267,
+          268,
+          269,
+          270,
+          271,
+          272,
+          273,
+          274,
+          275,
+          276,
+          277,
+          278,
+          279
+        ],
+        "pixels": 389394,
+        "protected": 81522,
+        "overlap": 0,
+        "mp4_error": 1.398657503060912,
+        "evidence": [
+          148946,
+          518816,
+          5617778
+        ],
+        "largest_steps": [
+          [
+            253,
+            0.06176944635751454,
+            43
+          ],
+          [
+            254,
+            0.06091215182124273,
+            39
+          ],
+          [
+            107,
+            0.06069932277318641,
+            56
+          ],
+          [
+            252,
+            0.05983365855524946,
+            38
+          ],
+          [
+            106,
+            0.05921549778083869,
+            46
+          ],
+          [
+            255,
+            0.05809993878175696,
+            47
+          ]
+        ],
+        "pilot": [
+          {
+            "tick": 85,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 86,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 87,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 94,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 98,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 103,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 105,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 108,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 110,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 111,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 112,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 116,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 241,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 245,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 246,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 248,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 250,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 255,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 259,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 270,
+            "peak": 0,
+            "channels": 0
+          }
+        ],
+        "master": {
+          "format": "ffv1/bgr0+pcm_s16le",
+          "pcm_sha256": "7ed8739252b34c876ec54aa1ae01ecb8958cfd042f3a6d456ad64b685f8fd9da",
+          "rgb24_sha256": "2a8dc5558d83920c6c164aef1e396249b9e7b9240a9776b89fc57eb636277266",
+          "verified_frames": 280,
+          "verified_samples": 672000
+        }
+      },
+      "mp4": "6535063db4d156b5827646b9840f8508443e56d273678314a445b0f4985ef6a7"
+    },
+    "faro": {
+      "clock": {
+        "wall_s": 66.15,
+        "rss_bytes": 550207488
+      },
+      "audit": {
+        "verified_frames": 280,
+        "verified_samples": 672000,
+        "changed": [
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255,
+          256,
+          257,
+          258,
+          259,
+          260,
+          261,
+          262,
+          263,
+          264,
+          265,
+          266,
+          267,
+          268,
+          269,
+          270,
+          271,
+          272,
+          273,
+          274,
+          275,
+          276,
+          277,
+          278,
+          279
+        ],
+        "pixels": 378206,
+        "protected": 82314,
+        "overlap": 0,
+        "mp4_error": 1.3607045837159473,
+        "evidence": [
+          144768,
+          490346,
+          5580539
+        ],
+        "largest_steps": [
+          [
+            255,
+            0.09166355792776247,
+            75
+          ],
+          [
+            253,
+            0.08934156910009183,
+            88
+          ],
+          [
+            254,
+            0.08862536348331802,
+            74
+          ],
+          [
+            256,
+            0.0870925160697888,
+            71
+          ],
+          [
+            252,
+            0.08289930555555555,
+            81
+          ],
+          [
+            106,
+            0.08177059419957147,
+            86
+          ]
+        ],
+        "pilot": [
+          {
+            "tick": 85,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 86,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 87,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 94,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 98,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 103,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 105,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 108,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 110,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 111,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 112,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 116,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 241,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 245,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 246,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 248,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 250,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 255,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 259,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 270,
+            "peak": 0,
+            "channels": 0
+          }
+        ],
+        "master": {
+          "format": "ffv1/bgr0+pcm_s16le",
+          "pcm_sha256": "5c20b4e03d85a0cb1b9d8ad3bbc4077656f948599f2e9adc98c5fe5dccb4c966",
+          "rgb24_sha256": "da5b39552a507452abb634f4a67034a33a0a9075be9d3ddd0b9a296aacc2e9bf",
+          "verified_frames": 280,
+          "verified_samples": 672000
+        }
+      },
+      "mp4": "40b2b5e79f7ee0c696b1e42dacf78ce280df527e76639054b6d2a2b78a2566b0"
+    },
+    "ines": {
+      "clock": {
+        "wall_s": 78.23,
+        "rss_bytes": 529956864
+      },
+      "audit": {
+        "verified_frames": 280,
+        "verified_samples": 672000,
+        "changed": [
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255,
+          256,
+          257,
+          258,
+          259,
+          260,
+          261,
+          262,
+          263,
+          264,
+          265,
+          266,
+          267,
+          268,
+          269,
+          270,
+          271,
+          272,
+          273,
+          274,
+          275,
+          276,
+          277,
+          278,
+          279
+        ],
+        "pixels": 199905,
+        "protected": 102725,
+        "overlap": 0,
+        "mp4_error": 1.650991448576676,
+        "evidence": [
+          6120,
+          26465,
+          146028
+        ],
+        "largest_steps": [
+          [
+            266,
+            0.011394723752678299,
+            21
+          ],
+          [
+            267,
+            0.01092841291704928,
+            12
+          ],
+          [
+            107,
+            0.010329382843587389,
+            11
+          ],
+          [
+            103,
+            0.01030427379859198,
+            10
+          ],
+          [
+            268,
+            0.010166771885521885,
+            14
+          ],
+          [
+            269,
+            0.010114162457912457,
+            11
+          ]
+        ],
+        "pilot": [
+          {
+            "tick": 85,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 86,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 87,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 94,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 98,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 103,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 105,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 108,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 110,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 111,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 112,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 116,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 241,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 245,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 246,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 248,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 250,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 255,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 259,
+            "peak": 0,
+            "channels": 0
+          },
+          {
+            "tick": 270,
+            "peak": 0,
+            "channels": 0
+          }
+        ],
+        "master": {
+          "format": "ffv1/bgr0+pcm_s16le",
+          "pcm_sha256": "545982c5b9027577f55c07df1a4db3d4f08a3fc6ac6f16c7a7ac3915971113ed",
+          "rgb24_sha256": "8f781b6515a11e7aaf88fd8d90f916e2ed2587b1c8ea2549c2e9cc5a79577845",
+          "verified_frames": 280,
+          "verified_samples": 672000
+        }
+      },
+      "mp4": "f9d481b1a68836be54e68b3cdaf328058bccd608845bc4d500a166a432ea7193"
+    }
+  },
+  "clock": "Darwin time -l, RSS in bytes. MLX peak from individual worker receipts.",
+  "math": [
+    {
+      "engine": "run",
+      "samples": 2241,
+      "peak": 2.9802322387695312e-08,
+      "rejected": 18
+    },
+    {
+      "engine": "interpret",
+      "samples": 2241,
+      "peak": 2.9802322387695312e-08,
+      "rejected": 18
+    }
+  ],
+  "overlap": {
+    "protected": 1,
+    "changed": 8,
+    "no_changes": 2,
+    "corrupt_rejected": 1
+  },
+  "chain_a": {
+    "engines": 2,
+    "invalid_per_engine": 4,
+    "cli_rejected": 4,
+    "chain": {
+      "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+      "pose": "56a369dfdc49cd665c217ab97c7ab3c64b0b040d3225e5a41cf75dcbdb8730c1",
+      "cost": [
+        38,
+        20
+      ],
+      "places": [
+        "empty pier at night, warm distant lights over dark water",
+        "subway station at night, cool blue signs, warm tungsten bulbs"
+      ],
+      "frames": 320,
+      "samples": 768000
+    },
+    "pairs": [
+      {
+        "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+        "pose": "56a369dfdc49cd665c217ab97c7ab3c64b0b040d3225e5a41cf75dcbdb8730c1",
+        "scene": "cfbe076b3dd07e1949d392ef6d4e8df1abe8731bed082f354e21ba7b2a94a90e",
+        "yaw": [
+          0.0,
+          11.25
+        ],
+        "changed": 154,
+        "pixels": 98648,
+        "protected": [
+          54,
+          55,
+          79,
+          80,
+          132,
+          133
+        ],
+        "seconds": 8,
+        "frames": 160,
+        "samples": 384000,
+        "unet": [
+          38,
+          0
+        ],
+        "alignment": {
+          "applied": true,
+          "measurements": [
+            [
+              165.5867591435791,
+              184.893576,
+              9.1936,
+              5.0
+            ],
+            [
+              272.6898000067299,
+              185.151606,
+              11.491999999999999,
+              5.0
+            ]
+          ],
+          "original": [
+            [
+              154.89102,
+              183.3342,
+              11.491999999999999
+            ],
+            [
+              266.32585,
+              185.54145,
+              11.491999999999999
+            ]
+          ]
+        }
+      },
+      {
+        "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+        "pose": "56a369dfdc49cd665c217ab97c7ab3c64b0b040d3225e5a41cf75dcbdb8730c1",
+        "scene": "d653df76c2692f03c7a0102046f3ca1f2a296bd23745174399988ea15ddc8f06",
+        "yaw": [
+          0.0,
+          11.25
+        ],
+        "changed": 154,
+        "pixels": 99000,
+        "protected": [
+          54,
+          55,
+          79,
+          80,
+          132,
+          133
+        ],
+        "seconds": 8,
+        "frames": 160,
+        "samples": 384000,
+        "unet": [
+          20,
+          0
+        ],
+        "alignment": {
+          "applied": true,
+          "measurements": [
+            [
+              165.5867591435791,
+              184.893576,
+              9.1936,
+              5.0
+            ],
+            [
+              272.6898000067299,
+              185.151606,
+              11.491999999999999,
+              5.0
+            ]
+          ],
+          "original": [
+            [
+              154.89102,
+              183.3342,
+              11.491999999999999
+            ],
+            [
+              266.32585,
+              185.54145,
+              11.491999999999999
+            ]
+          ]
+        }
+      },
+      {
+        "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+        "pose": "56a369dfdc49cd665c217ab97c7ab3c64b0b040d3225e5a41cf75dcbdb8730c1",
+        "scene": "cfbe076b3dd07e1949d392ef6d4e8df1abe8731bed082f354e21ba7b2a94a90e",
+        "yaw": [
+          0.0,
+          11.25
+        ],
+        "changed": 0,
+        "pixels": 0,
+        "protected": [
+          54,
+          55,
+          79,
+          80,
+          132,
+          133
+        ],
+        "seconds": 8,
+        "frames": 160,
+        "samples": 384000,
+        "unet": [
+          38,
+          0
+        ],
+        "alignment": null
+      }
+    ],
+    "scenes": 2
+  },
+  "chain_b": {
+    "engines": 2,
+    "invalid_per_engine": 4,
+    "cli_rejected": 4,
+    "chain": {
+      "parent": "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+      "pose": "9adb77d11f3600b01baff33e5d5725cc31e6cc2378868d7a9991908a8e68f0c5",
+      "cost": [
+        38,
+        20
+      ],
+      "places": [
+        "late night bookstore, dark wood shelves and amber lamp light",
+        "city bridge at night, wet stone, distant buildings"
+      ],
+      "frames": 320,
+      "samples": 768000
+    },
+    "pairs": [
+      {
+        "parent": "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+        "pose": "9adb77d11f3600b01baff33e5d5725cc31e6cc2378868d7a9991908a8e68f0c5",
+        "scene": "ce702181935426930bbf1e81efdf1b646a0227e36be23e0bd78920afeaee1e5b",
+        "yaw": [
+          0.0,
+          11.25
+        ],
+        "changed": 0,
+        "pixels": 0,
+        "protected": [
+          54,
+          55,
+          79,
+          80,
+          132,
+          133
+        ],
+        "seconds": 8,
+        "frames": 160,
+        "samples": 384000,
+        "unet": [
+          20,
+          0
+        ],
+        "alignment": {
+          "applied": false,
+          "measurements": [
+            [
+              246.47699,
+              179.2693,
+              8.164,
+              0.0
+            ],
+            [
+              319.0,
+              168.2307,
+              8.164,
+              0.0
+            ]
+          ],
+          "original": [
+            [
+              246.47699,
+              179.2693,
+              8.164
+            ],
+            [
+              319.0,
+              168.2307,
+              8.164
+            ]
+          ]
+        }
+      }
+    ],
+    "scenes": 1
+  },
+  "blind_focus": {
+    "1x": "A",
+    "1y": "B",
+    "2x": "A",
+    "2y": "A",
+    "3x": "A",
+    "3y": "B"
+  },
+  "blind_eyes": {
+    "1x": "B",
+    "1y": "B",
+    "2x": "A",
+    "2y": "A"
+  },
+  "blind_day": {
+    "A": "daylight only",
+    "B": "original",
+    "C": "daylight and negative",
+    "D": "original at 5.5"
+  },
+  "first_take": {
+    "clock": {
+      "wall_s": 742.54,
+      "rss_bytes": 1986281472
+    },
+    "steps": 120,
+    "budget": 179,
+    "empty_cast": false
+  },
+  "ubuntu": [
+    {
+      "pr": 221,
+      "commit": "784e09a091c880e473f44c407fd0d66256f92915",
+      "run": 50619074939,
+      "artifact": 17367582482,
+      "architecture": "aarch64",
+      "unet": 167,
+      "frames": 280,
+      "seconds": 14,
+      "stereo_hz": 48000,
+      "photos": [
+        57,
+        120,
+        149,
+        214
+      ],
+      "mp4_sha256": "15440d4b68e691e92a73a398f6e3e2350ccddcae2cc947bdc683ffb22177342f",
+      "reported_master": {
+        "format": "ffv1/bgr0+pcm_s16le",
+        "pcm_sha256": "7ed8739252b34c876ec54aa1ae01ecb8958cfd042f3a6d456ad64b685f8fd9da",
+        "rgb24_sha256": "19fc8cca1b11453cc24a013e20d51039e4bed59c5eaed987a9f0cb576e2a46ed",
+        "verified_frames": 280,
+        "verified_samples": 672000
+      },
+      "wall": "59:59.57",
+      "rss_kib": 2522480
+    },
+    {
+      "pr": 223,
+      "commit": "c937d5025095c0158e293276504dbc90508e4c12",
+      "run": 50622279940,
+      "artifact": 17367014206,
+      "architecture": "aarch64",
+      "unet": 167,
+      "frames": 280,
+      "seconds": 14,
+      "stereo_hz": 48000,
+      "photos": [
+        57,
+        120,
+        149,
+        214
+      ],
+      "mp4_sha256": "9b311445f638a2f9b7d7062bf6009799b2575136f69eef7fa0af93c4d13c286a",
+      "reported_master": {
+        "format": "ffv1/bgr0+pcm_s16le",
+        "pcm_sha256": "7ed8739252b34c876ec54aa1ae01ecb8958cfd042f3a6d456ad64b685f8fd9da",
+        "rgb24_sha256": "1d1ee9c59085ef0f588481181f51bcfd30bbc1f60e5172ba7f32335273810602",
+        "verified_frames": 280,
+        "verified_samples": 672000
+      },
+      "wall": "53:31.82",
+      "rss_kib": 2619908
+    }
+  ],
+  "images": {
+    "retrato": "d78dda3ac8d4f47d2d6c6857e1aef7687852396b83005d13e3e2d3b4c66653bf",
+    "origen": "8c3431e66bf7027aad5e0be59a78047c7400f6c59c169ba224592c8c12b8bb2b",
+    "antes": "c3a209309024bc2095fd60cd3521cec6e2ef1a82ef2fe475301580ba3433b902",
+    "giro": "7ee5d66ab7ff796b8be8bacf49722121a4aeb0eae0effd1510aa42c0f7e478cd",
+    "lluvia": "d0971f7cdaca44b7d1139551b2c2fb7ce4cbe7949e5a763f174d7432d965a557",
+    "libros": "9eb8853d06bb3b559030d14e80490b31d62cae4132e6c8815bb2ffbd8b335d8f",
+    "puente": "5f52284ffd8c986b58a368ad07c8da31caf2ba172b184b643b792c789adfe4f0",
+    "anden": "725011c044d44ec9bbea8ea92b4e1e3346320d23d8b88b16e9d0e06688200ba8",
+    "control": "5b1c89d938da21c1915d87266670eb2694bf321e3d1ae5789b6182e6810a7266",
+    "limite": "68591f155b750531bbb8d360ee7da2b351bb7f5e2ce164a6d18afb3f71014948"
+  }
+}

@@ -1,0 +1,53 @@
+# Estimate the centre from the distribution of cool chroma across five
+# scan lines. A dark lateral eyelash alone must not attract the pupil.
+use "../../lib/json.nex";
+fn centre(p,eye,prior) {
+    let x=eye[0]; let y=eye[1]; let r=eye[2]; let h=eye[3];
+    assert(r>=6 && r<=60 && h>0 && h<=r);
+    assert(x>r && x<512-r && y>h && y<512-h);
+    assert(abs(prior[0]-x)<=.5*r && abs(prior[1]-y)<=h);
+    let radius=prior[2];
+    assert(radius>=.23*r && radius<=.65*r);
+    let sum=0; let width=0; let joint=0;
+    let j=0-2;
+    while j<=2 {
+        let v=floor(y+j*.24*h);
+        let i=floor(x-.82*r);
+        let mass=0; let moment=0;
+        while i<=floor(x+.82*r) {
+            let k=(v*512+i)*3;
+            let w=max(0,min(1,(p[k+2]-p[k]-3)/10));
+            mass=mass+w;
+            moment=moment+w*(i+.5-x);
+            i=i+1;
+        }
+        if mass>=.72*radius && mass<=2.65*radius {
+            sum=sum+moment/mass;
+            width=width+mass;
+            joint=joint+1;
+        }
+        j=j+1;
+    }
+    let out=array(4);
+    out[0]=prior[0]; out[1]=prior[1]; out[2]=radius;
+    out[3]=joint;
+    if joint>=4 {
+        out[0]=x+max(0-.36*r,min(.36*r,sum/joint));
+        out[1]=y+.28*(prior[1]-y);
+        out[2]=max(.80*radius,min(radius,.59*width/joint));
+    }
+    return out;
+}
+fn main() {
+    let im=image_read("subject.png");
+    assert(im[0]==512 && im[1]==512);
+    let pair=json_parse(read("pair.json"));
+    assert(len(pair)==2 && len(pair[0])==2 && len(pair[1])==2);
+    let i=0;
+    while i<2 {
+        assert(len(pair[0][i])==5 && len(pair[1][i])==3);
+        print(centre(im[2],pair[0][i],pair[1][i]));
+        i=i+1;
+    }
+    return 0;
+}

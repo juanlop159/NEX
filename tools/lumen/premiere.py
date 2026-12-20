@@ -107,6 +107,9 @@ def deliver(a,folder,verify_movie):
     join=getattr(a,'iris',None)
     if join:
         programs.extend(HERE/name for name in ('join.nex','join.py','finish.py','master.py'))
+    if getattr(a,'foco',False):
+        require(join,'focus needs the directed movie')
+        programs.extend(HERE/name for name in ('focus_cap.nex','focus_pass.py','focus_layer.py','jaw.py'))
     tools={path.name:digest(path) for path in programs}
     paths,hashes,docs,rows,cue,links=chain(a)
     src,doc=paths[-1],docs[-1]
@@ -148,7 +151,10 @@ def deliver(a,folder,verify_movie):
         validate(path,tools[path.name])
     validate(a.nex,binary)
     photos=[dict(tick=k,file=f'frame_{k:03d}.png',ms=k*50,sample=k*2400) for k in ticks]
-    m.publish(stage/'manifest.json',dict(version='nex-premiere/2' if join else 'nex-premiere/1',**links,receipt=hashes[-1],
+    version='nex-premiere/2' if join else 'nex-premiere/1'
+    if 'focus' in links:
+        version='nex-premiere/3'
+    m.publish(stage/'manifest.json',dict(version=version,**links,receipt=hashes[-1],
               programs=tools,nex=binary,rows=docs[0]['identity']['rows'],sha256=chosen,
               photos=photos,selection='frames' if a.frames else 'performance',
               fps=20,frames=280,sample_rate=48000,accent_sample=sound['accent_sample'],
