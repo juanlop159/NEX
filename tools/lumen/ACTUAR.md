@@ -35,6 +35,8 @@ El pase de [mandíbula](MANDIBULA.md) debe tener intensidad 100 y corresponder a
 
 En los cuadros afectados se vuelve a proyectar la superficie, con la nueva rotación y la cobertura de piel anterior. Se recalculan material, iluminación y, si se pidieron, las córneas y los párpados. Se comprueba la coincidencia exacta de los píxeles que cambió el pase ocular. Se reutiliza la banda sonora original. El resultado depende de la identidad que produjo el modelo y del ajuste inicial de la malla.
 
+Para estabilizar la luz durante la reapertura de los párpados en el contraplano usa [Parpadeo](PARPADEO.md) con `./parpadeo set dirigido -o suave`.
+
 ## Comparación con los mismos actores y el mismo sonido
 
 | Momento | Mirada de la escena | Contraplano |

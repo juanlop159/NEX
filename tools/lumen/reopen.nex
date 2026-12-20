@@ -1,0 +1,33 @@
+# Transfer the next visible cornea only at the tail of the same blink.
+# Input is [actor, closure, peak tick, lid phase] from the lash schedule.
+use "../../lib/json.nex";
+
+fn main() {
+    let a=json_parse(read("release.json"));
+    let n=len(a);
+    assert(n>0 && n<=280);
+    let t=0;
+    while t<n {
+        let s=a[t];
+        assert(len(s)==4 && (s[0]==0 || s[0]==1));
+        assert(s[1]>=0 && s[1]<=1 && s[3]>=0 && s[3]<=1);
+        assert(floor(s[2])==s[2] && s[2]>=0-1 && s[2]<n);
+        assert((s[1]<=.04 && s[2]==0-1 && s[3]==0) || (s[1]>.04 && s[2]>=0 && s[3]>0));
+        t=t+1;
+    }
+    t=0;
+    while t<n {
+        let p=a[t];
+        let weight=0;
+        if p[2]>=0 && p[2]<t && p[3]<.38 && t+1<n {
+            let next=a[t+1];
+            if next[0]==p[0] && next[2]==0-1 {
+                let u=p[3]/.38;
+                weight=1-u*u*(3-2*u);
+            }
+        }
+        print(weight);
+        t=t+1;
+    }
+    return 0;
+}

@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Carry the first visible cornea of a directed performance into the last partial opening."""
+import argparse
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(ROOT/'tools/lumen'))
+from chart import Chart,HERE,Image,control,digest,m,require
+from continuity import ENV
+from eyelid import Eyelids,schedule
+from finish import export,validate
+from master import encode
+import numpy as np
+from chart import full,smooth
+from eyelid import Patch,local,X
+from lashes import trace
+
+
+def transport(painter,k,source,opened,weight):
+    rest,peak,phase,top,base,path=painter.motion[k]
+    chart=painter.chart
+    assert 0<phase<.38 and rest<peak<k and painter.rows[k+1,0]==painter.rows[k,0]
+    assert painter.motion[k+1,1]<0 and painter.rows[k+1,11]<=.04
+    closed=painter.keys(int(peak))
+    awake=painter.keys(int(rest))
+    uv=full(chart.sample(painter.rows[k])[...,:2])
+    nxt=full(chart.sample(painter.rows[k+1])[...,:2])
+    dst=source.copy()
+    for eye,lid,key in zip(chart.rig['eyes'],closed,awake):
+        x,y=local(uv,eye)
+        ids=np.nonzero((abs(x)<1)&(abs(y)<1.25))
+        q,b=x[ids],y[ids]
+        arch=np.maximum(0,1-q*q)
+        seam=np.interp(q,X[0],trace(lid,key)[0])
+        upper=top*arch+path*seam
+        lower=base*arch+phase*seam
+        color,valid=Patch(nxt,eye,opened).sample(q,b)
+        visibility=smooth((b-upper)/.23)*smooth((lower-b)/.27)*smooth((1-abs(q))/.25)
+        gain=visibility*valid*weight
+        result=source[ids]+(color-source[ids])*gain[:,None]
+        dst[ids]=np.rint(result).astype(np.uint8)
+    return dst
+
+
+def timeline(exe,rows,motion):
+    data=np.column_stack([rows[:,0],rows[:,11],motion[:,1:3]])
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp)/'release.json').write_text(json.dumps(data.tolist(),allow_nan=False))
+        buf=subprocess.check_output([exe,'run',HERE/'reopen.nex'],cwd=tmp,env=ENV,timeout=30)
+    weights=np.array([float(line) for line in buf.splitlines()])
+    require(weights.shape==(280,) and ((0<=weights)&(weights<=1)).all(),'invalid release')
+    return weights
+
+
+def render(a):
+    start=time.monotonic()
+    source=a.scene/'scene/control'
+    original,specs,rows,_=control(a.nex,source)
+    night=a.scene/'turn'
+    prior=a.performance/'final'
+    files=[source/'result.json',night/'result.json',prior/'result.json',a.nex,Path(__file__),
+           ROOT/'actuar',*[HERE/name for name in ('chart.py','lash.nex','lashes.py','eyelid.py','reopen.nex')]]
+    proof=[digest(p) for p in files]
+    def receipt(path):
+        doc=m.manifest(path/'result.json')
+        require([f['tick'] for f in doc['frames']]==list(range(280)),'incomplete performance')
+        return doc
+    take=receipt(night)
+    show=receipt(prior)
+    ident=show['identity']
+    require(ident['version']=='nex-ensemble/1' and ident['directed'] is True,
+            'expected a directed performance')
+    require(ident['original']==proof[0]==take['identity']['continuity']['control'] and
+            ident['compiler']==proof[3]==original['identity']['nex'] and ident['script']==proof[5],
+            'different performance')
+    for record in (take,show):
+        require(all(f['role']==r[0] and f['yaw']==r[1] for f,r in zip(record['frames'],rows)),
+                'different poses')
+        require(record['audio']['stems']==original['audio']['stems'],'different audio')
+    def raw(folder,doc,k):
+        file=validate(folder/f'frame_{k:03}.png',doc['frames'][k]['sha256'])
+        with Image.open(file,formats=['PNG']) as pic:
+            require(pic.size==(704,396) and pic.mode=='RGB','different format')
+            return np.asarray(pic)
+    def load(k):
+        return raw(night,take,k)
+    motion=schedule(a.nex,rows,lashes=True)
+    weights=timeline(a.nex,rows,motion)
+    require(weights.any(),'no partial reopening in this performance')
+    changes=[]
+    frames=[]
+    with contextlib.ExitStack() as stack:
+        painters={}
+        for role in (0,1):
+            chart=Chart(a.nex,a.cache,original['identity'],specs,role)
+            stack.callback(chart.close)
+            painters[role]=Eyelids(a.nex,chart,rows,load,lashes=True)
+        a.out.mkdir()
+        for k,w in enumerate(weights):
+            name=f'frame_{k:03}.png'
+            item=show['frames'][k].copy()
+            path=validate(prior/name,item['sha256'])
+            if w:
+                painter=painters[item['role']]
+                before=raw(prior,show,k)
+                pixels=transport(painter,k,before,raw(prior,show,k+1),w)
+                count=int((pixels!=before).any(-1).sum())
+                changes.append(dict(tick=k,pixels=count,weight=w))
+                data=io.BytesIO()
+                Image.fromarray(pixels).save(data,format='PNG',compress_level=2)
+                m.seal(a.out/name,data.getvalue())
+                item['sha256']=digest(a.out/name)
+            else:
+                m.seal(a.out/name,path.read_bytes())
+                validate(a.out/name,item['sha256'])
+            frames.append(item)
+    media=export(a,prior,show['audio'])
+    movie,verified=encode(a.out,a.out,frames)
+    for path,sha in zip(files,proof):
+        validate(path,sha)
+    report=dict(version='nex-reopen/1',control=proof[0],night=proof[1],performance=proof[2],
+                compiler=proof[3],programs={f.name:h for f,h in zip(files[4:],proof[4:])})
+    m.publish(a.out/'result.json',dict(identity=report,frames=frames,**media,
+              master=dict(verified,sha256=movie),changes=changes,unet=0,
+              seconds=time.monotonic()-start,rss=m.rss()))
+    print(json.dumps(dict(frames=len(frames),changes=changes,unet=0),separators=(',',':')))
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('scene',type=Path)
+    p.add_argument('performance',type=Path)
+    p.add_argument('--cache',type=Path,default=Path('reparto'))
+    cpu={'aarch64':'arm64','x86_64':'amd64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    p.add_argument('-o','--out',required=True,type=Path)
+    a=p.parse_args()
+    if not a.nex.is_file() or a.nex.is_symlink() or a.out.exists() or not a.out.parent.is_dir():
+        p.error('expected an executable and new output')
+    inputs=[a.scene,a.performance,a.cache]
+    for folder in [*inputs,a.out]:
+        if any(x.is_symlink() for x in (folder.absolute(),*folder.absolute().parents)
+               if not (sys.platform=='darwin' and str(x) in ('/tmp','/var'))):
+            p.error('linked directory')
+    if any(not x.is_dir() or a.out.resolve().is_relative_to(x.resolve()) for x in inputs):
+        p.error('expected separate output and existing inputs')
+    a.nex=a.nex.resolve()
+    render(a)
+
+
+if __name__=='__main__':
+    if not __debug__:
+        raise SystemExit('enable assertions')
+    os.environ['NEX_NO_UPDATE']='1'
+    try:
+        main()
+    except (OSError,ValueError,AssertionError,KeyError,subprocess.SubprocessError) as error:
+        raise SystemExit('reopening failed: '+(str(error) or 'invalid release geometry'))
