@@ -1,0 +1,135 @@
+name: Portable NEX Cine on Ubuntu
+on:
+  push:
+    branches: [beta/lumen-cine-kit]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONUNBUFFERED: '1'
+  NEX_CPU_WEIGHTS: stream
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+defaults:
+  run:
+    shell: bash
+jobs:
+  plan:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build and test the assistant package without Go at runtime
+        run: |
+          sh build.sh --scene
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/acting_package.py --target linux-amd64
+          python tools/acting/package_cine.py --target linux-amd64 -o "$RUNNER_TEMP/nex-cine-amd64.tgz"
+          cd "$RUNNER_TEMP"
+          sha256sum nex-cine-amd64.tgz > nex-cine-amd64.tgz.sha256
+          umask 022
+          tar xzf nex-cine-amd64.tgz
+          python -I -B nex/tools/acting/package_cine.py --verify
+          python "$GITHUB_WORKSPACE/tests/acting_cine.py" --kit nex
+      - name: Direct and audition without any checkpoint
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir blank
+          export HOME="$PWD/blank" PYTHONNOUSERSITE=1
+          nex/cine Eli 'izq15 duda der12 alerta frente calma pad' \
+            --place 'night train platform, wet pavement, red signal light' --rain -o platform
+          nex/cine platform -a
+          python -I -B nex/tools/acting/package_cine.py --verify
+          sha256sum platform/job.json platform/audio/*.wav > transfer.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cine-amd64
+          path: |
+            ${{ runner.temp }}/nex-cine-amd64.tgz*
+            ${{ runner.temp }}/transfer.sha256
+            ${{ runner.temp }}/platform/
+          if-no-files-found: error
+          retention-days: 7
+  film:
+    needs: plan
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cine-amd64
+          path: ${{ runner.temp }}/worker
+      - name: Verify handoff and replay the eye study without weights
+        run: |
+          sh build.sh --scene
+          mkdir output
+          git rev-parse HEAD > output/commit.txt
+          uname -m > output/arch.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/acting_package.py --target linux-arm64
+          python tools/acting/package_cine.py --target linux-arm64 -o output/nex-cine-arm64.tgz
+          (cd output && sha256sum nex-cine-arm64.tgz > nex-cine-arm64.tgz.sha256)
+          cd "$RUNNER_TEMP/worker"
+          sha256sum -c transfer.sha256
+          umask 022
+          tar xzf "$GITHUB_WORKSPACE/output/nex-cine-arm64.tgz"
+          python -I -B nex/tools/acting/package_cine.py --verify
+          nex/cine platform
+          python nex/tests/acting_iris_plate.py nex/bin/nex-linux-arm64 nex/tools/acting/measurements/iris_edges optics
+      - name: Shoot and move the camera with only the extracted runtime
+        run: |
+          python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+          cd "$RUNNER_TEMP/worker"
+          mkdir blank
+          export HOME="$PWD/blank" PYTHONNOUSERSITE=1
+          out="$GITHUB_WORKSPACE/output"
+          python nex/tools/neural/probe.py --backend cpu --nex nex/bin/nex-linux-arm64 --weights "$RUNNER_TEMP/models" > "$out/preflight.json"
+          /usr/bin/time -v -o "$out/film.time" nex/cine platform --cpu 58 --weights "$RUNNER_TEMP/models" | tee "$out/film.json"
+          cp platform/job.json platform/rodaje/toma/{result.json,film.mp4,resonance.wav} "$out/"
+          /usr/bin/time -v -o "$out/wide.time" nex/plano platform/rodaje -ft -o wide | tee "$out/wide.json"
+          cp wide/film.mp4 "$out/platform.mp4"
+          cp wide/frame_{000,023,054,076,130}.png "$out/"
+          python -I -B nex/tools/acting/package_cine.py --verify
+      - name: Audit the package output against the checkout
+        run: |
+          exe=bin/nex-linux-arm64
+          project="$RUNNER_TEMP/worker/platform"
+          python tests/acting_shoot.py "$exe" --result "$project/rodaje" | tee output/shoot.json
+          python tests/acting_cine.py --movie "$project" | tee output/audit.json
+          python tests/acting_wide_export.py --source "$project/rodaje/toma/film.mp4" --film "$RUNNER_TEMP/worker/wide" | tee output/export.json
+      - name: Retain renderer diagnostics
+        if: always()
+        run: |
+          mkdir -p output
+          for f in "$RUNNER_TEMP"/worker/platform/render-*.log; do
+            if [[ -f "$f" ]]; then cp "$f" output/; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cine-arm64
+          path: output/
+          retention-days: 7

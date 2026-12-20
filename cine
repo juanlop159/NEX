@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Save a portable NEX direction, audition the actual score, or shoot with an explicit budget."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+SHOOT=runpy.run_path(str(ROOT/'rueda'))
+plain=SHOOT['plain']
+VERSION='nex-cine/1'
+
+
+def canonical(data):
+    return json.dumps(data,allow_nan=False,sort_keys=True,separators=(',',':')).encode()
+
+
+def check(flag,message):
+    if not flag:
+        raise ValueError(message)
+
+
+def read(path):
+    check(not path.is_symlink() and path.is_file() and path.stat().st_size<=65536,'missing or invalid '+path.name)
+    raw=path.read_bytes()
+    data=json.loads(raw)
+    check(isinstance(data,dict) and raw==canonical(data)+b'\n','expected canonical '+path.name)
+    return data
+
+
+def write(path,data):
+    with path.open('xb') as handle:
+        handle.write(canonical(data)+b'\n')
+
+
+def script(exe,fields):
+    # Caller-supplied data never supplies executable, backend, path or budget.
+    from performance import digest,fingerprint
+    check(type(fields) is dict and set(fields)=={'person','line','place','seed','side','rain'},
+          'unexpected direction fields')
+    check(all(type(fields[k]) is str for k in ('person','line','place')) and
+          type(fields['rain']) is bool and type(fields['side']) is int and fields['side'] in (-1,1)
+          and (fields['seed'] is None or type(fields['seed']) is int),'invalid direction types')
+    a=SimpleNamespace(**fields,nex=exe,iris=True,volumen=True,contorno=True)
+    request=SHOOT['plan'](a)
+    # Bind the source across operating systems. rueda separately binds the
+    # exact platform binary and backend once the first render starts.
+    sources=fingerprint(exe)
+    del sources['nex']
+    sources['files']={f:digest(ROOT/f) for f in ('cine','rueda','tools/beacon/cast.json')}
+    stamp=hashlib.sha256(canonical(sources)).hexdigest()
+    return a,dict(version=VERSION,direction=fields,request=request,source=stamp)
+
+
+def check_sound(folder,plan_id,final=None):
+    from performance import digest
+    doc=read(folder/'result.json')
+    check(doc['plan']==plan_id,'audio belongs to a different plan')
+    for name in ('resonance','music','accent','air'):
+        path=plain(folder/(name+'.wav'))
+        stamp=doc['audio']['stems'][name]
+        check(path.is_file() and digest(path)==stamp,'changed audition')
+        if final:
+            check(digest(plain(final/path.name))==stamp,'different rendered '+name)
+
+
+def run(args,exe):
+    from performance import compile_take,sound
+    if args.line is not None:
+        check(args.out and not (args.audio or args.backend or args.weights),
+              'plan first with PERSON LINE -o PROJECT')
+        folder=plain(args.out)
+        check(folder.parent.is_dir() and not folder.exists(),'use a new project folder')
+        fields=dict(person=args.subject,line=args.line,place=args.place or SHOOT['PIER'],
+                    seed=args.seed,side=1 if args.side is None else args.side,rain=args.rain)
+        check(args.place!='','empty place')
+        _,doc=script(exe,fields)
+        folder.mkdir()
+        write(folder/'job.json',doc)
+    else:
+        check(args.out is None and args.place is None and args.seed is None and
+              args.side is None and not args.rain,'create a new plan for a different scene')
+        folder=plain(Path(args.subject))
+        doc=read(folder/'job.json')
+        a,current=script(exe,doc.get('direction'))
+        check(canonical(doc)==canonical(current),'different plan or renderer')
+    request=doc['request']
+    plan=request['plan']
+    job=hashlib.sha256(canonical(doc)).hexdigest()
+    preview=plain(folder/'audio')
+    if args.audio:
+        check(not preview.exists(),'audition already exists')
+        check(not (folder/'rodaje').exists(),'shoot already started')
+        actual,_,_,_,cue=compile_take(exe,plan['line'],request['side'],request['seed'],request['rain'])
+        check(actual==plan,'different timing')
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            stage=Path(tmp)/'audio'
+            stage.mkdir()
+            audio=sound(SimpleNamespace(out=stage,nex=exe),cue)
+            write(stage/'result.json',dict(plan=job,audio=audio))
+            check_sound(stage,job)
+            runpy.run_path(str(ROOT/'entrega'))['publish'](stage,preview)
+        return dict(wav='audio/resonance.wav',samples=plan['samples'],unet=0)
+    if args.backend:
+        budget=getattr(args,args.backend)
+        if preview.exists():
+            check_sound(preview,job)
+        a.out=plain(folder/'rodaje')
+        a.backend=args.backend
+        setattr(a,args.backend,budget)
+        a.weights=args.weights or Path.home()/'nex-sd15-pesos'
+        a.reanudar=budget!=58
+        # Preserve detailed subprocess diagnostics without echoing whole manifests to the chat.
+        from contextlib import redirect_stderr
+        with tempfile.NamedTemporaryFile(mode='w',dir=folder,prefix='render-',suffix='.log',delete=False) as log:
+            try:
+                with redirect_stderr(log):
+                    report=SHOOT['run'](a,request)
+            except (subprocess.SubprocessError,ValueError,OSError) as exc:
+                raise ValueError(f'{exc} (see {Path(log.name).name})') from exc
+        if preview.exists():
+            check_sound(preview,job,a.out/'toma')
+        return dict(mp4='rodaje/toma/film.mp4',frames=report['frames'],spent=report['spent'],
+                    reused=report['reused'],audition=preview.exists())
+    return dict(job='job.json',seed=request['seed'],frames=plan['frames'],fps=plan['fps'],unet=0,budget=58)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('subject',metavar='PERSON|PROJECT')
+    p.add_argument('line',nargs='?',help='stage direction and music for a new plan')
+    p.add_argument('-o','--out',type=Path,help='new project folder')
+    p.add_argument('--seed',type=int)
+    p.add_argument('--place')
+    p.add_argument('--side',type=int,choices=(-1,1))
+    p.add_argument('--rain',action='store_true')
+    p.add_argument('--weights',type=Path)
+    group=p.add_mutually_exclusive_group()
+    group.add_argument('-a','--audio',action='store_true')
+    for name in ('cpu','metal','cuda'):
+        group.add_argument('--'+name,type=int,choices=(58,38,0))
+    args=p.parse_args()
+    args.backend=next((k for k in ('cpu','metal','cuda') if getattr(args,k) is not None),None)
+    if args.weights and not args.backend:
+        p.error('--weights requires a backend and budget')
+    arch={'aarch64':'arm64','x86_64':'amd64'}.get(platform.machine(),platform.machine())
+    exe=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+arch)
+    if not __debug__ or not exe.is_file() or exe.is_symlink() or not os.access(exe,os.X_OK):
+        p.error('expected NEX scene build for this host and enabled assertions')
+    try:
+        print(canonical(run(args,exe)).decode())
+    except (OSError,ImportError,KeyError,IndexError,TypeError,ValueError,RecursionError,
+            subprocess.SubprocessError) as exc:
+        p.error(str(exc))
+
+
+if __name__=='__main__':
+    main()

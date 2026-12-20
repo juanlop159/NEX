@@ -4,6 +4,8 @@
 <p align="center"><b>Programa más allá de los límites.</b></p>
 <p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — versión de desarrollo</a></p>
 
+[Prueba Cine portátil](tools/acting/CINE.md) para guardar el plan, escuchar la banda y enviar la misma dirección a un ejecutor compatible. La beta no incluye los pesos.
+
 [Recupera la tela al cambiar de fondo](tools/acting/CLOTH.md) con `./plano rodaje -ft -o pelicula`. La beta corrige huecos interiores de una prenda en un retrato compatible.
 
 [Compara los reflejos durante el giro en dos escenarios](tools/acting/CORNEA.md). La diferencia de luz se midió en los píxeles. El jurado ciego declaró empate.
