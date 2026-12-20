@@ -55,6 +55,12 @@ Para comparar, usa la misma actuación sin la `l` y otro destino. En cámara, co
 
 El ajuste sigue la mirada interpretada y usa la orientación, la luz y el color del lugar en cada instante. Mantiene la asimetría entre ojos y se apaga al cerrar los párpados. Observa particularmente el iris en sombra durante el giro y después de cada corte. El beneficio cambia según la escena. [Comparación a tamaño completo y límites](https://github.com/juanlop159/NEX/tree/beta/lumen-rebote/tools/acting/study/bounce).
 
+## Enlace · dos actuaciones durante un giro
+
+Usa `./enlace noche-a toma-a noche-b toma-b` para buscar una continuación con la misma persona sintética en escenarios y actuaciones distintos, creados en el mismo ejecutor. Emplea tomas completas con `dirige -g`, la misma fuente de retrato y pose, lado, lluvia y clave de boca. Se necesitan al menos tres cuadros seguidos con movimiento del mismo signo y ojos abiertos a ambos lados. Si falla el empalme, cambia la segunda dirección. No se rellenan cuadros a la fuerza.
+
+Añade `-fo muestra` para ocho fotos o `-o final` para entregar también el video y la mezcla estéreo sin inferencia adicional. Usa `./enlace --check final --sha "$HUELLA"` para verificar la entrega con el SHA-256 externo de result.json. Las claves `cut` y `enter` indican el primer cuadro de salida tras el corte y el índice que se tomó del segundo video. [Ejemplo descargable, comandos y mediciones](https://github.com/juanlop159/NEX/tree/beta/lumen-enlace/tools/acting/study/splice).
+
 ## Conservar la dirección y ensayar el audio
 
 ```sh
