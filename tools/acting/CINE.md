@@ -1,0 +1,60 @@
+# Cine portátil para asistentes · beta
+
+Pídele a un asistente con terminal y un ejecutor autorizado que planifique una toma. Puede preparar un archivo JSON pequeño y probar la música antes de usar los modelos. La terminal puede estar en otro equipo. No hay un servicio de cómputo incluido.
+
+> Quiero un adulto con barba y abrigo gris, bajo la lluvia en un andén de noche. Que mire a la izquierda con duda, gire alerta a la derecha y vuelva al frente. Enséñame el plan y la música antes del video. Usa NEX y dime qué parte del pedido no aparece en el resultado.
+
+## Preparar el ejecutor
+
+Elige una copia confiable de esta rama o un kit generado por el [flujo público de prueba](https://github.com/juanlop159/NEX/actions/workflows/lumen-cine.yml). Los artefactos de Actions son temporales y pueden requerir iniciar sesión. No es una versión firmada. Desde el código fuente, usa Go 1.23.x, Python 3.11 y Git. Para crear el kit en la plataforma donde compilas, desde la raíz, usa una salida nueva y selecciona el destino correspondiente al ejecutable.
+
+```sh
+sh build.sh --scene
+python3 tools/acting/package_cine.py --target linux-arm64 -o ../cine.tgz
+```
+
+También se puede usar `linux-amd64` o `darwin-arm64`. No se necesitan Go ni Git para usar el kit extraído. Antes de extraerlo o ejecutar código, comprueba su procedencia y SHA-256 con una fuente confiable. Si tu asistente no dispone de terminal o permisos, puede entregar la dirección, pero debe decir que no ejecutó el rodaje.
+
+En una carpeta vacía, extrae el archivo con permisos estándar y comprueba su inventario. Mantén las salidas fuera de `nex/`. Al terminar puedes volver a verificarlo.
+
+```sh
+umask 022
+tar -xzf ../cine.tgz
+cd nex
+python3 -I -B tools/acting/package_cine.py --verify
+```
+
+El plan, la música y la prueba óptica requieren Python 3.11, NumPy, Pillow y OpenCV. Usa un entorno aislado. Para un rodaje completo necesitas FFmpeg con H.264 y AAC, ffprobe y los modelos por separado. En Apple silicon se probó MLX 0.32.2. El flujo de Linux especifica PyTorch 2.8.0, safetensors 0.6.2 y packaging 25.0. No descargues pesos ni instales dependencias sin autorización. Las [instrucciones sobre pesos y licencias](https://github.com/juanlop159/NEX/blob/545abd9c42d4013b3e6c991194137904276b50ec/tools/neural/README.md#prepare-the-worker) distinguen SD 1.5 bajo CreativeML Open RAIL-M y TAESD bajo MIT. El sondeo comprueba tres pesos y dos archivos del tokenizador. La disponibilidad de memoria, almacenamiento y tiempo depende del ejecutor.
+
+## Conservar la dirección y ensayar el audio
+
+```sh
+./cine Eli 'izq15 duda der12 alerta frente calma pad' --place 'night train platform, wet pavement, red signal light' --rain -o ../p
+./cine ../p -a
+```
+
+Revisa `../p/job.json` y escucha `../p/audio/resonance.wav`. Puedes compartir sólo el plan con otro ejecutor que tenga la misma revisión y su propio binario. Copia también la carpeta `audio/` si quieres que compruebe que la mezcla y las pistas del video sean idénticas al ensayo en PCM. Los registros de ejecución del render quedan en el proyecto. Un plan no autoriza inferencia y carece de rutas de pesos y de comandos ejecutables. La huella detecta cambios accidentales, no autentica a quien escribió el encargo. Usa entradas confiables.
+
+El actor puede ser Eli, Inés, Luz, Nai, Daro o una descripción breve de un adulto en inglés. El lugar admite hasta 64 caracteres ASCII. Para la mirada usa `izq1` a `izq20`, `der1` a `der20` o `frente`. Añade `calma`, `duda`, `alerta` o `sonrie` a cada gesto. Cierra con `pad`, `piano` o `cuerdas`. Añade `largo` para 14 segundos en lugar de ocho. NEX distribuye las duraciones y genera la partitura. El asistente traduce el pedido a esta gramática.
+
+## Rodar en el equipo autorizado
+
+Define `NEX_WEIGHTS` con una ruta ya preparada y verificada. En Linux ARM64 con CPU, ejecuta desde el paquete extraído.
+
+```sh
+python3 -B tools/neural/probe.py --backend cpu --nex bin/nex-linux-arm64 --weights "$NEX_WEIGHTS"
+./cine ../p --cpu 58 --weights "$NEX_WEIGHTS"
+./plano ../p/rodaje -ft -o ../ancho
+```
+
+En Linux x86-64 cambia el nombre del binario. En Apple silicon usa `--backend metal`, `bin/nex-darwin-arm64` y `--metal 58`. En un ejecutor de poca memoria configura `NEX_CPU_WEIGHTS=stream` para la ruta CPU. La inferencia requiere recursos adicionales. Este flujo puede tardar muchos minutos y el sondeo no garantiza que el trabajo quepa.
+
+- Abre `../p/rodaje/foto/subject.png`, `../p/rodaje/toma/film.mp4` y `../ancho/film.mp4`. La foto, la pose y el escenario suman 58 pasos U-Net. La cámara y el audio usan cero pasos de difusión. La actuación usa geometría, estados generados y un decodificador. No es difusión de video cuadro por cuadro.
+- Si el proceso se interrumpe con una foto válida, usa el mismo backend y 38 pasos. Si ya hay una noche válida, usa 0. Conserva la misma carpeta y el mismo ejecutable. La migración entre plataformas cubre el plan, no los checkpoints.
+- Para probar sólo la óptica usa `python3 -B tests/acting_iris_plate.py bin/nex-linux-arm64 tools/acting/measurements/iris_edges ../optica`. El retrato sintético incluido proviene del [ensayo 50644763217](https://github.com/juanlop159/NEX/actions/runs/50644763217). Se usa sólo en este diagnóstico. El rodaje desde texto nunca recibe esta imagen.
+
+## Alcance medido
+
+En Apple silicon, un kit extraído con una carpeta de usuario vacía produjo la película del ejemplo. Se ejecutó la misma dirección a partir del archivo de 748 bytes creado fuera del kit. Se verificaron cuatro WAV idénticos, 160 cuadros, 384,000 muestras por canal y 376 paquetes AAC preservados en el reencuadre. En la revisión visual faltó una señal roja reconocible. Algunos cierres de ojo siguen perdiendo textura. No hay garantía de que el modelo reproduzca todos los elementos.
+
+Con tiktoken 0.12.0 y o200k_base, las órdenes para planear y luego rodar pasaron de 81 a 41 tokens en el caso de Eli, de 109 a 55 en Luz y de 107 a 54 en el retrato descrito. Las dos rutas activan contorno y cine. El contador compara entradas de consola en igualdad de condiciones, excluye la audición opcional, instalación, respuesta, revisión y archivos. No estima el costo total del chat. Se puede repetir desde el código fuente con `python3 tests/acting_cine_tokens.py`. Para comprobar una película usa `python3 tests/acting_cine.py --movie ../p`.

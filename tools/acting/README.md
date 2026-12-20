@@ -1,5 +1,7 @@
 # Dirigir un retrato · beta
 
+[Plan, audio y película desde una sola dirección](CINE.md) con el kit para asistentes.
+
 [Diagnóstico de pupilas dobles y segunda medición del iris en Ubuntu ARM](IRIS_EDGES.md)
 
 Para crear también la persona y el escenario desde texto, empieza por [una toma con rueda](RUEDA.md).

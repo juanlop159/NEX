@@ -9,8 +9,7 @@ nor its assistant has to run on the inference host.
 This example assumes an existing Docker engine, Python 3.12 slim image
 for Linux ARM64, and a Go 1.23.x toolchain on the build host. Work from
 the repository root. Verify the source revision and build the NEX
-executable. The standard build script currently targets x86-64 on Linux.
-Use the following cross-build for ARM64.
+executable. On a Linux ARM64 host, use `sh build.sh --scene`. From macOS use the following cross-build for this specific experiment.
 
 ```sh
 git rev-parse HEAD

@@ -7,6 +7,8 @@ Use it alongside this measurable development register.
 
 The public register is maintained in [roadmap.json](roadmap.json). Its generated [interactive atlas](docs/index.html) and SVG share one source. Each gate states its bounded scope, prerequisites and evidence or plan. Counts are not overall completion estimates. The historical roadmap below is retained for context.
 
+The [Cine kit](tools/acting/CINE.md) tests source-bound plans independently of the host binary. One isolated Metal shoot reproduced the audition exactly. Track cross-architecture execution separately from the Linux build and package checks.
+
 The [cloth experiment](tools/acting/CLOTH.md) compares garment recovery with the actor before compositing. Coverage includes 760 frames and twelve independent color samples. More work is needed for translucency, the outer contour and independently moving clothes.
 
 The [corneal light experiment](tools/acting/CORNEA.md) checks the eye apertures over 760 frames. The blind comparison tied. Keep the change experimental until a perceptible benefit is demonstrated.
