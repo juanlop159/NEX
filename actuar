@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Reproject a Toma lead's jaw in the night lighting, with optional directed eyes."""
+from pathlib import Path
+import sys
+ROOT=Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT/'tools/lumen'))
+sys.dont_write_bytecode=True
+import argparse
+import contextlib
+import io
+import json
+import os
+import platform
+import subprocess
+import tempfile
+import time
+from types import SimpleNamespace
+
+from chart import Chart,HERE,Image,content,control,digest,m,np,require
+from finish import export,validate
+from jaw import JawMesh,weights,programs
+from light import Material
+from night import Night
+from eyelid import Eyelids
+from cap import Cornea
+from master import encode
+from ocular import inspect_take,stamp
+
+
+LEAD='p8/3/0@acento,p8/3/0@regreso:65'
+REPLY='p8/-3/0@regreso:65'
+
+
+def receipt(folder):
+    doc=m.manifest(folder/'result.json')
+    require([x['tick'] for x in doc['frames']]==list(range(280)),'expected 280 frames')
+    return doc
+
+
+def raw(folder,doc,k):
+    file=validate(folder/f'frame_{k:03d}.png',doc['frames'][k]['sha256'])
+    with Image.open(file,formats=['PNG']) as pic:
+        require(pic.mode=='RGB' and pic.size==(704,396),'invalid frame')
+        return np.asarray(pic)
+
+
+def provenance(a,night,eyes):
+    from fixation import parse
+    # Recreate the two scores from the actual accent, cuts and performer.
+    # A different take, input codec, gaze, lens or source program is rejected.
+    def score(text):
+        args=argparse.Namespace(mirada=text,reflejo=None)
+        parse(argparse.ArgumentParser(),args)
+        return args.mirada
+    take=SimpleNamespace(nex=a.nex,cache=a.cache,source=a.scene/'turn',control=a.scene/'scene/control',
+                         media=a.scene/'turn',video=False,mirada=score(LEAD),respuesta=score(REPLY),
+                         lids_only=False,master=True,skin=False,cornea=True,pestanas=True,wet=True)
+    if a.natural:
+        take.mirada=take.respuesta=None
+    current,_,_,_,index=inspect_take(take)
+    require(current==night and index==0,'expected the original lead')
+    if a.natural:
+        return
+    proof=stamp(take,[item['sha256'] for item in night['frames']])
+    require(eyes['identity']==dict(night['identity'],continuity=proof),'different reverse shot')
+
+
+def render(a):
+    start=time.monotonic()
+    source=a.scene/'scene/control'
+    ref,specs,rows,_=control(a.nex,source)
+    identity=ref['identity']
+    prior=a.scene/'turn'
+    night=receipt(prior)
+    eyes=night if a.natural else receipt(a.eyes/'turn')
+    jaw=receipt(a.jaw)
+    provenance(a,night,eyes)
+    j=jaw['identity']
+    q=eyes['identity']['continuity']
+    settings=eyes['identity']['lumen']
+    assert j['original']==identity and j['source']==digest(source/'result.json')
+    assert j['programs']==programs() and j['version']=='nex-jaw/1'
+    assert j['amount']==100 and j['role']==0
+    assert digest(a.nex)==identity['nex']==q['nex'] and settings['source']==j['source']
+    if not a.natural:
+        assert q['performer']['role']==0 and q['parent']==digest(prior/'result.json')
+        assert q['control']==j['source'] and q['wet'] and q['pestanas']
+        assert not q['skin'] and not {'profile','lateral'}.intersection(q)
+    else:
+        assert q['version']=='nex-night/1' and q['control']==j['source']
+        assert night['identity']['take']==identity['take'] and settings['base']==identity['nex']
+    assert settings==night['identity']['lumen'] and settings['actor']==identity['take']['job']['pair'][0]
+    assert all(d['audio']['stems']==ref['audio']['stems'] for d in (night,eyes,jaw))
+    ident=dict(version='nex-ensemble/1',directed=not a.natural,compiler=digest(a.nex),original=j['source'],
+               eyes=digest(a.eyes/'turn/result.json'),jaw=digest(a.jaw/'result.json'),
+               script=digest(Path(__file__)))
+    a.out.mkdir()
+    items=[]
+    changed=[]
+    first=396
+    eye_px=0
+    with contextlib.ExitStack() as stack:
+        chart=Chart(a.nex,a.cache,identity,specs,0)
+        stack.callback(chart.close)
+        body=chart.body
+        assert digest(chart.path)==settings['subject']
+        gain=weights(a.nex,body.lip,body.mesh.gain,j['amount'])
+        assert j['rings']==content(gain.tolist())
+        body.mesh=JawMesh(body.mesh,gain)
+        material=Material(a.nex,chart,rows,settings['tint'] is not None)
+        stack.callback(material.close)
+        assert material.tint==settings['tint'] and material.noise==settings['noise']
+        def tmp():
+            return Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        view=Night(a.nex,tmp(),chart,rows,settings['noise'])
+        def load(k):
+            return raw(prior,night,k)
+        if not a.natural:
+            lids=Eyelids(a.nex,chart,rows,load,lashes=True)
+            lens=Cornea(a.nex,tmp(),chart,rows,load,wet=True,cue=q['fixation'])
+            assert lens.proof==eyes['lens']
+        for k,row in enumerate(rows):
+            name=f'frame_{k:03d}.png'
+            base=load(k)
+            expected=base if a.natural else raw(a.eyes/'turn',eyes,k)
+            for doc in (ref,eyes,night,jaw):
+                item=doc['frames'][k]
+                require(item['role']==row[0] and item['yaw']==row[1],'different shot')
+            before=raw(source,ref,k)
+            after=raw(a.jaw,jaw,k)
+            if not a.natural:
+                assert eyes['frames'][k]['eyes']['input']==night['frames'][k]['sha256']
+                assert eyes['frames'][k]['eyes']['changed']==int((expected!=base).any(-1).sum())
+            edited=(expected!=base).any(-1)
+            eye_px+=int(edited.sum())
+            if int(row[0])!=0 or row[1]==0 or np.array_equal(before,after):
+                assert np.array_equal(before,after)
+                m.seal(a.out/name,(a.eyes/'turn'/name).read_bytes())
+                validate(a.out/name,eyes['frames'][k]['sha256'])
+            else:
+                painted,_=material.frame(after,k)
+                lit,_=view.frame(painted,row,k)
+                if a.natural:
+                    pixels=lit
+                elif row[11]<=.04:
+                    pixels,_=lens.frame(k,lit,lids.disks[k])
+                else:
+                    pixels,_=lids.frame(k,lit)
+                # The original night and the new face share an upper chart.
+                # Verify color and support, including the blink transitions.
+                # Both the set of edited pixels and their values must match.
+                assert np.array_equal((pixels!=lit).any(-1),edited),k
+                assert np.array_equal(pixels[edited],expected[edited]),k
+                diff=(pixels!=expected).any(-1)
+                if diff.any():
+                    first=min(first,int(np.nonzero(diff)[0].min()))
+                    changed.append(k)
+                data=io.BytesIO()
+                Image.fromarray(pixels).save(data,format='PNG',compress_level=2)
+                m.seal(a.out/name,data.getvalue())
+            items.append(dict(tick=k,role=int(row[0]),yaw=float(row[1]),sha256=digest(a.out/name)))
+        media=export(a,source,ref['audio'])
+        movie,proof=encode(a.out,a.out,items)
+    require(ref['identity']['nex']==digest(a.nex) and j['programs']==programs() and
+            ident['script']==digest(Path(__file__)),'programs changed')
+    for label,folder in [('original',source),('eyes',a.eyes/'turn'),('jaw',a.jaw)]:
+        validate(folder/'result.json',ident[label])
+    output=dict(identity=ident,frames=items,**media,master=dict(sha256=movie,**proof),
+                audit=dict(changed=changed,first_row=first,eye_px=eye_px,unet=0,
+                           seconds=time.monotonic()-start,rss=m.rss()))
+    m.publish(a.out/'result.json',output)
+    print(json.dumps(dict(frames=len(items),jaw=len(changed),eye_px=eye_px,unet=0),separators=(',',':')))
+
+
+def main():
+    if not __debug__:
+        raise SystemExit('enable Python assertions')
+    parser=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    parser.add_argument('scene',type=Path)
+    parser.add_argument('--cache',type=Path,default=Path('reparto'))
+    parser.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--contraplano',action='store_true',help='direct both actors with mirrored finite marks')
+    mode.add_argument('--menton',type=Path,help='reuse a full jaw pass and preserve the original night gaze')
+    mode.add_argument('--pases',nargs=2,type=Path,metavar=('EYES','JAW'),
+                      help='reuse completed reverse-shot and full jaw passes')
+    parser.add_argument('-o','--out',type=Path,required=True)
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    parser.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    a=parser.parse_args()
+    if not a.nex.is_file() or a.nex.is_symlink() or a.out.exists() or not a.out.parent.is_dir():
+        parser.error('need NEX and a new output directory')
+    a.natural=not (a.contraplano or a.pases)
+    inputs=[a.scene,a.cache,*(a.pases or [a.menton or a.weights])]
+    for path in [*inputs,a.out]:
+        if any(p.is_symlink() for p in [path.absolute(),*path.absolute().parents]
+               if not (sys.platform=='darwin' and str(p) in ('/tmp','/var'))):
+            parser.error('linked directory')
+    for path in inputs:
+        if not path.is_dir() or a.out.resolve().is_relative_to(path.resolve()):
+            parser.error('expected existing inputs and separate output')
+    a.nex=a.nex.resolve()
+    a.out.mkdir()
+    if a.pases:
+        a.eyes,a.jaw=a.pases
+    elif a.menton:
+        a.eyes,a.jaw=a.scene,a.menton
+    else:
+        a.eyes,a.jaw=a.out/'ojos',a.out/'menton'
+        common=[a.scene,'--cache',a.cache,'--nex',a.nex]
+        if a.natural:
+            a.eyes=a.scene
+        else:
+            subprocess.run([sys.executable,ROOT/'ojos',*common,'--master','--pestanas',
+                            '--mirada',LEAD,'--respuesta',REPLY,'-o',a.eyes],check=True,stdout=sys.stderr)
+        subprocess.run([sys.executable,HERE/'jaw.py',*common,'--weights',a.weights,'-o',a.jaw],
+                       check=True,stdout=sys.stderr)
+    a.out=a.out/'final'
+    render(a)
+
+
+if __name__=='__main__':
+    os.environ['NEX_NO_UPDATE']='1'
+    try:
+        main()
+    except (ValueError,OSError,KeyError,AssertionError,subprocess.SubprocessError) as error:
+        raise SystemExit('ensemble failed: '+(str(error) or 'inconsistent geometry or eye regions'))
