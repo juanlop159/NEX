@@ -5,8 +5,9 @@ import subprocess
 
 
 def options(parser,group):
-    group.add_argument('--mirada',metavar='escena|camara@START-END|cerca@START-END',
-                       help='align the camera and lamps, optionally look into camera during a shot')
+    group.add_argument('--mirada',metavar='SCORE',
+                       help='escena or comma-separated cerca@acento,camara@156,cerca@180-200:70 '
+                            '(frame, range, acento or regreso, optional reflected percentage)')
     parser.add_argument('--reflejo',type=int,metavar='0..100',
                         help='percent of reflected lamp radiance for --mirada, default 100')
 
@@ -16,23 +17,69 @@ def parse(parser,a):
         if a.reflejo is not None:
             parser.error('--reflejo requires --mirada')
         return
-    match=re.fullmatch(r'(?:camara|cerca)@([0-9]{1,3})-([0-9]{1,3})',a.mirada)
-    if not match and a.mirada!='escena':
-        parser.error('use escena or camara@START-END')
-    start,stop=map(int,match.groups()) if match else (-1,-1)
-    if match and not (0<=start and start+8<=stop<=279):
-        parser.error('camera interval needs at least nine frames within 0..279')
     power=a.reflejo if a.reflejo is not None else 100
     if not 0<=power<=100:
         parser.error('reflection percentage must be 0..100')
-    near=a.mirada.startswith('cerca@')
-    a.mirada=dict(start=start,stop=stop,reflection=power)
-    if near:
-        a.mirada["near"]=True
+    score=a.mirada
+    if score=='escena':
+        a.mirada=dict(start=-1,stop=-1,reflection=power)
+    else:
+        if len(score)>300 or score.count(',')>=12:
+            parser.error('expected at most twelve cues')
+        events=[]
+        for item in score.split(','):
+            match=re.fullmatch(r'(camara|cerca)@(acento|regreso|[0-9]{1,3}(?:-[0-9]{1,3})?)(?::([0-9]{1,3}))?',item)
+            if not match:
+                parser.error('use escena or e.g. cerca@acento,cerca@regreso:70')
+            kind,mark,light=match.groups()
+            level=power if light is None else int(light)
+            if level>100:
+                parser.error('reflection percentage must be 0..100')
+            if '-' in mark:
+                start,stop=map(int,mark.split('-'))
+                if not (0<=start and start+8<=stop<=279):
+                    parser.error('camera interval needs at least nine frames within 0..279')
+                anchor=0
+            elif mark.isdecimal():
+                start,stop,anchor=int(mark),-1,1
+                if not 10<=start<=269:
+                    parser.error('centre needs ten frames on either side')
+            else:
+                start,stop,anchor=-1,-1,2 if mark=='acento' else 3
+            events.append([int(kind=='cerca'),anchor,start,stop,level])
+        if len(events)==1 and not anchor and light is None:
+            a.mirada=dict(start=start,stop=stop,reflection=power)
+            if kind=='cerca':
+                a.mirada['near']=True
+        else:
+            a.mirada=dict(events=events,reflection=power)
     a.wet=True
 
 
-def setup(nex,tmp,rows,rig,role,cue,mode='run',style=None):
+def resolve(nex,tmp,rows,role,sample,cue,mode='run'):
+    """Resolve named cues once against the verified actor, cuts, lids and PCM clock."""
+    from chart import HERE,require
+    from continuity import ENV,vector
+    if not cue or 'events' not in cue:
+        return cue
+    plan=[rows[:,[0,1,11]].tolist(),int(role),sample,cue['events']]
+    (tmp/'cues.json').write_text(json.dumps(plan,allow_nan=False))
+    try:
+        raw=subprocess.check_output([nex.resolve(),mode,HERE/'cues.nex'],cwd=tmp,env=ENV,
+                                    timeout=30,stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError as exc:
+        raise ValueError('invalid cue score, check order, cuts and open eyes') from exc
+    lines=[vector(line,4) for line in raw.splitlines()]
+    require(len(lines)==len(cue['events']) and all(int(x)==x for line in lines for x in line),
+            'unexpected cue schedule')
+    return dict(cue,score=[list(map(int,line)) for line in lines])
+
+
+def setup(*args,**kwargs):
+    return project(*args,**kwargs)[:4]
+
+
+def project(nex,tmp,rows,rig,role,cue,mode='run',style=None):
     import numpy as np
     from chart import HERE,require
     from continuity import ENV,vector
@@ -46,14 +93,21 @@ def setup(nex,tmp,rows,rig,role,cue,mode='run',style=None):
     neutral[:,[1,34,35]]=0
     lighting=lamps(nex,tmp,neutral,mode).reshape(len(rows),10)
     path=np.column_stack([rows[:,[0,1,34,35,11]],rows[:,44:50],lighting])
-    task=[path.tolist(),roll,residual,cue['start'],cue['stop'],int(role)]
-    if cue.get('near'):
+    scored='score' in cue
+    require('events' not in cue or scored,'unresolved cue schedule')
+    task=[path.tolist(),roll,residual,cue.get('start',-1),cue.get('stop',-1),int(role)]
+    if cue.get('near') or scored:
         require(style is not None and len(style['eyes'])==2,'missing iris calibration')
         task.append([1.14*float(e[2])/float(p[2]) for e,p in zip(eyes,style['eyes'])])
+    if scored:
+        task.append([cue['reflection'],cue['score']])
     (tmp/'fixation.json').write_text(json.dumps(task,allow_nan=False))
     out=subprocess.check_output([nex.resolve(),mode,HERE/'fixation.nex'],cwd=tmp,env=ENV,timeout=45)
-    values=np.stack([vector(line,17) for line in out.splitlines()])
-    require(values.shape==(len(rows),17) and np.isfinite(values).all(),'invalid fixation output')
+    count=18 if scored else 17
+    values=np.stack([vector(line,count) for line in out.splitlines()])
+    require(values.shape==(len(rows),count) and np.isfinite(values).all(),'invalid fixation output')
     gaze=rows.copy()
     gaze[:,44:50]=values[:,:6]
-    return gaze,values[:,6:16].reshape(len(rows),2,5),residual,values[:,16]
+    exposure=values[:,17]/100 if scored else np.full(len(rows),cue['reflection']/100)
+    require(((exposure>=0)&(exposure<=1)).all(),'invalid reflected energy')
+    return gaze,values[:,6:16].reshape(len(rows),2,5),residual,values[:,16],exposure

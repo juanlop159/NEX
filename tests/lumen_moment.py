@@ -37,6 +37,14 @@ def test_selector(exe):
                     pass
                 else:
                     raise AssertionError('invalid request')
+            for left,n,focus in [(0,15,6),(10,20,20),(259,21,269),(175,10,180)]:
+                assert plan(exe,Path(t),rows,0,0,str(left),n,mode,paired=True)==(left,focus,left+n)
+            for left,n in [(3,9),(22,18),(5,8),(261,20)]:
+                try:
+                    plan(exe,Path(t),rows,0,0,str(left),n,mode,paired=True)
+                except subprocess.CalledProcessError:
+                    continue
+                raise AssertionError('accepted closed plateau, cut or invalid paired interval')
     print('PASS selection, tie, cut, blink, first and last audio sample')
 
 

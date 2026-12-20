@@ -206,18 +206,18 @@ class Cornea:
         self.nex,self.tmp,self.chart,self.rows=nex,tmp,chart,rows
         self.wet=wet
         self.angles=[e[4] for e in chart.rig['eyes']]
-        self.exposure=1.
+        self.exposure=np.ones(len(rows))
         self.disks=None
         self.shifts=np.zeros((len(rows),2))
         if cue is None:
             self.light=lamps(nex,tmp,rows)
             self.controls=chief(nex,tmp,chart.rig,rows)
         else:
-            from fixation import setup
+            from fixation import project
             from eyelid import disks
             require(wet,'directed gaze needs independent lamps')
-            aimed,self.light,self.angles,weight=setup(nex,tmp,rows,chart.rig,chart.role,cue,style=chart.style)
-            self.exposure=cue['reflection']/100
+            aimed,self.light,self.angles,weight,self.exposure=project(
+                nex,tmp,rows,chart.rig,chart.role,cue,style=chart.style)
             self.controls=chief(nex,tmp,chart.rig,aimed,angles=self.angles)
             self.disks=disks(nex,chart.rig,chart.style,aimed)
             for i,eye in enumerate(chart.rig['eyes']):
@@ -242,6 +242,8 @@ class Cornea:
             self.proof['fixation']=dict(version='nex-fixation/1',cue=cue,
                 axes=content(self.controls.tolist()),lights=content(self.light.tolist()),
                 angles=self.angles,envelope=content(weight.tolist()))
+            if 'score' in cue:
+                self.proof['fixation']['radiance']=content(self.exposure.tolist())
 
     def frame(self,k,rgb,disks):
         row=self.rows[k]
@@ -263,6 +265,6 @@ class Cornea:
             films=prepare(self.nex,self.tmp,dst,field,grids,eyes,controls)
         for g,d,refl,e,fit,film,shift in zip(grids,hits,lights,eyes,self.fits,films,self.shifts[k]):
             old=(dst[g[0]].astype('f')/255)**2.2
-            new=illuminate(old,field,g,d,refl,e,row,self.light[k],fit,film,window,self.exposure,shift)
+            new=illuminate(old,field,g,d,refl,e,row,self.light[k],fit,film,window,self.exposure[k],shift)
             dst[g[0]]=np.rint(255*new**(1/2.2)).astype('uint8')
         return dst,int((dst!=rgb).any(axis=-1).sum())
