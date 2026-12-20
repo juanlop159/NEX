@@ -1,0 +1,148 @@
+"""Inspect source and delivery separately, without re-rendering a turn."""
+import argparse
+import json
+import math
+from pathlib import Path
+import re
+
+import numpy as np
+
+from lumen_aim import control,digest,full,m,obs,point
+from lumen_pupils import check,HERE
+from ocular import Geometry
+
+
+def collect(nex,name,job,src,before,cache,decoded):
+    base,specs,rows,_=control(nex,src)
+    turn=job/'turn'
+    parent=m.manifest(before/'result.json')
+    child=m.manifest(turn/'result.json')
+    proof=child['identity']['continuity']
+    assert proof['version']=='nex-eyes/1' and proof['parent']==digest(before/'result.json')
+    assert proof['control']==digest(src/'result.json')
+    assert child['identity']==dict(parent['identity'],continuity=proof)
+    lumen=parent['identity']['lumen']
+    index=parent['identity']['take']['job']['pair'].index(lumen['actor'])
+    portable=proof['input']=='decoded-h264'
+    old=before.parent/'kit' if portable else before
+    videos=[digest(folder/'film.mp4') for folder in (old,turn)]
+    assert videos==[f['exports']['film.mp4'] for f in (parent,child)]
+    if decoded is None:
+        decoded=before/'decoded.jsonl'
+    paths={'png':[decoded if portable else before/'obs.jsonl',turn/'obs.jsonl'],
+           'mp4':[decoded,turn/'decoded.jsonl']}
+    points={k:[obs(p) for p in pair] for k,pair in paths.items()}
+    assert all(sorted(seq)==list(range(280)) for pair in points.values() for seq in pair)
+    chart=Geometry(nex,cache,base['identity'],specs,index,lumen['subject'])
+    records={k:[] for k in paths}
+    try:
+        for tick,row in enumerate(rows):
+            if row[0]!=index or row[11]>=.05:
+                for out in records.values():
+                    out.append([tick,0])
+                continue
+            uv=full(chart.sample(row)[...,:2])
+            targets=[]
+            for eye,(x,y,r,_,theta) in enumerate(chart.rig['eyes']):
+                c,s=np.cos(theta),np.sin(theta)
+                targets.append([x,y]+1.14*r*(np.array([[c,-s],[s,c]])@row[44+3*eye:46+3*eye]))
+            for medium,pair in points.items():
+                marks=['leftPupil','rightPupil']
+                assert all(seq[tick] and seq[tick].get(k) for seq in pair for k in marks)
+                delta=np.array([[point(uv,seq[tick][k]) for k in marks] for seq in pair])-targets
+                assert np.isfinite(delta).all()
+                records[medium].append([tick,1+int(abs(row[1])>=15),*np.rint(1000*delta).astype(int).ravel().tolist()])
+    finally:
+        chart.close()
+    for medium,data in records.items():
+        doc=dict(take=name,actor=lumen['actor'],medium=medium,video=videos,
+                 observed=[digest(p) for p in paths[medium]],rows=data)
+        yield dict(doc,summary=check(nex,doc))
+
+
+def compare(doc):
+    # NEX reports a rounded mean. Comparing those printed numbers alone
+    # would miss small increases, including Vera's front right pupil.
+    groups={}
+    for i,(key,line) in enumerate(zip(('FL','FR','TL','TR'),doc['summary'])):
+        part=[r for r in doc['rows'] if r[1]==1+i//2]
+        assert len(part)==line[0] and part
+        j=2+(i%2)*2
+        errors=[[math.hypot(r[k],r[k+1]) for r in part] for k in (j,j+4)]
+        old,new=[math.fsum(a)/len(part) for a in errors]
+        assert [math.floor(x+.5) for x in (old,new)]==line[1:3]
+        groups[key]=dict(count=len(part),before=old/1000,after=new/1000,
+                         delta=(new-old)/1000,worst_tick=line[6])
+    return groups
+
+
+def review(nex,docs):
+    items={}
+    for doc in docs:
+        name,medium=doc['take'],doc['medium']
+        assert re.fullmatch('[a-z0-9_-]{1,48}',name) and medium in ('png','mp4')
+        pair=items.setdefault(name,{})
+        assert medium not in pair
+        for key in ('video','observed'):
+            assert len(doc[key])==2 and all(re.fullmatch('[0-9a-f]{64}',s) for s in doc[key])
+        assert len(doc['rows'])==280 and all(r[0]==k for k,r in enumerate(doc['rows']))
+        assert check(nex,doc)==doc['summary']
+        pair[medium]=doc
+    assert items
+    detail={}
+    for name,pair in sorted(items.items()):
+        assert set(pair)=={'png','mp4'},name
+        a,b=pair['png'],pair['mp4']
+        assert a['actor']==b['actor'] and a['video']==b['video']
+        assert a['observed'][1]!=b['observed'][1]
+        assert [p[:2] for p in a['rows']]==[p[:2] for p in b['rows']]
+        detail[name]={k:compare(pair[k]) for k in ('png','mp4')}
+    return detail
+
+
+def alerts(detail):
+    # Choose alerts before formatting. Never silently drop a positive delta.
+    out={}
+    for name,pair in detail.items():
+        for medium,groups in pair.items():
+            lost={k:float(format(v['delta'],'.4g')) for k,v in groups.items() if v['delta']>0}
+            if lost:
+                out[name+'.'+medium]=lost
+    return dict(checked=8*len(detail),worse=out)
+
+
+if __name__=='__main__':
+    if not __debug__:
+        raise SystemExit('enable assertions')
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('nex',type=Path)
+    p.add_argument('--details',action='store_true')
+    p.add_argument('--gate',action='store_true',help='exit 3 if any mean increases')
+    p.add_argument('--records',type=Path)
+    p.add_argument('--measure',nargs=5,metavar=('NAME','JOB','CONTROL','NIGHT','CACHE'))
+    p.add_argument('--decoded',type=Path,help='original decoded MP4 observations')
+    args=p.parse_args()
+    exe=args.nex.resolve()
+    if args.measure:
+        if not args.records or args.records.exists():
+            p.error('specify a new --records directory')
+        name,*paths=args.measure
+        docs=list(collect(exe,name,*map(Path,paths),args.decoded))
+    else:
+        if args.decoded:
+            p.error('--decoded requires --measure')
+        folder=args.records or HERE/'measurements/eyes'
+        docs=[json.loads(f.read_bytes()) for f in sorted(folder.glob('*.json'))]
+        if not args.records:
+            assert {d['take'] for d in docs}=={'nai','ubuntu','vera','ines','ciro','luz'}
+            assert all([s[0] for s in d['summary']]==[68,68,64,64] for d in docs)
+    detail=review(exe,docs)
+    if args.measure:
+        args.records.mkdir()
+        for doc in docs:
+            path=args.records/(doc['take']+'-'+doc['medium']+'.json')
+            path.write_text(json.dumps(doc,separators=(',',':'))+'\n')
+    result=alerts(detail)
+    print(json.dumps(detail if args.details else result,separators=(',',':'),allow_nan=False))
+    if args.gate and result['worse']:
+        raise SystemExit(3)

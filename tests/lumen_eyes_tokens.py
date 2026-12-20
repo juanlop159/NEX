@@ -1,0 +1,45 @@
+"""Measure terminal text for the same strict regression question in two modes."""
+import argparse
+import json
+from pathlib import Path
+import shlex
+import subprocess
+
+import tiktoken
+
+
+def measure(exe):
+    codec=tiktoken.get_encoding('o200k_base')
+    messages={}
+    for mode,flags in [('detail',['--details']),('alerts',[])]:
+        cmd=['python3','tests/lumen_eyes_review.py',str(exe),'--gate',*flags]
+        proc=subprocess.run(cmd,text=True,capture_output=True,timeout=300)
+        assert proc.returncode in (0,3),proc.stderr
+        fields=[shlex.join(cmd),proc.stdout.rstrip('\n'),proc.stderr.rstrip('\n')]
+        assert not fields[-1],fields[-1]
+        counts=[len(codec.encode_ordinary(s)) for s in fields]
+        messages[mode]=dict(command=fields[0],reply=json.loads(fields[1]),
+                            exit=proc.returncode,counts=counts,tokens=sum(counts))
+    # Reconstruct the same exceptions independently from the detailed report.
+    detail=messages['detail']['reply']
+    exceptions={}
+    total=0
+    for name,media in detail.items():
+        for medium,groups in media.items():
+            for key,info in groups.items():
+                total+=1
+                if info['after']>info['before']:
+                    out=exceptions.setdefault(name+'.'+medium,{})
+                    out[key]=float(format(info['after']-info['before'],'.4g'))
+    assert total==48 and messages['alerts']['reply']==dict(checked=total,worse=exceptions)
+    assert messages['detail']['exit']==messages['alerts']['exit']==(3 if exceptions else 0)
+    assert messages['alerts']['tokens']<messages['detail']['tokens']
+    return dict(encoding='o200k_base',messages=messages)
+
+
+if __name__=='__main__':
+    if not __debug__:
+        raise SystemExit('enable assertions')
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('nex',type=Path)
+    print(json.dumps(measure(p.parse_args().nex),separators=(',',':'),allow_nan=False))
