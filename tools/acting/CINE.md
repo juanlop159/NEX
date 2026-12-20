@@ -242,3 +242,25 @@ En el ejemplo del andén, `-q` activa acabado, luz de ambiente, fibra y tejido. 
 En una toma con Matiz, NEX sigue las dos comisuras y el área que se abre entre los labios. El acabado atenúa parte del color reflejado en el esmalte visible. Sin esa clave la boca queda intacta. La corrección del pelo se limita al borde de hebras donde hay evidencia de luz residual. Si quieres ver el resultado sin esos dos ajustes usa `-aft` en lugar de `-q`, con otra caché. Para comparar actuaciones, vuelve a dirigir desde la misma noche cambiando sólo `-m clave`.
 
 [Ver las películas, el control y la prueba de recuperación](https://github.com/juanlop159/NEX/tree/beta/lumen-acabado/tools/acting/study/finish).
+
+## Recuperar el guion de un rodaje y mover el cabello
+
+Usa un rodaje completo y confiable del mismo binario, con Cine y contorno, creado con la dirección original de la sección de arriba. En los comandos, `r` representa la carpeta de rodaje que contiene `noche`, `foto`, `toma` y sus comprobantes. Sustituye `r` por `../p/rodaje` si seguiste la receta inicial. Cada salida necesita su propia carpeta nueva.
+
+```sh
+./dirige -r r
+./dirige -r --audio r -o mezcla
+./dirige -gr r --foto 76,0,28 --cache memoria --weights "$NEX_WEIGHTS" -o fotos
+./dirige -gr r --cache memoria --weights "$NEX_WEIGHTS" -o nueva
+./plano r/noche nueva -q -o ancho
+```
+
+`-r` o `--rodaje` lee la dirección del rodaje y crea la variante de gesto que usaría `actua`. Conserva tiempos, voz instrumental y partitura. Sustituye una terminación `vivo` por `gesto` y rechaza rodajes ya gestuales o la dirección especial `original`. Valida los archivos, el programa y las cuatro pistas. El primer comando imprime el plan. El segundo genera la mezcla sin pesos. Para los demás necesitas las entradas del actor y el decodificador verificado del mismo backend.
+
+`-g` o `--mechon` activa Cine y aplica dos guías con amortiguamiento a las zonas laterales conectadas con las sienes. El ritmo y la inercia se calculan en `cascade.nex`. La geometría de relieve, las máscaras de cobertura, la decodificación neuronal y el montaje siguen usando el ejecutor anfitrión. En una cara sin soporte lateral, se mantienen los tres controles de Cine. Busca `cascade.cells` en la salida de `dirige`. Dos ceros significan que el modelo conservó el movimiento anterior. Para escribir la dirección de otra interpretación usa directamente la noche y una línea.
+
+```sh
+./dirige r/noche 'izq15 duda der12 alerta frente calma pad gesto' -g --weights "$NEX_WEIGHTS" -o alternativa
+```
+
+El sistema parte de una imagen y estima el relieve. Una prenda en contacto con el pelo, el cabello muy fino o un peinado que no alcance los laterales pueden engañar a la máscara. Examina las puntas, la piel y la ropa durante todo el giro. Cada cambio de programa requiere una caché nueva. Conserva los resultados de la revisión anterior por separado.

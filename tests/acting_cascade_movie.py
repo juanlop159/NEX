@@ -134,6 +134,8 @@ def report(args):
         data['detail']=inspect_ines(samples,tracks)
     print(json.dumps(data,allow_nan=False),flush=True)
     assert data['min_step']>.12 and data['h264']['peak']==data['png']['peak']==0
+    if args.moving or args.ines:
+        assert data['active']>0 and all(data['cascade']['cells'])
     if args.ines:
         assert 1<=data['guide_lag']<=2
         for label,row in data['detail'].items():
@@ -151,6 +153,7 @@ if __name__=='__main__':
         p.add_argument(arg,type=Path)
     group=p.add_mutually_exclusive_group()
     group.add_argument('--ines',action='store_true')
+    group.add_argument('--moving',action='store_true')
     group.add_argument('--short',action='store_true')
     if not __debug__:
         p.error('enable assertions')
