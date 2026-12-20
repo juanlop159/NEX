@@ -37,7 +37,7 @@ details{cursor:pointer;border-top:1px solid var(--edge);padding:16px 0}footer{ma
 <button data-id="luz" aria-pressed="false">Luz</button><button data-id="nai" aria-pressed="false">Nai</button></nav></header>
 <h1 id="title">Ciro en el muelle</h1>
 <p id="hint">Desliza la línea sobre los ojos. A la izquierda está la toma original y a la derecha, la luz y la textura de Lumen.</p>
-<div class="line"><button id="style" aria-pressed="false">Segundo acabado</button><button id="zoom" aria-pressed="false">Acercar</button><button id="audio" aria-pressed="false">Sonido</button>
+<div class="line"><button id="style" aria-pressed="false">Segundo acabado</button><button id="turn" aria-pressed="false">Mirada 3D</button><button id="zoom" aria-pressed="false">Acercar</button><button id="audio" aria-pressed="false">Sonido</button>
 <a id="save" download>Guardar MP4</a></div>
 <p id="notice" role="alert"></p>
 <div class="sides"><span class="label" id="side">ORIGINAL</span><b class="label" id="effect">LUMEN</b></div>
@@ -50,21 +50,26 @@ details{cursor:pointer;border-top:1px solid var(--edge);padding:16px 0}footer{ma
 <button data-k="0">Frente</button><button data-k="61">Giro</button><button data-k="158">Mirada</button>
 <button data-k="170">Parpadeo</button><button data-k="208">Regreso</button>
 <button id="eye">Pupilas</button><button id="loss">Revisar pérdida</button></div>
+<div id="details-turn" hidden>
+<div class="line"><a id="photo158" download>Foto del giro</a><a id="photo170" download>Foto del parpadeo</a></div>
+<p id="aim"></p></div>
 <article><div><strong id="host"></strong><p id="counts" aria-live="polite"></p><p id="loss-info"></p></div>
 <div><strong>Movimiento de las pupilas</strong><p id="gaze"></p><p id="read"></p></div></article>
 <details><summary>Cómo leer los resultados</summary>
-<p>Medimos los cuadros 146 a 210. Una coincidencia significa que la textura facial se acercó más al retrato previsto que a los demás candidatos. No certifica identidad.</p>
+<p>La toma principal abarca los cuadros 146 a 210. En Mirada 3D comparamos además los 147 cuadros del personaje. La distancia pupilar se mide entre la posición detectada y el objetivo de la escena, en coordenadas del retrato de 512 px. Un valor menor indica menor error. El detector también introduce variación. Una coincidencia significa que la textura facial se acercó más al retrato previsto que a los demás candidatos. No certifica identidad.</p>
 <p>La segunda diferencia de la posición de cada pupila respecto al contorno del ojo mide cambios bruscos. Incluye movimiento intencional y ruido de Vision. Se excluyen los parpadeos programados. Pulsa Pupilas para revisar el mayor cambio de Lumen y usa las flechas sobre la barra de tiempo para avanzar de cuadro en cuadro.</p>
 <p>Actores ficticios generados desde texto. NEX usa geometría aproximada y estados neuronales. Conserva las cuatro pistas de audio y los cuadros originales de la segunda persona antes de la compresión.</p></details>
 <footer><small>704 × 396　/　20 FPS　/　14 S　/　ESTÉREO</small></footer>
 </main>
 <script src="study/results.js"></script>
 <script src="portraits/results.js"></script>
+<script src="turns/results.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 const L=$('left'),R=$('right'),stage=$('stage'),track=$('track');
-let id='ines',extra=true,t=158,playing=false,generation=0,anim;
+let turn=location.hash==='#giro';
+let id='ines',extra=!turn,t=158,playing=false,generation=0,anim;
 function label(k){
  t=Math.min(279,Math.max(0,k));track.value=t;$('tick').textContent=t+' / 279';
  for(const b of document.querySelectorAll('[data-k]'))b.setAttribute('aria-pressed',Number(b.dataset.k)===t)
@@ -79,10 +84,19 @@ const notes={
  luz:['Luz en el muelle','Mejora la coincidencia de textura, pero aumenta la variación de las pupilas. Revisa el ojo del lado en sombra.',46],
  nai:['Nai en el andén','El control usa los PNG de Linux y el mismo codificador de la Mac. Observa el ojo lejano durante el giro.',44]
 };
-function pair(){return extra?window.portraits[id]:window.lumen[id]}
+const review={
+ ines:'El retrato conserva más textura. Aún se ven pecas irregulares y el ojo lejano pierde detalle.',
+ ciro:'Observa el ojo en sombra al girar. La textura coincide más veces, pero aumenta el error de la mirada.',
+ nai:'La mirada se acerca al objetivo. La textura coincide menos a menudo. Revisa los cuadros 148 a 151.',
+ luz:'La textura mejora. En el ojo izquierdo aumenta el error durante el giro.'
+};
+function pair(){return turn?window.turns[id]:extra?window.portraits[id]:window.lumen[id]}
 function load(){
  stop();++generation;$('notice').textContent='';
  $('style').hidden=!window.portraits[id];
+ $('turn').hidden=!window.turns[id];
+ $('turn').setAttribute('aria-pressed',turn);
+ $('details-turn').hidden=!turn;
  $('style').setAttribute('aria-pressed',extra);
  const {control:a,lumen:b,loss}=pair();
  const [title,note,x]=notes[id],actor=id==='natural'?'ines':id;
@@ -96,16 +110,26 @@ function load(){
  $('counts').textContent='PNG  '+a.png+' → '+b.png+'   ·   MP4  '+a.mp4+' → '+b.mp4;
  $('gaze').textContent=(a.gaze[3]/1000).toFixed(3)+' → '+(b.gaze[3]/1000).toFixed(3)+' px/cuadro² · '+b.gaze[0]+' intervalos';
  $('loss').hidden=!loss.length;
- $('loss').textContent='Revisar '+loss.join('–');
+ $('loss').textContent='Revisar '+(loss[0]===loss[1]?loss[0]:loss.join('–'));
  $('loss-info').textContent=loss.length?'En los cuadros '+loss.join(' a ')+', la versión izquierda conserva la coincidencia y la derecha la pierde.':'';
  for(const button of document.querySelectorAll('[data-id]'))button.setAttribute('aria-pressed',button.dataset.id===id);
  const before=(actor==='ines'||actor==='luz'?'../prism/':'')+'study/'+actor+'/before.mp4';
  const main='study/'+id+'/final.mp4';
- for(const [v,f] of [[L,extra?main:before],[R,extra?'portraits/'+id+'/film.mp4':main]]){
+ const prior=id==='ciro'?main:'portraits/'+id+'/film.mp4';
+ const film='turns/'+id+'/film.mp4';
+ if(turn){
+   $('side').textContent=id==='ciro'?'LUMEN':'RETRATO';
+   $('effect').textContent='MIRADA 3D';
+   $('hint').textContent='Arrastra sobre la cara para comparar. Pulsa Acercar y avanza con las flechas sobre la barra de tiempo.';
+   $('read').textContent=review[id];
+   $('aim').textContent='MP4 · Textura en toda la escena  '+a.all+' → '+b.all+' de 147. Distancia al objetivo  '+a.aim.toFixed(2)+' → '+b.aim.toFixed(2)+' px.';
+   for(const k of [158,170])$('photo'+k).href='turns/'+id+'/frame_'+k+'.png';
+ }
+ for(const [v,f] of [[L,turn?prior:extra?main:before],[R,turn?film:extra?prior:main]]){
   v.onerror=fail;v.onloadedmetadata=()=>{v.currentTime=(t+.15)/20};
   v.src=f;
  }
- $('save').href=R.src;$('save').download='NEX-'+id+(extra?'-retrato':'')+'.mp4';label(t)
+ $('save').href=R.src;$('save').download='NEX-'+id+(turn?'-giro':extra?'-retrato':'')+'.mp4';label(t)
 }
 function step(){
  if(!playing)return;
@@ -113,7 +137,8 @@ function step(){
  if(Math.abs(L.currentTime-R.currentTime)>.045&&!L.seeking)L.currentTime=R.currentTime;
  label(Math.floor(R.currentTime*20));anim=requestAnimationFrame(step)
 }
-$('style').onclick=()=>{extra=!extra;if(extra&&id!=='ines')label(170);load()};
+$('turn').onclick=()=>{turn=!turn;extra=!turn&&!!window.portraits[id];load()};
+$('style').onclick=()=>{turn=false;extra=!extra;if(extra&&id!=='ines')label(170);load()};
 $('play').onclick=async()=>{
  if(playing){seek(t);return}
  if(t>=279)seek(0);
@@ -127,7 +152,7 @@ $('split').oninput=e=>stage.style.setProperty('--cut',e.target.value+'%');
 track.oninput=()=>seek(Number(track.value));
 $('loss').onclick=()=>seek(pair().loss[0]);
 $('eye').onclick=()=>seek(pair().lumen.gaze[2]);
-document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{id=b.dataset.id;extra=false;label(158);load()});
+document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{id=b.dataset.id;turn=turn&&!!window.turns[id];extra=false;label(158);load()});
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>seek(Number(b.dataset.k)));
 load()
 </script>

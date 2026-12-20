@@ -1,0 +1,61 @@
+{
+  "machine": "aarch64",
+  "ffmpeg": "ffmpeg version 8.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "expected": {
+    "-2": {
+      "decoded_frames_changed": 67,
+      "decoded_samples_changed": 670874
+    },
+    "-3": {
+      "decoded_frames_changed": 0,
+      "decoded_samples_changed": 672208
+    }
+  },
+  "decoders": {
+    "native": {
+      "pcm": {
+        "station": "d032280052af155f75dbf7f014c39ec840272104966aceab846847b3f6e0e16c",
+        "station-2": "c175ebedf02cf7beb9d9d4c9d65cb26c833201fb20971d860a384bf8172aa396",
+        "station-3": "7724940a4207fb2bcae8118f9162697e9b76d5fe56338064d9ab47a5da9babd1"
+      },
+      "counts": {
+        "-2": 670874,
+        "-3": 672208
+      },
+      "delta": {
+        "-2": 0,
+        "-3": 0
+      }
+    },
+    "scalar": {
+      "pcm": {
+        "station": "204953c0301daec4362b66ac3f97a251e9e0b001e9f6577a9c2929cbe4fc4d5d",
+        "station-2": "f931ff81b9f971ab4484abcc9f9e1248155757de9ba133a0dcb4fa41e4cb32cd",
+        "station-3": "e7019b3a06dd57beeebf216a45bf8d3d50ac9614e998d45c73b9712de9bafab1"
+      },
+      "counts": {
+        "-2": 670228,
+        "-3": 671252
+      },
+      "delta": {
+        "-2": -646,
+        "-3": -956
+      }
+    },
+    "fixed": {
+      "pcm": {
+        "station": "909182c3383281daf700d728914b57535d611114cc5ac499a08f43c4cb52f81a",
+        "station-2": "37c0a07c781e113eb4bdb3cd1f531c2d828b6263081445d8854806a14b80feeb",
+        "station-3": "a24bb92338c2529ea37829020b378445eabb142784b5fef88e9f2e71013c40a8"
+      },
+      "counts": {
+        "-2": 670230,
+        "-3": 671253
+      },
+      "delta": {
+        "-2": -644,
+        "-3": -955
+      }
+    }
+  }
+}

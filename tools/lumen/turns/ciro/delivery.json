@@ -1,0 +1,67 @@
+{
+  "accent_sample": 136800,
+  "delivery_nex": "bf9037eecb422da9a1becf7660eb854b8093897a6b43fea187bd0ce7e6e75852",
+  "fps": 20,
+  "frames": 280,
+  "identity": "71690108602f96fcc340ac96b3498a83d7a2223c4b41aeb8f638f4637747b53c",
+  "master": {
+    "format": "ffv1/bgr0+pcm_s16le",
+    "pcm_sha256": "1f2419f6bbcce9c16d63ca4b7127913c76eb71c4e1f60baf2f3382ed059c2532",
+    "rgb24_sha256": "321aa40554bf7804d4cece3e0f7538038deb1da50876c9d859d1aee6ec782a9f",
+    "verified_frames": 280,
+    "verified_samples": 672000
+  },
+  "photos": [
+    {
+      "file": "frame_000.png",
+      "ms": 0,
+      "sample": 0,
+      "tick": 0
+    },
+    {
+      "file": "frame_061.png",
+      "ms": 3050,
+      "sample": 146400,
+      "tick": 61
+    },
+    {
+      "file": "frame_158.png",
+      "ms": 7900,
+      "sample": 379200,
+      "tick": 158
+    },
+    {
+      "file": "frame_170.png",
+      "ms": 8500,
+      "sample": 408000,
+      "tick": 170
+    },
+    {
+      "file": "frame_194.png",
+      "ms": 9700,
+      "sample": 465600,
+      "tick": 194
+    }
+  ],
+  "receipt": "fc171a086afd032ea81b2392f89de48ea42c3d38b2359766b49b66e08a1622cc",
+  "render_nex": "bf9037eecb422da9a1becf7660eb854b8093897a6b43fea187bd0ce7e6e75852",
+  "rows": "97627a8797513e6f68833741bf0bc574ebf5ddee4330211df857402e3a28fd9e",
+  "sample_rate": 48000,
+  "seconds": 5.3270888747647405,
+  "selection": "frames",
+  "sha256": {
+    "accent.wav": "3438a763dffcd5aa17e2f8377cb46f49c87933a711c2803c15409102e9e69af3",
+    "air.wav": "703a7e2a1e47fa4ccfd6b4a21bb55c72e5da2ba282389ca3a15e988594b01f0e",
+    "film.mp4": "2ad020a736bfb2da8a8fc71af83f588e9c3e004862e36d7ef3bb0318002d2f77",
+    "frame_000.png": "438a2b0b3037a8fdc8df8e563f846ec345bb4835469b91562ec8fe24d2e08240",
+    "frame_061.png": "a56c1e327fd931e68ee3d25b3f7fb5d5dc7c191af61f84616f0083acc96b89c2",
+    "frame_158.png": "987a5e382491ad232f8ed8675da1e720b232384673d3e891e3e2036e53ceb011",
+    "frame_170.png": "1ff34b3ed6f3f40891efd5975958153c7806794ad6f50ad95601a02d4da2ae1e",
+    "frame_194.png": "eb14f0e124422b99aaa1f2823faaecf10e2e24404aedae423d6b2fbe13f254a4",
+    "master.mkv": "01eaabc707d3655ef5569a3c8bc2247f497e488518b56b874bf7b43ba13aae65",
+    "music.wav": "a15d1f49b0253338e208c3f194095fb48aa51ffc7345a68f59b78d2fbc1b18cd",
+    "resonance.wav": "eca21c27440d6e6f01dbe8b3787c3b56fe834de6ef81c69f4309192659213e94"
+  },
+  "unet": 0,
+  "version": "nex-delivery/1"
+}

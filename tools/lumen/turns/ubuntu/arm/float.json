@@ -1,0 +1,360 @@
+{
+  "machine": "aarch64",
+  "ffmpeg": "ffmpeg version 8.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "rate": 48000,
+  "stereo_pairs": 672768,
+  "movies": {
+    "station": {
+      "source": "5469a2ab44524ffcfdf3519ec27bfc407bd169f468271dd87b347199369f7664",
+      "direct_difference": {
+        "values": 672634,
+        "pairs": 504638,
+        "peak": 1
+      },
+      "f32_values_changed": 819386,
+      "decoders": {
+        "native": {
+          "f32le": "98ab6e34eb036541c922b2fe321f61a5d5e4022ea9a9c6994871942e38af155c",
+          "direct_s16le": "d032280052af155f75dbf7f014c39ec840272104966aceab846847b3f6e0e16c",
+          "direct_matches_m4": true,
+          "replay_matches_direct": true,
+          "conversion_only": {
+            "values": 672637,
+            "pairs": 504646,
+            "peak": 1
+          },
+          "conversions": {
+            "native": {
+              "s16le": "d032280052af155f75dbf7f014c39ec840272104966aceab846847b3f6e0e16c",
+              "vs_direct": {
+                "values": 0,
+                "pairs": 0,
+                "peak": 0
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 672637,
+                  "pairs": 504646,
+                  "peak": 1
+                },
+                "q31_high_word": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                }
+              }
+            },
+            "scalar": {
+              "s16le": "60c56caaf61b643779a88abc8cb84a405a1884c8dbc8419c6c89c56869ce2877",
+              "vs_direct": {
+                "values": 672637,
+                "pairs": 504646,
+                "peak": 1
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                },
+                "q31_high_word": {
+                  "values": 672637,
+                  "pairs": 504646,
+                  "peak": 1
+                }
+              }
+            }
+          }
+        },
+        "scalar": {
+          "f32le": "4041d574c703e9e6407aaf3d8ead69deb296f9331a0a82f455e375869df92dfd",
+          "direct_s16le": "204953c0301daec4362b66ac3f97a251e9e0b001e9f6577a9c2929cbe4fc4d5d",
+          "direct_matches_m4": true,
+          "replay_matches_direct": true,
+          "conversion_only": {
+            "values": 672647,
+            "pairs": 504645,
+            "peak": 1
+          },
+          "conversions": {
+            "native": {
+              "s16le": "4069bdacd9934aecfd107852f4dc898f2ff7d7200842ed126a00c1874a0c17b1",
+              "vs_direct": {
+                "values": 672647,
+                "pairs": 504645,
+                "peak": 1
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 672647,
+                  "pairs": 504645,
+                  "peak": 1
+                },
+                "q31_high_word": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                }
+              }
+            },
+            "scalar": {
+              "s16le": "204953c0301daec4362b66ac3f97a251e9e0b001e9f6577a9c2929cbe4fc4d5d",
+              "vs_direct": {
+                "values": 0,
+                "pairs": 0,
+                "peak": 0
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                },
+                "q31_high_word": {
+                  "values": 672647,
+                  "pairs": 504645,
+                  "peak": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "station-2": {
+      "source": "673d7d21cdb3f70578308ab5a23594d021ceb1fcfa8c2632e0c0963c46fa7f6b",
+      "direct_difference": {
+        "values": 672581,
+        "pairs": 504988,
+        "peak": 1
+      },
+      "f32_values_changed": 820347,
+      "decoders": {
+        "native": {
+          "f32le": "789da31061cf6cd7861f23175a7f5b6a6b1ce6f2462094febff903c278e65f7d",
+          "direct_s16le": "c175ebedf02cf7beb9d9d4c9d65cb26c833201fb20971d860a384bf8172aa396",
+          "direct_matches_m4": true,
+          "replay_matches_direct": true,
+          "conversion_only": {
+            "values": 672591,
+            "pairs": 505006,
+            "peak": 1
+          },
+          "conversions": {
+            "native": {
+              "s16le": "c175ebedf02cf7beb9d9d4c9d65cb26c833201fb20971d860a384bf8172aa396",
+              "vs_direct": {
+                "values": 0,
+                "pairs": 0,
+                "peak": 0
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 672591,
+                  "pairs": 505006,
+                  "peak": 1
+                },
+                "q31_high_word": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                }
+              }
+            },
+            "scalar": {
+              "s16le": "cbbf22b9a3f530f430eeee0e13419506fda599e1a039cfb69af0b3627da73223",
+              "vs_direct": {
+                "values": 672591,
+                "pairs": 505006,
+                "peak": 1
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                },
+                "q31_high_word": {
+                  "values": 672591,
+                  "pairs": 505006,
+                  "peak": 1
+                }
+              }
+            }
+          }
+        },
+        "scalar": {
+          "f32le": "34bf4c2978ef422b3cbcab065275e021c0b1fbefea3d006f7350989a58a0b81b",
+          "direct_s16le": "f931ff81b9f971ab4484abcc9f9e1248155757de9ba133a0dcb4fa41e4cb32cd",
+          "direct_matches_m4": true,
+          "replay_matches_direct": true,
+          "conversion_only": {
+            "values": 672569,
+            "pairs": 504992,
+            "peak": 1
+          },
+          "conversions": {
+            "native": {
+              "s16le": "5272c7e6dec6c4fe8d1e77d90641f4e01d57c3a1e817f4f9d1736a3c778d58eb",
+              "vs_direct": {
+                "values": 672569,
+                "pairs": 504992,
+                "peak": 1
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 672569,
+                  "pairs": 504992,
+                  "peak": 1
+                },
+                "q31_high_word": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                }
+              }
+            },
+            "scalar": {
+              "s16le": "f931ff81b9f971ab4484abcc9f9e1248155757de9ba133a0dcb4fa41e4cb32cd",
+              "vs_direct": {
+                "values": 0,
+                "pairs": 0,
+                "peak": 0
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                },
+                "q31_high_word": {
+                  "values": 672569,
+                  "pairs": 504992,
+                  "peak": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "station-3": {
+      "source": "55ec0872badecd583576b485f1a419ebab896666ab6ba1a09b58ec94094157d0",
+      "direct_difference": {
+        "values": 673061,
+        "pairs": 504907,
+        "peak": 1
+      },
+      "f32_values_changed": 842302,
+      "decoders": {
+        "native": {
+          "f32le": "22d277c8c9d92a6a5f2362f88d235d48f7d336f5d927198af24003793cf71e36",
+          "direct_s16le": "7724940a4207fb2bcae8118f9162697e9b76d5fe56338064d9ab47a5da9babd1",
+          "direct_matches_m4": true,
+          "replay_matches_direct": true,
+          "conversion_only": {
+            "values": 673059,
+            "pairs": 504899,
+            "peak": 1
+          },
+          "conversions": {
+            "native": {
+              "s16le": "7724940a4207fb2bcae8118f9162697e9b76d5fe56338064d9ab47a5da9babd1",
+              "vs_direct": {
+                "values": 0,
+                "pairs": 0,
+                "peak": 0
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 673059,
+                  "pairs": 504899,
+                  "peak": 1
+                },
+                "q31_high_word": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                }
+              }
+            },
+            "scalar": {
+              "s16le": "57d8b03bd0d5e1c3be876790c64c15b04a731ea05b72e1685a5200a31c51ee7e",
+              "vs_direct": {
+                "values": 673059,
+                "pairs": 504899,
+                "peak": 1
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                },
+                "q31_high_word": {
+                  "values": 673059,
+                  "pairs": 504899,
+                  "peak": 1
+                }
+              }
+            }
+          }
+        },
+        "scalar": {
+          "f32le": "d564f105b6c2e56f57a4fb9ca89acbdc33f220ca02265f12a002fa860b710478",
+          "direct_s16le": "e7019b3a06dd57beeebf216a45bf8d3d50ac9614e998d45c73b9712de9bafab1",
+          "direct_matches_m4": true,
+          "replay_matches_direct": true,
+          "conversion_only": {
+            "values": 673062,
+            "pairs": 504895,
+            "peak": 1
+          },
+          "conversions": {
+            "native": {
+              "s16le": "4d8caa7894cbeb3d7f70deaed64dec870e9b43abdecf124cd26b960f8e7691f8",
+              "vs_direct": {
+                "values": 673062,
+                "pairs": 504895,
+                "peak": 1
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 673062,
+                  "pairs": 504895,
+                  "peak": 1
+                },
+                "q31_high_word": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                }
+              }
+            },
+            "scalar": {
+              "s16le": "e7019b3a06dd57beeebf216a45bf8d3d50ac9614e998d45c73b9712de9bafab1",
+              "vs_direct": {
+                "values": 0,
+                "pairs": 0,
+                "peak": 0
+              },
+              "vs_models": {
+                "nearest_even": {
+                  "values": 0,
+                  "pairs": 0,
+                  "peak": 0
+                },
+                "q31_high_word": {
+                  "values": 673062,
+                  "pairs": 504895,
+                  "peak": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "replay_matches_direct": true
+}
