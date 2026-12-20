@@ -1,8 +1,8 @@
 name: NEX camera, stage lighting and sound
 on:
   push:
-    branches: [beta/lumen-mirada, beta/lumen-cerca, beta/lumen-partitura]
-    paths: ['.github/workflows/lumen-fixation.yml', 'tools/lumen/fixation.*', 'tools/lumen/cues.nex', 'tools/lumen/ocular.py', 'tools/lumen/cap.py', 'tools/lumen/moment.*', 'tests/lumen_sight.py', 'tests/lumen_score.py', 'tests/lumen_cues.py', 'tests/lumen_moment.py', 'ojos', 'muestra']
+    branches: [beta/lumen-mirada, beta/lumen-cerca, beta/lumen-partitura, beta/lumen-lineal]
+    paths: ['.github/workflows/lumen-fixation.yml', 'tools/lumen/fixation.*', 'tools/lumen/cues.nex', 'tools/lumen/ocular.py', 'tools/lumen/cap.py', 'tools/lumen/tear.py', 'tools/lumen/moment.*', 'tests/lumen_sight.py', 'tests/lumen_score.py', 'tests/lumen_cues.py', 'tests/lumen_moment.py', 'tests/lumen_linear.py', 'ojos', 'muestra']
   workflow_dispatch:
     inputs:
       replay:
@@ -41,6 +41,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version > evidence/codec.txt
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_linear.py | tee evidence/linear.json
           python tests/lumen_fixation.py "$EXE" | tee evidence/rays.json
           python tests/lumen_near.py "$EXE" | tee evidence/near.json
           python tests/lumen_cues.py "$EXE" | tee evidence/cues.json
@@ -64,6 +65,7 @@ jobs:
         run: |
           python tests/lumen_eye_trace.py --trace "$EXE" parent/NEX/NEX/output/set parent/_temp/cast frame180 | tee frame180.json
           cp frame180.json frame180/trace.json
+          cp evidence/linear.json frame180/linear.json
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' || inputs.replay
         with:

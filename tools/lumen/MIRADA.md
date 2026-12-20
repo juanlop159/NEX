@@ -40,6 +40,20 @@ Para la [prueba de continuidad de Iria](measurements/sight-study/score-shape.jso
 
 Con las [observaciones de Vision](OJOS.md) de ambas películas en sus carpetas `turn`, ejecuta `python3 tests/lumen_return.py "$exe" base/turn corte/turn`. Sin Vision, para comprobar una versión directa y otra con reutilización sobre la toma portátil de Iria usa `python3 tests/lumen_score.py "$exe" --job base/turn directo/turn corte/turn`. La comparación entre equipos conserva [280 huellas RGB adicionales](measurements/sight-study/score.sha256) junto a las 1,120 de las cuatro tomas anteriores.
 
+### Comprobar el color entre equipos
+
+La repetición de [Ubuntu x86-64 en la revisión de cámara](https://github.com/juanlop159/NEX/actions/runs/50582961897) se detuvo por el cuadro 180. En M4 el azul de la posición (294, 184) llega a 40.49999972 antes de redondear. Un ensayo de sensibilidad que subió en una unidad de precisión binaria los valores de entrada a la iluminación de ambos ojos reprodujo la huella RGB de Ubuntu con un cambio de un nivel en ese canal. Esta observación localiza la diferencia, pero no establece qué operación la causó en el otro equipo.
+
+La córnea y la detección de reflejos comparten ahora una tabla para los 256 códigos de entrada. Se conservan la normalización y el exponente de 32 bits. La potencia se evalúa en 64 bits antes de guardar cada entrada en 32 bits. El redondeo final del color permanece igual. La tabla sólo se aplica a códigos enteros de ocho bits. No se añade ningún sesgo al render.
+
+```sh
+python3 tests/lumen_linear.py
+python3 tests/lumen_eye_trace.py --trace "$exe" set cast traza
+python3 tests/lumen_eye_trace.py --compare traza traza-del-otro-equipo
+```
+
+La primera orden contrasta todas las entradas con aritmética decimal de 85 dígitos. El informe de la última orden separa las diferencias intermedias del color visible. La validación de las cinco películas requiere igualdad RGB en cada cuadro.
+
 ## Para una IA con terminal
 
 Usa el código de esta rama, una carpeta de salida nueva y las dependencias de [Toma](TOMA.md). El ejemplo emplea una escena portátil en `set` con su reparto en `cast`. Con una toma local que conserva los PNG omite `--video`. No hace falta volver a generar el reparto.
