@@ -19,11 +19,12 @@ def phrasing(exe,spec,mode='run'):
     cues=spec['cues']
     require(spec['fps']==20 and n in (160,280) and 1<=len(cues)<=n//40 and
             all(len(c)==9 for c in cues),'invalid lip clock')
-    args=[n,len(cues),*sum([c[:4]+[c[7]] for c in cues],[])]
+    args=[n,len(cues),*sum([c[:4]+[c[7],c[4],c[6]] for c in cues],[])]
     raw=subprocess.check_output([exe,mode,CLOCK,*map(str,args)],timeout=20)
-    t=vector(raw.strip(),n)
+    t,pull=(vector(row,n) for row in raw.splitlines())
     require(np.all((0<=t)&(t<=1)) and t[0]==0,'invalid lip motion')
-    return t
+    require(np.max(abs(pull))<=1 and not (pull*t).any(),'invalid lip tension')
+    return t,pull
 
 
 def landmarks(actor,rest,mouth):
@@ -63,10 +64,10 @@ def landmarks(actor,rest,mouth):
 class Contact:
     def __init__(self,exe,folder,actor,face,spec,copy_to=None):
         self.z,self.stamp=load(exe,folder,actor,face)
-        self.amount=phrasing(exe,spec)
+        self.amount,self.pull=phrasing(exe,spec)
         self.geometry=landmarks(actor/'subject.png',folder/'rest.png',face['rig']['mouth'])
         self.info=dict(version='nex-contact/1',key=self.stamp,geometry=self.geometry,
-                       trajectory=hashlib.sha256(self.amount.astype('<f8').tobytes()).hexdigest())
+                       trajectory=hashlib.sha256(np.stack([self.amount,self.pull]).astype('<f8').tobytes()).hexdigest())
         if copy_to is not None:
             copy_to.mkdir()
             for name in FILES:
@@ -83,7 +84,11 @@ class Contact:
         near=(abs(x-cx)<2.15*r)&(abs(y-cy)<1.95*r)
         # Constrain support in projected head coordinates, independently
         # of the secondary smile motion and the decoder's receptive field.
-        anatomical=smooth(((y[near]-cy)/r+.24)/.19)
+        # When the smile lifts each corner the original vermilion border
+        # moves up too. Advance the feather on the flanks only, maintaining
+        # the same exclusion zone underneath the nostrils.
+        flank=smooth((abs(x[near]-cx)/r-.26)/.46)*(.65+.35*smooth(abs(float(pose[3]))/.28))
+        anatomical=smooth(((y[near]-cy)/r+.24+.105*flank)/(.19-.106*flank))
         X,Y,*_=coordinates(local[...,0][near],local[...,1][near],rig,pose)
         u=((X-cx)*c+(Y-cy)*s)/r
         v=((Y-cy)*c-(X-cx)*s)/r
@@ -112,6 +117,15 @@ class Contact:
             du=(edge[:,0]-width)*radial*falloff
             dv=(lip-fold)*falloff
             return interpolate(src,(X+r*(c*du-s*dv)-1)*.5,(Y+r*(s*du+c*dv)-1)*.5)
+        tension=float(self.pull[k])
+        if tension:
+            # Draw one corner in while the other holds. The motion is
+            # anchored to the contact points rather than the image border.
+            delta=u-a[:,0]
+            muscle=np.exp(-3.5*delta**2-5*(v-seal)**2)
+            active=muscle*(u*tension>0)*smooth(abs(u)/.55)
+            X+=r*active*(.083*tension*c+.056*abs(tension)*s)
+            Y+=r*active*(.083*tension*s-.056*abs(tension)*c)
         still=sample(a,seal,rest)
         if p:
             smile=sample(b,open_fold,field)

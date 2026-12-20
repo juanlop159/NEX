@@ -278,7 +278,7 @@ def render(a,start,programs):
         if acting:
             transport=['gesto/1',acting.offsets,acting.packets[k].tolist(),acting.gazes[k].tolist(),transport]
         if lips:
-            transport=['matiz/1',lips.stamp,float(lips.amount[k]),transport]
+            transport=['matiz/1',lips.stamp,float(lips.amount[k]),float(lips.pull[k]),transport]
         slot=cache.slot(k,row,s,None if rays is None else rays[k],
                         None if drops is None else drops[k],align,transport)
         if cache.load(slot,dest,k):

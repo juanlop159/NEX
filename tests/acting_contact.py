@@ -33,8 +33,14 @@ def run(exe):
     paths=[]
     for line in lines:
         spec=program(exe,line)[0]
-        z=phrasing(exe,spec)
-        assert np.allclose(z,phrasing(exe,spec,'interpret'),rtol=0,atol=1e-10)
+        z,pull=phrasing(exe,spec)
+        assert np.allclose((z,pull),phrasing(exe,spec,'interpret'),rtol=0,atol=1e-10)
+        if line==lines[0]:
+            assert pull[130]==-1 and not pull[:99].any() and not pull[182:].any()
+            mirror=program(exe,line.replace('izq15','der15'))[0]
+            assert np.array_equal(phrasing(exe,mirror)[1],-pull)
+        else:
+            assert not pull.any()
         paths.append(z)
     long,follow,still,hold=paths
     assert len(long)==280 and not long[:214].any() and (long[238:]==1).all()

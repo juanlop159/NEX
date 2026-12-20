@@ -1,7 +1,7 @@
 name: NEX wide portrait and audio packet verification on ARM
 on:
   push:
-    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro, beta/lumen-tejido]
+    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro, beta/lumen-tejido, beta/lumen-matiz]
   workflow_dispatch:
 permissions:
   contents: read
@@ -150,6 +150,39 @@ jobs:
           assert audit['frames']==160 and audit['changed_frames'] and audit['outside']==0
           assert audit['reference_pixels'] and audit['mae_after']<audit['mae_before']
           PY
+      - name: Register a neutral mouth and compare a 14-second smile with its own control
+        if: github.ref == 'refs/heads/beta/lumen-matiz'
+        run: |
+          python tests/acting_contact.py "$EXE" | tee output/contact-geometry.json
+          python tests/acting_package.py --target linux-arm64 | tee output/package.json
+          python tools/acting/package_cine.py --target linux-arm64 -o output/nex.tgz
+          mkdir runtime
+          umask 022
+          tar xzf output/nex.tgz -C runtime
+          kit=runtime/nex
+          python -I -B "$kit/tools/acting/package_cine.py" --verify
+          weights="$RUNNER_TEMP/models"
+          line='der17 alerta izq15 dudax2 frente sonrie cuerdas largo gesto'
+          frames=0,28,98,130,212,222,225,226,228,238,279
+          mkdir -p output/mouth
+          "$kit/actua" shot -r | tee output/mouth/inspection.json
+          "$kit/matiz" shot | tee output/mouth/plan.json
+          /usr/bin/time -v -o output/mouth/key.time "$kit/matiz" shot key --cpu 16 --weights "$weights" | tee output/mouth/key.json
+          cp key/rest.png output/mouth/
+          "$kit/actua" shot short -a -m key -f 0,23,76,130 --weights "$weights" | tee output/mouth/short.json
+          "$kit/dirige" shot/noche "$line" --cine --weights "$weights" -o smiling | tee output/mouth/control.json
+          "$kit/dirige" shot/noche "$line" --cine --weights "$weights" -m key --cache reuse --foto "$frames" -o partial | tee output/mouth/preview.json
+          /usr/bin/time -v -o output/mouth/take.time "$kit/dirige" shot/noche "$line" --cine --weights "$weights" -m key --cache reuse -o contact | tee output/mouth/take.json
+          "$kit/plano" shot/noche contact -ft -o stage | tee output/mouth/wide.json
+          cp smiling/film.mp4 output/mouth/original.mp4
+          cp contact/film.mp4 output/mouth/face.mp4
+          cp stage/film.mp4 output/mouth/jazz.mp4
+          cp partial/frame_*.png output/mouth/
+          python tests/acting_movie.py "$EXE" shot/noche "$line" contact --preview partial | tee output/mouth/direction.json
+          python tests/acting_contact_movie.py smiling contact | tee output/mouth/compare.json
+          python tests/acting_wide_export.py --source contact/film.mp4 --film stage | tee output/mouth/export.json
+          python tests/acting_contact_guard.py shot/noche key contact | tee output/mouth/guards.json
+          python -I -B "$kit/tools/acting/package_cine.py" --verify
       - uses: actions/upload-artifact@v4
         if: always()
         with:
