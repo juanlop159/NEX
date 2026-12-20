@@ -1,0 +1,26 @@
+# Join edits in the original take clock. Refuse competing corrections.
+use "../../lib/json.nex";
+fn main() {
+    let rows=json_parse(read("join.json"));
+    assert(len(rows)==280);
+    let picked=array(280);
+    let k=0;let eyes=0;let lids=0;
+    while k<280 {
+        let x=rows[k];
+        assert(len(x)==4 && x[0]==k && x[1]>=0 && x[1]<=1);
+        let a=x[2];let b=x[3];
+        assert((a==0 || a==1) && (b==0 || b==1));
+        if x[1]>.04 {
+            assert(a==0);
+            picked[k]=1;
+            lids=lids+b;
+        } else {
+            assert(b==0);
+            eyes=eyes+a;
+        }
+        k=k+1;
+    }
+    assert(eyes>0 && lids>0);
+    print(picked);
+    return 0;
+}

@@ -64,7 +64,7 @@ def prepare(nex,tmp,rgb,field,grids,eyes,controls):
     return films
 
 
-def transmit(film,old,coat,target,hit,mask,q,b,eye,top,lower,gate,radius,shift=0.):
+def transmit(film,old,coat,target,hit,mask,q,b,eye,top,lower,gate,radius,shift=0.,*,lid=None):
     gain,view,rim,ok=film
     # Continue the reflected ray to a plane slightly above the cornea.
     # This is a local lid approximation. It clips the upper reflection
@@ -77,7 +77,10 @@ def transmit(film,old,coat,target,hit,mask,q,b,eye,top,lower,gate,radius,shift=0
     u=q+dist*direction[:,0]/eye[2]
     v=b+dist*direction[:,1]/eye[3]
     arch=np.maximum(0,1-u*u)/np.maximum(1e-5,1-q*q)
-    exposed=smooth((v-top*arch+.06)/.17)*smooth((lower*arch-v+.06)/.17)
+    # Test reflected rays at their exit coordinate, not at the
+    # incident pixel. Only the parabolic part scales with arch.
+    bottom=lower*arch if lid is None else (lower-lid.edge(q))*arch+lid.edge(u)
+    exposed=smooth((v-top*arch+.06)/.17)*smooth((bottom-v+.06)/.17)
     exposed*=smooth(direction[:,2]/.23)*smooth((1-abs(u))/.20)
     # The transmission term changes the inherited signal only inside
     # the moving aperture. An occluded emitter must not reappear in it.
@@ -89,6 +92,8 @@ def transmit(film,old,coat,target,hit,mask,q,b,eye,top,lower,gate,radius,shift=0
     weight+=shift*(gate-weight)*(.96+.04*mask)
     diffuse=old*(1-.79*iris*(1-gain))[:,None]
     mixed=diffuse+(target-diffuse)*weight[:,None]
+    if lid is not None:
+        mixed*=np.asarray(lid.shade(q,b,gate)).reshape(-1,1)
     mixed+=coat*(np.sqrt(gate)*exposed*(.54+.46*mask))[:,None]
     # A translated iris can leave a dark, cool arc on warm skin below
     # the synthetic lid. Blend only where the chroma and density support

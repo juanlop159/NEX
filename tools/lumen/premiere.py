@@ -104,13 +104,19 @@ def changes(paths,docs):
 def deliver(a,folder,verify_movie):
     start=time.monotonic()
     programs=[SELECT,Path(__file__),HERE.parents[1]/'estreno',HERE.parents[1]/'entrega']
+    join=getattr(a,'iris',None)
+    if join:
+        programs.extend(HERE/name for name in ('join.nex','join.py','finish.py','master.py'))
     tools={path.name:digest(path) for path in programs}
     paths,hashes,docs,rows,cue,links=chain(a)
     src,doc=paths[-1],docs[-1]
+    if join:
+        from join import combine
+        src,doc=combine(a,folder,paths,docs,rows,links)
     binary=docs[0]['identity']['nex']
     frames=doc['frames']
     sound=doc['audio']
-    ticks=a.frames or select(a.nex,rows,cue['accent'],changes(paths,docs),folder)
+    ticks=a.frames or select(a.nex,rows,cue['accent'],changes([*paths,src],[*docs,doc]),folder)
     chosen={f'frame_{k:03d}.png':frames[k]['sha256'] for k in ticks}
     chosen.update({s+'.wav':sound['stems'][s] for s in STEMS})
     chosen['film.mp4']=doc['exports']['film.mp4']
@@ -136,11 +142,13 @@ def deliver(a,folder,verify_movie):
     require(doc['master']==dict(proof,sha256=doc['master']['sha256']),'different master')
     for path,sha in zip(paths,hashes):
         validate(path/'result.json',sha)
+    if join:
+        validate(join/'result.json',links['iris'])
     for path in programs:
         validate(path,tools[path.name])
     validate(a.nex,binary)
     photos=[dict(tick=k,file=f'frame_{k:03d}.png',ms=k*50,sample=k*2400) for k in ticks]
-    m.publish(stage/'manifest.json',dict(version='nex-premiere/1',**links,receipt=hashes[-1],
+    m.publish(stage/'manifest.json',dict(version='nex-premiere/2' if join else 'nex-premiere/1',**links,receipt=hashes[-1],
               programs=tools,nex=binary,rows=docs[0]['identity']['rows'],sha256=chosen,
               photos=photos,selection='frames' if a.frames else 'performance',
               fps=20,frames=280,sample_rate=48000,accent_sample=sound['accent_sample'],

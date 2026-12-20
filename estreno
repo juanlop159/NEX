@@ -25,6 +25,7 @@ def main():
     p.add_argument('opening',type=Path,metavar='PARPADEO',nargs='?',help='reuse its final blink pass')
     p.add_argument('-o','--out',type=Path,help='new project, or new kit when reusing ACTUAR')
     p.add_argument('-f','--frames',type=delivery['indices'],help='distinct frame numbers in order, e.g. 191,57')
+    p.add_argument('--iris',type=Path,metavar='STUDY',help='join a complete Iris movie to the reopened lids of CINE or SET ACTUAR PARPADEO')
     p.add_argument('--master',action='store_true',help='include the verified FFV1/PCM master')
     p.add_argument('--natural',action='store_true',help='keep the original gaze, skip directed reopening')
     p.add_argument('--solapa',action='store_true',help='experimental lateral jaw protection')
@@ -43,6 +44,14 @@ def main():
         p.error('build NEX with --scene and enable assertions')
     if not a.source.strip() or (backend and getattr(a,backend)<0):
         p.error('provide a direction and a nonnegative budget')
+    if a.iris:
+        if a.performance is None:
+            root=Path(a.source)
+            a.source=str(root/'set')
+            a.performance=root/'actuacion'
+            a.opening=root/'apertura'
+        if not a.opening:
+            p.error('--iris requires CINE or SET ACTUAR PARPADEO')
     if a.performance and (a.natural or a.solapa or backend or not a.out):
         p.error('reuse with SET ACTUAR [PARPADEO] -o KIT, without render flags')
     if (a.new is not None and not a.new.strip()) or (a.seed is not None and not a.new):
@@ -68,6 +77,8 @@ def main():
         inputs+=[a.performance]+([a.opening] if a.opening else [])
     else:
         inputs+=[a.weights]
+    if a.iris:
+        inputs.append(a.iris)
     for path in [a.out,*inputs,*([a.cache] if not a.performance else [])]:
         for item in (path.absolute(),*path.absolute().parents):
             if item.is_symlink() and not (sys.platform=='darwin' and str(item) in ('/tmp','/var')):

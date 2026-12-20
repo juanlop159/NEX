@@ -1,7 +1,7 @@
 name: NEX premiere and iris from text on ARM
 on:
   push:
-    branches: [beta/lumen-estreno, beta/lumen-cornea-local]
+    branches: [beta/lumen-estreno, beta/lumen-cornea-local, beta/lumen-arco]
     paths: ['.github/workflows/lumen-estreno.yml']
   workflow_dispatch:
 permissions:
@@ -50,6 +50,8 @@ jobs:
           python tests/lumen_premiere_check.py "$EXE" | tee output/premiere.json
           python tests/lumen_bundle.py "$EXE" | tee output/optics.json
           python tests/lumen_stroma.py "$EXE" | tee output/layers.json
+          python tests/lumen_arc.py "$EXE" | tee output/arc-oracle.json
+          python tests/lumen_join.py "$EXE" | tee output/join-oracle.json
       - name: Provision pinned public weights on the CPU host
         run: |
           python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
@@ -84,6 +86,19 @@ jobs:
           cp ring/film.mp4 output/ring.mp4
           cp ring/result.json output/ring.json
           python tests/lumen_bundle.py "$EXE" --film cine/set cine/actuacion ring --stills ring-photos --anillo | tee output/ring-check.json
+      - name: Compare eyelid coverage and light separately before combining passes
+        run: |
+          ./iris cine --cache "$RUNNER_TEMP/cast" --arco borde -o edge
+          ./iris cine --cache "$RUNNER_TEMP/cast" --arco sombra -o shadow
+          ./iris cine --cache "$RUNNER_TEMP/cast" --arco -o arc-photos
+          python tests/lumen_arc_pixels.py photos edge shadow arc-photos | tee output/arc-pixels.json
+          /usr/bin/time -v -o output/arc.time ./iris cine --cache "$RUNNER_TEMP/cast" --arco --film -o arc
+          cp arc/result.json output/arc.json
+          python tests/lumen_bundle.py "$EXE" --film cine/set cine/actuacion arc --arco --stills arc-photos | tee output/arc-check.json
+          /usr/bin/time -v -o output/join.time ./estreno cine --iris arc --master -o joined
+          cp joined/film.mp4 output/joined.mp4
+          cp joined/manifest.json output/joined.json
+          python tests/lumen_join.py "$EXE" --film cine/set cine/actuacion cine/apertura arc joined --controls | tee output/join-check.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:

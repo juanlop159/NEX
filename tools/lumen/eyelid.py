@@ -102,7 +102,7 @@ def disks(nex,rig,style,rows,mode='run'):
     return result
 
 
-def expose_globe(rgb,uv,rig,controls,row,style):
+def expose_globe(rgb,uv,rig,controls,row,style,*,rims=None):
     dst=rgb.copy()
     for side,(eye,control) in enumerate(zip(rig['eyes'],controls)):
         x,y=local(uv,eye)
@@ -113,6 +113,8 @@ def expose_globe(rgb,uv,rig,controls,row,style):
         arch=np.maximum(0,1-q*q)
         top=arch*(-1+.21*row[14])
         bottom=arch*(1-.55*row[14])
+        if rims is not None:
+            bottom=bottom+rims[side].edge(q)
         gate=smooth((b-top+.07)/.42)*smooth((bottom-b+.07)/.36)*smooth((1-abs(q))/.34)
         color=rgb[pts].astype('f')
         lum=gray(color)
