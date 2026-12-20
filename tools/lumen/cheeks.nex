@@ -1,0 +1,44 @@
+# Inspect the reference texture's signed lead over its nearest alternative.
+# Input rows contain tick, shot, turn flag, old lead, new lead.
+# A tie is inconclusive. No run of misses can cross a cut or an absent tick.
+use "../../lib/json.nex";
+fn main() {
+    let rows=json_parse(read("cheeks.json"));
+    assert(len(rows)>0 && len(rows)<=280);
+    let result=array(10);
+    let lost=array(2);
+    let prev=0-1;
+    let shot=0-1;
+    let i=0;
+    while i<len(rows) {
+        let r=rows[i];
+        assert(len(r)==5);
+        let t=r[0];let s=r[1];let turn=r[2];
+        assert(floor(t)==t && t>prev && t<280);
+        assert(floor(s)==s && s>=0 && s>=shot && s<280);
+        assert(turn==0 || turn==1);
+        let j=0;
+        while j<2 {
+            let margin=r[3+j];
+            assert(floor(margin)==margin && abs(margin)<=20000000);
+            if s!=shot || t!=prev+1 {lost[j]=0;}
+            let k=5*j;
+            if margin>0 {
+                result[k]=result[k]+1;
+                result[k+1]=result[k+1]+turn;
+                lost[j]=0;
+            } else {
+                lost[j]=lost[j]+1;
+                if lost[j]>result[k+2] {
+                    result[k+2]=lost[j];
+                    result[k+3]=t-lost[j]+1;
+                }
+                if margin==0 {result[k+4]=result[k+4]+1;}
+            }
+            j=j+1;
+        }
+        prev=t;shot=s;i=i+1;
+    }
+    print(result);
+    return 0;
+}

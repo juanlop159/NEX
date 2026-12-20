@@ -1,5 +1,7 @@
 # Una toma nocturna con foto, video y audio
 
+Después de rodar puedes [revisar párpados e iris y comprobar la mirada por ojo](OJOS.md) sin repetir la inferencia.
+
 Para un asistente con terminal en un ejecutor autorizado. La persona puede pedir *«Nai ve a Eli en el andén de noche. Quiero el giro, la música y cuatro fotos»*. El asistente traduce el pedido a [la gramática breve de Faro](../beacon/README.md). La interfaz admite dos personas y los ambientes de tren y muelle. El movimiento usa retratos neuronales y geometría aproximada.
 
 Prepara Go 1.23, Python 3.11, NumPy, Pillow, OpenCV con Haar, FFmpeg con H.264 y AAC y ffprobe. Consulta [los pesos verificados, sus licencias y los motores de inferencia](../neural/README.md) para el rodaje. Consulta el plan desde la raíz del repositorio.
