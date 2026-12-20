@@ -1,4 +1,4 @@
-"""Material of the visible cornea, in the first actor's moving eye frames."""
+"""Material of the visible cornea, in the selected actor's moving eye frames."""
 import json
 import subprocess
 
@@ -214,6 +214,24 @@ def illuminate(old,field,grid,hit,reflection,eye,row,lights,material,film=None,w
     return np.clip(sample.reshape(4,-1,3).mean(0),0,1)
 
 
+def anchors(nex,tmp,rows,role,mode='run'):
+    require(mode in ('run','interpret'),'invalid calibration engine')
+    payload=[rows[:,[0,1,11]].tolist(),int(role)]
+    (tmp/'front.json').write_text(json.dumps(payload,allow_nan=False))
+    try:
+        raw=subprocess.check_output([nex.resolve(),mode,HERE/'front.nex'],cwd=tmp,env=ENV,
+                                    stderr=subprocess.PIPE,timeout=30)
+    except subprocess.CalledProcessError as exc:
+        raise ValueError('missing front apertures') from exc
+    values=vector(raw.strip(),3)
+    ticks=list(map(int,values))
+    start,middle,end=ticks
+    require(list(values)==ticks and 0<=start<middle<end<len(rows) and
+            np.all(rows[start:end+1,0]==role) and
+            all(abs(rows[k,1])<5 and rows[k,11]<=.04 for k in ticks),'invalid front apertures')
+    return ticks
+
+
 class Cornea:
     def __init__(self,nex,tmp,chart,rows,load,wet=False,cue=None):
         self.nex,self.tmp,self.chart,self.rows=nex,tmp,chart,rows
@@ -237,11 +255,7 @@ class Cornea:
                 cols=slice(44+3*i,46+3*i)
                 travel=np.linalg.norm(aimed[:,cols]-rows[:,cols],axis=1)*1.14*eye[2]
                 self.shifts[:,i]=smooth(travel/chart.style['eyes'][i][2])
-        start=next(k for k,r in enumerate(rows) if r[0]==chart.role)
-        end=next((k for k in range(start,len(rows)) if rows[k,0]!=chart.role),len(rows))
-        front=[k for k in range(start,end) if abs(rows[k,1])<5 and rows[k,11]<=.04]
-        require(len(front)>=3,'missing front apertures')
-        ticks=[front[0],front[len(front)//2],front[-1]]
+        ticks=anchors(nex,tmp,rows,chart.role)
         samples=[(rows[k],full(chart.sample(rows[k])),load(k)) for k in ticks]
         eyes=zip(chart.rig['eyes'],chart.style['eyes'])
         self.fits=[fit(samples,e,a,i) for i,(e,a) in enumerate(eyes)]

@@ -400,3 +400,11 @@ pairs in two blind synthetic reviews of still sequences. It lost all three
 pairs for Luz, failing the per-actor criterion. Keep it out of the renderer.
 Check the duplicate lash on Nai and the flash on reopening before another
 blind test with a new motion path and new actors.
+
+[Reverse angle](tools/lumen/MIRADA.md#plano-y-contraplano) isolates the two
+performers and their light fits on one timeline. Keep both independent RGB
+passes and all six stereo excerpts as controls. Compare the Ubuntu run to
+the Mac before promotion. Correct the pale full closure in Iria 70 and
+lateral hair stretching in Eli 142. A shutter study won 3 of 9 blinded
+development pairs and a narrower variant won 6 of 9, below the 7 of 9
+criterion. Neither won a single Iria pair. Both remain outside this beta.

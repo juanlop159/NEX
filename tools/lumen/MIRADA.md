@@ -30,6 +30,36 @@ A la izquierda se ve el control. A la derecha, las pestañas experimentales. Lee
 
 La demo equivale a la orden de abajo usando `tools/lumen/iria/set` y `tools/lumen/iria/cast`. Para cambiar la mirada o elegir otro instante, usa directamente los argumentos de la toma. Para comprobar el origen contra una copia conservada del artefacto 17347416601 usa `python3 tests/lumen_sample.py scene.zip`. Esta comprobación adicional necesita el ZIP original de GitHub.
 
+## Plano y contraplano
+
+Desde la raíz, después de compilar, prueba una dirección para dos personajes. Cada orden escribe en una carpeta nueva.
+
+```sh
+./ojos --demo -o duo
+./muestra --demo --actor eli -o eli
+```
+
+Abre `duo/kit/film.mp4` con audio. Iria acerca la mirada al acento de la música. Al volver a cuadro, cada personaje acerca la mirada con el reflejo de las luces al 65 %. En `eli/ojos.png` puedes localizar los cierres de Eli en los cuadros 126, 226 y 270. Entra en `eli/226/pestanas` para escuchar y ver el segundo que rodea ese cierre. En `duo/kit` también están las fotos y cuatro WAV, incluida la mezcla.
+
+| Iria, cuadro 66 | Eli, cuadro 142 |
+|---|---|
+| ![Iria mira hacia la derecha bajo luz de calle](measurements/contraplano/iria-066.png) | ![Eli mira hacia la izquierda bajo luz azul](measurements/contraplano/eli-142.png) |
+
+La prueba utiliza la actuación incluida, decodifica el H.264 y vuelve a codificar el resultado. El programa [front.nex](front.nex) elige tres vistas frontales con los ojos abiertos en una misma toma de cada personaje. Usa los cuadros 0, 27 y 48 de Iria y 82, 93 y 104 de Eli. Cada ojo conserva su ajuste de luz y material durante el giro. Los dos personajes comparten el reloj y el sonido. Puedes cambiar la dirección con la versión larga.
+
+```sh
+./ojos tools/lumen/iria/set --video --cache tools/lumen/iria/cast --pestanas --mirada cerca@acento,cerca@regreso:65 --respuesta cerca@regreso:65 -o duo
+```
+
+`--mirada` dirige al personaje principal o al que elijas con `--actor`. `--respuesta` dirige al otro. Omítela para editar solo uno. El uso de `--base` para ahorrar trabajo se limita a la edición de un personaje a la vez. Para probar la recuperación en otra carpeta usa `./ojos --demo --pause 127 -o ensayo` y después `./ojos --demo --resume -o ensayo`. Mantén la misma versión del código y las entradas. Una instrucción cambiada invalida la reanudación.
+
+[Resultados en Mac M4](measurements/contraplano/duo.json) y [prueba reproducible](../../tests/lumen_dialogue.py)
+
+- Con el mismo nombre de salida, la orden corta ocupa 8 tokens y la larga 49 en `o200k_base`. La comparación cubre el texto de la orden. Omite instalación, conversación, adjuntos, ejecución y respuesta. Las dos órdenes produjeron los mismos 280 cuadros RGB y el mismo MP4 byte por byte.
+- Los 147 cuadros de Iria y los 133 de Eli coinciden con sus pases individuales. Los seis fragmentos en `pestanas` coinciden en 120 cuadros RGB previos a la compresión y conservan la mezcla estéreo de cada intervalo. Los clips se codifican por separado.
+- Al cambiar solo el regreso de Eli desde una mirada de escena se pudieron reutilizar 266 de los 280 cuadros. Se procesaron los 14 restantes. Es un caso medido con estos gestos.
+- Revisa el cierre de Iria en 69–72, la pérdida de contorno junto a la oreja en 66 y las canas estiradas de Eli en 142. La identidad se conserva en los datos de cada actuación. Juzgar el parecido visual requiere ver los planos. La prueba no mide la calidad de un generador de video desde texto.
+
 ## Cierres
 
 Pide a un asistente con terminal que compare los parpadeos durante el giro y al regresar al personaje. Para reproducir la prueba con una [toma portátil de Iria y Eli](https://github.com/juanlop159/NEX/actions/runs/50574183579), usa la carpeta de la escena como `set` y la de reparto como `cast`. En una sesión nueva con este código y el entorno de Toma ejecuta lo siguiente.

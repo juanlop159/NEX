@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Revisit the first character's gaze and blink from a completed NEX night take."""
+"""Direct one or both characters' eyes from a completed NEX night take."""
 import argparse
 import fcntl
 import json
@@ -16,8 +16,26 @@ sys.dont_write_bytecode=True
 os.environ['NEX_NO_UPDATE']='1'
 
 
+def demo(argv):
+    from bundled import SCORES,bundled
+    p=argparse.ArgumentParser(prog='./ojos --demo',allow_abbrev=False,
+        description='Direct both sides of the bundled scene and export the film.')
+    p.add_argument('-o','--out',required=True)
+    p.add_argument('--nex')
+    p.add_argument('--pause',type=int)
+    p.add_argument('--resume',action='store_true')
+    args=p.parse_args(argv)
+    root=bundled(p)
+    return [str(root/'set'),'--video','--cache',str(root/'cast'),'--pestanas',
+            '--mirada',SCORES['iria'],'--respuesta',SCORES['eli'],
+            '--out='+args.out,*(['--nex='+args.nex] if args.nex is not None else []),
+            *(['--pause',str(args.pause)] if args.pause is not None else []),
+            *(['--resume'] if args.resume else [])]
+
+
 def parse():
-    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False,
+        epilog='Try both actors with ./ojos --demo -o film')
     p.add_argument('scene',type=Path,help='toma job, or the turn folder with --control')
     p.add_argument('-o','--out',type=Path,required=True)
     p.add_argument('--control',type=Path)
@@ -26,6 +44,8 @@ def parse():
     mode=p.add_mutually_exclusive_group()
     from fixation import options,parse as cue
     options(p,mode)
+    p.add_argument('--actor',type=str.lower,help='one named actor from the take, default is the graded actor')
+    p.add_argument('--respuesta',metavar='SCORE',help='direct the other actor with a second --mirada score')
     p.add_argument('--pestanas',action='store_true',help='experimental contact shadow and lash detail during blinks')
     mode.add_argument('--lids-only',action='store_true',help='leave open eyes alone')
     mode.add_argument('--skin',action='store_true',help='estimate surface relief from seven views of the first shot')
@@ -37,8 +57,15 @@ def parse():
     p.add_argument('--pause',type=int)
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
     p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
-    a=p.parse_args()
+    argv=sys.argv[1:]
+    a=p.parse_args(demo(argv[1:]) if argv[:1]==['--demo'] else argv)
     cue(p,a)
+    if a.respuesta is not None:
+        if not a.mirada or a.base:
+            p.error('--respuesta requires --mirada and a fresh pair of lens solutions')
+        second=argparse.Namespace(mirada=a.respuesta,reflejo=a.reflejo)
+        cue(p,second)
+        a.respuesta=second.mirada
     a.cornea=a.cornea or a.wet
     if not __debug__ or not a.nex.is_file() or a.nex.is_symlink() or not os.access(a.nex,os.X_OK):
         p.error('build NEX with --scene and enable assertions')
@@ -82,6 +109,10 @@ def main():
     fd=os.open(dest,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
     try:
         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        # A rejected cue or interruption before the first checkpoint can
+        # leave only an empty destination. Start it again under this lock.
+        if a.resume and not os.listdir(fd):
+            a.resume=False
         require(not a.out.is_symlink() and not os.path.lexists(dest/'kit'),'invalid or finished job')
         with tempfile.TemporaryDirectory(dir=dest) as temp:
             if (a.out/'result.json').exists():

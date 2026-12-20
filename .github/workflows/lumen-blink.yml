@@ -1,7 +1,7 @@
 name: NEX blink material
 on:
   push:
-    branches: [beta/lumen-pestanas, beta/lumen-umbral]
+    branches: [beta/lumen-pestanas, beta/lumen-umbral, beta/lumen-contraplano]
     paths: ['.github/workflows/lumen-blink.yml', 'muestra', 'ojos', 'tools/lumen/**', 'tests/lumen_*.py']
   workflow_dispatch:
 permissions:
@@ -36,6 +36,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_performer.py "$EXE" | tee evidence/calibration.json
           python tests/lumen_review_sheet.py "$EXE" | tee evidence/layout.json
           python tests/lumen_reuse.py | tee evidence/guards.json
           python tests/lumen_lashes.py "$EXE" | tee evidence/schedule.json
@@ -71,6 +72,32 @@ jobs:
           python tests/lumen_lashes.py "$EXE" --jobs base blink "$ctrl" "$cast" "$scene/kit" --checkpoint evidence/pause.json --pairs evidence/pairs | tee evidence/checks.jsonl
           python tests/lumen_review_sheet.py "$EXE" --job evidence/pairs base/turn blink/turn | tee evidence/regions.json
           python tests/lumen_lashes.py "$EXE" --host evidence/archive | tee evidence/host.json
+      - name: Direct the reverse angle, restore the pair and verify every frame
+        run: |
+          scene=tools/lumen/iria/set
+          cast=tools/lumen/iria/cast
+          actor=("$scene" --video --cache "$cast" --nex "$EXE" --actor eli)
+          if ./muestra "${actor[@]}" acento -o missing 2> evidence/missing.log; then exit 1; fi
+          grep -F 'actor is off screen at focus' evidence/missing.log
+          test ! -e missing
+          ./muestra --demo --actor eli -o evidence/eli
+          ./muestra "${actor[@]}" cierres --mirada escena -o neutral-pairs
+          ./ojos "${actor[@]}" --mirada escena --pestanas -o neutral
+          python tests/lumen_performer.py "$EXE" --job "$scene" "$cast" neutral-pairs neutral | tee evidence/performer.jsonl
+          ./muestra "${actor[@]}" partitura --pestanas --mirada cerca@regreso:65 -o views
+          ./ojos "${actor[@]}" --pestanas --mirada cerca@regreso:65 -o answer
+          ./ojos "${actor[@]}" --pestanas --mirada cerca@regreso:65 --base neutral -o saved
+          /usr/bin/time -v -o evidence/duo-start.time ./ojos --demo --pause 127 -o both
+          cp both/turn/progress.json evidence/duo-pause.json
+          if ./ojos "$scene" --video --cache "$cast" --mirada cerca@acento,cerca@regreso:65 --respuesta cerca@regreso:64 --pestanas --resume -o both 2> evidence/bad.log; then exit 1; fi
+          grep -F 'changed resume request' evidence/bad.log
+          cmp both/turn/progress.json evidence/duo-pause.json
+          /usr/bin/time -v -o evidence/duo-end.time ./ojos --demo --resume -o both
+          python tests/lumen_dialogue.py "$EXE" "$scene" "$cast" both blink answer --checkpoint evidence/duo-pause.json --return-shot neutral saved views --previews demo evidence/eli | tee evidence/duo.jsonl
+          cp -R both/kit evidence/duo
+          python tools/lumen/print_audio.py evidence/duo > evidence/mix.json
+          python tools/lumen/print_audio.py evidence/duo --verify > evidence/sound.json
+          cmp evidence/mix.json evidence/sound.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

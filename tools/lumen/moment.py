@@ -42,12 +42,8 @@ def needed(a,ticks,rows,index,painter,tmp):
         if rows[k,0]==index:
             keys.update(int(i) for i in painter.motion[k,:2] if i>=0)
     if a.cornea:
-        # The three open apertures used for calibration in Cornea.
-        begin=next(k for k,row in enumerate(rows) if row[0]==index)
-        end=next((k for k in range(begin,len(rows)) if rows[k,0]!=index),len(rows))
-        front=[k for k in range(begin,end) if abs(rows[k,1])<5 and rows[k,11]<=.04]
-        require(len(front)>=3,'missing front apertures')
-        keys.update((front[0],front[len(front)//2],front[-1]))
+        from cap import anchors
+        keys.update(anchors(a.nex,tmp,rows,index))
     if a.skin:
         from surface_detail import poses
         keys.update(poses(a.nex,tmp,rows,index))
@@ -139,7 +135,7 @@ def windows(a,tmp,rows,idx,sample,track=None):
     return result
 
 
-def produce(a,tmp):
+def produce(a,tmp,*,create=False):
     manifest=a.source/'result.json'
     require(not manifest.is_symlink() and manifest.is_file() and
             manifest.stat().st_size<2**20,'invalid source manifest')
@@ -154,12 +150,15 @@ def produce(a,tmp):
     elif paired:
         neutral=dict(start=-1,stop=-1,reflection=a.mirada['reflection'])
         variants.insert(0,('escena',SimpleNamespace(**dict(vars(a),mirada=neutral))))
-    chart=Geometry(a.nex,a.cache,original,specs,idx,record['identity']['lumen']['subject'])
+    performer=getattr(a,'performer',record['identity']['lumen'])
+    chart=Geometry(a.nex,a.cache,original,specs,idx,performer['subject'])
     images={}
     receipts={}
     try:
         painter=Eyelids(a.nex,chart,rows,images.__getitem__,lashes=getattr(a,'pestanas',False))
         blocks=windows(a,tmp,rows,idx,sample,painter.motion)
+        if getattr(a,'actor',None) is not None:
+            require(all(rows[k,0]==idx for _,k,_ in blocks),'actor is off screen at focus')
         groups=[needed(a,range(i,j),rows,idx,painter,tmp) for i,_,j in blocks]
         if blinks:
             # The legacy partial pose can reference the following open
@@ -217,6 +216,9 @@ def produce(a,tmp):
     if blinks:
         from blink_sheet import sheet
         sheet(a.nex,tmp,[tag for tag,_ in variants],receipts,changes)
+    if create:
+        a.out.mkdir()
+    if blinks:
         for name in ('ojos.png','ojos.json'):
             os.link(tmp/name,a.out/name)
     for (focus,tag),receipt in receipts.items():

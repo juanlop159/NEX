@@ -65,13 +65,17 @@ def audit(exe,folder,turn,ctrl,label,n):
     assert a['programs']==b['programs']
     assert set(doc['programs'])=={'muestra','moment.py','moment.nex','listen.py','listen.nex'}
     assert all(a.get(k,False)==b.get(k,False) for k in
-               ('skin','cornea','wet','fixation','input','control','lids_only','pestanas'))
+               ('skin','cornea','wet','fixation','input','control','lids_only','pestanas','performer'))
     for name,sha in doc['programs'].items():
         assert (HERE/name if name!='muestra' else HERE.parents[1]/name).is_file()
         assert digest(HERE/name if name!='muestra' else HERE.parents[1]/name)==sha
     score,_,rows,cue=control(exe,ctrl)
     ident=full['identity']
-    role=ident['take']['job']['pair'].index(ident['lumen']['actor'])
+    pair=ident['take']['job']['pair']
+    actor=b.get('performer',ident['lumen'])['actor']
+    role=pair.index(actor)
+    if 'performer' in b:
+        assert b['performer']['role']==role
     slots=[k for k in range(280) if rows[k,0]==role]
     if label=='parpadeo':
         focus=max(slots,key=lambda k:rows[k,11])
