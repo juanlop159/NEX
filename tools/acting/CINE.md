@@ -96,3 +96,23 @@ Si ya tienes una noche guardada con el mismo ejecutable y los estados necesarios
 El programa protege la llegada a `alerta` o `alert`. Si un cierre interfiere, busca otro momento en los siguientes 18 cuadros y después en los anteriores. Conserva el número de parpadeos y un intervalo mínimo de ocho cuadros entre sus picos. La luz de la piel entra en una curva gradual alrededor del nivel 220 de 255 antes de añadir lluvia y reflejos de los ojos. Con `--cine`, la porción visible del iris conserva más textura mientras avanza el párpado. No reutilices un plan guardado con un código distinto. El plan identifica su versión de los programas.
 
 [Ver el caso de Eli, los cuadros y las mediciones](https://github.com/juanlop159/NEX/tree/beta/lumen-latitud/tools/acting/study/platform). El diagnóstico exige primero reproducir el defecto en la toma de control. Las ventanas de píxeles de esa prueba son específicas de esa composición. En otros encuadres se deben medir por separado.
+
+## Repetir la toma con intención
+
+Después de rodar el proyecto de Eli, estas órdenes permiten dirigir otra actuación sobre la misma escena. Usa carpetas de salida nuevas.
+
+```sh
+./actua ../p
+./actua ../p ../prueba -s -f 0,5,20,73,91,159 --weights "$NEX_WEIGHTS"
+./actua ../p ../g -s --weights "$NEX_WEIGHTS"
+```
+
+La primera orden comprueba la toma y devuelve el guion. La segunda genera seis fotos en cada encuadre sin película ni mezcla. La tercera escribe `../g/toma/film.mp4`, las cuatro pistas WAV y `../g/ancho/film.mp4`. Elige `-s` para el andén con señal, `-a` para el encuadre ancho sin señal u omite ambos si sólo quieres el cuadrado. Funciona también con una carpeta de rodaje terminada. Si el decodificador verificado ya se encuentra en la carpeta habitual de pesos, omite `--weights`.
+
+`actua` acepta una toma Cine original o con `vivo` y el mismo ejecutable de NEX que la rodó. Usa las huellas de la toma, el actor y el sonido. La dirección y la iluminación se recalculan. Para ejecutar en otra arquitectura lleva el plan y genera la toma base en el destino. Usa sólo proyectos de confianza. La nueva toma reutiliza los estados neuronales del actor y el fondo y requiere decodificar las imágenes. El coste adicional de U-Net es cero.
+
+Para cambiar el texto, añade `gesto` o `act` al final de la dirección, después de `largo` si lo usas. Incluye la protección del parpadeo de `vivo`. No combines esos dos modos. El NEX de `gesture.nex` adelanta la mirada a la cabeza, separa los tiempos de las cejas y los labios y relaja la mandíbula al volver a la calma. El modelo de boca está pensado para expresiones cerradas. Para mover la cámara sobre fotos sueltas, pasa a `plano` la opción `--boceto --foto` y exactamente los mismos índices en el mismo orden. Acepta de 1 a 16 fotos sin caché.
+
+En la prueba de Eli con el decodificador en su ruta habitual, `./actua p g -s` usó 7 tokens frente a 48 al escribir las dos órdenes equivalentes. Se midió sólo el texto de las órdenes con o200k_base. Repite el conteo desde el repositorio con `python3 tests/acting_retake.py ../p ../prueba/toma --tokens` si tienes tiktoken. [Ver las dos películas y los límites del ensayo](https://github.com/juanlop159/NEX/tree/beta/lumen-gesto/tools/acting/study/gesture).
+
+Antes de invertir tiempo en otra actuación, prueba `./actua ../p -r`. Acepta también `../p/rodaje/noche`. Si devuelve `check_mouth=true`, comprueba si el retrato ya muestra los dientes aunque el guion pida duda, calma o alerta. La señal busca una franja clara entre zonas más oscuras de la boca. Puede confundir un reflejo y puede pasar por alto una sonrisa. Es una advertencia, jamás autoriza otro render ni cambia el personaje. Se muestra también en el plan de repetición cuando se activa.

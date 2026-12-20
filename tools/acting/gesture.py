@@ -77,6 +77,9 @@ def displacement(uv,rig,offsets,packet):
         u=((x-cx)*c+(y-cy)*s)/r
         v=((y-cy)*c-(x-cx)*s)/r
         rim=smooth((1.64-abs(u))/.57)*smooth((1.23-abs(v))/.64)
+        # Preserve the contact line in closed-mouth performances. Stretch
+        # the tissue around it, tapering into the jaw and mobile corners.
+        rim*=1-smooth((.92-abs(u))/.36)*smooth((.39-abs(v-.05))/.25)
         corners=packet[3]*np.exp(-3*(u+.83)**2)+packet[4]*np.exp(-3*(u-.83)**2)
         dy=corners*np.exp(-3.9*v*v)+packet[5]*smooth((v+.18)/.43)*np.exp(-1.28*u*u-1.5*v*v)
         dx=packet[6]*u*np.exp(-.61*u*u-2.1*v*v)

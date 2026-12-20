@@ -1,0 +1,50 @@
+{
+  "review": {
+    "check_mouth": true,
+    "unet": 0
+  },
+  "square": {
+    "decode": {
+      "aac_bytes": 2691072,
+      "max_frame_mae": 1.3837687174479167,
+      "rgb": "d1fb35c23e502c197e5fb7c8c5b5efde2f79d07e74f1a98da73b36acc7cfbd3d"
+    },
+    "first_nonzero": 218402,
+    "mp4": "84c66846dba99add30a9ab802064ec713ba402b4bdd8d7926dec6e1d4be94536",
+    "parent": "9d74c6ed530af7002b3de5f8144b45123f27d93ad49ea56c523be6a190aa0256",
+    "photos": 16,
+    "plan": {
+      "accent": 91,
+      "beats": [
+        28,
+        98,
+        238
+      ],
+      "fps": 20,
+      "frames": 280,
+      "line": "der17 alerta izq15 dudax2 frente sonrie cuerdas largo gesto",
+      "samples": 672000,
+      "turns": [
+        17.0,
+        -15.0,
+        0.0
+      ],
+      "unet": 0,
+      "version": "nex-direction/1",
+      "voice": 1
+    },
+    "reused": 16,
+    "samples": 672000,
+    "steps": 0.6704895370964152
+  },
+  "wide": {
+    "aac_packets_sha256": "6cda3954bd84ef71fc1a4a1a2cdd6145a58610ff2e75a8b485a7c1acdf74183b",
+    "frames": 280,
+    "last_frame_mae": 0.9374616165910808,
+    "max_frame_mae": 1.0933418072089947,
+    "mp4": "8c7fe8858929a86d9e8816681ed520132b8f6cbbb65b67dc5b617cfc66b75ca4",
+    "packets": 658,
+    "rgb": "eb2aa8330b117194a2aae5a59ce2cc4220057530cfee06be305ea9ad542aee82",
+    "samples": 672000
+  }
+}

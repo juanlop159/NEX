@@ -63,6 +63,15 @@ def surface(tracks):
     assert gaze(row,6.,rig,style)[0]==0 and gaze(row,-6.,rig,style)[0]<0
     y,x=np.mgrid[-80:180,:160].astype('f')
     uv=np.stack([x,y],axis=-1)
+    # A closed mouth must keep its central contact line during the alert.
+    # Probe in the rolled reference frame so a vertical-only fix won't pass.
+    u,v=np.meshgrid(np.linspace(-.54,.54,30),np.linspace(-.06,.16,12))
+    c,s=np.cos(-.08),np.sin(-.08)
+    seal=np.stack([80+26*(u*c-v*s),132+26*(v*c+u*s)],axis=-1)
+    for p in (tracks[0][23],tracks[1][23],tracks[0][76],tracks[0][-1]):
+        assert np.array_equal(displacement(seal,rig,[.72,1.25],p),seal)
+        corners=np.array([[58.,134.],[102.,130.],[80.,145.]])
+        assert np.max(abs(displacement(corners,rig,[.72,1.25],p)-corners))>.2
     minimum=1.
     for p in np.unique(np.concatenate(tracks)[:,1:],axis=0):
         moved=displacement(uv,rig,[.72,1.25],np.r_[0,p])

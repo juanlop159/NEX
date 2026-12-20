@@ -16,6 +16,44 @@ os.environ['NEX_NO_UPDATE']='1'
 plain=runpy.run_path(str(ROOT/'rueda'))['plain']
 
 
+def mouth_band(image,mouth):
+    """Flag a wide light band between darker lips. Advisory, not emotion recognition."""
+    import numpy as np
+    from performance import require
+    x,y,r,t=map(float,mouth)
+    require(12<=r<=120 and abs(t)<=1 and 0<=x<512 and 0<=y<512,'invalid mouth')
+    v,u=np.mgrid[-.55:.75:41j,-.8:.8:41j]
+    c,s=np.cos(t),np.sin(t)
+    xx=np.rint(x+(u*c-v*s)*r).astype(int)
+    yy=np.rint(y+(u*s+v*c)*r).astype(int)
+    require(xx.min()>=0 and xx.max()<512 and yy.min()>=0 and yy.max()<512,'mouth outside portrait')
+    rgb=image[yy,xx].astype('f')
+    # Three adjacent narrow strips must agree across most of the mouth.
+    # Exclude a uniformly pale crop and points of specular light.
+    pale=((rgb.min(axis=2)>=155)&(np.ptp(rgb,axis=2)<=60)).mean(axis=1)
+    tone=np.median(rgb.mean(axis=2),axis=1)
+    for j in range(11,32):
+        if min(pale[j-1:j+2])>=.6 and min(tone[j-1:j+2])>=max(
+                min(tone[j-10:j-2]),min(tone[j+3:j+10]))+32:
+            return True
+    return False
+
+
+def review(night):
+    import numpy as np
+    from PIL import Image
+    from performance import digest,manifest,require
+    record=manifest(plain(night/'result.json'))
+    info=plain(night/'production.json')
+    portrait=plain(night/'assets/actor/subject.png')
+    require(record['version']=='nex-night-assets/1' and record['production']==digest(info),'changed night')
+    fit=manifest(info)['fit']
+    require(record['stages'][0]['image']==fit['subject']==digest(portrait),'changed portrait')
+    with Image.open(portrait,formats=['PNG']) as image:
+        require(image.size==(512,512) and image.mode=='RGB','invalid portrait')
+        return mouth_band(np.asarray(image),fit['rig']['mouth'])
+
+
 def script(root,exe):
     # Treat the previous program as data. Use the current director, never
     # instructions, filenames, binaries or model paths supplied by a receipt.
@@ -60,6 +98,11 @@ def run(a,exe):
     from performance import manifest,require,publish
     source=plain(a.source)
     root=plain(source/'rodaje') if (source/'rodaje').exists() else source
+    if a.revisa:
+        require(not (a.out or a.foto is not None or a.ancho or a.senal or a.weights),
+                'review cannot render')
+        night=plain(root/'noche') if (root/'noche').is_dir() else root
+        return dict(unet=0,check_mouth=review(night))
     def verify():
         if root!=source:
             job=manifest(plain(source/'job.json'))
@@ -69,6 +112,8 @@ def run(a,exe):
     info=verify()
     line=info['plan']['line']
     summary=dict(line=line,frames=info['plan']['frames'],unet=0)
+    if review(plain(root/'noche')):
+        summary['check_mouth']=True
     if not a.out:
         require(not (a.foto is not None or a.senal or a.ancho or a.weights),'export options require a new output')
         return summary
@@ -118,6 +163,7 @@ if __name__=='__main__':
     view=p.add_mutually_exclusive_group()
     view.add_argument('-s','--senal',action='store_true',help='also build the wide wet platform and signal')
     view.add_argument('-a','--ancho',action='store_true',help='also build the wide camera')
+    p.add_argument('-r','--revisa',action='store_true',help='check for a bright mouth band in a night, shoot or project')
     p.add_argument('-f','--foto',help='only these frame indices, comma separated')
     p.add_argument('--weights',type=Path,help='folder of verified decoder weights')
     args=p.parse_args()
