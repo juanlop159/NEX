@@ -1,5 +1,7 @@
 # Dirigir un retrato · beta
 
+[Diagnóstico de pupilas dobles y segunda medición del iris en Ubuntu ARM](IRIS_EDGES.md)
+
 Para crear también la persona y el escenario desde texto, empieza por [una toma con rueda](RUEDA.md).
 
 Pídele a un asistente con terminal que haga dudar a una persona mirando a la izquierda, la haga sonreír durante más tiempo al girar a la derecha y termine de frente en calma. Que primero te muestre tres fotos y, si la actuación te convence, termine el video con piano. Esta es la traducción a NEX. Funciona sin datos de una persona real.

@@ -2,18 +2,25 @@
 # Compare a dark core with BOTH scleral shoulders. Five chords through
 # each candidate reduce sensitivity to a catchlight or an eyelash.
 use "../../lib/json.nex";
-fn level(p,x,y,t,d) {
+fn level(p,mode,x,y,t,d) {
     let u=floor(x+d); let v=floor(y+t*d);
     if u<0 || u>=512 || v<0 || v>=512 { return 0; }
     let k=3*(512*v+u);
+    if mode!=0 { return p[k]; }
     return .65*p[k]+.28*p[k+1]+.07*p[k+2];
 }
-fn side(p,x,y,t,r,core) {
-    let edge=(level(p,x,y,t,1.01*r)+level(p,x,y,t,1.24*r)+level(p,x,y,t,1.47*r))/3;
-    let inside=(level(p,x,y,t,.47*r)+level(p,x,y,t,.65*r))/2;
+fn side(p,mode,x,y,t,r,core) {
+    if mode==2 {
+        # Radial rise on each side of the iris, independent of the core.
+        let outer=level(p,mode,x,y,t,1.08*r)+level(p,mode,x,y,t,1.24*r)+level(p,mode,x,y,t,1.40*r);
+        let inner=level(p,mode,x,y,t,.50*r)+level(p,mode,x,y,t,.66*r)+level(p,mode,x,y,t,.82*r);
+        return (outer-inner)/3;
+    }
+    let edge=(level(p,mode,x,y,t,1.01*r)+level(p,mode,x,y,t,1.24*r)+level(p,mode,x,y,t,1.47*r))/3;
+    let inside=(level(p,mode,x,y,t,.47*r)+level(p,mode,x,y,t,.65*r))/2;
     return edge-(.68*core+.32*inside);
 }
-fn locate(p,box,prior) {
+fn locate(p,box,prior,mode) {
     assert(len(box)==5 && len(prior)==3);
     let x=box[0]; let y=box[1]; let w=box[2]; let h=box[3]; let t=box[4];
     let r=prior[2];
@@ -37,8 +44,9 @@ fn locate(p,box,prior) {
                 let q=0-2; let score=0; let support=0;
                 while q<=2 {
                     let z=v+.26*q*h;
-                    let core=(level(p,u,z,t,0-.42*rad)+level(p,u,z,t,0-.2*rad)+level(p,u,z,t,0)+level(p,u,z,t,.2*rad)+level(p,u,z,t,.42*rad))/5;
-                    let a=side(p,u,z,t,rad,core); let b=side(p,u,z,t,0-rad,core);
+                    let core=0;
+                    if mode!=2 { core=(level(p,mode,u,z,t,0-.42*rad)+level(p,mode,u,z,t,0-.2*rad)+level(p,mode,u,z,t,0)+level(p,mode,u,z,t,.2*rad)+level(p,mode,u,z,t,.42*rad))/5; }
+                    let a=side(p,mode,u,z,t,rad,core); let b=side(p,mode,u,z,t,0-rad,core);
                     let lo=min(a,b);
                     let signal=.8*lo+.2*min(max(a,b),lo+45);
                     if signal>13 { support=support+1; }
@@ -71,8 +79,32 @@ fn locate(p,box,prior) {
     best[5]=best[3]-alt;
     return best;
 }
+fn supported(a,eye) {
+    return a[3]>=20 && a[4]>=3 && a[0]>1.6*eye[2] && a[0]<512-1.6*eye[2];
+}
 fn credible(a,eye) {
-    return a[3]>=20 && a[4]>=3 && a[5]>=4 && a[0]>1.6*eye[2] && a[0]<512-1.6*eye[2];
+    return supported(a,eye) && a[5]>=4;
+}
+fn geometry(a,b,separation) {
+    let delta=b[0]-a[0]-separation;
+    return abs(delta)<=.13*separation && max(a[2],b[2])<1.5*min(a[2],b[2]);
+}
+fn agrees(a,b,r) {
+    let dx=a[0]-b[0]; let dy=a[1]-b[1];
+    return dx*dx+dy*dy<=.45*.45*r*r;
+}
+fn confirm(p,box,prior,first) {
+    # A nearby dark crease can be stronger in green than in red.
+    # Red core and edge must each win a full search, including the
+    # runner-up margin, and agree with each other and the initial peak.
+    let core=locate(p,box,prior,1);
+    if credible(core,box) && agrees(first,core,prior[2]) {
+        let edge=locate(p,box,prior,2);
+        if credible(edge,box) && agrees(edge,core,prior[2]) && agrees(first,edge,prior[2]) {
+            return core;
+        }
+    }
+    return array(6);
 }
 fn main() {
     let im=image_read("subject.png");
@@ -80,10 +112,21 @@ fn main() {
     let pair=json_parse(read("pair.json"));
     assert(len(pair)==2 && len(pair[0])==2 && len(pair[1])==2);
     let l=pair[0][0]; let r=pair[0][1];
-    let a=locate(im[2],l,pair[1][0]); let b=locate(im[2],r,pair[1][1]);
+    let a=locate(im[2],l,pair[1][0],0); let b=locate(im[2],r,pair[1][1],0);
     let separation=r[0]-l[0]; assert(separation>l[2]+r[2]);
-    let delta=b[0]-a[0]-separation;
-    let ok=credible(a,l) && credible(b,r) && abs(delta)<=.13*separation && max(a[2],b[2])<1.5*min(a[2],b[2]);
+    # Retry only one uncertain margin. Unsupported, tied and geometrically
+    # incompatible pairs stay inconclusive. Keep the good eye unchanged.
+    if supported(a,l) && supported(b,r) && geometry(a,b,separation) && min(a[5],b[5])>0 && credible(a,l)!=credible(b,r) {
+        let left=confirm(im[2],l,pair[1][0],a);
+        if credible(left,l) {
+            let right=confirm(im[2],r,pair[1][1],b);
+            if credible(right,r) && geometry(left,right,separation) {
+                if credible(a,l) && geometry(a,right,separation) { b=right; }
+                else { if credible(b,r) && geometry(left,b,separation) { a=left; } }
+            }
+        }
+    }
+    let ok=credible(a,l) && credible(b,r) && geometry(a,b,separation);
     print(a); print(b);
     if ok { print(1); } else { print(0); }
     return 0;

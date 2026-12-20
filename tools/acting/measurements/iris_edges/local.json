@@ -1,0 +1,216 @@
+{
+  "parent": "06e21f6902ad0b375a8ed154528db930054ed99d",
+  "platform": "darwin-arm64",
+  "fixed_portrait": {
+    "iris": {
+      "version": "nex-iris/1",
+      "status": "bilateral",
+      "applied": true,
+      "candidates": [
+        [
+          245.5,
+          178.75,
+          6.635616,
+          29.38940513327674,
+          4.0,
+          5.645937814348137
+        ],
+        [
+          331.5,
+          169.0,
+          8.533824000000001,
+          49.74643564311511,
+          5.0,
+          22.75875986106802
+        ]
+      ],
+      "apertures": [
+        [
+          244.6,
+          178.65,
+          17.86,
+          5.9831,
+          -0.12750955821523824
+        ],
+        [
+          329.16,
+          168.8,
+          20.748,
+          6.95058,
+          -0.12750955821523824
+        ]
+      ],
+      "centres": [
+        [
+          245.5,
+          178.75,
+          6.635616
+        ],
+        [
+          331.5,
+          169.0,
+          8.533824000000001
+        ]
+      ]
+    },
+    "plan": {
+      "version": "nex-direction/1",
+      "line": "izq15 duda der12 alerta frente calma pad",
+      "frames": 160,
+      "fps": 20,
+      "samples": 384000,
+      "unet": 0,
+      "turns": [
+        -15.0,
+        12.0,
+        0.0
+      ],
+      "voice": 2,
+      "beats": [
+        23,
+        76,
+        130
+      ],
+      "accent": 52
+    },
+    "samples": [
+      {
+        "tick": 0,
+        "pixels": 760,
+        "old_site_gain": 66.89583333333333,
+        "iris_drop": 54.166666666666664
+      },
+      {
+        "tick": 23,
+        "pixels": 774,
+        "old_site_gain": 64.41666666666667,
+        "iris_drop": 53.458333333333336
+      },
+      {
+        "tick": 76,
+        "pixels": 779,
+        "old_site_gain": 27.041666666666668,
+        "iris_drop": 16.583333333333332
+      },
+      {
+        "tick": 130,
+        "pixels": 778,
+        "old_site_gain": 65.14583333333333,
+        "iris_drop": 48.333333333333336
+      }
+    ]
+  },
+  "registration": {
+    "centres": [
+      [
+        245.5,
+        178.75,
+        6.635616,
+        29.38940513327674,
+        4.0,
+        5.645937814348137
+      ],
+      [
+        331.5,
+        169.0,
+        8.533824000000001,
+        49.74643564311511,
+        5.0,
+        22.75875986106802
+      ]
+    ],
+    "mirror": true,
+    "engines": 2,
+    "negative": 3
+  },
+  "metal": {
+    "take": {
+      "frames": 160,
+      "reused": 0,
+      "unet": 0,
+      "samples": 384000,
+      "backend": "metal",
+      "minimum_step": 0.45164305688695094
+    },
+    "control": {
+      "frames": 160,
+      "reused": 6,
+      "unet": 0,
+      "samples": 384000,
+      "backend": "metal",
+      "minimum_step": 0.45164305688695094
+    },
+    "comparison": {
+      "frames": 160,
+      "closed": [
+        54,
+        55,
+        79,
+        80,
+        132,
+        133
+      ],
+      "visible": 148,
+      "centres": [
+        [
+          245.5,
+          178.75,
+          6.678152
+        ],
+        [
+          331.5,
+          169.625,
+          8.588528
+        ]
+      ],
+      "old": [
+        [
+          246.47699,
+          179.2693,
+          8.164
+        ],
+        [
+          319.0,
+          168.2307,
+          8.164
+        ]
+      ],
+      "subject": "715df5ab38fb8816e6021a4f2b7ea056dfb70c6b9f9209ab04aa000314ee205f",
+      "max_changed_pixels": 649,
+      "off_eye_changes": 0,
+      "eye": 1,
+      "old_spot_median_gain": 24.33333333333333,
+      "new_centre_median_drop": 24.58333333333333,
+      "brighter_old_spot": 148,
+      "film": "545d34117f588b239948f514605f17aec8a22856f7afa412cde174afd2fac707",
+      "control": "47283e226fb2aa26bbf2f650d53edbba6f5a8ab45531b698b8ad22be53614054",
+      "stems": {
+        "accent": "6bfc26b3a172c72f4698320815d6f673da1639fd5f563e55b4195b5b3d2159b9",
+        "air": "c9c1180b58ae991b224515194d48523777d4cdb04ff76821267ec0bfbc19593d",
+        "music": "4bdb9d707771e0cd78f897b79a86a4f3ca9c51d4e037bd7b90c47b07d228f1a9",
+        "resonance": "b47b1eaa0d821b502a666350c5e489be95eebae00ded37fab76e3af34f6a77ed"
+      },
+      "decode": {
+        "max_frame_mae": 1.0128326416015625,
+        "rgb": "ae39434c3862df63ae0dc6b46c2b4cf098cd6b32b2364ca97b461dcdac83305f",
+        "aac_bytes": 1536000
+      }
+    },
+    "performance": {
+      "color": {
+        "wall_seconds": 40.57,
+        "rss_bytes": 504741888
+      },
+      "control": {
+        "wall_seconds": 31.63,
+        "rss_bytes": 501039104
+      }
+    },
+    "parent_check": {
+      "frames": 160,
+      "sha": "545d34117f588b239948f514605f17aec8a22856f7afa412cde174afd2fac707",
+      "older": "06e21f6902ad0b375a8ed154528db930054ed99d",
+      "unchanged": true
+    }
+  }
+}
