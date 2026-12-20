@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 
-from cap import coordinates, SCALE
 from lumen_cornea import Geometry,Image,control,digest,m,full,chief,project,DEPTH,INDEX,lamps,reject
+from cap import coordinates, SCALE
 from tear import opening,transmit,window_shadow
 
 

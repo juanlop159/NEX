@@ -44,7 +44,8 @@ jobs:
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/lumen_eyes.py "$EXE" | tee evidence/geometry.txt
           go test -tags=nexscene ./cmd/nex -run '^Test(Surface|Splat|Plane|LogMoment|Band|Emission|GrayscaleOpening)' -count=1
-          python tests/lumen_tear.py "$EXE" | tee evidence/tear.txt
+          # Exercise the same import path as a clean checkout.
+          env -u PYTHONPATH python tests/lumen_tear.py "$EXE" | tee evidence/tear.txt
           python tests/lumen_shape.py "$EXE" --wet | tee evidence/shape.json
           python tests/lumen_focus.py "$EXE" --details | tee evidence/focus.json
           python tests/lumen_skin.py "$EXE" | tee evidence/deposit.txt
