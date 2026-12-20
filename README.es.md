@@ -4,6 +4,8 @@
 <p align="center"><b>Programa más allá de los límites.</b></p>
 <p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — versión de desarrollo</a></p>
 
+[Dirige la mirada, el giro y la música](tools/acting/README.md) con `./dirige "izq14 duda frente sonrie piano"`. Planea sin pesos, pide varias fotos juntas y reutilízalas al terminar el video.
+
 [Del retrato al giro nocturno](tools/lumen/FOCO.md). Prueba `./retrato Eli`, reutiliza la cara y los párpados con `./nocturno` y compara el cambio de enfoque en el mismo fotograma.
 
 [Lumen · beta de imagen, video y sonido](tools/lumen/README.md) incluye un visor local, instrucciones para asistentes y las pruebas con giros de cabeza bajo luz nocturna.

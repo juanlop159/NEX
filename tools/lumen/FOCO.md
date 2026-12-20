@@ -1,5 +1,7 @@
 # Del retrato al giro nocturno · beta
 
+[Dirige tu propia secuencia y reutiliza las fotos](../acting/README.md) con `./dirige`.
+
 Una cara ficticia, dos escenarios y una prueba de ojos que puedes volver a renderizar sin repetir la difusión. El fotograma de la izquierda conserva la dirección original. A la derecha, el centro oscuro sigue el iris medido en el retrato.
 
 | Puerto · control | Puerto · `--alinear` | Cambio de luz · lluvia |

@@ -1,0 +1,263 @@
+{
+  "platform": "macOS arm64 Metal, cached actor, pose and background from cb08410c. Single observations, not isolated.",
+  "binary": "d1024a11ad16c9e17af7f446d7a7d55006585b190df9c55dec42591a377100ac",
+  "plan": {
+    "engines": 2,
+    "rejected_per_engine": 17,
+    "light": {
+      "samples": 150,
+      "max_error": 2.220446049250313e-16,
+      "invalid_per_engine": 5
+    },
+    "cli": 10
+  },
+  "movies": {
+    "final": {
+      "plan": {
+        "version": "nex-direction/1",
+        "line": "izq18 duda der16 sonriex2 frente calma piano largo",
+        "frames": 280,
+        "fps": 20,
+        "samples": 672000,
+        "unet": 0,
+        "turns": [
+          -18.0,
+          16.0,
+          0.0
+        ],
+        "voice": 5,
+        "beats": [
+          28,
+          98,
+          238
+        ],
+        "accent": 91
+      },
+      "mp4": "a26f30724ce1648294530e4337c30430b49ecc9d5227b1e1a69b12e9ae5a2636",
+      "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+      "steps": 0.3346904858027955,
+      "first_nonzero": 218402,
+      "samples": 672000,
+      "reused": 0,
+      "decode": {
+        "max_frame_mae": 1.4242146809895833,
+        "rgb": "7064f5860c4597f168cf1fa4c1050c36346e17360b1ebead319edfcfd7aecb89",
+        "aac_bytes": 2691072
+      },
+      "photos": 12,
+      "audio_only": true,
+      "lighting": {
+        "changed": 231,
+        "closed": 10,
+        "bright": 41,
+        "width": 153,
+        "worst_transition": [
+          0.010033925374348959,
+          16
+        ]
+      },
+      "recovered": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "remix_reused": 280,
+      "edit_reused": 217
+    },
+    "eli": {
+      "plan": {
+        "version": "nex-direction/1",
+        "line": "der20 alerta izq20 duda frente sonrie cuerdas",
+        "frames": 160,
+        "fps": 20,
+        "samples": 384000,
+        "unet": 0,
+        "turns": [
+          20.0,
+          -20.0,
+          0.0
+        ],
+        "voice": 1,
+        "beats": [
+          23,
+          76,
+          130
+        ],
+        "accent": 52
+      },
+      "mp4": "538bff3db13a1bfaa5d02873a969b37ae377cde59e4d5fd8e0b3a77c0b47c83b",
+      "parent": "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+      "steps": 0.4630242664285902,
+      "first_nonzero": 124802,
+      "samples": 384000,
+      "reused": 0,
+      "decode": {
+        "max_frame_mae": 1.330291748046875,
+        "rgb": "8adcf5d5a84c15957a9d0b431cb92112324ae66bb74fa8dec32e6c020acbef8e",
+        "aac_bytes": 1536000
+      },
+      "lighting": {
+        "changed": 133,
+        "closed": 6,
+        "bright": 23,
+        "width": 112,
+        "worst_transition": [
+          0.007982889811197916,
+          14
+        ]
+      }
+    },
+    "metro": {
+      "plan": {
+        "version": "nex-direction/1",
+        "line": "izq18 duda der16 sonriex2 frente calma piano largo",
+        "frames": 280,
+        "fps": 20,
+        "samples": 672000,
+        "unet": 0,
+        "turns": [
+          -18.0,
+          16.0,
+          0.0
+        ],
+        "voice": 5,
+        "beats": [
+          28,
+          98,
+          238
+        ],
+        "accent": 91
+      },
+      "mp4": "c36f1785b734a1323c1577ae201a02775f937a62c20be24225f8740658e2be79",
+      "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+      "steps": 0.3346904858027955,
+      "first_nonzero": 218402,
+      "samples": 672000,
+      "reused": 0,
+      "decode": {
+        "max_frame_mae": 1.5079968770345051,
+        "rgb": "57e73fa0f58da91fc4acf2a8efd72e4d1f13357e683a6df84998774c116d6e7a",
+        "aac_bytes": 2691072
+      }
+    }
+  },
+  "pictures": {
+    "duda": {
+      "film": "final",
+      "tick": 28,
+      "sha256": "9844f25edffc8c52341befc326efef37acf768a906a033f6e6d7918c59e5724a"
+    },
+    "sonrisa": {
+      "film": "final",
+      "tick": 98,
+      "sha256": "8485bba59c52d43f0a1e5c408892f28ed6694310faa7b2bba09ee8977df9f0e0"
+    },
+    "calma": {
+      "film": "final",
+      "tick": 238,
+      "sha256": "bc891b70a314e0e79e2d6856e6ed445232f7dbc4d0b22cfda65b482dc07173ac"
+    },
+    "metro": {
+      "film": "metro",
+      "tick": 98,
+      "sha256": "e9a53a00cd96609474942a51af73d7fd59d1ec12e6ffdf96d3c3b6cb5f06a380"
+    },
+    "eli": {
+      "film": "eli",
+      "tick": 76,
+      "sha256": "f75fcf1982b31c15e6a823ab1c433c80fa8dc16fe06be58c2f3670717eb3b4fe"
+    },
+    "parpadeo": {
+      "film": "final",
+      "tick": 160,
+      "sha256": "0d2d164c8d8364d6b8c89f4386b96e10f12673c0f8326aebfa5e5021ff01521f"
+    }
+  },
+  "individual_equal": 12,
+  "times": {
+    "final": {
+      "seconds": 55.06,
+      "rss_bytes": 477233152
+    },
+    "eli": {
+      "seconds": 32.07,
+      "rss_bytes": 444596224
+    },
+    "metro": {
+      "seconds": 55.97,
+      "rss_bytes": 457965568
+    },
+    "resume": {
+      "seconds": 52.98,
+      "rss_bytes": 477659136
+    },
+    "instrument": {
+      "seconds": 20.12,
+      "rss_bytes": 215646208
+    },
+    "last_pose": {
+      "seconds": 28.9,
+      "rss_bytes": 464437248
+    },
+    "batch": {
+      "seconds": 3.3,
+      "rss_bytes": 470188032
+    },
+    "stems": {
+      "seconds": 14.3,
+      "rss_bytes": 229523456
+    },
+    "sequential_photo_seconds": 21.82
+  },
+  "orders": {
+    "codec": "o200k_base",
+    "tiktoken": "0.12.0",
+    "preview": {
+      "text": [
+        "./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 0 -o fotos0 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 18 -o fotos18 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 28 -o fotos28 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 46 -o fotos46 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 77 -o fotos77 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 98 -o fotos98 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 135 -o fotos135 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 161 -o fotos161 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 225 -o fotos225 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 238 -o fotos238 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 260 -o fotos260 && ./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 279 -o fotos279",
+        "./dirige puerto 'izq18 duda der16 sonriex2 frente calma piano largo' --reflejos --foto 0,18,28,46,77,98,135,161,225,238,260,279 -o fotos"
+      ],
+      "tokens": [
+        395,
+        53
+      ],
+      "saved_percent": 86.6
+    },
+    "score_payload": {
+      "text": [
+        "{\"score\":{\"fps\":20,\"intervals\":280,\"still\":false,\"cues\":[[0.15,1.4,2.1,3.35,-12.24,2.0,-0.62,0.0,-7.2],[3.65,4.9,9.1,10.35,10.88,-1.0,0.31,0.81,6.4],[10.65,11.9,12.6,13.85,0.0,0.0,0.0,0.0,0.0]],\"blinks\":[18,77,161,225,260]},\"voice\":5,\"notes\":[[28,58,36,0.14,-0.5625,5],[98,69,36,0.17,0.5,5],[238,62,36,0.1,0.0,5]]}",
+        "izq18 duda der16 sonriex2 frente calma piano largo"
+      ],
+      "tokens": [
+        200,
+        14
+      ],
+      "saved_percent": 93.0
+    }
+  },
+  "independent_still_review": {
+    "pairs": 32,
+    "groups": 6,
+    "reflections_preferred": [
+      "1a",
+      "1c",
+      "2a"
+    ],
+    "ties": [
+      "1b",
+      "2b",
+      "2c"
+    ],
+    "gesture_ties": 6,
+    "defects": "Lost eyelash edge at 160 and 163 in both branches. Vertical lines near iris at high yaw."
+  }
+}
