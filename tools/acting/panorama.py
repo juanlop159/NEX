@@ -128,6 +128,7 @@ class View:
         self.clock=None
         self.platform=None
         self.stage=None
+        self.ambient=None
         self.journey=None
         self.contour=meta['contour']
         self.lids=rows[:-1,8].tolist()
@@ -303,11 +304,8 @@ class Lens:
         self.rain=secondary_rain(view.exe,view.n) if view.rain is not None else None
         self.linear=(np.arange(256,dtype='f')/255)**2.2
 
-    def expose(self,k):
+    def background(self,k):
         view=self.view
-        old=view.frame(k)
-        actor=self.linear[old]
-        a=view.mask(k)
         other=view.journey.frame(k) if view.journey is not None else None
         if other is not None:
             base,audit=other
@@ -319,6 +317,20 @@ class Lens:
                 base=view.stage.paint(k)
             if view.platform is not None:
                 base=view.platform.paint(base,k)
+        return base,audit
+
+    def expose(self,k):
+        view=self.view
+        old=view.frame(k)
+        actor=self.linear[old]
+        a=view.mask(k)
+        base,audit=self.background(k)
+        if view.ambient is not None:
+            rain=0
+            if self.rain is not None:
+                rain=np.zeros_like(actor)
+                expose(rain,view.rain[k],float(view.signals[k,2]),a)
+            actor,old=view.ambient.illuminate(view,k,actor,a,rain,base)
         canvas=base.copy()
         layer=np.zeros((H,W),'f')
         layer[:,self.region]=a[:H,self.square]
@@ -343,8 +355,11 @@ class Lens:
         # becomes dark. At zero coverage use the new plate with the same
         # deterministic shutter samples, interpolating only at the fringe.
         if self.rain is not None:
-            weather=np.zeros_like(actor)
-            expose(weather,view.rain[k],float(view.signals[k,2]),a)
+            if view.ambient is not None:
+                weather=rain
+            else:
+                weather=np.zeros_like(actor)
+                expose(weather,view.rain[k],float(view.signals[k,2]),a)
             canvas[:,self.region]+=weather[:H,self.square]
         dest=canvas[:,self.region]
         dest+=(mixed-dest)*np.minimum(1,area*8)

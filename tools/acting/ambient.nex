@@ -1,0 +1,63 @@
+# A wall of sixteen diffuse bounce samples on the open side of the shot.
+# RGB is scene-linear and bounded before this projection. Camera coordinates
+# are +x right, +y down, +z towards the viewer. Output per channel is
+# [1, x, y, z, xx, yy, zz, xy, xz, yz] dotted with a unit surface normal.
+use "../../lib/json.nex";
+
+fn add(out,i,c,x,y,z) {
+    # First three Legendre bands of max(0, n dot l).
+    out[i]=out[i]+.09375*c;
+    out[i+1]=out[i+1]+.5*c*x;
+    out[i+2]=out[i+2]+.5*c*y;
+    out[i+3]=out[i+3]+.5*c*z;
+    out[i+4]=out[i+4]+.46875*c*x*x;
+    out[i+5]=out[i+5]+.46875*c*y*y;
+    out[i+6]=out[i+6]+.46875*c*z*z;
+    out[i+7]=out[i+7]+.9375*c*x*y;
+    out[i+8]=out[i+8]+.9375*c*x*z;
+    out[i+9]=out[i+9]+.9375*c*y*z;
+    return 0;
+}
+
+fn project(row,side) {
+    assert(len(row)==48);
+    let out=array(30);
+    let j=0;
+    while j<30 {out[j]=0;j=j+1;}
+    let r=0;
+    while r<4 {
+        let col=0;
+        while col<4 {
+            # The first column is nearest the performer. Assume a ceiling
+            # and a side reflector, not a measured panoramic light probe.
+            let x=side*(.38+.27*col);
+            let y=.44*r-.91;
+            let z=.58;
+            let size=sqrt(x*x+y*y+z*z);
+            let channel=0;
+            while channel<3 {
+                let value=row[(4*r+col)*3+channel];
+                assert(value>=0 && value<=1);
+                add(out,channel*10,value/16,x/size,y/size,z/size);
+                channel=channel+1;
+            }
+            col=col+1;
+        }
+        r=r+1;
+    }
+    print(out);
+    return 0;
+}
+
+fn main() {
+    let data=json_parse(read("ambient.json"));
+    assert(len(data)==2 && abs(data[0])==1);
+    let rows=data[1];
+    assert(len(rows)>0 && len(rows)<=280);
+    let i=0;
+    while i<len(rows) {
+        project(rows[i],data[0]);
+        i=i+1;
+    }
+    return 0;
+}

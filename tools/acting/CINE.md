@@ -201,3 +201,28 @@ Usa el motor del rodaje, por ejemplo `--cpu 20` para CPU. También se admite la 
 Los seis enteros son el lugar de la lista a partir de 1, X e Y de la lámpara desde la esquina superior izquierda, altura del horizonte, fila donde empieza el agua bajo la isla y fila donde termina la banda de agua. Hay que ajustar la banda a una superficie despejada. Se calculan normales sobre un plano de agua y un reflejo que responde a la partitura. Las rocas, la orilla y los objetos de la foto permanecen quietos. El render no reconoce costas ni corrige la perspectiva de una placa incompatible.
 
 [Películas y pruebas del estudio Viaje](https://github.com/juanlop159/NEX/tree/beta/lumen-viaje/tools/acting/study/journey).
+
+## Ambiente · Luz en un rostro que gira
+
+Añade `-a` o `--ambiente` a **plano** para usar el lado despejado del encuadre como luz de rebote. Afecta a la piel, ojos y ropa de la actuación. Usa `-v` o `--viaje` con la carpeta completa de un lote ya terminado para tomar todos los lugares en el orden registrado. Esto evita repetir cada subcarpeta con `-d`. Ambos formatos pueden continuar la misma caché cuando la solicitud es idéntica. El modo por omisión mantiene la iluminación anterior.
+
+Para una IA con acceso al paquete y a los rodajes existentes, el encargo «lleva a Eli del canal a la calle de noche y de vuelta al andén, con la luz de cada lugar» se puede expresar así. Parte del proyecto, la repetición y las dos placas del [ejemplo de Eli](https://github.com/juanlop159/NEX/tree/beta/lumen-ambiente/tools/acting/study/journey). El presupuesto de difusión adicional es cero. La preparación previa de esas entradas sí requiere cómputo.
+
+```sh
+./plano ../e ../r -aftsv ../v
+./plano ../e ../r -aftsv ../v -m -c ../memoria-eli -o ../cortes-eli
+./plano ../e ../r -aftsv ../v -c ../memoria-eli -o ../luz-eli
+```
+
+Primero verifica las entradas, luego muestra los cortes y al final abre `../luz-eli/film.mp4`. El grupo de opciones activa ambiente, fibra del pelo, tejido, señal del andén y el lote de Viaje. Usa sólo `-a` cuando la actuación necesite una única luz ambiental. No mezcles cachés de versiones o iluminaciones diferentes. El proyecto, los renderizadores y el lote deben tener el mismo origen verificable.
+
+Para Luz, con los dos lugares del ejemplo anterior y el faro en la posición medida, el equivalente es el siguiente.
+
+```sh
+./plano ../p ../g -aftjv ../lugares --faro 2,365,64,160,204,345 --foto 28,91,238 -c ../marea -o ../prueba-luz
+./plano ../p ../g -aftjv ../lugares --faro 2,365,64,160,204,345 -c ../marea -o ../luz
+```
+
+Comprueba el reflejo en cada ojo abierto y durante un parpadeo. El cálculo presupone una superficie lateral que devuelve luz y un relieve facial aproximado. Una fuente fuera de cuadro o una prenda con ribete blanco real pueden requerir el tratamiento anterior. Los comandos usan NEX para integrar las direcciones de luz y Python con NumPy y OpenCV para proyectar y componer. La ejecución en un chat depende de su acceso a un entorno de cómputo compatible.
+
+[Ver controles, películas y mediciones](https://github.com/juanlop159/NEX/tree/beta/lumen-ambiente/tools/acting/study/ambient).
