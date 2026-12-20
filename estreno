@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Plan a Toma line, render through the last performance, or deliver existing passes."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+import tempfile
+import wave
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+sys.path.insert(0,str(ROOT/'tools/lumen'))
+delivery=runpy.run_path(str(ROOT/'entrega'))
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('source',metavar='LINE|SET',help='quoted Toma line (plan without -o), or an existing set')
+    p.add_argument('performance',type=Path,metavar='ACTUAR',nargs='?',help='reuse a completed performance')
+    p.add_argument('opening',type=Path,metavar='PARPADEO',nargs='?',help='reuse its final blink pass')
+    p.add_argument('-o','--out',type=Path,help='new project, or new kit when reusing ACTUAR')
+    p.add_argument('-f','--frames',type=delivery['indices'],help='distinct frame numbers in order, e.g. 191,57')
+    p.add_argument('--master',action='store_true',help='include the verified FFV1/PCM master')
+    p.add_argument('--natural',action='store_true',help='keep the original gaze, skip directed reopening')
+    p.add_argument('--solapa',action='store_true',help='experimental lateral jaw protection')
+    p.add_argument('--cache',type=Path,default=Path('reparto'))
+    p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    p.add_argument('--new',help='English description for a new lead')
+    p.add_argument('--seed',type=int)
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    group=p.add_mutually_exclusive_group()
+    for key in ('cpu','metal','cuda'):
+        group.add_argument('--'+key,type=int,metavar='LIMIT')
+    a=p.parse_args()
+    backend=next((k for k in ('cpu','metal','cuda') if getattr(a,k) is not None),None)
+    if not __debug__ or not a.nex.is_file() or a.nex.is_symlink() or not os.access(a.nex,os.X_OK):
+        p.error('build NEX with --scene and enable assertions')
+    if not a.source.strip() or (backend and getattr(a,backend)<0):
+        p.error('provide a direction and a nonnegative budget')
+    if a.performance and (a.natural or a.solapa or backend or not a.out):
+        p.error('reuse with SET ACTUAR [PARPADEO] -o KIT, without render flags')
+    if (a.new is not None and not a.new.strip()) or (a.seed is not None and not a.new):
+        p.error('use --seed with --new')
+    if a.out and not backend and a.new is not None:
+        p.error('use --new only with a Toma line')
+    a.nex=a.nex.resolve()
+    common=['--nex',a.nex,'--cache',a.cache]
+    base=[*common,'--weights',a.weights]
+    if a.new is not None:
+        base+=['--new',a.new]
+    if a.seed is not None:
+        base+=['--seed',str(a.seed)]
+    if backend:
+        base+=['--'+backend,str(getattr(a,backend))]
+    # Ask Toma itself for the upper bound. No directories or model runs in plan mode.
+    if not a.out:
+        if a.natural or a.solapa or a.frames or a.master:
+            p.error('delivery options require -o')
+        return stage('toma',a.source,*base)
+    inputs=[] if backend else [Path(a.source)]
+    if a.performance:
+        inputs+=[a.performance]+([a.opening] if a.opening else [])
+    else:
+        inputs+=[a.weights]
+    for path in [a.out,*inputs,*([a.cache] if not a.performance else [])]:
+        for item in (path.absolute(),*path.absolute().parents):
+            if item.is_symlink() and not (sys.platform=='darwin' and str(item) in ('/tmp','/var')):
+                p.error('linked path')
+    out=a.out.resolve()
+    if (out.exists() or not out.parent.is_dir() or
+            any(not item.is_dir() or out.is_relative_to(item.resolve()) for item in inputs)):
+        p.error('use existing inputs and a separate new output')
+    if not a.performance and (out.is_relative_to(a.cache.resolve()) or a.cache.resolve().is_relative_to(out)):
+        p.error('keep the cast separate')
+    from premiere import deliver
+    used=0
+    if not a.performance:
+        if backend:
+            plan=stage('toma',a.source,*base)
+            if getattr(a,backend)<plan['max_unet']:
+                p.error('budget below '+str(plan['max_unet']))
+        from chart import WEIGHTS,digest
+        decoder=a.weights/'taesd_decoder.safetensors'
+        if not decoder.is_file() or decoder.is_symlink() or digest(decoder)!=WEIGHTS['taesd_decoder']:
+            p.error('expected verified decoder')
+        out.mkdir()
+        if backend:
+            line=a.source
+            a.source=out/'set'
+            used=stage('toma',line,*base,'-o',a.source)['unet']
+        a.performance=out/'actuacion'
+        flags=[] if a.natural else ['--contraplano']
+        if a.solapa:
+            flags+=['--solapa']
+        stage('actuar',a.source,*common,'--weights',a.weights,*flags,'-o',a.performance)
+        if not a.natural:
+            a.opening=out/'apertura'
+            stage('parpadeo',a.source,a.performance,*common,'-o',a.opening)
+        out=out/'kit'
+    with tempfile.TemporaryDirectory(dir=out.parent) as folder:
+        result=deliver(a,Path(folder),delivery['verify_movie'])
+        delivery['publish'](Path(folder)/'media',out)
+    return dict(kit=str(out),unet=used,**result)
+
+
+def stage(name,*args):
+    raw=subprocess.check_output([sys.executable,ROOT/name,*args])
+    return json.loads(raw)
+
+
+if __name__=='__main__':
+    try:
+        print(json.dumps(main(),separators=(',',':')))
+    except (KeyError,ValueError,AttributeError,TypeError,IndexError,OverflowError,RecursionError,
+            AssertionError,OSError,EOFError,wave.Error,subprocess.SubprocessError) as e:
+        raise SystemExit('premiere failed: '+(str(e) or 'invalid input'))

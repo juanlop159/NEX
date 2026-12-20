@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Study the open eyes of a directed take with camera-metric correction before ray tracing."""
+import argparse
+import contextlib
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+sys.path.insert(0,str(ROOT/'tools/lumen'))
+from bundle import render
+from cap import Cornea
+from chart import HERE,Image,control,digest,m,np,require
+from finish import export,validate
+from master import encode
+from ocular import Geometry
+from premiere import chain,read,read_rgb
+
+delivery=runpy.run_path(str(ROOT/'entrega'))
+
+
+def study(a,tmp,stage):
+    paths,hashes,docs,rows,_,links=chain(a)
+    _,specs,_,_=control(a.nex,paths[0])
+    take=docs[0]['identity']
+    cast=docs[2]['identity']
+    eyes,sha=read(a.eyes/'turn')
+    q=eyes['identity']['continuity']
+    require(cast['directed'] and sha==cast['eyes'] and q['parent']==hashes[1] and
+            q['wet'] and q['control']==hashes[0] and q['nex']==take['nex'] and
+            q['performer']['role']==0 and q['response']['performer']['role']==1,
+            'expected directed lead and reply from this take')
+    require(a.film or all(rows[k,11]<=.04 for k in a.frames),'choose only open-eye frames')
+    def frame(folder,doc,k):
+        path=validate(folder/f'frame_{k:03}.png',doc['frames'][k]['sha256'])
+        return read_rgb(path).astype('uint8')
+    def load(k):
+        return frame(paths[1],docs[1],k)
+    report=[]
+    with contextlib.ExitStack() as resources:
+        lenses={}
+        for k in a.frames:
+            role=int(rows[k,0])
+            if rows[k,11]>.04:
+                # An eyelid is not a cornea. Keep the actual performed frame.
+                name=f'frame_{k:03}.png'
+                item=docs[2]['frames'][k]
+                m.seal(stage/name,validate(paths[2]/name,item['sha256']).read_bytes())
+                validate(stage/name,item['sha256'])
+                report.append(dict(item,pixels=0))
+                continue
+            if role not in lenses:
+                info=q if role==0 else q['response']
+                geo=Geometry(a.nex,a.cache,take,specs,role,info['performer']['subject'])
+                resources.callback(geo.close)
+                lens=Cornea(a.nex,tmp,geo,rows,load,wet=True,cue=info['fixation'])
+                require(lens.proof==eyes['lens' if role==0 else 'response_lens'],'different optics')
+                lenses[role]=lens
+            lens=lenses[role]
+            base=load(k)
+            before=frame(paths[2],docs[2],k)
+            expected=frame(a.eyes/'turn',eyes,k)
+            original,_=lens.frame(k,base,lens.disks[k])
+            require(np.array_equal(original,expected),'optical replay mismatch')
+            measured=[]
+            candidate,maps=render(lens,k,base,measured)
+            changed=(candidate!=original).any(-1)
+            require(np.array_equal(original[changed],before[changed]),'edit outside the directed eyes')
+            before[changed]=candidate[changed]
+            output=stage/f'frame_{k:03}.png'
+            Image.fromarray(before).save(output,compress_level=2)
+            report.append(dict(tick=k,role=role,yaw=float(rows[k,1]),sha256=digest(output),
+                               pixels=int(changed.sum()),measured=measured,correction=maps.tolist()))
+    media={}
+    if a.film:
+        media=export(SimpleNamespace(out=stage,nex=a.nex),paths[2],docs[2]['audio'])
+        movie,proof=encode(stage,stage,report)
+        media['master']=dict(sha256=movie,**proof)
+    for folder,h in zip(paths,hashes):
+        validate(folder/'result.json',h)
+    validate(a.eyes/'turn/result.json',sha)
+    validate(a.nex,take['nex'])
+    m.publish(stage/'result.json',dict(version='nex-ray-study/1',**links,eyes=sha,nex=take['nex'],
+              frames=report,unet=0,**media,programs={p.name:digest(p) for p in
+              (ROOT/'iris',HERE/'bundle.py',HERE/'bundle.nex',HERE/'cap.py')}))
+    return dict(photos=len(report),pixels=sum(r['pixels'] for r in report),unet=0)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('source',type=Path,metavar='SET')
+    p.add_argument('performance',type=Path,metavar='ACTUAR')
+    p.add_argument('--ojos',dest='eyes',type=Path,help='for reused directed passes')
+    p.add_argument('-o','--out',type=Path,required=True)
+    group=p.add_mutually_exclusive_group()
+    group.add_argument('-f','--frames',type=delivery['indices'],default=[57,120,149,214])
+    group.add_argument('--film',action='store_true',help='all 280 frames, four stems, video and lossless master')
+    p.add_argument('--cache',type=Path,default=Path('reparto'))
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    a=p.parse_args()
+    if a.film:
+        a.frames=range(280)
+    a.eyes=a.eyes or a.performance/'ojos'
+    a.opening=None
+    inputs=[a.source,a.performance,a.eyes,a.cache]
+    for path in [*inputs,a.out,a.nex]:
+        for item in (path.absolute(),*path.absolute().parents):
+            if item.is_symlink() and not (sys.platform=='darwin' and str(item) in ('/tmp','/var')):
+                p.error('linked path')
+    a.out=a.out.resolve()
+    a.nex=a.nex.resolve()
+    if (not __debug__ or not a.nex.is_file() or a.out.exists() or not a.out.parent.is_dir() or
+            any(not d.is_dir() or a.out.is_relative_to(d.resolve()) for d in inputs)):
+        p.error('enable assertions, use existing passes and a separate new output')
+    with tempfile.TemporaryDirectory(dir=a.out.parent) as folder:
+        tmp=Path(folder)
+        stage=tmp/'frames'
+        stage.mkdir()
+        result=study(a,tmp,stage)
+        delivery['publish'](stage,a.out)
+        print(json.dumps(result,separators=(',',':')))
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except (ValueError,OSError,KeyError,TypeError,AttributeError,IndexError,AssertionError,
+            np.linalg.LinAlgError,subprocess.SubprocessError) as exc:
+        raise SystemExit('iris failed: '+(str(exc) or 'invalid projection'))

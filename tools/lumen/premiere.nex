@@ -1,0 +1,51 @@
+# Publicity stills from the edited performance, on the original sound clock.
+use "../../lib/json.nex";
+fn main() {
+    let doc=json_parse(read("premiere.json"));
+    let frames=json_get(doc,"frames");
+    let accent=json_get(doc,"accent");
+    assert(len(frames)==280 && accent>=0 && accent<280 && floor(accent)==accent);
+    let ticks=array(4);
+    let best=array(4);
+    let k=0;
+    let previous=0;
+    while k<280 {
+        let row=frames[k];
+        assert(len(row)==7 && row[0]==floor(row[0]));
+        assert(row[0]>=previous && row[0]<=previous+1 && row[0]<=3);
+        assert(row[1]>=0 && row[1]<=1 && row[6]>=0 && row[6]<=1);
+        previous=row[0];
+        k=k+1;
+    }
+    k=3;
+    while k<277 {
+        let f=frames[k];
+        let shot=f[0];
+        # Leave 150 ms at either cut and a full exposure on each
+        # side of a blink. Don't print a transient eyelid.
+        if frames[k-3][0]==shot && frames[k+3][0]==shot && f[1]<.05 && frames[k-1][1]<.05 && frames[k+1][1]<.05 {
+            let speed=abs(frames[k+1][2]-frames[k-1][2]);
+            let turn=abs(f[2])/32;
+            let expression=abs(f[3]);
+            let light=f[4];
+            let response=f[5];
+            let edited=f[6];
+            let score=1+turn*.45+edited*.45+light*.17;
+            # First cue, listener, returning smile, parting look.
+            if shot==0 {score=score+1/(1+abs(k-accent)*.25);}
+            if shot==1 {score=score+.6*response;}
+            if shot==2 {score=score+expression;}
+            if shot==3 {score=score+.5*expression+.25*response;}
+            score=score/(1+.04*speed);
+            if score>best[shot] {ticks[shot]=k;best[shot]=score;}
+        }
+        k=k+1;
+    }
+    k=0;
+    while k<4 {
+        assert(best[k]>0);
+        k=k+1;
+    }
+    print(ticks);
+    return 0;
+}

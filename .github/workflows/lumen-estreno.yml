@@ -1,0 +1,84 @@
+name: NEX premiere and iris from text on ARM
+on:
+  push:
+    branches: [beta/lumen-estreno]
+    paths: ['.github/workflows/lumen-estreno.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONUNBUFFERED: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  NEX_CPU_WEIGHTS: stream
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+  EXE: bin/nex-linux-arm64
+jobs:
+  film:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build both engines and verify geometry before fetching weights
+        run: |
+          mkdir -p bin output
+          git rev-parse HEAD > output/commit.txt
+          uname -m > output/arch.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_jaw.py "$EXE" | tee output/geometry.json
+          python tests/lumen_binocular.py "$EXE" | tee output/rays.json
+          python tests/toma_check.py "$EXE"
+      - name: Check the edited take and cornea contracts
+        run: |
+          python tests/lumen_collar.py "$EXE"
+          python tests/lumen_premiere_check.py "$EXE" | tee output/premiere.json
+          python tests/lumen_bundle.py "$EXE" | tee output/optics.json
+      - name: Provision pinned public weights on the CPU host
+        run: |
+          python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+          python tools/neural/probe.py --backend cpu --nex "$EXE" --weights "$RUNNER_TEMP/models" > output/probe.json
+      - name: From a line and an empty cast to verified photo, video and audio
+        run: |
+          test ! -e "$RUNNER_TEMP/cast"
+          /usr/bin/time -v -o output/film.time ./estreno 'Mara y Eli se miran en el andén cuerdas+asiente+pulso' \
+            --new 'adult woman with short dark curls, amber eyes, arched brows, burgundy wool coat' \
+            --seed 6827 --cache "$RUNNER_TEMP/cast" --weights "$RUNNER_TEMP/models" --cpu 292 \
+            --solapa --master -o cine | tee output/take.json
+          python -c 'import json; assert 0 < json.load(open("output/take.json"))["unet"] <= 292'
+          cp cine/kit/{frame_*.png,film.mp4,manifest.json} output/
+          cp cine/actuacion/final/result.json output/acting.json
+          python tests/lumen_actuar.py cine/set cine/actuacion | tee output/ensemble.json
+          python tests/lumen_reopen.py "$EXE" --film cine/set cine/actuacion cine/apertura --cache "$RUNNER_TEMP/cast"
+          python tests/lumen_estreno.py cine/set cine/actuacion cine/kit --apertura cine/apertura --master | tee output/verified.json
+          python tests/lumen_estreno_refuse.py "$EXE" cine/set cine/actuacion cine/apertura --cache "$RUNNER_TEMP/cast"
+      - name: Compare measured optics and preserve the separate control
+        run: |
+          ./iris cine/set cine/actuacion --cache "$RUNNER_TEMP/cast" -o photos
+          /usr/bin/time -v -o output/iris.time ./iris cine/set cine/actuacion --cache "$RUNNER_TEMP/cast" --film -o study
+          cp study/film.mp4 output/iris.mp4
+          cp study/result.json output/iris.json
+          cp cine/actuacion/final/film.mp4 output/control.mp4
+          python tests/lumen_bundle.py "$EXE" --film cine/set cine/actuacion study --stills photos | tee output/study.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: premiere-arm
+          path: output/
+          retention-days: 7
