@@ -107,6 +107,7 @@ class View:
         self.model=Volume(head,protect,actor)
         self.fiber=None
         self.clock=None
+        self.platform=None
         self.cloth=None
         self.protect=protect
         self.motion=response(nex,signals[:,4])[:-1]
@@ -278,6 +279,8 @@ class Lens:
         actor=self.linear[old]
         a=view.mask(k)
         base=self.base if view.clock is None else view.clock.paint(self.base,k)
+        if view.platform is not None:
+            base=view.platform.paint(base,k)
         canvas=base.copy()
         layer=np.zeros((H,W),'f')
         layer[:,self.region]=a[:H,self.square]

@@ -41,7 +41,7 @@ def signature(nex):
     import PIL
     files=[ROOT/'plano',ROOT/'entrega',HERE/'panorama.nex',HERE/'panorama.py',HERE/'wide_export.py',
            HERE/'fiber.nex',HERE/'fiber.py',HERE/'dial.nex',HERE/'dial.py',
-           HERE/'cloth.py',HERE/'cloth.nex']
+           HERE/'cloth.py',HERE/'cloth.nex',HERE/'platform_light.py',HERE/'platform_light.nex']
     return dict(renderer=fingerprint(nex),dial_font=digest(ROOT/'art/sketch/font.nex'),
                 tools={p.name:digest(p) for p in files},
                 host=[platform.system(),platform.machine(),np.__version__,cv2.__version__,PIL.__version__])
@@ -130,6 +130,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('source',type=Path,help='rueda output or prepared night with a matching take')
     p.add_argument('film',type=Path,nargs='?',help='dirige --cine movie when providing a night')
+    p.add_argument('-s','--senal',action='store_true',help='mount a red signal and reflect the key on a wet platform')
+    p.add_argument('--poste',type=numbers,help='manual post foot X,Y and lens radius in wide pixels')
+    p.add_argument('--horizonte',type=numbers,help='manual vanishing point X,Y in wide pixels')
     p.add_argument('-t','--tejido',action='store_true',help='recover enclosed cloth gaps from the original portrait')
     p.add_argument('-r','--reloj',nargs='?',const='auto',help='set HH:MM:SS or infer midnight/noon from place')
     p.add_argument('--esfera',type=numbers,help='manual dial centre and radius X,Y,R in scene pixels')
@@ -150,6 +153,10 @@ def main():
         p.error('build NEX with --scene and enable assertions')
     if not a.out and (a.foto or a.muestra or a.cache):
         p.error('export options need a new output')
+    if (a.poste or a.horizonte) and not a.senal:
+        p.error('--poste and --horizonte require --senal')
+    if a.senal and a.reloj is not None:
+        p.error('choose a signal or a clock')
     if a.esfera is not None and a.reloj is None:
         p.error('--esfera requires --reloj')
     if len(a.foco)!=3 or max(a.foco[:2])>=512 or (a.foco!=[0,0,0] and not 24<=a.foco[2]<=360):
@@ -191,6 +198,10 @@ def main():
         if a.reloj is not None:
             from dial import dial
             view.clock,clock=dial(nex,view,a.reloj,a.esfera)
+        platform_plan=None
+        if a.senal:
+            from platform_light import prepare
+            view.platform,platform_plan=prepare(nex,view,a.poste,a.horizonte)
         if a.muestra:
             a.foto=moments(view)
         require(not a.foto or max(a.foto)<view.n,'frame outside source timeline')
@@ -202,6 +213,9 @@ def main():
             result['fiber']=payload
         if a.tejido:
             result['cloth']=cloth
+        if platform_plan is not None:
+            recipe['platform']=platform_plan
+            result['platform']={k:v for k,v in platform_plan.items() if k!='key'}
         if clock is not None:
             result['clock']=clock
         if a.out:

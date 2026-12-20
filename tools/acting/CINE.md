@@ -58,3 +58,19 @@ En Linux x86-64 cambia el nombre del binario. En Apple silicon usa `--backend me
 En Apple silicon, un kit extraído con una carpeta de usuario vacía produjo la película del ejemplo. Se ejecutó la misma dirección a partir del archivo de 748 bytes creado fuera del kit. Se verificaron cuatro WAV idénticos, 160 cuadros, 384,000 muestras por canal y 376 paquetes AAC preservados en el reencuadre. En la revisión visual faltó una señal roja reconocible. Algunos cierres de ojo siguen perdiendo textura. No hay garantía de que el modelo reproduzca todos los elementos.
 
 Con tiktoken 0.12.0 y o200k_base, las órdenes para planear y luego rodar pasaron de 81 a 41 tokens en el caso de Eli, de 109 a 55 en Luz y de 107 a 54 en el retrato descrito. Las dos rutas activan contorno y cine. El contador compara entradas de consola en igualdad de condiciones, excluye la audición opcional, instalación, respuesta, revisión y archivos. No estima el costo total del chat. Se puede repetir desde el código fuente con `python3 tests/acting_cine_tokens.py`. Para comprobar una película usa `python3 tests/acting_cine.py --movie ../p`.
+
+## Construir la señal que faltaba
+
+Para el encargo de arriba, abre un plano con `-s` en el mismo rodaje. Se buscan dos franjas de luz en el techo que converjan sobre el andén. La señal es geometría adicional programada en NEX. El programa no comprueba si el modelo ya dibujó una. Revisa primero una muestra. Si la estación es distinta o ya contiene la señal, usa la toma original o define los puntos de apoyo adecuados.
+
+```sh
+./plano ../p/rodaje -fts
+./plano ../p/rodaje -fts --foto 0,23,52,76,130 -c ../planos -o ../muestra
+./plano ../p/rodaje -fts -c ../planos -o ../anden
+```
+
+La primera orden solo imprime la cámara y los anclajes. La última reutiliza los cinco cuadros y copia el audio del rodaje. La lámpara roja permanece fija. Otra luz cálida se mueve sobre el piso al ritmo de la iluminación de los ojos. Es una aproximación en pantalla a la reflexión de una superficie húmeda. No calcula un mapa de profundidad del edificio ni cambia los ojos.
+
+Si no se reconoce la perspectiva, añade por ejemplo `--poste 132,317,10 --horizonte 272,247` para esta composición. Son coordenadas de la panorámica de 896 × 504 medidas desde la esquina superior izquierda. Indica el pie del poste y radio de lente, luego el punto de fuga. Usa otra caché al cambiar anclajes. La cámara reserva el lado libre completo para esta luz. El reloj y la señal se excluyen.
+
+Con el código fuente puedes cotejar el plano original `-ft` y la nueva toma con `python3 tests/acting_platform_movie.py ../ancho ../anden`. En la ejecución local de Eli quedaron iguales los 41 287 680 píxeles del área de retrato en PNG y los 376 paquetes AAC. La compresión H.264 puede cambiar los píxeles. El verificador comprueba en ambas versiones de la imagen que se distinguieron el emisor rojo, el reflejo y la luz en tránsito. No juzga la anatomía ni la naturalidad de la actuación.
