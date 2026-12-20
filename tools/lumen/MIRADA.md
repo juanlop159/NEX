@@ -21,6 +21,24 @@ Abre los tres archivos `focus.png` y luego los tres `clip.mp4` en las subcarpeta
 
 Los tres cuadros de cada fila corresponden al mismo instante, el 156. La variante media retrasa la entrada ocho cuadros. En el cuadro 156 alcanza la mitad de la interpolación y en el 158 alcanza la dirección plena. No mantiene una amplitud reducida durante todo el gesto. La revisión por un observador prefirió la transición para Ciro y la escena para Inés e Iria. Evalúa el movimiento antes de elegir.
 
+### Un cambio de atención más corto
+
+Usa `cerca` para desviar la mirada parcialmente hacia el objetivo. Esta variante modera el desplazamiento durante todo el gesto. La cámara y las lámparas se quedan en su sitio. La intención sigue siendo ambigua en algunos rostros. Para una conversación en la que importe el contacto visual revisa los ojos en movimiento.
+
+| Ciro, cuadro 156 | Iria, cuadro 156 |
+|---|---|
+| ![Cambio parcial de atención de Ciro](measurements/sight-study/cerca-ciro.png) | ![Cambio parcial de atención de Iria](measurements/sight-study/cerca-iria.png) |
+
+```sh
+./muestra set 156 --video --cache cast --mirada cerca@146-166 --frames 21 -o parcial
+./ojos set --video --cache cast --mirada cerca@146-166 -o gesto
+python3 tests/lumen_near.py bin/nex-darwin-arm64
+```
+
+En cada cuadro, NEX mide el desplazamiento entre las dos direcciones unitarias de cada ojo, lo convierte a radios de iris mediante el tamaño del globo y toma la mayor distancia `d`. Multiplica la interpolación de ambos ojos por `0.55 / sqrt(0.55² + d²)` antes de normalizar los rayos. El 0.55 es una escala artística experimental, sin interpretación anatómica. La posición aparente también depende de refracción, perspectiva y párpado.
+
+En tres pruebas de 280 cuadros en M4, 261 PNG por película permanecen idénticos a la mirada de escena. Cambian únicamente los cuadros 147–165. El mismo control puede reproducirse con `python3 tests/lumen_near.py bin/nex-darwin-arm64 --job set/scene/control cast escena/turn gesto/turn camara/turn`. Las referencias son dos películas completas con `--mirada escena` y `--mirada camara@146-166`. Se comparan materiales y objetivos numéricos de [Ciro](measurements/sight-study/ciro-near.json), [Inés](measurements/sight-study/ines-near.json) e [Iria](measurements/sight-study/iria-near.json). El recuento de 35 retrocesos que sigue corresponde a la mirada de escena. El cambio parcial requiere una evaluación aparte.
+
 Para aplicar la variante elegida durante toda la película usa el valor de `mirada` que aparece en `ensayo.json`. Por ejemplo, con la entrada tardía y una interrupción deliberada después de 43 cuadros se usa lo siguiente.
 
 ```sh
@@ -49,7 +67,7 @@ Seis tomas conocidas, cinco personajes sintéticos, misma galería de 72 muestra
 
 Quedan siete pérdidas nuevas frente al control contando los dos formatos y las consultas entre tomas. En MP4 las tres son de Luz, cuadros 153, 174 y 184. La dirección estimada por Vision empeoró en 35/48 grupos. En [Iria](measurements/sight-study/iria-transfer.json), fuera de esas seis tomas, se mantienen 60/60 en ambos formatos, con pérdidas en 7/8 grupos de mirada. Los programas de render no reciben lecturas del detector.
 
-El material de [Ubuntu ARM64](https://github.com/juanlop159/NEX/actions/runs/50574183579) de Iria y Eli procede del commit `7f56831`. Las tres revisiones se ejecutaron en Apple M4 sobre su mismo MP4. El [flujo de Ubuntu x86-64](../../.github/workflows/lumen-fixation.yml) compara los 840 fotogramas RGB con las huellas locales mientras GitHub conserve el archivo original. Una ejecución manual sin repetición comprueba los operadores y las mediciones archivadas. El trabajo de conformidad y las alertas visuales se evalúan por separado.
+El material de [Ubuntu ARM64](https://github.com/juanlop159/NEX/actions/runs/50574183579) de Iria y Eli procede del commit `7f56831`. Las cuatro revisiones se ejecutaron en Apple M4 sobre su mismo MP4. El [flujo de Ubuntu x86-64](../../.github/workflows/lumen-fixation.yml) compara 1,120 fotogramas RGB con las huellas locales mientras GitHub conserve el archivo original. Una ejecución manual sin repetición comprueba los operadores y las mediciones archivadas. El trabajo de conformidad y las alertas visuales se evalúan por separado.
 
 ## Repetir sin modelos ni video
 

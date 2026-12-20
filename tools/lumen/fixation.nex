@@ -8,7 +8,7 @@ fn ease(x) {
 }
 fn main(){
     let job=json_parse(read("fixation.json"));
-    assert(len(job)==6);
+    assert(len(job)==6 || len(job)==7);
     let frames=job[0];let roll=job[1];let tilt=job[2];
     let first=job[3];let last=job[4];let role=job[5];
     assert(len(frames)>=1 && len(frames)<=280 && len(tilt)==2);
@@ -29,6 +29,25 @@ fn main(){
             assert(p[0]==role);
             weight=ease((k-first)/4)*ease((last-k)/4);
             if p[4]<=.04 && weight==1 {active=active+1;}
+        }
+        if len(job)==7 && weight>0 {
+            # Limit the chord of both eyeball directions together in
+            # units of iris radius. Do not steer the camera or either lamp.
+            let ratio=job[6];assert(len(ratio)==2);
+            let bound=0;
+            let eye=0;
+            while eye<2 {
+                let slot=5+3*eye;
+                let scale=ratio[eye];assert(scale>0 && scale<10);
+                let deltaU=p[slot]+sin(a)*cos(b);
+                let deltaV=p[slot+1]+sin(b);
+                let deltaW=p[slot+2]-cos(a)*cos(b);
+                bound=max(bound,scale*scale*(deltaU*deltaU+deltaV*deltaV+deltaW*deltaW));
+                eye=eye+1;
+            }
+            # The nearer the original target, the less correction is needed.
+            # A constant cap would create a kink as the head turns.
+            weight=weight/sqrt(1+bound/(.55*.55));
         }
         out[16]=weight;
         let j=0;
