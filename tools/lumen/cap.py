@@ -216,7 +216,7 @@ class Cornea:
             from fixation import setup
             from eyelid import disks
             require(wet,'directed gaze needs independent lamps')
-            aimed,self.light,self.angles,weight=setup(nex,tmp,rows,chart.rig,chart.role,cue)
+            aimed,self.light,self.angles,weight=setup(nex,tmp,rows,chart.rig,chart.role,cue,style=chart.style)
             self.exposure=cue['reflection']/100
             self.controls=chief(nex,tmp,chart.rig,aimed,angles=self.angles)
             self.disks=disks(nex,chart.rig,chart.style,aimed)

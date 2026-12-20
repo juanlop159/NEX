@@ -5,7 +5,7 @@ import subprocess
 
 
 def options(parser,group):
-    group.add_argument('--mirada',metavar='escena|camara@START-END',
+    group.add_argument('--mirada',metavar='escena|camara@START-END|cerca@START-END',
                        help='align the camera and lamps, optionally look into camera during a shot')
     parser.add_argument('--reflejo',type=int,metavar='0..100',
                         help='percent of reflected lamp radiance for --mirada, default 100')
@@ -16,7 +16,7 @@ def parse(parser,a):
         if a.reflejo is not None:
             parser.error('--reflejo requires --mirada')
         return
-    match=re.fullmatch(r'camara@([0-9]{1,3})-([0-9]{1,3})',a.mirada)
+    match=re.fullmatch(r'(?:camara|cerca)@([0-9]{1,3})-([0-9]{1,3})',a.mirada)
     if not match and a.mirada!='escena':
         parser.error('use escena or camara@START-END')
     start,stop=map(int,match.groups()) if match else (-1,-1)
@@ -25,11 +25,14 @@ def parse(parser,a):
     power=a.reflejo if a.reflejo is not None else 100
     if not 0<=power<=100:
         parser.error('reflection percentage must be 0..100')
+    near=a.mirada.startswith('cerca@')
     a.mirada=dict(start=start,stop=stop,reflection=power)
+    if near:
+        a.mirada["near"]=True
     a.wet=True
 
 
-def setup(nex,tmp,rows,rig,role,cue,mode='run'):
+def setup(nex,tmp,rows,rig,role,cue,mode='run',style=None):
     import numpy as np
     from chart import HERE,require
     from continuity import ENV,vector
@@ -44,6 +47,9 @@ def setup(nex,tmp,rows,rig,role,cue,mode='run'):
     lighting=lamps(nex,tmp,neutral,mode).reshape(len(rows),10)
     path=np.column_stack([rows[:,[0,1,34,35,11]],rows[:,44:50],lighting])
     task=[path.tolist(),roll,residual,cue['start'],cue['stop'],int(role)]
+    if cue.get('near'):
+        require(style is not None and len(style['eyes'])==2,'missing iris calibration')
+        task.append([1.14*float(e[2])/float(p[2]) for e,p in zip(eyes,style['eyes'])])
     (tmp/'fixation.json').write_text(json.dumps(task,allow_nan=False))
     out=subprocess.check_output([nex.resolve(),mode,HERE/'fixation.nex'],cwd=tmp,env=ENV,timeout=45)
     values=np.stack([vector(line,17) for line in out.splitlines()])

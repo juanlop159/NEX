@@ -1,7 +1,7 @@
 name: NEX camera, stage lighting and sound
 on:
   push:
-    branches: [beta/lumen-mirada]
+    branches: [beta/lumen-mirada, beta/lumen-cerca]
     paths: ['.github/workflows/lumen-fixation.yml', 'tools/lumen/fixation.*', 'tests/lumen_sight.py']
   workflow_dispatch:
     inputs:
@@ -42,6 +42,7 @@ jobs:
           ffmpeg -version > evidence/codec.txt
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/lumen_fixation.py "$EXE" | tee evidence/rays.json
+          python tests/lumen_near.py "$EXE" | tee evidence/near.json
           python tests/lumen_tear.py "$EXE" | tee evidence/tear.txt
           python tests/lumen_moment.py "$EXE" | tee evidence/moment.txt
           python tests/lumen_shape.py "$EXE" --sight | tee evidence/shape.json
@@ -55,7 +56,20 @@ jobs:
           echo '987b58c430a688a18c56eba499b4e75aca5c09be4ee12af27d34b86f58bd211e  input.zip' | sha256sum -c -
           unzip -q input.zip -d parent
           test "$(cat parent/NEX/NEX/output/commit.txt)" = 7f56831a2201541ce25e6560be390e98a03dbeef
-      - name: Resume three movies and compare the preview, stems and all 840 RGB frames
+      - name: Archive both eye shaders before RGB rounding on the disputed frame
+        if: github.event_name == 'push' || inputs.replay
+        shell: bash
+        run: |
+          python tests/lumen_eye_trace.py --trace "$EXE" parent/NEX/NEX/output/set parent/_temp/cast frame180 | tee frame180.json
+          cp frame180.json frame180/trace.json
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' || inputs.replay
+        with:
+          name: eye-trace-${{ github.sha }}
+          path: frame180/
+          retention-days: 4
+          if-no-files-found: error
+      - name: Resume four movies and compare previews, stems and all 1120 RGB frames
         if: github.event_name == 'push' || inputs.replay
         shell: bash
         run: |
@@ -65,11 +79,12 @@ jobs:
           args=("$scene" --video --cache "$cast" --nex "$EXE")
           ./ensayo "${args[@]}" 156 -o evidence/timing
           python tests/lumen_ensayo.py evidence/timing | tee evidence/timing.json
-          for tag in scene matte camera; do
+          for tag in scene matte camera near; do
             flags=(--mirada escena)
             case "$tag" in
               matte) flags+=(--reflejo 0) ;;
               camera) flags=(--mirada camara@146-166) ;;
+              near) flags=(--mirada cerca@146-166) ;;
             esac
             dir=evidence/$tag
             mkdir "$dir"
@@ -90,7 +105,7 @@ jobs:
             case "$tag" in
               scene) preview=evidence/timing/escena ;;
               camera) preview=evidence/timing/camara ;;
-              matte)
+              matte|near)
                 preview="$dir/preview"
                 ./muestra "${args[@]}" 156 "${flags[@]}" --frames 21 -o "$preview"
                 ;;
@@ -100,9 +115,17 @@ jobs:
             python tests/lumen_rgb.py "$tag/turn" "$dir/archive" --write
           done
           python tests/lumen_sight.py "$EXE" "$ctrl" "$cast" scene/turn matte/turn camera/turn | tee evidence/optics.json
-          for tag in scene matte camera; do
-            cmp "tools/lumen/measurements/sight-study/$tag.sha256" "evidence/$tag/archive/rgb.sha256"
+          python tests/lumen_near.py "$EXE" --job "$ctrl" "$cast" scene/turn near/turn camera/turn | tee evidence/partial.json
+          mismatch=0
+          for tag in scene matte camera near; do
+            ref="tools/lumen/measurements/sight-study/$tag.sha256"
+            archive="evidence/$tag/archive"
+            python tests/lumen_eye_trace.py --audit "$tag/turn" "$ref" "$archive" > "evidence/$tag/parity.json" || mismatch=1
+            cat "evidence/$tag/parity.json"
+            cmp "$ref" "$archive/rgb.sha256" || mismatch=1
           done
+          cmp frame180/focus.png scene/turn/frame_180.png
+          exit "$mismatch"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
