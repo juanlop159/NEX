@@ -83,6 +83,8 @@ def verify(exe):
 
 
 if __name__=='__main__':
+    if not __debug__:
+        raise SystemExit('enable assertions')
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exe',type=Path)
     verify(parser.parse_args().exe.resolve(strict=True))
