@@ -38,7 +38,7 @@ def main():
     p.add_argument('--volumen',action='store_true',help='turn the jaw independently and drive hair from head motion')
     p.add_argument('-m','--matiz',type=Path,help='verified mouth key for a gesto take with --cine')
     p.add_argument('--iris',action='store_true',help='check both pupil centres against the neutral portrait')
-    p.add_argument('-r','--rodaje',action='store_true',help='read the gesture and score from one completed Cine shoot folder')
+    p.add_argument('-r','--rodaje',action='store_true',help='derive a gesture and reuse the score of a completed, unmodified Cine shoot (rodaje folder)')
     p.add_argument('-g','--mechon',action='store_true',help='Cine with head-driven outer hair on a measured night')
     p.add_argument('--cine',action='store_true',help='enable eye registration, eyelid, glints and volume together')
     p.add_argument('--audio',action='store_true',help='only render the four WAV stems, no model weights')

@@ -65,11 +65,16 @@ def test(exe):
         return locks(x,y,u,v,90,np.repeat(np.repeat(alpha,2,0),2,1).astype('f'))
     for empty in (abs(u)<1.1, v>1.35, np.full_like(u,.13), np.zeros_like(u)):
         assert not field(empty).any()
+    bridge=(abs(u)<1.1)|((abs(u)<2.1)&(v<.55))|(v>1.55)
+    coat=field(bridge)
+    assert coat[0].max()>.8
+    leaked=np.count_nonzero(coat[1,(v>1.75)&(v<2.3)&(u>1.42)]>.1)
+    assert not coat[:,v>1.6].any(),('detached coat',leaked)
     one=field((u>0)&(u<2.32)&(v<2.45))
     assert not one[:,(u<1.42)|(v>2.5)].any()
     assert one[0].max()>.95 and one[1].max()>.25
     assert np.max(one.sum(0))<=1.00001
-    print(json.dumps(dict(traces=5,engines=2,refusals=2*len(bad),fields=5,max_error=peak)))
+    print(json.dumps(dict(traces=5,engines=2,refusals=2*len(bad),fields=6,max_error=peak)))
 
 
 if __name__=='__main__':

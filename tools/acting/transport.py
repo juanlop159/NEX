@@ -77,18 +77,23 @@ def locks(x,y,u,v,d,alpha):
         mass=float(near[area].mean()) if area.any() else 0.
         # Only continue if the silhouette reaches the temples on this side.
         outer[side*u>0]*=float(smooth((mass-.12)/.23))
+    # Reject detached regions even when the hairstyle is wide at the
+    # temples. Do not connect via the face, neck or bottom of the image.
+    support=(alpha[::2,::2]>.35)&(abs(u)>1.42)&(v>-.42)&(v<2.48)
+    n,labels=cv2.connectedComponents(support.astype('uint8'),connectivity=8)
+    seeds=labels[(v>-.1)&(v<.83)&(outer>.1)]
+    live=np.bincount(seeds,minlength=n)>=.0075*d*d
+    live[0]=False
+    if not live.any():
+        return np.zeros((2,*x.shape),dtype='f')
+    # Restore the soft fringe at the connected edges without reviving
+    # a distant garment. Distance is in half-resolution grid cells.
+    radius=cv2.distanceTransform((~live[labels]).astype('uint8'),cv2.DIST_L2,5)
+    outer*=smooth((.105*d-radius)/(.045*d))
     root=outer*smooth((v+.42)/.90)
     end=smooth((v-1.15)/.68)
     fall=smooth((2.48-v)/.44)*smooth((453-y)/22)
-    bands=np.stack((root*(1-end),root*end*.49*fall)).astype('f')
-    # Tiny, disconnected tails of the blurred coverage can change the
-    # sampling grid even where no lock is visible. Require a rooted area
-    # on each side and keep the exact three-driver path for short hair.
-    for side in (-1,1):
-        zone=side*u>0
-        if np.count_nonzero(bands[0,zone]>.10)<.0075*d*d:
-            bands[:,zone]=0
-    return bands
+    return np.stack((root*(1-end),root*end*.49*fall)).astype('f')
 
 
 def trajectory(nex,head,protect,portrait,turns,alpha=None):
