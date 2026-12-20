@@ -1,0 +1,35 @@
+# Place the automatic downbeat on the visible actor. Preserve the sound
+# clock, cut and four-tick ramps. Explicit scores still go through cues.nex.
+use "../../lib/json.nex";
+fn main() {
+    let doc=json_parse(read("reaction.json"));
+    let rows=doc[0];let beat=doc[1];
+    assert(len(rows)==280 && beat==floor(beat) && beat>=0 && beat<280);
+    let i=0;let shot=0;
+    while i<280 {
+        let r=rows[i];
+        assert(len(r)==3 && (r[0]==0 || r[0]==1) && r[2]>=0 && r[2]<=1);
+        if i>0 && rows[i-1][0]!=r[0] {shot=shot+1;}
+        assert(r[1]==shot);
+        i=i+1;
+    }
+    assert(rows[0][0]==0 && shot==3);
+    let target=rows[beat][1];
+    # The third and fourth shots already have independent return marks.
+    assert(target<2);
+    let distance=11;let center=0-1;
+    i=10;
+    while i<=269 {
+        if rows[i-10][1]==target && rows[i+10][1]==target && rows[i][2]<=.04 {
+            let d=abs(beat-i);
+            if d<distance {distance=d;center=i;}
+        }
+        i=i+1;
+    }
+    # The accent must still belong to the selected inclusive interval.
+    assert(center>=10);
+    let answer=array(2);
+    answer[0]=rows[beat][0];answer[1]=center;
+    print(answer);
+    return 0;
+}

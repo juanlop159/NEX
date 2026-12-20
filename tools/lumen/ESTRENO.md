@@ -29,6 +29,21 @@ El presupuesto neuronal real del proceso completo sale por stdout. El campo `une
 
 Una ruta de toma sin presupuesto usa el reparto y el decodificador para crear la actuación. Sin `--natural`, dirige a los dos actores y ajusta la reapertura de los ojos. [Solapa](SOLAPA.md) añade un segundo pase geométrico que separa la iluminación central de los movimientos laterales del cuello. Las dos últimas órdenes reutilizan actuaciones completas con el mismo ejecutable, sin acceder a pesos ni repetir la difusión. El kit contiene copias verificadas. La comprobación enlaza las huellas de origen, la toma nocturna, la actuación y la reapertura solicitada. Verifica cuadro por cuadro el máster contra los PNG y la mezcla original. La procedencia asume recibos locales de confianza.
 
+## Cuando el acento cae en un corte
+
+La dirección automática de `./actuar --contraplano` y `./estreno` comprueba quién está en pantalla en el momento del acento. Usa las posiciones calculadas por [reaction.nex](reaction.nex) para colocar una señal de 21 cuadros en el mismo plano. Busca el centro más próximo con el ojo abierto y conserva el acento dentro del intervalo. En caso de empate elige el centro anterior. Los gestos de regreso de cada actor mantienen sus propias marcas. El recibo de actuación guarda el acento, el centro elegido, el actor y la huella del programa en `identity.reaction`.
+
+Una orden explícita a `./ojos` sigue exigiendo que el intervalo pertenezca al personaje solicitado. La dirección automática se detiene si no hay una ventana válida en los primeros dos planos. Si el acento ya está en un plano de regreso, dirige la mirada explícitamente. Se conserva el audio en las cuatro pistas.
+
+```sh
+./estreno 'Luz Eli muelle cuerdas+asiente+pulso+lento+bruma' --metal 292 --solapa --master -o lento
+python3 tests/lumen_reaction.py bin/nex-darwin-arm64 --slow lento/set lento/actuacion
+```
+
+En esta toma el acento cae en la muestra 196 800, justo al entrar Eli en el cuadro 82. La ventana del contraplano ocupa los cuadros 82 a 102, con centro en el 92. En la toma habitual del andén la primera señal sigue en el cuadro 57 de Mara.
+
+Si una versión anterior ya terminó `lento/set` antes de fallar en la actuación, recupérala con `./estreno lento/set --solapa --master -o otra` y el mismo reparto. Comprueba el resultado con `python3 tests/lumen_reaction.py bin/nex-darwin-arm64 --slow lento/set otra/actuacion`. Puedes correr la verificación sintética en ambos motores omitiendo `--slow` y las carpetas.
+
 ## Prueba de óptica separada
 
 ```sh

@@ -32,6 +32,33 @@ LEAD='p8/3/0@acento,p8/3/0@regreso:65'
 REPLY='p8/-3/0@regreso:65'
 
 
+def automatic(nex,rows,accent,mode='run'):
+    from continuity import ENV,vector
+    program=HERE/'reaction.nex'
+    sha=digest(program)
+    require(type(accent) is int and accent%2400==0,'expected a frame-aligned downbeat')
+    beat=accent//2400
+    with tempfile.TemporaryDirectory() as temp:
+        data=[rows[:,[0,26,11]].tolist(),beat]
+        (Path(temp)/'reaction.json').write_text(json.dumps(data,allow_nan=False))
+        try:
+            raw=subprocess.check_output([nex,mode,program],cwd=temp,env=ENV,
+                                        timeout=30,stderr=subprocess.PIPE)
+        except subprocess.CalledProcessError as exc:
+            raise ValueError('no open 21-frame downbeat window in the first two shots') from exc
+    pair=vector(raw.strip(),2)
+    role,k=map(int,pair)
+    require(list(pair)==[role,k] and role in (0,1) and 10<=k<=269 and abs(k-beat)<=10
+            and rows[k,11]<=.04 and all(rows[k-10:k+11,0]==role),'invalid automatic cue')
+    validate(program,sha)
+    first,back=LEAD.split(',')
+    if role==0:
+        scores=LEAD if k==beat else first.replace('acento',str(k))+','+back,REPLY
+    else:
+        scores=back,REPLY.split('@')[0]+f'@{k},'+REPLY
+    return scores,dict(program=sha,accent=beat,center=k,role=role)
+
+
 def receipt(folder):
     doc=m.manifest(folder/'result.json')
     require([x['tick'] for x in doc['frames']]==list(range(280)),'expected 280 frames')
@@ -54,7 +81,7 @@ def provenance(a,night,eyes):
         parse(argparse.ArgumentParser(),args)
         return args.mirada
     take=SimpleNamespace(nex=a.nex,cache=a.cache,source=a.scene/'turn',control=a.scene/'scene/control',
-                         media=a.scene/'turn',video=False,mirada=score(LEAD),respuesta=score(REPLY),
+                         media=a.scene/'turn',video=False,mirada=score(a.lead),respuesta=score(a.reply),
                          lids_only=False,master=True,skin=False,cornea=True,pestanas=True,wet=True)
     if a.natural:
         take.mirada=take.respuesta=None
@@ -95,6 +122,8 @@ def render(a):
     ident=dict(version='nex-ensemble/1',directed=not a.natural,compiler=digest(a.nex),original=j['source'],
                eyes=digest(a.eyes/'turn/result.json'),jaw=digest(a.jaw/'result.json'),
                script=digest(Path(__file__)))
+    if not a.natural:
+        ident['reaction']=a.reaction
     if a.solapa:
         # The two passes must differ only in angular support. Do not mix
         # original sets, decoders, compiler versions or different actors.
@@ -198,6 +227,8 @@ def render(a):
     if a.solapa:
         validate(a.entero/'result.json',ident['whole'])
         validate(HERE/'silhouette.py',ident['silhouette'])
+    if not a.natural:
+        validate(HERE/'reaction.nex',a.reaction['program'])
     output=dict(identity=ident,frames=items,**media,master=dict(sha256=movie,**proof),
                 audit=dict(changed=changed,first_row=first,eye_px=eye_px,unet=0,
                            seconds=time.monotonic()-start,rss=m.rss()))
@@ -239,6 +270,12 @@ def main():
         if not path.is_dir() or a.out.resolve().is_relative_to(path.resolve()):
             parser.error('expected existing inputs and separate output')
     a.nex=a.nex.resolve()
+    a.lead,a.reply=LEAD,REPLY
+    if not a.natural:
+        ref,_,rows,cue=control(a.nex,a.scene/'scene/control')
+        sample=ref['audio']['accent_sample']
+        require(sample==cue['accent']*2400,'different accent clock')
+        (a.lead,a.reply),a.reaction=automatic(a.nex,rows,sample)
     a.out.mkdir()
     if a.pases:
         a.eyes,a.jaw=a.pases
@@ -251,7 +288,7 @@ def main():
             a.eyes=a.scene
         else:
             subprocess.run([sys.executable,ROOT/'ojos',*common,'--master','--pestanas',
-                            '--mirada',LEAD,'--respuesta',REPLY,'-o',a.eyes],check=True,stdout=sys.stderr)
+                            '--mirada',a.lead,'--respuesta',a.reply,'-o',a.eyes],check=True,stdout=sys.stderr)
         subprocess.run([sys.executable,HERE/'jaw.py',*common,'--weights',a.weights,'-o',a.jaw,
                         *(['--solapa'] if a.solapa else [])],
                        check=True,stdout=sys.stderr)
