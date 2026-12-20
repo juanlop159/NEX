@@ -2,6 +2,8 @@
 
 Para una IA con terminal o una persona que quiera rodar una conversación nocturna. Elige tren o muelle, dos personajes y las señales que admite [Faro](../beacon/README.md). El video dura 14 segundos, con 280 cuadros de 704 × 396 a 20 fps. Se sintetizan los retratos y las vistas laterales. NEX anima la geometría, dirige la mirada, calcula la luz, compone y mezcla el sonido. La identidad puede cambiar al girar. El sistema todavía no interpreta escenas arbitrarias.
 
+Para estudiar la mirada en una toma ya dirigida, ejecuta `./iris cine --film -o ojos`. Consulta [Iris y Anillo](ANILLO.md) para comparar los reflejos de la iluminación nocturna y las pupilas al girar.
+
 ## De una frase al video
 
 Prepara el [entorno de Toma](TOMA.md) con los [pesos verificados](../neural/README.md) en el equipo que ejecutará la orden. Una IA necesita acceso a ese equipo o a un entorno compatible. La prueba de CPU usa Linux ARM. La prueba de Metal usa Apple silicon. El primer comando de Estreno calcula el presupuesto antes de rodar.

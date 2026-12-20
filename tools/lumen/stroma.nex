@@ -1,0 +1,30 @@
+# Pair two posterior intersections. Leave the front surface, limbus and
+# reflected light samples in their original camera coordinates.
+fn main() {
+    let count=arg(0);let scale=arg(1);
+    assert(count==floor(count) && count>0 && count<=174762);
+    assert(scale>0 && scale<=8);
+    let n=6*count;
+    assert(file_size("layers.f32")==n*4);
+    let a=tensor_widen(read_range("layers.f32",0,n*4),0,"F32",n);
+    let out=array(2*count);
+    let i=0;
+    while i<count {
+        let j=6*i;
+        let x=a[j];let y=a[j+1];let c=a[j+2];
+        let u=a[j+3];let v=a[j+4];let d=a[j+5];
+        assert(abs(x)<=2 && abs(y)<=2 && abs(u)<=2 && abs(v)<=2);
+        assert(c>=0 && d>=0 && c<=1 && d<=1);
+        let radius=scale*sqrt(max(x*x+y*y,u*u+v*v));
+        if c>0 && d>0 && radius<.78 {
+            let t=max(0,(radius-.55)/.23);
+            let weight=t*t*(3-2*t);
+            x=u+(x-u)*weight;
+            y=v+(y-v)*weight;
+        }
+        out[2*i]=x;out[2*i+1]=y;
+        i=i+1;
+    }
+    write_text("inner.f32",tensor_pack_f32(out));
+    return 0;
+}
