@@ -11,9 +11,8 @@ import numpy as np
 
 from lumen_eyes import Geometry,control,digest,m
 from chart import full,content
-from light import gray
 from ocular import frames
-from surface_detail import Detail,region,deposit,band
+from surface_detail import Detail,region,observe
 
 
 def key(a):
@@ -44,11 +43,11 @@ def trace(exe,scene,cache,job,tmp):
             field=full(chart.sample(rows[k]))
             mask=region(field,chart.rig)
             coords=np.dstack((field[...,2:4],mask))
-            lum=gray(rgb.astype('f'))
-            signal=np.log(32.+lum)
-            mapped=deposit(exe,tmp,signal,coords)
-            result[k]=dict(rgb=key(rgb),field=key(field),mask=key(mask),gray=key(lum),
-                           log=key(signal),deposit=key(mapped),band=key(band(mapped)))
+            filtered=observe(exe,tmp,rgb,coords,trace=True)
+            signal=np.fromfile(tmp/'log.f32','<f4').reshape(rgb.shape)
+            mapped=np.fromfile(tmp/'mapped.f32','<f4').reshape(512,512,3)
+            result[k]=dict(rgb=key(rgb),field=key(field),mask=key(mask),
+                           log=key(signal[...,0]),deposit=key(mapped),band=key(filtered))
         return dict(material=doc['material'],views=result,numpy=np.__version__,opencv=cv2.__version__)
     finally:
         chart.close()

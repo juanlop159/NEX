@@ -95,7 +95,7 @@ def audit(nex,ctl,cache,baseline,job,checkpoint):
     assert b['nex']==digest(nex) and b['control']==digest(ctl/'result.json')
     for key in ('parent','input','frames','control','master','version'):
         assert a[key]==b[key]
-    for name in ('surface_detail.py','baseline.nex','deposit.nex','surface.nex','ocular.py','eyelid.py'):
+    for name in ('surface_detail.py','baseline.nex','deposit.nex','band.nex','surface.nex','ocular.py','eyelid.py'):
         assert b['programs'][name]==digest(HERE/name)
     cp=m.manifest(checkpoint)
     assert cp['material']==new['material'] and cp['identity']==ident
