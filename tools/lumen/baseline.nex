@@ -1,0 +1,37 @@
+# A fixed set of views of the actor in its first continuous shot.
+# Direction, lighting and expression come from the shot, not filenames.
+use "../../lib/json.nex";
+fn main() {
+    let data=json_parse(read("poses.json"));
+    let rows=data[0];let role=data[1];
+    assert(len(rows)>0 && len(rows)<=280 && (role==0 || role==1));
+    let first=0;
+    while first<len(rows) && rows[first][0]!=role {first=first+1;}
+    assert(first<len(rows));
+    let end=first;let peak=0;
+    while end<len(rows) && rows[end][0]==role {
+        let r=rows[end];
+        assert(len(r)==4 && abs(r[1])<=39 && r[2]>=0 && r[2]<=1 && r[3]>=0 && r[3]<=1);
+        if r[2]<=.04 {peak=max(peak,abs(r[1]));}
+        end=end+1;
+    }
+    assert(peak>15);
+    let views=array(7);
+    let i=0;
+    while i<7 {
+        let best=0-1;let score=1000000;
+        let k=first;
+        while k<end {
+            let r=rows[k];
+            let cost=abs(abs(r[1])-peak*i/6)+3*r[3];
+            if r[2]<=.04 && cost<score {score=cost;best=k;}
+            k=k+1;
+        }
+        assert(best>=0 && score<=4);
+        let j=0;
+        while j<i {assert(views[j]!=best);j=j+1;}
+        views[i]=best;i=i+1;
+    }
+    print(views);
+    return 0;
+}

@@ -12,18 +12,27 @@ from lumen_pupils import check,HERE
 from ocular import Geometry
 
 
-def collect(nex,name,job,src,before,cache,decoded):
+def collect(nex,name,job,src,before,cache,decoded,sibling=False):
     base,specs,rows,_=control(nex,src)
     turn=job/'turn'
     parent=m.manifest(before/'result.json')
     child=m.manifest(turn/'result.json')
     proof=child['identity']['continuity']
-    assert proof['version']=='nex-eyes/1' and proof['parent']==digest(before/'result.json')
+    assert proof['version']=='nex-eyes/1'
+    if sibling:
+        baseline=parent['identity']['continuity']
+        assert proof['skin'] and not baseline.get('skin') and not baseline['lids_only']
+        for key in ('version','parent','control','input','frames'):
+            assert proof[key]==baseline[key]
+        assert len(parent['frames'])==len(child['frames'])==280
+        assert all(a['eyes']==b['eyes'] for a,b in zip(parent['frames'],child['frames']))
+    else:
+        assert proof['parent']==digest(before/'result.json')
     assert proof['control']==digest(src/'result.json')
     assert child['identity']==dict(parent['identity'],continuity=proof)
     lumen=parent['identity']['lumen']
     index=parent['identity']['take']['job']['pair'].index(lumen['actor'])
-    portable=proof['input']=='decoded-h264'
+    portable=not sibling and proof['input']=='decoded-h264'
     old=before.parent/'kit' if portable else before
     videos=[digest(folder/'film.mp4') for folder in (old,turn)]
     assert videos==[f['exports']['film.mp4'] for f in (parent,child)]
@@ -121,16 +130,17 @@ if __name__=='__main__':
     p.add_argument('--records',type=Path)
     p.add_argument('--measure',nargs=5,metavar=('NAME','JOB','CONTROL','NIGHT','CACHE'))
     p.add_argument('--decoded',type=Path,help='original decoded MP4 observations')
+    p.add_argument('--sibling',action='store_true',help='compare paired eye revisions with and without --skin')
     args=p.parse_args()
     exe=args.nex.resolve()
     if args.measure:
         if not args.records or args.records.exists():
             p.error('specify a new --records directory')
         name,*paths=args.measure
-        docs=list(collect(exe,name,*map(Path,paths),args.decoded))
+        docs=list(collect(exe,name,*map(Path,paths),args.decoded,args.sibling))
     else:
-        if args.decoded:
-            p.error('--decoded requires --measure')
+        if args.decoded or args.sibling:
+            p.error('--decoded and --sibling require --measure')
         folder=args.records or HERE/'measurements/eyes'
         docs=[json.loads(f.read_bytes()) for f in sorted(folder.glob('*.json'))]
         if not args.records:
