@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Edit one beat or instrument of a completed rueda shoot. Plan unless -o is set."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+
+ROOT=Path(__file__).resolve().parent
+HERE=ROOT/'tools/acting'
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+sys.path.insert(0,str(HERE))
+
+
+def revise(nex,line,change,mode='run'):
+    change=change.strip(' ').lower()
+    if not (0<len(change)<=48 and change.isascii() and change.isprintable()):
+        raise ValueError('expected an instrument or a numbered beat')
+    with tempfile.TemporaryDirectory() as td:
+        (Path(td)/'source.txt').write_text(line,encoding='ascii')
+        (Path(td)/'change.txt').write_text(change,encoding='ascii')
+        proc=subprocess.run([nex,mode,HERE/'revise.nex'],cwd=td,capture_output=True,timeout=30)
+    if proc.returncode or len(proc.stdout.splitlines())!=1:
+        raise ValueError('use a new instrument or one beat, e.g. "1 der14 duda"')
+    return proc.stdout.decode('ascii').strip()
+
+
+def edit(a):
+    from performance import compile_take,digest,fingerprint,identity,manifest,require
+    plain=runpy.run_path(str(ROOT/'rueda'))['plain']
+    nex,root=plain(a.nex),plain(a.shoot)
+    require(__debug__ and nex.is_file() and os.access(nex,os.X_OK),'expected executable NEX with scenes')
+    if a.out:
+        out=plain(a.out)
+        require(not out.exists() and out.parent.is_dir() and not out.is_relative_to(root),
+                'choose a fresh output outside the shoot')
+    require(a.out or a.foto is None,'--foto requires -o')
+    photo,night,film,cache=[plain(root/name) for name in ('foto','noche','toma','cache')]
+    bound=manifest(root/'request.json')
+    req=bound['request']
+    summary=manifest(root/'result.json')
+    require(summary['version']=='nex-shoot/1' and req['version']=='nex-shoot-plan/1'
+            and summary['request']==digest(root/'request.json')
+            and summary['stages']=={d.name:digest(plain(d/'result.json')) for d in (photo,night,film)}
+            and bound['launcher']==digest(ROOT/'rueda') and bound['programs']==fingerprint(nex),
+            'different shoot, request or renderer')
+    take=manifest(film/'result.json')
+    parent=manifest(photo/'result.json')
+    actor=manifest(photo/'actor.json')
+    base,stages,_,alignment,_,_=identity(SimpleNamespace(source=night,nex=nex))
+    require(base['parent']==parent['receipt']==digest(photo/'actor.json')==take['parent']
+            and actor['image_sha256']==digest(plain(photo/'subject.png'))==parent['image_sha256']
+            and actor['sha256']==digest(plain(photo/'subject.f32'))
+            and actor['backend']==bound['backend']==take['backend']
+            and actor['job']['prompt']=='natural color photograph, '+req['subject']+
+                ', head and shoulders, direct gaze, diffuse daylight, 85mm lens'
+            and all(base[k]==req[k] for k in ('place','side','seed','rain')),
+            'different portrait or location')
+    require(take['version']=='nex-directed/1' and not take['preview']
+            and take['programs']==bound['programs'] and take['stages']==stages and take['alignment']==alignment
+            and take['source']==digest(night/'result.json')==manifest(cache/'identity.json')['source']
+            and take['reflections'] and take['eyelid'] and bool(take['volume']) is req['volume']
+            and bool(take['iris']) is req['iris'] and take['plan']==req['plan']
+            and summary['frames']==len(take['frames'])==take['plan']['frames']
+            and summary['mp4']==take['exports']['film.mp4']==digest(plain(film/'film.mp4')),
+            'different performance, options or movie')
+    def compile_line(line):
+        return compile_take(nex,line,base['side'],base['seed'],base['rain'])[0]
+    line=req['plan']['line']
+    require(compile_line(line)==take['plan'],'different direction')
+    new=revise(nex,line,a.change)
+    plan=compile_line(new)
+    if not a.out:
+        return plan
+    cmd=[sys.executable,'-B',ROOT/'dirige',night,new,'--nex',nex,'--cache',cache,'--reflejos','--parpado']
+    if req['volume']:
+        cmd+=['--volumen']
+    if req['iris']:
+        cmd+=['--iris']
+    if a.foto is not None:
+        cmd+=['--foto',a.foto]
+    if a.weights:
+        cmd+=['--weights',plain(a.weights)]
+    return json.loads(subprocess.check_output([*cmd,'-o',out]))
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    parser.add_argument('shoot',type=Path)
+    parser.add_argument('change',help='piano or "1 der14 duda"')
+    parser.add_argument('--foto')
+    parser.add_argument('--weights',type=Path)
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    parser.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    parser.add_argument('-o','--out',type=Path)
+    try:
+        print(json.dumps(edit(parser.parse_args()),allow_nan=False,separators=(',',':')))
+    except (ValueError,TypeError,KeyError,IndexError,OSError,ImportError,subprocess.SubprocessError) as exc:
+        parser.error(str(exc))

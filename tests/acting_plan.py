@@ -105,7 +105,8 @@ def cli(nex):
         plan=invoke(LONG)
         assert plan.returncode==0 and json.loads(plan.stdout)['beats']==[28,98,238]
         out=folder/'dest'
-        invalid=[(SHORT,'--parpado'),(SHORT,'--audio','--parpado','-o',out),
+        invalid=[(SHORT,'--iris'),(SHORT,'--cine'),(SHORT,'--iris','--audio','-o',out),
+                 (SHORT,'--cine','--audio','-o',out),(SHORT,'--parpado'),(SHORT,'--audio','--parpado','-o',out),
                  (SHORT,'--foto','5'),('izq42 duda piano',),(source,SHORT),
                  (SHORT,'--audio','--reflejos','-o',out),(source,SHORT,'--foto','2,2','-o',out),
                  (link,SHORT,'--weights',source,'-o',out),

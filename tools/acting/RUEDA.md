@@ -1,5 +1,7 @@
 # Del texto al retrato con sonido · beta
 
+También puedes [ajustar una toma y probar el registro de iris](AJUSTA.md).
+
 Desde la raíz del repositorio, usa un asistente que tenga una terminal. Elige una persona del reparto o escribe una descripción breve en inglés. Para la dirección usa la [gramática de gestos y música](README.md). Un ejemplo para pedirle al asistente es «Genera un primer plano de Luz en un club de jazz de noche. Mira alerta a la derecha, duda al girar hacia la izquierda y termina de frente sonriendo. Usa cuerdas. Enséñame el plan antes de gastar cómputo».
 
 Prepara un entorno aislado con las [dependencias de Toma](../lumen/TOMA.md), FFmpeg y el binario con escenas. Para generar, prepara también [los modelos verificados y sus licencias](../neural/README.md). Los pesos se obtienen aparte. Se puede añadir `--weights RUTA` si están fuera de la ruta habitual.
