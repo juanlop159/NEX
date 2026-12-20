@@ -1,0 +1,613 @@
+{
+  "platform": "macOS arm64 Metal, overlapping workloads, process RSS",
+  "engine": "d1024a11ad16c9e17af7f446d7a7d55006585b190df9c55dec42591a377100ac",
+  "initial": "d1b1efc6871243ed63c6ffc098c86bf9b189a3e4",
+  "second": "b9adf61fc53ac072860a04d9ac3b9c6b483e0ed6",
+  "tests": {
+    "samples": 891,
+    "max_abs": 1.6653345369377348e-16,
+    "refused": 10
+  },
+  "tokens": {
+    "codec": "o200k_base",
+    "tiktoken": "0.12.0",
+    "examples": [
+      {
+        "cast": "Nai",
+        "commands": [
+          "./retrato Nai --seed 5957 --metal 20 -o foto && ./nocturno foto --place 'cinema at night, blurred warm marquee lights' --metal 38 --preparar -o noche && ./dirige noche 'izq19 duda der18 sonrie frente calma piano' --reflejos --parpado --volumen --cache cache -o toma",
+          "./rueda Nai 'izq19 duda der18 sonrie frente calma piano' --seed 5957 --place 'cinema at night, blurred warm marquee lights' --volumen --metal 58 -o rodaje"
+        ],
+        "tokens": [
+          81,
+          46
+        ],
+        "saved_percent": 43.2
+      },
+      {
+        "cast": "Luz",
+        "commands": [
+          "./retrato Luz --seed 5957 --metal 20 -o foto && ./nocturno foto --place 'small jazz club stage, grand piano, amber lamps, midnight' --metal 38 --preparar -o noche && ./dirige noche 'der17 alerta izq15 duda frente sonrie cuerdas' --reflejos --parpado --volumen --cache cache -o toma",
+          "./rueda Luz 'der17 alerta izq15 duda frente sonrie cuerdas' --seed 5957 --place 'small jazz club stage, grand piano, amber lamps, midnight' --volumen --metal 58 -o rodaje"
+        ],
+        "tokens": [
+          85,
+          50
+        ],
+        "saved_percent": 41.2
+      }
+    ]
+  },
+  "films": {
+    "puerto": {
+      "central_drift_px": 4.76837158203125e-07,
+      "control": {
+        "min_scale": 0.3346912010585328,
+        "max_scale": 1.7758644191769122,
+        "worst_lateral": 0.7758644191769122,
+        "rms_lateral": 0.27461440463822384,
+        "max_shift": 49.31112730030022
+      },
+      "volume": {
+        "min_scale": 0.41794901947955054,
+        "max_scale": 1.6911951389272417,
+        "worst_lateral": 0.6128288057716702,
+        "rms_lateral": 0.23852751010973255,
+        "max_shift": 49.31112730030022
+      },
+      "frames": 280,
+      "identical": 46,
+      "bend_px": 1.118133544921875,
+      "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+      "film": "63f46e307e14a7c99e493118b76a8cea1391aec7a969b6fd9fead5a8588736e6",
+      "baseline": "88768807caa36d2f251a58aac619c10feb3797ed8723aa2a9c638a8d5e3bf556",
+      "guide_cells": 7454,
+      "stems": {
+        "accent": "0b6170ddcc153d9161e9549749660fdb0e7aad640e3aa75811e258bf241d45f1",
+        "air": "9519a4722d92cf24a57750f440672ee24e237256ec9369297b6af762c74af2e4",
+        "music": "6a2cf0ba9d2d34dc5d45ad9563c2447a04911bfd803904eb508f47fe7bdb7f64",
+        "resonance": "4de69a98d1db7bd78f87d4b0918a2669e7bbedb5b1eee76a4e666a8d0aa01ff1"
+      },
+      "decode": {
+        "max_frame_mae": 1.4132105509440105,
+        "rgb": "b55a13808241fa26e8ae68001aca464602d13978a04a4daa02da8538c6eb4a8b",
+        "aac_bytes": 2691072
+      },
+      "cost": {
+        "seconds": 56.27,
+        "peak_rss_bytes": 503562240
+      },
+      "unet": 0
+    },
+    "libreria": {
+      "central_drift_px": 2.384185791015625e-07,
+      "control": {
+        "min_scale": 0.46302724666082895,
+        "max_scale": 1.6867135594519596,
+        "worst_lateral": 0.6867135594519596,
+        "rms_lateral": 0.22384848329562498,
+        "max_shift": 38.751370881331184
+      },
+      "volume": {
+        "min_scale": 0.5015950202840145,
+        "max_scale": 1.5907860730211496,
+        "worst_lateral": 0.5869401488580053,
+        "rms_lateral": 0.2064419271557708,
+        "max_shift": 38.751370881331184
+      },
+      "frames": 160,
+      "identical": 30,
+      "bend_px": 0.8232057690620422,
+      "parent": "3d5ed9c33452c867989135a64b9247414f58cbfbfa15bfc2bab3f02bb5379187",
+      "film": "5ab0190d4cbd4ec247d6b89fdb09c8531fd75dc06e41c34389946565462e4388",
+      "baseline": "00e3a6ff01db0f7032c82ca9b1d9adcad9d14ca93e9401d807fbe2751fe5d741",
+      "guide_cells": 2609,
+      "stems": {
+        "accent": "6bfc26b3a172c72f4698320815d6f673da1639fd5f563e55b4195b5b3d2159b9",
+        "air": "c9c1180b58ae991b224515194d48523777d4cdb04ff76821267ec0bfbc19593d",
+        "music": "52d15cb61870d9c0fc52f6a5fdfde06c281e38e4805b4dfef7a3082bd061f7c5",
+        "resonance": "de2a8422b8e4fc1c831d3c88e9c03ea60fcbc54118eefd91ab75fd5419e915f0"
+      },
+      "decode": {
+        "max_frame_mae": 1.3184165954589844,
+        "rgb": "79531ff2973e733c70b1204d1d10f49df9c0d08c5dba284136487b75ae9876b9",
+        "aac_bytes": 1536000
+      },
+      "cost": {
+        "seconds": 38.47,
+        "peak_rss_bytes": 468533248
+      },
+      "unet": 0
+    },
+    "metro": {
+      "central_drift_px": 4.76837158203125e-07,
+      "control": {
+        "min_scale": 0.3346912010585328,
+        "max_scale": 1.7758644191769122,
+        "worst_lateral": 0.7758644191769122,
+        "rms_lateral": 0.27461440463822384,
+        "max_shift": 49.31112730030022
+      },
+      "volume": {
+        "min_scale": 0.41794901947955054,
+        "max_scale": 1.6911951389272417,
+        "worst_lateral": 0.6128288057716702,
+        "rms_lateral": 0.23852751010973255,
+        "max_shift": 49.31112730030022
+      },
+      "frames": 280,
+      "identical": 49,
+      "bend_px": 1.118133544921875,
+      "parent": "aab41d1defecf685ed84b90ef852ce34b4d5a5d2ab2b41e94a020fe5d5305cb4",
+      "film": "74965cfc7bd460cbaa7b10c9815cca7c47f4c5dcb074ab9d47c1869b8e9d2c18",
+      "baseline": "25a2d5d1977e1985b3f2d2b0002424034748a10e6b1b27663f4e7ae663083211",
+      "guide_cells": 7454,
+      "stems": {
+        "accent": "998f104588b59d633da5e523f4daea35536ae71b58f8c2aa4b39ba6d5b991bc4",
+        "air": "20b3b21d8103d53249ccd320245d470504013d8e2cde5ba386c44c5129c2b81a",
+        "music": "6a2cf0ba9d2d34dc5d45ad9563c2447a04911bfd803904eb508f47fe7bdb7f64",
+        "resonance": "5faa434d56a3d9fee7fc957b0e71f895221d18eb451c7f0f3c861b318daa6d34"
+      },
+      "decode": {
+        "max_frame_mae": 1.494214375813802,
+        "rgb": "16ba1f78199fd1c763de19478a288f0872e9864758326941b77b893c819c2134",
+        "aac_bytes": 2691072
+      },
+      "cost": {
+        "seconds": 58.94,
+        "peak_rss_bytes": 515866624
+      },
+      "unet": 0
+    },
+    "sala": {
+      "central_drift_px": 2.384185791015625e-07,
+      "control": {
+        "min_scale": 0.4573215482767381,
+        "max_scale": 1.718245636345472,
+        "worst_lateral": 0.7182456363454719,
+        "rms_lateral": 0.21916389189978902,
+        "max_shift": 42.884932595600425
+      },
+      "volume": {
+        "min_scale": 0.47175086261764676,
+        "max_scale": 1.632450469636126,
+        "worst_lateral": 0.632450469636126,
+        "rms_lateral": 0.1973719567609827,
+        "max_shift": 42.8849325946691
+      },
+      "frames": 160,
+      "identical": 29,
+      "bend_px": 1.354814887046814,
+      "parent": "73bf35baa7f9cd98ea0691b7321f95b8eea31ef83b8b13aca81c8cab42713a82",
+      "film": "fef733e20941163224bbbd8f3d923ea873cd0333c3ed34800b87fd4c7bc032ab",
+      "baseline": "b6239581af287e0d95eebf17dbb105bc39bec4b3f4c5cbbc551df3d4a8a3d9b4",
+      "guide_cells": 5663,
+      "stems": {
+        "accent": "6bfc26b3a172c72f4698320815d6f673da1639fd5f563e55b4195b5b3d2159b9",
+        "air": "57a315be4d3c258c566e2897659af175c9bf0291b7e9d4a746c6e05f32e1177c",
+        "music": "428040764e7100bb633f24d600f78a7eeee670b69414504ebb158af2f5df08f0",
+        "resonance": "f89e2641fa26af59fca173744433d3da080d007b26605b3dea1f34073fae865c"
+      },
+      "decode": {
+        "max_frame_mae": 1.3399556477864583,
+        "rgb": "08ed3ef51b1834ee30cec984d00f4187d96cd234d95fcc093e6e72aa0484f11f",
+        "aac_bytes": 1536000
+      },
+      "cost": {
+        "seconds": 34.33,
+        "peak_rss_bytes": 480788480
+      },
+      "unet": 0
+    },
+    "luz": {
+      "central_drift_px": 2.384185791015625e-07,
+      "control": {
+        "min_scale": 0.5056977676069607,
+        "max_scale": 1.6200577137076948,
+        "worst_lateral": 0.6200577137076948,
+        "rms_lateral": 0.18673292862856844,
+        "max_shift": 38.379221221837554
+      },
+      "volume": {
+        "min_scale": 0.5079093809548851,
+        "max_scale": 1.5672455489749382,
+        "worst_lateral": 0.5643964563395514,
+        "rms_lateral": 0.169577730823847,
+        "max_shift": 38.379221218112264
+      },
+      "frames": 160,
+      "identical": 28,
+      "bend_px": 1.1661860942840576,
+      "parent": "9d74c6ed530af7002b3de5f8144b45123f27d93ad49ea56c523be6a190aa0256",
+      "film": "c256698e1313cbde347694cb65fc1750fcd46953a040fb96742679b54308ff3a",
+      "baseline": "96abfd80579b3ce2feb612211d6e040d1abbb1dcf09ce228a4e9c1363d7c55f0",
+      "guide_cells": 2623,
+      "stems": {
+        "accent": "6bfc26b3a172c72f4698320815d6f673da1639fd5f563e55b4195b5b3d2159b9",
+        "air": "57a315be4d3c258c566e2897659af175c9bf0291b7e9d4a746c6e05f32e1177c",
+        "music": "1d4964f3f9fc9f57d355973ef34003ce877c37349448f58ef4ea516555dd670f",
+        "resonance": "aa608b229e1e0c786423ba29c3a7df71170c1fac30bb214ca286add9d13a4d06"
+      },
+      "decode": {
+        "max_frame_mae": 1.3675905863444011,
+        "rgb": "4d61cdce087b89fdac7b1d7ea23eaccad5d3d623110b09bd4247e019ce9c33db",
+        "aac_bytes": 1536000
+      },
+      "cost": {
+        "seconds": 112.77,
+        "peak_rss_bytes": 1444855808
+      },
+      "unet": 58
+    },
+    "interior": {
+      "central_drift_px": 2.384185791015625e-07,
+      "control": {
+        "min_scale": 0.4573215482767381,
+        "max_scale": 1.718245636345472,
+        "worst_lateral": 0.7182456363454719,
+        "rms_lateral": 0.21916389189978902,
+        "max_shift": 42.884932595600425
+      },
+      "volume": {
+        "min_scale": 0.47175086261764676,
+        "max_scale": 1.632450469636126,
+        "worst_lateral": 0.632450469636126,
+        "rms_lateral": 0.1973719567609827,
+        "max_shift": 42.8849325946691
+      },
+      "frames": 160,
+      "identical": 28,
+      "bend_px": 1.354814887046814,
+      "parent": "73bf35baa7f9cd98ea0691b7321f95b8eea31ef83b8b13aca81c8cab42713a82",
+      "film": "9ae78b181c2721fbae26c347cdf7f64b8cb7f6d7828f9e0531c19190fcec8690",
+      "baseline": "fef04d692eca002cecf083e42ae335e149891ead95626fa296e89b682db57430",
+      "guide_cells": 5663,
+      "stems": {
+        "accent": "6bfc26b3a172c72f4698320815d6f673da1639fd5f563e55b4195b5b3d2159b9",
+        "air": "57a315be4d3c258c566e2897659af175c9bf0291b7e9d4a746c6e05f32e1177c",
+        "music": "428040764e7100bb633f24d600f78a7eeee670b69414504ebb158af2f5df08f0",
+        "resonance": "f89e2641fa26af59fca173744433d3da080d007b26605b3dea1f34073fae865c"
+      },
+      "decode": {
+        "max_frame_mae": 1.5568822224934895,
+        "rgb": "baccb6eced46f3450e430a18c25e747a777985d0e13b2518630b431b0d3048e2",
+        "aac_bytes": 1536000
+      },
+      "cost": {
+        "seconds": 30.97,
+        "peak_rss_bytes": 499679232
+      },
+      "unet": 0
+    }
+  },
+  "first_vote": {
+    "wins": 0,
+    "groups": 4
+  },
+  "review": {
+    "puerto": {
+      "volume": "B",
+      "vote": "B",
+      "outcome": "volume",
+      "A": 6.9,
+      "B": 7.5
+    },
+    "libreria": {
+      "volume": "A",
+      "vote": "A",
+      "outcome": "volume",
+      "A": 7.6,
+      "B": 7.4
+    },
+    "metro": {
+      "volume": "B",
+      "vote": "B",
+      "outcome": "volume",
+      "A": 6.9,
+      "B": 7.5
+    },
+    "sala": {
+      "volume": "A",
+      "vote": "B",
+      "outcome": "control",
+      "A": 7.4,
+      "B": 7.7
+    },
+    "luz": {
+      "volume": "A",
+      "vote": null,
+      "outcome": "tie",
+      "A": 7.8,
+      "B": 7.8
+    }
+  },
+  "failed_fits": {
+    "cine": {
+      "reason": "no frontal face",
+      "unet": 20,
+      "seconds": 24.26,
+      "peak_rss_bytes": 1177665536
+    },
+    "faro": {
+      "reason": "no eye pair",
+      "unet": 20,
+      "seconds": 25.96,
+      "peak_rss_bytes": 1315733504
+    },
+    "vigia": {
+      "reason": "no eye pair",
+      "unet": 20,
+      "seconds": 27.05,
+      "peak_rss_bytes": 1441038336
+    },
+    "guardian": {
+      "reason": "no eye pair",
+      "unet": 20,
+      "seconds": 24.77,
+      "peak_rss_bytes": 1517322240
+    }
+  },
+  "restart": {
+    "interrupted_after": 17,
+    "rejected_edit": true,
+    "complete": {
+      "unet": 58,
+      "spent": 0,
+      "frames": 160,
+      "reused": 17,
+      "movie": "toma/film.mp4"
+    }
+  },
+  "cost_by_stage": {
+    "cine": {
+      "seconds": 24.26,
+      "peak_rss_bytes": 1177665536
+    },
+    "sala": {
+      "seconds": 111.55,
+      "peak_rss_bytes": 1706426368
+    },
+    "faro": {
+      "seconds": 25.96,
+      "peak_rss_bytes": 1315733504
+    },
+    "sala-interior": {
+      "seconds": 25.15,
+      "peak_rss_bytes": 1334853632
+    },
+    "luz": {
+      "seconds": 112.77,
+      "peak_rss_bytes": 1444855808
+    },
+    "reanuda": {
+      "seconds": 37.92,
+      "peak_rss_bytes": 503513088
+    },
+    "gesto": {
+      "seconds": 33.34,
+      "peak_rss_bytes": 502022144
+    }
+  },
+  "exact_edit": {
+    "before": 4,
+    "check": {
+      "plan": {
+        "version": "nex-direction/1",
+        "line": "der17 alerta izq15 duda frente sonrie cuerdas",
+        "frames": 160,
+        "fps": 20,
+        "samples": 384000,
+        "unet": 0,
+        "turns": [
+          17.0,
+          -15.0,
+          0.0
+        ],
+        "voice": 1,
+        "beats": [
+          23,
+          76,
+          130
+        ],
+        "accent": 52
+      },
+      "mp4": "c256698e1313cbde347694cb65fc1750fcd46953a040fb96742679b54308ff3a",
+      "parent": "9d74c6ed530af7002b3de5f8144b45123f27d93ad49ea56c523be6a190aa0256",
+      "steps": 0.5079093809548851,
+      "first_nonzero": 124802,
+      "samples": 384000,
+      "reused": 0,
+      "decode": {
+        "max_frame_mae": 1.3675905863444011,
+        "rgb": "4d61cdce087b89fdac7b1d7ea23eaccad5d3d623110b09bd4247e019ce9c33db",
+        "aac_bytes": 1536000
+      },
+      "photos": 6,
+      "remix_reused": 160,
+      "edit_reused": 60
+    },
+    "fresh": {
+      "plan": {
+        "version": "nex-direction/1",
+        "line": "der14 duda izq15 duda frente sonrie cuerdas",
+        "frames": 160,
+        "fps": 20,
+        "samples": 384000,
+        "unet": 0,
+        "turns": [
+          14.0,
+          -15.0,
+          0.0
+        ],
+        "voice": 1,
+        "beats": [
+          23,
+          76,
+          130
+        ],
+        "accent": 52
+      },
+      "mp4": "962b5fdc60387a858267e3c18f435b9604d80e3f597a5341bada6fca966cbc80",
+      "parent": "9d74c6ed530af7002b3de5f8144b45123f27d93ad49ea56c523be6a190aa0256",
+      "steps": 0.5606616167856942,
+      "first_nonzero": 124802,
+      "samples": 384000,
+      "reused": 0,
+      "decode": {
+        "max_frame_mae": 1.3730278015136719,
+        "rgb": "9f2f5c3df6931759e6bc9496b95da71744d3c34a2a38829075f77870251b4135",
+        "aac_bytes": 1536000
+      }
+    },
+    "cached": "962b5fdc60387a858267e3c18f435b9604d80e3f597a5341bada6fca966cbc80",
+    "cached_cost": {
+      "seconds": 23.64,
+      "peak_rss_bytes": 498089984
+    },
+    "fresh_cost": {
+      "seconds": 37.24,
+      "peak_rss_bytes": 473579520
+    }
+  },
+  "additional_shoot": {
+    "verification": {
+      "plans": 2,
+      "refusals": 17,
+      "shoot": {
+        "unet": 58,
+        "spent": 58,
+        "prepared_frames": 0,
+        "film": {
+          "plan": {
+            "version": "nex-direction/1",
+            "line": "izq15 duda der12 alerta frente calma pad",
+            "frames": 160,
+            "fps": 20,
+            "samples": 384000,
+            "unet": 0,
+            "turns": [
+              -15.0,
+              12.0,
+              0.0
+            ],
+            "voice": 2,
+            "beats": [
+              23,
+              76,
+              130
+            ],
+            "accent": 52
+          },
+          "mp4": "175ec0f61168deb2c1fd96f9dc8f106bd5276458026f91005f8ce834c1c73bab",
+          "parent": "437d45a63c285c9ef4ca13ccdd3cb0fc881fe49cf54395fa0ec5ed18f02a7e2f",
+          "steps": 0.6217266348266008,
+          "first_nonzero": 124802,
+          "samples": 384000,
+          "reused": 0,
+          "decode": {
+            "max_frame_mae": 1.2073504130045574,
+            "rgb": "08eead2d4492809fb7e03b42819a3febd7072c4fe643e33e2ce4cf337bb19b3f",
+            "aac_bytes": 1536000
+          }
+        }
+      }
+    },
+    "cost": {
+      "seconds": 105.42,
+      "peak_rss_bytes": 1519566848
+    },
+    "geometry": {
+      "central_drift_px": 2.384185791015625e-07,
+      "control": {
+        "min_scale": 0.5811637085848247,
+        "max_scale": 1.5013125545206094,
+        "worst_lateral": 0.5013125545206094,
+        "rms_lateral": 0.1524649265381778,
+        "max_shift": 29.188372201812307
+      },
+      "volume": {
+        "min_scale": 0.6217266348266008,
+        "max_scale": 1.437384880237886,
+        "worst_lateral": 0.4164089717049535,
+        "rms_lateral": 0.140757088684278,
+        "max_shift": 29.188372201812307
+      },
+      "frames": 160,
+      "identical": 31,
+      "bend_px": 0.6290672421455383,
+      "parent": "437d45a63c285c9ef4ca13ccdd3cb0fc881fe49cf54395fa0ec5ed18f02a7e2f",
+      "film": "175ec0f61168deb2c1fd96f9dc8f106bd5276458026f91005f8ce834c1c73bab",
+      "baseline": "7d7be53cee9407a99ee5774ce85b1cf0c28f643672eab5ce193a7f01aefb7687",
+      "guide_cells": 2609,
+      "stems": {
+        "accent": "6bfc26b3a172c72f4698320815d6f673da1639fd5f563e55b4195b5b3d2159b9",
+        "air": "c9c1180b58ae991b224515194d48523777d4cdb04ff76821267ec0bfbc19593d",
+        "music": "4bdb9d707771e0cd78f897b79a86a4f3ca9c51d4e037bd7b90c47b07d228f1a9",
+        "resonance": "b47b1eaa0d821b502a666350c5e489be95eebae00ded37fab76e3af34f6a77ed"
+      },
+      "decode": {
+        "max_frame_mae": 1.2073504130045574,
+        "rgb": "08eead2d4492809fb7e03b42819a3febd7072c4fe643e33e2ce4cf337bb19b3f",
+        "aac_bytes": 1536000
+      }
+    },
+    "restart": {
+      "interrupted_after": 17,
+      "rejected_edit": true,
+      "complete": {
+        "unet": 58,
+        "spent": 0,
+        "frames": 160,
+        "reused": 17,
+        "movie": "toma/film.mp4"
+      }
+    },
+    "restart_verification": {
+      "plans": 2,
+      "refusals": 17,
+      "shoot": {
+        "unet": 58,
+        "spent": 0,
+        "prepared_frames": 0,
+        "film": {
+          "plan": {
+            "version": "nex-direction/1",
+            "line": "izq15 duda der12 alerta frente calma pad",
+            "frames": 160,
+            "fps": 20,
+            "samples": 384000,
+            "unet": 0,
+            "turns": [
+              -15.0,
+              12.0,
+              0.0
+            ],
+            "voice": 2,
+            "beats": [
+              23,
+              76,
+              130
+            ],
+            "accent": 52
+          },
+          "mp4": "175ec0f61168deb2c1fd96f9dc8f106bd5276458026f91005f8ce834c1c73bab",
+          "parent": "437d45a63c285c9ef4ca13ccdd3cb0fc881fe49cf54395fa0ec5ed18f02a7e2f",
+          "steps": 0.6217266348266008,
+          "first_nonzero": 124802,
+          "samples": 384000,
+          "reused": 17,
+          "decode": {
+            "max_frame_mae": 1.2073504130045574,
+            "rgb": "08eead2d4492809fb7e03b42819a3febd7072c4fe643e33e2ce4cf337bb19b3f",
+            "aac_bytes": 1536000
+          }
+        }
+      }
+    },
+    "visual_limit": "Lamp wraps the head. A pupil appears doubled during the turn.",
+    "restart_cost": {
+      "seconds": 35.23,
+      "peak_rss_bytes": 498991104
+    }
+  }
+}

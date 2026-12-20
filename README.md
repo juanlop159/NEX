@@ -10,6 +10,8 @@
 
 [Preview the profile lighting experiment](tools/lumen/PERFIL.md) with `./muestra --demo --perfil 100 -o turn`. Shape measurements regress on this setting. The standard demo keeps its original lighting.
 
+[Shoot a night portrait with music](tools/acting/RUEDA.md) using one command. Preview the plan with `./rueda Luz "left14 doubt front smile pad"` before rendering.
+
 [Direct the eyes, turn and score](tools/acting/README.md) with `./dirige "left14 doubt front smile pad"`. Plan without weights, request several stills together, then finish the movie with the same cache.
 
 [Direct one generated portrait through two night scenes](tools/lumen/FOCO.md). Plan with `./retrato Eli`, reuse the same actor and eyelids with `./nocturno`, and compare eye registration and depth of field against the original frames.

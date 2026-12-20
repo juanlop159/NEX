@@ -226,8 +226,13 @@ def audit(a):
         frames(a.edit,changed,n)
         assert changed['programs']==doc['programs'] and changed['source']==doc['source']
         assert changed['plan']['turns']!=plan['turns']
+        assert bool(doc['volume'])==bool(changed['volume'])
+        def same_history(k):
+            a,b=doc['volume'],changed['volume']
+            return not a or (a['maps'][str(k)]==b['maps'][str(k)] and
+                             doc['frames'][k]['step']==changed['frames'][k]['step'])
         expected=[k for k,(u,v) in enumerate(zip(doc['frames'],changed['frames'],strict=True))
-                  if u['signal']==v['signal'] and u['controls']==v['controls']]
+                  if u['signal']==v['signal'] and u['controls']==v['controls'] and same_history(k)]
         assert 0<len(expected)<n and expected==changed['reused']
         assert all(changed['frames'][k]==doc['frames'][k] for k in expected)
         assert any(r['sha256']!=s['sha256'] for r,s in zip(doc['frames'],changed['frames'],strict=True))

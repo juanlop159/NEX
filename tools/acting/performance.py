@@ -1,5 +1,6 @@
 """Read-only night assets, editable NEX acting cues and a shared picture/sound clock."""
 from pathlib import Path
+import hashlib
 import runpy
 import subprocess
 import sys
@@ -33,6 +34,7 @@ from eyelid import partial,aligned_features
 def fingerprint(nex):
     paths=[ROOT/'dirige',ROOT/'nocturno',ROOT/'retrato',ROOT/'tools/lumen/registration.nex',
            ROOT/'tools/lumen/portrait.nex',HERE/'direct.nex',HERE/'light.nex',HERE/'glints.py',HERE/'eyelid.py',
+           HERE/'transport.py',HERE/'inertia.nex',
            HERE/'performance.py',HERE/'checkpoints.py',NEURAL/'performances/passage.json',ROOT/'lib/score.nex',
            ROOT/'lib/score_render.nex',ROOT/'lib/music.nex',ROOT/'lib/json.nex']
     return dict(nex=digest(nex),decoder=WEIGHTS['taesd_decoder'],engine=sources(),
@@ -96,7 +98,7 @@ def geometry(nex,signals,mode='run'):
 
 def identity(a):
     prior=manifest(a.source/'result.json')
-    require(prior['version']=='nex-night/1' and prior['programs']['nex']==digest(a.nex),
+    require(prior['version'] in ('nex-night/1','nex-night-assets/1') and prior['programs']['nex']==digest(a.nex),
             'expected a night from this NEX binary')
     require(type(prior['rain']) is bool and type(prior['side']) is int and prior['side'] in (-1,1),
             'invalid weather or key')
@@ -166,8 +168,16 @@ def render(a,start,programs):
     rays=geometry(a.nex,signals[:-1]) if a.reflejos else None
     state,shut,rig,shift,_,backend=target
     head,protect=rigged_head(rig,matte(a.nex,scene))
-    # Test the actual protected face over every requested angle before decoding.
-    worst=min(head.project(angle)[2] for angle in np.unique(signals[:-1,4]))
+    volume=None
+    if a.volumen:
+        from transport import response,Volume
+        model=Volume(head,protect,a.source/'assets/actor/subject.png')
+        motion=response(a.nex,signals[:,4])[:-1]
+        volume=model.audit(signals[:-1,4],motion)
+        volume['maps']={}
+        worst=volume['minimum']
+    else:
+        worst=min(head.project(angle)[2] for angle in np.unique(signals[:-1,4]))
     path=a.weights/'taesd_decoder.safetensors'
     require(path.is_file() and not path.is_symlink() and digest(path)==WEIGHTS['taesd_decoder'],
             'expected the verified TAESD decoder')
@@ -179,11 +189,23 @@ def render(a,start,programs):
     style=face['style']
     for k in ticks:
         row,s=rows[k],signals[k]
-        uv,normal,step=head.project(s[4])
+        # The same angle can have a different incoming velocity after an edit.
+        transport=None
+        if volume is not None:
+            uv,normal,step=model.project(s[4],motion[k])
+            # Different spring histories eventually produce exactly the same
+            # sampling grid. Key the decoder by those bytes, never a threshold.
+            grid=hashlib.sha256(uv.tobytes()).hexdigest()
+            volume['maps'][str(k)]=grid
+            # The fold margin is part of the frame record even when the
+            # inverse grid rounds to the same float32 coordinates.
+            transport=[grid,step]
+        else:
+            uv,normal,step=head.project(s[4])
         dest=a.out/f'frame_{k:03d}.png'
         align=a.parpado and partial(row[8])
         slot=cache.slot(k,row,s,None if rays is None else rays[k],
-                        None if drops is None else drops[k],align)
+                        None if drops is None else drops[k],align,transport)
         if cache.load(slot,dest,k):
             frames.append(dict(tick=k,sha256=digest(dest),step=step,signal=s.tolist(),controls=row.tolist()))
             continue
@@ -219,7 +241,7 @@ def render(a,start,programs):
     report=dict(version='nex-directed/1',source=stamp,parent=prior['parent'],stages=assets,
                 backend=backend,programs=programs,plan=plan,timing=spec,frames=frames,
                 cue=digest(a.out/'cue.json'),rain=prior['rain'],side=prior['side'],minimum_step=worst,
-                alignment=alignment,reused=cache.used,reflections=a.reflejos,eyelid=a.parpado,preview=bool(a.preview),
+                alignment=alignment,volume=volume,reused=cache.used,reflections=a.reflejos,eyelid=a.parpado,preview=bool(a.preview),
                 audio=audio,exports=exports,rss_bytes=rss(),seconds=time.monotonic()-start)
     publish(a.out/'result.json',report)
     return dict(frames=len(frames),reused=len(cache.used),unet=0,samples=0 if a.preview else plan['samples'],
