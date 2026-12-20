@@ -39,5 +39,7 @@ def sample(brief):
 if __name__=='__main__':
     if not __debug__:
         raise SystemExit('enable assertions')
-    print(json.dumps(dict(tiktoken=tiktoken.__version__,tests=[sample(c) for c in CASES]),
+    live=CASES[0].copy()
+    live[1]+=' vivo'
+    print(json.dumps(dict(tiktoken=tiktoken.__version__,tests=[sample(c) for c in [*CASES,live]]),
                      ensure_ascii=False,indent=2))

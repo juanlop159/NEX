@@ -5,17 +5,17 @@ from nocturne import full, sources, unit
 from parallax import smooth
 
 
-def glints(linear,uv,rig,style,row,signal,rays):
+def glints(linear,uv,rig,style,row,signal,rays,vivid=False):
     # In the bright interval the compact highlight proved more legible.
     # Vary the corneal response in linear light before rain and quantization.
     from optics import lens
     if row[8]>=.86:
         return
     bright=float(smooth((signal[2]-.18)/.64))
-    if bright>=1:
+    if bright>=1 and not (vivid and row[8]>0):
         lens(linear,uv,rig,style,[0,0],row,signal)
         return
-    lateral(linear,uv,rig,style,row,signal,rays,bright)
+    lateral(linear,uv,rig,style,row,signal,rays,bright,vivid)
 
 
 def centres(signal,rays,bright):
@@ -28,7 +28,7 @@ def centres(signal,rays,bright):
     return xy,half,key
 
 
-def lateral(linear,uv,rig,style,row,signal,rays,bright=0.):
+def lateral(linear,uv,rig,style,row,signal,rays,bright=0.,vivid=False):
     if row[8]>=.86:
         return
     xy,half,key=centres(signal,rays,bright)
@@ -45,7 +45,10 @@ def lateral(linear,uv,rig,style,row,signal,rays,bright=0.):
         lid=h*np.maximum(0,1-(u/r)**2)
         top=-lid*(1-.21*row[5]-1.85*row[8])
         bottom=lid*(1-.47*row[5]-.08*row[6])
-        vis=smooth((v-top)/1.6)*smooth((bottom-v)/(2.45-.85*bright))*(1-smooth(row[8]/.86))
+        # The moving lid already occludes the iris. Keep its exposed
+        # texture until the aperture is narrow, fading to the same seam.
+        close=(row[8]-.48)/.38 if vivid else row[8]/.86
+        vis=smooth((v-top)/1.6)*smooth((bottom-v)/(2.45-.85*bright))*(1-smooth(close))
         du,dv=1.14*r*np.sin([az,el])
         dx,dy=c*du-s*dv,s*du+c*dv
         ax=(X-ix-dx)/(radius*np.cos(az))

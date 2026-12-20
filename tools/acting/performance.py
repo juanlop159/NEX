@@ -1,6 +1,7 @@
 """Read-only night assets, editable NEX acting cues and a shared picture/sound clock."""
 from pathlib import Path
 import hashlib
+import json
 import runpy
 import subprocess
 import sys
@@ -42,21 +43,54 @@ def fingerprint(nex):
                 director={str(p.relative_to(ROOT)):digest(p) for p in paths})
 
 
+def latitude(linear,head,uv):
+    # A continuous shoulder in scene-linear light before corneal reflections,
+    # plate and weather. Use one gain for all channels so hue stays fixed.
+    # A value of .72 is approximately code 220 after the display transfer.
+    peak=linear.max(axis=2)
+    y,x=np.nonzero(peak>.72)
+    if not len(y):
+        return
+    face=full(interpolate(head.face[...,None],(uv[...,0]-1)*.5,(uv[...,1]-1)*.5))
+    p=peak[y,x]
+    delta=p-.72
+    target=.72+delta/(1+delta/.27)
+    # Restore only measured, sub-shoulder texture. Bound both sides by
+    # the remaining headroom so no detail can exceed its original peak.
+    neighbours=np.pad(peak,2,mode='edge')
+    average=sum(neighbours[y+j,x+i] for j in (0,2,4) for i in (0,2,4))/9
+    reserve=np.minimum(.99-target,p-target)
+    target+=.68*reserve*np.tanh((p-average)/.083)
+    gain=1+np.clip(face[y,x,0],0,1)*(target/p-1)
+    linear[y,x]*=gain[:,None]
+
+
+def live(line):
+    return line.rstrip(' ').split(' ')[-1]=='vivo'
+
+
 def program(nex,line,mode='run'):
     require(0<len(line)<=192 and line.isprintable() and line.isascii(),'expected short ASCII direction')
     if line=='original':
         return manifest(NEURAL/'performances/arrival.json'),5,[]
     with tempfile.TemporaryDirectory() as td:
         (Path(td)/'direction.txt').write_text(line,encoding='ascii')
+        if live(line):
+            data=[manifest(NEURAL/'performances'/(name+'.json'))['blinks'] for name in ('arrival','passage')]
+            (Path(td)/'blinks.json').write_text(json.dumps(data),encoding='ascii')
         proc=subprocess.run([nex,mode,HERE/'direct.nex'],cwd=td,capture_output=True,timeout=30)
     require(proc.returncode==0,'invalid direction or beat too short. Try izq18 duda der14 sonrie piano')
     lines=proc.stdout.splitlines()
     ticks,rate,voice,count=map(int,vector(lines[0],4))
     require(ticks in (160,280) and rate==20 and voice in (1,2,5) and
-            1<=count<=ticks//40 and len(lines)==2*count+1,'invalid cue stream')
+            1<=count<=ticks//40 and len(lines)==2*count+1+int(live(line)),'invalid cue stream')
     source='arrival' if ticks==160 else 'passage'
     spec=manifest(NEURAL/'performances'/(source+'.json'))
     require(spec['fps']==rate and spec['intervals']==ticks,'wrong clock')
+    if live(line):
+        blinks=vector(lines.pop(),len(spec['blinks']))
+        require(np.all(blinks==np.floor(blinks)),'invalid fixation')
+        spec['blinks']=blinks.astype(int).tolist()
     spec['cues']=[vector(x,9).tolist() for x in lines[1::2]]
     hits=[]
     for cue,raw in zip(spec['cues'],lines[2::2],strict=True):
@@ -194,6 +228,7 @@ def render(a,start,programs):
     require(path.is_file() and not path.is_symlink() and digest(path)==WEIGHTS['taesd_decoder'],
             'expected the verified TAESD decoder')
     from checkpoints import Frames
+    vivid=live(plan['line'])
     cache=Frames(a.cache,stamp,programs,backend,face)
     decode=None
     drops=shower(a.nex,n,.36) if prior['rain'] else None
@@ -221,6 +256,8 @@ def render(a,start,programs):
         align=a.parpado and partial(row[8])
         if iris and iris['applied'] and row[8]<.86:
             transport=[transport,iris]
+        if vivid:
+            transport=['vivo/1',transport]
         slot=cache.slot(k,row,s,None if rays is None else rays[k],
                         None if drops is None else drops[k],align,transport)
         if cache.load(slot,dest,k):
@@ -236,8 +273,10 @@ def render(a,start,programs):
         support=full(inside)[...,0]
         shadow=1-smooth(linear.mean(axis=2)/.11)
         linear+=np.clip(rgb,0,1)**2.2*(shadow*support)[...,None]*np.array([.116,.089,.076],dtype='f')
+        if vivid:
+            latitude(linear,head,uv)
         if rays is not None:
-            glints(linear,uv,optical,style,row,s,rays[k])
+            glints(linear,uv,optical,style,row,s,rays[k],vivid)
         else:
             lens(linear,uv,optical,style,shift,row,s)
         if backdrop is not None:

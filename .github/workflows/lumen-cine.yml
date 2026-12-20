@@ -1,7 +1,7 @@
 name: Portable NEX Cine on Ubuntu
 on:
   push:
-    branches: [beta/lumen-cine-kit, beta/lumen-anden]
+    branches: [beta/lumen-cine-kit, beta/lumen-anden, beta/lumen-latitud]
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +35,7 @@ jobs:
           sh build.sh --scene
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/acting_platform.py bin/nex-linux-amd64
+          python tests/acting_latitude.py bin/nex-linux-amd64
           python tests/acting_platform_movie.py --self-test
           python tests/acting_package.py --target linux-amd64
           python tools/acting/package_cine.py --target linux-amd64 -o "$RUNNER_TEMP/nex-cine-amd64.tgz"
@@ -49,7 +50,7 @@ jobs:
         run: |
           mkdir blank
           export HOME="$PWD/blank" PYTHONNOUSERSITE=1
-          nex/cine Eli 'izq15 duda der12 alerta frente calma pad' \
+          nex/cine Eli 'izq15 duda der12 alerta frente calma pad vivo' \
             --place 'night train platform, wet pavement, red signal light' --rain -o platform
           nex/cine platform -a
           python -I -B nex/tools/acting/package_cine.py --verify
@@ -91,6 +92,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/acting_platform.py bin/nex-linux-arm64
+          python tests/acting_latitude.py bin/nex-linux-arm64
           python tests/acting_platform_movie.py --self-test
           python tests/acting_package.py --target linux-arm64
           python tools/acting/package_cine.py --target linux-arm64 -o output/nex-cine-arm64.tgz
@@ -117,6 +119,11 @@ jobs:
           /usr/bin/time -v -o "$out/signal.time" nex/plano platform/rodaje -fts -o signal | tee "$out/signal.json"
           mkdir "$out/signal"
           cp signal/{film.mp4,result.json,frame_000.png,frame_023.png,frame_052.png,frame_076.png,frame_130.png} "$out/signal/"
+          /usr/bin/time -v -o "$out/control.time" nex/dirige platform/rodaje/noche 'izq15 duda der12 alerta frente calma pad' --cine --weights "$RUNNER_TEMP/models" -o original | tee "$out/original.json"
+          cp original/film.mp4 "$out/original.mp4"
+          mkdir "$out/blink"
+          cp original/frame_079.png "$out/blink/before.png"
+          cp platform/rodaje/toma/frame_079.png "$out/blink/after.png"
           cp wide/result.json "$out/control.json"
           cp wide/film.mp4 "$out/platform.mp4"
           cp wide/frame_{000,023,054,076,130}.png "$out/"
@@ -129,6 +136,7 @@ jobs:
           python tests/acting_cine.py --movie "$project" | tee output/audit.json
           python tests/acting_wide_export.py --source "$project/rodaje/toma/film.mp4" --film "$RUNNER_TEMP/worker/wide" | tee output/export.json
           python tests/acting_platform_movie.py "$RUNNER_TEMP/worker/wide" "$RUNNER_TEMP/worker/signal" | tee output/lighting.json
+          python tests/acting_latitude_movie.py "$RUNNER_TEMP/worker/original" "$project/rodaje/toma" | tee output/latitude.json
       - name: Retain renderer diagnostics
         if: always()
         run: |
