@@ -112,12 +112,16 @@ class View:
         actor=night/'assets/actor/subject.png'
         optical,pigment,eyes=register(nex,actor,target[2],face['style'],alignment)
         from gesture import Gesture,enabled
-        expected=Gesture(nex,timing,actor,optical,pigment,rows).info if enabled(plan['line']) else None
+        self.optical=optical
+        self.acting=Gesture(nex,timing,actor,optical,pigment,rows) if enabled(plan['line']) else None
+        expected=self.acting.info if self.acting else None
+        self.contact=self.finish=None
         require(doc.get('gesture')==expected,'different expression controls')
         if 'matiz' in doc or (take/'matiz').exists() or (take/'matiz').is_symlink():
             from contact import Contact
-            require(expected and 'matiz' in doc and
-                    Contact(nex,take/'matiz',actor.parent,face,timing).info==doc['matiz'],
+            require(expected and 'matiz' in doc,'missing mouth key or direction')
+            self.contact=Contact(nex,take/'matiz',actor.parent,face,timing)
+            require(self.contact.info==doc['matiz'],
                     'different mouth key or direction')
         require(doc['iris']==eyes,'different eyes')
         self.eyes=eyes['apertures']
@@ -370,7 +374,8 @@ class Lens:
         if view.fiber is not None:
             from fiber import transmit
             uv,_,_=view.model.project(view.turns[k],view.motion[k])
-            field=cv2.remap(view.fiber,full(uv)[:H,self.square]-.5,None,cv2.INTER_LINEAR,
+            lookup=full(uv)[:H,self.square]
+            field=cv2.remap(view.fiber,lookup-.5,None,cv2.INTER_LINEAR,
                             borderMode=cv2.BORDER_REPLICATE)
             rain=0 if self.rain is None else weather[:H,self.square]
             active=transmit(dest,base[:,self.region],area[:,:,0],field,rain)
@@ -398,6 +403,8 @@ class Lens:
             active,coverage=view.cloth.apply(view,k,dest,a,self.square)
             layer[:,self.region][active]=coverage[active]
             out[:,self.region][active]=rgb8(np.maximum(dest[active],0)**(1/2.2))
+        if view.finish is not None:
+            view.finish.apply(view,k,out[:,self.region],layer[:,self.region],field,base[:,self.region],lookup)
         return out,audit.compare(a,layer)
 
 class Visibility:

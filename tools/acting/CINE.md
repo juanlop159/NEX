@@ -226,3 +226,19 @@ Para Luz, con los dos lugares del ejemplo anterior y el faro en la posición med
 Comprueba el reflejo en cada ojo abierto y durante un parpadeo. El cálculo presupone una superficie lateral que devuelve luz y un relieve facial aproximado. Una fuente fuera de cuadro o una prenda con ribete blanco real pueden requerir el tratamiento anterior. Los comandos usan NEX para integrar las direcciones de luz y Python con NumPy y OpenCV para proyectar y componer. La ejecución en un chat depende de su acceso a un entorno de cómputo compatible.
 
 [Ver controles, películas y mediciones](https://github.com/juanlop159/NEX/tree/beta/lumen-ambiente/tools/acting/study/ambient).
+
+## Acabado · Conservar el gesto entre planos
+
+Pide al asistente «conserva la cara y la música de esta toma, cambia de lugar al parpadear y enséñame los dos lados de los cortes antes de exportar». En una terminal que disponga de la beta, usa una noche `n`, una toma completa de esa noche `t` y un lote de lugares `v` ya comprobado con Viaje. Las tres entradas deben pertenecer a la misma producción. Repite la dirección con esta revisión si la toma proviene de un ejecutor antiguo. Se conservan las placas y la clave de boca verificadas.
+
+```sh
+./plano n t -qsv v
+./plano n t -qsv v -m -c memoria -o muestra
+./plano n t -qsv v -c memoria -o pelicula
+```
+
+En el ejemplo del andén, `-q` activa acabado, luz de ambiente, fibra y tejido. La `s` pide la señal y la `v` lee el lote. Sin señal ni viajes basta `./plano n t -q -o pelicula`. Inspecciona los PNG de muestra antes de encargar la película. El último comando reutiliza los fotogramas idénticos y conserva la pista AAC. Cada salida debe ser una carpeta nueva.
+
+En una toma con Matiz, NEX sigue las dos comisuras y el área que se abre entre los labios. El acabado atenúa parte del color reflejado en el esmalte visible. Sin esa clave la boca queda intacta. La corrección del pelo se limita al borde de hebras donde hay evidencia de luz residual. Si quieres ver el resultado sin esos dos ajustes usa `-aft` en lugar de `-q`, con otra caché. Para comparar actuaciones, vuelve a dirigir desde la misma noche cambiando sólo `-m clave`.
+
+[Ver las películas, el control y la prueba de recuperación](https://github.com/juanlop159/NEX/tree/beta/lumen-acabado/tools/acting/study/finish).

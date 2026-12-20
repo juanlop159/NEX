@@ -10,7 +10,7 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 
 
-def check(night,key,take,base):
+def check(night,key,take,base,weights):
     reasons=[]
     def deny(error,*command):
         run=subprocess.run([sys.executable,ROOT/command[0],*command[1:]],capture_output=True,
@@ -29,8 +29,14 @@ def check(night,key,take,base):
     deny('needs --cine','dirige',night,'front calm piano','--cine','-m',key,'-o',out)
     altered=base/'key'
     shutil.copytree(key,altered)
-    def refuse(reason):
-        deny(reason,'dirige',night,args['plan']['line'],'--cine','-m',altered,'--foto','0','-o',out)
+    # The verified decoder is checked before loading the mouth key. Use
+    # the same input as the positive render, also in an empty runner HOME.
+    def refuse(reason,folder=weights):
+        deny(reason,'dirige',night,args['plan']['line'],'--cine','-m',altered,
+             '--weights',folder,'--foto','0','-o',out)
+    empty=base/'empty'
+    empty.mkdir()
+    refuse('expected the verified TAESD decoder',empty)
     receipt=altered/'result.json'
     for item,value in [('parent','0'*64),('mask','1'*64),('portrait','0'*64)]:
         doc=json.loads((key/'result.json').read_bytes())
@@ -63,8 +69,9 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('night','key','take'):
         parser.add_argument(name,type=Path)
+    parser.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
     opts=parser.parse_args()
     if not __debug__:
         parser.error('enable assertions')
     with tempfile.TemporaryDirectory() as root:
-        print(json.dumps(check(opts.night,opts.key,opts.take,Path(root))))
+        print(json.dumps(check(opts.night,opts.key,opts.take,Path(root),opts.weights)))

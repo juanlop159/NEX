@@ -133,3 +133,23 @@ class Contact:
             active=p+(1-p)*reveal
             still+=(smile-still)*active[:,None]
         features[near]+=rim[:,None]*(still-features[near])
+
+
+def confine(reference,edited,lookup,mouth):
+    """Feather in linear light, leaving the rest of the shot bit-exact."""
+    cx,cy,r,t=mouth
+    x,y=lookup.transpose(2,0,1)
+    region=(abs(x-cx)<1.65*r)&(y>cy-.42*r)&(y<cy+1.40*r)
+    dx=(x[region]-cx)/r
+    dy=(y[region]-cy)/r
+    c,s=np.cos(t),np.sin(t)
+    u=dx*c+dy*s
+    v=dy*c-dx*s
+    # The corners rise into the cheeks. Keep the upper bound lower in
+    # the centre to exclude the nostrils even on an oblique smile.
+    outer=smooth((1.65-abs(dx))/.24)*smooth((1.40-dy)/.26)*smooth((dy+.42)/.12)
+    arch=.25+.14*smooth((abs(u)-.30)/.49)
+    blend=outer*smooth((v+arch)/.105)*smooth((1.62-abs(u))/.25)
+    old=reference[region]
+    reference[region]=np.where(blend[:,None]>=1,edited[region],
+                               old+blend[:,None]*(edited[region]-old))
