@@ -1,0 +1,113 @@
+# Fixed red platform signal. Orthographic rays through two cylindrical
+# visors, two recessed lenses and a steel column. One unit = lens radius.
+use "../../lib/json.nex";
+
+fn saturate(c) { return min(255,max(0,floor(c+.5))); }
+fn spec(q) {
+    let t=max(0,q); t=t*t; t=t*t; t=t*t; return t*t;
+}
+fn cast(n) {
+    let w=6*n; let h=18*n;
+    let rgb=array(w*h*3);
+    let j=0;
+    while j<h {
+        let v=(j+.5)/n-17;
+        let i=0;
+        while i<w {
+            let u=(i+.5)/n-3;
+            let a=0; let b=0; let c=0;
+            # Flanges and collars. The high strip light is camera-right.
+            let width=.312;
+            if v>0-1.45 {width=.51;}
+            if v>0-.51 {width=.92;}
+            if v>0-.22 {width=1.14;}
+            if abs(v+7.72)<.18 || abs(v+3.31)<.105 {width=.41;}
+            if abs(u)<width && v<0 && v>0-10 {
+                let nx=u/width;
+                let nz=sqrt(max(0,1-nx*nx));
+                let q=spec(.8*nx+.6*nz);
+                let f=spec(.95*nz-.312*nx);
+                let k=.72+.28*cos(27*v)*cos(13*u);
+                if v>0-.48 {k=.52;}
+                if abs(v+1.4)<.05 || abs(v+7.83)<.05 {k=1.8;}
+                a=12+k*(92*q+14*f); b=16+k*(78*q+20*f); c=22+k*(63*q+29*f);
+            }
+            # Enamel backing with a rolled edge, fasteners and joint.
+            let t=max(0,abs(v+11.85)-1.7);
+            let d=sqrt(u*u+t*t);
+            if d<1.82 {
+                let edge=0;
+                if d>1.693 {edge=.53+.23*u-.25*t;}
+                let bolt=abs(u)-1.45;
+                let bolt2=bolt*bolt+(v+11.85)*(v+11.85);
+                if bolt2<.012 {edge=.8;}
+                a=12+88*edge; b=18+82*edge; c=25+79*edge;
+            }
+            let slot=0;
+            while slot<2 {
+                let y=v+13.55-3.4*slot;
+                let x=(u-.10)*1.04;
+                let r=sqrt(x*x+y*y);
+                if r<1.31 {
+                    let lip=.12+.88*spec(.762*x-.605*y);
+                    if r<1.21 {lip=.08;}
+                    if r<1.07 {lip=.32;}
+                    a=6+99*lip; b=9+97*lip; c=12+88*lip;
+                    if r<1 {
+                        let rib=.5+.5*cos(r*41);
+                        let z=sqrt(max(0,1-r*r));
+                        let sun=spec(.52*x-.63*y+.575*z);
+                        a=11+10*rib+67*sun; b=16+12*rib+56*sun; c=18+14*rib+55*sun;
+                        if slot==1 {
+                            let lamp=exp(0-3.9*r*r);
+                            a=193+45*rib+63*lamp; b=21+14*rib+111*lamp; c=9+5*rib+61*lamp;
+                        }
+                    }
+                }
+                # Ray x(z) = x - .30*z. First positive hit on the
+                # projecting half tube, restricted to its finite length.
+                if y<0 && y>0-1.26 {
+                    let nx=sqrt(1.26*1.26-y*y);
+                    let depth=(x+nx)/.30;
+                    let q=spec(.66*nx-.58*y);
+                    if depth>=0 && depth<1.81 {
+                        a=12+18*q; b=16+19*q; c=20+24*q;
+                    }
+                    if abs(x-.54-nx)<.043 || abs(x-.54+nx)<.043 {
+                        a=34+72*q; b=35+60*q; c=39+55*q;
+                    }
+                }
+                slot=slot+1;
+            }
+            let p=3*(j*w+i);
+            rgb[p]=saturate(a); rgb[p+1]=saturate(b); rgb[p+2]=saturate(c);
+            i=i+1;
+        }
+        j=j+1;
+    }
+    png("post.png",w,h,rgb);
+    return 0;
+}
+
+fn main() {
+    let plan=json_parse(read("platform.json"));
+    assert(len(plan)==2);
+    let n=plan[0]; let signals=plan[1];
+    assert(n==8 || n==20);
+    assert(len(signals)==160 || len(signals)==280);
+    cast(n);
+    let k=0;
+    while k<len(signals) {
+        let s=signals[k];
+        assert(len(s)==5 && abs(s[0])<=1.4 && abs(s[1])<=.5);
+        assert(s[2]>=0 && s[2]<=1);
+        # Project the horizontal direction from light.nex. Preserve the
+        # dim intervals and the absolute time of the acting score.
+        let row=array(3); row[0]=k;
+        row[1]=s[0]/sqrt(s[0]*s[0]+.87*.87);
+        row[2]=s[2];
+        print(row);
+        k=k+1;
+    }
+    return 0;
+}
