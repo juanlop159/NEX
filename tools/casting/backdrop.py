@@ -1,4 +1,5 @@
 """Independent neural background and a neutral, actor-relative edge matte."""
+import hashlib
 from types import SimpleNamespace
 
 import cv2
@@ -63,7 +64,7 @@ class Backdrop:
         with Image.open(actor,formats=['PNG']) as img:
             rgb=np.asarray(img)
         part=proposal(rgb,rig,silhouette(rig))
-        require(part is not None and fingerprint(part)==estimate['component'],'different foreground')
+        require(part is not None and hashlib.sha256(part.tobytes()).hexdigest()==estimate['component'],'different foreground')
         self.alpha=soften(rgb,part)
         with Image.open(plate,formats=['PNG']) as img:
             require(img.size==(512,512) and img.mode=='RGB','invalid background')
