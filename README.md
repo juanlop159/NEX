@@ -10,6 +10,8 @@
 
 [Preview the profile lighting experiment](tools/lumen/PERFIL.md) with `./muestra --demo --perfil 100 -o turn`. Shape measurements regress on this setting. The standard demo keeps its original lighting.
 
+[Keep the actor and change the set](tools/acting/CONTORNO.md) with `./rueda` and `--cine --contorno`. Check visible background detail with `./encuadre rodaje/noche`. Experimental.
+
 [Edit a beat or the score](tools/acting/AJUSTA.md) with `./ajusta rodaje piano -o musica` after a verified shoot. Try the experimental iris correction with `--cine`.
 
 [Shoot a night portrait with music](tools/acting/RUEDA.md) using one command. Preview the plan with `./rueda Luz "left14 doubt front smile pad"` before rendering.

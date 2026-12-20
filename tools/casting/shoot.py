@@ -31,7 +31,9 @@ def timeline(a):
     return spec, rows, signals, cue
 
 
-def render(a, production, target, clock):
+def render(a, production, target, clock, *, contour=None):
+    from backdrop import Backdrop,layered
+    backdrop=Backdrop(a.assets,production['fit']['rig'],contour) if layered(contour) else None
     timing, rows, signals, cue = clock
     require(timing['blinks']==production['pose']['peaks'], 'blink times')
     source, lids, rig, shift, parent, _ = target
@@ -54,6 +56,8 @@ def render(a, production, target, clock):
         linear += np.clip(rgb,0,1)**2.2*(shade*face)[...,None]*np.array([.116,.089,.076],dtype='f')
         optics = corneas if a.baseline else lens
         optics(linear, uv, rig, style, shift, row, s)
+        if backdrop is not None:
+            face=backdrop.compose(linear,uv)
         if a.rain:
             expose(linear, drops[k], float(s[2]), face)
         require(np.isfinite(linear).all(), 'nonfinite lighting')

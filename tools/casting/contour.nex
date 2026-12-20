@@ -1,0 +1,84 @@
+# Simplify each side of the neutral portrait within the 48-vertex
+# budget of continuity.nex. A state ends at one observed height.
+# Do not move a retained knot or trade vertices between sides.
+use "../../lib/json.nex";
+fn knots(profile) {
+    let n=len(profile);
+    assert(n>=2 && n<=65);
+    let cost=array(n*n);
+    let i=0;
+    while i<n {
+        assert(profile[i]>=0 && profile[i]<=512);
+        let j=i+1;
+        while j<n {
+            let e=0;
+            let k=i+1;
+            while k<j {
+                let d=profile[k]-profile[i]-(profile[j]-profile[i])*(k-i)/(j-i);
+                e=e+d*d;
+                k=k+1;
+            }
+            cost[i*n+j]=e;
+            j=j+1;
+        }
+        i=i+1;
+    }
+    # Exact least squares with a 4 px per-knot noise penalty, among all
+    # piecewise linear fits with 2..24 knots including both endpoints.
+    let back=array(n*24);
+    let prev=array(n);
+    i=1;
+    while i<n {
+        prev[i]=1e12;
+        i=i+1;
+    }
+    let count=1;
+    let best=1e12;
+    let last=0;
+    while count<=23 && count<n {
+        let next=array(n);
+        let j=count;
+        while j<n {
+            i=count-1;
+            let mincost=1e12;
+            while i<j {
+                let cur=prev[i]+cost[i*n+j]+16;
+                if cur<mincost {
+                    mincost=cur;
+                    back[count*n+j]=i;
+                }
+                i=i+1;
+            }
+            next[j]=mincost;
+            j=j+1;
+        }
+        if next[n-1]<best {
+            best=next[n-1];
+            last=count;
+        }
+        prev=next;
+        count=count+1;
+    }
+    let keep=array(n);
+    i=n-1;
+    while last>0 {
+        keep[i]=1;
+        i=back[last*n+i];
+        last=last-1;
+    }
+    assert(i==0);
+    keep[0]=1;
+    return keep;
+}
+fn main() {
+    let pair=json_parse(read("profile.json"));
+    assert(len(pair)==2 && len(pair[0])==len(pair[1]));
+    let i=0;
+    while i<len(pair[0]) {
+        assert(pair[0][i]<pair[1][i]);
+        i=i+1;
+    }
+    print(knots(pair[0]));
+    print(knots(pair[1]));
+    return 0;
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Edit one beat or instrument of a completed rueda shoot. Plan unless -o is set."""
+"""Edit one beat, instrument, location or light of a completed rueda shoot. Plan unless -o is set."""
 import argparse
 import json
 import os
@@ -31,6 +31,90 @@ def revise(nex,line,change,mode='run'):
     return proc.stdout.decode('ascii').strip()
 
 
+def location_plan(a,nex,base,req,backend):
+    """Use the existing score and actor. A new background needs one scene pass."""
+    from performance import compile_take,require
+    place=base['place'] if a.lugar is None else a.lugar
+    require(place.isascii() and place.isprintable() and 2<=len(place.strip())<=64
+            and not set('<>&').intersection(place),'expected a short English location')
+    side=base['side'] if a.side is None else a.side
+    rain=a.rain or base['rain']
+    contour=a.contorno or req['contour']
+    cost=20 if place!=base['place'] or contour!=req['contour'] else 0
+    require(cost or side!=base['side'] or rain!=base['rain'],'expected a location or light change')
+    require(a.foto is None,'location edits deliver a full take')
+    require(a.backend is None or a.backend==backend,'use the original backend')
+    require(bool(a.backend)==bool(a.out) and (not a.reanudar or a.out),
+            'use -o with an explicit budget, or omit both to plan')
+    if a.backend:
+        expected=0 if a.reanudar else cost
+        require(getattr(a,a.backend)==expected,f'expected --{backend} {expected}')
+    plan=compile_take(nex,req['plan']['line'],side,base['seed'],rain)[0]
+    return dict(version='nex-location-plan/1',place=place,side=side,rain=rain,contour=contour,
+                backend=backend,unet=cost,plan=plan,volume=req['volume'],iris=req['iris'])
+
+
+def relocate(a,nex,root,bound,base,plain):
+    import fcntl
+    import shutil
+    from performance import digest,fingerprint,manifest,publish,require
+    plan=location_plan(a,nex,base,bound['request'],bound['backend'])
+    if not a.out:
+        return plan
+    out=plain(a.out)
+    weights=plain(a.weights or Path.home()/'nex-sd15-pesos')
+    require(weights.is_dir() and not out.is_relative_to(weights) and not weights.is_relative_to(out),
+            'keep the output separate from weights')
+    require(shutil.which('ffmpeg'),'ffmpeg required for film')
+    def recipe():
+        return dict(plan=plan,source=digest(root/'result.json'),launcher=digest(ROOT/'ajusta'),
+                    renderer=fingerprint(nex))
+    stamp=recipe()
+    require(stamp['renderer']==bound['programs'],'different renderer')
+    if not a.reanudar:
+        out.mkdir()
+        publish(out/'request.json',stamp)
+    request=plain(out/'request.json')
+    with request.open('rb') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        require(manifest(request)==stamp,'different location request or renderer')
+        night,cache,film,result=[plain(out/name) for name in ('noche','cache','toma','result.json')]
+        require(not result.exists() and not film.exists() and night.exists()==a.reanudar
+                and (a.reanudar or not cache.exists()),'unexpected stages or no prepared night')
+        def stage(tool,*args):
+            cmd=[sys.executable,'-B',ROOT/tool,'--nex',nex,'--weights',weights,*args]
+            subprocess.run(cmd,check=True,stdout=sys.stderr)
+        if not a.reanudar:
+            stage('nocturno',root/'noche','--preparar','--'+a.backend,str(plan['unet']),
+                  *(['--place='+plan['place']] if plan['unet'] else []),'--side',str(plan['side']),
+                  *(['--rain'] if plan['rain'] else []),*(['--contorno'] if plan['contour'] else []),
+                  '-o',night)
+        assets=manifest(night/'result.json')
+        keep=2 if plan['unet'] else 3
+        require(assets['version']=='nex-night-assets/1' and not assets['frames'] and not assets['exports']
+                and assets['unet']==plan['unet'] and assets['parent']==base['parent']
+                and all(assets[k]==plan[k] for k in ('side','rain','place'))
+                and bool(assets.get('contour')) is plan['contour'] and len(assets['stages'])==3
+                and all(s['cached']==(i<keep) and (i>=keep or s['receipt']==base['stages'][i]['receipt'])
+                        for i,s in enumerate(assets['stages'])),'unexpected night or source assets')
+        stage('dirige',night,plan['plan']['line'],'--cache',cache,'--reflejos','--parpado',
+              *(['--volumen'] if plan['volume'] else []),*(['--iris'] if plan['iris'] else []),'-o',film)
+        movie=manifest(film/'result.json')
+        require(recipe()==stamp and movie['programs']==bound['programs'] and movie['backend']==a.backend
+                and movie['source']==digest(night/'result.json') and movie['parent']==base['parent']
+                and movie['plan']==plan['plan'] and not movie['preview'] and movie['reflections']
+                and movie['eyelid'] and bool(movie['iris']) is plan['iris']
+                and bool(movie['volume']) is plan['volume']
+                and movie['exports']['film.mp4']==digest(plain(film/'film.mp4')),'different movie')
+        receipt=dict(version='nex-location/1',request=digest(request),unet=plan['unet'],
+                     spent=0 if a.reanudar else plan['unet'],frames=len(movie['frames']),
+                     reused=len(movie['reused']),mp4=movie['exports']['film.mp4'],
+                     stages={p.name:digest(p/'result.json') for p in (night,film)})
+        publish(result,receipt)
+        return dict(unet=receipt['unet'],spent=receipt['spent'],frames=receipt['frames'],
+                    reused=receipt['reused'],movie='toma/film.mp4')
+
+
 def edit(a):
     from performance import compile_take,digest,fingerprint,identity,manifest,require
     plain=runpy.run_path(str(ROOT/'rueda'))['plain']
@@ -38,7 +122,8 @@ def edit(a):
     require(__debug__ and nex.is_file() and os.access(nex,os.X_OK),'expected executable NEX with scenes')
     if a.out:
         out=plain(a.out)
-        require(not out.exists() and out.parent.is_dir() and not out.is_relative_to(root),
+        require((out.is_dir() if a.reanudar else not out.exists()) and out.parent.is_dir()
+                and not out.is_relative_to(root) and not root.is_relative_to(out),
                 'choose a fresh output outside the shoot')
     require(a.out or a.foto is None,'--foto requires -o')
     photo,night,film,cache=[plain(root/name) for name in ('foto','noche','toma','cache')]
@@ -60,6 +145,7 @@ def edit(a):
             and actor['backend']==bound['backend']==take['backend']
             and actor['job']['prompt']=='natural color photograph, '+req['subject']+
                 ', head and shoulders, direct gaze, diffuse daylight, 85mm lens'
+            and bool(base.get('contour')) is req['contour']
             and all(base[k]==req[k] for k in ('place','side','seed','rain')),
             'different portrait or location')
     require(take['version']=='nex-directed/1' and not take['preview']
@@ -74,6 +160,8 @@ def edit(a):
         return compile_take(nex,line,base['side'],base['seed'],base['rain'])[0]
     line=req['plan']['line']
     require(compile_line(line)==take['plan'],'different direction')
+    if a.change is None:
+        return relocate(a,nex,root,bound,base,plain)
     new=revise(nex,line,a.change)
     plan=compile_line(new)
     if not a.out:
@@ -93,13 +181,28 @@ def edit(a):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     parser.add_argument('shoot',type=Path)
-    parser.add_argument('change',help='piano or "1 der14 duda"')
+    parser.add_argument('change',nargs='?',help='piano or "1 der14 duda"')
     parser.add_argument('--foto')
+    parser.add_argument('--lugar',help='new location in English, keeping the actor and score')
+    parser.add_argument('--side',type=int,choices=(-1,1))
+    parser.add_argument('--rain',action='store_true')
+    parser.add_argument('--contorno',action='store_true')
+    parser.add_argument('--reanudar',action='store_true',help='resume a prepared location with budget 0')
+    group=parser.add_mutually_exclusive_group()
+    for key in ('cpu','metal','cuda'):
+        group.add_argument('--'+key,type=int,choices=[0,20])
     parser.add_argument('--weights',type=Path)
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
     parser.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
     parser.add_argument('-o','--out',type=Path)
+    args=parser.parse_args()
+    args.backend=next((k for k in ('cpu','metal','cuda') if getattr(args,k) is not None),None)
+    location=args.lugar is not None or args.side is not None or args.rain or args.contorno
+    if args.change is not None and (location or args.backend or args.reanudar):
+        parser.error('edit the direction or the location separately')
+    if args.change is None and not location:
+        parser.error('expected a beat, instrument, location or lighting change')
     try:
-        print(json.dumps(edit(parser.parse_args()),allow_nan=False,separators=(',',':')))
+        print(json.dumps(edit(args),allow_nan=False,separators=(',',':')))
     except (ValueError,TypeError,KeyError,IndexError,OSError,ImportError,subprocess.SubprocessError) as exc:
         parser.error(str(exc))

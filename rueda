@@ -38,7 +38,7 @@ def plan(a):
     parse_job(job)
     cue=compile_take(a.nex,a.line.strip(' ').lower(),a.side,job['seed'],a.rain)[0]
     return dict(version='nex-shoot-plan/1',subject=subject,seed=job['seed'],place=a.place,
-                side=a.side,rain=a.rain,volume=a.volumen,iris=a.iris,plan=cue,unet=58)
+                side=a.side,rain=a.rain,volume=a.volumen,iris=a.iris,contour=a.contorno,plan=cue,unet=58)
 
 
 def require_fit(geometry):
@@ -95,10 +95,11 @@ def run(a,request):
         require_fit(face['geometry'])
         if budget:
             stage('nocturno',photo,'--'+backend,'38','--preparar','--place='+a.place,'--side',str(a.side),
-                  *(['--rain'] if a.rain else []),'-o',night)
+                  *(['--rain'] if a.rain else []),*(['--contorno'] if a.contorno else []),'-o',night)
         assets=manifest(night/'result.json')
         require(assets['version']=='nex-night-assets/1' and assets['parent']==face['receipt']
                 and all(assets[k]==request[k] for k in ('place','side','rain','seed'))
+                and bool(assets.get('contour'))==request['contour']
                 and assets['unet']==38 and assets['frames']==[] and assets['exports'] is None
                 and not (night/'film.mp4').exists(),'different night or unexpected movie')
         stage('dirige',night,request['plan']['line'],'--reflejos','--parpado','--cache',cache,
@@ -128,6 +129,7 @@ def main():
     p.add_argument('--side',type=int,choices=(-1,1),default=1)
     p.add_argument('--volumen',action='store_true')
     p.add_argument('--iris',action='store_true',help='check both pupil centres against the neutral portrait')
+    p.add_argument('--contorno',action='store_true',help='infer the silhouette from the portrait')
     p.add_argument('--cine',action='store_true',help='enable eye registration, eyelid, glints and volume together')
     p.add_argument('--reanudar',action='store_true',help='resume after foto (38) or noche (0)')
     p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')

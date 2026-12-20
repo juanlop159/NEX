@@ -47,7 +47,8 @@ def plans(nex,tmp):
     info=cli(nex,*args,'--volumen')
     compact=cli(nex,*args,'--cine')
     assert compact==cli(nex,*args,'--volumen','--iris')==dict(info,iris=True)
-    assert not info['iris']
+    assert not info['iris'] and not info['contour']
+    assert cli(nex,*args,'--cine','--contorno')==dict(compact,contour=True)
     assert info['version']=='nex-shoot-plan/1' and info['unet']==58 and info['volume']
     assert info['seed']==4512 and info['subject']==json.loads((ROOT/'tools/beacon/cast.json').read_bytes())[1][2]
     shot=info['plan']
@@ -80,7 +81,7 @@ def plans(nex,tmp):
         cli(nex,*case,refuse=True)
     assert not fresh.exists() and not list(weights.iterdir()) and list(existing.iterdir())==[existing/'unrelated']
     assert (existing/'unrelated').read_text()=='keep'
-    return dict(plans=4,refusals=len(reject))
+    return dict(plans=5,refusals=len(reject))
 
 
 def audit(nex,out):
@@ -112,6 +113,7 @@ def audit(nex,out):
         ('actor',20,True),('pose',18,False),('scene',20,False)]
     assert loc['unet']==38 and summary['unet']==loc['unet']+face['unet']
     assert take['programs']==src['programs'] and take['plan']==request['plan']
+    assert bool(loc.get('contour'))==request['contour']
     assert bool(take['iris'])==request['iris']
     assert take['reflections'] and take['eyelid'] and bool(take['volume'])==request['volume']
     assert summary['frames']==len(take['frames']) and summary['reused']==len(take['reused'])

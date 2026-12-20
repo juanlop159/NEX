@@ -7,6 +7,8 @@ Use it alongside this measurable development register.
 
 The public register is maintained in [roadmap.json](roadmap.json). Its generated [interactive atlas](docs/index.html) and SVG share one source. Each gate states its bounded scope, prerequisites and evidence or plan. Counts are not overall completion estimates. The historical roadmap below is retained for context.
 
+The [night contour beta](tools/acting/CONTORNO.md) measures foreground boundaries, occlusion and edit costs. Remaining gates include readable locations, profile anatomy and external reproduction.
+
 The [paired iris and edit beta](tools/acting/AJUSTA.md) checks optical registration, preservation outside the eyelids and shorter instructions for edits. Keep it opt-in while testing additional identities, partial occlusion and cross-platform execution.
 
 The [single-command portrait beta](tools/acting/RUEDA.md) tracks command length, interruption recovery and head motion. Keep volume opt-in until separate identities win blind comparisons across locations and lighting changes. Remote rendering and platform conformance remain separate checks.
