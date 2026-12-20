@@ -1,0 +1,92 @@
+name: NEX jaw and night film from text on ARM
+on:
+  push:
+    branches: [beta/lumen-menton]
+    paths: ['.github/workflows/lumen-jaw.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONUNBUFFERED: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  NEX_CPU_WEIGHTS: stream
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+  EXE: bin/nex-linux-arm64
+jobs:
+  film:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build both engines and verify geometry before fetching weights
+        run: |
+          mkdir -p bin output
+          git rev-parse HEAD > output/commit.txt
+          uname -m > output/arch.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_jaw.py "$EXE" | tee output/geometry.json
+          python tests/lumen_binocular.py "$EXE" | tee output/rays.json
+          python tests/toma_check.py "$EXE"
+      - name: Provision pinned public assets
+        run: |
+          python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+          python tools/neural/probe.py --backend cpu --nex "$EXE" --weights "$RUNNER_TEMP/models" > output/probe.json
+      - name: Generate the platform scene from text and resume at frame 52
+        run: |
+          test ! -e "$RUNNER_TEMP/cast"
+          shoot() {
+            ./toma 'Mara y Eli se miran en el andén cuerdas+asiente+pulso' \
+              --new 'adult woman with short dark curls, amber eyes, arched brows, burgundy wool coat' \
+              --seed 6827 --cache "$RUNNER_TEMP/cast" --weights "$RUNNER_TEMP/models" --master --cpu 292 -o set "$@"
+          }
+          shoot --pause 52 | tee output/pause.json
+          sha256sum set/turn/frame_*.png > output/first.sha256
+          test "$(wc -l < output/first.sha256)" -eq 52
+          shoot --resume | tee output/take.json
+          sha256sum -c output/first.sha256
+          python tests/toma_check.py "$EXE" --job set
+          cp set/scene/control/film.mp4 output/control.mp4
+          cp set/turn/result.json output/original.json
+      - name: Render reverse gaze and jaw motion as separate passes on the same cast
+        run: |
+          ./ojos set --cache "$RUNNER_TEMP/cast" --master --pestanas \
+            --mirada p8/3/0@acento,p8/3/0@regreso:65 --respuesta p8/-3/0@regreso:65 -o reverse
+          ./fiel reverse --verify | tee output/eyes-master.json
+          cp reverse/kit/film.mp4 output/reverse.mp4
+          jaw() {
+            python tools/lumen/jaw.py set --cache "$RUNNER_TEMP/cast" --weights "$RUNNER_TEMP/models" "$@"
+          }
+          jaw -o full --pause 57
+          cp full/progress.json output/checkpoint.json
+          if jaw -o full --amount 95 --resume >output/refusal.txt 2>&1; then exit 1; fi
+          grep -F 'changed resume request' output/refusal.txt
+          cmp output/checkpoint.json full/progress.json
+          jaw -o full --resume
+          cp full/film.mp4 output/jaw.mp4
+          cp full/result.json output/jaw.json
+          jaw -o zero --amount 0
+          python tests/lumen_jaw.py "$EXE" --jobs set/scene/control zero full --checkpoint output/checkpoint.json | tee output/audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-arm
+          path: output/
+          retention-days: 7

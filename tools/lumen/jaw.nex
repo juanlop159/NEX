@@ -1,0 +1,21 @@
+# Mandible rotation on the rest-space rows of orbit/shell.nex.
+# Preserve the upper surface, including the original brow envelope.
+# Only change the rotation inherited by the lower rings.
+fn main() {
+    let lip=arg(0);let amount=arg(1);
+    assert(lip>.43 && lip<1.63);
+    assert(amount==floor(amount) && amount>=0 && amount<=100);
+    let j=0;
+    while j<=192 {
+        let y=(j-88)/56;
+        let t=max(0,min(1,(y-lip-.69)/.55));
+        let pair=array(2);
+        if y>lip+.20 {
+            pair[0]=amount/100;
+            pair[1]=1-t*t*(3-2*t);
+        }
+        print(pair);
+        j=j+1;
+    }
+    return 0;
+}

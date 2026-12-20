@@ -1,5 +1,7 @@
 # Lumen · beta de NEX
 
+[Mandíbula durante el giro](MANDIBULA.md) reproduce el control de una toma con la rotación inferior corregida y verifica la identidad del otro plano.
+
 [Punto de mirada y contraplano](PUNTO.md) permite dirigir la atención durante el giro de la cabeza y exportar la actuación con su mezcla original.
 
 En la rama `beta/lumen-continuity` puedes [probar Mirada 3D](visor.html#giro), [procesar un video sin bajar pesos](turns/README.md) y entregar MP4, fotos, cuatro WAV y máster con `./entrega`. La prueba comparativa conserva también los casos que empeoraron.
