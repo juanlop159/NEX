@@ -35,11 +35,11 @@ from eyelid import partial,aligned_features
 
 
 def fingerprint(nex):
-    paths=[ROOT/'dirige',ROOT/'nocturno',ROOT/'retrato',ROOT/'tools/lumen/registration.nex',
+    paths=[ROOT/'dirige',ROOT/'actua',ROOT/'rueda',ROOT/'nocturno',ROOT/'retrato',ROOT/'tools/lumen/registration.nex',
            ROOT/'tools/lumen/portrait.nex',HERE/'direct.nex',HERE/'light.nex',HERE/'glints.py',HERE/'eyelid.py',
            HERE/'counterpose.py',HERE/'contact.py',HERE/'release_lips.nex',HERE/'aperture.nex',
            HERE/'gesture.nex',HERE/'gesture.py',HERE/'iris.nex',HERE/'registration.py',
-           HERE/'transport.py',HERE/'inertia.nex',
+           HERE/'transport.py',HERE/'inertia.nex',HERE/'cascade.nex',
            HERE/'performance.py',HERE/'checkpoints.py',NEURAL/'performances/passage.json',ROOT/'lib/score.nex',
            ROOT/'lib/score_render.nex',ROOT/'lib/music.nex',ROOT/'lib/json.nex']
     return dict(nex=digest(nex),decoder=WEIGHTS['taesd_decoder'],engine=sources(),
@@ -219,9 +219,11 @@ def render(a,start,programs):
     backdrop=Backdrop(a.source/'assets',face['rig'],prior['contour']) if layered(prior.get('contour')) else None
     volume=None
     if a.volumen:
-        from transport import response,Volume
-        model=Volume(head,protect,a.source/'assets/actor/subject.png')
-        motion=response(a.nex,signals[:,4])[:-1]
+        from transport import trajectory
+        locks=getattr(a,'mechon',False)
+        require(not locks or backdrop is not None,'--mechon requires a measured --contorno night')
+        model,motion=trajectory(a.nex,head,protect,a.source/'assets/actor/subject.png',
+                                signals[:,4],backdrop.alpha if locks else None)
         volume=model.audit(signals[:-1,4],motion)
         volume['maps']={}
         worst=volume['minimum']
@@ -349,4 +351,4 @@ def render(a,start,programs):
         report['gesture']=acting.info
     publish(a.out/'result.json',report)
     return dict(frames=len(frames),reused=len(cache.used),unet=0,samples=0 if a.preview else plan['samples'],
-                backend=backend,minimum_step=worst)
+                backend=backend,minimum_step=worst,**({'cascade':volume['cascade']} if volume and 'cascade' in volume else {}))

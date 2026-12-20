@@ -15,7 +15,7 @@ from performance import (identity,compile_take,fingerprint,rigged_head,shower,ex
                          matte,vector,digest,require,manifest,rgb8)
 from backdrop import Backdrop,layered
 from registration import register
-from transport import Volume,response
+from transport import trajectory
 
 PROGRAM=Path(__file__).with_name('panorama.nex')
 W,H=896,504
@@ -127,7 +127,8 @@ class View:
         self.eyes=eyes['apertures']
         self.plate=Backdrop(night/'assets',face['rig'],meta['contour'])
         head,protect=rigged_head(target[2],matte(nex,scene))
-        self.model=Volume(head,protect,actor)
+        self.model,self.motion=trajectory(nex,head,protect,actor,signals[:,4],
+                                          self.plate.alpha if 'cascade' in doc['volume'] else None)
         self.fiber=None
         self.clock=None
         self.platform=None
@@ -138,7 +139,6 @@ class View:
         self.lids=rows[:-1,8].tolist()
         self.cloth=None
         self.protect=protect
-        self.motion=response(nex,signals[:,4])[:-1]
         self.signals=signals[:-1]
         self.turns=self.signals[:,4]
         checked=self.model.audit(self.turns,self.motion)
