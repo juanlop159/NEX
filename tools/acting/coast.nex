@@ -1,0 +1,37 @@
+# Directional deep-water modes in metres. One world clock with the
+# directed performance, so a resumed frame never accumulates phase error.
+use "../../lib/json.nex";
+
+fn wave(length,angle,steepness,phase) {
+    let k=6.283185307179586/length;
+    let w=array(5);
+    w[0]=k*sin(angle); w[1]=k*cos(angle);
+    w[2]=sqrt(9.81*k); w[3]=steepness; w[4]=phase;
+    print(w);
+    return 0;
+}
+
+fn main() {
+    let signal=json_parse(read("coast.json"));
+    assert(len(signal)==160 || len(signal)==280);
+    wave(6.2,.37,.058,.43);
+    wave(4.1,0-.22,.051,1.2);
+    wave(2.9,.13,.039,2.3);
+    wave(2.3,0-.76,.034,4.1);
+    wave(1.38,.53,.028,.7);
+    wave(1.03,0-.32,.027,3.3);
+    wave(.77,1.22,.021,1.9);
+    wave(.61,0-.09,.016,5.4);
+    let k=0;
+    while k<len(signal) {
+        let t=k/20;
+        let p=signal[k];
+        assert(p>=0 && p<=1);
+        # A steady pilot and a smooth beam crest at the light cue.
+        let row=array(3);
+        row[0]=k; row[1]=t; row[2]=.046+.954*p*p*p;
+        print(row);
+        k=k+1;
+    }
+    return 0;
+}

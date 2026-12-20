@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Prepare additional neural locations for plano -d, paying only for new plates."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+from types import SimpleNamespace
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(ROOT/'tools/acting'))
+os.environ['NEX_NO_UPDATE']='1'
+plain=runpy.run_path(str(ROOT/'rueda'))['plain']
+
+
+def run(a):
+    from performance import identity,manifest,require,digest
+    from panorama import regular
+    source=plain(a.source)
+    folder=plain(a.folder)
+    require(folder.parent.is_dir() and not folder.is_relative_to(source)
+            and not source.is_relative_to(folder),'keep locations separate from input')
+    if (source/'job.json').is_file():
+        shoot=plain(source/'rodaje')
+        job=manifest(regular(source/'job.json'))
+        receipt=manifest(regular(shoot/'result.json'))
+        night=plain(shoot/'noche')
+        require(job['version']=='nex-cine/1' and receipt['version']=='nex-shoot/1'
+                and receipt['request']==digest(regular(shoot/'request.json'))
+                and job['request']==manifest(shoot/'request.json')['request']
+                and receipt['stages']['noche']==digest(regular(night/'result.json')),'different project')
+    else:
+        night=source
+    nex=plain(a.nex)
+    require(nex.is_file() and os.access(nex,os.X_OK),'build NEX with --scene')
+    def load(path):
+        return identity(SimpleNamespace(nex=nex,source=path))[0]
+    base=load(night)
+    require(base.get('contour') and base['contour']['applied'],'need a --contorno shoot')
+    backend=manifest(night/'assets/actor/actor.json')['backend']
+    budget=next((getattr(a,k) for k in ('metal','cpu','cuda') if getattr(a,k) is not None),None)
+    require(budget is None or getattr(a,backend)==budget,'budget must match '+backend)
+    require(not a.weights or budget,'use --weights with an explicit generation budget')
+    weights=plain(a.weights or Path.home()/'nex-sd15-pesos')
+    per=20
+    if budget:
+        require(weights.is_dir() and not folder.is_relative_to(weights) and
+                not weights.is_relative_to(folder),'use a separate weight directory')
+    stamp=digest(regular(night/'result.json'))
+    def request(places):
+        require(isinstance(places,list) and 1<=len(places)<=6 and
+                all(isinstance(p,str) and p.isascii() and p.isprintable() and
+                    2<=len(p.strip())<=64 and not set('<>&').intersection(p) for p in places),
+                'expected 1 to 6 brief English locations of up to 64 characters')
+        require(len({p.strip().lower() for p in [*places,base['place']]})==1+len(places),
+                'repeated location')
+        return dict(version='nex-locations/1',source=stamp,backend=backend,places=places,
+                    engine=digest(nex),program=digest(ROOT/'nocturno'),unet=per*len(places))
+
+    record=folder/'locations.json'
+    if folder.exists():
+        require(folder.is_dir() and regular(record).stat().st_size<=8192,'expected a location plan')
+        saved=manifest(record)
+        plan=request(a.places or saved['places'])
+        require(saved==plan,'changed locations or source')
+    else:
+        plan=request(a.places)
+        require(not budget or 0<budget<=plan['unet'],'budget exceeds requested work')
+        if not budget:
+            return dict(backend=backend,remaining=plan['unet'],locations=len(a.places),unet=0)
+        folder.mkdir()
+        with record.open('x') as f:
+            json.dump(plan,f,sort_keys=True,allow_nan=False)
+    with regular(record).open() as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        seen={base['stages'][2]['image']}
+        def verify(path,place):
+            regular(path/'result.json')
+            doc=load(path)
+            require(doc['version']=='nex-night-assets/1' and doc['place']==place and
+                    all(doc[k]==base[k] for k in ('parent','contour','rain','side')) and
+                    doc['stages'][1]['receipt']==base['stages'][1]['receipt'] and
+                    doc['stages'][2]['image'] not in seen,'different location or actor')
+            seen.add(doc['stages'][2]['image'])
+        todo=[]
+        for i,place in enumerate(plan['places'],1):
+            path=plain(folder/str(i))
+            if path.exists():
+                verify(path,place)
+            else:
+                todo.append((path,place))
+        count=(budget or 0)//per
+        require(count<=len(todo),'budget exceeds remaining work')
+        for path,place in todo[:count]:
+            require(digest(night/'result.json')==stamp and manifest(record)==plan,'changed input')
+            args=[sys.executable,ROOT/'nocturno',night,'--place='+place,'--preparar','--contorno',
+                  '--side',str(base['side']),'--'+backend,str(per),'--weights',weights,
+                  '--nex',nex,'-o',path]
+            if base['rain']:
+                args.append('--rain')
+            proc=subprocess.run(args,stdout=subprocess.PIPE)
+            require(proc.returncode==0,'location failed, inspect the completed folders before resuming')
+            result=json.loads(proc.stdout.splitlines()[-1])
+            require(result['unet']==per and result['frames']==0,'unexpected scene cost')
+            verify(path,place)
+        require(digest(night/'result.json')==stamp and manifest(record)==plan,'changed input')
+        return dict(backend=backend,remaining=(len(todo)-count)*per,locations=len(plan['places']),
+                    reused=len(plan['places'])-len(todo),unet=count*per)
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('source',type=Path,help='Cine project or prepared night')
+    p.add_argument('folder',type=Path,help='new batch or existing batch to resume')
+    p.add_argument('places',nargs='*',help='one quoted location per new plate, in screen order')
+    p.add_argument('--weights',type=Path)
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    group=p.add_mutually_exclusive_group()
+    for backend in ('metal','cpu','cuda'):
+        group.add_argument('--'+backend,type=int,choices=range(20,121,20))
+    if not __debug__:
+        p.error('enable assertions')
+    try:
+        print(json.dumps(run(p.parse_args()),separators=(',',':'),allow_nan=False))
+    except (OSError,ValueError,KeyError,IndexError,TypeError,ImportError,subprocess.SubprocessError) as exc:
+        p.error(str(exc))

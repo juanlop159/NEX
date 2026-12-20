@@ -128,6 +128,9 @@ class View:
         self.clock=None
         self.platform=None
         self.stage=None
+        self.journey=None
+        self.contour=meta['contour']
+        self.lids=rows[:-1,8].tolist()
         self.cloth=None
         self.protect=protect
         self.motion=response(nex,signals[:,4])[:-1]
@@ -305,11 +308,17 @@ class Lens:
         old=view.frame(k)
         actor=self.linear[old]
         a=view.mask(k)
-        base=self.base if view.clock is None else view.clock.paint(self.base,k)
-        if view.stage is not None:
-            base=view.stage.paint(k)
-        if view.platform is not None:
-            base=view.platform.paint(base,k)
+        other=view.journey.frame(k) if view.journey is not None else None
+        if other is not None:
+            base,audit=other
+        else:
+            base,audit=self.base,self.audit
+            if view.clock is not None:
+                base=view.clock.paint(base,k)
+            if view.stage is not None:
+                base=view.stage.paint(k)
+            if view.platform is not None:
+                base=view.platform.paint(base,k)
         canvas=base.copy()
         layer=np.zeros((H,W),'f')
         layer[:,self.region]=a[:H,self.square]
@@ -374,7 +383,7 @@ class Lens:
             active,coverage=view.cloth.apply(view,k,dest,a,self.square)
             layer[:,self.region][active]=coverage[active]
             out[:,self.region][active]=rgb8(np.maximum(dest[active],0)**(1/2.2))
-        return out,self.audit.compare(a,layer)
+        return out,audit.compare(a,layer)
 
 class Visibility:
     """Sample what remains of the *source* plate. Synthetic spill scores zero."""

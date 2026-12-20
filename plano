@@ -34,7 +34,7 @@ def numbers(raw):
     return list(map(int,parts))
 
 
-def signature(nex,stage=False):
+def signature(nex,stage=False,journey=False,beacon=False):
     from performance import fingerprint,digest
     import cv2
     import numpy as np
@@ -42,6 +42,10 @@ def signature(nex,stage=False):
     files=[ROOT/'plano',ROOT/'entrega',HERE/'panorama.nex',HERE/'panorama.py',HERE/'wide_export.py',
            HERE/'fiber.nex',HERE/'fiber.py',HERE/'dial.nex',HERE/'dial.py',
            HERE/'cloth.py',HERE/'cloth.nex',HERE/'platform_light.py',HERE/'platform_light.nex']
+    if beacon:
+        files.extend([HERE/'coast.nex',HERE/'coast.py'])
+    if journey:
+        files.extend([HERE/'journey.nex',HERE/'journey.py'])
     if stage:
         files.extend([HERE/'stage_light.nex',HERE/'stage_light.py'])
     return dict(renderer=fingerprint(nex),dial_font=digest(ROOT/'art/sketch/font.nex'),
@@ -109,11 +113,16 @@ def produce(a,view,recipe,install):
     regular(view.take/'result.json',view.movie)
     if a.tablado:
         regular(view.night/'assets/scene/scene.png',recipe['stage']['plate'])
-    require(recipe['programs']==signature(view.exe,a.tablado),'renderer changed during take')
+    if view.journey is not None:
+        view.journey.check()
+    require(recipe['programs']==signature(view.exe,a.tablado,bool(a.desde),bool(a.faro)),'renderer changed during take')
     report=dict(version='nex-panorama/1',unet=0,frames=frames,preview=bool(a.foto),reused=hits,
                 camera=view.camera,request=recipe,export=movie,seconds=time.monotonic()-a.start,rss_bytes=rss())
     publish(dest/'result.json',report)
-    return dict(frames=len(frames),reused=len(hits),unet=0,mp4=movie and movie['mp4'])
+    summary=dict(frames=len(frames),reused=len(hits),unet=0,mp4=movie and movie['mp4'])
+    if view.journey is not None:
+        summary['cuts']=view.journey.cuts
+    return summary
 
 
 def moments(view):
@@ -135,9 +144,12 @@ def moments(view):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
-    p.add_argument('source',type=Path,help='shoot, night with take, or Cine project with retake (-j)')
+    p.add_argument('source',type=Path,help='shoot, night with take, or Cine project with retake (-j or -d)')
     p.add_argument('film',type=Path,nargs='?',help='dirige --cine movie when providing a night')
     p.add_argument('-s','--senal',action='store_true',help='mount a red signal and reflect the key on a wet platform')
+    p.add_argument('-d','--desde',type=Path,nargs='+',metavar='NIGHT',
+                   help='start in these prepared locations, cut on blinks, end at the original set')
+    p.add_argument('--faro',type=numbers,help='location index (1-based),lamp X,Y,horizon,foot,end of water')
     p.add_argument('-j','--tablado',action='store_true',help='light an instrument against a neutral studio wall')
     p.add_argument('--poste',type=numbers,help='manual post foot X,Y and lens radius in wide pixels')
     p.add_argument('--horizonte',type=numbers,help='manual vanishing point X,Y in wide pixels')
@@ -147,7 +159,7 @@ def main():
     p.add_argument('--foco',type=numbers,default=[0,0,0],help='important plate region X,Y,R in pixels')
     p.add_argument('--boceto',action='store_true',help='use an exact matching --foto set, no movie or cache')
     still=p.add_mutually_exclusive_group()
-    still.add_argument('-m','--muestra',action='store_true',help='preview eight frames around the turns and first blink')
+    still.add_argument('-m','--muestra',action='store_true',help='preview both sides of each cut or sample the turns and first blink')
     still.add_argument('--foto',type=numbers,help='select up to 16 frames for preview')
     edge=p.add_mutually_exclusive_group()
     edge.add_argument('-f','--fibra',action='store_true',help='experimental local hair transmission in portrait coordinates')
@@ -164,6 +176,8 @@ def main():
         p.error('export options need a new output')
     if (a.poste or a.horizonte) and not a.senal:
         p.error('--poste and --horizonte require --senal')
+    if a.faro and (not a.desde or len(a.faro)!=6 or not 1<=a.faro[0]<=len(a.desde)):
+        p.error('use --faro INDEX,X,Y,HORIZON,FOOT,END with a location in --desde')
     if a.tablado and (a.senal or a.reloj is not None):
         p.error('choose a stage, signal or clock')
     if a.senal and a.reloj is not None:
@@ -184,7 +198,9 @@ def main():
         paths=[root]+([take] if a.film else [])
         # A project and retake can stand in for their explicit night and
         # take paths. Keep both outer directories protected from writes.
-        if a.tablado and a.film and (root/'job.json').is_file():
+        locations=[plain(path) for path in a.desde or []]
+        paths.extend(locations)
+        if (a.tablado or locations) and a.film and (root/'job.json').is_file():
             from performance import manifest,digest
             from panorama import regular
             def read(folder,name):
@@ -215,7 +231,7 @@ def main():
             for two in paths[i+1:]:
                 require(not one.is_relative_to(two) and not two.is_relative_to(one),'overlapping paths')
         nex=a.nex.resolve()
-        programs=signature(nex,a.tablado)
+        programs=signature(nex,a.tablado,bool(locations),bool(a.faro))
         view=View(nex,night,take,a.foco,a.foto if a.boceto else None)
         view.fiber=None
         payload=None
@@ -237,8 +253,11 @@ def main():
         if a.tablado:
             from stage_light import prepare
             view.stage,stage=prepare(nex,view)
+        if locations:
+            from journey import Journey
+            view.journey=Journey(view,locations,a.faro)
         if a.muestra:
-            a.foto=moments(view)
+            a.foto=view.journey.preview(view.n) if locations else moments(view)
         require(not a.foto or max(a.foto)<view.n,'frame outside source timeline')
         recipe=dict(version='nex-wide-plan/1',source=view.source,film=view.movie,programs=programs,
                     focus=a.foco,camera=view.camera,borde=a.pelo,fiber=payload,clock=clock,cloth=cloth,correction=view.correction,
@@ -248,6 +267,11 @@ def main():
             result['fiber']=payload
         if a.tejido:
             result['cloth']=cloth
+        if locations:
+            recipe['journey']=view.journey.info
+            result['cuts']=view.journey.cuts
+            if a.faro:
+                result['beacon']=recipe['beacon']=view.journey.beacon.info
         if a.boceto:
             recipe['stills']=a.foto
         if a.tablado:
