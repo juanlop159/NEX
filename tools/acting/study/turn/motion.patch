@@ -1,0 +1,106 @@
+diff --git a/tools/acting/transport.py b/tools/acting/transport.py
+index cb387c6..8f94c68 100644
+--- a/tools/acting/transport.py
++++ b/tools/acting/transport.py
+@@ -20,8 +20,8 @@ def response(nex,turns,mode='run'):
+     with tempfile.TemporaryDirectory() as d:
+         (Path(d)/'turns.json').write_text(json.dumps(list(turns),allow_nan=False))
+         out=subprocess.check_output([nex,mode,PROGRAM],cwd=d,timeout=30)
+-    z=np.stack([vector(line,3) for line in out.splitlines()])
+-    require(z.shape==(len(turns),3) and np.isfinite(z).all() and
++    z=np.stack([vector(line,4) for line in out.splitlines()])
++    require(z.shape==(len(turns),4) and np.isfinite(z).all() and
+             (np.abs(z)<=.064).all() and not z[[0,-1]].any(),'invalid hair trajectory')
+     return z
+
+@@ -54,7 +54,7 @@ def guides(path,u,v,d):
+
+
+ class Volume:
+-    def __init__(self,head,protect,path):
++    def __init__(self,head,protect,path,alpha=None):
+         a,b=head.rig['eyes']
+         my=head.rig['mouth'][1]
+         d=b[0]-a[0]
+@@ -79,6 +79,16 @@ class Volume:
+         t=smooth((v+1.35)/2.33)*3
+         self.shape=np.stack([self.fiber*(.85*d)*np.maximum(0,1-abs(t-i)) for i in (1,2,3)],axis=0)
+
++        # Experiment only. Follow the outer tuft in the projected surface
++        # before either the neural decode or the plate replacement.
++        band=np.zeros_like(self.z)
++        if alpha is not None:
++            near=blur(alpha[::2,::2],.054*d)
++            band=smooth((near-.025)/.38)
++            band*=smooth((abs(u)-1.42)/.42)*smooth((np.minimum(head.x,512-head.x)-2)/32)
++            band*=smooth((v+.42)/.90)*smooth((1.94-v)/.60)
++        self.shape=np.concatenate([self.shape,band[None]*d])
++
+     def delta(self,yaw,lag):
+         theta=np.deg2rad(float(yaw))
+         move=(float(np.cos(theta))-1)*self.offset+float(np.sin(theta))*self.z
+diff --git a/tools/acting/panorama.py b/tools/acting/panorama.py
+index fb21f6a..86adb98 100644
+--- a/tools/acting/panorama.py
++++ b/tools/acting/panorama.py
+@@ -127,7 +127,7 @@ class View:
+         self.eyes=eyes['apertures']
+         self.plate=Backdrop(night/'assets',face['rig'],meta['contour'])
+         head,protect=rigged_head(target[2],matte(nex,scene))
+-        self.model=Volume(head,protect,actor)
++        self.model=Volume(head,protect,actor,self.plate.alpha)
+         self.fiber=None
+         self.clock=None
+         self.platform=None
+diff --git a/tools/acting/performance.py b/tools/acting/performance.py
+index 6a29518..4509b6e 100644
+--- a/tools/acting/performance.py
++++ b/tools/acting/performance.py
+@@ -220,7 +220,7 @@ def render(a,start,programs):
+     volume=None
+     if a.volumen:
+         from transport import response,Volume
+-        model=Volume(head,protect,a.source/'assets/actor/subject.png')
++        model=Volume(head,protect,a.source/'assets/actor/subject.png',backdrop.alpha if backdrop else None)
+         motion=response(a.nex,signals[:,4])[:-1]
+         volume=model.audit(signals[:-1,4],motion)
+         volume['maps']={}
+diff --git a/tools/acting/inertia.nex b/tools/acting/inertia.nex
+index 554d1cf..3e32177 100644
+--- a/tools/acting/inertia.nex
++++ b/tools/acting/inertia.nex
+@@ -11,7 +11,7 @@ fn main() {
+         k=k+1;
+     }
+     let x=array(3); let v=array(3); let h=1/120;
+-    let old=0; let prev=0; k=0;
++    let tip=0; let speedTip=0; let old=0; let prev=0; k=0;
+     while k<n {
+         let q=sin(turns[k]*.017453292519943295);
+         let speed=(q-prev)*20;
+@@ -19,6 +19,9 @@ fn main() {
+         let a=(speed-old)*20;
+         let i=0;
+         while i<6 {
++            let anchor=.107*(prev+(q-prev)*(i+1)/6);
++            speedTip=speedTip+h*(784*(anchor-tip)-47.6*speedTip);
++            tip=tip+h*speedTip;
+             let f0=0-260*x[0]+72*(x[1]-x[0])-18*v[0]-.36*a;
+             let f1=170*(x[0]-x[1])+44*(x[2]-x[1])-14*v[1]-.47*a;
+             let f2=114*(x[1]-x[2])-10*v[2]-.58*a;
+@@ -31,13 +34,14 @@ fn main() {
+             }
+             i=i+1;
+         }
+-        let out=array(3);
++        let out=array(4);
+         let t=min(1,(n-1-k)/6);
+         let j=0;
+         while j<3 {
+             let y=x[j]/.064;
+             out[j]=t*t*(3-2*t)*.064*y/sqrt(1+y*y); j=j+1;
+         }
++        out[3]=tip*t*t*(3-2*t);
+         print(out);
+         prev=q; old=speed; k=k+1;
+     }
