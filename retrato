@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Plan a daylight portrait or render one new 512px subject at an explicit cost."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+import tempfile
+
+ROOT=Path(__file__).resolve().parent
+PROGRAM=ROOT/'tools/lumen/portrait.nex'
+CAST=ROOT/'tools/beacon/cast.json'
+WORKER=ROOT/'tools/neural/portrait_cast.py'
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+
+
+def plan(nex,person,seed,folder):
+    if person.casefold() in ('inés','ines','luz','eli','nai','daro'):
+        person=person.casefold().replace('é','e')
+    if not 1<=len(person)<=98:
+        raise ValueError('expected a short cast name or 1..98 printable ASCII characters')
+    (folder/'person.txt').write_text(person,encoding='utf-8')
+    (folder/'cast.json').write_bytes(CAST.read_bytes())
+    proc=subprocess.run([nex,'run',PROGRAM],cwd=folder,capture_output=True,timeout=30)
+    if proc.returncode:
+        raise ValueError('NEX rejected portrait. Use printable ASCII without < > & or a cast name')
+    def field(key):
+        return (folder/(key+'.txt')).read_text(encoding='ascii')
+    job=dict(prompt=field('positive'),negative=field('negative'),width=512,height=512,
+             guidance=6.5,regions=[],steps=20,seed=int(proc.stdout) if seed is None else seed)
+    return job,field('description')
+
+
+def render(a,backend,folder,job,subject):
+    sys.path.insert(0,str(ROOT/'tools/casting'))
+    from fit import fit,Reject
+    from render import WEIGHTS,digest
+    stage=folder/'image'
+    spec=folder/'plan.json'
+    spec.write_text(json.dumps(job,sort_keys=True))
+    subprocess.run([sys.executable,'-B',WORKER,'--nex',a.nex,'--weights',a.weights,
+                    '--backend',backend,'--job',spec,'--out',stage],check=True,stdout=sys.stderr)
+    receipt=json.loads((stage/'actor.json').read_bytes())
+    png=stage/'subject.png'
+    proof=dict(version='nex-actor/1',job=job,backend=backend,unet=20,
+               weights=WEIGHTS,nex_sha256=digest(a.nex),source_sha256=digest(WORKER),
+               sha256=digest(stage/'subject.f32'),image_sha256=digest(png))
+    if any(receipt[k]!=value for k,value in proof.items()) or receipt['keys_sha256'] is not None:
+        raise ValueError('portrait verification failed')
+    try:
+        fitted=fit(a.nex,png,job,subject)
+        geometry=dict(accepted=True,eyes=fitted['rig']['eyes'],face=fitted['boxes']['face'])
+    except Reject as error:
+        geometry=dict(accepted=False,reason=str(error))
+    result=dict(version='nex-portrait/1',program=digest(PROGRAM),cast=digest(CAST),
+                receipt=digest(stage/'actor.json'),geometry=geometry,unet=20,
+                image_sha256=proof['image_sha256'])
+    (stage/'result.json').write_text(json.dumps(result,allow_nan=False,indent=2)+'\n')
+    runpy.run_path(str(ROOT/'entrega'))['publish'](stage,a.out)
+    return result
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('person',help='cast name or short English subject description')
+    p.add_argument('--seed',type=int,help='default is the cast seed or 1 for custom text')
+    p.add_argument('-o','--out',type=Path)
+    p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    group=p.add_mutually_exclusive_group()
+    for key in ('cpu','metal','cuda'):
+        group.add_argument('--'+key,type=int,choices=[20],help='authorize exactly 20 U-Net steps')
+    a=p.parse_args()
+    backend=next((k for k in ('cpu','metal','cuda') if getattr(a,k) is not None),None)
+    if not __debug__ or not a.nex.is_file() or a.nex.is_symlink() or not os.access(a.nex,os.X_OK):
+        p.error('build NEX with --scene and enable assertions')
+    a.nex=a.nex.resolve()
+    if a.seed is not None and not 1<=a.seed<=2147483646:
+        p.error('expected seed in 1..2147483646')
+    if bool(a.out)!=bool(backend):
+        p.error('provide both backend and new output or neither for a plan')
+    if a.out:
+        for path in (a.out,a.weights):
+            for item in (path,*path.parents):
+                if item.is_symlink() and not (sys.platform=='darwin' and str(item) in ('/tmp','/var')):
+                    p.error('linked path')
+        a.out=a.out.resolve()
+        a.weights=a.weights.resolve()
+        if (a.out.exists() or not a.out.parent.is_dir() or not a.weights.is_dir()
+                or a.out.is_relative_to(a.weights)):
+            p.error('expected weights and separate new output')
+    try:
+        with tempfile.TemporaryDirectory(dir=a.out.parent if a.out else None) as tmp:
+            folder=Path(tmp)
+            job,subject=plan(a.nex,a.person,a.seed,folder)
+            result=render(a,backend,folder,job,subject) if backend else job
+            print(json.dumps(result,allow_nan=False,separators=(',',':')))
+    except (ValueError,OSError,subprocess.SubprocessError,KeyError) as error:
+        p.error(str(error))
+
+
+if __name__=='__main__':
+    main()

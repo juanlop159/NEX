@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Carry one NEX daylight actor through an eight-second night performance."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+sys.path.insert(0,str(ROOT/'tools/casting'))
+
+
+def copy_asset(folder,dest,files):
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError('missing or linked asset')
+    dest.mkdir()
+    for name in files:
+        path=folder/name
+        if not path.is_file() or path.is_symlink():
+            raise ValueError('missing or linked asset file')
+        shutil.copyfile(path,dest/name)
+
+
+def align(nex,actor,face):
+    from render import vector
+    eyes=face['style']['eyes']
+    with tempfile.TemporaryDirectory() as tmp:
+        folder=Path(tmp)
+        shutil.copyfile(actor/'subject.png',folder/'subject.png')
+        (folder/'pair.json').write_text(json.dumps([face['rig']['eyes'],eyes],allow_nan=False))
+        lines=subprocess.check_output([nex,'run',ROOT/'tools/lumen/registration.nex'],
+                                      cwd=folder,timeout=30).splitlines()
+    samples=[vector(line,4).tolist() for line in lines]
+    if len(samples)!=2:
+        raise ValueError('invalid eye measurement')
+    # Never combine one new estimate with a different method on the other side.
+    use=all(row[3]>=4 for row in samples)
+    if use:
+        face['style']['eyes']=[row[:3] for row in samples]
+    return dict(original=eyes,measurements=samples,applied=use)
+
+
+def shoot(a,work):
+    from fit import fit,NEURAL
+    from stages import stage,location,lids,anchors,manifest,matte
+    from take import sources,timeline,render,publish,digest,rss,require
+    from worker import parse_job
+    start=time.monotonic()
+    def programs():
+        return dict(sources(),launcher=digest(ROOT/'nocturno'),
+                    registration=digest(ROOT/'tools/lumen/registration.nex'),nex=digest(a.nex))
+    src=programs()
+    a.assets=work/'assets'
+    a.assets.mkdir()
+    actor,pose,scene=[a.assets/k for k in ('actor','pose','scene')]
+    prior=a.source/'result.json'
+    require(prior.is_file() and not prior.is_symlink(),'missing or linked portrait')
+    previous=manifest(prior)
+    another=previous['version']=='nex-night/1'
+    require(another or previous['version']=='nex-portrait/1','expected retrato or nocturno')
+    reuse=a.cost==0
+    require((another and a.cost in (0,20)) or (not another and a.cost==38),
+            'expected 38 steps for a first night, 20 for a new location or 0 to relight')
+    if reuse:
+        require(a.place is None,'a new location needs 20 steps')
+        a.place=previous['place']
+        if a.side is None:
+            a.side=previous['side']
+        a.rain=a.rain or previous['rain']
+    if a.side is None:
+        a.side=1
+    if a.place is None:
+        a.place='empty pier at night, warm distant lights over dark water'
+    stored=a.source/'assets' if another else a.source
+    require(not stored.is_symlink(),'linked assets')
+    copy_asset(stored/'actor' if another else stored,actor,
+               ('result.json','actor.json','subject.f32','subject.png'))
+    doc=manifest(actor/'result.json')
+    require(doc['version']=='nex-portrait/1' and doc['geometry']['accepted'] and
+            doc['receipt']==digest(actor/'actor.json') and doc['image_sha256']==digest(actor/'subject.png')
+            and doc['program']==digest(ROOT/'tools/lumen/portrait.nex'),'unfitted or changed portrait')
+    job=manifest(actor/'actor.json')['job']
+    parse_job(job)
+    text=job['prompt'].removeprefix('natural color photograph, ').removesuffix(
+        ', head and shoulders, direct gaze, diffuse daylight, 85mm lens')
+    plan=runpy.run_path(str(ROOT/'retrato'))['plan']
+    with tempfile.TemporaryDirectory() as td:
+        require(plan(a.nex,text,job['seed'],Path(td))==(job,text),'unexpected portrait plan')
+    a.log=[]
+    a.replay=reuse
+    stage(a,actor,NEURAL/'portrait_cast.py',job)
+    face=fit(a.nex,actor/'subject.png',job,text)
+    require(doc['geometry']['eyes']==face['rig']['eyes'] and
+            doc['geometry']['face']==face['boxes']['face'],'different landmarks')
+    alignment=align(a.nex,actor,face) if a.alinear else None
+    a.seed=job['seed']
+    a.voice,a.turn,a.baseline,a.preview,a.mp4=5,2.5,False,None,True
+    clock=timeline(a)
+    blink=lids(face['rig'],text,2)
+    spec=location(face,text,a.place,1+(a.seed+699)%2147483605,True,1)
+    matte(a.nex,spec)
+    if another:
+        copy_asset(stored/'pose',pose,('pose.json','closed.f32','closed.png'))
+        require(previous['parent']==doc['receipt'] and previous['stages'][1]['receipt']==digest(pose/'pose.json'),
+                'different eyelid source')
+    stage(a,pose,NEURAL/'portrait_cast.py',blink,actor)
+    if reuse:
+        copy_asset(stored/'scene',scene,('scene.json','scene.f32','scene.png'))
+        require(previous['stages'][2]['receipt']==digest(scene/'scene.json'),'different night scene')
+    stage(a,scene,NEURAL/'recast.py',spec,actor)
+    links=SimpleNamespace(nex=a.nex,actor=actor,scene=scene,pose=pose)
+    target=anchors(links,face['rig'],face['style'])
+    production=dict(fit=face,pose=blink,scene=spec)
+    publish(work/'production.json',production)
+    a.out=work
+    result=render(a,production,target,clock)
+    spent=sum(r['unet'] for r in a.log if not r['cached'])
+    require(spent==a.cost and result['parent']==doc['receipt'] and src==programs(),'night provenance')
+    result.update(alignment=alignment,version='nex-night/1',programs=src,stages=a.log,unet=spent,
+                  seed=a.seed,place=a.place,side=a.side,rain=a.rain,
+                  production=digest(work/'production.json'),cue=digest(work/'cue.json'),
+                  seconds=time.monotonic()-start,rss_bytes=rss())
+    publish(work/'result.json',result)
+    return dict(unet=spent,frames=len(result['frames']),parent=result['parent'],mp4=result['exports']['film.mp4'])
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('source',type=Path,help='a verified retrato or previous nocturno')
+    p.add_argument('--place',help='brief English description of a night setting')
+    p.add_argument('--alinear',action='store_true',help='test bilateral registration on cool irises')
+    p.add_argument('--rain',action='store_true')
+    p.add_argument('--side',type=int,choices=(-1,1))
+    p.add_argument('-o','--output',type=Path,required=True)
+    p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    group=p.add_mutually_exclusive_group(required=True)
+    for key in ('cpu','metal','cuda'):
+        group.add_argument('--'+key,type=int,choices=[38,20,0])
+    a=p.parse_args()
+    a.backend=next(k for k in ('cpu','metal','cuda') if getattr(a,k) is not None)
+    a.cost=getattr(a,a.backend)
+    if not __debug__ or not shutil.which('ffmpeg') or not a.nex.is_file() or not os.access(a.nex,os.X_OK):
+        p.error('build NEX with --scene and enable assertions and ffmpeg')
+    if a.place is not None and (not a.place.isascii() or not a.place.isprintable() or not 2<=len(a.place.strip())<=64 or set('<>&').intersection(a.place)):
+        p.error('provide a brief English location')
+    for path in (a.nex,a.source,a.weights,a.output):
+        for item in (path,*path.parents):
+            if item.is_symlink() and not (sys.platform=='darwin' and str(item) in ('/tmp','/var')):
+                p.error('linked path')
+    a.nex,a.source,a.weights,out=[p.resolve() for p in (a.nex,a.source,a.weights,a.output)]
+    if out.exists() or not out.parent.is_dir() or any(not d.is_dir() or out.is_relative_to(d)
+                                                       for d in (a.source,a.weights)):
+        p.error('provide separate existing inputs and a new output')
+    try:
+        with tempfile.TemporaryDirectory(dir=out.parent) as td:
+            work=Path(td)/'take'
+            work.mkdir()
+            result=shoot(a,work)
+            runpy.run_path(str(ROOT/'entrega'))['publish'](work,out)
+        print(json.dumps(result,separators=(',',':')))
+    except (KeyError,IndexError,TypeError,ValueError,OSError,subprocess.SubprocessError) as exc:
+        p.error(str(exc))
+
+
+if __name__=='__main__':
+    main()

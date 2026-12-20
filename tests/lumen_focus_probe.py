@@ -13,7 +13,7 @@ from relief import sample
 import projector
 
 
-def limit(player,row,records):
+def limit(player,row,records,temple):
     focus=projector.focus
     body=player.mesh
     def render(rgb,alpha,amount):
@@ -25,6 +25,12 @@ def limit(player,row,records):
         cheek=(smooth((row[27]*u-.70)/.24)*smooth((v+.09)/.24)*
                smooth((body.lip*.84-v)/.32)*smooth((20-abs(row[1]))/15))
         mask,zone=full(np.stack([support,cheek],axis=2)).transpose(2,0,1)
+        if temple:
+            # Independent CPU reference. Only extend on the outer temple.
+            outer=smooth((row[27]*u-.79)/.22)*smooth((v+1.15)/.44)
+            outer*=smooth((.30-v)/.32)*smooth((20-abs(row[1]))/15)
+            envelope=full(outer[...,None])[...,0]*(1-smooth((mask-.25)/.32))
+            zone=np.maximum(zone,envelope)
         cap=smooth((mask-.25)/.35)
         trial=alpha-zone*np.maximum(0,alpha-cap)
         assert np.isfinite(trial).all() and np.all((trial>=0)&(trial<=alpha))
@@ -56,7 +62,7 @@ def probe(a):
             records=[]
             # Instrument this process only. Leave the hashed renderer, all
             # radiances, lens and final fog untouched in the cached take.
-            with patch.object(projector,'focus',limit(player,row,records)):
+            with patch.object(projector,'focus',limit(player,row,records,a.sien)):
                 image,_=player.draw(row,'live',tail)
             assert len(records)==1
             change=(image!=original).any(-1)
@@ -67,7 +73,7 @@ def probe(a):
             report.append(dict(tick=k,alpha=records[0],pixels=int(change.sum()),
                                source=doc['frames'][k]['sha256'],trial=digest(target)))
         assert any(d['pixels'] for d in report)
-        m.publish(a.out/'probe.json',dict(version='nex-focus-probe/1',source=digest(root/'result.json'),
+        m.publish(a.out/'probe.json',dict(version='nex-focus-probe/1',temple=a.sien,source=digest(root/'result.json'),
             script=digest(Path(__file__)),decoder=digest(decoder),frames=report,unet=0))
         print(json.dumps({d['tick']:d['pixels'] for d in report}))
     finally:
@@ -80,6 +86,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for key in ('nex','scene','cache','out'):
         p.add_argument(key,type=Path)
+    p.add_argument('--sien',action='store_true',help='also test the hair-protected temple extension')
     p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
     p.add_argument('--frames',type=int,nargs='+',default=[85,86,87,116,241])
     a=p.parse_args()

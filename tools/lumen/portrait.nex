@@ -1,0 +1,32 @@
+# Named and free-form subjects use the same daylight exposure.
+use "../../lib/json.nex";
+fn main() {
+    let s=read("person.txt");
+    let seed=1;
+    let catalog=json_parse(read("cast.json"));
+    let i=0;
+    while i<len(catalog) {
+        if s==catalog[i][0] {
+            s=catalog[i][2];
+            seed=catalog[i][1];
+            i=len(catalog);
+        }
+        i=i+1;
+    }
+    assert(len(s)>0 && len(s)<=98);
+    let k=0;
+    let n=0;
+    while k<len(s) {
+        let c=s[k];
+        assert(c>=32 && c<=126 && c!=60 && c!=62 && c!=38);
+        if c>32 { n=n+1; }
+        k=k+1;
+    }
+    assert(n>0);
+    let lead=concat("natural color photograph, ",s);
+    write_text("positive.txt",concat(lead,", head and shoulders, direct gaze, diffuse daylight, 85mm lens"));
+    write_text("negative.txt","child, profile, looking away, hands, hat, glasses, group, cropped face, teeth, deformed eyes, closed eyes, anime, text, watermark, monochrome, makeup, face paint, heavy contrast, grain, oversaturated, green cast, neon eyes");
+    write_text("description.txt",s);
+    print(seed);
+    return 0;
+}

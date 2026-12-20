@@ -1,0 +1,24 @@
+# Optical focus coverage. Preserve the original light terms even when
+# the head geometry extends beyond its support on the neural plate.
+fn main() {
+    let n=arg(0);
+    assert(n==floor(n) && n>=1 && n<=278784);
+    assert(file_size("focus.f32")==n*12);
+    let src=tensor_widen(read_range("focus.f32",0,n*12),0,"F32",n*3);
+    let dst=array(n);
+    let k=0;
+    while k<n {
+        let alpha=src[k*3];
+        let support=src[k*3+1];
+        let zone=src[k*3+2];
+        assert(alpha>=0 && alpha<=1);
+        assert(support>=0 && support<=1);
+        assert(zone>=0 && zone<=1);
+        let t=min(1,max(0,(support-.25)/.35));
+        let cap=t*t*(3-2*t);
+        dst[k]=alpha-zone*max(0,alpha-cap);
+        k=k+1;
+    }
+    write_text("focus-out.f32",tensor_pack_f32(dst));
+    return 0;
+}

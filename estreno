@@ -25,6 +25,8 @@ def main():
     p.add_argument('opening',type=Path,metavar='PARPADEO',nargs='?',help='reuse its final blink pass')
     p.add_argument('-o','--out',type=Path,help='new project, or new kit when reusing ACTUAR')
     p.add_argument('-f','--frames',type=delivery['indices'],help='distinct frame numbers in order, e.g. 191,57')
+    p.add_argument('--foco',action='store_true',
+                   help='limit background focus on the reverse cheek, includes --arco unless --iris is supplied')
     optics=p.add_mutually_exclusive_group()
     optics.add_argument('--arco',action='store_true',help='render lids, direct light and iris into PROJECT/arco and join PROJECT/kit')
     optics.add_argument('--iris',type=Path,metavar='STUDY',help='join a complete Iris movie to the reopened lids of CINE or SET ACTUAR PARPADEO')
@@ -47,6 +49,8 @@ def main():
         p.error('build NEX with --scene and enable assertions')
     if not a.source.strip() or (backend and getattr(a,backend)<0):
         p.error('provide a direction and a nonnegative budget')
+    if a.foco and not a.iris:
+        a.arco=True
     if a.arco and (a.natural or not a.out or (a.performance and not a.opening)):
         p.error('--arco requires a directed project or SET ACTUAR PARPADEO and -o')
     if a.iris:
@@ -85,7 +89,10 @@ def main():
         inputs+=[a.weights]
     if a.iris:
         inputs.append(a.iris)
-    for path in [a.out,*inputs,*([a.cache] if project else [])]:
+    if a.foco and a.performance:
+        inputs.append(a.weights)
+    needs_cache=project or a.foco
+    for path in [a.out,*inputs,*([a.cache] if needs_cache else [])]:
         for item in (path.absolute(),*path.absolute().parents):
             if item.is_symlink() and not (sys.platform=='darwin' and str(item) in ('/tmp','/var')):
                 p.error('linked path')
@@ -93,19 +100,22 @@ def main():
     if (out.exists() or not out.parent.is_dir() or
             any(not item.is_dir() or out.is_relative_to(item.resolve()) for item in inputs)):
         p.error('use existing inputs and a separate new output')
-    if project and (out.is_relative_to(a.cache.resolve()) or a.cache.resolve().is_relative_to(out)):
+    if needs_cache and (out.is_relative_to(a.cache.resolve()) or a.cache.resolve().is_relative_to(out)):
         p.error('keep the cast separate')
-    from premiere import deliver
-    used=0
-    if not a.performance:
-        if backend:
-            plan=stage('toma',a.source,*base)
-            if getattr(a,backend)<plan['max_unet']:
-                p.error('budget below '+str(plan['max_unet']))
+    if not a.performance and backend:
+        plan=stage('toma',a.source,*base)
+        if getattr(a,backend)<plan['max_unet']:
+            p.error('budget below '+str(plan['max_unet']))
+    if a.foco or not a.performance:
         from chart import WEIGHTS,digest
         decoder=a.weights/'taesd_decoder.safetensors'
         if not decoder.is_file() or decoder.is_symlink() or digest(decoder)!=WEIGHTS['taesd_decoder']:
             p.error('expected verified decoder')
+        if a.performance and not a.cache.is_dir():
+            p.error('focus requires the saved cast')
+    from premiere import deliver
+    used=0
+    if not a.performance:
         out.mkdir()
         if backend:
             line=a.source

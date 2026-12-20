@@ -10,6 +10,8 @@
 
 [Preview the profile lighting experiment](tools/lumen/PERFIL.md) with `./muestra --demo --perfil 100 -o turn`. Shape measurements regress on this setting. The standard demo keeps its original lighting.
 
+[Direct one generated portrait through two night scenes](tools/lumen/FOCO.md). Plan with `./retrato Eli`, reuse the same actor and eyelids with `./nocturno`, and compare eye registration and depth of field against the original frames.
+
 [Compare the same head turn with and without depth correction](tools/lumen/PIVOTE.md). Try `./estreno set --arco --pivote --master -o cine` on a verified set. Chin texture tracks more closely, but the original beard shape won the blind still comparison. Both options are experimental.
 
 [From one line to a finished kit](tools/lumen/ESTRENO.md) with `./estreno`. Check the budget first, then deliver the final performance, four stills, stereo tracks and an optional lossless master. Compare the separate `./iris` camera experiment on the same cast.
