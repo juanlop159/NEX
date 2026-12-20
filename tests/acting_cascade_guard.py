@@ -36,6 +36,19 @@ def exercise(exe,shoot,night,take,box):
     replica.mkdir()
     for name in ('cue.json','film.mp4','air.wav','music.wav','accent.wav','resonance.wav','frame_028.png'):
         shutil.copyfile(take/name,replica/name)
+    # A Matiz take needs its own neutral-mouth assets. Prove the intact
+    # replica reaches the camera before changing exactly one hair field.
+    original=read(take/'result.json')
+    if 'matiz' in original:
+        shutil.copytree(take/'matiz',replica/'matiz',symlinks=True)
+    shutil.copyfile(take/'result.json',replica/'result.json')
+    control=box/'control'
+    clean=subprocess.run([ROOT/'plano',night,replica,'--foto','28','--nex',exe,'-o',control],
+                         text=True,capture_output=True,timeout=120)
+    assert clean.returncode==0 and json.loads(clean.stdout)['frames']==1,clean
+    row=read(control/'result.json')['frames'][0]
+    assert row['tick']==28 and row['input']==original['frames'][28]['sha256']
+    assert (control/'frame_028.png').is_file()
     for part in ('version','cells','motion','field','missing','map','step'):
         doc=read(take/'result.json')
         v=doc['volume']
@@ -57,7 +70,7 @@ def exercise(exe,shoot,night,take,box):
         (replica/'result.json').write_text(json.dumps(doc))
         reject('different head projection' if part in ('map','step') else 'different trajectories',
                'plano',night,replica,'--foto','28')
-    return dict(refusals=len(reasons),reasons=reasons)
+    return dict(refusals=len(reasons),reasons=reasons,control=row['sha256'],matiz='matiz' in original)
 
 
 if __name__=='__main__':

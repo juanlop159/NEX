@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Deliver film.mp4, mix.wav and one lossless still per directed beat from a Cine shoot."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+import tempfile
+import wave
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+sys.path.insert(0,str(ROOT/'tools/acting'))
+
+
+def call(tool,*args):
+    # Never take an executable, path or argument from a receipt.
+    cmd=[sys.executable,'-B',ROOT/tool,*args]
+    p=subprocess.run(cmd,capture_output=True)
+    if p.returncode:
+        lines=p.stderr.decode(errors='replace').splitlines()
+        error=lines[-1] if lines else f'exit {p.returncode}'
+        raise ValueError(tool+' '+error[:180])
+    return json.loads(p.stdout)
+
+
+def run(a,exe):
+    from panorama import require
+    from delivery import bundle,check
+    replay=runpy.run_path(str(ROOT/'actua'))
+    plain=replay['plain']
+    source=plain(a.source)
+    if a.check:
+        require(not any((a.out,a.take,a.matiz,a.weights,a.cache,a.viaje,a.desde,a.faro,a.senal,a.tablado)),
+                'use --check FOLDER [--sha HASH]')
+        return check(exe,source,a.sha)
+    require(a.out and not a.sha,'provide a new output folder')
+    require(not (a.take and (a.weights or a.matiz or a.cache)),'a finished take needs no decoder options')
+    require(not a.faro or (a.viaje or a.desde),'--faro requires locations')
+    out=plain(a.out)
+    require(out.parent.is_dir() and not out.exists(),'expected a new output')
+    night=source if a.take else plain(source/'noche')
+    direct=[]
+    camera=[]
+    inputs=[source]
+    for option,item,args in [('--weights',None if a.take else a.weights or Path.home()/'nex-sd15-pesos',direct),
+                             ('-m',a.matiz,direct),('-v',a.viaje,camera)]:
+        if item:
+            folder=plain(item)
+            inputs.append(folder)
+            args.extend([option,folder])
+    if a.take:
+        inputs.append(plain(a.take))
+    if a.desde:
+        places=[plain(s) for s in a.desde]
+        inputs.extend(places)
+        camera.extend(['-d',*places])
+    if a.senal:
+        camera.append('-s')
+    if a.tablado:
+        camera.append('-j')
+    if a.faro:
+        camera.extend(['--faro',a.faro])
+    for folder in inputs:
+        require(folder.is_dir(),'missing input folder')
+    paths=[ROOT,out,*inputs]
+    if a.cache:
+        cache=plain(a.cache)
+        require(cache.parent.is_dir(),'missing cache parent')
+        paths.append(cache)
+        direct.extend(['--cache',cache])
+    for i,x in enumerate(paths):
+        for y in paths[i+1:]:
+            require(not x.is_relative_to(y) and not y.is_relative_to(x),'overlapping paths')
+    prior=None if a.take else replay['script'](source,exe)
+    with tempfile.TemporaryDirectory(dir=out.parent) as td:
+        work=Path(td)
+        take=plain(a.take) if a.take else work/'take'
+        if not a.take:
+            call('dirige','-gr',source,*direct,'-o',take)
+        wide=work/'wide'
+        call('plano',night,take,'-q',*camera,'-o',wide)
+        stage=work/'export'
+        result=bundle(exe,night,take,wide,stage,prior)
+        if prior:
+            require(replay['script'](source,exe)==prior,'changed shoot')
+        runpy.run_path(str(ROOT/'entrega'))['publish'](stage,out)
+        return result
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('source',type=Path,help='rodaje folder, night for -t, or delivery for --check')
+    p.add_argument('out',nargs='?',type=Path,help='new folder outside kit and inputs')
+    p.add_argument('-t','--take',type=Path,help='reuse a gesture take made with dirige -g')
+    p.add_argument('-m','--matiz',type=Path)
+    p.add_argument('-c','--cache',type=Path,help='save or resume actor frames')
+    p.add_argument('--weights',type=Path)
+    sets=p.add_mutually_exclusive_group()
+    sets.add_argument('-v','--viaje',type=Path)
+    sets.add_argument('-d','--desde',nargs='+',type=Path)
+    p.add_argument('--faro')
+    light=p.add_mutually_exclusive_group()
+    light.add_argument('-s','--senal',action='store_true')
+    light.add_argument('-j','--tablado',action='store_true')
+    p.add_argument('--check',action='store_true',help='verify a delivery without models or source files')
+    p.add_argument('--sha',help='trusted SHA-256 of result.json for --check')
+    args=p.parse_args()
+    arch={'aarch64':'arm64','x86_64':'amd64'}.get(platform.machine(),platform.machine())
+    exe=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+arch)
+    if not __debug__ or not exe.is_file() or exe.is_symlink() or not os.access(exe,os.X_OK):
+        p.error('expected NEX scene build for this host and enabled assertions')
+    try:
+        result=run(args,exe)
+        keys=['frames','photos','unet']
+        keys.extend(k for k in ('review','contrast') if result[k])
+        print(json.dumps({k:result[k] for k in keys},separators=(',',':')))
+    except (ValueError,KeyError,TypeError,IndexError,OSError,ImportError,EOFError,wave.Error,OverflowError,
+            RecursionError,subprocess.SubprocessError) as exc:
+        p.exit(2,'accion: '+str(exc)[:240]+'\n')
+
+
+if __name__=='__main__':
+    main()
