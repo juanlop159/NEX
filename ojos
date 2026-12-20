@@ -16,6 +16,11 @@ sys.dont_write_bytecode=True
 os.environ['NEX_NO_UPDATE']='1'
 
 
+def flag_option(parser):
+    parser.add_argument('--perfil',type=int,metavar='LEVEL',
+                        help='negative fill and directional filtering on turns, 1 to 100')
+
+
 def demo(argv):
     from bundled import SCORES,bundled
     p=argparse.ArgumentParser(prog='./ojos --demo',allow_abbrev=False,
@@ -24,12 +29,14 @@ def demo(argv):
     p.add_argument('--nex')
     p.add_argument('--pause',type=int)
     p.add_argument('--resume',action='store_true')
+    flag_option(p)
     args=p.parse_args(argv)
     root=bundled(p)
     return [str(root/'set'),'--video','--cache',str(root/'cast'),'--pestanas',
             '--mirada',SCORES['iria'],'--respuesta',SCORES['eli'],
             '--out='+args.out,*(['--nex='+args.nex] if args.nex is not None else []),
             *(['--pause',str(args.pause)] if args.pause is not None else []),
+            *(['--perfil',str(args.perfil)] if args.perfil is not None else []),
             *(['--resume'] if args.resume else [])]
 
 
@@ -57,8 +64,14 @@ def parse():
     p.add_argument('--pause',type=int)
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
     p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    flag_option(p)
     argv=sys.argv[1:]
     a=p.parse_args(demo(argv[1:]) if argv[:1]==['--demo'] else argv)
+    if a.perfil is not None:
+        if not 1<=a.perfil<=100:
+            p.error('--perfil requires 1 to 100')
+        if a.base or a.skin or a.lids_only:
+            p.error('--perfil requires an independent take without --skin or --lids-only')
     cue(p,a)
     if a.respuesta is not None:
         if not a.mirada or a.base:

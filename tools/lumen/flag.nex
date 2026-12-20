@@ -1,0 +1,31 @@
+# A black flag opposite the look direction. Positive yaw reveals the
+# camera-left temple. Express the fill reduction in exposure stops.
+use "../../lib/json.nex";
+fn ease(t) {
+    let x=max(0,min(1,t));
+    return x*x*(3-2*x);
+}
+fn main() {
+    let rows=json_parse(read("flag.json"));
+    assert(len(rows)>0 && len(rows)<=280);
+    let k=0;
+    while k<len(rows) {
+        let v=rows[k];assert(len(v)==5);
+        let yaw=v[0];let x=v[1];let y=v[2];let power=v[3];let amount=v[4];
+        assert(abs(yaw)<=39 && abs(x)<=1.6 && abs(y)<=1.2);
+        assert(power>=0 && power<=1 && amount>0 && amount<=100 && floor(amount)==amount);
+        let side=1;
+        if yaw>0 {side=0-1;}
+        let weight=ease((abs(yaw)-6)/24)*amount/100;
+        let d=sqrt(x*x+y*y+.87*.87);
+        let stops=1.14*weight;
+        # Include the moving key when it strikes the exposed plane.
+        # A narrow cold window remains behind the flag.
+        let out=array(7);
+        out[0]=side;out[1]=stops;out[2]=x/d;out[3]=y/d;out[4]=.87/d;
+        out[5]=.55*power;out[6]=weight;
+        print(out);
+        k=k+1;
+    }
+    return 0;
+}

@@ -10,6 +10,8 @@
 
 [Dirige a ambos personajes](tools/lumen/MIRADA.md#plano-y-contraplano) con `./ojos --demo -o duo` y abre `duo/kit/film.mp4`. Para revisar el otro ángulo usa `./muestra --demo --actor eli -o eli`.
 
+[Prueba la luz de perfil](tools/lumen/PERFIL.md) con `./muestra --demo --perfil 100 -o giro-demo`. La medición de forma empeoró con esta opción. La demo habitual conserva su luz original.
+
 ## Atlas de desarrollo
 
 [![Registro de desarrollo de NEX con evidencia](assets/atlas.png)](ROADMAP.md)

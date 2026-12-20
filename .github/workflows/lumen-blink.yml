@@ -1,7 +1,7 @@
 name: NEX blink material
 on:
   push:
-    branches: [beta/lumen-pestanas, beta/lumen-umbral, beta/lumen-contraplano]
+    branches: [beta/lumen-pestanas, beta/lumen-umbral, beta/lumen-contraplano, beta/lumen-perfil]
     paths: ['.github/workflows/lumen-blink.yml', 'muestra', 'ojos', 'tools/lumen/**', 'tests/lumen_*.py']
   workflow_dispatch:
 permissions:
@@ -98,6 +98,25 @@ jobs:
           python tools/lumen/print_audio.py evidence/duo > evidence/mix.json
           python tools/lumen/print_audio.py evidence/duo --verify > evidence/sound.json
           cmp evidence/mix.json evidence/sound.json
+      - name: Check directional filtering, shot boundaries and negative fill on Ubuntu
+        run: |
+          python tests/lumen_flag_review.py "$EXE" --details > evidence/shape-replay.json
+          /usr/bin/time -v -o evidence/profile-start.time ./ojos --demo --perfil 100 --pause 147 -o profile
+          cp profile/turn/progress.json evidence/profile-pause.json
+          if ./ojos --demo --perfil 99 --resume -o profile 2> evidence/bad-profile.log; then exit 1; fi
+          grep -F 'changed resume request' evidence/bad-profile.log
+          cmp evidence/profile-pause.json profile/turn/progress.json
+          /usr/bin/time -v -o evidence/profile-end.time ./ojos --demo --perfil 100 --resume -o profile
+          python tests/lumen_flag.py "$EXE" --jobs both profile --checkpoint evidence/profile-pause.json | tee evidence/profile.json
+          cp -R profile/kit evidence/profile
+          python tools/lumen/print_audio.py evidence/profile > evidence/profile-audio.json
+          python tools/lumen/print_audio.py evidence/profile --verify > evidence/profile-verified.json
+          cmp evidence/profile-audio.json evidence/profile-verified.json
+          ./muestra --demo --perfil 100 -o evidence/profile-iria
+          ./muestra --demo --perfil 100 --actor eli -o evidence/profile-eli
+          for who in iria eli; do
+            python tests/lumen_moment.py "$EXE" --job "evidence/profile-$who" profile/turn tools/lumen/iria/set/scene/control perfil | tee "evidence/profile-$who.json"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

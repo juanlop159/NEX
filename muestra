@@ -15,6 +15,11 @@ sys.dont_write_bytecode=True
 os.environ['NEX_NO_UPDATE']='1'
 
 
+def flag_option(parser):
+    parser.add_argument('--perfil',type=int,metavar='LEVEL',
+                        help='preview negative fill at the largest open-eyed turn, 1 to 100')
+
+
 def demo(argv):
     # Keep the preset separate from user scenes. Never infer a sample from
     # a missing folder, or silently override user-supplied creative options.
@@ -24,9 +29,11 @@ def demo(argv):
     p.add_argument('-o','--out',required=True)
     p.add_argument('--nex')
     p.add_argument('--actor',type=str.lower,choices=('iria','eli'))
+    flag_option(p)
     args=p.parse_args(argv)
     root=bundled(p)
-    return [str(root/'set'),'cierres','--video','--cache',str(root/'cast'),
+    profile=['perfil','--perfil',str(args.perfil),'--pestanas'] if args.perfil is not None else ['cierres']
+    return [str(root/'set'),*profile,'--video','--cache',str(root/'cast'),
             '--mirada',SCORES[args.actor or 'iria'],
             '--out='+args.out,*(['--actor='+args.actor] if args.actor else []),
             *(['--nex='+args.nex] if args.nex is not None else [])]
@@ -36,7 +43,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False,
         epilog='Try the included scene with ./muestra --demo -o pares')
     p.add_argument('scene',type=Path)
-    p.add_argument('moment',help='giro, parpadeo, cierres (paired blinks), acento, partitura or frame 0..279')
+    p.add_argument('moment',help='giro, perfil, parpadeo, cierres (paired blinks), acento, partitura or frame 0..279')
     p.add_argument('-o','--out',type=Path,required=True)
     p.add_argument('--frames',type=int,help='1 to 60, centred on the selected frame (default 20)')
     p.add_argument('--control',type=Path,help='use the turn folder directly with its original control')
@@ -53,11 +60,18 @@ def main():
     g.add_argument('--lids-only',action='store_true')
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
     p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    flag_option(p)
     argv=sys.argv[1:]
     a=p.parse_args(demo(argv[1:]) if argv[:1]==['--demo'] else argv)
     cue(p,a)
     a.cornea=a.cornea or a.wet
-    if a.moment=='partitura':
+    if a.perfil is not None:
+        if a.moment!='perfil' or not 1<=a.perfil<=100 or a.skin or a.lids_only:
+            p.error('perfil requires a level from 1 to 100 without --skin or --lids-only')
+        a.base=None
+    elif a.moment=='perfil':
+        p.error('use perfil --perfil LEVEL (1 to 100)')
+    elif a.moment=='partitura':
         if not a.mirada or a.mirada.get('start')==-1 or a.frames is not None:
             p.error('partitura takes its duration from directed --mirada cues')
     elif a.moment=='cierres':

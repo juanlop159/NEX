@@ -45,6 +45,20 @@ def test_selector(exe):
                 except subprocess.CalledProcessError:
                     continue
                 raise AssertionError('accepted closed plateau, cut or invalid paired interval')
+            cut=np.zeros_like(rows)
+            cut[50:110,0]=1
+            for target in (50,109):
+                cut[:,1]=0
+                cut[target,1]=-30
+                assert plan(exe,Path(t),cut,1,0,'perfil',1,mode)==(target,target,target+1)
+                assert plan(exe,Path(t),cut,1,0,'perfil',60,mode)==(50,target,110)
+            cut[50,0]=0
+            try:
+                plan(exe,Path(t),cut,1,0,'perfil',60,mode)
+            except subprocess.CalledProcessError:
+                pass
+            else:
+                raise AssertionError('profile crossed the cut')
     print('PASS selection, tie, cut, blink, first and last audio sample')
 
 
@@ -62,10 +76,21 @@ def audit(exe,folder,turn,ctrl,label,n):
     b=full['identity']['continuity']
     assert a['nex']==digest(exe) and a['control']==digest(ctrl/'result.json')
     assert a['parent']==doc['source']==b['parent']
+    if label=='perfil':
+        assert a['profile']==b['profile']
+        if 'response' in b:
+            if 'performer' not in a:
+                # The short demo defaults to the graded role. The full
+                # dialogue names both roles explicitly, including the lead.
+                original=full['identity']['lumen']
+                assert all(b['performer'][k]==original[k] for k in ('actor','subject'))
+                b={k:v for k,v in b.items() if k!='performer'}
+            elif a['performer']['role']!=b['performer']['role']:
+                b=dict(b,**b['response'])
     assert a['programs']==b['programs']
     assert set(doc['programs'])=={'muestra','moment.py','moment.nex','listen.py','listen.nex'}
     assert all(a.get(k,False)==b.get(k,False) for k in
-               ('skin','cornea','wet','fixation','input','control','lids_only','pestanas','performer'))
+               ('skin','cornea','wet','fixation','input','control','profile','lids_only','pestanas','performer'))
     for name,sha in doc['programs'].items():
         assert (HERE/name if name!='muestra' else HERE.parents[1]/name).is_file()
         assert digest(HERE/name if name!='muestra' else HERE.parents[1]/name)==sha
@@ -79,7 +104,7 @@ def audit(exe,folder,turn,ctrl,label,n):
     slots=[k for k in range(280) if rows[k,0]==role]
     if label=='parpadeo':
         focus=max(slots,key=lambda k:rows[k,11])
-    elif label=='giro':
+    elif label in ('giro','perfil'):
         focus=max((k for k in slots if rows[k,11]<=.04),key=lambda k:abs(rows[k,1]))
     elif label=='acento':
         focus=cue['accent']
@@ -94,6 +119,14 @@ def audit(exe,folder,turn,ctrl,label,n):
     else:
         focus=int(label)
     first=max(0,min(focus-n//2,280-n))
+    if label=='perfil':
+        lo=hi=focus
+        while lo and rows[lo-1,0]==role:
+            lo-=1
+        while hi+1<280 and rows[hi+1,0]==role:
+            hi+=1
+        assert hi-lo+1>=n
+        first=max(lo,min(first,hi+1-n))
     assert (first,focus,first+n)==(doc['first'],doc['focus'],doc['stop'])
     assert set(doc['files'])=={'focus.png','clip.mp4','mix.wav'}
     assert all(digest(folder/name)==sha for name,sha in doc['files'].items())

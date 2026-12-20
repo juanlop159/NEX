@@ -188,6 +188,11 @@ def stamp(a,hashes):
         if 'score' in cue:
             files.append(HERE/'cues.nex')
     reuse={}
+    if getattr(a,'perfil',None) is not None:
+        require(not (a.base or a.skin or a.lids_only) and
+                type(a.perfil) is int and 1<=a.perfil<=100,'invalid profile revision')
+        files.extend(HERE/f for f in ('flag.nex','flag.py','chart.py','light.py'))
+        reuse['profile']=a.perfil
     if getattr(a,'respuesta',None) is not None:
         require(cue and not getattr(a,'base',None),'invalid reverse angle')
         reuse['response']=dict(performer=a.partner,fixation=a.respuesta)
@@ -318,6 +323,9 @@ def revise(a,temp):
             if first:
                 require(work.get('material')==info,'different material on resume')
             work['material']=info
+        if 'profile' in proof:
+            from flag import schedule,revise as profile
+            lights=schedule(a.nex,rows,proof['profile'])
         for k,f in enumerate(items):
             require(f['role']==rows[k,0] and f['yaw']==rows[k,1] and
                     f['eyes']['input']==hashes[k],'different checkpoint frame')
@@ -342,6 +350,9 @@ def revise(a,temp):
                 if a.skin:
                     pixels,detail=surface.frame(k,pixels)
                     require(change+detail==int((pixels!=original).any(-1).sum()),'skin overlaps eyes')
+                if 'profile' in proof:
+                    pixels,detail=profile(painter.chart,rows[k],lights[k],pixels)
+                    require(change+detail==int((pixels!=original).any(-1).sum()),'profile overlaps eyes')
             target=a.out/f'frame_{k:03d}.png'
             if k in reuse:
                 f=reuse[k]
@@ -361,6 +372,8 @@ def revise(a,temp):
                        eyes=dict(input=hashes[k],changed=change,original=record['frames'][k]['sha256']))
             if a.skin:
                 f['skin_pixels']=detail
+            if 'profile' in proof:
+                f['profile_pixels']=detail
             items.append(f)
             run.update(count=len(items)-first,seconds=time.monotonic()-start,rss_bytes=m.rss())
             m.publish(a.out/'progress.json',work)
