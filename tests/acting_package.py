@@ -53,7 +53,7 @@ def exercise(work, target):
     assert doc['commit'] == receipt['commit'] and doc['target'] == target
     assert len(doc['files']) == len(paths) - 1 == receipt['files']
     assert [p.name for p in paths if p.suffix == '.png'] == ['subject.png']
-    for item in ('cine rueda retrato nocturno plano encuadre entrega dirige ajusta').split():
+    for item in ('viaje actua matiz cine rueda retrato nocturno plano encuadre entrega dirige ajusta').split():
         assert os.access(kit/item, os.X_OK)
     for name, desc in doc['files'].items():
         p = kit/name

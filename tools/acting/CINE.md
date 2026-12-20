@@ -171,3 +171,33 @@ Abre `../h/film.mp4`. El comando sin caché es `./plano ../p ../g -ftj -o ../otr
 La opción `-j` usa la dirección e intensidad de la luz de la cara en cada instante. Cambia la pared y el suelo en el plano ancho y conserva el instrumento generado. La opción `-f` de **plano** recupera pelo y `-t` recupera tela. Para elegir instantes usa `--foto`. Las imágenes son PNG y los índices empiezan en cero. Si el fondo no pasa las comprobaciones de contraste, omite `j` y usa las rutas largas para obtener un plano normal. No combines Tablado con el reloj o la señal del andén. Una caché de otra versión, cámara o iluminación se rechaza.
 
 [Ver el estudio de luz, el control y las medidas](https://github.com/juanlop159/NEX/tree/beta/lumen-tablado/tools/acting/study/stage).
+
+## Viaje · Cambiar de lugar durante un parpadeo
+
+Tras el ejemplo de Luz con Matiz, usa el mismo proyecto `../p` y su actuación completa `../g`. Cada lugar nuevo cuesta 20 evaluaciones de U-Net, una sola vez. El primer comando muestra el presupuesto sin escribir. El segundo prepara el primer escenario. El tercero retoma el encargo guardado. El cuarto comprueba las dos carpetas y el saldo. Puedes sustituir los dos pasos con presupuesto por una sola ejecución con `--metal 40` y ambos textos.
+
+```sh
+tren='night train station, long platform, wet tracks and golden lamps'
+mar='moonlit harbour, lighthouse on a rocky coast, dark choppy sea'
+./viaje ../p ../lugares "$tren" "$mar"
+./viaje ../p ../lugares "$tren" "$mar" --metal 20 --weights "$NEX_WEIGHTS"
+./viaje ../p ../lugares --metal 20 --weights "$NEX_WEIGHTS"
+./viaje ../p ../lugares
+./plano ../p ../g -ftj -d ../lugares/1 ../lugares/2 -m -c ../ensayo -o ../cortes
+./plano ../p ../g -ftj -d ../lugares/1 ../lugares/2 -c ../ensayo -o ../viaje
+```
+
+Usa el motor del rodaje, por ejemplo `--cpu 20` para CPU. También se admite la ruta de noche y su toma directamente. El lote admite entre uno y seis textos breves en inglés de hasta 64 caracteres ASCII. Puedes montar sólo una parte de los fondos. El número de cortes debe ser menor que el de gestos. Cada fondo adicional ocupa un tramo desde el inicio. El último tramo siempre vuelve al escenario original. El editor busca el mayor cierre de párpados de cada intervalo final entre gestos. Se detiene si falta un parpadeo suficiente. El presupuesto se reanuda por escenarios completos. Si una carpeta quedó incompleta, consérvala para inspección y prepara el lugar correspondiente en otro destino.
+
+`-m` muestra el primer cuadro, los dos lados de cada corte y el final. Usa salidas nuevas y una caché distinta al cambiar de escenarios, orden, luz o versión. Se conservan las muestras del actor, la lluvia y el audio del rodaje. Comprueba las placas en `../lugares/2/assets/scene/scene.png` y los bordes del retrato. La procedencia de la foto, la pose y la noche tiene que coincidir.
+
+**Luz sobre agua.** Si la foto de la costa tiene esta composición, prueba lo siguiente. Para una composición diferente mide las coordenadas sobre la placa original de 512 × 512 antes de activar el efecto.
+
+```sh
+./plano ../p ../g -ftj -d ../lugares/1 ../lugares/2 --faro 2,365,64,160,204,345 --foto 77,91,98,133,204 -c ../ondas -o ../prueba-mar
+./plano ../p ../g -ftj -d ../lugares/1 ../lugares/2 --faro 2,365,64,160,204,345 -c ../ondas -o ../faro
+```
+
+Los seis enteros son el lugar de la lista a partir de 1, X e Y de la lámpara desde la esquina superior izquierda, altura del horizonte, fila donde empieza el agua bajo la isla y fila donde termina la banda de agua. Hay que ajustar la banda a una superficie despejada. Se calculan normales sobre un plano de agua y un reflejo que responde a la partitura. Las rocas, la orilla y los objetos de la foto permanecen quietos. El render no reconoce costas ni corrige la perspectiva de una placa incompatible.
+
+[Películas y pruebas del estudio Viaje](https://github.com/juanlop159/NEX/tree/beta/lumen-viaje/tools/acting/study/journey).

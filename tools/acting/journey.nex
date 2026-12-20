@@ -1,0 +1,47 @@
+# Cut on the last closed-lid episode between each pair of arrivals.
+# A cut belongs to the incoming image. The clock never restarts.
+use "../../lib/json.nex";
+
+fn choose(lids,start,stop) {
+    let pick=0-1;
+    let k=start+1;
+    while k<stop {
+        if lids[k]>=.86 && lids[k-1]<.86 {
+            let peak=k;
+            while k<stop && lids[k]>=.86 {
+                if lids[k]>lids[peak] {peak=k;}
+                k=k+1;
+            }
+            # A complete blink must reopen before the next arrival.
+            if k<stop {pick=peak;}
+        }
+        k=k+1;
+    }
+    return pick;
+}
+
+fn main() {
+    let input=json_parse(read("journey.json"));
+    assert(len(input)==3);
+    let beats=input[0]; let lids=input[1]; let count=input[2];
+    let n=len(lids);
+    assert((n==160 || n==280) && len(beats)>=2 && len(beats)<=n/40);
+    assert(count==floor(count) && count>0 && count<len(beats));
+    let i=0;
+    while i<n {assert(lids[i]>=0 && lids[i]<=1); i=i+1;}
+    let prev=0-1; i=0;
+    while i<len(beats) {
+        let k=beats[i];
+        assert(k==floor(k) && k>prev && k<n);
+        prev=k; i=i+1;
+    }
+    let cuts=array(count); i=0;
+    while i<count {
+        let right=len(beats)-count+i;
+        let pick=choose(lids,beats[right-1],beats[right]);
+        assert(pick>=0);
+        cuts[i]=pick; i=i+1;
+    }
+    print(cuts);
+    return 0;
+}
