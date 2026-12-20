@@ -1,0 +1,58 @@
+{
+  "control": "1e8fa3cfee577df5e59182f577dd83db7ed26ddbb55bfb7b3f2df0e3544dea53",
+  "host": {
+    "threads": 3,
+    "torch": "2.8.0+cpu"
+  },
+  "identity": {
+    "backend": "cpu",
+    "base": "36d62bd11106890f59514baf59b08291c6d5555d289d85fe4acdc5497f000191",
+    "hidden": 75,
+    "mask": "275f8e7488837b4da6be9b73770cfb1082ef48a2930b98a0a948c2311a3dc6f8",
+    "nex": "3fec3fccbdddf9d69bf9f13986eea54909d420e6a65f1d10fb5ae3094149cdbe",
+    "plate": "3ee2106114eb63985a06cf1d87c95c04939d7b9c338c4c123604be719cce6bb7",
+    "request": {
+      "job": {
+        "guidance": 5.2,
+        "height": 512,
+        "negative": "deformed face, duplicate eyes, double face, extra ear, illustration, lettering, open mouth, blur, watermark",
+        "prompt": "close up portrait of one adult Japanese woman, short straight black bob haircut, mustard yellow coat, three quarter view facing right, anatomically correct, realistic skin and hair texture, film photograph, night",
+        "regions": [],
+        "seed": 8311,
+        "steps": 16,
+        "width": 768
+      },
+      "start": 7,
+      "yaw": 32
+    },
+    "source": {
+      "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+      "mesh.py": "9ed7511bde6aba5de044d06579fc532c9449b368f0bb3b84a531b8053bb55a99",
+      "sculpt.py": "7f27688405e8df37febff4b95303c51f7e701d9685661b84ff138843ff7edf3f",
+      "shell.nex": "169ac2aa6bf4bdcb76d34866ff9f29bdf2439dfd8e7a6ce99067ab25fa9de988"
+    },
+    "version": "nex-orbit-key/1",
+    "weights": {
+      "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+      "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+      "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+    }
+  },
+  "locked": 5233,
+  "matte": "41181c796ba874553c030951c382dae78e1f23c7e47a3368f097274195e4bdd4",
+  "plate_steps": 71,
+  "png": "c8b75ffb1b20ec44cf7d0ad27b09f55dbd04d265b74396cc2d9f9bfe31b22e16",
+  "rss_bytes": 2788691968,
+  "seconds": 740.9739775889902,
+  "sha256": "d3cb8a63df89036179c22fa5cc640b0ad7b7ed499d00ac6f4b3b774818d74159",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "cca900c05c16f1d105d7c2a27b40e9347b3a77f4a35ec73cc1536a8dbe93f2e8",
+      "positive_prompt_sha256": "af38864028f5d3bb825fcdafe7afeeab85c61f88aade9bfc74cc4dbf4b766aca",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 80
+}

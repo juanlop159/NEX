@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Deliver a completed Lumen film, four stereo WAVs and original stills without rendering."""
+import argparse
+import ctypes
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+sys.path.insert(0,str(ROOT/'tools/lumen'))
+
+
+def indices(text):
+    fields=text.split(',')
+    if not all(re.fullmatch('[0-9]{1,3}',x) for x in fields):
+        raise argparse.ArgumentTypeError('expected comma-separated frame numbers')
+    ticks=list(map(int,fields))
+    if max(ticks)>=280 or len(set(ticks))!=len(ticks):
+        raise argparse.ArgumentTypeError('choose distinct frames in 0..279')
+    return ticks
+
+
+def publish(stage,out):
+    # Publish the finished directory atomically, even if another editor
+    # created an empty destination during validation. Never replace it.
+    libc=ctypes.CDLL(None,use_errno=True)
+    src,dst=os.fsencode(stage),os.fsencode(out)
+    if sys.platform=='darwin':
+        error=libc.renamex_np(src,dst,4)  # RENAME_EXCL
+    elif sys.platform=='linux' and hasattr(libc,'renameat2'):
+        error=libc.renameat2(-100,src,-100,dst,1)  # AT_FDCWD, RENAME_NOREPLACE
+    else:
+        raise OSError('exclusive publication requires macOS or Linux with renameat2')
+    if error:
+        raise OSError(ctypes.get_errno(),os.strerror(ctypes.get_errno()),dst)
+
+
+def verify_movie(path):
+    # Decode for validation only. No transcoding or regenerated stills.
+    opts=['-v','error','-protocol_whitelist','file','-f','mov','-i',path]
+    raw=subprocess.check_output(['ffprobe',*opts,'-show_streams','-of','json'],timeout=30)
+    video,sound=json.loads(raw)['streams']
+    if ((video['codec_name'],video['width'],video['height'],video['nb_frames'],
+         video['avg_frame_rate'])!=('h264',704,396,'280','20/1') or
+        (sound['codec_name'],sound['sample_rate'],sound['channels'])!=('aac','48000',2) or
+        any(float(s['duration'])!=14 or float(s['start_time'])!=0 for s in (video,sound))):
+        raise ValueError('unexpected streams or timing')
+    subprocess.run(['ffmpeg','-nostdin','-xerror',*opts,'-map','0:v','-map','0:a',
+                    '-f','null','-'],check=True,timeout=90)
+
+
+def deliver(a,src,stage):
+    start=time.monotonic()
+    from chart import beacon,content,digest,m,require,Image
+    from casting import compile_scene
+    from finish import sources,validate
+    from studio import takes
+    path=src/'result.json'
+    require(not path.is_symlink() and path.is_file() and path.stat().st_size<2**20,'invalid receipt')
+    receipt=digest(path)
+    record=m.manifest(path)
+    h,frames,audio=record['identity'],record['frames'],record['audio']
+    proof=h['lumen']
+    last=h.get('continuity',h.get('softlight',h))
+    require(all(re.fullmatch('[a-f0-9]{64}',value) for value in
+                (h['nex'],last['nex'],proof['source'],proof['subject'],proof['base'])),
+            'invalid render provenance')
+    require(proof['version']=='nex-lumen/1' and proof['programs']==sources() and
+            h['sources']==beacon.sources() and proof['actor'] in h['take']['job']['pair'] and
+            h['ticks']==list(range(280)) and len(frames)==280,'expected a full Lumen film')
+    # Recompute the clock from the direction with the local NEX executable.
+    # No command, executable or file path comes from the scene.
+    binary=digest(a.nex)
+    _,rows,cue=compile_scene(a.nex,h['take'],h.get('casting',{}).get('person'))
+    require(h['rows']==content(rows.tolist()) and h['audio']==content(cue) and
+            audio['accent_sample']==cue['accent']*2400,'schedule drift')
+    ticks=a.frames or takes.select(a.nex,rows,'giro')
+    stems=audio['stems']
+    require(set(stems)=={'accent','air','music','resonance'} and
+            set(record['exports'])=={'film.avi','film.mp4'},'incomplete exports')
+    validate(src/'film.avi',record['exports']['film.avi'])
+    chosen={}
+    for k,f in enumerate(frames):
+        require(type(f['tick']) is int and f['tick']==k and f['role']==rows[k,0] and
+                f['yaw']==rows[k,1],'frame order or pose mismatch')
+        name=f'frame_{k:03d}.png'
+        validate(src/name,f['sha256'])
+        if k in ticks:
+            chosen[name]=f['sha256']
+    chosen.update({stem+'.wav':sha for stem,sha in stems.items()})
+    chosen['film.mp4']=record['exports']['film.mp4']
+    for name,sha in chosen.items():
+        target=stage/name
+        shutil.copyfile(validate(src/name,sha),target)
+        validate(target,sha)
+        if name.endswith('.png'):
+            with Image.open(target,formats=['PNG']) as im:
+                require(im.size==(704,396) and im.mode=='RGB','invalid still')
+                im.load()
+        elif name.endswith('.wav'):
+            with wave.open(str(target),'rb') as w:
+                require(w.getparams()[:4]==(2,2,48000,672000) and
+                        len(w.readframes(672000))==2688000,'invalid stereo PCM')
+        else:
+            verify_movie(target)
+    extra={}
+    if a.master:
+        from master import encode
+        chosen['master.mkv'],extra['master']=encode(stage,src,frames)
+    validate(path,receipt)
+    validate(a.nex,binary)
+    photos=[dict(tick=k,file=f'frame_{k:03d}.png',ms=k*50,sample=k*2400) for k in ticks]
+    m.publish(stage/'manifest.json',dict(version='nex-delivery/1',receipt=receipt,
+              identity=content(h),render_nex=last['nex'],delivery_nex=binary,rows=h['rows'],
+              selection='frames' if a.frames else 'giro',photos=photos,sha256=chosen,
+              fps=20,frames=280,sample_rate=48000,accent_sample=audio['accent_sample'],
+              unet=0,seconds=time.monotonic()-start,**extra))
+    return dict(files=len(chosen),unet=0)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('scene',type=Path)
+    p.add_argument('-o','--out',type=Path,required=True)
+    p.add_argument('--master',action='store_true',help='also verify and save FFV1 + stereo PCM in master.mkv')
+    p.add_argument('-f','--frames',type=indices,help='e.g. 0,158,279 (default NEX giro selection)')
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    a=p.parse_args()
+    if not __debug__ or not a.nex.is_file() or a.nex.is_symlink() or not os.access(a.nex,os.X_OK):
+        p.error('build NEX with --scene and enable assertions')
+    a.nex=a.nex.resolve()
+    for path in (a.scene.absolute(),a.out.absolute()):
+        for part in (path,*path.parents):
+            if part.is_symlink() and not (sys.platform=='darwin' and str(part) in ('/tmp','/var')):
+                p.error('linked path')
+    scene,out=a.scene.resolve(),a.out.resolve()
+    if out.exists() or not out.parent.is_dir() or scene in out.parents or not scene.is_dir():
+        p.error('use separate source and new output in an existing directory')
+    src=scene if os.path.lexists(scene/'result.json') else scene/'final'
+    if src.is_symlink() or not src.is_dir():
+        p.error('expected a completed Lumen scene')
+    with tempfile.TemporaryDirectory(dir=out.parent) as temp:
+        stage=Path(temp)/'media'
+        stage.mkdir()
+        reply=deliver(a,src,stage)
+        publish(stage,out)
+    print(json.dumps(reply,separators=(',',':')))
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except (KeyError,ValueError,AttributeError,TypeError,IndexError,OverflowError,RecursionError,OSError,
+            EOFError,wave.Error,subprocess.SubprocessError) as e:
+        raise SystemExit('delivery failed: '+str(e))

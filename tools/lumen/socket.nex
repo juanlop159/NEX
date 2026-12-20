@@ -1,0 +1,41 @@
+# Head-local projection of a spherical eye. All positions are in globe radii
+# along the lid axes. Neutral iris eccentricity belongs to the material,
+# never to the target ray. Camera looks down -z. Lamp is in stage space.
+use "../../lib/json.nex";
+fn main() {
+    let rows=json_parse(read("socket.json"));
+    assert(len(rows)>0 && len(rows)<=280);
+    let scale=.017453292519943295;
+    let k=0;
+    while k<len(rows) {
+        let p=rows[k]; assert(len(p)==11);
+        let a=p[0]*scale; let b=p[1]*scale; let c=p[2]*scale;
+        assert(abs(p[0])<=39 && abs(p[1])<=15 && abs(p[2])<=15);
+        let x=p[3]; let y=p[4]; let z=.87;
+        assert(abs(x)<=1.6 && abs(y)<=1.2);
+        # Normal of the reflecting patch bisects light and view.
+        z=z+sqrt(x*x+y*y+z*z);
+        let n=sqrt(x*x+y*y+z*z);
+        let u=(x*cos(c)+y*sin(c))/n;
+        let v=(y*cos(c)-x*sin(c))/n;
+        let w=z/n;
+        let h=sin(b)*v+cos(b)*w;
+        let hx=cos(a)*u-sin(a)*h;
+        let hy=cos(b)*v-sin(b)*w;
+        let hz=sin(a)*u+cos(a)*h;
+        let eye=0;
+        while eye<2 {
+            let j=5+3*eye;
+            let dx=p[j];let dy=p[j+1];let dz=p[j+2];
+            assert(abs(dx*dx+dy*dy+dz*dz-1)<.000001 && dz>0);
+            let q=array(6);
+            q[0]=dx;q[1]=dy;q[2]=dz;
+            # Offset smaller sphere, with its apex on the globe.
+            q[3]=.38*dx+.62*hx;q[4]=.38*dy+.62*hy;
+            q[5]=max(0,min(1,(hx*dx+hy*dy+hz*dz-.58)/.28));
+            print(q);eye=eye+1;
+        }
+        k=k+1;
+    }
+    return 0;
+}

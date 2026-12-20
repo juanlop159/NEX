@@ -1,0 +1,115 @@
+{
+  "backend": "cpu",
+  "focus": {
+    "boxes": {
+      "eyes": [
+        [
+          251.5,
+          123.5,
+          41,
+          99
+        ],
+        [
+          197.0,
+          128.0,
+          32,
+          33
+        ],
+        [
+          228.5,
+          198.5,
+          53,
+          25
+        ],
+        [
+          220.5,
+          170.5,
+          25,
+          6
+        ],
+        [
+          421.5,
+          197.5,
+          89,
+          5
+        ],
+        [
+          253.0,
+          124.0,
+          36,
+          36
+        ],
+        [
+          230.5,
+          199.5,
+          45,
+          10
+        ],
+        [
+          197.5,
+          127.5,
+          31,
+          7
+        ]
+      ],
+      "face": [
+        229.0,
+        148.0,
+        164,
+        37
+      ],
+      "models": {
+        "haarcascade_eye.xml": "71cc64fc305a355dc60067880f6fbbd43dd155bd63ee3844661a1bda34b2fd8c",
+        "haarcascade_eye_tree_eyeglasses.xml": "e32f9c67935c33e9d1331eb14fa58554ff17835c03742663bcb97a892e936a57",
+        "haarcascade_frontalface_alt2.xml": "7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4",
+        "haarcascade_frontalface_default.xml": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0"
+      },
+      "observer": "4.13.0"
+    },
+    "crop": [
+      90.89473684210526,
+      29.229473684210532,
+      276.2105263157895
+    ],
+    "parent": "6a1d78106bca5517d0649d14d4b8e2fff6154c24496821357de2eebc844e2d3a",
+    "program": "f6110381506fd1db11e234e89fdcf7631a6ad968066771dfebd8a139b22868d6",
+    "start": 7
+  },
+  "host": {
+    "threads": 3,
+    "torch": "2.8.0+cpu"
+  },
+  "image_sha256": "21a3298daf138995a713596cb5c7c46dac1cf9192cb66a6d316e33a33598b50b",
+  "job": {
+    "guidance": 5.5,
+    "height": 512,
+    "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+    "prompt": "centered closeup photo, adult Japanese woman, short straight black bob haircut, mustard yellow coat, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+    "regions": [],
+    "seed": 4512,
+    "steps": 20,
+    "width": 512
+  },
+  "keys_sha256": null,
+  "nex_sha256": "3fec3fccbdddf9d69bf9f13986eea54909d420e6a65f1d10fb5ae3094149cdbe",
+  "rss_bytes": 2377940992,
+  "seconds": 100.58964450401254,
+  "sha256": "9fd2804bbef79375561afa159cfae07af472e261e1af35ca5cbd17552444d853",
+  "source_sha256": "34d3ed09ddb7f8fc9def5557cc53e916c224a1b7abe6b31101ed84ce27f146c9",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "903add572117ccc903a9b108d6826de35076f12be8406d9b2f78af118857a0b2",
+      "positive_prompt_sha256": "959c48e404fc6cc973e82792037858242ce00d8ccf9f082be4a5eba37d52f4fd",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 13,
+  "version": "nex-actor/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}
