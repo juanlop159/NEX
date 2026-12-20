@@ -190,7 +190,7 @@ jobs:
           python tests/acting_contact_bound.py smiling contact | tee output/mouth/bounds.json
           python tests/acting_contact_movie.py smiling contact | tee output/mouth/compare.json
           python tests/acting_wide_export.py --source contact/film.mp4 --film stage | tee output/mouth/export.json
-          python tests/acting_contact_guard.py shot/noche key contact | tee output/mouth/guards.json
+          python tests/acting_contact_guard.py shot/noche key contact --weights "$weights" | tee output/mouth/guards.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - name: Light the instrument on the same clock as the corneal reflections
         if: github.ref == 'refs/heads/beta/lumen-tablado' || github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado'
