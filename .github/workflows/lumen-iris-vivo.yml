@@ -1,0 +1,89 @@
+name: NEX paired irises and short edits on ARM
+on:
+  push:
+    branches: [beta/lumen-iris-vivo]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONUNBUFFERED: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  NEX_CPU_WEIGHTS: stream
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+  EXE: bin/nex-linux-arm64
+jobs:
+  film:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build both engines and verify geometry before fetching weights
+        run: |
+          mkdir -p bin output
+          git rev-parse HEAD > output/commit.txt
+          uname -m > output/arch.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/acting_plan.py "$EXE" | tee output/plan.json
+          python tests/acting_volume.py "$EXE" | tee output/inertia.json
+      - name: Validate paired detection on warm and ambiguous apertures
+        run: |
+          python tests/acting_iris.py "$EXE" | tee output/iris-probes.json
+          python tests/acting_revise.py "$EXE"
+      - name: Check requests, invalid inputs and checkpoints before fetching weights
+        run: |
+          python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
+          python tests/acting_shoot.py "$EXE"
+          python tests/acting_cache.py
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+      - name: Direct Eli from text with both pupil centres registered
+        run: |
+          line='izq15 duda der12 alerta frente calma pad'
+          /usr/bin/time -v -o output/film.time ./rueda Eli "$line" --cine --cpu 58 \
+            --place 'lighthouse lantern room, brass rails, black sea at night' \
+            --weights "$RUNNER_TEMP/models" -o shot | tee output/run.json
+          cp shot/toma/film.mp4 shot/toma/result.json shot/toma/resonance.wav output/
+          cp shot/foto/subject.png output/
+          cp shot/result.json output/shoot.json
+          python tests/acting_shoot.py "$EXE" --result shot | tee output/verified.json
+          python tests/acting_revise.py "$EXE" --result shot | tee output/plans.json
+      - name: Compare with original optics and verify short editing instructions
+        run: |
+          line='izq15 duda der12 alerta frente calma pad'
+          edit='der14 duda der12 alerta frente calma pad'
+          flags=(--weights "$RUNNER_TEMP/models")
+          ./dirige shot/noche "$line" "${flags[@]}" --parpado --reflejos --volumen --cache shot/cache -o control
+          cp control/film.mp4 output/control.mp4
+          python tests/acting_iris.py "$EXE" --compare shot/noche control shot/toma | tee output/geometry.json
+          ./dirige shot/noche "$line" "${flags[@]}" --cine --foto 0,23,53,54,56,57,76,81,130 --cache shot/cache -o photos
+          cp photos/frame_*.png output/
+          ./ajusta shot piano "${flags[@]}" -o music
+          ./ajusta shot '1 der14 duda' "${flags[@]}" -o change
+          ./dirige shot/noche "$edit" "${flags[@]}" --cine -o cold
+          cmp change/film.mp4 cold/film.mp4
+          python tests/acting_movie.py "$EXE" shot/noche "$line" shot/toma --preview photos --remix music --edit change | tee output/reuse.json
+          python tests/acting_movie.py "$EXE" shot/noche "$edit" cold | tee output/new.json
+          cp change/film.mp4 output/edit.mp4
+          cp music/film.mp4 output/music.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iris-arm
+          path: output/
+          retention-days: 7

@@ -1,0 +1,35 @@
+# Replace a single beat (1-based) or the score in a verified direction.
+# Leave all other words, including duration and the long marker, in order.
+# direct.nex checks motion, duration bounds and vocabulary after expansion.
+use "../../lib/score.nex";
+fn main() {
+    let source=read("source.txt"); let change=read("change.txt");
+    assert(len(source)>0 && len(source)<=192 && len(change)>0 && len(change)<=48);
+    let words=sc_words(source); let delta=sc_words(change);
+    let n=len(words); assert(n>=3);
+    let music=n-1;
+    if words[music]=="largo" || words[music]=="long" { music=music-1; }
+    let count=music/2; assert(count==floor(count) && count>=1 && count<=7);
+    let pos=music; let start=0;
+    if len(delta)==1 {
+        let w=delta[0];
+        assert(w=="piano" || w=="pad" || w=="cuerdas" || w=="pluck");
+        assert(w!=words[music]);
+    } else {
+        assert(len(delta)==3 && len(delta[0])==1);
+        let beat=delta[0][0]-48;
+        assert(beat>=1 && beat<=count);
+        pos=2*(beat-1); start=1;
+        assert(words[pos]!=delta[1] || words[pos+1]!=delta[2]);
+    }
+    let i=0; let out="";
+    while i<n {
+        let w=words[i];
+        if i>=pos && i<pos+len(delta)-start { w=delta[start+i-pos]; }
+        if i>0 { out=concat(out," "); }
+        out=concat(out,w); i=i+1;
+    }
+    assert(len(out)<=192);
+    print(out);
+    return 0;
+}

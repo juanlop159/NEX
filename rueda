@@ -38,7 +38,7 @@ def plan(a):
     parse_job(job)
     cue=compile_take(a.nex,a.line.strip(' ').lower(),a.side,job['seed'],a.rain)[0]
     return dict(version='nex-shoot-plan/1',subject=subject,seed=job['seed'],place=a.place,
-                side=a.side,rain=a.rain,volume=a.volumen,plan=cue,unet=58)
+                side=a.side,rain=a.rain,volume=a.volumen,iris=a.iris,plan=cue,unet=58)
 
 
 def require_fit(geometry):
@@ -102,12 +102,13 @@ def run(a,request):
                 and assets['unet']==38 and assets['frames']==[] and assets['exports'] is None
                 and not (night/'film.mp4').exists(),'different night or unexpected movie')
         stage('dirige',night,request['plan']['line'],'--reflejos','--parpado','--cache',cache,
-              *(['--volumen'] if a.volumen else []),'-o',film)
+              *(['--volumen'] if a.volumen else []),*(['--iris'] if a.iris else []),'-o',film)
         take=manifest(film/'result.json')
         require(take['source']==digest(night/'result.json') and take['parent']==face['receipt']
                 and take['programs']==bound['programs'] and recipe()==bound and take['backend']==backend
                 and take['plan']==request['plan'] and take['plan']['unet']==0 and not take['preview']
                 and take['reflections'] and take['eyelid'] and bool(take['volume'])==a.volumen
+                and bool(take['iris'])==request['iris']
                 and take['exports']['film.mp4']==digest(film/'film.mp4'),'different final performance')
         report=dict(version='nex-shoot/1',request=digest(spec),unet=58,spent=budget,
                     stages={p.name:digest(p/'result.json') for p in (photo,night,film)},
@@ -126,6 +127,8 @@ def main():
     p.add_argument('--rain',action='store_true')
     p.add_argument('--side',type=int,choices=(-1,1),default=1)
     p.add_argument('--volumen',action='store_true')
+    p.add_argument('--iris',action='store_true',help='check both pupil centres against the neutral portrait')
+    p.add_argument('--cine',action='store_true',help='enable eye registration, eyelid, glints and volume together')
     p.add_argument('--reanudar',action='store_true',help='resume after foto (38) or noche (0)')
     p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
@@ -135,6 +138,8 @@ def main():
     for k in ('cpu','metal','cuda'):
         group.add_argument('--'+k,type=int,choices=[58,38,0])
     a=p.parse_args()
+    if a.cine:
+        a.iris=a.volumen=True
     a.backend=next((k for k in ('cpu','metal','cuda') if getattr(a,k) is not None),None)
     if not __debug__ or not a.nex.is_file() or not os.access(a.nex,os.X_OK):
         p.error('build NEX with --scene and enable assertions')

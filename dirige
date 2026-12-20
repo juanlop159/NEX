@@ -36,6 +36,8 @@ def main():
     p.add_argument('--reflejos',action='store_true',help='experimental finite corneal lights')
     p.add_argument('--parpado',action='store_true',help='experimental partial eyelid registration')
     p.add_argument('--volumen',action='store_true',help='turn the jaw independently and drive hair from head motion')
+    p.add_argument('--iris',action='store_true',help='check both pupil centres against the neutral portrait')
+    p.add_argument('--cine',action='store_true',help='enable eye registration, eyelid, glints and volume together')
     p.add_argument('--audio',action='store_true',help='only render the four WAV stems, no model weights')
     p.add_argument('--cache',type=Path,help='new or matching frame cache for recovery and selective reuse')
     p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
@@ -43,10 +45,14 @@ def main():
     p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
     p.add_argument('-o','--out',type=Path)
     a=p.parse_args()
+    if a.cine:
+        a.iris=a.volumen=a.reflejos=a.parpado=True
     if not __debug__ or not a.nex.is_file() or not os.access(a.nex,os.X_OK) or a.nex.is_symlink():
         p.error('build NEX with --scene and enable assertions')
     a.nex=a.nex.resolve()
     a.line=a.line.strip(' ').lower()
+    if a.iris and (a.audio or not a.out):
+        p.error('--iris and --cine need a visual output')
     if a.cache and (a.audio or not a.out):
         p.error('--cache needs a visual output')
     if a.audio and (not a.out or a.preview or a.reflejos or a.parpado or a.volumen):

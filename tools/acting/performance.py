@@ -34,6 +34,7 @@ from eyelid import partial,aligned_features
 def fingerprint(nex):
     paths=[ROOT/'dirige',ROOT/'nocturno',ROOT/'retrato',ROOT/'tools/lumen/registration.nex',
            ROOT/'tools/lumen/portrait.nex',HERE/'direct.nex',HERE/'light.nex',HERE/'glints.py',HERE/'eyelid.py',
+           HERE/'iris.nex',HERE/'registration.py',
            HERE/'transport.py',HERE/'inertia.nex',
            HERE/'performance.py',HERE/'checkpoints.py',NEURAL/'performances/passage.json',ROOT/'lib/score.nex',
            ROOT/'lib/score_render.nex',ROOT/'lib/music.nex',ROOT/'lib/json.nex']
@@ -186,7 +187,10 @@ def render(a,start,programs):
     decode=None
     drops=shower(a.nex,n,.36) if prior['rain'] else None
     frames=[]
-    style=face['style']
+    optical,style,iris=rig,face['style'],None
+    if a.iris:
+        from registration import register
+        optical,style,iris=register(a.nex,a.source/'assets/actor/subject.png',rig,style,alignment)
     for k in ticks:
         row,s=rows[k],signals[k]
         # The same angle can have a different incoming velocity after an edit.
@@ -204,6 +208,8 @@ def render(a,start,programs):
             uv,normal,step=head.project(s[4])
         dest=a.out/f'frame_{k:03d}.png'
         align=a.parpado and partial(row[8])
+        if iris and iris['applied'] and row[8]<.86:
+            transport=[transport,iris]
         slot=cache.slot(k,row,s,None if rays is None else rays[k],
                         None if drops is None else drops[k],align,transport)
         if cache.load(slot,dest,k):
@@ -220,9 +226,9 @@ def render(a,start,programs):
         shadow=1-smooth(linear.mean(axis=2)/.11)
         linear+=np.clip(rgb,0,1)**2.2*(shadow*support)[...,None]*np.array([.116,.089,.076],dtype='f')
         if rays is not None:
-            glints(linear,uv,rig,style,row,s,rays[k])
+            glints(linear,uv,optical,style,row,s,rays[k])
         else:
-            lens(linear,uv,rig,style,shift,row,s)
+            lens(linear,uv,optical,style,shift,row,s)
         if drops is not None:
             expose(linear,drops[k],float(s[2]),support)
         require(np.isfinite(linear).all(),'nonfinite frame')
@@ -241,7 +247,7 @@ def render(a,start,programs):
     report=dict(version='nex-directed/1',source=stamp,parent=prior['parent'],stages=assets,
                 backend=backend,programs=programs,plan=plan,timing=spec,frames=frames,
                 cue=digest(a.out/'cue.json'),rain=prior['rain'],side=prior['side'],minimum_step=worst,
-                alignment=alignment,volume=volume,reused=cache.used,reflections=a.reflejos,eyelid=a.parpado,preview=bool(a.preview),
+                alignment=alignment,iris=iris,volume=volume,reused=cache.used,reflections=a.reflejos,eyelid=a.parpado,preview=bool(a.preview),
                 audio=audio,exports=exports,rss_bytes=rss(),seconds=time.monotonic()-start)
     publish(a.out/'result.json',report)
     return dict(frames=len(frames),reused=len(cache.used),unet=0,samples=0 if a.preview else plan['samples'],

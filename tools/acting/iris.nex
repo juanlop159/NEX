@@ -1,0 +1,90 @@
+# Neutral-view iris registration for a partially occluded pair.
+# Compare a dark core with BOTH scleral shoulders. Five chords through
+# each candidate reduce sensitivity to a catchlight or an eyelash.
+use "../../lib/json.nex";
+fn level(p,x,y,t,d) {
+    let u=floor(x+d); let v=floor(y+t*d);
+    if u<0 || u>=512 || v<0 || v>=512 { return 0; }
+    let k=3*(512*v+u);
+    return .65*p[k]+.28*p[k+1]+.07*p[k+2];
+}
+fn side(p,x,y,t,r,core) {
+    let edge=(level(p,x,y,t,1.01*r)+level(p,x,y,t,1.24*r)+level(p,x,y,t,1.47*r))/3;
+    let inside=(level(p,x,y,t,.47*r)+level(p,x,y,t,.65*r))/2;
+    return edge-(.68*core+.32*inside);
+}
+fn locate(p,box,prior) {
+    assert(len(box)==5 && len(prior)==3);
+    let x=box[0]; let y=box[1]; let w=box[2]; let h=box[3]; let t=box[4];
+    let r=prior[2];
+    assert(w>=6 && w<=60 && h>0 && h<=w && abs(t)<=.6);
+    assert(x>w && x<512-w && y>h && y<512-h);
+    assert(r>=.23*w && r<=.65*w && abs(prior[0]-x)<=.5*w && abs(prior[1]-y)<=h);
+    let best=array(6);
+    best[3]=0-1000;
+    let start=floor(x-.95*w); let end=floor(x+.95*w);
+    let scores=array(end-start+1);
+    let i=start;
+    while i<=end {
+        let u=i+.5;
+        let j=floor(y-.52*h);
+        let peak=0-1000;
+        while j<=floor(y+.52*h) {
+            let v=j+.5;
+            let k=0;
+            while k<3 {
+                let rad=(.72+.18*k)*r;
+                let q=0-2; let score=0; let support=0;
+                while q<=2 {
+                    let z=v+.26*q*h;
+                    let core=(level(p,u,z,t,0-.42*rad)+level(p,u,z,t,0-.2*rad)+level(p,u,z,t,0)+level(p,u,z,t,.2*rad)+level(p,u,z,t,.42*rad))/5;
+                    let a=side(p,u,z,t,rad,core); let b=side(p,u,z,t,0-rad,core);
+                    let lo=min(a,b);
+                    let signal=.8*lo+.2*min(max(a,b),lo+45);
+                    if signal>13 { support=support+1; }
+                    score=score+max(0-22,min(110,signal));
+                    q=q+1;
+                }
+                # A partial arc tends to pull the strongest contrast downward.
+                # Prefer the measured lid height to a dark lower chord.
+                let dx=(u-prior[0])/w; let dy=(v-y)/h;
+                score=score/5-10*(dx*dx+dy*dy);
+                peak=max(peak,score);
+                if score>best[3] {
+                    best[0]=u; best[1]=y+.25*(v-y);
+                    best[2]=.65*rad+.35*r;
+                    best[3]=score; best[4]=support;
+                }
+                k=k+1;
+            }
+            j=j+1;
+        }
+        scores[i-start]=peak;
+        i=i+1;
+    }
+    # Reject ties with a second, separated candidate (brow, shadow, crease).
+    let alt=0-1000; i=start;
+    while i<=end {
+        if abs(i+.5-best[0])>.94*r { alt=max(alt,scores[i-start]); }
+        i=i+1;
+    }
+    best[5]=best[3]-alt;
+    return best;
+}
+fn credible(a,eye) {
+    return a[3]>=20 && a[4]>=3 && a[5]>=4 && a[0]>1.6*eye[2] && a[0]<512-1.6*eye[2];
+}
+fn main() {
+    let im=image_read("subject.png");
+    assert(im[0]==512 && im[1]==512);
+    let pair=json_parse(read("pair.json"));
+    assert(len(pair)==2 && len(pair[0])==2 && len(pair[1])==2);
+    let l=pair[0][0]; let r=pair[0][1];
+    let a=locate(im[2],l,pair[1][0]); let b=locate(im[2],r,pair[1][1]);
+    let separation=r[0]-l[0]; assert(separation>l[2]+r[2]);
+    let delta=b[0]-a[0]-separation;
+    let ok=credible(a,l) && credible(b,r) && abs(delta)<=.13*separation && max(a[2],b[2])<1.5*min(a[2],b[2]);
+    print(a); print(b);
+    if ok { print(1); } else { print(0); }
+    return 0;
+}

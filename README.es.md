@@ -4,6 +4,8 @@
 <p align="center"><b>Programa más allá de los límites.</b></p>
 <p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — versión de desarrollo</a></p>
 
+[Edita un gesto o cambia la música](tools/acting/AJUSTA.md) con `./ajusta rodaje piano -o musica` después de grabar. Prueba la corrección de iris con `--cine`.
+
 [Genera un retrato nocturno con música](tools/acting/RUEDA.md) en una orden. Prueba el plan sin modelos con `./rueda Luz "der17 alerta izq15 duda frente sonrie cuerdas"`.
 
 [Dirige la mirada, el giro y la música](tools/acting/README.md) con `./dirige "izq14 duda frente sonrie piano"`. Planea sin pesos, pide varias fotos juntas y reutilízalas al terminar el video.
