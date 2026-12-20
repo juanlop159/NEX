@@ -6,6 +6,8 @@ Para estudiar la mirada en una toma ya dirigida, ejecuta `./iris cine --film -o 
 
 Con una película de Iris y el proyecto dirigido puedes unir el giro y la reapertura en un solo montaje con `./estreno cine --iris ojos --master -o final`. Consulta [Arco y montaje](ARCO.md) para separar la luz del párpado y comprobar el resultado.
 
+Para integrar los párpados y la iluminación en el mismo comando usa [Arco y Pivote](PIVOTE.md). Ambas opciones son independientes.
+
 ## De una frase al video
 
 Prepara el [entorno de Toma](TOMA.md) con los [pesos verificados](../neural/README.md) en el equipo que ejecutará la orden. Una IA necesita acceso a ese equipo o a un entorno compatible. La prueba de CPU usa Linux ARM. La prueba de Metal usa Apple silicon. El primer comando de Estreno calcula el presupuesto antes de rodar.

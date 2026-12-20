@@ -158,6 +158,10 @@ def render(a):
         assert material.tint==settings['tint'] and material.noise==settings['noise']
         def tmp():
             return Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        if a.pivote:
+            from pivot import Pivot
+            pivot=Pivot(a,identity,rows,stack,tmp())
+            ident['pivot']=pivot.proof
         view=Night(a.nex,tmp(),chart,rows,settings['noise'])
         def load(k):
             return raw(prior,night,k)
@@ -189,7 +193,17 @@ def render(a):
                 assert eyes['frames'][k]['eyes']['changed']==int((expected!=base).any(-1).sum())
             edited=(expected!=base).any(-1)
             eye_px+=int(edited.sum())
-            if int(row[0])!=0 or row[1]==0 or np.array_equal(before,after):
+            if a.pivote and row[0]==1 and row[1]!=0:
+                require(np.array_equal(before,after),'jaw pass touched reverse')
+                pixels=pivot.frame(k,row,before,base,expected)
+                if pixels is expected:
+                    m.seal(a.out/name,(a.eyes/'turn'/name).read_bytes())
+                    validate(a.out/name,eyes['frames'][k]['sha256'])
+                else:
+                    data=io.BytesIO()
+                    Image.fromarray(pixels).save(data,format='PNG',compress_level=2)
+                    m.seal(a.out/name,data.getvalue())
+            elif int(row[0])!=0 or row[1]==0 or np.array_equal(before,after):
                 assert np.array_equal(before,after)
                 m.seal(a.out/name,(a.eyes/'turn'/name).read_bytes())
                 validate(a.out/name,eyes['frames'][k]['sha256'])
@@ -232,6 +246,10 @@ def render(a):
     output=dict(identity=ident,frames=items,**media,master=dict(sha256=movie,**proof),
                 audit=dict(changed=changed,first_row=first,eye_px=eye_px,unet=0,
                            seconds=time.monotonic()-start,rss=m.rss()))
+    if a.pivote:
+        for name,sha in pivot.proof['programs'].items():
+            validate(HERE/name,sha)
+        output['audit']['pivot']=dict(replay=pivot.checked,changed=pivot.changed)
     m.publish(a.out/'result.json',output)
     print(json.dumps(dict(frames=len(items),jaw=len(changed),eye_px=eye_px,unet=0),separators=(',',':')))
 
@@ -243,6 +261,7 @@ def main():
     parser.add_argument('scene',type=Path)
     parser.add_argument('--cache',type=Path,default=Path('reparto'))
     parser.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    parser.add_argument('--pivote',action='store_true',help='follow nod and roll on the reverse jaw')
     parser.add_argument('--solapa',action='store_true',help='limit added rotation to the center of the jaw')
     parser.add_argument('--entero',type=Path,help='reuse the full jaw lighting source with --solapa')
     mode=parser.add_mutually_exclusive_group()
@@ -258,6 +277,8 @@ def main():
         parser.error('need NEX and a new output directory')
     a.natural=not (a.contraplano or a.pases)
     inputs=[a.scene,a.cache,*(a.pases or [a.menton or a.weights])]
+    if a.pivote:
+        inputs.append(a.weights)
     if a.entero and not a.solapa:
         parser.error('--entero requires --solapa')
     if a.solapa:

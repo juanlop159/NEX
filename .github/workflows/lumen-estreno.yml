@@ -1,7 +1,7 @@
 name: NEX premiere and iris from text on ARM
 on:
   push:
-    branches: [beta/lumen-estreno, beta/lumen-cornea-local, beta/lumen-arco]
+    branches: [beta/lumen-estreno, beta/lumen-cornea-local, beta/lumen-arco, beta/lumen-pivote]
     paths: ['.github/workflows/lumen-estreno.yml']
   workflow_dispatch:
 permissions:
@@ -41,6 +41,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_pivot.py "$EXE" | tee output/pivot-math.jsonl
           python tests/lumen_jaw.py "$EXE" | tee output/geometry.json
           python tests/lumen_binocular.py "$EXE" | tee output/rays.json
           python tests/toma_check.py "$EXE"
@@ -99,6 +100,21 @@ jobs:
           cp joined/film.mp4 output/joined.mp4
           cp joined/manifest.json output/joined.json
           python tests/lumen_join.py "$EXE" --film cine/set cine/actuacion cine/apertura arc joined --controls | tee output/join-check.jsonl
+      - name: Follow the reverse chin on the same verified set and deliver the directed eyes
+        if: github.ref_name == 'beta/lumen-pivote'
+        run: |
+          /usr/bin/time -v -o output/pivot.time ./estreno cine/set --pivote --arco --solapa --master \
+            --cache "$RUNNER_TEMP/cast" --weights "$RUNNER_TEMP/models" -o pivot | tee output/pivot.json
+          python -c 'import json; assert json.load(open("output/pivot.json"))["unet"] == 0'
+          python tests/lumen_focus_probe.py "$EXE" cine/set "$RUNNER_TEMP/cast" focus --weights "$RUNNER_TEMP/models" --frames 85 86 87 98 103 116 241
+          cp focus/probe.json output/focus.json
+          cp focus/frame_085.png output/focus-085.png
+          cp pivot/kit/film.mp4 output/pivot.mp4
+          cp pivot/kit/manifest.json output/pivot-kit.json
+          cp pivot/actuacion/final/result.json output/pivot-acting.json
+          python tests/lumen_pivot_film.py "$EXE" cine/set cine/actuacion pivot/actuacion "$RUNNER_TEMP/cast" | tee output/pivot-motion.json
+          python tests/lumen_bundle.py "$EXE" --film cine/set pivot/actuacion pivot/arco --arco | tee output/pivot-arc.json
+          python tests/lumen_join.py "$EXE" --film cine/set pivot/actuacion pivot/apertura pivot/arco pivot/kit --controls | tee output/pivot-join.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:

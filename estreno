@@ -25,9 +25,12 @@ def main():
     p.add_argument('opening',type=Path,metavar='PARPADEO',nargs='?',help='reuse its final blink pass')
     p.add_argument('-o','--out',type=Path,help='new project, or new kit when reusing ACTUAR')
     p.add_argument('-f','--frames',type=delivery['indices'],help='distinct frame numbers in order, e.g. 191,57')
-    p.add_argument('--iris',type=Path,metavar='STUDY',help='join a complete Iris movie to the reopened lids of CINE or SET ACTUAR PARPADEO')
+    optics=p.add_mutually_exclusive_group()
+    optics.add_argument('--arco',action='store_true',help='render lids, direct light and iris into PROJECT/arco and join PROJECT/kit')
+    optics.add_argument('--iris',type=Path,metavar='STUDY',help='join a complete Iris movie to the reopened lids of CINE or SET ACTUAR PARPADEO')
     p.add_argument('--master',action='store_true',help='include the verified FFV1/PCM master')
     p.add_argument('--natural',action='store_true',help='keep the original gaze, skip directed reopening')
+    p.add_argument('--pivote',action='store_true',help='follow the reverse jaw through nod and roll')
     p.add_argument('--solapa',action='store_true',help='experimental lateral jaw protection')
     p.add_argument('--cache',type=Path,default=Path('reparto'))
     p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
@@ -44,6 +47,8 @@ def main():
         p.error('build NEX with --scene and enable assertions')
     if not a.source.strip() or (backend and getattr(a,backend)<0):
         p.error('provide a direction and a nonnegative budget')
+    if a.arco and (a.natural or not a.out or (a.performance and not a.opening)):
+        p.error('--arco requires a directed project or SET ACTUAR PARPADEO and -o')
     if a.iris:
         if a.performance is None:
             root=Path(a.source)
@@ -52,7 +57,7 @@ def main():
             a.opening=root/'apertura'
         if not a.opening:
             p.error('--iris requires CINE or SET ACTUAR PARPADEO')
-    if a.performance and (a.natural or a.solapa or backend or not a.out):
+    if a.performance and (a.natural or a.solapa or a.pivote or backend or not a.out):
         p.error('reuse with SET ACTUAR [PARPADEO] -o KIT, without render flags')
     if (a.new is not None and not a.new.strip()) or (a.seed is not None and not a.new):
         p.error('use --seed with --new')
@@ -69,9 +74,10 @@ def main():
         base+=['--'+backend,str(getattr(a,backend))]
     # Ask Toma itself for the upper bound. No directories or model runs in plan mode.
     if not a.out:
-        if a.natural or a.solapa or a.frames or a.master:
+        if a.natural or a.solapa or a.pivote or a.frames or a.master:
             p.error('delivery options require -o')
         return stage('toma',a.source,*base)
+    project=not a.performance or a.arco
     inputs=[] if backend else [Path(a.source)]
     if a.performance:
         inputs+=[a.performance]+([a.opening] if a.opening else [])
@@ -79,7 +85,7 @@ def main():
         inputs+=[a.weights]
     if a.iris:
         inputs.append(a.iris)
-    for path in [a.out,*inputs,*([a.cache] if not a.performance else [])]:
+    for path in [a.out,*inputs,*([a.cache] if project else [])]:
         for item in (path.absolute(),*path.absolute().parents):
             if item.is_symlink() and not (sys.platform=='darwin' and str(item) in ('/tmp','/var')):
                 p.error('linked path')
@@ -87,7 +93,7 @@ def main():
     if (out.exists() or not out.parent.is_dir() or
             any(not item.is_dir() or out.is_relative_to(item.resolve()) for item in inputs)):
         p.error('use existing inputs and a separate new output')
-    if not a.performance and (out.is_relative_to(a.cache.resolve()) or a.cache.resolve().is_relative_to(out)):
+    if project and (out.is_relative_to(a.cache.resolve()) or a.cache.resolve().is_relative_to(out)):
         p.error('keep the cast separate')
     from premiere import deliver
     used=0
@@ -107,12 +113,20 @@ def main():
             used=stage('toma',line,*base,'-o',a.source)['unet']
         a.performance=out/'actuacion'
         flags=[] if a.natural else ['--contraplano']
+        if a.pivote:
+            flags+=['--pivote']
         if a.solapa:
             flags+=['--solapa']
         stage('actuar',a.source,*common,'--weights',a.weights,*flags,'-o',a.performance)
         if not a.natural:
             a.opening=out/'apertura'
             stage('parpadeo',a.source,a.performance,*common,'-o',a.opening)
+    elif a.arco:
+        out.mkdir()
+    if a.arco:
+        a.iris=out/'arco'
+        stage('iris',a.source,a.performance,*common,'--arco','--film','-o',a.iris)
+    if project:
         out=out/'kit'
     with tempfile.TemporaryDirectory(dir=out.parent) as folder:
         result=deliver(a,Path(folder),delivery['verify_movie'])

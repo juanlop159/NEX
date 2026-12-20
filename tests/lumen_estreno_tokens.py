@@ -20,6 +20,14 @@ if __name__=='__main__':
             assert 0<b<a
             summary[name+('_directed' if directed else '_natural')]=dict(
                 commands=[request,compact],tokens=[a,b],saved_percent=round(100*(a-b)/a,1))
+    for name,source in [('line', " 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292"),('set',' set')]:
+        prefix=('./toma'+source+' -o set && ') if name=='line' else ''
+        long=(prefix+'./actuar set --contraplano --pivote -o a && ./parpadeo set a -o p'
+              +' && ./iris set a --arco --film -o i && ./estreno set a p --iris i --master -o kit')
+        short='./estreno'+source+' --pivote --arco --master -o cine'
+        a,b=(len(codec.encode_ordinary(s)) for s in (long,short))
+        assert 0<b<a
+        summary['pivot_arc_'+name]=dict(commands=[long,short],tokens=[a,b],saved_percent=round(100*(a-b)/a,1))
     for mode,opts in [('iris',''),('iris_inner',' --anillo')]:
         suffix=opts+' --film -o ojos'
         long='./iris cine/set cine/actuacion'+suffix

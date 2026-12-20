@@ -1,0 +1,918 @@
+{
+  "base": "23cff8213cfb41d08a2998f5769c381090df3e65",
+  "backend": "Apple M4 Metal",
+  "unet": 0,
+  "nex": "d1024a11ad16c9e17af7f446d7a7d55006585b190df9c55dec42591a377100ac",
+  "ordered_passes": {
+    "actuacion/ojos": {
+      "files": 296,
+      "sha256": {
+        "kit/film.mp4": "45903995ac247ed3c4a6a67dbcf57a89b27b4a1ccc6814689ec162c8b2c5b714",
+        "kit/master.mkv": "371253ad58e531f45ac6d04ce32701b2729c05e908d07cb3e27a500e31af5b21",
+        "turn/film.mp4": "45903995ac247ed3c4a6a67dbcf57a89b27b4a1ccc6814689ec162c8b2c5b714"
+      }
+    },
+    "actuacion/menton": {
+      "files": 286,
+      "sha256": {
+        "film.mp4": "842df4b12830089ec5b9d90a59283e0f5c4493ca444e44040830d386e0b9b319"
+      }
+    },
+    "actuacion/final": {
+      "files": 287,
+      "sha256": {
+        "film.mp4": "44d5f11395a0aa393ae0f6d456ef478b7d48706e9c9038e913558995c9832585",
+        "master.mkv": "6bb27207a0ebeb36feb8be2632cb4c8178b557ee86a9c42e6e0dc4c10f617597"
+      }
+    },
+    "apertura": {
+      "files": 287,
+      "sha256": {
+        "film.mp4": "da2870f9e54e52a1e5a45ee367dcadd8fe22ba1ca6bdfce3c2ba5ef746615d04",
+        "master.mkv": "ae8e61ed5a8365b513cf64cb5e1a5aa4717a36202cba0621e11d5f3f4b2ea068"
+      }
+    },
+    "arco": {
+      "files": 287,
+      "sha256": {
+        "film.mp4": "5bb2a9f6ee8e7d966d1aeb5752d24c139cfc56c0e3486468c1ac78a093766cf3",
+        "master.mkv": "26b5806bc171c53cab947d96890d7334e76b7d3738c416ba681f19182e2eecf7"
+      }
+    },
+    "kit": {
+      "files": 10,
+      "sha256": {
+        "film.mp4": "f522a00a9b5a3f9cb43e032d563e711c267fca0ac38bfa8663e3aa36a56a0454",
+        "master.mkv": "132f8d6faca742721aada62cc9bf48184f916202961ddd16eac2e2180a6021a9"
+      }
+    }
+  },
+  "short": {
+    "wall_s": 432.06,
+    "max_rss_bytes": 525975552
+  },
+  "tokens": {
+    "codec": "o200k_base",
+    "tiktoken": "0.12.0",
+    "counts": {
+      "from_line_natural": {
+        "commands": [
+          "./toma 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292 -o set && ./actuar set --solapa -o actuacion && ./estreno set actuacion --master -o kit",
+          "./estreno 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292 --solapa --natural --master -o cine"
+        ],
+        "tokens": [
+          49,
+          32
+        ],
+        "saved_percent": 34.7
+      },
+      "from_line_directed": {
+        "commands": [
+          "./toma 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292 -o set && ./actuar set --solapa --contraplano -o actuacion && ./parpadeo set actuacion -o apertura && ./estreno set actuacion apertura --master -o kit",
+          "./estreno 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292 --solapa --master -o cine"
+        ],
+        "tokens": [
+          66,
+          30
+        ],
+        "saved_percent": 54.5
+      },
+      "from_set_natural": {
+        "commands": [
+          "./actuar set --solapa -o actuacion && ./estreno set actuacion --master -o kit",
+          "./estreno set --solapa --natural --master -o cine"
+        ],
+        "tokens": [
+          23,
+          14
+        ],
+        "saved_percent": 39.1
+      },
+      "from_set_directed": {
+        "commands": [
+          "./actuar set --solapa --contraplano -o actuacion && ./parpadeo set actuacion -o apertura && ./estreno set actuacion apertura --master -o kit",
+          "./estreno set --solapa --master -o cine"
+        ],
+        "tokens": [
+          40,
+          12
+        ],
+        "saved_percent": 70.0
+      },
+      "pivot_arc_line": {
+        "commands": [
+          "./toma 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292 -o set && ./actuar set --contraplano --pivote -o a && ./parpadeo set a -o p && ./iris set a --arco --film -o i && ./estreno set a p --iris i --master -o kit",
+          "./estreno 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292 --pivote --arco --master -o cine"
+        ],
+        "tokens": [
+          80,
+          34
+        ],
+        "saved_percent": 57.5
+      },
+      "pivot_arc_set": {
+        "commands": [
+          "./actuar set --contraplano --pivote -o a && ./parpadeo set a -o p && ./iris set a --arco --film -o i && ./estreno set a p --iris i --master -o kit",
+          "./estreno set --pivote --arco --master -o cine"
+        ],
+        "tokens": [
+          54,
+          16
+        ],
+        "saved_percent": 70.4
+      },
+      "iris": {
+        "commands": [
+          "./iris cine/set cine/actuacion --film -o ojos",
+          "./iris cine --film -o ojos"
+        ],
+        "tokens": [
+          14,
+          8
+        ],
+        "saved_percent": 42.9
+      },
+      "iris_inner": {
+        "commands": [
+          "./iris cine/set cine/actuacion --anillo --film -o ojos",
+          "./iris cine --anillo --film -o ojos"
+        ],
+        "tokens": [
+          17,
+          11
+        ],
+        "saved_percent": 35.3
+      },
+      "join": {
+        "commands": [
+          "./estreno cine/set cine/actuacion cine/apertura --iris arco --master -o final",
+          "./estreno cine --iris arco --master -o final"
+        ],
+        "tokens": [
+          21,
+          12
+        ],
+        "saved_percent": 42.9
+      },
+      "arc_and_join": {
+        "commands": [
+          "./iris cine/set cine/actuacion --arco --film -o arco && ./estreno cine/set cine/actuacion cine/apertura --iris arco --master -o final",
+          "./iris cine --arco --film -o arco && ./estreno cine --iris arco --master -o final"
+        ],
+        "tokens": [
+          39,
+          24
+        ],
+        "saved_percent": 38.5
+      }
+    }
+  },
+  "kernel": [
+    {
+      "engine": "run",
+      "poses": 8,
+      "viewport": 69696,
+      "peak": 5.245208734017126e-08,
+      "rejected": 14
+    },
+    {
+      "engine": "interpret",
+      "poses": 8,
+      "viewport": 69696,
+      "peak": 5.245208734017126e-08,
+      "rejected": 14
+    }
+  ],
+  "scenes": {
+    "anden": {
+      "acting": {
+        "wall_s": 259.24,
+        "max_rss_bytes": 504430592
+      },
+      "blink": {
+        "wall_s": 14.12,
+        "max_rss_bytes": 180682752
+      },
+      "optics_and_kit": {
+        "wall_s": 127.18,
+        "max_rss_bytes": 188268544
+      },
+      "texture": {
+        "changed": 86,
+        "replayed": 97,
+        "pixels": 957683,
+        "first": 267,
+        "baseline": {
+          "pairs": 71,
+          "contrast": 5.390092372894287,
+          "rms": 1.5970933437347412,
+          "relative": 0.29119062423706055
+        },
+        "pivot": {
+          "pairs": 71,
+          "contrast": 5.430675506591797,
+          "rms": 1.3022842407226562,
+          "relative": 0.23793521523475647
+        }
+      },
+      "landmarks": {
+        "png": {
+          "n": 32,
+          "before": [
+            0.7399900564923882,
+            4.629924964159727,
+            6.1514965780079365,
+            4.503068920224905
+          ],
+          "after": [
+            0.7408201713114977,
+            4.596860554069281,
+            6.194660644978285,
+            4.505077559500933
+          ],
+          "pupil_shift_px": 0.7413,
+          "worst_pupil_shift_px": 1.9565,
+          "worst": 235,
+          "worse": [
+            211,
+            212,
+            213,
+            214,
+            215,
+            216,
+            217,
+            219,
+            220,
+            221,
+            224,
+            231,
+            233,
+            235,
+            236,
+            243,
+            245,
+            247
+          ],
+          "better": [
+            218,
+            222,
+            223,
+            230,
+            232,
+            234,
+            237,
+            238,
+            239,
+            240,
+            241,
+            242,
+            244,
+            246
+          ]
+        },
+        "mp4": {
+          "n": 32,
+          "before": [
+            0.737685352563858,
+            4.604613032191992,
+            6.3352236077189445,
+            4.57181778550148
+          ],
+          "after": [
+            0.7495537623763084,
+            4.562652874737978,
+            6.309048734605312,
+            4.5546359568834305
+          ],
+          "pupil_shift_px": 0.9608,
+          "worst_pupil_shift_px": 2.1307,
+          "worst": 234,
+          "worse": [
+            212,
+            214,
+            215,
+            217,
+            218,
+            219,
+            220,
+            224,
+            233,
+            234,
+            240,
+            242,
+            243,
+            244,
+            245
+          ],
+          "better": [
+            211,
+            213,
+            216,
+            221,
+            222,
+            223,
+            230,
+            231,
+            232,
+            235,
+            236,
+            237,
+            238,
+            239,
+            241,
+            246,
+            247
+          ]
+        }
+      },
+      "changes": {
+        "original": "70a2f11772eb1b8ebde31ab9be3db8068b408e08092574ff69cb56b4b936443f",
+        "study": "132f8d6faca742721aada62cc9bf48184f916202961ddd16eac2e2180a6021a9",
+        "top": 267,
+        "changed": [
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          112,
+          113,
+          114,
+          115,
+          116,
+          117,
+          118,
+          119,
+          120,
+          121,
+          122,
+          123,
+          124,
+          125,
+          126,
+          127,
+          128,
+          129,
+          130,
+          131,
+          132,
+          133,
+          134,
+          135,
+          136,
+          137,
+          138,
+          139,
+          140,
+          141,
+          142,
+          143,
+          144,
+          145,
+          211,
+          212,
+          213,
+          214,
+          215,
+          216,
+          217,
+          218,
+          219,
+          220,
+          221,
+          222,
+          223,
+          224,
+          225,
+          226,
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254
+        ],
+        "aac": true
+      },
+      "join": {
+        "local": {
+          "iris": {
+            "pixels": 9189,
+            "edited": 68102,
+            "original": 455555
+          },
+          "reopen": {
+            "pixels": 2466,
+            "edited": 17558,
+            "original": 110154
+          }
+        },
+        "missing_edits": {
+          "iris": {
+            "pixels": 9189,
+            "edited": 454466,
+            "original": 66747
+          },
+          "reopen": {
+            "pixels": 2466,
+            "edited": 105968,
+            "original": 20396
+          }
+        },
+        "iris": 165,
+        "reopened": [
+          22,
+          73,
+          129,
+          173,
+          229,
+          273
+        ],
+        "unchanged": 109,
+        "audio": {
+          "aac": "351811aad958c8853b227f6913146438f1c5b91d27052634ba36c4d60459e159",
+          "pcm": "d6a00034d09cd18aa75d6656a0bb30be638b830a417c069bb2c62cc792f8def3"
+        },
+        "mean_error": 1.0765956285665093,
+        "max_error": 1.401493629476584,
+        "format": "ffv1/bgr0+pcm_s16le",
+        "rgb24_sha256": "0004bb24b7d0cbda5e30f474671937c80ddd8e6e63f76f6954044ec8ba5685fd",
+        "pcm_sha256": "7ed8739252b34c876ec54aa1ae01ecb8958cfd042f3a6d456ad64b685f8fd9da",
+        "verified_frames": 280,
+        "verified_samples": 672000
+      },
+      "optics": {
+        "visible_changes": [
+          84,
+          81
+        ],
+        "front": 75,
+        "protected_lids": 30,
+        "pixels": 69134,
+        "eye_samples": 214,
+        "median_condition": [
+          1.2928229570323853,
+          1.0000000000000002
+        ],
+        "format": "ffv1/bgr0+pcm_s16le",
+        "rgb24_sha256": "92102ff3d4a6685a81ea8ba0bc908517e82f7d528613a79470fe0b2c61d3dc85",
+        "pcm_sha256": "7ed8739252b34c876ec54aa1ae01ecb8958cfd042f3a6d456ad64b685f8fd9da",
+        "verified_frames": 280,
+        "verified_samples": 672000
+      },
+      "focus": {
+        "decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019",
+        "frames": [
+          {
+            "alpha": 9220,
+            "pixels": 3238,
+            "source": "607a033ed6f7e93bb25baa2a83190cf92a936ded15fc1f9e81e6dcce364b9a11",
+            "tick": 85,
+            "trial": "a9e2ed2d3bb0aed872b764d309679cc7ec40227d62b6e80217e5e0bdee1a6983"
+          },
+          {
+            "alpha": 9196,
+            "pixels": 3262,
+            "source": "47f43f281d0fab8da76ed38913947e23350d9fffe8f8fad50dde31f3d41b73ad",
+            "tick": 86,
+            "trial": "cc336f7a3d9b122aa8e942afa98f2081ce54698375d837878dca102477095a31"
+          },
+          {
+            "alpha": 9175,
+            "pixels": 3245,
+            "source": "07f7a76fd67545b7da3e4f7c15bae04e66586142c7088b3cc4e82f5131347fae",
+            "tick": 87,
+            "trial": "a481719f4f9c6ccf281ad13f762959f81f7d175c1c98b8910d6841e7c446f0a4"
+          },
+          {
+            "alpha": 9252,
+            "pixels": 3351,
+            "source": "b33020dba0506a659db85000b5ec572f7fe0ecfc3c64338a360674cef79a50f5",
+            "tick": 98,
+            "trial": "4fb00786b46adda9e64beac909f806951917704d6bfc0f3bec53f09bf49f323e"
+          },
+          {
+            "alpha": 8770,
+            "pixels": 3070,
+            "source": "a15f54fc3b1e2dffb27f8d5aee610846c198ca3e5cd22739bac8e74511396a2d",
+            "tick": 103,
+            "trial": "94a8ad6fe78b25a9c5924411bec3d11a3e1264f4e8f98573a72212dc489bdbe2"
+          },
+          {
+            "alpha": 0,
+            "pixels": 0,
+            "source": "ad1bace3eeca80ace7a34570848be133eca40fab0d1bf3438d31a14bb860d707",
+            "tick": 116,
+            "trial": "ad1bace3eeca80ace7a34570848be133eca40fab0d1bf3438d31a14bb860d707"
+          },
+          {
+            "alpha": 0,
+            "pixels": 0,
+            "source": "4eff7b02954ef4574648852289e801eaed3ca8481366286049d5f4b4c6f5903a",
+            "tick": 241,
+            "trial": "4eff7b02954ef4574648852289e801eaed3ca8481366286049d5f4b4c6f5903a"
+          }
+        ],
+        "script": "a0871f336230fd4f55d2314649b53bf2db3fa8c9d9512c84be3008111bd8724e",
+        "source": "a75bd47863413524aefec1f7d972cae3cdf0ade57784fe5cb24dd5376997f3d7",
+        "unet": 0,
+        "version": "nex-focus-probe/1"
+      }
+    },
+    "muelle": {
+      "acting": {
+        "wall_s": 326.64,
+        "max_rss_bytes": 516554752
+      },
+      "blink": {
+        "wall_s": 19.86,
+        "max_rss_bytes": 174784512
+      },
+      "optics_and_kit": {
+        "wall_s": 129.83,
+        "max_rss_bytes": 199114752
+      },
+      "texture": {
+        "changed": 86,
+        "replayed": 97,
+        "pixels": 955895,
+        "first": 267,
+        "baseline": {
+          "pairs": 71,
+          "contrast": 4.991327285766602,
+          "rms": 1.496759057044983,
+          "relative": 0.29528096318244934
+        },
+        "pivot": {
+          "pairs": 71,
+          "contrast": 5.032956123352051,
+          "rms": 1.2267100811004639,
+          "relative": 0.2405153512954712
+        }
+      },
+      "landmarks": {
+        "png": {
+          "n": 32,
+          "before": [
+            0.7742338236421347,
+            4.72577715292573,
+            5.353293191641569,
+            4.1868412382900715
+          ],
+          "after": [
+            0.7561002252623439,
+            4.595411337912083,
+            5.142035812139511,
+            4.046279970556498
+          ],
+          "pupil_shift_px": 0.8419,
+          "worst_pupil_shift_px": 1.8433,
+          "worst": 238,
+          "worse": [
+            211,
+            214,
+            215,
+            230,
+            232,
+            233,
+            236,
+            238,
+            242,
+            247
+          ],
+          "better": [
+            212,
+            213,
+            216,
+            217,
+            218,
+            219,
+            220,
+            221,
+            222,
+            223,
+            224,
+            231,
+            234,
+            235,
+            237,
+            239,
+            240,
+            241,
+            243,
+            244,
+            245,
+            246
+          ]
+        },
+        "mp4": {
+          "n": 32,
+          "before": [
+            0.7372685642912984,
+            4.830581177026033,
+            5.381096005439758,
+            4.245030105113983
+          ],
+          "after": [
+            0.7190131368115544,
+            4.7647765930742025,
+            5.439296659082174,
+            4.247526802122593
+          ],
+          "pupil_shift_px": 0.8966,
+          "worst_pupil_shift_px": 2.7286,
+          "worst": 235,
+          "worse": [
+            211,
+            212,
+            216,
+            217,
+            219,
+            221,
+            222,
+            223,
+            224,
+            230,
+            231,
+            232,
+            234,
+            235,
+            237,
+            239,
+            240,
+            241,
+            242,
+            245,
+            246
+          ],
+          "better": [
+            213,
+            214,
+            215,
+            218,
+            220,
+            233,
+            236,
+            238,
+            243,
+            244,
+            247
+          ]
+        }
+      },
+      "changes": {
+        "original": "857d97c3a4f6f228932c48ef82b3df99c060b023ff7ea5438db216d1bc397681",
+        "study": "28d30753452e6bfaefc0d678a84d7cade5ed71ca8ec08cdd53b27d698c3d8bb8",
+        "top": 267,
+        "changed": [
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          112,
+          113,
+          114,
+          115,
+          116,
+          117,
+          118,
+          119,
+          120,
+          121,
+          122,
+          123,
+          124,
+          125,
+          126,
+          127,
+          128,
+          129,
+          130,
+          131,
+          132,
+          133,
+          134,
+          135,
+          136,
+          137,
+          138,
+          139,
+          140,
+          141,
+          142,
+          143,
+          144,
+          145,
+          211,
+          212,
+          213,
+          214,
+          215,
+          216,
+          217,
+          218,
+          219,
+          220,
+          221,
+          222,
+          223,
+          224,
+          225,
+          226,
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254
+        ],
+        "aac": true
+      },
+      "join": {
+        "local": {
+          "iris": {
+            "pixels": 7253,
+            "edited": 50185,
+            "original": 342787
+          },
+          "reopen": {
+            "pixels": 2186,
+            "edited": 15318,
+            "original": 91733
+          }
+        },
+        "missing_edits": {
+          "iris": {
+            "pixels": 7253,
+            "edited": 338984,
+            "original": 53912
+          },
+          "reopen": {
+            "pixels": 2186,
+            "edited": 90536,
+            "original": 18499
+          }
+        },
+        "iris": 167,
+        "reopened": [
+          22,
+          73,
+          129,
+          173,
+          229,
+          273
+        ],
+        "unchanged": 107,
+        "audio": {
+          "aac": "70f32e63d0e0a8236219cf398cf356fa7aeb705969dc18352f923e50207c08be",
+          "pcm": "2ec5ad137ded43661ccd50d345ee11700dece83fa5d5708dd7fc9edd48671873"
+        },
+        "mean_error": 1.1625472246477218,
+        "max_error": 1.3566165920569329,
+        "format": "ffv1/bgr0+pcm_s16le",
+        "rgb24_sha256": "8f86effe0a722e726d3706fe656c1124b1b00dbe6c7d7b5dffdbed3e57fd1649",
+        "pcm_sha256": "5c20b4e03d85a0cb1b9d8ad3bbc4077656f948599f2e9adc98c5fe5dccb4c966",
+        "verified_frames": 280,
+        "verified_samples": 672000
+      },
+      "optics": {
+        "visible_changes": [
+          84,
+          83
+        ],
+        "front": 75,
+        "protected_lids": 30,
+        "pixels": 54963,
+        "eye_samples": 214,
+        "median_condition": [
+          1.2917460865432144,
+          1.0000000000000002
+        ],
+        "format": "ffv1/bgr0+pcm_s16le",
+        "rgb24_sha256": "c70a1028f8f61f5ad86dce334e0c27c2eb1bc57ad621652aee23087d1bf79a9a",
+        "pcm_sha256": "5c20b4e03d85a0cb1b9d8ad3bbc4077656f948599f2e9adc98c5fe5dccb4c966",
+        "verified_frames": 280,
+        "verified_samples": 672000
+      },
+      "focus": {
+        "decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019",
+        "frames": [
+          {
+            "alpha": 9220,
+            "pixels": 3055,
+            "source": "5e899390a514f0796d6e429e73f1a4991ea5de73fa14bfea75ca880a47ef9df3",
+            "tick": 85,
+            "trial": "c730e79c1d3edb1bf2af17df8f92dffd524a674b207bf3b991542ab192a50065"
+          },
+          {
+            "alpha": 9196,
+            "pixels": 3078,
+            "source": "d179cc252a3f1eb50bac1c90a84969e1761b67e37fbe11e21822ecac2a2a910e",
+            "tick": 86,
+            "trial": "b93a87f22a9395bdc59ef613fd253ac8fdf15ae0174311e491c4068397ed0711"
+          },
+          {
+            "alpha": 9175,
+            "pixels": 3114,
+            "source": "0b1510d2e6e35a382fb7f723025ab0d6810462777703521b8ab0da33b3726e23",
+            "tick": 87,
+            "trial": "236cbfb15e1d2ae2fcc749c11a531aede5c84329ac8c938313ce116b84c7a8ed"
+          },
+          {
+            "alpha": 9252,
+            "pixels": 3225,
+            "source": "a8c36415588342281f9959f7299d6539448af46bf350da23a0f339bf3ca3c73e",
+            "tick": 98,
+            "trial": "52764f31d03abe31e8311947a112fff96d0de73eab1af8e5c47edeab4e367723"
+          },
+          {
+            "alpha": 8770,
+            "pixels": 2971,
+            "source": "2ba59bca631fe0ca8327a2b43c35ba6ff5f3f0b17119c0f600dd23b514d0b031",
+            "tick": 103,
+            "trial": "a244744f386132bca421ca3941214c5972759a0f1a7d53845eef2f6fd536348f"
+          },
+          {
+            "alpha": 0,
+            "pixels": 0,
+            "source": "0b44cc0fd40097db518d33a32c36e5abc8c206a1e34a203e76bbf8dc8763d7dc",
+            "tick": 116,
+            "trial": "0b44cc0fd40097db518d33a32c36e5abc8c206a1e34a203e76bbf8dc8763d7dc"
+          },
+          {
+            "alpha": 0,
+            "pixels": 0,
+            "source": "2a15c067809639cc141e2a02b7cbe3fa053b192dfac2721a08c796b2ce394b40",
+            "tick": 241,
+            "trial": "2a15c067809639cc141e2a02b7cbe3fa053b192dfac2721a08c796b2ce394b40"
+          }
+        ],
+        "script": "a0871f336230fd4f55d2314649b53bf2db3fa8c9d9512c84be3008111bd8724e",
+        "source": "0f3b25ce9bb295de419af9ccea365a6c6aac633d307bca4a6f0fc24c23bcb98a",
+        "unet": 0,
+        "version": "nex-focus-probe/1"
+      }
+    }
+  },
+  "stills": {
+    "control-116.png": "d61d5d5ecae946824e4a73fa35d22566575bbeb92f97e9986d8dad5e99ba2f9d",
+    "pivote-116.png": "6eeb3c54cb75fd4bc78ff8cff13419f450618523b7259c7afb5f0e01097850d6",
+    "control-241.png": "17ce3733ef83de7425292d553c0d919b1244d98e25e8c78db550902dd381afcb",
+    "pivote-241.png": "976f734671d27d5115e27b36edd09d8b3c727aaa145abf762c84de5bca9334c7",
+    "anden-antes.png": "607a033ed6f7e93bb25baa2a83190cf92a936ded15fc1f9e81e6dcce364b9a11",
+    "anden-foco.png": "a9e2ed2d3bb0aed872b764d309679cc7ec40227d62b6e80217e5e0bdee1a6983",
+    "muelle-antes.png": "5e899390a514f0796d6e429e73f1a4991ea5de73fa14bfea75ca880a47ef9df3",
+    "muelle-foco.png": "c730e79c1d3edb1bf2af17df8f92dffd524a674b207bf3b991542ab192a50065"
+  }
+}
