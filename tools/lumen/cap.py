@@ -1,0 +1,222 @@
+"""Material of the visible cornea, in the first actor's moving eye frames."""
+import json
+import subprocess
+
+import numpy as np
+
+from chart import HERE, full, require, smooth
+from continuity import ENV, vector
+from eyelid import Patch,expose_globe,local
+from light import blur,gray
+from night import lamps
+
+
+DEPTH=.36
+INDEX=1.34
+SCALE=1.69
+
+
+def chief(nex,tmp,rig,rows,mode='run'):
+    path=[]
+    for row in rows:
+        for i,eye in enumerate(rig['eyes']):
+            path.append([*row[44+3*i:47+3*i],row[1],row[34],eye[4]])
+    (tmp/'chief.json').write_text(json.dumps([path,DEPTH,INDEX],allow_nan=False))
+    lines=subprocess.check_output([nex.resolve(),mode,HERE/'chief.nex'],
+                                 cwd=tmp,env=ENV,timeout=60).splitlines()
+    return np.stack([vector(line,8) for line in lines]).reshape(len(rows),2,8)
+
+
+def trace(nex,tmp,rays,controls,mode='run',depth=DEPTH,index=INDEX):
+    spec=[]
+    for i,(xy,ctrl) in enumerate(zip(rays,controls)):
+        require(xy.ndim==2 and xy.shape[1]==2,'invalid ray grid')
+        spec.append([*ctrl[:6],len(xy)])
+        xy.astype('<f4').tofile(tmp/f'rays{i}')
+    (tmp/'dome.json').write_text(json.dumps([*spec,depth,index],allow_nan=False))
+    subprocess.run([nex.resolve(),mode,HERE/'dome.nex'],check=True,cwd=tmp,env=ENV,timeout=30)
+    data=[np.fromfile(tmp/f'hits{i}','<f4').reshape(len(xy),6) for i,xy in enumerate(rays)]
+    require(all(np.isfinite(d).all() for d in data),'invalid lens result')
+    return data
+
+
+def fit(samples,eye,style,side):
+    # Register three early observations by their target, never by a detected
+    # pupil. Seek the shared dark-to-light limbus on both sides of that ray.
+    r,h=eye[2:4]
+    radius=style[2]
+    trial=np.linspace(.76,1.24,25)
+    sectors=[]
+    pigments=[]
+    for row,uv,pixels in samples:
+        patch=Patch(uv,eye,pixels)
+        x,y=row[44+3*side:46+3*side]*1.14*r
+        def read(offset,vertical):
+            q=(x+radius*offset)/r
+            b=(y+radius*vertical)/h
+            rgb,ok=patch.sample(q.ravel(),b.ravel())
+            exposed=(abs(b)<.75*(1-q*q))&(ok.reshape(b.shape)>.99)
+            return rgb.reshape(*b.shape,3),exposed
+        arc=np.linspace(-.27,.27,11)
+        a=np.stack([np.cos(arc),-np.cos(arc)])[:,None,:]
+        b=np.sin(arc)[None,None,:]
+        def ring(rho):
+            return read(rho*a,rho*np.broadcast_to(b,a.shape))
+        hi,valid=ring(trial[None,:,None]+.10)
+        lo,covered=ring(trial[None,:,None]-.11)
+        weight=(valid&covered).astype(float)
+        response=np.clip(gray(hi-lo),-32,70)
+        sectors.append((weight*response).sum(-1)/np.maximum(5,weight.sum(-1)))
+        color,ok=ring(np.linspace(.56,.83,11)[None,:,None])
+        pigments.append(color[ok])
+    signal=np.median(sectors,0)
+    cost=signal.mean(0)+.26*signal.min(0)-21*((trial-1)/.24)**2
+    radius=radius*trial[np.argmax(cost)]
+    swatch=np.concatenate(pigments)
+    require(len(swatch)>12,'insufficient iris samples')
+    color=np.median(swatch,0)
+    # Preserve actor hue under changing exposure. Reject clipped highlights.
+    tint=np.clip((color+13)/(gray(color)+13),.54,1.52)
+    # Keep a bounded texture from the actor's own material. Reject the
+    # original highlights, pupils and the lashes at the aperture boundary.
+    row,uv,pixels=samples[0]
+    tile=Patch(uv,eye,pixels)
+    level=gray(tile.rgb)
+    signal=(level-blur(level,2.4))/(gray(color)+24)
+    tile.rgb=np.clip(signal,-.24,.24)*(1-smooth((level-gray(color)-18)/32))
+    offset=row[44+3*side:46+3*side]*1.14*r
+    return float(radius),tint.astype('f'),tile,offset
+
+
+def footprint(q,b,pts,r,h):
+    # Four pixel quadrants in the camera plane. Transport them with the
+    # local screen-to-eye Jacobian, including shear on the receding side.
+    i,j=pts
+    def taps(v,unit):
+        y,x=v.shape
+        du=(v[i,np.minimum(j+1,x-1)]-v[i,np.maximum(j-1,0)])*.125
+        dv=(v[np.minimum(i+1,y-1),j]-v[np.maximum(i-1,0),j])*.125
+        # Do not integrate across a mesh seam into another surface.
+        ok=np.maximum(abs(du),abs(dv))*unit<=1.
+        return v[pts]+np.stack([-du-dv,du-dv,-du+dv,du+dv])*ok
+    return taps(q,r).ravel(),taps(b,h).ravel()
+
+
+def coordinates(field,eye,radius,ctrl):
+    r,h=eye[2:4]
+    q,b=local(field,eye)
+    pts=np.nonzero((abs(q)<1.05)&(abs(b)<1.17))
+    q,b=footprint(q,b,pts,r,h)
+    a=np.stack((q*r,b*h),1)
+    center=ctrl[:2]*1.14*r
+    rays=(a-center)/(SCALE*radius)+ctrl[6:8]
+    return pts,q,b,rays
+
+
+def illuminate(old,field,grid,hit,ctrl,eye,row,lights,material,sky):
+    pts,q,b,_=grid
+    x,y,nx,ny,nz,ci=hit.T
+    valid=ci>0
+    normal=hit[:,2:5]
+    arch=np.maximum(0,1-q*q)
+    top=-arch*(1-.21*row[14])
+    lower=arch*(1-.55*row[14])
+    gate=smooth((b-top+.045)/.39)*smooth((lower-b+.045)/.34)*smooth((1-abs(q))/.36)
+    shade=.18+.82*smooth((b-top)/1.47)
+    # Normalize paraxial magnification once. One radius for pupil, stroma
+    # and limbus. Glints see the front surface instead of the iris plane.
+    px,py=np.stack([x,y])*SCALE/(1-DEPTH*(1-1/INDEX))
+    rho=np.where(valid,np.hypot(px,py),2.)
+    mask=smooth((1.14-rho)/.27)
+    key,fill=lights
+    skin=(b>lower+.1)&(abs(q)<.65)
+    require(skin.any(),'missing exposure rim')
+    old=np.tile(old,(4,1))
+    value=gray(old)
+    local_light=np.median(value[skin])
+    visible=np.tile(1-.70*field[pts][:,6],4)
+    energy=(.039+.26*min(.57,local_light)+.10*key[3]*visible+.055*fill[3])
+    falloff=(1-.57*q*q)*shade
+    sclera=energy*falloff*np.clip(.75+.25*value/np.maximum(energy*falloff,.015),.7,1.23)
+    base=sclera[:,None]*[1.04,1.,.96]
+    pupil=smooth((rho-row[19]+.135)/.25)
+    rim=smooth((1.02-rho)/.24)
+    band=.32+.68*rim
+    scatter=(.76+.37*smooth(.5+.76*py-.43*px*key[0]))*(.64+.59*key[3]*visible)
+    radius,tint,tile,offset=material
+    q0,b0=(offset[0]+radius*px)/eye[2],(offset[1]+radius*py)/eye[3]
+    detail,seen=tile.sample(q0,b0)
+    fibres=1+detail*seen*smooth((.94-q0*q0-abs(b0))/.48)
+    pigment=(.063*pupil*scatter*band*shade*fibres)[:,None]*tint**1.72
+    pigment+=.0016
+    rgb=base+(pigment-base)*mask[:,None]
+    # The two scene lights reflect off the same normals. Both highlights
+    # disappear at the limb and are shadowed by the upper lid.
+    t=eye[4];c,s=np.cos(t),np.sin(t)
+    reflection=np.zeros_like(rgb)
+    for light,color,power in ((key,[1.,.81,.58],1.58),(fill,[.66,.83,1.],1.48)):
+        a,d,z,flux,width=light
+        half=ctrl[3:6]+[a*c+s*d,d*c-s*a,z]
+        half/=np.linalg.norm(half)
+        spread=np.hypot(width,.056)
+        lobe=np.exp(-.5*((normal-half)**2).sum(1)/spread**2)
+        reflection+=(flux*power*lobe)[:,None]*color
+    fresnel=.021+.979*(1-np.minimum(ci,1))**5
+    # A finite strip of reflected sky moves across the cornea in stage
+    # space. Its RGB is measured from this frame's exposed background.
+    ray=2*ci[:,None]*normal-ctrl[3:6]
+    u=c*ray[:,0]-s*ray[:,1]
+    v=s*ray[:,0]+c*ray[:,1]
+    yaw,pitch,roll=np.deg2rad(row[[1,34,35]])
+    across=u*np.cos(yaw)+ray[:,2]*np.sin(yaw)
+    down=v*np.cos(pitch)+(ray[:,2]*np.cos(yaw)-u*np.sin(yaw))*np.sin(pitch)
+    sx=across*np.cos(roll)-down*np.sin(roll)
+    sy=across*np.sin(roll)+down*np.cos(roll)
+    horizon=smooth((sy+.51)/.17)*smooth((-.07-sy)/.105)
+    pane=np.exp(-.5*(((sx+.17)/.122)**2+((sy+.235)/.117)**2))
+    strip=np.exp(-.5*((sy+.26)/.23)**2)
+    reflection+=((.047*strip+.43*pane)*horizon)[:,None]*sky
+    coat=reflection*(visible*(.58+.42*shade)*valid*np.minimum(2.1,fresnel/.021))[:,None]
+    # Preserve local contrast and the registered limbus. Reduce the
+    # diffusion layer at grazing angles. Do not paint a second white spot
+    # over an existing reflection. Integrate radiance before encoding.
+    mix=gate*(.12+.34*mask)*(.35+.65*ci**2)
+    gloss=gate*(1-smooth((value-.14)/.35))
+    sample=old+(rgb-old)*mix[:,None]+coat*gloss[:,None]
+    return np.clip(sample.reshape(4,-1,3).mean(0),0,1)
+
+
+class Cornea:
+    def __init__(self,nex,tmp,chart,rows,load):
+        self.nex,self.tmp,self.chart,self.rows=nex,tmp,chart,rows
+        self.controls=chief(nex,tmp,chart.rig,rows)
+        self.light=lamps(nex,tmp,rows)
+        start=next(k for k,r in enumerate(rows) if r[0]==chart.role)
+        end=next((k for k in range(start,len(rows)) if rows[k,0]!=chart.role),len(rows))
+        front=[k for k in range(start,end) if abs(rows[k,1])<5 and rows[k,11]<=.04]
+        require(len(front)>=3,'missing front apertures')
+        ticks=[front[0],front[len(front)//2],front[-1]]
+        samples=[(rows[k],full(chart.sample(rows[k])),load(k)) for k in ticks]
+        eyes=zip(chart.rig['eyes'],chart.style['eyes'])
+        self.fits=[fit(samples,e,a,i) for i,(e,a) in enumerate(eyes)]
+        self.proof=dict(views=ticks,radii=[f[0] for f in self.fits],
+                        tint=[f[1].tolist() for f in self.fits],index=INDEX,depth=DEPTH,scale=SCALE,
+                        samples_per_pixel=4)
+
+    def frame(self,k,rgb,disks):
+        row=self.rows[k]
+        require(row[0]==self.chart.role and row[11]<=.04,'expected an open aperture')
+        field=full(self.chart.sample(row))
+        eyes=self.chart.rig['eyes']
+        controls=self.controls[k]
+        grids=[coordinates(field,e,f[0],c) for e,f,c in zip(eyes,self.fits,controls)]
+        hits=trace(self.nex,self.tmp,[g[-1] for g in grids],controls)
+        scene=rgb[::6,::6][field[::6,::6,5]<.03]
+        require(len(scene)>40,'missing night background')
+        sky=.64*np.array([.69,.83,1.])+.36*np.percentile(scene,92,axis=0)/210
+        dst=expose_globe(rgb,field,self.chart.rig,disks,row,self.chart.style)
+        for g,d,c,e,fit in zip(grids,hits,controls,eyes,self.fits):
+            old=(dst[g[0]].astype('f')/255)**2.2
+            new=illuminate(old,field,g,d,c,e,row,self.light[k],fit,sky)
+            dst[g[0]]=np.rint(255*new**(1/2.2)).astype('uint8')
+        return dst,int((dst!=rgb).any(axis=-1).sum())

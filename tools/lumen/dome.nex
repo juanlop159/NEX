@@ -1,0 +1,22 @@
+# Trace the two apertures in one invocation. Ray positions are packed in
+# pairs in the plane z=0 at the apex, in units of the dome radius.
+use "../../lib/json.nex";
+fn main() {
+    let spec=json_parse(read("dome.json"));
+    assert(len(spec)==4);
+    let i=0;
+    while i<2 {
+        let v=spec[i];assert(len(v)==7);
+        let axis=array(3);let view=array(3);
+        let j=0;
+        while j<3 {axis[j]=v[j];view[j]=v[j+3];j=j+1;}
+        let n=v[6]*2;
+        let path=concat("rays",text(i));
+        assert(n>0 && n<=349524 && file_size(path)==4*n);
+        let xy=tensor_widen(read_range(path,0,n*4),0,"F32",n);
+        let hit=ray_dome(xy,axis,view,spec[2],spec[3]);
+        write_text(concat("hits",text(i)),tensor_pack_f32(hit));
+        i=i+1;
+    }
+    return 0;
+}
