@@ -1,0 +1,118 @@
+name: NEX night lighting and assistant delivery
+on:
+  push:
+    branches: [beta/lumen-nocturna]
+    paths: ['.github/workflows/lumen-night.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONUNBUFFERED: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  NEX_CPU_WEIGHTS: stream
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+jobs:
+  check:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build the checkout and verify scene preflight
+        run: |
+          mkdir evidence
+          mkdir -p bin
+          git rev-parse HEAD > evidence/commit.txt
+          uname -m > evidence/arch.txt
+          case "$(uname -m)" in
+            aarch64) exe=bin/nex-linux-arm64 ;;
+            x86_64) exe=bin/nex-linux-amd64 ;;
+            *) exit 1 ;;
+          esac
+          echo "EXE=$exe" >> "$GITHUB_ENV"
+          go test -tags=nexscene ./...
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$exe" ./cmd/nex
+          "$exe" version
+          sha256sum "$exe" tests/axis_check.py tests/axis_measure.py tools/axis/study/measure.json > evidence/inputs.sha256
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version > evidence/codec.txt
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/toma_check.py "$exe"
+      - name: Compare 1120 light vectors and relight five original frames
+        run: python tests/lumen_night.py "$EXE" evidence/frames > evidence/optics.json
+      - name: Verify a lossless soundtrack against NEX and the previous video
+        run: |
+          python tests/lumen_print.py evidence/frames/kit > evidence/print.json
+          python tools/lumen/print_audio.py evidence/frames/kit > evidence/file.json
+          python tools/lumen/print_audio.py evidence/frames/kit --verify > evidence/read.json
+          cmp evidence/file.json evidence/read.json
+          python tests/lumen_audio.py tools/axis/study > evidence/native.json
+          python tests/creator_pcm_check.py tools/axis/study --verify tools/beacon/study/pcm.json
+          sha256sum -c evidence/inputs.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lights-${{ matrix.runner }}-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: evidence/
+      - name: Prepare pinned public assets on the independent ARM64 worker
+        if: matrix.runner == 'ubuntu-24.04-arm'
+        run: |
+          mkdir output
+          git rev-parse HEAD > output/commit.txt
+          python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+          python tools/neural/probe.py --backend cpu --nex "$EXE" --weights "$RUNNER_TEMP/models" > output/probe.json
+      - name: Create two characters from text, interrupt, resume and deliver
+        if: matrix.runner == 'ubuntu-24.04-arm'
+        run: |
+          test ! -e "$RUNNER_TEMP/cast"
+          shoot() {
+            ./toma 'Nai Eli tren+asiente+pulso+bruma' --cache "$RUNNER_TEMP/cast" --weights "$RUNNER_TEMP/models" "$@"
+          }
+          shoot > output/plan.json
+          shoot --cpu 292 -o output/set --pause 43 > output/paused.json
+          cp output/set/turn/progress.json output/checkpoint.json
+          sha256sum output/set/turn/frame_*.png > output/first.sha256
+          test "$(wc -l < output/first.sha256)" -eq 43
+          shoot --cpu 292 -o output/set --resume > output/complete.json
+          sha256sum -c output/first.sha256
+          python tests/toma_check.py "$EXE" --job output/set
+          python tools/lumen/print_audio.py output/set/kit > output/file.json
+          python tools/lumen/print_audio.py output/set/kit --verify > output/read.json
+          cmp output/read.json output/file.json
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.runner == 'ubuntu-24.04-arm'
+        with:
+          name: scene-arm64-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            output/*.txt
+            output/*.sha256
+            output/*.json
+            output/set/request.json
+            output/set/scene/*/result.json
+            output/set/scene/*/film.mp4
+            output/set/turn/result.json
+            output/set/turn/frame_158.png
+            output/set/turn/frame_170.png
+            output/set/kit/
+            ${{ runner.temp }}/cast/plate-*/plate.json
+            ${{ runner.temp }}/cast/orbit-*/side.json

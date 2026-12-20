@@ -1,0 +1,106 @@
+{
+  "hosts": {
+    "aarch64": {
+      "commit": "7c6fa2c07eb3d15865a086767f4d316ef7cd0a40",
+      "legacy_aac_delta": {
+        "-2": -1,
+        "-3": 0
+      },
+      "print": {
+        "sha256": "083d2f3f311ec9db04061603292bd960f279097d81c33a49a6aa6d8f660e0651",
+        "frames": 280,
+        "samples": 672000,
+        "bytes": 3719209,
+        "pcm_sha256": "7bf999780a65b724303c1f66b58a891cc6ec6d939fe988bc6894bcc4ad493696",
+        "h264_sha256": "9ae622a27d2869a162a6a5c970f8cb67d4f33140cceca7d158b6dd0bfe4b075f"
+      },
+      "stems": {
+        "resonance": "7a9f7b527aa691b6ed6ca0e6d2f9494f9e3e773324a75cc392c809341c692e64",
+        "air": "d59dca1e9d0345f68f4cdf0f5c754d70778b2108e8a7147ef8e5b00534bdf1a4",
+        "music": "7506ded4c36c2e0b3c419cb8ef4ed50f6e65ef75e72ab312773f20d499b11a30",
+        "accent": "6008a92d8974f15a72eeee6cdbbde8d56e8636abd3c7568fc60d34bd471df4e8"
+      },
+      "optics": {
+        "night.py": "6620397b235c465bbf90ec3651a63c0dba68dfdfa02bdbfbcec9e02a19bbd890",
+        "scatter.nex": "2a13f5d0f1bed028cf1b1d3154195fe04f1ea73fb64a36f1031e54889499f94f",
+        "socket.nex": "d2b40ee518d6790348285a94b9697e0d9fe0915c32ac61b5bf72bcb33717e476",
+        "continuity.py": "56ee57da71879f1101a252644ebfdd9c4d4cd46b4845668e8db84ed471588432"
+      },
+      "nex": "37c3af2800c5f53c5f116a13b18666b23fcfbdaf901db9cebfdd03d6f1d7d703",
+      "peak": 4.440892098500626e-16
+    },
+    "x86_64": {
+      "commit": "7c6fa2c07eb3d15865a086767f4d316ef7cd0a40",
+      "legacy_aac_delta": {
+        "-2": -646,
+        "-3": -956
+      },
+      "print": {
+        "sha256": "083d2f3f311ec9db04061603292bd960f279097d81c33a49a6aa6d8f660e0651",
+        "frames": 280,
+        "samples": 672000,
+        "bytes": 3719209,
+        "pcm_sha256": "7bf999780a65b724303c1f66b58a891cc6ec6d939fe988bc6894bcc4ad493696",
+        "h264_sha256": "9ae622a27d2869a162a6a5c970f8cb67d4f33140cceca7d158b6dd0bfe4b075f"
+      },
+      "stems": {
+        "resonance": "7a9f7b527aa691b6ed6ca0e6d2f9494f9e3e773324a75cc392c809341c692e64",
+        "air": "d59dca1e9d0345f68f4cdf0f5c754d70778b2108e8a7147ef8e5b00534bdf1a4",
+        "music": "7506ded4c36c2e0b3c419cb8ef4ed50f6e65ef75e72ab312773f20d499b11a30",
+        "accent": "6008a92d8974f15a72eeee6cdbbde8d56e8636abd3c7568fc60d34bd471df4e8"
+      },
+      "optics": {
+        "night.py": "6620397b235c465bbf90ec3651a63c0dba68dfdfa02bdbfbcec9e02a19bbd890",
+        "scatter.nex": "2a13f5d0f1bed028cf1b1d3154195fe04f1ea73fb64a36f1031e54889499f94f",
+        "socket.nex": "d2b40ee518d6790348285a94b9697e0d9fe0915c32ac61b5bf72bcb33717e476",
+        "continuity.py": "56ee57da71879f1101a252644ebfdd9c4d4cd46b4845668e8db84ed471588432"
+      },
+      "nex": "156dccfbc18a54af92e8d4d59c7e4ed1fd51804b7bc787bcf8f02d2275087668",
+      "peak": 4.440892098500626e-16
+    },
+    "local": {
+      "print": {
+        "sha256": "083d2f3f311ec9db04061603292bd960f279097d81c33a49a6aa6d8f660e0651",
+        "frames": 280,
+        "samples": 672000,
+        "bytes": 3719209,
+        "pcm_sha256": "7bf999780a65b724303c1f66b58a891cc6ec6d939fe988bc6894bcc4ad493696",
+        "h264_sha256": "9ae622a27d2869a162a6a5c970f8cb67d4f33140cceca7d158b6dd0bfe4b075f"
+      },
+      "stems": {
+        "resonance": "7a9f7b527aa691b6ed6ca0e6d2f9494f9e3e773324a75cc392c809341c692e64",
+        "air": "d59dca1e9d0345f68f4cdf0f5c754d70778b2108e8a7147ef8e5b00534bdf1a4",
+        "music": "7506ded4c36c2e0b3c419cb8ef4ed50f6e65ef75e72ab312773f20d499b11a30",
+        "accent": "6008a92d8974f15a72eeee6cdbbde8d56e8636abd3c7568fc60d34bd471df4e8"
+      },
+      "optics": {
+        "night.py": "6620397b235c465bbf90ec3651a63c0dba68dfdfa02bdbfbcec9e02a19bbd890",
+        "scatter.nex": "2a13f5d0f1bed028cf1b1d3154195fe04f1ea73fb64a36f1031e54889499f94f",
+        "socket.nex": "d2b40ee518d6790348285a94b9697e0d9fe0915c32ac61b5bf72bcb33717e476",
+        "continuity.py": "56ee57da71879f1101a252644ebfdd9c4d4cd46b4845668e8db84ed471588432"
+      },
+      "nex": "bf9037eecb422da9a1becf7660eb854b8093897a6b43fea187bd0ce7e6e75852",
+      "peak": 4.440892098500626e-16
+    }
+  },
+  "differences": {
+    "aarch64/x86_64": {
+      "values": 4181760,
+      "different": 4,
+      "maximum": 1,
+      "exact": 2
+    },
+    "aarch64/local": {
+      "values": 4181760,
+      "different": 1,
+      "maximum": 1,
+      "exact": 4
+    },
+    "x86_64/local": {
+      "values": 4181760,
+      "different": 3,
+      "maximum": 1,
+      "exact": 3
+    }
+  }
+}

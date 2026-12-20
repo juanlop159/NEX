@@ -1,0 +1,112 @@
+{
+  "encoding": "o200k_base",
+  "backend": "metal",
+  "comparison": "two warm renders, 0 U-Net",
+  "results": {
+    "stages": {
+      "messages": [
+        {
+          "command": "./lumen 'ciro nai muelle cuerdas+pulso+bruma' --new 'adult man with hazel eyes wide open, short black hair, neat short beard, dark linen shirt' --cache \"$C\"",
+          "reply": "{\"pair\":[\"ciro\",\"nai\"],\"frames\":280,\"max_unet\":0}",
+          "diagnostics": "",
+          "input": 47,
+          "output": 19,
+          "stderr": 0
+        },
+        {
+          "command": "./lumen 'ciro nai muelle cuerdas+pulso+bruma' --new 'adult man with hazel eyes wide open, short black hair, neat short beard, dark linen shirt' --cache \"$C\" --metal 0 -o s",
+          "reply": "{\"frames\":280,\"resumed\":0,\"unet\":0}",
+          "diagnostics": "candidate 0 no frontal face\ncandidate 1 no frontal face\ncandidate 2 no eye pair",
+          "input": 54,
+          "output": 15,
+          "stderr": 20
+        },
+        {
+          "command": "./noche s --cache \"$C\" -o t",
+          "reply": "{\"frames\":280,\"resumed\":0,\"unet\":0}",
+          "diagnostics": "",
+          "input": 12,
+          "output": 15,
+          "stderr": 0
+        },
+        {
+          "command": "./entrega t -o k",
+          "reply": "{\"files\":9,\"unet\":0}",
+          "diagnostics": "",
+          "input": 7,
+          "output": 10,
+          "stderr": 0
+        }
+      ],
+      "with_plan": 199,
+      "render": 133,
+      "seconds": 190.15461504086852
+    },
+    "toma": {
+      "messages": [
+        {
+          "command": "./toma 'ciro nai muelle cuerdas+pulso+bruma' --new 'adult man with hazel eyes wide open, short black hair, neat short beard, dark linen shirt' --cache \"$C\"",
+          "reply": "{\"pair\":[\"ciro\",\"nai\"],\"frames\":280,\"max_unet\":0}",
+          "diagnostics": "",
+          "input": 47,
+          "output": 19,
+          "stderr": 0
+        },
+        {
+          "command": "./toma 'ciro nai muelle cuerdas+pulso+bruma' --new 'adult man with hazel eyes wide open, short black hair, neat short beard, dark linen shirt' --cache \"$C\" --metal 0 -o set",
+          "reply": "{\"files\":9,\"unet\":0}",
+          "diagnostics": "candidate 0 no frontal face\ncandidate 1 no frontal face\ncandidate 2 no eye pair",
+          "input": 54,
+          "output": 10,
+          "stderr": 20
+        }
+      ],
+      "with_plan": 150,
+      "render": 84,
+      "seconds": 294.8622923330404
+    }
+  },
+  "media": {
+    "music.wav": "a15d1f49b0253338e208c3f194095fb48aa51ffc7345a68f59b78d2fbc1b18cd",
+    "frame_214.png": "d045e270f525b8bad3288ba881f02e395d53634070ae908e46591f4013b20554",
+    "frame_149.png": "0a85e968bf320b215794a65fb762f0cbc2253ae7104af3e1b3a063262493a1b9",
+    "film.mp4": "03ba87c6d33a8579a8eb5dad4a6ed845d6ca96a6338798db13d964454b3c4bb0",
+    "resonance.wav": "eca21c27440d6e6f01dbe8b3787c3b56fe834de6ef81c69f4309192659213e94",
+    "frame_066.png": "df236c836bde6ad4669365420cae2c6cdf003010cd501691fb73895ca16e09b9",
+    "air.wav": "703a7e2a1e47fa4ccfd6b4a21bb55c72e5da2ba282389ca3a15e988594b01f0e",
+    "frame_142.png": "a6afdd64ab6d60b69eaefbf503a8c00e90098de9f3f71c09b1e9c7c0249879c4",
+    "accent.wav": "3438a763dffcd5aa17e2f8377cb46f49c87933a711c2803c15409102e9e69af3"
+  },
+  "frame_sets": [
+    "aa7bf7a4d80e2d76e46e5e5a92305298b1443fbafa12042a7b92c9c88eb125e0",
+    "b226eb183ce73e6ca03c65024e3e7ca177de6a6d4f02baae777761778a38de15",
+    "30fca064b0c1976751f4144bcfa692f224cee0a60ed3998d225330c7c5ca5e88"
+  ],
+  "photos": [
+    {
+      "file": "frame_066.png",
+      "ms": 3300,
+      "sample": 158400,
+      "tick": 66
+    },
+    {
+      "file": "frame_142.png",
+      "ms": 7100,
+      "sample": 340800,
+      "tick": 142
+    },
+    {
+      "file": "frame_149.png",
+      "ms": 7450,
+      "sample": 357600,
+      "tick": 149
+    },
+    {
+      "file": "frame_214.png",
+      "ms": 10700,
+      "sample": 513600,
+      "tick": 214
+    }
+  ],
+  "nex": "bf9037eecb422da9a1becf7660eb854b8093897a6b43fea187bd0ce7e6e75852"
+}
