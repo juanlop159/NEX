@@ -20,4 +20,11 @@ if __name__=='__main__':
             assert 0<b<a
             summary[name+('_directed' if directed else '_natural')]=dict(
                 commands=[request,compact],tokens=[a,b],saved_percent=round(100*(a-b)/a,1))
+    for mode,opts in [('iris',''),('iris_inner',' --anillo')]:
+        suffix=opts+' --film -o ojos'
+        long='./iris cine/set cine/actuacion'+suffix
+        short='./iris cine'+suffix
+        a,b=(len(codec.encode_ordinary(s)) for s in (long,short))
+        assert 0<b<a
+        summary[mode]=dict(commands=[long,short],tokens=[a,b],saved_percent=round(100*(a-b)/a,1))
     print(json.dumps(dict(codec=codec.name,tiktoken=tiktoken.__version__,counts=summary),separators=(',',':')))

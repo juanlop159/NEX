@@ -1,0 +1,487 @@
+{
+  "base": "7592fcdd7f62539907bd078b898cbdeb0ad99e51",
+  "layer_tests": {
+    "interpret": {
+      "lamp_error": 2.7755575615628914e-17,
+      "pigment_change": 0.010789328358850658,
+      "probe_error": 1.4761292854714725e-08,
+      "probes": 78,
+      "rays": 288,
+      "xy_error": 1.1095005969519178e-08
+    },
+    "run": {
+      "lamp_error": 2.7755575615628914e-17,
+      "pigment_change": 0.010789328358850658,
+      "probe_error": 1.4761292854714725e-08,
+      "probes": 78,
+      "rays": 288,
+      "xy_error": 1.1095005969519178e-08
+    }
+  },
+  "nex": "d1024a11ad16c9e17af7f446d7a7d55006585b190df9c55dec42591a377100ac",
+  "platform": "macOS Apple Silicon",
+  "samples": {
+    "anillo-057.png": "eed8d29638a8b299af2e02276da8be8984148fa24df2ae4745f9be26846b2d00",
+    "anillo-078.png": "b0211a221d10500a52b6132ac08c31769dbbd9324dedfbe3600938b9fd58c894",
+    "anillo-120.png": "d4e7747e52280b672eaa6b6a03e3861b7f85f53fffedef29f759b72f8a826d1d",
+    "anillo-156.png": "2738ca10b0f85423aa86b870081d3aa6c9a944362e5f9de257a64d44a8470290"
+  },
+  "studies": {
+    "anden": {
+      "before": {
+        "rss_bytes": 192135168,
+        "wall_s": 138.28
+      },
+      "checks": {
+        "eye_samples": 214,
+        "format": "ffv1/bgr0+pcm_s16le",
+        "front": 75,
+        "median_condition": [
+          1.2928229570323853,
+          1.0000000000000002
+        ],
+        "pcm_sha256": "7ed8739252b34c876ec54aa1ae01ecb8958cfd042f3a6d456ad64b685f8fd9da",
+        "pixels": 23469,
+        "protected_lids": 30,
+        "rgb24_sha256": "0762883b9dec1795fc3428a377d893213b15233c4a228fc6d45d53ddbba266f0",
+        "verified_frames": 280,
+        "verified_samples": 672000,
+        "visible_changes": [
+          75,
+          74
+        ]
+      },
+      "media": {
+        "candidate": "optimizado",
+        "candidate_receipt": "c9086cb6e28329b8cbd0607acab57a739f74024235c83febc1f11079c67a80a9",
+        "film": "023cf0db99fee42e5e161a175d94dcd14e0549dbf2868647336f5d5efa07295d",
+        "master": "2568f4c821b59ca0f3ece095411ca2f61fc695942aebc0206d6a1d7a8d6cfed2",
+        "source": "anden",
+        "source_receipt": "6a3fdb7fa454387416035fd4e02d2c51d5c6598f3fc574fe8a6d0aa12f8f7fa1",
+        "verified": 287
+      },
+      "programs": {
+        "bundle.nex": "93c52b513b33bdab6285ad79477dd4ba33ece2abeb63991fdb28847cfb53c35c",
+        "bundle.py": "89da9cddd76c101a0429bd29d3d1f1030b8f5d2d9167548547a642e86905b1e8",
+        "cap.py": "ef97cd4359f532114c941a3d1ce398ded29ee61949df00b8a1697c9280d8572b",
+        "dome.nex": "3cf0c076a4635d35799a03205fbbd996cd718866faca05eacffc6e19fe605071",
+        "iris": "434414c157dec637d2732dc8e13951da43bb00a000c43976bf4ba782a3af9da5",
+        "stroma.nex": "8fc0b0931c00e9664c3258f2b36ca1e9dea622714b25f0ef55869851e215e046",
+        "stroma.py": "33ba79881cd2fe08a1950f7d09648b7a292db627fd334031788115b0d6bf1a0a",
+        "tear.nex": "bf266922c14a8fc119b47099154ff0122886f7147dfc081f8f2a14f87ce58631",
+        "tear.py": "59a99fbcea32d1bbf73c4af36b3a291fb4287faf10371438016f9a60debdd8f9"
+      },
+      "shared": {
+        "rss_bytes": 195035136,
+        "wall_s": 94.41
+      },
+      "vision": {
+        "mp4": {
+          "people": {
+            "eli": {
+              "motion": {
+                "max": 2.2094750681563307,
+                "mean": 0.6837806819194979,
+                "open": 118,
+                "p95_velocity_error": 2.0924448946470213,
+                "pairs": 113,
+                "velocity_error": 0.9346678079956726,
+                "worst_end_tick": 224
+              },
+              "n": 32,
+              "pupil_shift_px": 0.8761,
+              "reference": 4.56858441978693,
+              "score": 4.595784734934568
+            },
+            "mara": {
+              "motion": {
+                "max": 2.2601269404371287,
+                "mean": 0.5604714560517475,
+                "open": 132,
+                "p95_velocity_error": 2.0743395970539855,
+                "pairs": 127,
+                "velocity_error": 0.7897449855055206,
+                "worst_end_tick": 186
+              },
+              "n": 41,
+              "pupil_shift_px": 0.8767,
+              "reference": 2.185761602913461,
+              "score": 2.092950059146416
+            }
+          },
+          "unchanged_open": {
+            "changed_rgb": 36,
+            "frames": 101,
+            "max_px": 1.599096688156889,
+            "mean_px": 0.2548795464368348
+          }
+        },
+        "png": {
+          "people": {
+            "eli": {
+              "motion": {
+                "max": 1.892368472497672,
+                "mean": 0.3290788397358825,
+                "open": 118,
+                "p95_velocity_error": 1.4913874785998567,
+                "pairs": 113,
+                "velocity_error": 0.4232360614593941,
+                "worst_end_tick": 222
+              },
+              "n": 32,
+              "pupil_shift_px": 0.7205,
+              "reference": 4.058216579258442,
+              "score": 4.0951040126383305
+            },
+            "mara": {
+              "motion": {
+                "max": 1.6108782039398057,
+                "mean": 0.30424446102094227,
+                "open": 132,
+                "p95_velocity_error": 1.5396105379574327,
+                "pairs": 127,
+                "velocity_error": 0.42752193467974947,
+                "worst_end_tick": 168
+              },
+              "n": 41,
+              "pupil_shift_px": 0.5818,
+              "reference": 2.188011125820439,
+              "score": 2.195290334341003
+            }
+          },
+          "unchanged_open": {
+            "changed_rgb": 0,
+            "frames": 101,
+            "max_px": 0.0,
+            "mean_px": 0.0
+          }
+        }
+      }
+    },
+    "iris": {
+      "before": {
+        "rss_bytes": 194002944,
+        "wall_s": 137.71
+      },
+      "checks": {
+        "eye_samples": 214,
+        "format": "ffv1/bgr0+pcm_s16le",
+        "front": 75,
+        "median_condition": [
+          1.2928229570323853,
+          1.0000000000000002
+        ],
+        "pcm_sha256": "7ed8739252b34c876ec54aa1ae01ecb8958cfd042f3a6d456ad64b685f8fd9da",
+        "pixels": 52153,
+        "protected_lids": 30,
+        "rgb24_sha256": "5ed26d4dd4fac33b706798af8ab89b3f858445d1848ac01ed852a10532518d63",
+        "verified_frames": 280,
+        "verified_samples": 672000,
+        "visible_changes": [
+          76,
+          76
+        ]
+      },
+      "media": {
+        "candidate": "iris-original",
+        "candidate_receipt": "4d7a0f19edbfaa6da46c402de9055f88fcaff4fe46246b7740e1edc70190dc04",
+        "film": "35c90c60e32f237f9b6453dd18a258f8a93c5d95e1cc372abf29919645838ea6",
+        "master": "f5d93bf550e616466256c43d3d8ee3393773af37a339bb2119fcc7fb91f62fcf",
+        "source": "iris-video",
+        "source_receipt": "5eece77c20727e0cd832989a812f76eae2f3fdbe3f5919d4c5b48f0154c60229",
+        "verified": 287
+      },
+      "programs": {
+        "bundle.nex": "93c52b513b33bdab6285ad79477dd4ba33ece2abeb63991fdb28847cfb53c35c",
+        "bundle.py": "89da9cddd76c101a0429bd29d3d1f1030b8f5d2d9167548547a642e86905b1e8",
+        "cap.py": "ef97cd4359f532114c941a3d1ce398ded29ee61949df00b8a1697c9280d8572b",
+        "iris": "434414c157dec637d2732dc8e13951da43bb00a000c43976bf4ba782a3af9da5"
+      },
+      "shared": {
+        "rss_bytes": 195592192,
+        "wall_s": 92.05
+      },
+      "vision": {
+        "mp4": {
+          "people": {
+            "eli": {
+              "motion": {
+                "max": 3.110489573988033,
+                "mean": 0.8058262248278184,
+                "open": 118,
+                "p95_velocity_error": 2.3686464997257604,
+                "pairs": 113,
+                "velocity_error": 1.0347698120993993,
+                "worst_end_tick": 113
+              },
+              "n": 32,
+              "pupil_shift_px": 1.0501,
+              "reference": 4.56858441978693,
+              "score": 4.64249412342906
+            },
+            "mara": {
+              "motion": {
+                "max": 2.846060893935718,
+                "mean": 0.7080561885032552,
+                "open": 132,
+                "p95_velocity_error": 2.260743160208044,
+                "pairs": 127,
+                "velocity_error": 0.9957517593461667,
+                "worst_end_tick": 158
+              },
+              "n": 41,
+              "pupil_shift_px": 0.9354,
+              "reference": 2.185761602913461,
+              "score": 2.190601529144659
+            }
+          },
+          "unchanged_open": {
+            "changed_rgb": 66,
+            "frames": 98,
+            "max_px": 1.944624390543738,
+            "mean_px": 0.48556289434220073
+          }
+        },
+        "png": {
+          "people": {
+            "eli": {
+              "motion": {
+                "max": 2.7300799906992483,
+                "mean": 0.4560849012251472,
+                "open": 118,
+                "p95_velocity_error": 1.7651826406149949,
+                "pairs": 113,
+                "velocity_error": 0.5214293895390885,
+                "worst_end_tick": 212
+              },
+              "n": 32,
+              "pupil_shift_px": 0.8789,
+              "reference": 4.058216579258442,
+              "score": 4.144871506839991
+            },
+            "mara": {
+              "motion": {
+                "max": 1.8361898132779149,
+                "mean": 0.3575618790957441,
+                "open": 132,
+                "p95_velocity_error": 1.531765392246996,
+                "pairs": 127,
+                "velocity_error": 0.43803819091049384,
+                "worst_end_tick": 160
+              },
+              "n": 41,
+              "pupil_shift_px": 0.6986,
+              "reference": 2.188011125820439,
+              "score": 2.2486340723386626
+            }
+          },
+          "unchanged_open": {
+            "changed_rgb": 0,
+            "frames": 98,
+            "max_px": 0.0,
+            "mean_px": 0.0
+          }
+        }
+      }
+    },
+    "muelle": {
+      "before": {
+        "rss_bytes": 188743680,
+        "wall_s": 142.37
+      },
+      "checks": {
+        "eye_samples": 214,
+        "format": "ffv1/bgr0+pcm_s16le",
+        "front": 75,
+        "median_condition": [
+          1.2917460865432144,
+          1.0000000000000002
+        ],
+        "pcm_sha256": "5c20b4e03d85a0cb1b9d8ad3bbc4077656f948599f2e9adc98c5fe5dccb4c966",
+        "pixels": 20532,
+        "protected_lids": 30,
+        "rgb24_sha256": "ac241a36ac26804d6b7e4d9308350b6c0992a0b36143224b7409e75b86f8b01a",
+        "verified_frames": 280,
+        "verified_samples": 672000,
+        "visible_changes": [
+          75,
+          74
+        ]
+      },
+      "media": {
+        "candidate": "rapido",
+        "candidate_receipt": "63049ba8b5e6a4584d0aa16c2d0171f4b3ccc0594c1f5c12f8c5b6ad3e42b66a",
+        "film": "358aa64c808afb4d843b489f2c5937d78b890a2c3cb7b47c6c52590300f95564",
+        "master": "78c1e5bb9e3b259a73d38c8310cda49a7ce0ac70f28c94923b5ffe2bbae689b9",
+        "source": "muelle",
+        "source_receipt": "645a3e2c52c25f8cbc2dc10076332f9c944db976c3e0f4e22fa294d5ef5e4786",
+        "verified": 287
+      },
+      "programs": {
+        "bundle.nex": "93c52b513b33bdab6285ad79477dd4ba33ece2abeb63991fdb28847cfb53c35c",
+        "bundle.py": "89da9cddd76c101a0429bd29d3d1f1030b8f5d2d9167548547a642e86905b1e8",
+        "cap.py": "ef97cd4359f532114c941a3d1ce398ded29ee61949df00b8a1697c9280d8572b",
+        "dome.nex": "3cf0c076a4635d35799a03205fbbd996cd718866faca05eacffc6e19fe605071",
+        "iris": "434414c157dec637d2732dc8e13951da43bb00a000c43976bf4ba782a3af9da5",
+        "stroma.nex": "8fc0b0931c00e9664c3258f2b36ca1e9dea622714b25f0ef55869851e215e046",
+        "stroma.py": "33ba79881cd2fe08a1950f7d09648b7a292db627fd334031788115b0d6bf1a0a",
+        "tear.nex": "bf266922c14a8fc119b47099154ff0122886f7147dfc081f8f2a14f87ce58631",
+        "tear.py": "59a99fbcea32d1bbf73c4af36b3a291fb4287faf10371438016f9a60debdd8f9"
+      },
+      "shared": {
+        "rss_bytes": 200507392,
+        "wall_s": 102.0
+      },
+      "vision": {
+        "mp4": {
+          "people": {
+            "eli": {
+              "motion": {
+                "max": 2.473130990090289,
+                "mean": 0.7476237212037657,
+                "open": 118,
+                "p95_velocity_error": 2.4030023730588264,
+                "pairs": 113,
+                "velocity_error": 0.949831701002847,
+                "worst_end_tick": 238
+              },
+              "n": 32,
+              "pupil_shift_px": 1.0014,
+              "reference": 4.029499642550945,
+              "score": 3.998092904686928
+            },
+            "luz": {
+              "motion": {
+                "max": 2.7492604514590617,
+                "mean": 0.5160580515321689,
+                "open": 132,
+                "p95_velocity_error": 1.8746428355617955,
+                "pairs": 127,
+                "velocity_error": 0.7082667525289714,
+                "worst_end_tick": 153
+              },
+              "n": 41,
+              "pupil_shift_px": 0.8378,
+              "reference": 3.063244063679765,
+              "score": 3.1446939924868142
+            }
+          },
+          "unchanged_open": {
+            "changed_rgb": 35,
+            "frames": 101,
+            "max_px": 2.084396992080491,
+            "mean_px": 0.2639627505225546
+          }
+        },
+        "png": {
+          "people": {
+            "eli": {
+              "motion": {
+                "max": 2.2452447149786505,
+                "mean": 0.3809573435380357,
+                "open": 118,
+                "p95_velocity_error": 1.624329128977,
+                "pairs": 113,
+                "velocity_error": 0.48706368094497204,
+                "worst_end_tick": 120
+              },
+              "n": 32,
+              "pupil_shift_px": 0.7657,
+              "reference": 4.006976801902056,
+              "score": 4.097730461508036
+            },
+            "luz": {
+              "motion": {
+                "max": 1.6369720009575455,
+                "mean": 0.24264359612932954,
+                "open": 132,
+                "p95_velocity_error": 1.1869433734594108,
+                "pairs": 127,
+                "velocity_error": 0.32083530285198275,
+                "worst_end_tick": 76
+              },
+              "n": 41,
+              "pupil_shift_px": 0.4926,
+              "reference": 2.852444369618486,
+              "score": 2.9376748582211936
+            }
+          },
+          "unchanged_open": {
+            "changed_rgb": 0,
+            "frames": 101,
+            "max_px": 0.0,
+            "mean_px": 0.0
+          }
+        }
+      }
+    }
+  },
+  "tokens": {
+    "from_line_directed": {
+      "commands": [
+        "./toma 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292 -o set && ./actuar set --solapa --contraplano -o actuacion && ./parpadeo set actuacion -o apertura && ./estreno set actuacion apertura --master -o kit",
+        "./estreno 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292 --solapa --master -o cine"
+      ],
+      "saved_percent": 54.5,
+      "tokens": [
+        66,
+        30
+      ]
+    },
+    "from_line_natural": {
+      "commands": [
+        "./toma 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292 -o set && ./actuar set --solapa -o actuacion && ./estreno set actuacion --master -o kit",
+        "./estreno 'Luz Eli muelle cuerdas+asiente+pulso' --cpu 292 --solapa --natural --master -o cine"
+      ],
+      "saved_percent": 34.7,
+      "tokens": [
+        49,
+        32
+      ]
+    },
+    "from_set_directed": {
+      "commands": [
+        "./actuar set --solapa --contraplano -o actuacion && ./parpadeo set actuacion -o apertura && ./estreno set actuacion apertura --master -o kit",
+        "./estreno set --solapa --master -o cine"
+      ],
+      "saved_percent": 70.0,
+      "tokens": [
+        40,
+        12
+      ]
+    },
+    "from_set_natural": {
+      "commands": [
+        "./actuar set --solapa -o actuacion && ./estreno set actuacion --master -o kit",
+        "./estreno set --solapa --natural --master -o cine"
+      ],
+      "saved_percent": 39.1,
+      "tokens": [
+        23,
+        14
+      ]
+    },
+    "iris": {
+      "commands": [
+        "./iris cine/set cine/actuacion --film -o ojos",
+        "./iris cine --film -o ojos"
+      ],
+      "saved_percent": 42.9,
+      "tokens": [
+        14,
+        8
+      ]
+    },
+    "iris_inner": {
+      "commands": [
+        "./iris cine/set cine/actuacion --anillo --film -o ojos",
+        "./iris cine --anillo --film -o ojos"
+      ],
+      "saved_percent": 35.3,
+      "tokens": [
+        17,
+        11
+      ]
+    }
+  }
+}

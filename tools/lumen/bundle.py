@@ -37,7 +37,7 @@ def adjust(rays,ctrl,matrix):
     return (rays-center)@matrix.T+center
 
 
-def render(lens,k,base,rows):
+def pair(lens,k,base,rows,*,stroma=False):
     # Rerun the native ray intersections, refraction, two lamps, shadow
     # and tear film. Eyelid coordinates and the fixation point stay put.
     row=lens.rows[k].copy()
@@ -53,12 +53,33 @@ def render(lens,k,base,rows):
     maps=metric(lens.nex,lens.tmp,measured)
     rows.extend(measured)
     rays=[adjust(g[-1],c,m) for g,c,m in zip(grids,controls,maps)]
-    hits,lights=trace(lens.nex,lens.tmp,rays,controls,stage=(lens.light[k],lens.angles),separate=True)
+    if stroma:
+        from stroma import split_trace
+        before,hits,lights=split_trace(lens,k,grids,controls,rays,replay=True)
+        earlier=lights
+    else:
+        before,earlier=trace(lens.nex,lens.tmp,[g[-1] for g in grids],controls,
+                             stage=(lens.light[k],lens.angles),separate=True)
+        hits,lights=trace(lens.nex,lens.tmp,rays,controls,stage=(lens.light[k],lens.angles),separate=True)
     dst=expose_globe(base,field,lens.chart.rig,lens.disks[k],row,lens.chart.style)
     shadow=window_shadow(lens.chart.body,row)
     films=prepare(lens.nex,lens.tmp,dst,field,grids,eyes,controls)
-    for g,d,refl,e,pigment,film,shift in zip(grids,hits,lights,eyes,lens.fits,films,lens.shifts[k]):
-        new=illuminate(LINEAR_RGB[dst[g[0]]],field,g,d,refl,e,row,lens.light[k],pigment,
-                       film,shadow,lens.exposure[k],shift)
-        dst[g[0]]=np.rint(255*new**(1/2.2)).astype('uint8')
-    return dst,maps
+    # Both images share the projection, sclera, shadow and tear film.
+    # Rebuild the uncorrected pixels too, so callers can still check
+    # the entire optical replay against the original, at each open eye.
+    def shade(records,lamps):
+        rgb=dst.copy()
+        for g,d,refl,e,pigment,film,shift in zip(grids,records,lamps,eyes,lens.fits,films,lens.shifts[k]):
+            new=illuminate(LINEAR_RGB[rgb[g[0]]],field,g,d,refl,e,row,lens.light[k],pigment,
+                           film,shadow,lens.exposure[k],shift)
+            rgb[g[0]]=np.rint(255*new**(1/2.2)).astype('uint8')
+        return rgb
+
+    original=shade(before,earlier)
+    corrected=original if hits is before else shade(hits,lights)
+    return original,corrected,maps
+
+
+def render(lens,k,base,rows):
+    _,image,maps=pair(lens,k,base,rows)
+    return image,maps

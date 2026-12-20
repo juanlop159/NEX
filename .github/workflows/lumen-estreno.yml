@@ -1,7 +1,7 @@
 name: NEX premiere and iris from text on ARM
 on:
   push:
-    branches: [beta/lumen-estreno]
+    branches: [beta/lumen-estreno, beta/lumen-cornea-local]
     paths: ['.github/workflows/lumen-estreno.yml']
   workflow_dispatch:
 permissions:
@@ -49,6 +49,7 @@ jobs:
           python tests/lumen_collar.py "$EXE"
           python tests/lumen_premiere_check.py "$EXE" | tee output/premiere.json
           python tests/lumen_bundle.py "$EXE" | tee output/optics.json
+          python tests/lumen_stroma.py "$EXE" | tee output/layers.json
       - name: Provision pinned public weights on the CPU host
         run: |
           python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
@@ -76,6 +77,13 @@ jobs:
           cp study/result.json output/iris.json
           cp cine/actuacion/final/film.mp4 output/control.mp4
           python tests/lumen_bundle.py "$EXE" --film cine/set cine/actuacion study --stills photos | tee output/study.json
+      - name: Check the inner iris against the same acting, lights and audio
+        run: |
+          ./iris cine --cache "$RUNNER_TEMP/cast" --anillo -o ring-photos
+          /usr/bin/time -v -o output/ring.time ./iris cine --cache "$RUNNER_TEMP/cast" --anillo --film -o ring
+          cp ring/film.mp4 output/ring.mp4
+          cp ring/result.json output/ring.json
+          python tests/lumen_bundle.py "$EXE" --film cine/set cine/actuacion ring --stills ring-photos --anillo | tee output/ring-check.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
