@@ -18,8 +18,11 @@ def main(command=None):
             assert r.returncode==0,(mode,r.stderr)
             lines=r.stdout.splitlines(); assert lines[-1]=="PASS SD shared linear tiles"
             assert list(map(float,lines[:-1]))==want
-            for n in (1,2,3,4):
+            hit=subprocess.run(prefix+[str(src),"5"],cwd=tmp,capture_output=True,text=True,timeout=300)
+            assert hit.returncode==0,(mode,hit.stderr)
+            assert hit.stdout.strip()=="PASS packed weight cache budget and session isolation"
+            for n in (1,2,3,4,6,7):
                 r=subprocess.run(prefix+[str(src),str(n)],cwd=tmp,capture_output=True,text=True,timeout=300)
                 assert r.returncode==1 and not r.stdout and "assert" in r.stderr,(mode,n,r.stderr)
-    print("PASS shared linear: 36 exact values, tail tile and four refusals")
+    print("PASS shared linear: 36 exact values, tail tile, packed cache budget/session isolation and six refusals")
 if __name__=="__main__": main()

@@ -948,3 +948,276 @@ Offline gate: python3 tests/sd15_sequence_resume_check.py bin/nex-darwin-arm64
 changed identity, altered committed PNG, missing/wrong-sized frame,
 and no-weight AVI finalization). Synthetic test PNGs do not constitute
 neural-render evidence.
+
+
+### Profile an actual frame before changing the compute backend
+
+Physical M4 recovery was reported at 77d9994: 757 and 798 seconds per
+completed 64px render, 98.9 and 115.7 MiB peak process RSS. Raw artifacts
+were not attached; see the owner-reported PR comment 7642920401.
+Do not infer system-wide memory or compute/I/O fractions from RSS.
+
+Mode 5 of creator_sd15_transition.nex renders the same single frame
+as mode 0, with an opt-in timing stream preceding the unchanged manifest.
+It measures CLIP encoding, U-Net source open, 32 stage intervals per
+denoiser pass, DDIM updates, TAESD decode and PNG export. The U-Net stage
+intervals include range reads, activation work, validation and timing/
+trace overhead. They are not pure kernel timings. CFG evaluates negative
+then positive; guidance 0/1 evaluates only one context. Cached paths
+retain their existing cache semantics. No default dispatch changes.
+
+Run the weight-free sampler and profile grammar checks, then collect a
+real profile on the same hardware and job as the baseline:
+
+```sh
+python3 tests/sd_sampler_check.py bin/nex-darwin-arm64
+python3 tests/sd15_render_profile_check.py
+python3 tests/sd15_render_profile.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job "$JOB" --out "$PROFILE_OUT" --frame 0
+```
+
+Use a new output directory and trusted immutable local weights. The
+driver retains the live log, source/binary/weight identities, stage
+ranking, PNG and report. On timeout it preserves a partial log and
+failure status, never a passing result. Optional --baseline-png checks
+decoded RGB equality to a caller-supplied matching unprofiled output;
+the caller must establish that image's provenance. The profile
+instrumentation changes elapsed time; compare candidates with the same
+instrumentation, job, hardware and repeated isolated A/B runs.
+Focus subsequent optimizations on measured dominant stages, then run
+full trajectory and RGB parity. No GPU acceleration or speedup claimed.
+
+
+### Persistent cross-attention context within a batch (experimental)
+
+Optional job field kv_across_frames=1 requires a positive kv_cache_bytes
+budget (maximum 64 MiB logical FP64 K/V payload). The context cache
+previously survived individual DDIM steps but was rebuilt for each
+distinct frame. This route retains those immutable text projections
+through the complete in-process batch (mode 3), without retaining
+latent-dependent self-attention, altering attention math, or skipping
+any required U-Net denoising call. Context, source, configuration and
+weights must remain fixed for the batch; the plans are private to that
+invocation and must never be passed between unrelated jobs.
+
+Manifest fields planned_kv_bytes and planned_kv_pairs are the retained
+logical payload and selected layer/context pairs. For E evaluated frames
+and P selected pairs, the additional avoided K/V projections compared
+with per-frame caching are (E-1)*P pairs, independent of DDIM step
+count. The sampler checks real populated slots and the batch checks
+the expected occupancy before each evaluated frame. With 77 positive
+tokens and guidance 1, all 16 layers fit in 15,375,360 bytes; a five
+distinct-frame batch avoids 64 additional pairs (128 K or V projection
+operations), not 64 U-Net calls. These are exact planned counts, not
+wall-time or RSS predictions. A full dual-context cache with two 77-token
+contexts requires 30,750,720 logical bytes. Default behavior unchanged.
+
+The existing real-weight batch harness accepts --kv-cache-bytes 67108864
+and --kv-across-frames; use --phase full to compare every decoded RGB
+against fresh independent single-frame runs. Compare otherwise identical
+jobs with the same nonzero budget, with and without --kv-across-frames,
+to isolate the effect; use multiple fresh-process alternating pairs.
+The durable independent-frame driver rejects the flag because it does
+not persist K/V projections across process boundaries. Single-frame
+mode only reports the hypothetical complete-batch count. No GPU
+speedup or quality claim. Offline fixtures cover 3 context routes,
+two distinct latents, exact equality and ledger counts plus 18
+preflight manifests and 3 refusals.
+
+The profiler audit found matching preflight/final manifests could both
+misstate the number of U-Net calls. The parser now reconciles the count
+with the measured 32-stage records and requested step/CFG route.
+
+
+### Session-local shared linear backend (experimental)
+
+Set linear_policy=1 in sd15-transition.json to select the NEX shared
+activation-tile projection kernel for all SD U-Net linear and 1x1
+operators, including timestep/residual projections, self/cross attention
+and GEGLU. The convolution, CLIP, attention reduction, scheduler and
+decoder routes remain unchanged. Default or explicit zero selects the
+established reference. The policy is bound to the private validated
+model session, not global mutable state. No precision or tolerance
+change; the same per-output ascending reduction and bias placement
+are retained. The selected row partition may differ for tail blocks.
+The policy is in the manifest and durable job identity, so a resume
+cannot silently change it. Single frames, batch and profiler all use
+the same route.
+
+Earlier original-weight Linux operator measurements at 0d6e987 reported
+1.9374x and 1.3909x median operator interval ratios for two shared
+projection shapes; process wall ratios were only 1.0770x and 1.0500x.
+Other kernel candidates were slower. These measurements motivate the
+experiment, not a whole-U-Net or M4 acceleration claim.
+
+New synthetic gates compare full U-Net traces and final epsilon
+against the original reference and complete DDIM trajectories at
+CFG 0/1/2, with exact serialized output. Existing independent numerical
+tolerances remain unchanged. Transition preflight validates the policy
+for both supported sides and rejects unknown policy values.
+
+For actual M4 performance, run the matched end-to-end harness on a
+clean exact checkout with the same previously verified weights and job:
+
+```sh
+python3 tests/sd_unet_check.py bin/nex-darwin-arm64
+python3 tests/sd_sampler_check.py bin/nex-darwin-arm64
+python3 tests/sd15_linear_render_ab_check.py
+python3 tests/sd15_linear_render_ab.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job "$JOB" --out "$AB_OUT" --frame 0 --pairs 1
+```
+
+The harness changes only linear_policy, runs both actual frame
+profiles, verifies exact decoded RGB, compares source/binary/weight/
+platform/job identity, and stores stage breakdowns and paired wall/
+U-Net ratios. One pair is exploratory, no separate warmup; use three
+or more alternating pairs under isolated load before deciding whether
+to promote the route. Do not claim full original-weight independent
+FP64 parity from a two-backend comparison. Retain existing original
+oracle gates, and do not change default dispatch until parity and
+performance are measured. This is CPU/reference-kernel work, not
+Metal integration.
+
+
+### Bounded packed-weight residency (experimental)
+
+The optional transition job field `weight_cache_bytes` (integer
+0..268435456) controls an in-process cache of immutable packed FP64
+U-Net weight blocks. Zero/absent retains the no-residency route.
+Linear OI blocks are packed as IO, and 3x3 OIHW convolution blocks as
+OHWI, using the same indexing and arithmetic as the reference. Cache
+hits avoid checkpoint range reads, dtype decoding and layout conversion
+for the retained blocks. They do not skip denoising or change precision.
+
+The cache belongs to one immutable validated checkpoint session and
+works with either linear policy. Admission is deterministic first-fit,
+up to 512 blocks and the configured logical payload budget. Nonfitting
+blocks are read and packed normally; there is no eviction or preloading.
+Keys include tensor name, element offset, block dimensions and packing
+kind. This is not a complete model cache or an optimal replacement
+policy. Treat the checkpoint as immutable throughout the run; file-size
+checks are not cryptographic verification of modifications. Cache
+metadata, VM overhead, temporary allocations and OS file cache are
+outside the FP64 payload budget. The option is compatible with the
+durable frame driver but each new process starts cold.
+
+In profiled single-frame mode the `WEIGHT_CACHE` record contains:
+entry count, logical retained bytes, actual hits, actual misses, and
+source bytes avoided (based on checkpoint dtype). The last value is
+application-level range reads avoided, NOT measured physical SSD
+traffic. A 256 MiB logical FP64 cache can hold at most 64 MiB of FP16
+payload (before metadata, fragmentation and the block-count cap).
+No RAM, wall-time, or GPU acceleration claim is made without benchmarks.
+
+The existing A/B harness also supports isolating this option:
+```sh
+python3 tests/sd15_linear_render_ab.py --nex bin/nex-darwin-arm64 \
+  --clip "$CLIP" --unet "$UNET" --decoder "$DECODER" \
+  --job "$JOB" --out "$CACHE_AB_OUT" --frame 0 --pairs 1 \
+  --weight-cache-bytes 268435456
+```
+The original job must disable the weight cache; the linear policy and
+every other setting remain fixed. Both routes must produce exactly
+equal decoded RGB. The candidate report contains actual cache counters,
+plus stage and wall timings. One pair is exploratory. Compare repeated
+isolated alternating pairs, peak memory separately, and zero/low/high
+budgets before promoting any default. Start with the existing 64px
+fixture. The focused synthetic tests verify exact block packing,
+budget rejection, session isolation, full U-Net output equality for both
+linear routes, and profiler accounting; they do not establish performance
+or original-weight parity.
+
+
+### Per-render resident-memory evidence
+
+The profile report schema is now nex-render-profile/2. In addition to
+the existing NEX timing trace and logical cache counters, the Python
+test driver uses POSIX wait4 for the direct NEX subprocess, including
+timeout and nonzero exit results. Linux ru_maxrss is converted from KiB
+to bytes; Darwin already reports bytes. The report includes
+peak_rss_bytes and peak_rss_scope=direct-render-process/wait4.
+This is neither system-wide unified-memory usage nor a measurement of
+descendant processes, Metal allocations, Python memory or physical SSD
+traffic. The OS high-water measure may include inherited resident pages.
+
+The paired benchmark requires v2 reports on both sides, exact job and
+source provenance and equal decoded RGB. Wall and U-Net ratios are
+reference/candidate (higher favors candidate); RSS ratio is
+candidate/reference (lower favors candidate); RSS delta is candidate
+minus reference in bytes. The logical residency cap remains distinct
+from process RSS. Do not compare v1 reports as if missing RSS were zero.
+The subprocess test exercises real allocation with touched pages,
+nonzero exit, timeout, log preservation and unit conversion without
+model checkpoints. No inference math or default dispatch is changed.
+
+Stage 1 has been merged through #56. Stage 2 remains pinned to
+77d9994 on stabilization/image-foundation-02 while conformance finishes.
+The profile changes are confined to the research branch, not that
+frozen integration candidate.
+
+
+### Audited real-weight video batches and matched cross-frame KV A/B
+
+Mode 6 runs the same batch renderer as mode 3 and emits
+NEX-BATCH-AUDIT/1, a FRAME record after every written PNG (index,
+evaluated flag, actual preexisting occupied K/V pairs, actual filled
+pairs after evaluation), TOTAL evaluated count and extra avoided pairs,
+then the unchanged preflight manifest. Skipped identical crops emit
+zero counters. The runtime checks the observed prior occupancy and
+total against the selected cache plans. These counts describe reused
+projection pairs, not skipped denoising calls. Mode 3 retains its
+manifest-only output. No new temporal model or output-quality claim.
+
+From a clean exact checkout, use the pinned local weights. Compare
+identical three-frame jobs with the same positive per-frame cache
+budget; vary only cross-frame reuse. The following uses distinct
+Gaussian bridge latents and default 64px, two-step guidance 1:
+
+```sh
+python3 tests/sd15_transition_render.py --nex "$NEX" --clip "$CLIP" \
+  --unet "$UNET" --decoder "$DECODER" --out "$REF_OUT" \
+  --phase batch --audit-batch --kv-cache-bytes 67108864
+python3 tests/sd15_transition_render.py --nex "$NEX" --clip "$CLIP" \
+  --unet "$UNET" --decoder "$DECODER" --out "$OPT_OUT" \
+  --phase batch --audit-batch --kv-cache-bytes 67108864 --kv-across-frames
+python3 tests/sd15_batch_kv_ab.py --reference "$REF_OUT" \
+  --candidate "$OPT_OUT" --report "$PAIR_REPORT"
+```
+
+The audited process log is kept even on timeout or runtime failure,
+with per-process RSS and wall time. Partial log visibility depends
+on runtime stdout buffering; incomplete logs are not certified.
+The A/B comparator requires matched source, executable, weights,
+job and platform; validates observed per-frame pair counters,
+requires exact decoded RGB across all frames, verifies stored PNG
+and AVI hashes, and reports wall ratio and RSS ratio/delta. The
+existing sequence harness validates WAV and AVI packet layout.
+One pair is exploratory; repeat on an isolated machine with
+alternating order. Use phase full on both sides for independent
+fresh single-frame RGB comparisons as well. Neither comparison
+replaces the independent pretrained model numerical oracle.
+No new benchmark results are claimed until actual media exist.
+
+Offline tests: sd15_batch_audit_check.py (5 crop plans, 4 valid
+ledgers, 24 invalid records) and sd15_batch_kv_ab_check.py (one
+valid matched report and twelve refusals). The frozen integration
+candidate 77d9994 is unchanged; this is research-only instrumentation.
+
+
+#### Retained batch evidence
+
+The audited sequence report now records the SHA-256 of its raw batch
+stdout and WAV. Both generation and the A/B comparator reconcile the
+identity, exact job JSON, timing records, original audit stream, and
+retained media before claiming a successful comparison. Reject JSON
+duplicates, nonfinite constants and boolean/numeric aliases. Recheck
+silent stereo PCM sample counts and AVI RIFF/movi packet framing,
+including JPEG SOI/EOI markers and zero PCM payload. Existing decoded
+PNG equality and frame hash checks are still mandatory in the A/B
+comparator. This validates evidence consistency, not authenticity
+against an adversary who rewrites all evidence, JPEG pixel equality
+or independent pretrained-model arithmetic. The offline structural
+fixture uses marker-only JPEG packets; it is not generated video.
+The new regression is `python3 tests/sd15_batch_evidence_check.py`.

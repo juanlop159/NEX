@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import pathlib
 import platform
 import struct
@@ -35,6 +36,7 @@ def main():
     from sd15_spatial_check import SHA as UNET_SHA
     from taesd_check import SHA as DECODER_SHA, measured
     from nexvm_native import png_pixels
+    from render_process import measure_render
     ap = argparse.ArgumentParser(description=__doc__)
     for key in ("nex","clip","unet","decoder","out"):
         ap.add_argument("--"+key, type=pathlib.Path, required=True)
@@ -50,7 +52,13 @@ def main():
                     help="stationary control on the same world canvas")
     ap.add_argument("--reuse-identical",action="store_true",
                     help="skip only consecutive identical world crops")
+    ap.add_argument("--kv-across-frames",action="store_true",help="retain immutable projected text within batch")
+    ap.add_argument("--kv-cache-bytes",type=int,default=0)
+    ap.add_argument("--audit-batch",action="store_true",help="retain actual per-frame occupancy, not just planned totals")
     a = ap.parse_args()
+    assert not a.audit_batch or a.phase!="first"
+    assert 0<=a.kv_cache_bytes<=67108864
+    assert not a.kv_across_frames or (a.kv_cache_bytes>0 and a.phase!="first")
     assert a.pan is not None or (a.hold_frame is None and not a.reuse_identical)
     if a.pan is not None:
         assert all(abs(x)<=a.latent_side for x in a.pan)
@@ -71,6 +79,9 @@ def main():
             job["hold_frame"]=a.hold_frame
         if a.reuse_identical:
             job["reuse_identical"]=1
+    if a.kv_cache_bytes:
+        job.update(kv_cache_bytes=a.kv_cache_bytes,kv_cache_policy=1)
+    if a.kv_across_frames: job["kv_across_frames"]=1
     size=a.latent_side*8
     def setup(name):
         d=out/name
@@ -83,13 +94,22 @@ def main():
     def run(d, *args):
         label=f"{d.name}-{len(timings):02d}"
         print("Running "+label, flush=True)
-        stdout,metrics=measured([str(exe),*map(str,args)],d,a.timeout)
+        cmd=[str(exe),*map(str,args)]
+        if a.audit_batch and len(args)>2 and args[0]=="run" and args[2]==6:
+            log=out/(label+".stdout")
+            metrics=measure_render(cmd,d,dict(os.environ,NEX_NO_UPDATE="1"),log,a.timeout)
+            timings.append(dict(label=label,kind="audited_batch",log_sha256=sha(log),**metrics))
+            (out/"timings.json").write_text(json.dumps(timings,indent=2))
+            assert metrics["status"]=="completed",f"batch {metrics['status']}; inspect {log}"
+            return log.read_text()
+        stdout,metrics=measured(cmd,d,a.timeout)
         timings.append(dict(label=label,**metrics))
         (out/(label+".stdout")).write_text(stdout)
         (out/"timings.json").write_text(json.dumps(timings,indent=2))
         return stdout
     # Do not claim that a dirty tracked checkout corresponds exactly to HEAD.
     dirty=subprocess.check_output(["git","-C",str(ROOT),"status","--porcelain","--untracked-files=no"],text=True)
+    if a.audit_batch: assert not dirty,"audited batch requires clean tracked source"
     identity=dict(tracked_worktree_clean=not bool(dirty),source_commit=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip(),
                   binary_sha256=sha(exe),weights={target:h for _,h,target in paths},job=job,
                   platform=platform.platform(),phase=a.phase)
@@ -107,7 +127,13 @@ def main():
         return
     d=setup("sequence")
     planned=json.loads(run(d,"run",TOOL,-2,12))
-    assert json.loads(run(d,"run",TOOL,3,12))==planned
+    batch_stdout=run(d,"run",TOOL,6 if a.audit_batch else 3,12)
+    observed=None
+    if a.audit_batch:
+        from sd15_batch_audit import parse_batch_audit
+        observed=parse_batch_audit(batch_stdout,job,planned)
+    else:
+        assert json.loads(batch_stdout)==planned
     frames=sorted(d.glob("frame_*.png"))
     assert [p.name for p in frames]==["frame_000.png","frame_001.png","frame_002.png"]
     # One matched single-frame render for each position, including the bridge.
@@ -141,6 +167,9 @@ def main():
         count=1+sum(x!=y for x,y in zip(positions,positions[1:]))
         assert planned["evaluated_frames"]==count and planned["reused_frames"]==3-count
         assert planned["sequence_unet_calls"]==count*planned["unet_calls"]
+    if a.kv_across_frames:
+        evaluated=planned.get("evaluated_frames",3)
+        assert planned["planned_extra_avoided_kv_pairs"]==planned["planned_kv_pairs"]*(evaluated-1)
     with wave.open(str(d/"resonance.wav"),"rb") as f:
         assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(2,2,48000,12000)
         assert f.readframes(12000)==bytes(48000)
@@ -156,6 +185,12 @@ def main():
     scope="batch/single RGB identity and synchronized AVI" if a.phase=="full" else "batch PNG dimensions and synchronized AVI only"
     report=dict(status="pass",scope=scope+"; no perceptual quality claim",**identity,
                 timings=timings,manifest=planned,frame_sha256=hashes,adjacent_rgb_deltas=deltas,avi_sha256=sha(d/"sequence.avi"))
+    if observed is not None:
+        report["evidence_schema"]="nex-batch-evidence/1"
+        report["batch_audit"]=observed
+        report["wav_sha256"]=sha(d/"resonance.wav")
+        from sd15_batch_evidence import verify
+        verify(out,report)
     (out/"report.json").write_text(json.dumps(report,indent=2))
     print(json.dumps(report,indent=2))
 

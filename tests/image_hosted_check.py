@@ -20,13 +20,15 @@ def check_registration(native_programs,programs):
         for fixture in fixtures:
             assert pathlib.Path(fixture).name in source,(oracle,fixture)
     assert 'tests/image_hosted_check.py' in (ROOT/"test.sh").read_text()
-def check(exe):
+def check(exe,progress=None):
     if not __debug__: raise SystemExit("assertions must be enabled")
     exe=pathlib.Path(exe).resolve()
     for oracle in (*ORACLES,*ADDITIONAL_ORACLES):
+        if progress: progress(oracle,False)
         p=subprocess.run([sys.executable,"-u",str(ROOT/"tests"/oracle),str(exe)],capture_output=True,text=True)
         print(p.stdout,end="")
         if p.stderr: print(p.stderr,file=sys.stderr,end="")
         assert p.returncode==0,(oracle,p.returncode)
+        if progress: progress(oracle,True)
     print(f"PASS hosted IMAGE process-level oracles ({len(ORACLES)+len(ADDITIONAL_ORACLES)})")
 if __name__=="__main__": check(sys.argv[1])
