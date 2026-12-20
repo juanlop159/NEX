@@ -1,7 +1,7 @@
 name: NEX eye geometry and Ubuntu film revision
 on:
   push:
-    branches: [beta/lumen-parpado, beta/lumen-relieve, beta/lumen-cornea, beta/lumen-emisor]
+    branches: [beta/lumen-parpado, beta/lumen-relieve, beta/lumen-cornea, beta/lumen-emisor, beta/lumen-pelicula]
     paths: ['.github/workflows/lumen-eyes.yml']
   workflow_dispatch:
     inputs:
@@ -43,7 +43,9 @@ jobs:
           ffmpeg -version > evidence/codec.txt
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/lumen_eyes.py "$EXE" | tee evidence/geometry.txt
-          go test -tags=nexscene ./cmd/nex -run '^Test(Surface|Splat|Plane|LogMoment|Band|Emission)' -count=1
+          go test -tags=nexscene ./cmd/nex -run '^Test(Surface|Splat|Plane|LogMoment|Band|Emission|GrayscaleOpening)' -count=1
+          python tests/lumen_tear.py "$EXE" | tee evidence/tear.txt
+          python tests/lumen_shape.py "$EXE" --wet | tee evidence/shape.json
           python tests/lumen_skin.py "$EXE" | tee evidence/deposit.txt
           python tests/lumen_band.py "$EXE" | tee evidence/band.txt
           python tests/lumen_moment.py "$EXE" | tee evidence/moment.txt
@@ -135,6 +137,20 @@ jobs:
           ./muestra "$scene" parpadeo --video --cache parent/_temp/cast --cornea -o evidence/preview
           python tests/lumen_moment.py "$EXE" --job evidence/preview lens/turn "$scene/scene/control" parpadeo | tee evidence/short.json
           python tests/lumen_host_check.py job/turn relief/turn lens/turn evidence/skin-trace.json | tee evidence/host.json
+      - name: Diagnose geometry and check all wet, eye and skin frames on the same source
+        if: github.ref == 'refs/heads/beta/lumen-pelicula' && (github.event_name == 'push' || inputs.replay)
+        shell: bash
+        run: |
+          scene=parent/NEX/NEX/output/set
+          cast=parent/_temp/cast
+          python tests/lumen_rgb.py relief/turn evidence/relief --base job/turn --write
+          python tests/lumen_skin_trace.py "$EXE" "$scene" "$cast" relief/turn \
+            --tick 62 --tick 65 --tick 68 --tick 74 --tick 78 --tick 148 --tick 157 --tick 167 --tick 168 --tick 170 --tick 174 --tick 175 --tick 180 --tick 189 > evidence/skin-trace.json
+          python tests/lumen_skin_compare.py tools/lumen/measurements/wet-study/geometry.json evidence/skin-trace.json | tee evidence/stages.json
+          WET=1 bash tests/lumen_cornea_job.sh "$EXE" "$scene" "$cast" job evidence/lens --video
+          ./muestra "$scene" 158 --video --cache "$cast" --wet -o evidence/preview
+          python tests/lumen_moment.py "$EXE" --job evidence/preview lens/turn "$scene/scene/control" 158 | tee evidence/short.json
+          python tests/lumen_host_check.py job/turn relief/turn lens/turn evidence/skin-trace.json --wet | tee evidence/host.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

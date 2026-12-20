@@ -1,0 +1,28 @@
+# White top hat in linear luminance. Retain weak local contrast and
+# separate narrow reflections from the diffuse signal. Never brighten.
+fn main() {
+    let id=0;
+    while id<2 {
+        let w=arg(3*id);let h=arg(3*id+1);let r=arg(3*id+2);
+        assert(w>=1 && h>=1 && w<=704 && h<=396 && floor(w)==w && floor(h)==h);
+        assert(r>=1 && r<=min(w,h) && floor(r)==r);
+        let path=concat("luma",text(id));
+        let n=w*h;
+        assert(file_size(path)==4*n);
+        let v=tensor_widen(read_range(path,0,4*n),0,"F32",n);
+        let mat=img_open_plane(v,w,h,r,r);
+        let out=array(n);
+        let i=0;
+        while i<n {
+            assert(v[i]>=0 && v[i]<=1);
+            let excess=v[i]-mat[i];
+            let floorY=.008+.15*mat[i];
+            let t=max(0,min(1,(excess-floorY)/(.046+.25*mat[i])));
+            out[i]=1-t*t*(3-2*t)*max(0,excess-floorY)/max(.0001,v[i]);
+            i=i+1;
+        }
+        write_text(concat("transmit",text(id)),tensor_pack_f32(out));
+        id=id+1;
+    }
+    return 0;
+}

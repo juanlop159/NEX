@@ -23,6 +23,7 @@ var studioArities = map[string]int{
 	"ray_dome": 5,
 	"ray_emit": 3,
 	"img_gauss_plane": 4,
+	"img_open_plane": 5,
 	"img_log_moments": 4,
 	"img_detail_band": 7,
 	"tensor_pack_f32": 1,
@@ -98,6 +99,8 @@ func studioBuiltin(s string, a []Val) Val {
 	switch s {
 	case "img_gauss_plane":
 		return studioPlane(a[0].arr(),a[1].int(),a[2].int(),a[3].num())
+	case "img_open_plane":
+		return studioOpen(a[0].arr(), a[1].int(), a[2].int(), a[3].int(), a[4].int())
 	case "img_log_moments":
 		return studioLogMoments(a[0].arr(),a[1].int(),a[2].int(),a[3].num())
 	case "img_detail_band":

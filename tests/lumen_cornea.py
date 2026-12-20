@@ -148,6 +148,12 @@ def audit(exe,ctrl,cache,old,new,cp):
     assert b['cornea'] and not b['skin'] and not b['lids_only']
     assert child['lens']['samples_per_pixel']==4
     assert child['lens']['emitters']==2
+    if b.get('wet'):
+        assert child['lens']['film']=='nex-tear/1'
+        for name in ('tear.py','tear.nex'):
+            assert b['programs'][name]==digest(HERE/name)
+    else:
+        assert 'film' not in child['lens']
     assert not any(a.get(k) for k in ('cornea','skin','lids_only'))
     assert all(a[k]==b[k] for k in ('input','parent','control','frames','version'))
     assert child['identity']==dict(parent['identity'],continuity=b)
