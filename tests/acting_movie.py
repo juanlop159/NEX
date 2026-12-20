@@ -93,7 +93,7 @@ def decode(folder,n):
 def compare_light(folder,base,doc,n):
     other=read(base/'result.json')
     assert doc['reflections'] and not other['reflections']
-    assert all(doc[k]==other[k] for k in ('programs','source','plan','timing','cue','parent','alignment'))
+    assert all(doc[k]==other[k] for k in ('programs','source','plan','timing','cue','parent','alignment','eyelid'))
     assert doc['audio']['stems']==other['audio']['stems']
     assert stream(folder/'film.mp4','0:a','adts')==stream(base/'film.mp4','0:a','adts')
     frames(base,other,n)
@@ -126,6 +126,39 @@ def compare_light(folder,base,doc,n):
                 worst_transition=max(residual))
 
 
+def compare_eyelid(folder,variant,doc,n):
+    alt=read(variant/'result.json')
+    assert not doc['eyelid'] and alt['eyelid']
+    assert all(doc[key]==alt[key] for key in (
+        'version','source','programs','parent','stages','plan','timing','cue',
+        'alignment','reflections','minimum_step','side','rain','backend','preview'))
+    assert sha(variant/'cue.json')==doc['cue']
+    assert doc['audio']['stems']==alt['audio']['stems']
+    wav(variant,alt,n,doc['plan']['accent'])
+    assert stream(folder/'film.mp4','0:a','adts')==stream(variant/'film.mp4','0:a','adts')
+    frames(variant,alt,n)
+    fixed,changed=[],[]
+    max_area=0
+    for k,(a,b) in enumerate(zip(doc['frames'],alt['frames'],strict=True)):
+        assert all(a[t]==b[t] for t in ('tick','step','signal','controls'))
+        if not .10<a['controls'][8]<.86:
+            assert a['sha256']==b['sha256']
+            fixed.append(k)
+            continue
+        changed.append(k)
+        pair=[]
+        for path in (folder,variant):
+            with Image.open(picture(path,k)) as f:
+                pair.append(np.asarray(f.convert('RGB')))
+        y,x=np.nonzero((pair[0]!=pair[1]).any(axis=-1))
+        assert 0<len(y)<5000 and np.ptp(y)<70 and np.ptp(x)<300
+        max_area=max(max_area,len(y))
+    assert len(changed)==2*len(doc['timing']['blinks']) and changed
+    assert alt['reused']==fixed
+    return dict(partial=changed,unchanged=len(fixed),max_area=max_area,
+                mp4=sha(variant/'film.mp4'),decode=decode(variant,n))
+
+
 def audit(a):
     folder=a.film
     doc=read(folder/'result.json')
@@ -154,7 +187,7 @@ def audit(a):
     if a.preview:
         stills=read(a.preview/'result.json')
         assert stills['preview'] and stills['audio'] is None and stills['exports'] is None
-        assert all(stills[k]==doc[k] for k in ('programs','source','plan','cue','reflections'))
+        assert all(stills[k]==doc[k] for k in ('programs','source','plan','cue','reflections','eyelid'))
         for f in stills['frames']:
             assert sha(picture(a.preview,f['tick']))==f['sha256'] and f==doc['frames'][f['tick']]
         report['photos']=len(stills['frames'])
@@ -165,6 +198,8 @@ def audit(a):
         assert wav(a.audio,audio,n,plan['accent'])==first and audio['audio']['stems']==doc['audio']['stems']
         assert not list(a.audio.glob('frame*'))
         report['audio_only']=True
+    if a.eyelid:
+        report['eyelid']=compare_eyelid(folder,a.eyelid,doc,n)
     if a.control:
         report['lighting']=compare_light(folder,a.control,doc,n)
     if a.resume:
@@ -209,7 +244,7 @@ if __name__=='__main__':
     p.add_argument('source',type=Path)
     p.add_argument('line')
     p.add_argument('film',type=Path)
-    for option in ('control','preview','audio','resume','remix','edit'):
+    for option in ('control','preview','audio','resume','remix','edit','eyelid'):
         p.add_argument('--'+option,type=Path)
     a=p.parse_args()
     a.nex=a.nex.resolve()

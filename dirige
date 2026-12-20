@@ -34,6 +34,7 @@ def main():
     p.add_argument('line',help='izq18 duda der14 sonrie piano [largo], or original')
     p.add_argument('--foto',type=indices,dest='preview',help='only decode these ticks, e.g. 23,52')
     p.add_argument('--reflejos',action='store_true',help='experimental finite corneal lights')
+    p.add_argument('--parpado',action='store_true',help='experimental partial eyelid registration')
     p.add_argument('--audio',action='store_true',help='only render the four WAV stems, no model weights')
     p.add_argument('--cache',type=Path,help='new or matching frame cache for recovery and selective reuse')
     p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
@@ -47,9 +48,9 @@ def main():
     a.line=a.line.strip(' ').lower()
     if a.cache and (a.audio or not a.out):
         p.error('--cache needs a visual output')
-    if a.audio and (not a.out or a.preview or a.reflejos):
+    if a.audio and (not a.out or a.preview or a.reflejos or a.parpado):
         p.error('--audio needs -o and no visual options')
-    if not a.audio and (bool(a.source)!=bool(a.out) or not a.out and (a.preview or a.reflejos)):
+    if not a.audio and (bool(a.source)!=bool(a.out) or not a.out and (a.preview or a.reflejos or a.parpado)):
         p.error('provide both a previous night and a fresh output or just a direction to plan')
     try:
         from performance import fingerprint,compile_take,render,soundtrack

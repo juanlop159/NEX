@@ -11,6 +11,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools/acting'))
 import performance
 from checkpoints import Frames
+from eyelid import partial
 
 
 def reject(fn,*args):
@@ -32,8 +33,11 @@ def cases(p):
     def address(**edits):
         return c.slot(**dict(dict(tick=4,row=row,signal=signal,ray=None,drops=None),**edits))
     slot=address()
+    for phase,expected in [(0,False),(.10,False),(.536,True),(.86,False),(1,False)]:
+        bit=partial(np.float64(phase))
+        assert bit is expected and (address(align=bit)!=slot)==expected
     assert len({address(tick=5),address(row=row+.1),address(signal=signal+.2),
-                address(ray=np.ones(16)),address(drops=np.zeros(5)),slot})==6
+                address(ray=np.ones(16)),address(drops=np.zeros(5)),address(align=True),slot})==7
     assert not c.load(slot,p/'skip',4)
     c.save(slot,source,4)
     reject(c.save,slot,source,4)
@@ -54,7 +58,7 @@ def cases(p):
     frame.write_bytes(source.read_bytes()[:128])
     reject(c.load,slot,p/'bad',4)
     assert not (p/'bad').exists() and not (p/'bad-link').exists()
-    print('PASS exact cache hit, five independent invalidations, eight refusals')
+    print('PASS exact cache hit, six independent invalidations, eight refusals')
 
 
 if __name__=='__main__':

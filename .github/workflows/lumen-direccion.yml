@@ -68,7 +68,9 @@ jobs:
           cp stems/resonance.wav output/
           /usr/bin/time -v -o output/remix.time ./dirige night "${line%cuerdas}piano" "${render[@]}" --cache saved -o remix
           cp remix/film.mp4 output/remix.mp4
-          python tests/acting_movie.py "$EXE" night "$line" fresh --resume resumed --remix remix --audio stems --preview photos | tee output/verified.json
+          ./dirige night "$line" "${render[@]}" --cache saved --parpado -o partial
+          cp partial/film.mp4 output/partial.mp4
+          python tests/acting_movie.py "$EXE" night "$line" fresh --resume resumed --remix remix --audio stems --preview photos --eyelid partial | tee output/verified.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

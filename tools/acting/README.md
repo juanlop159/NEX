@@ -70,3 +70,22 @@ python3 tests/acting_tokens.py "$exe"
 ```
 
 Ajusta la ruta del binario para Linux. La prueba de caché incluye un caso CPU con PyTorch. El último ensayo usa `tiktoken` 0.12.0 y su vocabulario. [Prueba reproducible desde texto en Ubuntu ARM](../../.github/workflows/lumen-direccion.yml).
+
+## Corregir el parpadeo parcial
+
+Prueba `--parpado` de forma independiente o junto con `--reflejos`. El borde del estado neuronal cerrado sigue la abertura que utiliza el iris. La transición se limita a la fase parcial. En los extremos se conserva la mezcla anterior. Cada cuadro anota sus controles en `result.json`.
+
+```sh
+./dirige puerto "$linea" --reflejos --parpado --cache tomas -o ajuste
+python3 tests/acting_movie.py "$exe" puerto "$linea" pelicula --eyelid ajuste
+```
+
+Usa la misma versión del código en todos los pasos del tutorial. El segundo comando espera que el control ya esté en la caché y compara los PNG originales y el sonido de ambos videos. La primera ejecución tras cambiar de versión necesita una carpeta de caché nueva.
+
+| Control | Con `--parpado` | Revisión del borde de las pestañas |
+|---|---|---|
+| ![Puerto antes](measurements/parpadeo.png) | ![Puerto después](measurements/nuevo-puerto.png) | Cuadro 160 · de 5 a 6/10. Persiste una zona azul grisácea. |
+| ![Interior antes](measurements/antes-libreria.png) | ![Interior después](measurements/nuevo-libreria.png) | Cuadro 53 · de 6 a 7/10. Queda un trazo en el rabillo. |
+| ![Lluvia antes](measurements/antes-metro.png) | ![Lluvia después](measurements/nuevo-metro.png) | Cuadro 76 · de 5 a 7/10. Se distinguen mejor ambos extremos. |
+
+Un evaluador independiente comparó cuatro versiones con letras aleatorias por escena. Las notas describen el oficio del borde ocular en cuadros fijos. La prueba abarca dos personajes generados, tres escenas y una única cadencia de parpadeo. Falta evaluar el efecto en reproducción normal. Los tres controles conservaron los archivos MP4 de [la primera revisión](https://github.com/juanlop159/NEX/tree/58ad637d9b24d844ec71a41041c4aee68a365840). De 720 imágenes comparadas, 694 quedaron idénticas y 26 cambiaron. Los cuatro WAV y el audio AAC coinciden por toma. [Mediciones de cierre, memoria, tiempos y recuperación](measurements/eyelid.json).

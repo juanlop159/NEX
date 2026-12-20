@@ -27,11 +27,12 @@ from parallax import smooth
 from portrait_take import decoder
 from render import vector,WEIGHTS
 from glints import glints
+from eyelid import partial,aligned_features
 
 
 def fingerprint(nex):
     paths=[ROOT/'dirige',ROOT/'nocturno',ROOT/'retrato',ROOT/'tools/lumen/registration.nex',
-           ROOT/'tools/lumen/portrait.nex',HERE/'direct.nex',HERE/'light.nex',HERE/'glints.py',
+           ROOT/'tools/lumen/portrait.nex',HERE/'direct.nex',HERE/'light.nex',HERE/'glints.py',HERE/'eyelid.py',
            HERE/'performance.py',HERE/'checkpoints.py',NEURAL/'performances/passage.json',ROOT/'lib/score.nex',
            ROOT/'lib/score_render.nex',ROOT/'lib/music.nex',ROOT/'lib/json.nex']
     return dict(nex=digest(nex),decoder=WEIGHTS['taesd_decoder'],engine=sources(),
@@ -180,14 +181,17 @@ def render(a,start,programs):
         row,s=rows[k],signals[k]
         uv,normal,step=head.project(s[4])
         dest=a.out/f'frame_{k:03d}.png'
-        slot=cache.slot(k,row,s,None if rays is None else rays[k],None if drops is None else drops[k])
+        align=a.parpado and partial(row[8])
+        slot=cache.slot(k,row,s,None if rays is None else rays[k],
+                        None if drops is None else drops[k],align)
         if cache.load(slot,dest,k):
             frames.append(dict(tick=k,sha256=digest(dest),step=step,signal=s.tolist(),controls=row.tolist()))
             continue
         if decode is None:
             prepare,decode=decoder(path,backend)
             field,closed=prepare(state),prepare(shut)
-        rgb=decode(head.features(uv,row,field,closed))
+        features=aligned_features(head,uv,row,field,closed) if align else head.features(uv,row,field,closed)
+        rgb=decode(features)
         linear=light_frame(rgb,head,uv,normal,s)
         inside=interpolate(protect[...,None],(uv[...,0]-1)*.5,(uv[...,1]-1)*.5)
         support=full(inside)[...,0]
@@ -215,7 +219,7 @@ def render(a,start,programs):
     report=dict(version='nex-directed/1',source=stamp,parent=prior['parent'],stages=assets,
                 backend=backend,programs=programs,plan=plan,timing=spec,frames=frames,
                 cue=digest(a.out/'cue.json'),rain=prior['rain'],side=prior['side'],minimum_step=worst,
-                alignment=alignment,reused=cache.used,reflections=a.reflejos,preview=bool(a.preview),
+                alignment=alignment,reused=cache.used,reflections=a.reflejos,eyelid=a.parpado,preview=bool(a.preview),
                 audio=audio,exports=exports,rss_bytes=rss(),seconds=time.monotonic()-start)
     publish(a.out/'result.json',report)
     return dict(frames=len(frames),reused=len(cache.used),unet=0,samples=0 if a.preview else plan['samples'],
