@@ -51,7 +51,7 @@ def align(nex,actor,face):
 
 def shoot(a,work):
     from fit import fit,NEURAL
-    from stages import stage,location,lids,anchors,manifest,matte
+    from stages import stage,location,lids,manifest,matte
     from take import sources,timeline,render,publish,digest,rss,require
     from worker import parse_job
     start=time.monotonic()
@@ -125,9 +125,10 @@ def shoot(a,work):
     if reuse:
         copy_asset(stored/'scene',scene,('scene.json','scene.f32','scene.png'))
         require(previous['stages'][2]['receipt']==digest(scene/'scene.json'),'different night scene')
-    stage(a,scene,NEURAL/'recast.py',spec,actor)
+    from backdrop import layered,verified_target
+    stage(a,scene,NEURAL/'recast.py',spec,actor,plate=layered(contour))
     links=SimpleNamespace(nex=a.nex,actor=actor,scene=scene,pose=pose)
-    target=anchors(links,face['rig'],face['style'])
+    target=verified_target(links,face['rig'],face['style'],spec,contour)
     production=dict(fit=face,pose=blink,scene=spec)
     publish(work/'production.json',production)
     a.out=work
@@ -136,7 +137,7 @@ def shoot(a,work):
     if a.preparar:
         result=dict(parent=target[4],frames=[],exports=None,audio=None)
     else:
-        result=render(a,production,target,clock)
+        result=render(a,production,target,clock,contour=contour)
     spent=sum(r['unet'] for r in a.log if not r['cached'])
     require(spent==a.cost and result['parent']==doc['receipt'] and src==programs(),'night provenance')
     version='nex-night-assets/1' if a.preparar else 'nex-night/1'

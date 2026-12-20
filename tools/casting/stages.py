@@ -19,7 +19,7 @@ from render import WEIGHTS, digest
 from worker import require
 
 
-def stage(a, path, script, spec=None, actor=None):
+def stage(a, path, script, spec=None, actor=None, *, plate=False):
     """Never overwrite an uncommitted directory or silently replace a cache."""
     require(not path.is_symlink() and not (path/'keys.json').exists(), 'linked or ambiguous stage')
     cached = path.exists()
@@ -29,6 +29,9 @@ def stage(a, path, script, spec=None, actor=None):
         with TemporaryDirectory() as temp:
             cmd = [sys.executable, '-B', script, '--nex', a.nex, '--out', path,
                    '--weights', a.weights, '--backend', a.backend]
+            if plate:
+                require(script.name=='recast.py','plate requires a scene')
+                cmd+=['--free']
             if actor:
                 cmd += ['--actor', actor]
             if spec:
@@ -44,7 +47,8 @@ def stage(a, path, script, spec=None, actor=None):
     require(doc['weights']==WEIGHTS and doc['backend']==a.backend, 'incompatible host')
     if name=='scene':
         require(doc['spec']==spec and doc['png']==digest(path/'scene.png'), 'scene changed')
-        # anchors() additionally checks the scene, all sources and the locked interior.
+        require(doc['free'] is plate, 'wrong background mode')
+        # anchors or verified_target double-check latent integrity and sources.
     else:
         require(doc['version']==('nex-eyes/1' if name=='pose' else 'nex-actor/1')
                 and doc['nex_sha256']==digest(a.nex) and doc['source_sha256']==digest(script)

@@ -112,7 +112,7 @@ def covered(mask,rig,delta):
 
 def adapt(nex,actor,pose,rig,spec):
     image=actor/'subject.png'
-    info=dict(version='nex-contour/1',program=digest(PROGRAM),host=digest(Path(__file__)),
+    info=dict(version='nex-contour/2',program=digest(PROGRAM),host=digest(Path(__file__)),
               portrait=digest(image),opencv=cv2.__version__,applied=False,status='uncertain')
     with Image.open(image,formats=['PNG']) as photo:
         require(photo.mode=='RGB' and photo.size==(512,512),'invalid contour source')

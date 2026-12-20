@@ -137,11 +137,13 @@ def identity(a):
     production=a.source/'production.json'
     require(manifest(production)['scene']==spec and prior['production']==digest(production),
             'different scene production')
-    stage(req,scene,NEURAL/'recast.py',spec,actor)
+    from backdrop import layered,verified_target
+    stage(req,scene,NEURAL/'recast.py',spec,actor,plate=layered(prior.get('contour')))
     for prev,item in zip(prior['stages'],req.log,strict=True):
         require(item['cached'] and all(item[k]==prev[k] for k in ('stage','receipt','image','unet')),
                 'different actor, pose or scene')
-    target=anchors(SimpleNamespace(nex=a.nex,actor=actor,scene=scene,pose=pose),face['rig'],face['style'])
+    target=verified_target(SimpleNamespace(nex=a.nex,actor=actor,scene=scene,pose=pose),
+                           face['rig'],face['style'],spec,prior.get('contour'))
     require(target[3]==[0,0] and target[4]==doc['receipt'],'unsupported registration')
     return prior,req.log,face,alignment,spec,target
 
@@ -176,6 +178,8 @@ def render(a,start,programs):
     rays=geometry(a.nex,signals[:-1]) if a.reflejos else None
     state,shut,rig,shift,_,backend=target
     head,protect=rigged_head(rig,matte(a.nex,scene))
+    from backdrop import Backdrop,layered
+    backdrop=Backdrop(a.source/'assets',face['rig'],prior['contour']) if layered(prior.get('contour')) else None
     volume=None
     if a.volumen:
         from transport import response,Volume
@@ -236,6 +240,8 @@ def render(a,start,programs):
             glints(linear,uv,optical,style,row,s,rays[k])
         else:
             lens(linear,uv,optical,style,shift,row,s)
+        if backdrop is not None:
+            support=backdrop.compose(linear,uv)
         if drops is not None:
             expose(linear,drops[k],float(s[2]),support)
         require(np.isfinite(linear).all(),'nonfinite frame')
