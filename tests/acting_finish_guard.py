@@ -28,12 +28,15 @@ def check(a):
     with tempfile.TemporaryDirectory() as work:
         target=Path(work)/'unexpected'
         cmd=[ROOT/'plano',a.night,a.take,'--foto','0','-c',a.cache,'-o',target]
-        for args,error in [(['-q','--pelo'],'conflicts with --pelo'),
-                           (['-aft',*a.options],'different camera or source')]:
+        cases=[(['-q','--pelo'],'conflicts with --pelo'),
+               (['-aft',*a.options],'different camera or source')]
+        if 'bounce' in request:
+            cases.append((['-q',*a.options],'different camera or source'))
+        for args,error in cases:
             p=subprocess.run(cmd+args,capture_output=True,text=True,timeout=120)
             assert p.returncode==2 and error in p.stderr and 'Traceback' not in p.stderr,p.stderr
             assert not target.exists() and sha(cache)==stamp
-    print(json.dumps(dict(reused=ticks,rejected=2)))
+    print(json.dumps(dict(reused=ticks,rejected=len(cases))))
 
 
 if __name__=='__main__':

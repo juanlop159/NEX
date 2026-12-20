@@ -49,14 +49,14 @@ def ramp(t):
     return t*t*(3-2*t)
 
 
-def corneas(surface,lookup,apertures,centres,row,side,base):
+def corneas(surface,lookup,apertures,centres,row,side,base,tracking=None,lit=None,pupil=None):
     """Return extra reflected radiance only through a visible iris."""
     result=np.zeros_like(surface)
     if row[8]>=.86:
         return result
     patch=cv2.resize(wall(base,side),(24,24),interpolation=cv2.INTER_AREA)
     az,el=np.deg2rad(row[:2])
-    for (x,y,w,h,roll),(ix,iy,r) in zip(apertures,centres,strict=True):
+    for i,((x,y,w,h,roll),(ix,iy,r)) in enumerate(zip(apertures,centres,strict=True)):
         yy,xx=np.nonzero((abs(lookup[...,0]-x)<1.35*w)&(abs(lookup[...,1]-y)<1.25*h))
         X,Y=lookup[yy,xx].T
         c,s=np.cos(roll),np.sin(roll)
@@ -65,9 +65,23 @@ def corneas(surface,lookup,apertures,centres,row,side,base):
         top=-lid*(1-.21*row[5]-1.85*row[8])
         bottom=lid*(1-.47*row[5]-.08*row[6])
         visible=ramp((v-top)/1.6)*ramp((bottom-v)/1.8)*(1-ramp((row[8]-.48)/.38))
-        du,dv=1.14*r*np.sin([az,el])
-        ax=(X-ix-c*du+s*dv)/(r*np.cos(az))
-        ay=(Y-iy-s*du-c*dv)/(r*np.cos(el))
+        if tracking is None:
+            du,dv=1.14*r*np.sin([az,el])
+            ax=(X-ix-c*du+s*dv)/(r*np.cos(az))
+            ay=(Y-iy-s*du-c*dv)/(r*np.cos(el))
+        else:
+            dx,dy,rx,ry=tracking[i,:4]
+            ax=(X-ix-dx)/rx
+            ay=(Y-iy-dy)/ry
+            # A soft return on the exposed material. Exclude the pupil,
+            # retain the dark limbus and protect the existing key glint.
+            distance=np.hypot(ax,ay)
+            outer=ramp((distance-pupil)/.16)
+            value=lit[yy,xx]
+            keep=ramp((.32-value.max(1))/.19)
+            upper=ramp((v-top)/3.6)
+            spill=visible*outer*keep*(.48+.52*upper)
+            result[yy,xx]=value*spill[:,None]*tracking[i,4:]
         visible*=ramp((1.04-np.hypot(ax,ay))/.18)
         # A spherical cap sharing the 1.43 iris-radius calibration of light.nex.
         # Reflect the orthographic viewing ray and intersect the bounce wall.
@@ -81,7 +95,7 @@ def corneas(surface,lookup,apertures,centres,row,side,base):
         coords=(np.stack((tx,ty),axis=1)*24-.5).astype('f')
         light=cv2.remap(patch,coords[:,None,:],None,cv2.INTER_LINEAR)[:,0]
         # Keep the original key and add only the wall contribution.
-        result[yy,xx]=.065*visible[:,None]*np.minimum(1,light)*(1-np.clip(surface[yy,xx],0,1))
+        result[yy,xx]+=.065*visible[:,None]*np.minimum(1,light)*(1-np.clip(surface[yy,xx],0,1))
     return result
 
 
@@ -173,6 +187,7 @@ class Ambient:
         series=np.stack([lookup[tuple(row)] for row in rows])
         self.info=dict(version='nex-ambient/1',side=side,grid=[4,4],frames=view.n,
                        samples=len(unique),coefficients=hashlib.sha256(series.astype('<f8').tobytes()).hexdigest())
+        self.bounce=None
         self.coeff=series.astype('f')
         self.side=side
         with Image.open(view.night/'assets/actor/subject.png',formats=['PNG']) as im:
@@ -209,8 +224,12 @@ class Ambient:
             trimmed=surface.copy()
             suppress(trimmed,alpha,self.guard,lookup)
             change+=(trimmed-surface)*gain
+        options={}
+        if self.bounce is not None:
+            options=dict(tracking=self.bounce.rays[k],lit=np.maximum(0,surface+change),
+                         pupil=view.signals[k,3])
         reflection=corneas(surface,lookup,view.eyes,view.doc['iris']['centres'],
-                           view.records[k]['controls'],self.side,base)
+                           view.records[k]['controls'],self.side,base,**options)
         adjusted=np.clip(actor+change+reflection,0,1)
         transmitted=view.plate.background*(1-alpha[...,None])+weather
         soften_highlights(adjusted,lookup,view.eyes,self.side,energy,alpha,transmitted)

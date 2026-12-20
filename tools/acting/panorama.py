@@ -115,6 +115,7 @@ class View:
         self.optical=optical
         self.acting=Gesture(nex,timing,actor,optical,pigment,rows) if enabled(plan['line']) else None
         expected=self.acting.info if self.acting else None
+        self.poses=np.asarray(self.acting.gazes) if self.acting else rows[:-1]
         self.contact=self.finish=None
         require(doc.get('gesture')==expected,'different expression controls')
         if 'matiz' in doc or (take/'matiz').exists() or (take/'matiz').is_symlink():

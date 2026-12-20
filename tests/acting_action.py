@@ -36,6 +36,19 @@ def run(cli,src,match=None,wide=None):
     errors=[]
     with tempfile.TemporaryDirectory() as td:
         root=Path(td)
+        if 'bounce' in doc:
+            if wide:
+                wide_doc=json.loads((wide/'result.json').read_bytes())['request']
+                assert doc['bounce']==dict(wide_doc['bounce'],solver=wide_doc['programs']['tools']['bounce.nex'])
+            altered=root/'renderer'
+            shutil.copytree(src,altered)
+            bad=json.loads(receipt.read_bytes())
+            bad['bounce']['solver']='0'*64
+            (altered/'result.json').write_text(json.dumps(bad))
+            errors.append(invoke('--check',altered,fail=True))
+            errors.append(invoke('--check',src,'-l',fail=True))
+        elif wide:
+            assert 'bounce' not in json.loads((wide/'result.json').read_bytes())['request']
         for i,change in enumerate(('still','mix','decision','clock','extra','link','cut','zero','export','packet','truncated','seal')):
             dst=root/str(i)
             shutil.copytree(src,dst)

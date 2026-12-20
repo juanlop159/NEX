@@ -91,6 +91,10 @@ def check(exe,folder,expected=None):
     require(export['frames']==n and export['samples']==n*2400 and valid(export['rgb'])
             and valid(export['aac_packets_sha256']) and export['mp4']==d['files']['film.mp4']
             and 0<=export['last_frame_mae']<=export['max_frame_mae']<5,'invalid wide export')
+    if 'bounce' in d:
+        light=d['bounce']
+        require(light['version']=='nex-bounce/1' and light['frames']==n and valid(light['clock'])
+                and light['solver']==digest(PROGRAM.with_name('bounce.nex')),'different eye renderer')
     beats=d['beats']
     cuts=d['cuts']
     require(all(type(seq) is list and all(type(k) is int and 0<=k<n for k in seq)
@@ -134,7 +138,7 @@ def check(exe,folder,expected=None):
                 review=[item['tick'] for item in picks if item['review']],contrast=contrast)
 
 
-def bundle(exe,night,take,wide,stage,prior):
+def bundle(exe,night,take,wide,stage,prior,*,bounce=False):
     view=View(exe,night,take,[0,0,0])
     t=view.doc
     token=digest(regular(wide/'result.json'))
@@ -171,6 +175,11 @@ def bundle(exe,night,take,wide,stage,prior):
              source=view.source,take=view.movie,wide=token,origin=prior and prior['source'],
              program={p.name:digest(p) for p in (Path(__file__),PROGRAM.with_suffix('.py'),
                        PROGRAM.parents[2]/'accion')},export=w['export'],cascade=t['volume']['cascade'])
+    require(('bounce' in req)==bounce,'different eye treatment')
+    if bounce:
+        solver=digest(PROGRAM.with_name('bounce.nex'))
+        require(req['programs']['tools']['bounce.nex']==solver,'different eye renderer')
+        doc['bounce']=dict(req['bounce'],solver=solver)
     with (stage/'result.json').open('x') as handle:
         print(json.dumps(doc,sort_keys=True,separators=(',',':'),allow_nan=False),file=handle)
     result=check(exe,stage)

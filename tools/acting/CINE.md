@@ -43,6 +43,18 @@ Se requiere un rodaje completo con contorno aplicado, iris y volumen, antes de a
 
 NEX escoge entre hasta 17 instantes cercanos a cada indicación dentro del mismo plano. Valora el ojo más débil, el cierre, la estabilidad y la desviación del giro. Una mejora marginal deja el centro intacto. Python mide los píxeles en los mapas proyectados y conserva la tabla de candidatos. Esta regla no determina identidad facial, atractivo ni emoción. El receptor repite la elección sobre esas mediciones, compara cada foto con su tiempo del video, contrasta la mezcla con el AAC y verifica sus paquetes y tiempos. La comprobación íntegra de todos los PNG frente a H.264 ocurre al crear el plano. El receptor no dispone de esos PNG descartados.
 
+### Rebote nocturno · opcional
+
+Pide «Que la pared se refleje en el iris mientras gira, sin borrar la sombra». Añade `-l` o `--rebote` a la entrega. Con una actuación ya dirigida y salida nueva basta una orden.
+
+```sh
+./accion ../noche ../iluminada -lt ../actuacion
+```
+
+Para comparar, usa la misma actuación sin la `l` y otro destino. En cámara, compara `./plano ../noche ../actuacion -q -o ../base` con `./plano ../noche ../actuacion -l -o ../prueba`. Se puede añadir `--foto 23,28,54` para inspeccionar antes de exportar. Usa una caché distinta por configuración. El recibo incluye el reloj de luz y la huella del programa. Conserva la huella externa para detectar cambios.
+
+El ajuste sigue la mirada interpretada y usa la orientación, la luz y el color del lugar en cada instante. Mantiene la asimetría entre ojos y se apaga al cerrar los párpados. Observa particularmente el iris en sombra durante el giro y después de cada corte. El beneficio cambia según la escena. [Comparación a tamaño completo y límites](https://github.com/juanlop159/NEX/tree/beta/lumen-rebote/tools/acting/study/bounce).
+
 ## Conservar la dirección y ensayar el audio
 
 ```sh
