@@ -1,0 +1,40 @@
+# Two finite emitters. Eye separation is the unit distance. Elements of
+# each packet are projected half-vector, visible flux and foreshortening.
+use "../../lib/json.nex";
+fn clamp01(x) {
+    let t=max(0,min(1,x)); return t*t*(3-2*t);
+}
+fn source(out,k,u,v,z,side,theta) {
+    let x=u-.5*side*cos(theta);
+    let depth=z+.5*side*sin(theta);
+    let r=sqrt(x*x+v*v+depth*depth);
+    let hx=x/r; let hy=v/r; let hz=depth/r+1;
+    let h=sqrt(hx*hx+hy*hy+hz*hz);
+    let tangent=(x*cos(theta)-depth*sin(theta))/r;
+    let shadow=clamp01((0-side*tangent-.08)/.78);
+    let falloff=min(1,(u*u+v*v+z*z)/(r*r));
+    out[k]=1.43*hx/h; out[k+1]=1.43*hy/h;
+    out[k+2]=falloff*(1-.51*shadow);
+    out[k+3]=hz/h;
+    return 0;
+}
+fn main() {
+    let rays=json_parse(read("rays.json"));
+    assert(len(rays)>0 && len(rays)<=280);
+    let i=0;
+    while i<len(rays) {
+        let row=rays[i];
+        assert(len(row)==5 && abs(row[0])<=1.4 && abs(row[1])<=.5);
+        assert(row[2]>=0 && row[2]<=1 && row[3]>=.3 && row[3]<=.53 && abs(row[4])<=20);
+        let theta=row[4]*.017453292519943295;
+        let out=array(16); let j=0;
+        while j<2 {
+            let side=2*j-1;
+            source(out,j*8,5*row[0],5*row[1],5*.87,side,theta);
+            source(out,j*8+4,0-1.63*7,0-.66*7,.54*7,side,theta);
+            j=j+1;
+        }
+        print(out); i=i+1;
+    }
+    return 0;
+}

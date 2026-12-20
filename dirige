@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Direct a saved NEX night, or plan a short performance without rendering."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+sys.path.insert(0,str(ROOT/'tools/acting'))
+
+
+def indices(s):
+    if not re.fullmatch('[0-9]{1,3}(,[0-9]{1,3}){0,23}',s):
+        raise argparse.ArgumentTypeError('expected 1..24 frame indices')
+    ticks=list(map(int,s.split(',')))
+    if len(ticks)!=len(set(ticks)):
+        raise argparse.ArgumentTypeError('duplicate frame')
+    return ticks
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('source',type=Path,nargs='?',help='existing nocturno folder')
+    p.add_argument('line',help='izq18 duda der14 sonrie piano [largo], or original')
+    p.add_argument('--foto',type=indices,dest='preview',help='only decode these ticks, e.g. 23,52')
+    p.add_argument('--reflejos',action='store_true',help='experimental finite corneal lights')
+    p.add_argument('--parpado',action='store_true',help='experimental partial eyelid registration')
+    p.add_argument('--audio',action='store_true',help='only render the four WAV stems, no model weights')
+    p.add_argument('--cache',type=Path,help='new or matching frame cache for recovery and selective reuse')
+    p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    p.add_argument('-o','--out',type=Path)
+    a=p.parse_args()
+    if not __debug__ or not a.nex.is_file() or not os.access(a.nex,os.X_OK) or a.nex.is_symlink():
+        p.error('build NEX with --scene and enable assertions')
+    a.nex=a.nex.resolve()
+    a.line=a.line.strip(' ').lower()
+    if a.cache and (a.audio or not a.out):
+        p.error('--cache needs a visual output')
+    if a.audio and (not a.out or a.preview or a.reflejos or a.parpado):
+        p.error('--audio needs -o and no visual options')
+    if not a.audio and (bool(a.source)!=bool(a.out) or not a.out and (a.preview or a.reflejos or a.parpado)):
+        p.error('provide both a previous night and a fresh output or just a direction to plan')
+    try:
+        from performance import fingerprint,compile_take,render,soundtrack
+        if not a.out:
+            print(json.dumps(compile_take(a.nex,a.line,1,1,False)[0],separators=(',',':')))
+            return
+        inputs=([a.source] if a.source else [])+([] if a.audio else [a.weights])
+        for path in [*inputs,a.out]+([a.cache] if a.cache else []):
+            for item in (path.absolute(),*path.absolute().parents):
+                if item.is_symlink() and not (sys.platform=='darwin' and str(item) in ('/tmp','/var')):
+                    p.error('linked path')
+        a.source=a.source.resolve() if a.source else None
+        a.weights,out=a.weights.resolve(),a.out.resolve()
+        if out.exists() or not out.parent.is_dir() or any(not d.is_dir() or out.is_relative_to(d)
+                                                         for d in (p.resolve() for p in inputs)):
+            p.error('expected separate inputs and a new output')
+        if a.cache:
+            a.cache=a.cache.resolve()
+            if not a.cache.parent.is_dir() or any(a.cache.is_relative_to(d) or d.is_relative_to(a.cache)
+                                                  for d in (a.source,a.weights,out)):
+                p.error('keep cache separate from inputs and output')
+        a.mp4=True
+        if not a.audio and not a.preview and not shutil.which('ffmpeg'):
+            p.error('ffmpeg required for film')
+        with tempfile.TemporaryDirectory(dir=out.parent) as td:
+            a.out=Path(td)/'take'
+            a.out.mkdir()
+            programs=fingerprint(a.nex)
+            result=soundtrack(a,programs) if a.audio else render(a,time.monotonic(),programs)
+            runpy.run_path(str(ROOT/'entrega'))['publish'](a.out,out)
+        print(json.dumps(result,separators=(',',':')))
+    except (ValueError,TypeError,KeyError,IndexError,OSError,ImportError,subprocess.SubprocessError) as exc:
+        p.error(str(exc))
+
+
+if __name__=='__main__':
+    main()

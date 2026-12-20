@@ -1,0 +1,79 @@
+name: NEX directed performance from text on ARM
+on:
+  push:
+    branches: [beta/lumen-direccion]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONUNBUFFERED: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  NEX_CPU_WEIGHTS: stream
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+  EXE: bin/nex-linux-arm64
+jobs:
+  film:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build both engines and verify geometry before fetching weights
+        run: |
+          mkdir -p bin output
+          git rev-parse HEAD > output/commit.txt
+          uname -m > output/arch.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/acting_plan.py "$EXE" | tee output/plan.json
+          ./dirige 'left14 doubt front smile pad' --audio -o solo
+          cp solo/resonance.wav output/solo.wav
+      - name: Verify checkpoints and fetch pinned CPU weights
+        run: |
+          python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
+          python tests/acting_cache.py
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+      - name: Create one actor, the blink and the night set from text
+        run: |
+          person='adult woman, wavy copper hair, a few freckles, grey green eyes, forest green raincoat'
+          /usr/bin/time -v -o output/portrait.time ./retrato "$person" --seed 5957 --cpu 20 --weights "$RUNNER_TEMP/models" -o portrait
+          cp portrait/subject.png output/portrait.png
+          python tests/lumen_daylight.py "$EXE" --person "$person" --seed 5957 --result portrait | tee output/portrait-test.json
+          /usr/bin/time -v -o output/night.time ./nocturno portrait --cpu 38 --weights "$RUNNER_TEMP/models" -o night
+      - name: Compare continuous and resumed exports, pictures and stereo stems
+        run: |
+          line='der20 alerta izq20 duda frente sonrie cuerdas'
+          render=(--weights "$RUNNER_TEMP/models" --reflejos)
+          /usr/bin/time -v -o output/fresh.time ./dirige night "$line" "${render[@]}" -o fresh
+          cp fresh/film.mp4 fresh/result.json output/
+          ./dirige night "$line" "${render[@]}" --foto 0,23,54,76,130 --cache saved -o photos
+          cp photos/frame_*.png output/
+          /usr/bin/time -v -o output/resume.time ./dirige night "$line" "${render[@]}" --cache saved -o resumed
+          ./dirige night "$line" --audio -o stems
+          cp stems/resonance.wav output/
+          /usr/bin/time -v -o output/remix.time ./dirige night "${line%cuerdas}piano" "${render[@]}" --cache saved -o remix
+          cp remix/film.mp4 output/remix.mp4
+          ./dirige night "$line" "${render[@]}" --cache saved --parpado -o partial
+          cp partial/film.mp4 output/partial.mp4
+          python tests/acting_movie.py "$EXE" night "$line" fresh --resume resumed --remix remix --audio stems --preview photos --eyelid partial | tee output/verified.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: directed-arm
+          path: output/
+          retention-days: 7
