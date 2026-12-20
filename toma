@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Plan a Lumen direction, or render the cast, night turn and checked media in one call."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+
+ROOT=Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT/'tools/lumen'))
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+
+
+def parse():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('line')
+    p.add_argument('--new',help='English description of a new first actor')
+    p.add_argument('--seed',type=int)
+    p.add_argument('--cache',type=Path,default=Path('reparto'))
+    p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    p.add_argument('-o','--out',type=Path,help='new job directory, omit for a plan')
+    p.add_argument('--master',action='store_true',help='also export lossless MKV')
+    p.add_argument('--pause',type=int,metavar='N',help='pause after N frames of the night pass')
+    p.add_argument('--resume',action='store_true',help='resume the same incomplete job')
+    group=p.add_mutually_exclusive_group()
+    for key in ('cpu','metal','cuda'):
+        group.add_argument('--'+key,type=int,metavar='LIMIT')
+    a=p.parse_args()
+    a.backend=next((k for k in ('cpu','metal','cuda') if getattr(a,k) is not None),None)
+    a.steps=getattr(a,a.backend) if a.backend else 0
+    if not __debug__ or not a.nex.is_file() or a.nex.is_symlink() or not os.access(a.nex,os.X_OK):
+        p.error('build NEX with --scene and enable assertions')
+    if not a.line.strip() or (a.seed is not None and a.new is None):
+        p.error('provide a direction and use --seed only with --new')
+    if a.steps<0 or (a.out and not a.backend):
+        p.error('supply an explicit nonnegative backend budget to render')
+    if (a.pause is not None and not 0<a.pause<280) or (not a.out and (a.resume or a.pause is not None)):
+        p.error('pause or resume only with -o, pause range 1..279')
+    seen=[]
+    for name in ['cache','weights']+(['out'] if a.out else []):
+        path=getattr(a,name).absolute()
+        for part in [path,*path.parents]:
+            if part.is_symlink() and not (sys.platform=='darwin' and str(part) in ('/tmp','/var')):
+                p.error('linked directory')
+        value=path.resolve()
+        if (not value.name or (value.exists() and not value.is_dir()) or
+                any(value==v or v in value.parents or value in v.parents for v in seen)):
+            p.error('use separate input and output directories')
+        seen.append(value)
+        setattr(a,name,value)
+    a.nex=a.nex.resolve()
+    if a.out and (a.out.exists()!=a.resume or not a.out.parent.is_dir()):
+        p.error('new output in an existing directory, or --resume')
+    return a
+
+
+def stage(name,*args):
+    # Each stage still owns its format checks and checkpoint protocol.
+    raw=subprocess.check_output([ROOT/name,*map(str,args)])
+    return json.loads(raw)
+
+
+def build(a):
+    from chart import beacon,digest,require,m,orbit,WEIGHTS
+    from casting import plan,compile_scene
+    person=None
+    if a.new is not None:
+        person=[a.line.split()[0].lower(),6431 if a.seed is None else a.seed,a.new]
+    take=plan(a.nex,a.line,person)
+    specs,_,_=compile_scene(a.nex,take,person)
+    limit=beacon.budget(a.cache,specs)
+    binary=digest(a.nex)
+    for spec,request in specs:
+        side=orbit.keypath(a.cache,spec,request)
+        require(not side.is_symlink(),'linked key')
+        if side.exists():
+            ident=m.manifest(side/'side.json')['identity']
+            require(ident['nex']==binary and ident['request']==request and
+                    (not a.backend or ident['backend']==a.backend),'wrong cached binary or backend')
+    if not a.out:
+        return dict(pair=take['job']['pair'],frames=280,max_unet=limit)
+    require(a.steps>=limit and (not a.resume or limit==0),'insufficient budget or missing resume cast')
+    require(shutil.which('ffmpeg') and shutil.which('ffprobe'),'need ffmpeg and ffprobe')
+    decoder=a.weights/'taesd_decoder.safetensors'
+    require(decoder.is_file() and digest(decoder)==WEIGHTS['taesd_decoder'],'expected verified decoder')
+    files=['toma','lumen','noche','entrega']
+    request=dict(version='nex-toma/1',take=take,person=person,nex=binary,backend=a.backend,
+                 master=a.master,budget=a.steps,sources={n:digest(ROOT/n) for n in files})
+    if not a.resume:
+        a.out.mkdir()
+    fd=os.open(a.out,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        path=a.out/'request.json'
+        if a.resume:
+            require(m.manifest(path)==request,'changed request')
+        else:
+            with path.open('x') as f:
+                json.dump(request,f,sort_keys=True,allow_nan=False)
+        return render(a,request)
+    finally:
+        os.close(fd)
+
+
+def render(a,request):
+    from chart import digest,m,require
+    scene,turn,kit=(a.out/n for n in ('scene','turn','kit'))
+    source,final=scene/'control',scene/'final'
+    require(not os.path.lexists(kit),'already delivered')
+    for folder in (scene,source,final,turn):
+        require(not folder.is_symlink() and (not folder.exists() or folder.is_dir()) and
+                not (folder/'result.json').is_symlink(),'linked or invalid scene')
+    opts=['--nex',a.nex,'--cache',a.cache]
+    done=turn/'result.json'
+    if not (final/'result.json').is_file():
+        require(not turn.exists(),'missing source take')
+        custom=[] if not request['person'] else ['--new',a.new,'--seed',request['person'][1]]
+        stage('lumen',a.line,*custom,*opts,'--weights',a.weights,'--'+a.backend,a.steps,
+              '-o',scene,*(['--resume'] if scene.exists() else []))
+    control=m.manifest(source/'result.json')
+    identity=control['identity']
+    cost=sum(run['unet'] for run in control['runs'])
+    require(0<=cost<=a.steps and identity['take']==request['take'] and
+            identity['casting']['person']==request['person'] and identity['backend']==a.backend
+            and identity['nex']==request['nex'],'different take')
+    base=m.manifest(final/'result.json')['identity']
+    require(base==dict(identity,lumen=base['lumen']) and base['lumen']['source']==digest(source/'result.json')
+            and base['lumen']['actor']==identity['take']['job']['pair'][0],'different Lumen source')
+    if not done.exists():
+        pause=['--pause',a.pause] if a.pause else []
+        info=stage('noche',scene,*opts,'-o',turn,*pause,*(['--resume'] if turn.exists() else []))
+        require(info['unet']==0,'unexpected night diffusion')
+        if a.pause:
+            return dict(paused=info['paused'],unet=cost)
+    else:
+        require(not a.pause,'night pass finished')
+    result=m.manifest(done)['identity']
+    proof=result['continuity']
+    require(result==dict(base,continuity=proof) and proof['version']=='nex-night/1'
+            and proof['control']==digest(source/'result.json') and proof['source']==digest(final/'result.json')
+            and proof['nex']==request['nex'],'different night pass')
+    info=stage('entrega',turn,'--nex',a.nex,'-o',kit,*(['--master'] if a.master else []))
+    require(info==dict(files=9+int(a.master),unet=0),'unexpected delivery')
+    return dict(files=info['files'],unet=cost)
+
+
+if __name__=='__main__':
+    try:
+        print(json.dumps(build(parse()),separators=(',',':')))
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)
+    except (ValueError,KeyError,TypeError,IndexError,AttributeError,OSError,RecursionError) as error:
+        raise SystemExit('take failed: '+str(error))

@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Render a single iris under two moving lights on a verified Lumen night shoot."""
+import argparse
+import io
+import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT=Path(__file__).resolve().parent
+HERE=ROOT/'tools/lumen'
+sys.path.insert(0,str(HERE))
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+
+
+def run(a):
+    from chart import Chart,Image,digest,m,np,require
+    from finish import validate,export
+    from softlight import open_scene,programs
+    from night import Night
+    start=time.monotonic()
+    def provenance():
+        components=('night.py','scatter.nex','continuity.py','socket.nex')
+        return dict(version='nex-night/1',nex=digest(a.nex),programs=programs(),driver=digest(Path(__file__)),
+                    optics={file:digest(HERE/file) for file in components},
+                    control=digest(a.control/'result.json'),source=digest(a.source/'result.json'),
+                    portrait=digest(a.portrait/'result.json') if a.portrait else None)
+    stamp=provenance()
+    record,base,specs,rows,index=open_scene(a)
+    source=a.portrait or a.source
+    if a.portrait:
+        portrait=m.manifest(source/'result.json')
+        proof=portrait['identity']['softlight']
+        require(proof['parent']==stamp['source'] and proof['version']=='nex-softlight/1'
+                and proof['programs']==programs() and
+                portrait['identity']==dict(record['identity'],softlight=proof) and
+                portrait['audio']['stems']==record['audio']['stems'] and len(portrait['frames'])==280,
+                'different portrait')
+        record=portrait
+    head=record['identity']
+    ticks=list(range(280))
+    require(head['ticks']==ticks and head['lumen']['source']==stamp['control'],'incomplete scene')
+    def check(k,f):
+        require(f['tick']==k and f['role']==rows[k,0] and f['yaw']==rows[k,1] and
+                (f['role']==index or f==base['frames'][k]),'changed pose or actor')
+    for k,f in enumerate(record['frames']):
+        check(k,f)
+        validate(source/f'frame_{k:03d}.png',f['sha256'])
+    for key,sha in record['audio']['stems'].items():
+        require(key in ('music','air','resonance','accent'),'unexpected stem')
+        validate(source/(key+'.wav'),sha)
+    chart=Chart(a.nex,a.cache,base['identity'],specs,index)
+    try:
+        require(head['lumen']['subject']==digest(chart.path),'changed actor')
+        work=m.checkpoint(a,dict(head,continuity=stamp),ticks)
+        items=work['frames']
+        first=len(items)
+        for k,f in enumerate(items):
+            check(k,f)
+        require(not a.pause or a.pause<280-first,'pause beyond end')
+        run=dict(first=first,count=0,unet=0)
+        work['runs'].append(run)
+        with tempfile.TemporaryDirectory() as tmp:
+            view=Night(a.nex,Path(tmp),chart,rows,head['lumen']['noise'])
+            for k in ticks[first:]:
+                name=f'frame_{k:03d}.png'
+                f=record['frames'][k].copy()
+                src=validate(source/name,f['sha256'])
+                if f['role']!=index:
+                    m.seal(a.out/name,src.read_bytes())
+                    validate(a.out/name,f['sha256'])
+                else:
+                    with Image.open(src,formats=['PNG']) as image:
+                        require(image.size==(704,396) and image.mode=='RGB','frame format')
+                        pixels,stats=view.frame(np.asarray(image),rows[k],k)
+                    buf=io.BytesIO()
+                    Image.fromarray(pixels).save(buf,format='PNG',compress_level=2)
+                    m.seal(a.out/name,buf.getvalue())
+                    f.update(sha256=digest(a.out/name),continuity=stats)
+                items.append(f)
+                run.update(count=len(items)-first,seconds=time.monotonic()-start,rss_bytes=m.rss())
+                m.publish(a.out/'progress.json',work)
+                if run['count']==a.pause:
+                    return dict(paused=len(items),unet=0)
+        media=export(a,source,record['audio'])
+        require(stamp==provenance() and digest(chart.path)==head['lumen']['subject'],'inputs changed')
+        run.update(seconds=time.monotonic()-start,rss_bytes=m.rss())
+        m.publish(a.out/'result.json',dict(work,**media))
+        return dict(frames=len(items),resumed=first,unet=0)
+    finally:
+        chart.close()
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('scene',type=Path,help='scene root, or Lumen film when --control is supplied')
+    p.add_argument('--control',type=Path)
+    p.add_argument('--portrait',type=Path,help='optional completed softlight version of this film')
+    p.add_argument('--cache',type=Path,default=Path('reparto'))
+    p.add_argument('-o','--out',type=Path,required=True)
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    p.add_argument('--pause',type=int)
+    p.add_argument('--resume',action='store_true')
+    a=p.parse_args()
+    if not __debug__ or a.scene.is_symlink() or a.out.exists()!=a.resume or a.out.is_symlink():
+        p.error('enable checks and use a fresh destination or --resume')
+    if a.pause is not None and not 0<a.pause<280:
+        p.error('invalid pause')
+    a.nex=a.nex.resolve()
+    a.source=a.scene if a.control else a.scene/'final'
+    a.control=a.control or a.scene/'control'
+    paths=[a.control,a.source,a.cache]+([a.portrait] if a.portrait else [])
+    for path in paths:
+        x,y=path.resolve(),a.out.resolve()
+        if not path.is_dir() or path.is_symlink() or x==y or x in y.parents or y in x.parents:
+            p.error('separate real directories required')
+    print(json.dumps(run(a),separators=(',',':')))
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except (KeyError,ValueError,OSError,TypeError,IndexError,subprocess.SubprocessError) as error:
+        raise SystemExit('invalid scene: '+str(error))

@@ -1,0 +1,42 @@
+# Two area lights. Head coordinates have +Y down and +Z facing camera.
+# The travelling lamp is warm. Opposite window is stationary on stage.
+use "../../lib/json.nex";
+fn main() {
+    let track=json_parse(read("night.json"));
+    assert(len(track)>0 && len(track)<=280);
+    let k=0;
+    while k<len(track) {
+        let p=track[k];
+        assert(len(p)==7);
+        let x=p[0];let y=p[1];let power=p[2];let fog=p[3];
+        assert(abs(x)<=1.6 && abs(y)<=1.2 && power>=0 && power<=1 && fog>=0 && fog<=1);
+        assert(abs(p[4])<=39 && abs(p[5])<=15 && abs(p[6])<=15);
+        let r=.017453292519943295;
+        let a=p[4]*r;let b=p[5]*r;let c=p[6]*r;
+        let out=array(10);
+        let j=0;
+        while j<2 {
+            let u=x;let v=y;let w=.87;
+            if j==1 {u=1.63;v=0-.66;w=.54;}
+            let n=sqrt(u*u+v*v+w*w);
+            let h=(u*cos(c)+v*sin(c))/n;
+            let l=(v*cos(c)-u*sin(c))/n;
+            let d=sin(b)*l+cos(b)*w/n;
+            let X=cos(a)*h-sin(a)*d;
+            let Y=cos(b)*l-sin(b)*w/n;
+            let Z=sin(a)*h+cos(a)*d;
+            # Integral of incident radiance over a diffusely shaded socket.
+            let flux=.12+.88*max(0,Z);
+            if j==0 {flux=flux*(.18+.82*power)*exp(0-.31*fog);}
+            if j==1 {flux=flux*(.33+.22*fog);}
+            let i=j*5;
+            out[i]=X;out[i+1]=Y;out[i+2]=Z;out[i+3]=flux;
+            # Angular width of a softened reflection on the corneal dome.
+            out[i+4]=(.043+.026*fog+.033*j)/n;
+            j=j+1;
+        }
+        print(out);
+        k=k+1;
+    }
+    return 0;
+}
