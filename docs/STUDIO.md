@@ -185,3 +185,23 @@ On one Apple M4 Mac, at 1080 x 1920, one call of a kernel took between 0.004 s (
 - No font files; text is the plates' stroke font in upper case.
 - Kernels are Go-host primitives. The native `nexvm` does not have them; their reference implementations are plain NEX and run on both.
 - The limiter is not a certified true-peak limiter.
+
+## Eclipse · editable two-second study
+
+This procedural example runs with the hosted CLI built from this tree.
+From the repository root after `sh build.sh`, use the matching executable.
+The job includes 48 original frames, stereo PCM and an MJPEG/PCM AVI.
+
+```sh
+exe="$PWD/bin/nex-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/x86_64/amd64/')"
+scene="$PWD/examples/creator/eclipse.nex"
+job=$(mktemp -d)
+export NEX_NO_UPDATE=1
+(cd "$job" && "$exe" run "$scene" 320 48 && "$exe" movie . 24 48 eclipse.avi)
+echo "$job"
+```
+
+For one PNG use `320 1` in a fresh folder and skip the movie command.
+Edit the colors and light path in [eclipse.nex](../examples/creator/eclipse.nex).
+Widths are multiples of 16 from 160 through 1280. Check the stock example
+using `python3 tests/eclipse_example.py "$exe"` with Go 1.23.x builds.
