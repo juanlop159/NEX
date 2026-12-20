@@ -1,5 +1,7 @@
 # Continuidad de rasgos al volver de un corte
 
+La [siguiente prueba](PELICULA.md) cruza las pérdidas de forma con los mayores retrocesos de mirada y calcula cuántos clips necesita revisar un asistente.
+
 ¿Se parece el personaje del tercer plano al del primero cuando mira en la misma dirección? [rasgos.nex](rasgos.nex) mide la forma observada de los párpados, la nariz y los labios. La prueba complementa la [dirección de la mirada](EMISOR.md). Sólo se usan personajes sintéticos de NEX.
 
 ## Desde una terminal

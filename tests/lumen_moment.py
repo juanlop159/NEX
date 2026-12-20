@@ -57,7 +57,7 @@ def audit(exe,folder,turn,ctrl,label,n):
     assert a['programs']==b['programs']
     assert set(doc['programs'])=={'muestra','moment.py','moment.nex','listen.py','listen.nex'}
     assert all(a.get(k,False)==b.get(k,False) for k in
-               ('skin','cornea','input','control','lids_only'))
+               ('skin','cornea','wet','input','control','lids_only'))
     for name,sha in doc['programs'].items():
         assert (HERE/name if name!='muestra' else HERE.parents[1]/name).is_file()
         assert digest(HERE/name if name!='muestra' else HERE.parents[1]/name)==sha

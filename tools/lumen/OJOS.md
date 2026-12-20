@@ -1,5 +1,7 @@
 # Revisar los ojos de una toma nocturna
 
+La [prueba de película lagrimal](PELICULA.md) separa las sombras del foco móvil y de la ventana. Incluye una orden para encontrar los fragmentos que conviene revisar.
+
 Para probar la refracción del iris y los reflejos de las luces durante el giro, consulta la [beta de luces acotadas y recortes con audio](EMISOR.md). La ruta habitual sigue usando el pase de ojos sin esa opción.
 
 La [beta de relieve y montaje por planos](RELIEVE.md) permite ensayar la continuidad de piel durante el giro, aislar la compresión del contraplano y revisar los retrocesos desde una terminal.

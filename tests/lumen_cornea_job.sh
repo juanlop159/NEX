@@ -9,15 +9,21 @@ out="$5"
 shift 5
 mkdir "$out"
 args=("$scene" --cache "$cast" --nex "$exe" -o lens "$@")
+mode=--cornea
+negative=()
+if [[ "${WET:-0}" == 1 ]]; then
+  mode=--wet
+  negative=(--cornea)
+fi
 python3 tests/lumen_cornea.py "$exe" > "$out/geometry.json"
-/usr/bin/time -v ./ojos "${args[@]}" --cornea --pause 43 > "$out/hold.json"
+/usr/bin/time -v ./ojos "${args[@]}" "$mode" --pause 43 > "$out/hold.json"
 cp lens/turn/progress.json "$out/checkpoint.json"
 sha256sum lens/turn/frame_*.png > "$out/prefix.sha256"
 test "$(wc -l < "$out/prefix.sha256")" -eq 43
-if ./ojos "${args[@]}" --resume 2> "$out/negative.log"; then exit 1; fi
+if ./ojos "${args[@]}" "${negative[@]}" --resume 2> "$out/negative.log"; then exit 1; fi
 grep -F 'changed resume request' "$out/negative.log"
 cmp "$out/checkpoint.json" lens/turn/progress.json
-/usr/bin/time -v ./ojos "${args[@]}" --cornea --resume > "$out/done.json"
+/usr/bin/time -v ./ojos "${args[@]}" "$mode" --resume > "$out/done.json"
 sha256sum -c "$out/prefix.sha256"
 ctrl="$scene/scene/control"
 python3 tests/lumen_eyes.py "$exe" --job lens "$ctrl" "$scene/turn" --checkpoint "$out/checkpoint.json"

@@ -26,11 +26,13 @@ def main():
     p.add_argument('--video',action='store_true',help='use the portable H.264 take')
     g=p.add_mutually_exclusive_group()
     g.add_argument('--cornea',action='store_true')
+    g.add_argument('--wet',action='store_true',help='reconstruct reflections and the wet margin')
     g.add_argument('--skin',action='store_true')
     g.add_argument('--lids-only',action='store_true')
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
     p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
     a=p.parse_args()
+    a.cornea=a.cornea or a.wet
     if a.moment not in ('giro','parpadeo','acento'):
         if not a.moment.isascii() or not a.moment.isdecimal() or len(a.moment)>3 or int(a.moment)>279:
             p.error('unknown moment')

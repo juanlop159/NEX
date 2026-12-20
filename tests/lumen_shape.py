@@ -70,14 +70,15 @@ def matches(distance, target):
     return distance[:,target] < np.delete(distance,target,axis=1).min(1)
 
 
-def collect(folders, take, medium):
+def collect(folders, take, medium, wet=False):
     from lumen_pupil_motion import inspect, schedule, obs
     root = SCRIPT.parent/'measurements'
-    records = [json.loads((root/tag/f'{take}-{medium}.json').read_bytes())
-               for tag in ('cornea','emitter')]
+    tags = ('emitter','wet') if wet else ('cornea','emitter')
+    records = [json.loads((root/tag/f'{take}-{medium}.json').read_bytes()) for tag in tags]
     assert all(d['take']==take and d['medium']==medium for d in records)
     assert records[0]['observed'][0] == records[1]['observed'][0]
     docs, proofs = zip(*(inspect(folder/take/'turn') for folder in folders))
+    assert [bool(d['identity']['continuity'].get('wet')) for d in docs]==[False,False,wet]
     mask = schedule(docs[:2], proofs[0])
     assert np.array_equal(mask, schedule(docs[::2], proofs[0]))
     select = np.flatnonzero(mask)
@@ -105,7 +106,7 @@ def collect(folders, take, medium):
     return np.array(blocks,dtype='<f4'), select, proofs
 
 
-def packed(medium):
+def packed(medium,wet=False):
     root = SCRIPT.parent/'measurements'
     fixture = root/'shape'
     expected = json.loads((fixture/f'{medium}.json').read_bytes())
@@ -115,6 +116,15 @@ def packed(medium):
     data = path.read_bytes()
     assert hashlib.sha256(data).hexdigest()==expected['sha256']
     rows = np.frombuffer(data,'<f4').reshape(6,3,132,69)
+    if wet:
+        # Reuse the exact published control and emitter observations.
+        # Store only the new pass. The full triple still has a single hash.
+        patch = root/'wet-study'/f'{medium}.f32'
+        assert patch.stat().st_size==size//3
+        new = np.frombuffer(patch.read_bytes(),'<f4').reshape(6,1,132,69)
+        rows = np.concatenate([rows[:,::2],new],axis=1)
+        expected = json.loads((root/'wet-study'/f'{medium}.json').read_bytes())
+        assert hashlib.sha256(rows.tobytes()).hexdigest()==expected['sha256']
     assert np.isfinite(rows).all()
     assert np.all((rows[...,1::2]>=0)&(rows[...,1::2]<=704))
     assert np.all((rows[...,2::2]>=0)&(rows[...,2::2]<=396))
@@ -122,7 +132,8 @@ def packed(medium):
     assert len(ticks)==132 and len(ticks[ticks<82])==72 and ticks[72]==146
     for take in CAST:
         proof = expected['proof'][take]
-        for idx,tag in enumerate(('cornea','emitter'),1):
+        tags = ('emitter','wet') if wet else ('cornea','emitter')
+        for idx,tag in enumerate(tags,1):
             doc = json.loads((root/tag/f'{take}-{medium}.json').read_bytes())
             assert doc['observed']==[proof[i][medium] for i in (0,idx)]
             assert doc['video']==[proof[i]['film'] for i in (0,idx)]
@@ -130,15 +141,15 @@ def packed(medium):
     return rows, ticks, expected
 
 
-def report(nex, folders, medium, keep):
+def report(nex, folders, medium, keep, wet=False):
     if folders:
-        blocks, masks, proofs = zip(*(collect(folders,n,medium) for n in CAST))
+        blocks, masks, proofs = zip(*(collect(folders,n,medium,wet) for n in CAST))
         rows = np.array(blocks)
         ticks = masks[0]
         assert all(np.array_equal(m,ticks) for m in masks)
         evidence = dict(zip(CAST,proofs))
     else:
-        rows, ticks, expected = packed(medium)
+        rows, ticks, expected = packed(medium,wet)
         evidence = expected['proof']
     assert np.all(rows[...,0]==rows[0,0,:,0])
     out = {}
@@ -163,7 +174,8 @@ def report(nex, folders, medium, keep):
             if keep:
                 np.save(keep/f'{medium}-{key}.npy',all_scores,allow_pickle=False)
             result = out[key] = {}
-            for tag,score in zip(('eyes','lens','emitter'),all_scores):
+            tags = ('eyes','emitter','wet') if wet else ('eyes','lens','emitter')
+            for tag,score in zip(tags,all_scores):
                 slots = score[:,target,0].astype(int)
                 assert np.all(score[:,:,0]==slots[:,None])
                 if matched is None:
@@ -185,18 +197,19 @@ def report(nex, folders, medium, keep):
     return result
 
 
-def brief(data):
+def brief(data,wet=False):
     # List every new miss, including cases where other fixes mask the loss.
     report = {}
+    tags = ('eyes','emitter','wet') if wet else ('eyes','lens','emitter')
     for medium,d in data.items():
         cases = d['cases']
         scores = {}
         for label,names in [('within',CAST),('cross',('nai-cross','ubuntu-cross'))]:
             scores[label] = [sum(cases[n][tag]['hits'] for n in names)
-                             for tag in ('eyes','lens','emitter')]
+                             for tag in tags]
         loss = {}
         for n,case in cases.items():
-            missed = set(case['emitter']['miss'])-set(case['eyes']['miss'])
+            missed = set(case[tags[-1]]['miss'])-set(case['eyes']['miss'])
             if missed:
                 loss[n] = sorted(missed)
         report[medium] = dict(**scores,new_miss=loss)
@@ -208,7 +221,8 @@ def main():
         raise SystemExit('enable assertions')
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('nex',type=Path)
-    p.add_argument('--takes',nargs=3,type=Path,metavar=('EYES','LENS','EMITTER'))
+    p.add_argument('--takes',nargs=3,type=Path,metavar=('EYES','PREVIOUS','CANDIDATE'))
+    p.add_argument('--wet',action='store_true',help='compare eyes, emitter, wet instead of eyes, lens, emitter')
     p.add_argument('--keep',type=Path)
     p.add_argument('--details',action='store_true')
     p.add_argument('--gate',action='store_true')
@@ -218,8 +232,8 @@ def main():
         fixture(exe)
     if args.keep:
         args.keep.mkdir()
-    data = {k:report(exe,args.takes,k,args.keep) for k in ('png','mp4')}
-    short = brief(data)
+    data = {k:report(exe,args.takes,k,args.keep,args.wet) for k in ('png','mp4')}
+    short = brief(data,args.wet)
     print(json.dumps(data if args.details else short, allow_nan=False, separators=(',',':')))
     if args.gate and any(summary['new_miss'] for summary in short.values()):
         raise SystemExit(3)

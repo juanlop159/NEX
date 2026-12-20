@@ -27,7 +27,8 @@ def chief(nex,tmp,rig,rows,mode='run'):
     return np.stack([vector(line,8) for line in lines]).reshape(len(rows),2,8)
 
 
-def trace(nex,tmp,rays,controls,mode='run',depth=DEPTH,index=INDEX,stage=None):
+def trace(nex,tmp,rays,controls,mode='run',depth=DEPTH,index=INDEX,stage=None,separate=False):
+    require(not separate or stage is not None,'missing light schedule')
     spec=[]
     for i,(xy,ctrl) in enumerate(zip(rays,controls)):
         require(xy.ndim==2 and xy.shape[1]==2,'invalid ray grid')
@@ -37,14 +38,19 @@ def trace(nex,tmp,rays,controls,mode='run',depth=DEPTH,index=INDEX,stage=None):
     if stage is not None:
         lights,tilts=stage
         args.extend([lights.tolist(),list(tilts)])
+        if separate:
+            args.append(2)
     (tmp/'dome.json').write_text(json.dumps(args,allow_nan=False))
     subprocess.run([nex.resolve(),mode,HERE/'dome.nex'],check=True,cwd=tmp,env=ENV,timeout=30)
     data=[np.fromfile(tmp/f'hits{i}','<f4').reshape(len(xy),6) for i,xy in enumerate(rays)]
     require(all(np.isfinite(d).all() for d in data),'invalid lens result')
     if stage is not None:
-        light=[np.fromfile(tmp/f'light{i}','<f4').reshape(len(xy),3) for i,xy in enumerate(rays)]
-        require(all(np.isfinite(d).all() and (d>=0).all() for d in light),'invalid reflection')
-        return data,light
+        def read(prefix):
+            light=[np.fromfile(tmp/f'{prefix}{i}','<f4').reshape(len(xy),3) for i,xy in enumerate(rays)]
+            require(all(np.isfinite(d).all() and (d>=0).all() for d in light),'invalid reflection')
+            return light
+        key=read('light')
+        return data,list(zip(key,read('fill'))) if separate else key
     return data
 
 
@@ -110,10 +116,10 @@ def footprint(q,b,pts,r,h):
     return taps(q,r).ravel(),taps(b,h).ravel()
 
 
-def coordinates(field,eye,radius,ctrl):
+def coordinates(field,eye,radius,ctrl,wet=False):
     r,h=eye[2:4]
     q,b=local(field,eye)
-    pts=np.nonzero((abs(q)<1.05)&(abs(b)<1.17))
+    pts=np.nonzero((abs(q)<1.05)&(b > -1.17)&(b < (1.92 if wet else 1.17)))
     q,b=footprint(q,b,pts,r,h)
     a=np.stack((q*r,b*h),1)
     center=ctrl[:2]*1.14*r
@@ -121,7 +127,7 @@ def coordinates(field,eye,radius,ctrl):
     return pts,q,b,rays
 
 
-def illuminate(old,field,grid,hit,reflection,eye,row,lights,material):
+def illuminate(old,field,grid,hit,reflection,eye,row,lights,material,film=None,window=None):
     pts,q,b,_=grid
     x,y,nx,ny,nz,ci=hit.T
     valid=ci>0
@@ -160,19 +166,29 @@ def illuminate(old,field,grid,hit,reflection,eye,row,lights,material):
     # Only rays reaching a finite source add light. The inherited
     # portrait already contains its ambient reflections.
     fresnel=.021+.979*(1-np.minimum(ci,1))**5
-    coat=reflection*(visible*(.58+.42*shade)*valid*np.minimum(2.1,fresnel/.021))[:,None]
+    specular=(.58+.42*shade)*valid*np.minimum(2.1,fresnel/.021)
+    if window is None:
+        coat=reflection*(visible*(.58+.42*shade)*valid*np.minimum(2.1,fresnel/.021))[:,None]
+    else:
+        key_light,fill_light=reflection
+        second=np.tile(1-.70*window[pts],4)
+        coat=(key_light*visible[:,None]+fill_light*second[:,None])*specular[:,None]
     # Preserve local contrast and the registered limbus. Reduce the
     # diffusion layer at grazing angles. Do not paint a second white spot
     # over an existing reflection. Integrate radiance before encoding.
     mix=gate*(.12+.34*mask)*(.35+.65*ci**2)
     gloss=gate*(1-smooth((value-.055)/.20))
     sample=old+(rgb-old)*mix[:,None]+coat*gloss[:,None]
+    if film is not None:
+        from tear import transmit
+        sample=transmit(film,old,coat,rgb,hit,mask,q,b,eye,top,lower,gate,radius)
     return np.clip(sample.reshape(4,-1,3).mean(0),0,1)
 
 
 class Cornea:
-    def __init__(self,nex,tmp,chart,rows,load):
+    def __init__(self,nex,tmp,chart,rows,load,wet=False):
         self.nex,self.tmp,self.chart,self.rows=nex,tmp,chart,rows
+        self.wet=wet
         self.controls=chief(nex,tmp,chart.rig,rows)
         self.light=lamps(nex,tmp,rows)
         start=next(k for k,r in enumerate(rows) if r[0]==chart.role)
@@ -186,6 +202,8 @@ class Cornea:
         self.proof=dict(views=ticks,radii=[f[0] for f in self.fits],
                         tint=[f[1].tolist() for f in self.fits],index=INDEX,depth=DEPTH,scale=SCALE,
                         samples_per_pixel=4,emitters=2)
+        if self.wet:
+            self.proof['film']='nex-tear/2'
 
     def frame(self,k,rgb,disks):
         row=self.rows[k]
@@ -193,12 +211,18 @@ class Cornea:
         field=full(self.chart.sample(row))
         eyes=self.chart.rig['eyes']
         controls=self.controls[k]
-        grids=[coordinates(field,e,f[0],c) for e,f,c in zip(eyes,self.fits,controls)]
+        grids=[coordinates(field,e,f[0],c,self.wet) for e,f,c in zip(eyes,self.fits,controls)]
         hits,lights=trace(self.nex,self.tmp,[g[-1] for g in grids],controls,
-                          stage=(self.light[k],[e[4] for e in eyes]))
+                          stage=(self.light[k],[e[4] for e in eyes]),separate=self.wet)
         dst=expose_globe(rgb,field,self.chart.rig,disks,row,self.chart.style)
-        for g,d,refl,e,fit in zip(grids,hits,lights,eyes,self.fits):
+        films=[None,None]
+        window=None
+        if self.wet:
+            from tear import prepare,window_shadow
+            window=window_shadow(self.chart.body,row)
+            films=prepare(self.nex,self.tmp,dst,field,grids,eyes,controls)
+        for g,d,refl,e,fit,film in zip(grids,hits,lights,eyes,self.fits,films):
             old=(dst[g[0]].astype('f')/255)**2.2
-            new=illuminate(old,field,g,d,refl,e,row,self.light[k],fit)
+            new=illuminate(old,field,g,d,refl,e,row,self.light[k],fit,film,window)
             dst[g[0]]=np.rint(255*new**(1/2.2)).astype('uint8')
         return dst,int((dst!=rgb).any(axis=-1).sum())

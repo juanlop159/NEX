@@ -28,7 +28,7 @@ fn emitters(lights,angle) {
 }
 fn main() {
     let spec=json_parse(read("dome.json"));
-    assert(len(spec)==4 || len(spec)==6);
+    assert(len(spec)==4 || len(spec)==6 || len(spec)==7);
     let i=0;
     while i<2 {
         let v=spec[i];assert(len(v)==7);
@@ -41,10 +41,20 @@ fn main() {
         let xy=tensor_widen(read_range(path,0,n*4),0,"F32",n);
         let hit=ray_dome(xy,axis,view,spec[2],spec[3]);
         write_text(concat("hits",text(i)),tensor_pack_f32(hit));
-        if len(spec)==6 {
+        if len(spec)>=6 {
             let lights=emitters(spec[4],spec[5][i]);
-            let radiance=ray_emit(hit,view,lights);
-            write_text(concat("light",text(i)),tensor_pack_f32(radiance));
+            if len(spec)==7 {
+                # Distinct shadow paths, even where both area lights
+                # contribute to the same surface sample.
+                assert(spec[6]==2);
+                let key=array(8);let fill=array(8);
+                let k=0;
+                while k<8 {key[k]=lights[k];fill[k]=lights[8+k];k=k+1;}
+                write_text(concat("light",text(i)),tensor_pack_f32(ray_emit(hit,view,key)));
+                write_text(concat("fill",text(i)),tensor_pack_f32(ray_emit(hit,view,fill)));
+            } else {
+                write_text(concat("light",text(i)),tensor_pack_f32(ray_emit(hit,view,lights)));
+            }
         }
         i=i+1;
     }

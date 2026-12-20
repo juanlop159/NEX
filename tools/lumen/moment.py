@@ -135,7 +135,7 @@ def produce(a,tmp):
                                             HERE/'listen.py',HERE/'listen.nex']}
         if a.cornea:
             from cap import Cornea
-            lens=Cornea(a.nex,tmp,chart,rows,images.__getitem__)
+            lens=Cornea(a.nex,tmp,chart,rows,images.__getitem__,wet=proof.get('wet',False))
         if a.skin:
             from surface_detail import Detail
             surface=Detail(a.nex,tmp,chart,rows,images.__getitem__)

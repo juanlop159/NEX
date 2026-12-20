@@ -1,0 +1,34 @@
+# Minimal fixed-length previews covering every marked tick of each take.
+# Greedily include everything reachable from the first uncovered tick.
+# Recenter the covered group for context without dropping either end.
+use "../../lib/json.nex";
+fn main() {
+    let spec=json_parse(read("focus.json"));
+    assert(len(spec)==2);
+    let n=spec[0];let masks=spec[1];
+    assert(n>=1 && n<=60 && n==floor(n));
+    assert(len(masks)>0 && len(masks)<=64);
+    let i=0;
+    while i<len(masks) {
+        let mask=masks[i];assert(len(mask)==280);
+        let k=0;
+        while k<280 {
+            assert(mask[k]==0 || mask[k]==1);
+            k=k+1;
+        }
+        k=0;
+        while k<280 {
+            if mask[k]==1 {
+                let last=min(279,k+n-1);
+                while mask[last]==0 {last=last-1;}
+                let start=max(0,min(280-n,k-floor((n-1-last+k)/2)));
+                assert(start<=k && start+n>last);
+                let row=array(2);row[0]=i;row[1]=start+floor(n/2);
+                print(row);
+                k=start+n;
+            } else {k=k+1;}
+        }
+        i=i+1;
+    }
+    return 0;
+}
