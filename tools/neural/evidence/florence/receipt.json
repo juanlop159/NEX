@@ -1,0 +1,131 @@
+{
+  "mlx": "0.32.2",
+  "numpy": "2.4.4",
+  "python": "3.11.15",
+  "sources": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "version": "nex-neural/1",
+  "backend": "mlx-metal",
+  "device": "Apple M4",
+  "model": "SD1.5 + TAESD",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "tokenizer": {
+    "tokenizer": "nex-clip-ascii/1",
+    "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+    "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+    "positive_prompt_sha256": "6ddf061708e02ec737927c68adbfeed72bad48348359507ee31aceffbbd11d33",
+    "negative_prompt_sha256": "363ac04ab94520f885139453807cd5d3bcd513f2a54d7abe38e64dfdfaa0de6c"
+  },
+  "solver": "DPM++ 2M Karras",
+  "prompt": "cinematic color photograph of a Florentine noblewoman, aged thirty, dark wavy hair and translucent veil, calm half smile, dark green velvet renaissance dress, distant Tuscan mountains and winding river, golden hour, soft film grain, 85mm portrait",
+  "negative": "plastic, doll, sculpture, cartoon, anime, deformed, blurry, watermark, text, 3d render",
+  "seed": 1503,
+  "steps": 22,
+  "guidance": 5.5,
+  "rescale": 0.0,
+  "width": 512,
+  "height": 640,
+  "initial_state": "im_noise",
+  "noise_sha256": "2f5c9c05f226bd5e27464b0cfecbaf950012c785131f0f5488f12e8c01951764",
+  "png_sha256": "261648af82eef7f5f5955c4ce5bb122332be7ead40dd2c38e40d905ffabf35a9",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "elapsed_s": 31.106763542164117,
+  "mlx_peak_bytes": 4166077394,
+  "timings": [
+    {
+      "unet_s": 1.044659208972007,
+      "sampler_s": 0.32915387488901615
+    },
+    {
+      "unet_s": 0.9169994997791946,
+      "sampler_s": 0.2960667088627815
+    },
+    {
+      "unet_s": 0.8812690423801541,
+      "sampler_s": 0.31485974974930286
+    },
+    {
+      "unet_s": 0.883408292196691,
+      "sampler_s": 0.31241912487894297
+    },
+    {
+      "unet_s": 0.8888074588030577,
+      "sampler_s": 0.30701516615226865
+    },
+    {
+      "unet_s": 0.8826043750159442,
+      "sampler_s": 0.3102433327585459
+    },
+    {
+      "unet_s": 0.8860163330100477,
+      "sampler_s": 0.3101328341290355
+    },
+    {
+      "unet_s": 0.8937653750181198,
+      "sampler_s": 0.31114395894110203
+    },
+    {
+      "unet_s": 0.8840308338403702,
+      "sampler_s": 0.31387145817279816
+    },
+    {
+      "unet_s": 0.883612624835223,
+      "sampler_s": 0.30635683331638575
+    },
+    {
+      "unet_s": 0.8830785001628101,
+      "sampler_s": 0.31449766689911485
+    },
+    {
+      "unet_s": 0.886699290946126,
+      "sampler_s": 0.3111670417711139
+    },
+    {
+      "unet_s": 0.8895383751951158,
+      "sampler_s": 0.3106628339737654
+    },
+    {
+      "unet_s": 0.8839133749715984,
+      "sampler_s": 0.30874791694805026
+    },
+    {
+      "unet_s": 0.887750499881804,
+      "sampler_s": 0.3095237500965595
+    },
+    {
+      "unet_s": 0.8870448749512434,
+      "sampler_s": 0.2984249172732234
+    },
+    {
+      "unet_s": 0.8845597920008004,
+      "sampler_s": 0.3151762499473989
+    },
+    {
+      "unet_s": 0.8873250409960747,
+      "sampler_s": 0.30668479204177856
+    },
+    {
+      "unet_s": 0.8840586659498513,
+      "sampler_s": 0.3136235000565648
+    },
+    {
+      "unet_s": 0.8824585420079529,
+      "sampler_s": 0.30350449960678816
+    },
+    {
+      "unet_s": 0.8911837497726083,
+      "sampler_s": 0.3237924170680344
+    },
+    {
+      "unet_s": 0.8906327500008047,
+      "sampler_s": 0.3071330841630697
+    }
+  ]
+}

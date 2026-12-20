@@ -155,3 +155,13 @@ the first nexvm. Next gates: (1) publish a seed binary with a verified hash so
 a release can start without Go; (2) a non-moving large-object space and a
 faster interpreter; (3) the lab, updater and remaining commands; (4) types
 and structured data in NEX-0 so the runtime stops encoding layouts by hand.
+
+### Prompt-only neural stills · experimental worker
+
+[Neural worker](tools/neural/README.md) adds an optional Apple Silicon
+experiment on a clean main base. NEX controls text, noise, CFG, DPM++ 2M
+and PNG. MLX runs the neural layers. Local M4 evidence covers small FP64
+component comparisons, rectangular outputs and a same-noise prompt pair.
+Open gates include external verification, Linux acceleration, full
+trajectory checks, prompt fidelity, hands and group anatomy. No video
+or competitive parity claim.

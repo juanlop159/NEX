@@ -1,0 +1,147 @@
+{
+  "mlx": "0.32.2",
+  "numpy": "2.4.4",
+  "python": "3.11.15",
+  "sources": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "version": "nex-neural/1",
+  "backend": "mlx-metal",
+  "device": "Apple M4",
+  "model": "SD1.5 + TAESD",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "tokenizer": {
+    "tokenizer": "nex-clip-ascii/1",
+    "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+    "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+    "positive_prompt_sha256": "68793d8643608a37d7f2f61582489c190ffe485b46e6170aeb079c857b5e1783",
+    "negative_prompt_sha256": "363ac04ab94520f885139453807cd5d3bcd513f2a54d7abe38e64dfdfaa0de6c"
+  },
+  "solver": "DPM++ 2M Karras",
+  "prompt": "The Last Supper by Leonardo da Vinci, renaissance wall fresco, Jesus Christ surrounded by twelve disciples seated at a long table, bread, white linen, perspective lines, three tall windows, blue hills, ochre pigments",
+  "negative": "plastic, doll, sculpture, cartoon, anime, deformed, blurry, watermark, text, 3d render",
+  "seed": 1498,
+  "steps": 26,
+  "guidance": 6.5,
+  "rescale": 0.0,
+  "width": 768,
+  "height": 448,
+  "initial_state": "im_noise",
+  "noise_sha256": "fc72daba208ca353d2612e30bbe8a80f211956b7f11168ff47d0f4045b48ba2b",
+  "png_sha256": "f2c5201de913368336a7ca1acb2aca3ca233e3d7a89342ae7abd843cddb9d6f6",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "elapsed_s": 37.62373287463561,
+  "mlx_peak_bytes": 4369763282,
+  "timings": [
+    {
+      "unet_s": 1.159935540985316,
+      "sampler_s": 0.3150662500411272
+    },
+    {
+      "unet_s": 0.9567638747394085,
+      "sampler_s": 0.3128506662324071
+    },
+    {
+      "unet_s": 0.9540927079506218,
+      "sampler_s": 0.3175750421360135
+    },
+    {
+      "unet_s": 0.952692833263427,
+      "sampler_s": 0.31981887482106686
+    },
+    {
+      "unet_s": 0.9544643331319094,
+      "sampler_s": 0.3165339999832213
+    },
+    {
+      "unet_s": 0.9500384582206607,
+      "sampler_s": 0.31878279196098447
+    },
+    {
+      "unet_s": 0.9827574579976499,
+      "sampler_s": 0.31734241684898734
+    },
+    {
+      "unet_s": 0.9789576246403158,
+      "sampler_s": 0.32213525008410215
+    },
+    {
+      "unet_s": 0.9531987495720387,
+      "sampler_s": 0.31844829209148884
+    },
+    {
+      "unet_s": 0.9536913330666721,
+      "sampler_s": 0.3173986249603331
+    },
+    {
+      "unet_s": 0.9553676252253354,
+      "sampler_s": 0.31930424971506
+    },
+    {
+      "unet_s": 0.9512266661040485,
+      "sampler_s": 0.31985704181715846
+    },
+    {
+      "unet_s": 0.9552985830232501,
+      "sampler_s": 0.31928337505087256
+    },
+    {
+      "unet_s": 0.9552089171484113,
+      "sampler_s": 0.3202109578996897
+    },
+    {
+      "unet_s": 0.9544322500005364,
+      "sampler_s": 0.3170095416717231
+    },
+    {
+      "unet_s": 0.9504594579339027,
+      "sampler_s": 0.31917608389630914
+    },
+    {
+      "unet_s": 0.9507924169301987,
+      "sampler_s": 0.31765733286738396
+    },
+    {
+      "unet_s": 0.957918250001967,
+      "sampler_s": 0.3191372496075928
+    },
+    {
+      "unet_s": 0.949653749819845,
+      "sampler_s": 0.3175530000589788
+    },
+    {
+      "unet_s": 0.9542658748105168,
+      "sampler_s": 0.3107502912171185
+    },
+    {
+      "unet_s": 0.9494140828028321,
+      "sampler_s": 0.31858595833182335
+    },
+    {
+      "unet_s": 0.9545035841874778,
+      "sampler_s": 0.3178651658818126
+    },
+    {
+      "unet_s": 0.9563005003146827,
+      "sampler_s": 0.31785345869138837
+    },
+    {
+      "unet_s": 0.9521987922489643,
+      "sampler_s": 0.31681783264502883
+    },
+    {
+      "unet_s": 0.951931375078857,
+      "sampler_s": 0.32020233292132616
+    },
+    {
+      "unet_s": 0.9576002089306712,
+      "sampler_s": 0.31899545807391405
+    }
+  ]
+}

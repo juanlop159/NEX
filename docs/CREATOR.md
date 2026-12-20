@@ -13,6 +13,7 @@ for the local workflows below.
 
 | Task | Route | Current boundary |
 | --- | --- | --- |
+| Still image from text and noise | [Experimental neural worker](../tools/neural/README.md) | Apple Silicon with pinned SD 1.5 weights and optional MLX host |
 | Motion graphics, a product-photo montage, text animation | STUDIO | Procedural composition with optional user-supplied PNG/JPEG; hosted kernels, not native VM |
 | Video export | STUDIO + `nex movie` | MJPEG/PCM AVI, not MP4; frame dimensions up to 1920, 128 MiB writer limit |
 | Mathematical artwork | NEX graphics | Code-defined shapes and pixels, not text-to-image |

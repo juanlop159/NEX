@@ -1,0 +1,123 @@
+{
+  "mlx": "0.32.2",
+  "numpy": "2.4.4",
+  "python": "3.11.15",
+  "sources": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "version": "nex-neural/1",
+  "backend": "mlx-metal",
+  "device": "Apple M4",
+  "model": "SD1.5 + TAESD",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "tokenizer": {
+    "tokenizer": "nex-clip-ascii/1",
+    "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+    "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+    "positive_prompt_sha256": "ce55171957b3bb600f1cc5a19ef0894f650dff65bbeace07b1cb1defda135171",
+    "negative_prompt_sha256": "363ac04ab94520f885139453807cd5d3bcd513f2a54d7abe38e64dfdfaa0de6c"
+  },
+  "solver": "DPM++ 2M Karras",
+  "prompt": "a candid photograph of a red and white lighthouse on a granite cliff, waves against the rocks, rain drops, fishing harbor at dawn, overcast natural light, fine stone detail, shot on kodak portra 400",
+  "negative": "plastic, doll, sculpture, cartoon, anime, deformed, blurry, watermark, text, 3d render",
+  "seed": 31415,
+  "steps": 20,
+  "guidance": 6.5,
+  "rescale": 0.0,
+  "width": 512,
+  "height": 512,
+  "initial_state": "im_noise",
+  "noise_sha256": "96198d4e9187b7f17ae85bdbfc854dd24cce783acc0575f8185c6200a3e817be",
+  "png_sha256": "0fe8b66e900de676246f3b49a7394c83edc0573f7dd8c8a608b7ed77387f7fe9",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "elapsed_s": 23.366711458656937,
+  "mlx_peak_bytes": 3628057566,
+  "timings": [
+    {
+      "unet_s": 0.7153924996964633,
+      "sampler_s": 0.29064316721633077
+    },
+    {
+      "unet_s": 0.6606500837951899,
+      "sampler_s": 0.2733763330616057
+    },
+    {
+      "unet_s": 0.6642329171299934,
+      "sampler_s": 0.27354849968105555
+    },
+    {
+      "unet_s": 0.665370499715209,
+      "sampler_s": 0.2737533343024552
+    },
+    {
+      "unet_s": 0.6664961250498891,
+      "sampler_s": 0.2822401667945087
+    },
+    {
+      "unet_s": 0.6675256667658687,
+      "sampler_s": 0.27254608320072293
+    },
+    {
+      "unet_s": 0.6642704168334603,
+      "sampler_s": 0.2821157919242978
+    },
+    {
+      "unet_s": 0.662845749873668,
+      "sampler_s": 0.2759760827757418
+    },
+    {
+      "unet_s": 0.6626972919330001,
+      "sampler_s": 0.28525462467223406
+    },
+    {
+      "unet_s": 0.6651528333313763,
+      "sampler_s": 0.2786489170975983
+    },
+    {
+      "unet_s": 0.6681321668438613,
+      "sampler_s": 0.27257045824080706
+    },
+    {
+      "unet_s": 0.6631607497110963,
+      "sampler_s": 0.27662112517282367
+    },
+    {
+      "unet_s": 0.6644254173152149,
+      "sampler_s": 0.2763222916983068
+    },
+    {
+      "unet_s": 0.6643247911706567,
+      "sampler_s": 0.282690541818738
+    },
+    {
+      "unet_s": 0.6648743753321469,
+      "sampler_s": 0.28341499995440245
+    },
+    {
+      "unet_s": 0.6638261252082884,
+      "sampler_s": 0.28507891669869423
+    },
+    {
+      "unet_s": 0.6956043750979006,
+      "sampler_s": 0.2877894169650972
+    },
+    {
+      "unet_s": 0.6960652922280133,
+      "sampler_s": 0.2769921659491956
+    },
+    {
+      "unet_s": 0.6673122090287507,
+      "sampler_s": 0.2780617503449321
+    },
+    {
+      "unet_s": 0.6768432077951729,
+      "sampler_s": 0.3024897500872612
+    }
+  ]
+}

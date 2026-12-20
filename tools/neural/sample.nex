@@ -1,0 +1,78 @@
+# DPM-Solver++ 2M on a rho=7 Karras grid. State and model predictions
+# cross the accelerator boundary as little-endian f32, NHWC, no image input.
+use "../../lib/sd_schedule.nex";
+use "../../lib/image_model.nex";
+use "../../lib/taesd.nex";
+
+fn sigma_grid(steps) {
+  let alphas=nsd_sd15_alphas();
+  let hi=log(1/alphas[999]-1)/14; let lo=log(1/alphas[0]-1)/14;
+  let sig=array(steps+1); let i=0;
+  while i<steps {
+    sig[i]=exp(7*log(exp(hi)+(exp(lo)-exp(hi))*i/(steps-1)));
+    i=i+1;
+  }
+  return sig;
+}
+
+# Invert the training schedule in log-sigma space for continuous time.
+fn model_time(s) {
+  let a=nsd_sd15_alphas(); let i=1; let t=2*log(s);
+  while i<999 && log(1/a[i]-1)<t { i=i+1; }
+  let left=log(1/a[i-1]-1);
+  return i-1+max(0,min(1,(t-left)/(log(1/a[i]-1)-left)));
+}
+
+fn main() {
+  let mode=arg(0); let w=arg(1); let h=arg(2);
+  assert(w>=64 && h>=64 && w<=768 && h<=768 && w%64==0 && h%64==0 && w*h<=393216);
+  if mode==2 {
+    let raw=read("decoded.rgb"); assert(len(raw)==w*h*3);
+    let rgb=array(len(raw)); let j=0;
+    while j<len(raw) { rgb[j]=raw[j]; j=j+1; }
+    png("image.png",w,h,rgb); return 0;
+  }
+  let steps=arg(3); let seed=arg(4); let scale=arg(5);
+  assert(steps>=2 && steps<=50 && floor(steps)==steps && scale>=0 && scale<=20);
+  let n=w*h/16; let grid=sigma_grid(steps);
+  if mode==0 {
+    let ts=array(steps); let k=0;
+    while k<steps { ts[k]=model_time(grid[k]); k=k+1; }
+    print(grid); print(ts); print(im_noise(n,seed)); return 0;
+  }
+  let strength=arg(6); assert(strength>=0 && strength<=1);
+  let index=arg(7);
+  assert(mode==1 && index>=0 && index<steps && floor(index)==index);
+  let data=read("step.f32"); assert(len(data)==16*n);
+  let s=grid[index]; let ratio=grid[index+1]/s; let correction=0;
+  if index>0 && ratio>0 { correction=0.5*log(1/ratio)/log(grid[index-1]/s); }
+  let powers=ta_f32_powers(); let clean=array(n); let next=array(n); let i=0;
+  # Optional guidance rescaling. Measure the positive and guided predictions
+  # per sample. Interpolate back towards the conditional standard deviation.
+  let factor=1;
+  if strength>0 {
+    let mp=0; let mg=0; let vp=0; let vg=0;
+    while i<n {
+      let u=ta_f32_at(data,4*(n+i),powers);
+      let c=ta_f32_at(data,4*(2*n+i),powers);
+      let g=u+scale*(c-u);
+      let dp=c-mp; let dg=g-mg;
+      mp=mp+dp/(i+1); mg=mg+dg/(i+1);
+      vp=vp+dp*(c-mp); vg=vg+dg*(g-mg);
+      i=i+1;
+    }
+    if vg>1e-20 { factor=1-strength+strength*sqrt(vp/vg); }
+    i=0;
+  }
+  while i<n {
+    let x=ta_f32_at(data,4*i,powers);
+    let neg=ta_f32_at(data,4*(n+i),powers);
+    let pos=ta_f32_at(data,4*(2*n+i),powers);
+    let prev=ta_f32_at(data,4*(3*n+i),powers);
+    let d=x-s*factor*(neg+scale*(pos-neg));
+    clean[i]=d;
+    next[i]=ratio*x+(1-ratio)*(d+correction*(d-prev));
+    i=i+1;
+  }
+  nt_finite(next); print(next); print(clean); return 0;
+}

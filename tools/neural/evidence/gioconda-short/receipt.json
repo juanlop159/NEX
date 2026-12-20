@@ -1,0 +1,131 @@
+{
+  "mlx": "0.32.2",
+  "numpy": "2.4.4",
+  "python": "3.11.15",
+  "sources": {
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c"
+  },
+  "version": "nex-neural/1",
+  "backend": "mlx-metal",
+  "device": "Apple M4",
+  "model": "SD1.5 + TAESD",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  },
+  "tokenizer": {
+    "tokenizer": "nex-clip-ascii/1",
+    "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+    "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+    "positive_prompt_sha256": "d2b54e2a7cae8663fdd0d84cf6c74f163c24eacae78954eeec85d5abf48053c1",
+    "negative_prompt_sha256": "c3bfd77ad5bd6d9c4aa2b8a60fe02016fa26e338b48808ffdd8cbc05be23e280"
+  },
+  "solver": "DPM++ 2M Karras",
+  "prompt": "the Mona Lisa by Leonardo da Vinci, original Renaissance oil painting, sfumato, masterpiece",
+  "negative": "frame, watermark, text, letters, monochrome, photograph, parody, cartoon, sculpture",
+  "seed": 42,
+  "steps": 22,
+  "guidance": 5.0,
+  "rescale": 0.0,
+  "width": 448,
+  "height": 640,
+  "initial_state": "im_noise",
+  "noise_sha256": "eec80a270e23a4f3711a33c2ee0ec0cbaef7a59d5e0318de8b56d27d4ab39b32",
+  "png_sha256": "0da302eb6f69dffc8bcfe40d9a70d45e74f693e59d421908fb5c61c122a7c7ec",
+  "nex_sha256": "dc3ed2bd6fe0d5e1b23d607ba5132b308b6e7e7b9a8347899e9be2440fa4b128",
+  "elapsed_s": 27.457987500354648,
+  "mlx_peak_bytes": 3729492950,
+  "timings": [
+    {
+      "unet_s": 0.9278284166939557,
+      "sampler_s": 0.2883812082000077
+    },
+    {
+      "unet_s": 0.755991208832711,
+      "sampler_s": 0.29561458295211196
+    },
+    {
+      "unet_s": 0.7570537920109928,
+      "sampler_s": 0.28475441597402096
+    },
+    {
+      "unet_s": 0.7510282089933753,
+      "sampler_s": 0.2917121252976358
+    },
+    {
+      "unet_s": 0.751261041034013,
+      "sampler_s": 0.29274483397603035
+    },
+    {
+      "unet_s": 0.7572145406156778,
+      "sampler_s": 0.29504941729828715
+    },
+    {
+      "unet_s": 0.7635685838758945,
+      "sampler_s": 0.29379000002518296
+    },
+    {
+      "unet_s": 0.7797654578462243,
+      "sampler_s": 0.28645554184913635
+    },
+    {
+      "unet_s": 0.7562376670539379,
+      "sampler_s": 0.2936689159832895
+    },
+    {
+      "unet_s": 0.7513875411823392,
+      "sampler_s": 0.296444334089756
+    },
+    {
+      "unet_s": 0.7505533751100302,
+      "sampler_s": 0.29524024995043874
+    },
+    {
+      "unet_s": 0.7536195423454046,
+      "sampler_s": 0.2988392496481538
+    },
+    {
+      "unet_s": 0.7553449580445886,
+      "sampler_s": 0.29486883291974664
+    },
+    {
+      "unet_s": 0.7540762913413346,
+      "sampler_s": 0.28974549984559417
+    },
+    {
+      "unet_s": 0.7571732918731868,
+      "sampler_s": 0.29488516692072153
+    },
+    {
+      "unet_s": 0.7524386253207922,
+      "sampler_s": 0.29681570874527097
+    },
+    {
+      "unet_s": 0.7560414159670472,
+      "sampler_s": 0.2957813749089837
+    },
+    {
+      "unet_s": 0.7597128329798579,
+      "sampler_s": 0.28423979226499796
+    },
+    {
+      "unet_s": 0.7563860001973808,
+      "sampler_s": 0.2856938331387937
+    },
+    {
+      "unet_s": 0.7586918328888714,
+      "sampler_s": 0.2939634579233825
+    },
+    {
+      "unet_s": 0.7563920840620995,
+      "sampler_s": 0.2894483329728246
+    },
+    {
+      "unet_s": 0.7525295000523329,
+      "sampler_s": 0.2901685000397265
+    }
+  ]
+}
