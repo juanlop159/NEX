@@ -1,0 +1,17 @@
+{
+  "commands": [
+    "./muestra set 19 --video --cache cast --mirada cerca@acento,cerca@regreso:65 -o 19-base",
+    "./muestra set 19 --video --cache cast --mirada cerca@acento,cerca@regreso:65 --pestanas -o 19-pestanas",
+    "./muestra set 70 --video --cache cast --mirada cerca@acento,cerca@regreso:65 -o 70-base",
+    "./muestra set 70 --video --cache cast --mirada cerca@acento,cerca@regreso:65 --pestanas -o 70-pestanas",
+    "./muestra set 170 --video --cache cast --mirada cerca@acento,cerca@regreso:65 -o 170-base",
+    "./muestra set 170 --video --cache cast --mirada cerca@acento,cerca@regreso:65 --pestanas -o 170-pestanas"
+  ],
+  "one": "./muestra set cierres --video --cache cast --mirada cerca@acento,cerca@regreso:65 -o pares",
+  "cli_only": {
+    "o200k_base": [
+      203,
+      28
+    ]
+  }
+}

@@ -26,6 +26,7 @@ def parse():
     mode=p.add_mutually_exclusive_group()
     from fixation import options,parse as cue
     options(p,mode)
+    p.add_argument('--pestanas',action='store_true',help='experimental contact shadow and lash detail during blinks')
     mode.add_argument('--lids-only',action='store_true',help='leave open eyes alone')
     mode.add_argument('--skin',action='store_true',help='estimate surface relief from seven views of the first shot')
     mode.add_argument('--cornea',action='store_true',help='refract the iris and reflect stage lights on open eyes')
