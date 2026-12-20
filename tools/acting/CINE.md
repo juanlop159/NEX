@@ -116,3 +116,43 @@ Para cambiar el texto, añade `gesto` o `act` al final de la dirección, despué
 En la prueba de Eli con el decodificador en su ruta habitual, `./actua p g -s` usó 7 tokens frente a 48 al escribir las dos órdenes equivalentes. Se midió sólo el texto de las órdenes con o200k_base. Repite el conteo desde el repositorio con `python3 tests/acting_retake.py ../p ../prueba/toma --tokens` si tienes tiktoken. [Ver las dos películas y los límites del ensayo](https://github.com/juanlop159/NEX/tree/beta/lumen-gesto/tools/acting/study/gesture).
 
 Antes de invertir tiempo en otra actuación, prueba `./actua ../p -r`. Acepta también `../p/rodaje/noche`. Si devuelve `check_mouth=true`, comprueba si el retrato ya muestra los dientes aunque el guion pida duda, calma o alerta. La señal busca una franja clara entre zonas más oscuras de la boca. Puede confundir un reflejo y puede pasar por alto una sonrisa. Es una advertencia, jamás autoriza otro render ni cambia el personaje. Se muestra también en el plan de repetición cuando se activa.
+
+## Reservar la sonrisa para la última nota
+
+Pídele a tu asistente que use un ejecutor de NEX con los pesos verificados. Puede usar el siguiente encargo de prueba.
+
+> Luz escucha algo a la derecha del escenario. Mira a la izquierda, duda unos segundos y sólo al volver la mirada al público sonríe. Haz una toma continua de 14 segundos, con la misma cara, el piano a la vista y tres notas de cuerda. Comprueba la alerta y la duda antes de entregarme el video.
+
+**Plan y sonido.** Usa nombres de proyecto nuevos, fuera del paquete. La semilla forma parte de este ensayo.
+
+```sh
+./cine Luz 'der17 alerta izq15 dudax2 frente sonrie cuerdas largo' --seed 5957 --place 'small jazz club stage, grand piano, amber lamps, midnight' -o ../p
+./cine ../p -a
+```
+
+**Rodaje inicial con presupuesto explícito.** Este ejemplo en Apple silicon cuenta con los pesos en la ubicación habitual. En un ejecutor Linux con CPU usa `--cpu` en ambos pasos de generación. Si hace falta, añade `--weights "$NEX_WEIGHTS"` al rodaje, a la generación de la postura y a las retomas. El proyecto y la postura se validan en la misma arquitectura que los genera.
+
+```sh
+./cine ../p --metal 58
+./actua ../p -r
+```
+
+**Si el retrato ya enseña los dientes**, inspecciona el aviso y la foto. Para conservar la sonrisa del actor y obtener una postura de reposo adicional usa `matiz`. Sin carpeta de salida sólo comprueba que la boca tenga una abertura clara y devuelve el presupuesto. Si la inspección no detecta esa franja no aplica este tratamiento.
+
+```sh
+./matiz ../p
+./matiz ../p ../m --metal 16
+```
+
+Revisa `../m/rest.png`. Es un diagnóstico de la postura interna. La toma usa únicamente la región articulada del estado neuronal. Si persiste la franja de dientes el proceso avisa, conserva los archivos y termina con error. No se reintenta a escondidas. La heurística puede fallar. Se admite `--seed` con un nuevo destino y presupuesto.
+
+**Previsualización y película.** Reutiliza la postura tantas veces como quieras sobre ese rodaje. Estas órdenes no vuelven a evaluar U-Net.
+
+```sh
+./actua ../p ../v -a -m ../m -f 28,98,130,225,228,238
+./actua ../p ../g -a -m ../m
+```
+
+Abre `../g/ancho/film.mp4` y `../g/toma/film.mp4`. La cámara conserva la mezcla del rodaje. Para una dirección distinta en el mismo escenario también se puede usar `./dirige ../p/rodaje/noche 'der17 alerta izq15 dudax2 frente sonrie cuerdas largo gesto' --cine -m ../m -o ../otro`.
+
+El modo añade una postura de boca. Las indicaciones de sonrisa activan la expresión original. Si la última indicación es sonreír, se mantiene hasta el final. La cámara conserva en la toma una copia de la postura para revisar su procedencia. No compartas tus pesos de modelo. [Ver la comparación, las mediciones y los límites](https://github.com/juanlop159/NEX/tree/beta/lumen-matiz/tools/acting/study/contact).

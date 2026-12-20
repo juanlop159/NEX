@@ -1,0 +1,44 @@
+# A held smile is a new resting state at the end of the shot. When a
+# different intention follows it, close again before its first beat.
+fn ease(t) {
+    let x=max(0,min(1,t));
+    return x*x*x*(10+x*(6*x-15));
+}
+fn main() {
+    let n=arg(0); let count=arg(1);
+    assert((n==160 || n==280) && count>=1 && count<=n/40 && count==floor(count));
+    let out=array(n); let pull=array(n);
+    let j=0; let end=0;
+    while j<count {
+        let p=2+7*j;
+        let a=20*arg(p); let b=20*arg(p+1); let c=20*arg(p+2); let d=20*arg(p+3);
+        let smile=arg(p+4); let look=arg(p+5); let brow=arg(p+6);
+        assert(abs(look)<=14 && abs(brow)<=1);
+        assert(a>=end && b-a>=5 && c>=b && d-c>=5 && d<=n && smile>=0 && smile<=1);
+        if smile>0 {
+            let i=0;
+            while i<n {
+                let open=ease((i-a)/(b-a));
+                if j+1<count { open=open*(1-ease((i-c)/(d-c))); }
+                out[i]=max(out[i],open);
+                i=i+1;
+            }
+        }
+        # A held doubt gets a small unilateral tightening and release.
+        # Its peak is inside the hold. No pulse on short or smiling cues.
+        if brow<0 && smile==0 && c-b>=18 {
+            let side=1;
+            if look<0 {side=0-1;}
+            let i=0;
+            while i<n {
+                let t=(i-b)/(c-b);
+                pull[i]=pull[i]+side*ease(t/.34)*(1-ease((t-.51)/.49));
+                i=i+1;
+            }
+        }
+        end=d;
+        j=j+1;
+    }
+    print(out); print(pull);
+    return 0;
+}

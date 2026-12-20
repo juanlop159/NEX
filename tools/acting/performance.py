@@ -37,6 +37,7 @@ from eyelid import partial,aligned_features
 def fingerprint(nex):
     paths=[ROOT/'dirige',ROOT/'nocturno',ROOT/'retrato',ROOT/'tools/lumen/registration.nex',
            ROOT/'tools/lumen/portrait.nex',HERE/'direct.nex',HERE/'light.nex',HERE/'glints.py',HERE/'eyelid.py',
+           HERE/'counterpose.py',HERE/'contact.py',HERE/'release_lips.nex',HERE/'aperture.nex',
            HERE/'gesture.nex',HERE/'gesture.py',HERE/'iris.nex',HERE/'registration.py',
            HERE/'transport.py',HERE/'inertia.nex',
            HERE/'performance.py',HERE/'checkpoints.py',NEURAL/'performances/passage.json',ROOT/'lib/score.nex',
@@ -247,6 +248,12 @@ def render(a,start,programs):
         # Only animate features in the registered frame of the two eyes.
         expression=copy.copy(head)
         expression.rig=optical
+    lips=None
+    if getattr(a,'matiz',None):
+        from contact import Contact
+        require(acting is not None and a.iris and a.volumen and a.reflejos and a.parpado,
+                'expected a gesture with --cine')
+        lips=Contact(a.nex,a.matiz,a.source/'assets/actor',face,spec,a.out/'matiz')
     for k in ticks:
         row,s=rows[k],signals[k]
         # The same angle can have a different incoming velocity after an edit.
@@ -270,6 +277,8 @@ def render(a,start,programs):
             transport=['vivo/1',transport]
         if acting:
             transport=['gesto/1',acting.offsets,acting.packets[k].tolist(),acting.gazes[k].tolist(),transport]
+        if lips:
+            transport=['matiz/1',lips.stamp,float(lips.amount[k]),float(lips.pull[k]),transport]
         slot=cache.slot(k,row,s,None if rays is None else rays[k],
                         None if drops is None else drops[k],align,transport)
         if cache.load(slot,dest,k):
@@ -278,6 +287,8 @@ def render(a,start,programs):
         if decode is None:
             prepare,decode=decoder(path,backend)
             field,closed=prepare(state),prepare(shut)
+            if lips:
+                rest=prepare(lips.z)
         pose=row
         local=uv
         if acting:
@@ -285,6 +296,8 @@ def render(a,start,programs):
             local=displacement(uv,optical,acting.offsets,acting.packets[k])
         features=(aligned_features(expression,local,pose,field,closed) if align
                   else expression.features(local,pose,field,closed))
+        if lips:
+            lips.apply(k,features,uv,local,optical,pose,field,rest)
         rgb=decode(features)
         linear=light_frame(rgb,head,uv,normal,s)
         inside=interpolate(protect[...,None],(uv[...,0]-1)*.5,(uv[...,1]-1)*.5)
@@ -319,6 +332,8 @@ def render(a,start,programs):
                 cue=digest(a.out/'cue.json'),rain=prior['rain'],side=prior['side'],minimum_step=worst,
                 alignment=alignment,iris=iris,volume=volume,reused=cache.used,reflections=a.reflejos,eyelid=a.parpado,preview=bool(a.preview),
                 audio=audio,exports=exports,rss_bytes=rss(),seconds=time.monotonic()-start)
+    if lips:
+        report['matiz']=lips.info
     if acting:
         report['gesture']=acting.info
     publish(a.out/'result.json',report)
