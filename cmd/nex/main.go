@@ -940,6 +940,23 @@ func (v *VM) run(name string, args []Val) Val {
 		case Str:
 			s = append(s, Val{S: i.S, K: 2})
 		case Get:
+			// The NEX reference interpreter dispatches on a local opcode.
+			// Get, Num, Eq and a conditional jump have no net stack effect.
+			// Leave the instructions intact for interior jump targets, traces
+			// and exact metering. Mixed and nonnumeric values use normal Eq.
+			if pc+3 < len(f.Code) && f.Code[pc+1].Op == Num && f.Code[pc+2].Op == Eq &&
+				!v.limited && v.trace == nil && locals[i.A].K == 0 {
+				jump := f.Code[pc+3]
+				if jump.Op == Jz || jump.Op == Jnz {
+					matched := locals[i.A].N == f.Code[pc+1].N
+					if matched == (jump.Op == Jnz) {
+						pc = jump.A - 1
+					} else {
+						pc += 3
+					}
+					continue
+				}
+			}
 			s = append(s, locals[i.A])
 		case Set:
 			locals[i.A] = pop()
