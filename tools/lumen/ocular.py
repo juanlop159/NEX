@@ -125,7 +125,7 @@ def stamp(a,hashes):
     wet=getattr(a,'wet',False)
     if wet:
         require(a.cornea,'wet pass needs corneal rays')
-        files.extend([HERE/'tear.nex',HERE/'tear.py'])
+        files.extend([HERE/'tear.nex',HERE/'tear.py',HERE.parent/'beacon/lighting.py'])
     return dict(version='nex-eyes/1',nex=digest(a.nex),parent=digest(a.source/'result.json'),
                 control=digest(a.control/'result.json'),driver=digest(ROOT/'ojos'),
                 input='decoded-h264' if a.video else 'rgb',frames=content(hashes),

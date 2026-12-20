@@ -46,6 +46,7 @@ jobs:
           go test -tags=nexscene ./cmd/nex -run '^Test(Surface|Splat|Plane|LogMoment|Band|Emission|GrayscaleOpening)' -count=1
           python tests/lumen_tear.py "$EXE" | tee evidence/tear.txt
           python tests/lumen_shape.py "$EXE" --wet | tee evidence/shape.json
+          python tests/lumen_focus.py "$EXE" --details | tee evidence/focus.json
           python tests/lumen_skin.py "$EXE" | tee evidence/deposit.txt
           python tests/lumen_band.py "$EXE" | tee evidence/band.txt
           python tests/lumen_moment.py "$EXE" | tee evidence/moment.txt

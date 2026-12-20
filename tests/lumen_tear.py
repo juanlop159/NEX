@@ -3,16 +3,39 @@ import argparse
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
 
 from cap import coordinates, SCALE
 from lumen_cornea import Geometry,Image,control,digest,m,full,chief,project,DEPTH,INDEX,lamps,reject
-from tear import opening,transmit
+from tear import opening,transmit,window_shadow
+
+
+def shadow_fixture():
+    # A vertical occluder lies between the centre and the fixed
+    # window. Moving only the warm key must not alter that shadow.
+    z=np.zeros((64,96),'f')
+    z[:,52:60]=.65
+    raster=SimpleNamespace(z=z,ids=np.ones_like(z),ends=[1,2])
+    body=SimpleNamespace(raster=raster,mesh=SimpleNamespace(scale=60.))
+    row=np.zeros(55)
+    row[21]=1
+    shadow=window_shadow(body,row)
+    assert shadow.shape==(128,192)
+    assert shadow[64,80]>.97 and shadow[64,144]<.01
+    row[16:18]=[-1.,.4]
+    np.testing.assert_array_equal(window_shadow(body,row),shadow)
+    row[24]=180
+    opposite=window_shadow(body,row)
+    assert opposite[64,80]<.01 and opposite[64,144]>.97
+    raster.ids[:,52:60]=0
+    assert not window_shadow(body,row).any()
 
 
 def fixture(exe,tmp):
+    shadow_fixture()
     rng=np.random.default_rng(205)
     for mode in ('run','interpret'):
         for h,w,r in [(1,1,1),(11,35,2),(45,67,4),(8,27,7)]:
@@ -73,7 +96,7 @@ def compare(exe,ctrl,cache,before,after,tmp):
     a,b=[d['continuity'] for d in (old,new)]
     assert old==dict(new,continuity=a) and a['cornea'] and b['cornea']
     assert not a.get('wet') and b['wet'] and b['nex']==digest(exe)
-    assert docs[1]['lens']==dict(docs[0]['lens'],film='nex-tear/1')
+    assert docs[1]['lens']==dict(docs[0]['lens'],film='nex-tear/2')
     assert all(a[k]==b[k] for k in ('input','parent','control','frames'))
     assert a['control']==digest(ctrl/'result.json')
     base,specs,rows,_=control(exe,ctrl)

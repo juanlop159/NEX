@@ -56,15 +56,18 @@ def emitters(exe,tmp,rows,rays,tilts,rng):
         spec=(stage[k],tilts)
         _,out=trace(exe,tmp,xy,tracks,stage=spec)
         _,alt=trace(exe,tmp,xy,tracks,'interpret',stage=spec)
+        _,parts=trace(exe,tmp,xy,tracks,stage=spec,separate=True)
+        _,check=trace(exe,tmp,xy,tracks,'interpret',stage=spec,separate=True)
         for i,ctrl in enumerate(tracks):
             assert np.array_equal(out[i],alt[i])
+            assert np.array_equal(parts[i],check[i])
             d=project(xy[i],ctrl,DEPTH,INDEX)
             n=d[:,2:5]
             ray=n*(2*d[:,5:])-ctrl[3:6]
             ref=np.zeros_like(n)
             t=tilts[i]
             c,s=np.cos(t),np.sin(t)
-            for l,tint,f in zip(stage[k],([1,.81,.58],[.66,.83,1]),(1.58,1.48)):
+            for component,l,tint,f in zip(parts[i],stage[k],([1,.81,.58],[.66,.83,1]),(1.58,1.48),strict=True):
                 light=np.array([[c,s,0],[-s,c,0],[0,0,1]])@l[:3]
                 dist=2*np.sin(.5*np.arccos(np.clip(ray@light,-1,1)))
                 inner,outer=.72*l[4],2.35*l[4]+.025
@@ -72,7 +75,10 @@ def emitters(exe,tmp,rows,rays,tilts,rng):
                 p[(d[:,5]==0)|(n@light<=0)]=0
                 direct+=int((p==1).sum())
                 soft+=int(((p>0)&(p<1)).sum())
-                ref+=(p**2*(3-2*p)*f*l[3])[:,None]*tint
+                contribution=(p**2*(3-2*p)*f*l[3])[:,None]*tint
+                assert np.array_equal(component==0,contribution==0)
+                worst=max(worst,float(np.abs(contribution-component).max()))
+                ref+=contribution
             dark+=int((ref.sum(1)==0).sum())
             assert np.array_equal(out[i]==0,ref==0)
             worst=max(worst,float(np.abs(ref-out[i]).max()))
@@ -149,7 +155,8 @@ def audit(exe,ctrl,cache,old,new,cp):
     assert child['lens']['samples_per_pixel']==4
     assert child['lens']['emitters']==2
     if b.get('wet'):
-        assert child['lens']['film']=='nex-tear/1'
+        assert child['lens']['film']=='nex-tear/2'
+        assert b['programs']['lighting.py']==digest(HERE.parent/'beacon/lighting.py')
         for name in ('tear.py','tear.nex'):
             assert b['programs'][name]==digest(HERE/name)
     else:

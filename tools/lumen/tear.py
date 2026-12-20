@@ -3,10 +3,23 @@ import subprocess
 
 import numpy as np
 
-from chart import HERE,require,smooth
+from chart import HERE,full,require,smooth
+from lighting import shadow
 from continuity import ENV
 from eyelid import Patch
 from light import gray
+
+
+def window_shadow(body,row):
+    # Stationary window in scatter.nex, before camera roll. The depth
+    # march uses a lamp plane at z=.87. Keep the x/z and y/z slopes.
+    raster=body.raster
+    occupied=(raster.ids>0)&(raster.ids<=raster.ends[1])
+    angle=np.deg2rad(row[24])
+    c,s=np.cos(angle),np.sin(angle)
+    lamp=(.87/.54)*np.array([1.63*c+.66*s,1.63*s-.66*c])
+    mask=shadow(raster.z,occupied,body.mesh.scale*row[21]*.5,lamp)
+    return full(mask)
 
 
 def opening(nex,tmp,patches,mode='run'):

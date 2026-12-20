@@ -367,3 +367,11 @@ coverage but regress on 27 of 48 gaze comparisons against that control.
 first-shot gallery and all 60 open frames of the third shot. The latest
 pass scores 352/360 on MP4 with the same take but 113/120 across the
 two Nai renders, down from 116/120. Revisit transfer before promotion.
+
+The [wet surface experiment](tools/lumen/PELICULA.md) separates the
+travelling light and window shadows, then selects short review clips.
+Keep it opt-in. MP4 transfer between Nai takes is 114/120 against a
+116/120 control. Gaze regresses on 35/48 groups and on 6/8 for Iria,
+an additional Ubuntu-generated actor. Preserve the recovered reflection
+while separating the apparent pupil from highlight bias. Recheck return
+motion, each individual miss and raw RGB across hosts.
