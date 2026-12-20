@@ -1,5 +1,7 @@
 # Relieve y montaje por planos
 
+Los registros de esta página son históricos. La [variante con filtros de material en NEX](EMISOR.md) conserva la interfaz `--skin` y tiene huellas propias. Termina cada trabajo con los programas con los que empezó.
+
 Beta [#201](https://github.com/juanlop159/NEX/pull/201). Para revisar el giro de un personaje en la [toma nocturna](TOMA.md) de dos personas. La salida habitual de [Ojos](OJOS.md) sigue siendo la recomendada. Los ejemplos usan la raíz del repositorio, Python 3.11 y la ruta del ejecutable para Apple silicon. En Linux x86-64 usa `bin/nex-linux-amd64`. Conserva el entorno de Toma, con FFmpeg y ffprobe.
 
 ## Para un asistente que sólo tiene terminal

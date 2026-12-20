@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Render one verified moment of a night take, without running diffusion."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
+import tempfile
+
+ROOT=Path(__file__).resolve().parent
+sys.path[:0]=[str(ROOT/'tools/lumen'),str(ROOT/'tests')]
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('scene',type=Path)
+    p.add_argument('moment',help='giro, parpadeo, acento or a frame from 0 to 279')
+    p.add_argument('-o','--out',type=Path,required=True)
+    p.add_argument('--frames',type=int,default=20,help='1 to 60, centred on the selected frame')
+    p.add_argument('--control',type=Path,help='use the turn folder directly with its original control')
+    p.add_argument('--cache',type=Path,default=Path('reparto'))
+    p.add_argument('--video',action='store_true',help='use the portable H.264 take')
+    g=p.add_mutually_exclusive_group()
+    g.add_argument('--cornea',action='store_true')
+    g.add_argument('--skin',action='store_true')
+    g.add_argument('--lids-only',action='store_true')
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    a=p.parse_args()
+    if a.moment not in ('giro','parpadeo','acento'):
+        if not a.moment.isascii() or not a.moment.isdecimal() or len(a.moment)>3 or int(a.moment)>279:
+            p.error('unknown moment')
+    if not 1<=a.frames<=60 or (a.control and a.video):
+        p.error('invalid duration or source mode')
+    if not __debug__ or not a.nex.is_file() or a.nex.is_symlink() or not os.access(a.nex,os.X_OK):
+        p.error('build with --scene and enable assertions')
+    a.nex=a.nex.resolve()
+    a.master=False
+    a.source=a.scene if a.control else a.scene/'turn'
+    a.control=a.control or a.scene/'scene/control'
+    a.media=a.scene/'kit' if a.video else a.source
+    if os.path.lexists(a.out) or not a.out.parent.is_dir():
+        p.error('specify a new directory')
+    for folder in [a.out,a.scene,a.source,a.control,a.media,a.cache]:
+        path=folder.absolute()
+        if any(d.is_symlink() and not (sys.platform=='darwin' and str(d) in ('/tmp','/var'))
+               for d in [path,*path.parents]):
+            p.error('linked path')
+        if folder!=a.out and (not folder.is_dir() or a.out.resolve().is_relative_to(folder.resolve())):
+            p.error('use separate source, cache and output folders')
+    from moment import produce
+    a.out.mkdir()
+    with tempfile.TemporaryDirectory(dir=a.out) as tmp:
+        result=produce(a,Path(tmp))
+    print(json.dumps(result,separators=(',',':')))
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except (ValueError,KeyError,TypeError,IndexError,AttributeError,OSError,OverflowError,
+            RecursionError,subprocess.SubprocessError) as error:
+        raise SystemExit('moment failed: '+str(error))

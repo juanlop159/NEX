@@ -1,0 +1,37 @@
+# NEX mixes are canonical PCM16 WAV. Preserve both channels verbatim,
+# including -32768, instead of normalizing and quantizing a second time.
+fn little(n, width) {
+    let hex="0123456789abcdef";
+    let s="";
+    while width>0 {
+        let hi=floor(n/16)%16;
+        let lo=n%16;
+        let pair=concat(slice(hex,hi,hi+1),slice(hex,lo,lo+1));
+        s=concat(s,unquote(concat(concat("\"\\x",pair),"\"")));
+        n=floor(n/256);
+        width=width-1;
+    }
+    assert(n==0);
+    return s;
+}
+fn header(size) {
+    let riff=concat("RIFF",little(size+36,4));
+    let fmt=concat("WAVEfmt ",little(16,4));
+    fmt=concat(fmt,concat(little(1,2),little(2,2)));
+    fmt=concat(fmt,concat(little(48000,4),little(192000,4)));
+    fmt=concat(fmt,concat(little(4,2),little(16,2)));
+    return concat(concat(riff,fmt),concat("data",little(size,4)));
+}
+fn main() {
+    let first=arg(0);
+    let stop=arg(1);
+    assert(first==floor(first) && stop==floor(stop));
+    assert(first>=0 && first<stop && stop<=280);
+    let mix=read("source.path");
+    let stride=48000/20*4;
+    assert(file_size(mix)==44+280*stride);
+    assert(read_range(mix,0,44)==header(280*stride));
+    let pcm=read_range(mix,44+first*stride,(stop-first)*stride);
+    write_text("clip.wav",concat(header(len(pcm)),pcm));
+    return 0;
+}

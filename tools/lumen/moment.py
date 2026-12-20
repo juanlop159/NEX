@@ -1,0 +1,172 @@
+"""Short local previews using the original performance and the actual eye shaders."""
+from fractions import Fraction
+import hashlib
+import json
+import os
+import subprocess
+import wave
+
+from chart import HERE,Image,content,digest,np,require
+from continuity import ENV,vector
+from creator_rgb import rgb420
+from eyelid import Eyelids
+from finish import validate
+from listen import extract
+from ocular import Geometry,inspect_take,stamp
+from print_audio import clock,media
+
+COMMAND=HERE.parents[1]/'muestra'
+FF=['ffmpeg','-nostdin','-v','error','-xerror','-n']
+
+
+def plan(nex,tmp,rows,role,cue,label,count,mode='run'):
+    task={'giro':1,'parpadeo':2,'acento':3}.get(label,0)
+    tick=-1 if task else int(label)
+    values=[rows[:,[0,1,11]].tolist(),role,cue,task,tick,count]
+    (tmp/'moment.json').write_text(json.dumps(values,allow_nan=False))
+    raw=subprocess.check_output([nex,mode,HERE/'moment.nex'],cwd=tmp,env=ENV,timeout=30)
+    result=vector(raw.strip(),3)
+    start,focus,stop=map(int,result)
+    require(list(result)==[start,focus,stop] and 0<=start<=focus<stop<=280
+            and stop-start==count,'invalid preview interval')
+    return start,focus,stop
+
+
+def needed(a,ticks,rows,index,painter,tmp):
+    keys=set(ticks)
+    for k in ticks:
+        if rows[k,0]==index:
+            keys.update(int(i) for i in painter.motion[k,:2] if i>=0)
+    if a.cornea:
+        # The three open apertures used for calibration in Cornea.
+        begin=next(k for k,row in enumerate(rows) if row[0]==index)
+        end=next((k for k in range(begin,len(rows)) if rows[k,0]!=index),len(rows))
+        front=[k for k in range(begin,end) if abs(rows[k,1])<5 and rows[k,11]<=.04]
+        require(len(front)>=3,'missing front apertures')
+        keys.update((front[0],front[len(front)//2],front[-1]))
+    if a.skin:
+        from surface_detail import poses
+        keys.update(poses(a.nex,tmp,rows,index))
+    return sorted(keys)
+
+
+def fill(a,keys,record,images):
+    if not a.video:
+        for k in keys:
+            path=validate(a.source/f'frame_{k:03d}.png',record['frames'][k]['sha256'])
+            with Image.open(path,formats=['PNG']) as image:
+                require(image.mode=='RGB' and image.size==(704,396),'invalid source')
+                images[k]=np.asarray(image)
+        return
+    # Decode with the same integer YUV conversion as the full render.
+    # Only selected frames cross the pipe. No intermediate image sequence.
+    selection='+'.join(f'eq(n\\,{k})' for k in keys)
+    args=clock(a.media/'film.mp4',True)
+    stream=subprocess.check_output([*FF,'-threads','2','-c:v','h264',*args,
+        '-map','0:v:0','-vf','select='+selection,'-fps_mode','passthrough',
+        '-pix_fmt','+yuv420p','-threads','1','-f','rawvideo','pipe:1'],timeout=60)
+    size=704*396*3//2
+    require(len(stream)==len(keys)*size,'missing preview frame')
+    for i,k in enumerate(keys):
+        images[k]=rgb420(stream[i*size:(i+1)*size])
+
+
+def encode(stage,count):
+    # Re-encode the short H.264 preview. Carry the exact stereo edit as
+    # ALAC so there is no AAC boundary or priming ambiguity on this clip.
+    movie=stage/'clip.mp4'
+    subprocess.run([*FF,'-framerate','20','-f','image2','-i','part_%03d.png',
+        '-f','wav','-i','mix.wav','-map','0:v:0','-map','1:a:0','-c:v','libx264',
+        '-threads','3','-pix_fmt','yuv420p','-crf','14','-c:a','alac',
+        '-movflags','+faststart','clip.mp4'],cwd=stage,check=True,timeout=90)
+    args=media(movie,'mov')
+    raw=subprocess.check_output(['ffprobe','-v','error',*args,'-show_frames','-show_streams',
+        '-show_entries','stream=codec_name,width,height,time_base,sample_rate,channels:frame=pts,stream_index,nb_samples,duration,pkt_duration',
+        '-of','json'],timeout=60)
+    doc=json.loads(raw)
+    video,audio=doc['streams']
+    require((video['codec_name'],video['width'],video['height'])==('h264',704,396)
+        and (audio['codec_name'],audio['sample_rate'],audio['channels'])==('alac','48000',2),
+        'invalid preview tracks')
+    vt,at=Fraction(video['time_base']),Fraction(audio['time_base'])
+    frames=samples=0
+    for entry in doc['frames']:
+        if entry['stream_index']==0:
+            require(entry['pts']*vt*20==frames and entry.get('duration',entry.get('pkt_duration',0))*vt*20==1,
+                    'preview frame drift')
+            frames+=1
+        else:
+            require(entry['pts']*at*48000==samples,'preview sound drift')
+            samples+=entry['nb_samples']
+    require(frames==count and samples==count*2400,'invalid preview length')
+    decoded=subprocess.check_output([*FF,*args,'-map','0:a:0','-f','s16le','pipe:1'],timeout=30)
+    with wave.open(str(stage/'mix.wav'),'rb') as f:
+        require(len(decoded)==samples*4 and f.readframes(samples)==decoded,'changed preview PCM')
+
+
+def accent(nex,original,record):
+    from casting import compile_scene
+    person=original.get('casting',{}).get('person')
+    _,_,cue=compile_scene(nex,original['take'],person)
+    sample=record['audio']['accent_sample']
+    require(content(cue)==original['audio'] and type(sample) is int and
+            sample==cue['accent']*2400,'changed score accent')
+    return sample
+
+
+def produce(a,tmp):
+    manifest=a.source/'result.json'
+    require(not manifest.is_symlink() and manifest.is_file() and
+            manifest.stat().st_size<2**20,'invalid source manifest')
+    source=digest(manifest)
+    record,original,specs,rows,idx=inspect_take(a)
+    first,focus,stop=plan(a.nex,tmp,rows,idx,accent(a.nex,original,record),a.moment,a.frames)
+    ticks=range(first,stop)
+    chart=Geometry(a.nex,a.cache,original,specs,idx,record['identity']['lumen']['subject'])
+    images={}
+    rgb={}
+    try:
+        painter=Eyelids(a.nex,chart,rows,images.__getitem__)
+        keys=needed(a,ticks,rows,idx,painter,tmp)
+        fill(a,keys,record,images)
+        inputs={str(k):hashlib.sha256(images[k].tobytes()).hexdigest() for k in keys}
+        proof=stamp(a,inputs)
+        scripts={p.name:digest(p) for p in [COMMAND,HERE/'moment.py',HERE/'moment.nex',
+                                            HERE/'listen.py',HERE/'listen.nex']}
+        if a.cornea:
+            from cap import Cornea
+            lens=Cornea(a.nex,tmp,chart,rows,images.__getitem__)
+        if a.skin:
+            from surface_detail import Detail
+            surface=Detail(a.nex,tmp,chart,rows,images.__getitem__)
+        for k in ticks:
+            pixels=images[k]
+            if rows[k,0]==idx and (not a.lids_only or painter.motion[k,1]>=0):
+                if a.cornea and rows[k,11]<=.04:
+                    pixels,_=lens.frame(k,pixels,painter.disks[k])
+                else:
+                    pixels,_=painter.frame(k,pixels)
+                if a.skin:
+                    pixels,_=surface.frame(k,pixels)
+            rgb[str(k)]=hashlib.sha256(pixels.tobytes()).hexdigest()
+            path=tmp/f'part_{k-first:03d}.png'
+            Image.fromarray(pixels).save(path,compress_level=2)
+            if k==focus:
+                os.link(path,tmp/'focus.png')
+    finally:
+        chart.close()
+    path=validate(a.media/'resonance.wav',record['audio']['stems']['resonance'])
+    extract(a.nex,path,tmp/'mix.wav',first,stop)
+    encode(tmp,a.frames)
+    validate(path,record['audio']['stems']['resonance'])
+    if a.video:
+        validate(a.media/'film.mp4',record['exports']['film.mp4'])
+    validate(a.source/'result.json',source)
+    require(stamp(a,inputs)==proof,'changed preview source')
+    files={f:digest(tmp/f) for f in ('focus.png','clip.mp4','mix.wav')}
+    record=dict(version='nex-moment/1',source=source,method=proof,programs=scripts,
+                first=first,focus=focus,stop=stop,inputs=inputs,rgb=rgb,files=files,unet=0)
+    (tmp/'receipt.json').write_text(json.dumps(record,allow_nan=False,separators=(',',':'))+'\n')
+    for f in [*files,'receipt.json']:
+        os.link(tmp/f,a.out/f)
+    return dict(at=focus,frames=a.frames,samples=a.frames*2400,unet=0)

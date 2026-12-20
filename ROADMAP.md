@@ -354,3 +354,11 @@ motion and independent edge coverage, plus a fresh actor on Ubuntu.
 Verify raw RGB across architectures separately from each workflow's
 result. The two #201 relief replays differ from M4 on 1 and 12 frames.
 Locate the first differing intermediate before changing the renderer.
+
+The [emitter experiment](tools/lumen/EMISOR.md) adds finite reflected
+lights and short stereo previews. The #202 replay preserved both eye
+passes exactly but differed on 16 skin pixels across 15 frames. Source
+RGB matched in seven views, projected fields differed in all seven.
+Check the new NEX material filters and all 840 RGB frames against M4.
+Retain the regular eye pass. The experimental lights recover edge
+coverage but regress on 27 of 48 gaze comparisons against that control.

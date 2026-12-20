@@ -117,7 +117,7 @@ def stamp(a,hashes):
     if a.video:
         files.append(ROOT/'tests/creator_rgb.py')
     if a.skin:
-        files.extend(HERE/f for f in ('baseline.nex','deposit.nex','surface_detail.py',
+        files.extend(HERE/f for f in ('baseline.nex','deposit.nex','band.nex','surface_detail.py',
                                      'chart.py','surface.nex','light.py','night.py','scatter.nex'))
     if a.cornea:
         files.extend(HERE/f for f in ('chief.nex','dome.nex','cap.py','chart.py',

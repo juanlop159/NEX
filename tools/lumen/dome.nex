@@ -1,9 +1,34 @@
 # Trace the two apertures in one invocation. Ray positions are packed in
 # pairs in the plane z=0 at the apex, in units of the dome radius.
 use "../../lib/json.nex";
+fn emitters(lights,angle) {
+    assert(len(lights)==2);
+    let a=array(16);
+    let i=0;
+    while i<2 {
+        let l=lights[i];
+        assert(len(l)==5 && l[3]>=0 && l[4]>0);
+        let j=i*8;
+        a[j]=l[0]*cos(angle)+l[1]*sin(angle);
+        a[j+1]=l[1]*cos(angle)-l[0]*sin(angle);
+        a[j+2]=l[2];
+        # A finite disk with a soft edge. The width in scatter.nex is
+        # in normal space. The reflected direction turns twice as fast.
+        a[j+3]=.72*l[4];
+        a[j+4]=2.35*l[4]+.025;
+        let f=l[3];
+        if i==0 {
+            a[j+5]=1.58*f;a[j+6]=1.58*.81*f;a[j+7]=1.58*.58*f;
+        } else {
+            a[j+5]=1.48*.66*f;a[j+6]=1.48*.83*f;a[j+7]=1.48*f;
+        }
+        i=i+1;
+    }
+    return a;
+}
 fn main() {
     let spec=json_parse(read("dome.json"));
-    assert(len(spec)==4);
+    assert(len(spec)==4 || len(spec)==6);
     let i=0;
     while i<2 {
         let v=spec[i];assert(len(v)==7);
@@ -16,6 +41,11 @@ fn main() {
         let xy=tensor_widen(read_range(path,0,n*4),0,"F32",n);
         let hit=ray_dome(xy,axis,view,spec[2],spec[3]);
         write_text(concat("hits",text(i)),tensor_pack_f32(hit));
+        if len(spec)==6 {
+            let lights=emitters(spec[4],spec[5][i]);
+            let radiance=ray_emit(hit,view,lights);
+            write_text(concat("light",text(i)),tensor_pack_f32(radiance));
+        }
         i=i+1;
     }
     return 0;

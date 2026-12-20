@@ -8,12 +8,13 @@ import subprocess
 import tiktoken
 
 
-def measure(exe,skin=False,cornea=False):
+def measure(exe,skin=False,cornea=False,emitter=False):
     codec=tiktoken.get_encoding('o200k_base')
     messages={}
     program='tests/lumen_relief_review.py' if skin else 'tests/lumen_eyes_review.py'
     for mode,flags in [('detail',['--details']),('alerts',[])]:
-        cmd=['python3',program,str(exe),'--gate',*(['--cornea'] if cornea else []),*flags]
+        data=['--emitter'] if emitter else ['--cornea'] if cornea else []
+        cmd=['python3',program,str(exe),'--gate',*data,*flags]
         proc=subprocess.run(cmd,text=True,capture_output=True,timeout=300)
         assert proc.returncode in (0,3),proc.stderr
         fields=[shlex.join(cmd),proc.stdout.rstrip('\n'),proc.stderr.rstrip('\n')]
@@ -48,5 +49,6 @@ if __name__=='__main__':
     mode=p.add_mutually_exclusive_group()
     mode.add_argument('--skin',action='store_true',help='also include registered cheek scores')
     mode.add_argument('--cornea',action='store_true',help='use the paired cornea recordings')
+    mode.add_argument('--emitter',action='store_true',help='use the finite light recordings')
     args=p.parse_args()
-    print(json.dumps(measure(args.nex,args.skin,args.cornea),separators=(',',':'),allow_nan=False))
+    print(json.dumps(measure(args.nex,args.skin,args.cornea,args.emitter),separators=(',',':'),allow_nan=False))

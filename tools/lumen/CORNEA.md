@@ -1,5 +1,7 @@
 # Córnea durante el giro
 
+Estas mediciones corresponden a `7f56831`. En la rama `beta/lumen-emisor`, `--cornea` usa [dos fuentes acotadas](EMISOR.md). El análisis de registros con `--cornea` conserva la comparación histórica.
+
 Beta para una [toma nocturna](TOMA.md) de dos personajes. El pase habitual de [ojos](OJOS.md) sigue siendo el recomendado. Sigue habiendo retrocesos en la mirada, sobre todo del lado derecho durante el giro. Cada imagen de la tabla abre el PNG de Inés en el cuadro 158, a los 7,90 s.
 
 | Control | Cuatro muestras |

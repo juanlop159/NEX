@@ -21,6 +21,10 @@ var studioArities = map[string]int{
 	"img_surface": 7,
 	"img_splat": 6,
 	"ray_dome": 5,
+	"ray_emit": 3,
+	"img_gauss_plane": 4,
+	"img_log_moments": 4,
+	"img_detail_band": 7,
 	"tensor_pack_f32": 1,
 	"image_read": 1,
 	"img_scale":  5,
@@ -92,12 +96,20 @@ func clamp01(x float64) float64 {
 
 func studioBuiltin(s string, a []Val) Val {
 	switch s {
+	case "img_gauss_plane":
+		return studioPlane(a[0].arr(),a[1].int(),a[2].int(),a[3].num())
+	case "img_log_moments":
+		return studioLogMoments(a[0].arr(),a[1].int(),a[2].int(),a[3].num())
+	case "img_detail_band":
+		return studioBand(a[0].arr(),a[1].int(),a[2].int(),a[3].num(),a[4].num(),a[5].num(),a[6].num())
 	case "img_surface":
 		return studioSurface(a[0].arr(), a[1].int(), a[2].int(), a[3].arr(), a[4].int(), a[5].int(), a[6].arr())
 	case "img_splat":
 		return studioSplat(a[0].arr(), a[1].int(), a[2].int(), a[3].int(), a[4].int(), a[5].arr())
 	case "ray_dome":
 		return studioDome(a[0].arr(), a[1].arr(), a[2].arr(), a[3].num(), a[4].num())
+	case "ray_emit":
+		return studioEmit(a[0].arr(), a[1].arr(), a[2].arr())
 	case "img_raster":
 		return studioRaster(a[0].int(), a[1].int(), a[2].arr(), a[3].int(), a[4].arr())
 	case "tensor_pack_f32":

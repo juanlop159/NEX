@@ -73,8 +73,27 @@ def band(moment):
     return np.stack([value,value*value,np.ones_like(value)],-1)*weight[...,None]
 
 
-def observe(nex,tmp,rgb,coords):
-    return band(deposit(nex,tmp,np.log(32.+gray(rgb.astype('f'))),coords))
+def response(nex,tmp,w,h,task,shape,mode):
+    require(mode in ('run','interpret') and task in (0,1,2),'invalid band task')
+    subprocess.run([nex.resolve(),mode,HERE/'band.nex',str(w),str(h),str(task)],
+                   check=True,cwd=tmp,env=ENV,timeout=45)
+    result=np.fromfile(tmp/'response.f32','<f4').reshape(shape)
+    require(np.isfinite(result).all(),'invalid filtered material')
+    return result
+
+
+def observe(nex,tmp,rgb,coords,mode='run',trace=False):
+    h,w,c=rgb.shape
+    require(c==3 and coords.shape==rgb.shape and h*w<=349525,'invalid material chart')
+    rgb.astype('<f4').tofile(tmp/'light.f32')
+    coords.astype('<f4').tofile(tmp/'chart.f32')
+    return response(nex,tmp,w,h,2 if trace else 1,(512,512,3),mode)
+
+
+def energy(nex,tmp,plane,mode='run'):
+    h,w=plane.shape
+    plane.astype('<f4').tofile(tmp/'energy.f32')
+    return response(nex,tmp,w,h,0,plane.shape,mode)
 
 
 class Detail:
@@ -104,7 +123,7 @@ class Detail:
         # A softer area benefits from the less foreshortened observations.
         # Strong markings instead keep the consensus of all seven angles.
         frontal=front[...,0]/np.maximum(front[...,2],.01)
-        strong=smooth((np.sqrt(blur(mean*mean,7))-.008)/.018)
+        strong=smooth((np.sqrt(energy(nex,tmp,mean*mean))-.008)/.018)
         target=(1-strong)*1.01*frontal+strong*.70*mean
         current=(1-strong)*.95+strong*.70
         self.atlas=np.stack([target,current,trust],-1).astype('<f4')
@@ -132,8 +151,9 @@ class Detail:
         delta=(goal*now[...,2]-current*now[...,0])*trust
         np.repeat(delta[...,None],3,axis=2).astype('<f4').tofile(self.tmp/'surface.f32')
         shade=sample(self.nex,self.tmp,np.zeros_like(raw),coords)[...,0]
-        change=.051*np.tanh(shade/.051)*amount*(1-.41*field[win][...,6])
-        value=gray(raw)
+        change=.051*np.tanh(shade.astype('d')/.051)*amount*(1-.41*field[win][...,6])
+        r,g,b=raw.astype('d').transpose(2,0,1)
+        value=(299*r+587*g+114*b)/1000
         lift=np.expm1(change)*(value+32)
         out=rgb.copy()
         out[win]=np.clip(np.rint(raw+lift[...,None]),0,255).astype('uint8')

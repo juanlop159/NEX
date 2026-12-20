@@ -1,0 +1,27 @@
+# Filter a scalar plane or extract the stable detail of a registered
+# material in one invocation. The grid maps pixels to neutral texels.
+fn load(name,n) {
+    assert(n>0 && n<=1048576 && file_size(name)==4*n);
+    return tensor_widen(read_range(name,0,4*n),0,"F32",n);
+}
+fn main() {
+    let w=arg(0);let h=arg(1);let task=arg(2);
+    assert(w>0 && h>0 && w<=4000 && h<=4000);
+    if task==0 {
+        let plane=load("energy.f32",w*h);
+        write_text("response.f32",tensor_pack_f32(img_gauss_plane(plane,w,h,7)));
+        return 0;
+    }
+    assert(task==1 || task==2);
+    let rgb=load("light.f32",3*w*h);
+    let uv=load("chart.f32",3*w*h);
+    let m=img_log_moments(rgb,w,h,32);
+    let mapped=img_splat(m,w,h,512,512,uv);
+    let band=img_detail_band(mapped,512,512,.60,3.5,2,.12);
+    if task==2 {
+        write_text("log.f32",tensor_pack_f32(m));
+        write_text("mapped.f32",tensor_pack_f32(mapped));
+    }
+    write_text("response.f32",tensor_pack_f32(band));
+    return 0;
+}
