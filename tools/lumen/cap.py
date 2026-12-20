@@ -27,16 +27,24 @@ def chief(nex,tmp,rig,rows,mode='run'):
     return np.stack([vector(line,8) for line in lines]).reshape(len(rows),2,8)
 
 
-def trace(nex,tmp,rays,controls,mode='run',depth=DEPTH,index=INDEX):
+def trace(nex,tmp,rays,controls,mode='run',depth=DEPTH,index=INDEX,stage=None):
     spec=[]
     for i,(xy,ctrl) in enumerate(zip(rays,controls)):
         require(xy.ndim==2 and xy.shape[1]==2,'invalid ray grid')
         spec.append([*ctrl[:6],len(xy)])
         xy.astype('<f4').tofile(tmp/f'rays{i}')
-    (tmp/'dome.json').write_text(json.dumps([*spec,depth,index],allow_nan=False))
+    args=[*spec,depth,index]
+    if stage is not None:
+        lights,tilts=stage
+        args.extend([lights.tolist(),list(tilts)])
+    (tmp/'dome.json').write_text(json.dumps(args,allow_nan=False))
     subprocess.run([nex.resolve(),mode,HERE/'dome.nex'],check=True,cwd=tmp,env=ENV,timeout=30)
     data=[np.fromfile(tmp/f'hits{i}','<f4').reshape(len(xy),6) for i,xy in enumerate(rays)]
     require(all(np.isfinite(d).all() for d in data),'invalid lens result')
+    if stage is not None:
+        light=[np.fromfile(tmp/f'light{i}','<f4').reshape(len(xy),3) for i,xy in enumerate(rays)]
+        require(all(np.isfinite(d).all() and (d>=0).all() for d in light),'invalid reflection')
+        return data,light
     return data
 
 
@@ -113,11 +121,10 @@ def coordinates(field,eye,radius,ctrl):
     return pts,q,b,rays
 
 
-def illuminate(old,field,grid,hit,ctrl,eye,row,lights,material,sky):
+def illuminate(old,field,grid,hit,reflection,eye,row,lights,material):
     pts,q,b,_=grid
     x,y,nx,ny,nz,ci=hit.T
     valid=ci>0
-    normal=hit[:,2:5]
     arch=np.maximum(0,1-q*q)
     top=-arch*(1-.21*row[14])
     lower=arch*(1-.55*row[14])
@@ -150,38 +157,15 @@ def illuminate(old,field,grid,hit,ctrl,eye,row,lights,material,sky):
     pigment=(.063*pupil*scatter*band*shade*fibres)[:,None]*tint**1.72
     pigment+=.0016
     rgb=base+(pigment-base)*mask[:,None]
-    # The two scene lights reflect off the same normals. Both highlights
-    # disappear at the limb and are shadowed by the upper lid.
-    t=eye[4];c,s=np.cos(t),np.sin(t)
-    reflection=np.zeros_like(rgb)
-    for light,color,power in ((key,[1.,.81,.58],1.58),(fill,[.66,.83,1.],1.48)):
-        a,d,z,flux,width=light
-        half=ctrl[3:6]+[a*c+s*d,d*c-s*a,z]
-        half/=np.linalg.norm(half)
-        spread=np.hypot(width,.056)
-        lobe=np.exp(-.5*((normal-half)**2).sum(1)/spread**2)
-        reflection+=(flux*power*lobe)[:,None]*color
+    # Only rays reaching a finite source add light. The inherited
+    # portrait already contains its ambient reflections.
     fresnel=.021+.979*(1-np.minimum(ci,1))**5
-    # A finite strip of reflected sky moves across the cornea in stage
-    # space. Its RGB is measured from this frame's exposed background.
-    ray=2*ci[:,None]*normal-ctrl[3:6]
-    u=c*ray[:,0]-s*ray[:,1]
-    v=s*ray[:,0]+c*ray[:,1]
-    yaw,pitch,roll=np.deg2rad(row[[1,34,35]])
-    across=u*np.cos(yaw)+ray[:,2]*np.sin(yaw)
-    down=v*np.cos(pitch)+(ray[:,2]*np.cos(yaw)-u*np.sin(yaw))*np.sin(pitch)
-    sx=across*np.cos(roll)-down*np.sin(roll)
-    sy=across*np.sin(roll)+down*np.cos(roll)
-    horizon=smooth((sy+.51)/.17)*smooth((-.07-sy)/.105)
-    pane=np.exp(-.5*(((sx+.17)/.122)**2+((sy+.235)/.117)**2))
-    strip=np.exp(-.5*((sy+.26)/.23)**2)
-    reflection+=((.047*strip+.43*pane)*horizon)[:,None]*sky
     coat=reflection*(visible*(.58+.42*shade)*valid*np.minimum(2.1,fresnel/.021))[:,None]
     # Preserve local contrast and the registered limbus. Reduce the
     # diffusion layer at grazing angles. Do not paint a second white spot
     # over an existing reflection. Integrate radiance before encoding.
     mix=gate*(.12+.34*mask)*(.35+.65*ci**2)
-    gloss=gate*(1-smooth((value-.14)/.35))
+    gloss=gate*(1-smooth((value-.055)/.20))
     sample=old+(rgb-old)*mix[:,None]+coat*gloss[:,None]
     return np.clip(sample.reshape(4,-1,3).mean(0),0,1)
 
@@ -201,7 +185,7 @@ class Cornea:
         self.fits=[fit(samples,e,a,i) for i,(e,a) in enumerate(eyes)]
         self.proof=dict(views=ticks,radii=[f[0] for f in self.fits],
                         tint=[f[1].tolist() for f in self.fits],index=INDEX,depth=DEPTH,scale=SCALE,
-                        samples_per_pixel=4)
+                        samples_per_pixel=4,emitters=2)
 
     def frame(self,k,rgb,disks):
         row=self.rows[k]
@@ -210,13 +194,11 @@ class Cornea:
         eyes=self.chart.rig['eyes']
         controls=self.controls[k]
         grids=[coordinates(field,e,f[0],c) for e,f,c in zip(eyes,self.fits,controls)]
-        hits=trace(self.nex,self.tmp,[g[-1] for g in grids],controls)
-        scene=rgb[::6,::6][field[::6,::6,5]<.03]
-        require(len(scene)>40,'missing night background')
-        sky=.64*np.array([.69,.83,1.])+.36*np.percentile(scene,92,axis=0)/210
+        hits,lights=trace(self.nex,self.tmp,[g[-1] for g in grids],controls,
+                          stage=(self.light[k],[e[4] for e in eyes]))
         dst=expose_globe(rgb,field,self.chart.rig,disks,row,self.chart.style)
-        for g,d,c,e,fit in zip(grids,hits,controls,eyes,self.fits):
+        for g,d,refl,e,fit in zip(grids,hits,lights,eyes,self.fits):
             old=(dst[g[0]].astype('f')/255)**2.2
-            new=illuminate(old,field,g,d,c,e,row,self.light[k],fit,sky)
+            new=illuminate(old,field,g,d,refl,e,row,self.light[k],fit)
             dst[g[0]]=np.rint(255*new**(1/2.2)).astype('uint8')
         return dst,int((dst!=rgb).any(axis=-1).sum())

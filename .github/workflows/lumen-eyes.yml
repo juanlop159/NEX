@@ -1,7 +1,7 @@
 name: NEX eye geometry and Ubuntu film revision
 on:
   push:
-    branches: [beta/lumen-parpado, beta/lumen-relieve, beta/lumen-cornea]
+    branches: [beta/lumen-parpado, beta/lumen-relieve, beta/lumen-cornea, beta/lumen-emisor]
     paths: ['.github/workflows/lumen-eyes.yml']
   workflow_dispatch:
     inputs:
@@ -43,8 +43,10 @@ jobs:
           ffmpeg -version > evidence/codec.txt
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
           python tests/lumen_eyes.py "$EXE" | tee evidence/geometry.txt
-          go test -tags=nexscene ./cmd/nex -run '^Test(Surface|Splat)' -count=1
+          go test -tags=nexscene ./cmd/nex -run '^Test(Surface|Splat|Plane|LogMoment|Band|Emission)' -count=1
           python tests/lumen_skin.py "$EXE" | tee evidence/deposit.txt
+          python tests/lumen_band.py "$EXE" | tee evidence/band.txt
+          python tests/lumen_moment.py "$EXE" | tee evidence/moment.txt
       - name: Retrieve the pinned film generated on Ubuntu ARM64 in run 50559910687
         if: github.event_name == 'push' || inputs.replay
         env:
@@ -119,11 +121,20 @@ jobs:
                   print(sha256(im.tobytes()).hexdigest(), path.name)
           PY
       - name: Archive exact RGB changes for both optical passes on the same film
-        if: github.ref == 'refs/heads/beta/lumen-cornea' && (github.event_name == 'push' || inputs.replay)
+        if: (github.ref == 'refs/heads/beta/lumen-cornea' || github.ref == 'refs/heads/beta/lumen-emisor') && (github.event_name == 'push' || inputs.replay)
+        shell: bash
         run: |
           python tests/lumen_rgb.py relief/turn evidence/relief --base job/turn --write
           python tests/lumen_skin_trace.py "$EXE" parent/NEX/NEX/output/set parent/_temp/cast relief/turn > evidence/skin-trace.json
           bash tests/lumen_cornea_job.sh "$EXE" parent/NEX/NEX/output/set parent/_temp/cast job evidence/lens --video
+      - name: Verify a short audio and video window, then compare all 840 RGB frames to M4
+        if: github.ref == 'refs/heads/beta/lumen-emisor' && (github.event_name == 'push' || inputs.replay)
+        shell: bash
+        run: |
+          scene=parent/NEX/NEX/output/set
+          ./muestra "$scene" parpadeo --video --cache parent/_temp/cast --cornea -o evidence/preview
+          python tests/lumen_moment.py "$EXE" --job evidence/preview lens/turn "$scene/scene/control" parpadeo | tee evidence/short.json
+          python tests/lumen_host_check.py job/turn relief/turn lens/turn evidence/skin-trace.json | tee evidence/host.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -163,6 +163,7 @@ if __name__=='__main__':
     group=p.add_mutually_exclusive_group()
     group.add_argument('--records',type=Path)
     group.add_argument('--cornea',action='store_true',help='replay the paired cornea measurements')
+    group.add_argument('--emitter',action='store_true',help='replay the finite light measurements')
     p.add_argument('--measure',nargs=5,metavar=('NAME','JOB','CONTROL','NIGHT','CACHE'))
     p.add_argument('--decoded',type=Path,help='original decoded MP4 observations')
     pair=p.add_mutually_exclusive_group()
@@ -181,13 +182,13 @@ if __name__=='__main__':
     else:
         if args.decoded or args.sibling or args.shots or args.lens:
             p.error('--decoded, --sibling, --lens and --shots require --measure')
-        folder=args.records or HERE/('measurements/cornea' if args.cornea else 'measurements/eyes')
+        folder=args.records or HERE/'measurements'/('emitter' if args.emitter else 'cornea' if args.cornea else 'eyes')
         docs=[json.loads(f.read_bytes()) for f in sorted(folder.glob('*.json'))]
         if not args.records:
             assert {d['take'] for d in docs}=={'nai','ubuntu','vera','ines','ciro','luz'}
             assert all([s[0] for s in d['summary']]==[68,68,64,64] for d in docs)
     detail=review(exe,docs)
-    if args.cornea:
+    if args.cornea or args.emitter:
         for doc in docs:
             baseline(doc)
     if args.measure:

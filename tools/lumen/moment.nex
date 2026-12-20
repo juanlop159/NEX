@@ -1,0 +1,33 @@
+# Choose one moment in a verified two-person performance. Preserve the
+# full duration of the requested window at the beginning and the end.
+use "../../lib/json.nex";
+fn main() {
+    let spec=json_parse(read("moment.json"));
+    assert(len(spec)==6);
+    let rows=spec[0];let role=spec[1];let cue=spec[2];
+    let mode=spec[3];let tick=spec[4];let n=spec[5];
+    assert(len(rows)==280 && (role==0 || role==1));
+    assert(n==floor(n) && n>=1 && n<=60 && cue>=0 && cue<672000);
+    assert(mode==0 || mode==1 || mode==2 || mode==3);
+    if mode==3 {tick=floor(cue/2400);}
+    let best=0-1;
+    let k=0;
+    while k<280 {
+        let r=rows[k];
+        assert(len(r)==3 && (r[0]==0 || r[0]==1));
+        assert(abs(r[1])<=39 && r[2]>=0 && r[2]<=1);
+        if r[0]==role {
+            if mode==1 && r[2]<=.04 && abs(r[1])>best {best=abs(r[1]);tick=k;}
+            if mode==2 && r[2]>best {best=r[2];tick=k;}
+        }
+        k=k+1;
+    }
+    if mode==1 {assert(best>=15);}
+    if mode==2 {assert(best>=.90);}
+    assert(tick>=0 && tick<280 && floor(tick)==tick);
+    let first=max(0,min(280-n,tick-floor(n/2)));
+    let out=array(3);
+    out[0]=first;out[1]=tick;out[2]=first+n;
+    print(out);
+    return 0;
+}

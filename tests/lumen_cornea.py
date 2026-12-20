@@ -11,6 +11,7 @@ from lumen_eyes import Geometry,Image,control,digest,m,HERE,reject
 from chart import full
 from cap import chief,trace,footprint,DEPTH,INDEX
 from ocular import packets
+from night import lamps
 
 
 def project(xy,ctrl,depth,index):
@@ -41,6 +42,42 @@ def project(xy,ctrl,depth,index):
     expected=np.zeros((len(xy),6))
     expected[on]=np.column_stack([end@basis.T,n,dot])
     return expected
+
+
+def emitters(exe,tmp,rows,rays,tilts,rng):
+    # Evaluate the reflected angle using acos. The engine instead
+    # measures chord length directly in three dimensions.
+    stage=lamps(exe,tmp,rows)
+    direct=soft=dark=0
+    worst=0
+    for k in (0,17,43,60,158,187,194):
+        tracks=rays[k]
+        xy=[rng.uniform(-.86,.86,size=(4096,2)).astype('f') for _ in tracks]
+        spec=(stage[k],tilts)
+        _,out=trace(exe,tmp,xy,tracks,stage=spec)
+        _,alt=trace(exe,tmp,xy,tracks,'interpret',stage=spec)
+        for i,ctrl in enumerate(tracks):
+            assert np.array_equal(out[i],alt[i])
+            d=project(xy[i],ctrl,DEPTH,INDEX)
+            n=d[:,2:5]
+            ray=n*(2*d[:,5:])-ctrl[3:6]
+            ref=np.zeros_like(n)
+            t=tilts[i]
+            c,s=np.cos(t),np.sin(t)
+            for l,tint,f in zip(stage[k],([1,.81,.58],[.66,.83,1]),(1.58,1.48)):
+                light=np.array([[c,s,0],[-s,c,0],[0,0,1]])@l[:3]
+                dist=2*np.sin(.5*np.arccos(np.clip(ray@light,-1,1)))
+                inner,outer=.72*l[4],2.35*l[4]+.025
+                p=np.clip((outer-dist)/(outer-inner),0,1)
+                p[(d[:,5]==0)|(n@light<=0)]=0
+                direct+=int((p==1).sum())
+                soft+=int(((p>0)&(p<1)).sum())
+                ref+=(p**2*(3-2*p)*f*l[3])[:,None]*tint
+            dark+=int((ref.sum(1)==0).sum())
+            assert np.array_equal(out[i]==0,ref==0)
+            worst=max(worst,float(np.abs(ref-out[i]).max()))
+    assert min(direct,soft,dark)>0 and worst<8.e-8
+    return dict(rays=7*2*4096,core=direct,partial=soft,dark=dark,max_error=worst)
 
 
 def fixture(exe):
@@ -100,8 +137,9 @@ def fixture(exe):
         assert worst<8.e-8 and 0<valid<count
         reject(trace,exe,tmp,xy,tracks,'run',.35,.88)
         reject(trace,exe,tmp,xy,tracks,'interpret',0.,1.34)
+        lamps_check=emitters(exe,tmp,rows,rays,[e[4] for e in chart.rig['eyes']],rng)
         print(json.dumps(dict(chief=len(source),chief_max=max(source),rays=count,
-                              hits=valid,max_error=worst),separators=(',',':')))
+                              hits=valid,max_error=worst,emitters=lamps_check),separators=(',',':')))
 
 
 def audit(exe,ctrl,cache,old,new,cp):
@@ -109,6 +147,7 @@ def audit(exe,ctrl,cache,old,new,cp):
     a,b=[o['identity']['continuity'] for o in (parent,child)]
     assert b['cornea'] and not b['skin'] and not b['lids_only']
     assert child['lens']['samples_per_pixel']==4
+    assert child['lens']['emitters']==2
     assert not any(a.get(k) for k in ('cornea','skin','lids_only'))
     assert all(a[k]==b[k] for k in ('input','parent','control','frames','version'))
     assert child['identity']==dict(parent['identity'],continuity=b)
