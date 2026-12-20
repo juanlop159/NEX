@@ -61,7 +61,7 @@ def produce(a,view,recipe,install):
                 publish(init/'identity.json',recipe)
                 install(init,a.cache)
         require(manifest(regular(a.cache/'identity.json'))==recipe,'different camera or source')
-    lens=Lens(view)
+    lens=Lens(view,a.pelo)
     frames=[]
     hits=[]
     for k in a.foto or range(view.n):
@@ -112,6 +112,7 @@ def main():
     p.add_argument('film',type=Path,nargs='?',help='dirige --cine movie when providing a night')
     p.add_argument('--foco',type=numbers,default=[0,0,0],help='important plate region X,Y,R in pixels')
     p.add_argument('--foto',type=numbers,help='select up to 16 frames for preview')
+    p.add_argument('--pelo',action='store_true',help='experimental spill cleanup in the first 56 rows')
     p.add_argument('--cache',type=Path,help='save or resume checked frames')
     p.add_argument('-o','--out',type=Path,help='new output folder')
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
@@ -150,8 +151,9 @@ def main():
         view=View(nex,night,take,a.foco)
         require(not a.foto or max(a.foto)<view.n,'frame outside source timeline')
         recipe=dict(version='nex-wide-plan/1',source=view.source,film=view.movie,programs=programs,
-                    focus=a.foco,camera=view.camera,frames=view.n,fps=20,size=[896,504],unet=0)
-        result=dict(camera=view.camera,frames=view.n,unet=0,size=[896,504])
+                    focus=a.foco,camera=view.camera,borde=a.pelo,correction=view.correction,
+                    frames=view.n,fps=20,size=[896,504],unet=0)
+        result=dict(camera=view.camera,correction=view.correction,frames=view.n,unet=0,size=[896,504])
         if a.out:
             install=runpy.run_path(str(ROOT/'entrega'))['publish']
             with tempfile.TemporaryDirectory(dir=out.parent) as tmp:

@@ -10,6 +10,8 @@
 
 [Preview the profile lighting experiment](tools/lumen/PERFIL.md) with `./muestra --demo --perfil 100 -o turn`. Shape measurements regress on this setting. The standard demo keeps its original lighting.
 
+[Open a finished portrait to 16:9](tools/acting/PANORAMA.md) with `./plano rodaje`. Preview the turn, reuse the same eyes and audio, then export without another diffusion pass. Experimental.
+
 [Keep the actor and change the set](tools/acting/CONTORNO.md) with `./rueda` and `--cine --contorno`. Check visible background detail with `./encuadre rodaje/noche`. Experimental.
 
 [Edit a beat or the score](tools/acting/AJUSTA.md) with `./ajusta rodaje piano -o musica` after a verified shoot. Try the experimental iris correction with `--cine`.

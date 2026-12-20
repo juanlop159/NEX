@@ -30,7 +30,7 @@ def solve(exe,inputs,mode='run'):
     x,span,left,top=map(int,v[:4])
     require(v[7]>-1e8,'no safe camera for this silhouette')
     require(list(v[:4])==[x,span,left,top] and x in (-64,-32,0,384,416,448)
-            and span in (512,640,768,896) and left==(896-span if x<=0 else 0)
+            and span in range(512,897,64) and left==(896-span if x<=0 else 0)
             and top in (0,(span-H)//2,span-H) and np.all((v[4:6]>=0)&(v[4:6]<=1.000001)),
             'invalid camera')
     return dict(x=x,span=span,left=left,top=top,contrast=float(v[4]),
@@ -124,6 +124,25 @@ class View:
         center=sum(q[0] for q in face['rig']['eyes'])/2
         self.inputs=[grid(cover*255),attention(self.plate.background,night),center,focus]
         self.camera=solve(nex,self.inputs)
+        self.correction=None
+        if not focus[2]:
+            # A local highlight can make the solver clip a more important
+            # part of the scene. Check the measured turn envelope before
+            # rendering. Retry once with a full-plate request if needed.
+            def inspect(camera):
+                test=Visibility(self.plate.background,camera,focus)
+                actor=np.zeros((H,W),'f')
+                x=camera['x']
+                actor[:,max(0,x):min(x+512,W)]=cover[:H,max(0,-x):min(512,W-x)]
+                report=test.compare(cover,actor)
+                return [report[side]['contrast'] for side in ('before','after')]
+            before,after=inspect(self.camera)
+            if before is not None and after<before:
+                other=solve(nex,[*self.inputs[:3],[256,256,360]])
+                _,revised=inspect(other)
+                self.correction=dict(before=before,first=after,retry=revised,accepted=revised>after)
+                if revised>after:
+                    self.camera=other
 
     def mask(self,k):
         uv,_,step=self.model.project(self.turns[k],self.motion[k])
@@ -153,15 +172,32 @@ def field(plate,camera):
     left,top=camera['left'],camera['top']
     scene=cv2.resize(plate,(span,span),interpolation=cv2.INTER_LINEAR)[top:top+H]
     right=W-left-span
+    # Continue the border column along image tangents. Defocus across
+    # the tangent slowly, or a row of seats will end in a vertical line.
     canvas=cv2.copyMakeBorder(scene,0,0,left,right,cv2.BORDER_REPLICATE)
-    x=np.arange(W,dtype='f')
-    outside=np.maximum(left-x,x-left-span+1)
-    for width in (6,25,80):
-        if span==W:
-            break
-        diffusion=cv2.GaussianBlur(canvas[:,::4],(0,0),sigmaX=width/4,sigmaY=width)
-        mixed=cv2.resize(diffusion,(W,H),interpolation=cv2.INTER_LINEAR)
-        canvas+=(mixed-canvas)*np.clip(outside/width,0,1)[None,:,None]
+    if span<W:
+        source=scene[:,::-1] if left else scene
+        target=canvas[:,::-1] if left else canvas
+        band=source[:,-48:]
+        value=band.mean(2)
+        dy,dx=np.gradient(value)
+        def blur(x):
+            return cv2.GaussianBlur(x,(0,0),4)
+        numerator=blur(dx*dy)[:,-18:].mean(1)
+        denom=blur(dy**2)[:,-18:].mean(1)
+        slope=np.clip(numerator/(denom+2e-5),-.65,.65)
+        r=np.arange(H,dtype='f')
+        v,u=np.mgrid[0:H,1:W-span+1].astype('f')
+        advance=24*(1-np.exp(-u/24))
+        # Limit compression to a monotone scan in the border flow.
+        bend=cv2.GaussianBlur(slope[:,None],(1,81),14)[:,0]*24
+        tangent=np.maximum.accumulate(r*.6+bend)-r*.6
+        yy=v+advance*(tangent[:,None]/24)
+        xx=47-4*(1-np.exp(-u/24))
+        echo=cv2.remap(band,xx,yy,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+        blurrier=cv2.GaussianBlur(echo,(0,0),2.8)
+        shadow=1-.26*np.sin(u*np.pi/(2*(W-span)))
+        target[:,span:]=(echo+(blurrier-echo)*np.minimum(1,u/72)[...,None])*shadow[...,None]
     # Retain highlight hue on luminous objects. Roll off a broad white
     # studio background rather than interpreting it as a light source.
     gray=canvas.mean(axis=2,keepdims=True)
@@ -202,8 +238,26 @@ def secondary_rain(nex,n):
     return np.stack([vector(line,980) for line in raw.splitlines()]).astype('f').reshape(n,196,5)
 
 
+def crown(path):
+    """Top-connected, bright low-texture studio light. No skin recolouring."""
+    with Image.open(path,formats=['PNG']) as im:
+        gray=np.asarray(im.convert('L'),dtype='f')
+    y=np.arange(512,dtype='f')[:,None]
+    def ramp(x):
+        t=np.clip(x,0,1)
+        return t*t*(3-2*t)
+    detail=cv2.blur(np.abs(gray-cv2.GaussianBlur(gray,(0,0),1.75)),(5,5))
+    # Stop at the first textured or dark strand down each column.
+    bank=ramp((4-detail)/3)*ramp((gray-112)/66)*ramp((55-y)/16)
+    return np.minimum.accumulate(bank,axis=0)
+
+
 class Lens:
-    def __init__(self,view):
+    def __init__(self,view,border=False):
+        self.trim=None
+        if border:
+            require(all(y-2*h>56 for _,y,_,h,_ in view.eyes),'unsafe crown crop')
+            self.trim=crown(view.night/'assets/actor/subject.png')
         self.view=view
         self.camera=view.camera
         self.x=self.camera['x']
@@ -252,6 +306,16 @@ class Lens:
         dest[opaque]=actor[:H,self.square][opaque]
         out=rgb8(np.maximum(canvas,0)**(1/2.2))
         require(np.array_equal(out[:,self.region][opaque],old[:H,self.square][opaque]),'changed opaque actor')
+        if self.trim is not None:
+            uv,_,_=view.model.project(view.turns[k],view.motion[k])
+            spill=cv2.remap(self.trim,full(uv[:29])[:56]-.5,None,cv2.INTER_LINEAR)
+            band=out[:56,self.region]
+            m=spill[:,self.square,None]*area[:56]
+            sky=self.base[:56,self.region].copy()
+            if self.rain is not None:
+                sky+=weather[:56,self.square]
+            band[:]=rgb8((self.linear[band]*(1-m)+sky*m)**(1/2.2))
+            layer[:56,self.region]*=1-m[...,0]
         return out,self.audit.compare(a,layer)
 
 class Visibility:

@@ -88,7 +88,7 @@ fn choose(alpha,edges,eye,focus) {
                         }
                         j=j+1;
                     }
-                    span=span+128;
+                    span=span+64;
                 }
             }
             trim=trim+32;

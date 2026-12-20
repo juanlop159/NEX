@@ -4,6 +4,8 @@
 <p align="center"><b>Programa más allá de los límites.</b></p>
 <p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — versión de desarrollo</a></p>
 
+[Abre el retrato a 16:9](tools/acting/PANORAMA.md) con `./plano rodaje`. Revisa el giro en fotos y exporta con los mismos ojos y audio sin repetir la difusión. Experimental.
+
 [Conserva al protagonista al cambiar de lugar](tools/acting/CONTORNO.md) con `./rueda` y `--cine --contorno`. Comprueba cuánto fondo se ve con `./encuadre rodaje/noche`. Experimental.
 
 [Edita un gesto o cambia la música](tools/acting/AJUSTA.md) con `./ajusta rodaje piano -o musica` después de grabar. Prueba la corrección de iris con `--cine`.

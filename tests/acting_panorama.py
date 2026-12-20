@@ -29,7 +29,7 @@ def oracle(data):
         inner=coverage[:,-1 if shift<=0 else 0]
         if not 172<=distance<=356 or inner[:11].sum()>=1.3:
             continue
-        for scale in (512,640,768,896):
+        for scale in range(512,897,64):
             origin=0 if shift>0 else 896-scale
             wall=x*56
             wx=np.floor((wall-shift)/32).astype(int)
