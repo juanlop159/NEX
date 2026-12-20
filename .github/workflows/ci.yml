@@ -86,6 +86,8 @@ jobs:
           python3 -m pip install --user --break-system-packages numpy || python3 -m pip install --user numpy
       - name: Studio audio against ffmpeg ebur128 and the analytic filter response
         run: python3 tests/studio_audio_check.py
+      - name: Verify the pose-matched NEX shape measurements against NumPy
+        run: python3 tests/lumen_shape.py "bin/nex-${{ matrix.target }}"
       - name: Studio timeline refuses bad edits and renders deterministically
         run: python3 tests/timeline_check.py
       - name: Studio audio analysis against numpy and the demo soundtrack's known hits
@@ -142,7 +144,8 @@ jobs:
           fi
           unpack=$(mktemp -d)
           tar -xzf "dist/nex-$TARGET.tar.gz" -C "$unpack"
-          export HOME="$(mktemp -d)"
+          HOME="$(mktemp -d)"
+          export HOME
           export PATH=/usr/bin:/bin:/usr/sbin:/sbin
           sh "$unpack/nex/install.sh"
           "$HOME/.local/bin/nex" doctor

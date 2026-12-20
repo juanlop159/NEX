@@ -1,0 +1,83 @@
+# Rows: signed yaw in degrees, then 34 points (x,y) in image pixels.
+# 6+6 eyelid points, 8 nose and 14 lip points. The gallery comes first.
+# Compare only after removing 2D translation, scale and head roll.
+fn shapes(data) {
+    let out=array(len(data));
+    let b=0;
+    while b<len(data) {
+        let i=b+1;
+        let x=0;let y=0;let dx=0;let dy=0;
+        while i<b+13 {
+            x=x+data[i];y=y+data[i+1];
+            dx=dx+data[i+12];dy=dy+data[i+13];
+            i=i+2;
+        }
+        dx=(dx-x)/6;dy=(dy-y)/6;
+        x=x/6+dx/2;y=y/6+dy/2;
+        let d=dx*dx+dy*dy;
+        assert(d>=1);
+        assert(abs(data[b])<=90);
+        out[b]=data[b];
+        i=b+1;
+        while i<b+69 {
+            let u=data[i]-x;let v=data[i+1]-y;
+            assert(abs(data[i])<=65536 && abs(data[i+1])<=65536);
+            out[i]=100*(u*dx+v*dy)/d;
+            out[i+1]=100*(v*dx-u*dy)/d;
+            i=i+2;
+        }
+        b=b+69;
+    }
+    return out;
+}
+
+fn region(data,a,b,n) {
+    let s=0;let i=0;
+    while i<n*2 {
+        let d=data[a+i]-data[b+i];
+        s=s+d*d;
+        i=i+1;
+    }
+    return s/n;
+}
+
+fn main() {
+    let views=arg(0);let count=arg(1);let queries=arg(2);
+    assert(views==floor(views) && views>=1 && views<=280);
+    assert(count==floor(count) && count>=1 && count<=32);
+    assert(queries==floor(queries) && queries>=1 && queries<=280);
+    let n=69*(views*count+queries);
+    assert(file_size("landmarks.f32")==4*n);
+    let f=read_range("landmarks.f32",0,4*n);
+    let data=shapes(tensor_widen(f,0,"F32",n));
+    let out=array(queries*count*5);
+    let q=0;
+    while q<queries {
+        let a=(views*count+q)*69;
+        let c=0;
+        while c<count {
+            let first=c*views*69;
+            let best=0;let gap=181;
+            let j=0;
+            while j<views {
+                let g=abs(data[first+69*j]-data[a]);
+                if g<gap {gap=g;best=j;}
+                j=j+1;
+            }
+            let b=first+69*best;
+            let lids=region(data,a+1,b+1,12);
+            let nose=region(data,a+25,b+25,8);
+            let lips=region(data,a+41,b+41,14);
+            let i=(q*count+c)*5;
+            out[i]=best;
+            out[i+1]=sqrt(lids);
+            out[i+2]=sqrt(nose);
+            out[i+3]=sqrt(lips);
+            out[i+4]=sqrt((lids+nose+lips)/3);
+            c=c+1;
+        }
+        q=q+1;
+    }
+    write_text("scores.f32",tensor_pack_f32(out));
+    return 0;
+}

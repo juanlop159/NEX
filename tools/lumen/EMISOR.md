@@ -39,6 +39,8 @@ El [ensayo de capas](measurements/emitter-study/ablation.json) aisló una franja
 
 ## Revisar alertas sin enviar imágenes
 
+La [prueba de continuidad de rasgos](RASGOS.md) comprueba qué pasa después del corte y al cambiar de toma de referencia. Permite revisar la geometría facial por separado de la dirección de mirada.
+
 ```sh
 python3 tests/lumen_eyes_review.py bin/nex-darwin-arm64 --gate --emitter
 ```

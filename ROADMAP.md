@@ -362,3 +362,8 @@ RGB matched in seven views, projected fields differed in all seven.
 Check the new NEX material filters and all 840 RGB frames against M4.
 Retain the regular eye pass. The experimental lights recover edge
 coverage but regress on 27 of 48 gaze comparisons against that control.
+
+[Pose-matched shape continuity](tools/lumen/RASGOS.md) uses a fixed
+first-shot gallery and all 60 open frames of the third shot. The latest
+pass scores 352/360 on MP4 with the same take but 113/120 across the
+two Nai renders, down from 116/120. Revisit transfer before promotion.
