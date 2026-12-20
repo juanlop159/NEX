@@ -9,6 +9,8 @@ The public register is maintained in [roadmap.json](roadmap.json). Its generated
 
 The [Cine kit](tools/acting/CINE.md) tests source-bound plans independently of the host binary. One isolated Metal shoot reproduced the audition exactly. Track cross-architecture execution separately from the Linux build and package checks.
 
+The [two-take study](tools/acting/study/splice/README.md) joins different performances of a common portrait during an open-eye turn. Three pairs span 758 frames. An independent search checks timing, 48 kHz audio and registered texture against different synthetic subjects. Validate broader motion, appearance across independently generated portraits and Ubuntu execution separately.
+
 The [night eye study](tools/acting/study/bounce/README.md) pairs 760 frames with and without gaze-coupled bounce. Correlation peaks stayed at zero displacement in 1,520 eye windows per format. A fixed region gained contrast in one turn. Test more actors and stronger yaw before generalizing to facial identity.
 
 The [cloth experiment](tools/acting/CLOTH.md) compares garment recovery with the actor before compositing. Coverage includes 760 frames and twelve independent color samples. More work is needed for translucency, the outer contour and independently moving clothes.

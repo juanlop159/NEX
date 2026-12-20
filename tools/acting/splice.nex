@@ -1,0 +1,68 @@
+# Join two distinct performances during an open-eye head turn.
+# Rows contain yaw, performed horizontal and vertical gaze, lid, brow, mouth.
+# i and j are exclusive-out and inclusive-in on the original 20 Hz clocks.
+use "../../lib/json.nex";
+fn check(rows) {
+    let n=len(rows);
+    assert(n==160 || n==280);
+    let k=0;
+    while k<n {
+        let p=rows[k];
+        assert(len(p)==6 && abs(p[0])<=20 && abs(p[1])<=30 && abs(p[2])<=20);
+        assert(p[3]>=0 && p[3]<=1 && abs(p[4])<=2 && abs(p[5])<=2);
+        k=k+1;
+    }
+    return n;
+}
+fn turning(x,y,z) {
+    let speed=y[0]-x[0]; let next=z[0]-y[0];
+    return abs(next)>=.40 && speed*next>0 && abs(speed-next)<=.65
+        && max(x[3],max(y[3],z[3]))<=.08 && abs(z[1]-x[1])<=4;
+}
+fn main() {
+    let data=json_parse(read("takes.json"));
+    assert(len(data)==2);
+    let a=data[0]; let b=data[1];
+    let n=check(a); let m=check(b);
+    let best=1000; let oi=0; let oj=0; let count=0;
+    let i=40;
+    while i<=n-8 {
+        if turning(a[i-3],a[i-2],a[i-1]) {
+            let p=a[i-1]; let v=p[0]-a[i-2][0];
+            let j=8;
+            while j<=m-40 {
+                let q=b[j]; let gap=q[0]-p[0];
+                if gap*v>0 && abs(gap)<=3 && turning(b[j+2],b[j+1],q) {
+                    let u=b[j+1][0]-q[0];
+                    let eye=abs(p[1]-q[1]); let elev=abs(p[2]-q[2]);
+                    let err=abs(gap-.5*(u+v));
+                    if u*v>0 && abs(u-v)<=.65 && err<=.48 && eye<=3 && elev<=3
+                        && abs(p[5]-q[5])<=.2 && abs(p[4]-q[4])<=.55 {
+                        # Smooth the second derivative across the new boundary.
+                        let jump=abs(gap-v)+abs(gap-u);
+                        let balance=abs(i/n-.55)+abs(j/m-.43);
+                        let cost=2*jump+.30*eye+.22*elev+.45*abs(p[4]-q[4])
+                            +abs(p[5]-q[5])+1.5*balance+.9*(p[3]+q[3]);
+                        count=count+1;
+                        if cost<best {
+                            best=cost; oi=i; oj=j;
+                        }
+                    }
+                }
+                j=j+1;
+            }
+        }
+        i=i+1;
+    }
+    # Do not invent a dissolve when no physical continuation is available.
+    let row=array(4);
+    row[0]=oi; row[1]=oj; row[2]=count; row[3]=best;
+    print(row);
+    # Raised cosine gain of the incoming stereo bed, interpolated at 48 kHz.
+    let gain=array(257); let k=0;
+    while k<=256 {
+        gain[k]=.5-.5*cos(3.141592653589793*k/256);
+        k=k+1;
+    }
+    print(gain);
+}
