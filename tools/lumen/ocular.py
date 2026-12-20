@@ -119,10 +119,13 @@ def stamp(a,hashes):
     if a.skin:
         files.extend(HERE/f for f in ('baseline.nex','deposit.nex','surface_detail.py',
                                      'chart.py','surface.nex','light.py','night.py','scatter.nex'))
+    if a.cornea:
+        files.extend(HERE/f for f in ('chief.nex','dome.nex','cap.py','chart.py',
+                                     'light.py','night.py','scatter.nex'))
     return dict(version='nex-eyes/1',nex=digest(a.nex),parent=digest(a.source/'result.json'),
                 control=digest(a.control/'result.json'),driver=digest(ROOT/'ojos'),
                 input='decoded-h264' if a.video else 'rgb',frames=content(hashes),
-                lids_only=a.lids_only,master=a.master,skin=a.skin,
+                lids_only=a.lids_only,master=a.master,skin=a.skin,cornea=a.cornea,
                 programs={p.name:digest(p) for p in files})
 
 
@@ -184,6 +187,12 @@ def revise(a,temp):
         items=work['frames']
         first=len(items)
         require(not a.pause or a.pause<280-first,'pause beyond end')
+        if a.cornea:
+            from cap import Cornea
+            lens=Cornea(a.nex,temp,chart,rows,load)
+            if first:
+                require(work.get('lens')==lens.proof,'different cornea on resume')
+            work['lens']=lens.proof
         if a.skin:
             from surface_detail import Detail
             surface=Detail(a.nex,temp,chart,rows,load)
@@ -202,7 +211,12 @@ def revise(a,temp):
             change=detail=0
             if active:
                 original=load(k)
-                pixels,change=painter.frame(k,original)
+                # Use a single iris solution. The contact and release of the
+                # two eyelids retain the exact same material as the control.
+                if a.cornea and rows[k,11]<=.04:
+                    pixels,change=lens.frame(k,original)
+                else:
+                    pixels,change=painter.frame(k,original)
                 if a.skin:
                     pixels,detail=surface.frame(k,pixels)
                     require(change+detail==int((pixels!=original).any(-1).sum()),'skin overlaps eyes')

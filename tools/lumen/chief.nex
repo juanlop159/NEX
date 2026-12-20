@@ -1,0 +1,48 @@
+# Aim the apparent pupil, keeping the physical iris at the centre of the
+# base. By symmetry the chief ray lies in the plane of axis and camera.
+use "../../lib/json.nex";
+fn main() {
+    let spec=json_parse(read("chief.json"));
+    let rows=spec[0];let depth=spec[1];let index=spec[2];
+    assert(len(rows)>0 && len(rows)<=560);
+    assert(depth>0 && depth<=1 && index>=1 && index<=4);
+    let eta=1/index;
+    let k=0;
+    while k<len(rows) {
+        let row=rows[k];assert(len(row)==6);
+        let x=row[0];let y=row[1];let z=row[2];
+        assert(abs(x*x+y*y+z*z-1)<.000001 && z>=.1);
+        let yaw=row[3]*.017453292519943295;
+        let pitch=row[4]*.017453292519943295;
+        let tilt=row[5];
+        let u=0-sin(yaw)*cos(pitch);
+        let v=0-sin(pitch);
+        let a=u*cos(tilt)+v*sin(tilt);
+        let b=v*cos(tilt)-u*sin(tilt);
+        let c=cos(yaw)*cos(pitch);
+        let d=x*a+y*b+z*c;
+        assert(c>=.1 && d>=.05);
+        let e=sqrt(max(0,1-d*d));
+        let out=array(8);
+        out[0]=x;out[1]=y;out[2]=z;
+        out[3]=a;out[4]=b;out[5]=c;
+        if e>.00000001 {
+            let lo=0;let hi=sqrt(depth*(2-depth));
+            let i=0;
+            while i<36 {
+                let s=(lo+hi)/2;
+                let h=sqrt(1-s*s);
+                let cosine=h*d+s*e;
+                let g=sqrt(1-eta*eta*(1-cosine*cosine))-eta*cosine;
+                let error=eta*(s*d-(h-1+depth)*e)+g*(1-depth)*s;
+                if error>0 {hi=s;} else {lo=s;}
+                i=i+1;
+            }
+            let f=sqrt(1-lo*lo)-1-lo*d/e;
+            out[6]=f*(x-a*z/c);out[7]=f*(y-b*z/c);
+        }
+        print(out);
+        k=k+1;
+    }
+    return 0;
+}
