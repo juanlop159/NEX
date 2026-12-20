@@ -46,6 +46,7 @@ jobs:
           python tests/acting_volume.py "$EXE" | tee output/inertia.json
       - name: Exercise both NEX camera solvers before model provisioning
         run: |
+          ./accion --check tools/acting/study/shutter/eli --sha 7027d0298e1dda35ba594faa5db7d2792441b00c60e24b2a07bac9a3503ee55f | tee output/portable.json
           python tests/acting_shutter.py "$EXE" | tee output/shutter-solver.json
           python tests/acting_cascade.py "$EXE" | tee output/cascade-solver.json
           python tests/acting_contact_bound.py | tee output/spill-guards.json
