@@ -34,7 +34,7 @@ def numbers(raw):
     return list(map(int,parts))
 
 
-def signature(nex,stage=False,journey=False,beacon=False,ambient=False):
+def signature(nex,stage=False,journey=False,beacon=False,ambient=False,finish=False):
     from performance import fingerprint,digest
     import cv2
     import numpy as np
@@ -42,6 +42,8 @@ def signature(nex,stage=False,journey=False,beacon=False,ambient=False):
     files=[ROOT/'plano',ROOT/'entrega',HERE/'panorama.nex',HERE/'panorama.py',HERE/'wide_export.py',
            HERE/'fiber.nex',HERE/'fiber.py',HERE/'dial.nex',HERE/'dial.py',
            HERE/'cloth.py',HERE/'cloth.nex',HERE/'platform_light.py',HERE/'platform_light.nex']
+    if finish:
+        files.extend([HERE/'finish.nex',HERE/'finish.py'])
     if ambient:
         files.extend([HERE/'ambient.nex',HERE/'ambient.py'])
     if beacon:
@@ -120,7 +122,7 @@ def produce(a,view,recipe,install):
         regular(view.night/'assets/actor/subject.png',view.doc['stages'][0]['image'])
     if view.journey is not None:
         view.journey.check()
-    require(recipe['programs']==signature(view.exe,a.tablado,bool(a.desde),bool(a.faro),a.ambiente),'renderer changed during take')
+    require(recipe['programs']==signature(view.exe,a.tablado,bool(a.desde),bool(a.faro),a.ambiente,a.acabado),'renderer changed during take')
     report=dict(version='nex-panorama/1',unet=0,frames=frames,preview=bool(a.foto),reused=hits,
                 camera=view.camera,request=recipe,export=movie,seconds=time.monotonic()-a.start,rss_bytes=rss())
     publish(dest/'result.json',report)
@@ -153,6 +155,7 @@ def main():
     p.add_argument('film',type=Path,nargs='?',help='dirige --cine movie when providing a night')
     p.add_argument('-s','--senal',action='store_true',help='mount a red signal and reflect the key on a wet platform')
     p.add_argument('-a','--ambiente',action='store_true',help='bounce light from the set on the turning head')
+    p.add_argument('-q','--acabado',action='store_true',help='material finish including -aft and Matiz enamel when present')
     route=p.add_mutually_exclusive_group()
     route.add_argument('-v','--viaje',type=Path,help='use all the finished locations of a viaje batch')
     route.add_argument('-d','--desde',type=Path,nargs='+',metavar='NIGHT',
@@ -177,6 +180,10 @@ def main():
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
     p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
     a=p.parse_args()
+    if a.acabado:
+        if a.pelo:
+            p.error('--acabado includes --fibra and conflicts with --pelo')
+        a.ambiente=a.fibra=a.tejido=True
     a.start=time.monotonic()
     if not __debug__ or not a.nex.is_file() or not os.access(a.nex,os.X_OK) or a.nex.is_symlink():
         p.error('build NEX with --scene and enable assertions')
@@ -253,7 +260,7 @@ def main():
             for two in paths[i+1:]:
                 require(not one.is_relative_to(two) and not two.is_relative_to(one),'overlapping paths')
         nex=a.nex.resolve()
-        programs=signature(nex,a.tablado,bool(locations),bool(a.faro),a.ambiente)
+        programs=signature(nex,a.tablado,bool(locations),bool(a.faro),a.ambiente,a.acabado)
         view=View(nex,night,take,a.foco,a.foto if a.boceto else None)
         view.fiber=None
         payload=None
@@ -297,6 +304,11 @@ def main():
         if a.ambiente:
             recipe['ambient']=view.ambient.info
             result['ambient']=view.ambient.info
+        if a.acabado:
+            from finish import Finish
+            view.finish=Finish(view)
+            recipe['finish']=view.finish.info
+            result['finish']=view.finish.info
         if a.fibra:
             result['fiber']=payload
         if a.tejido:

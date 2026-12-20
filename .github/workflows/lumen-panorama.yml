@@ -1,7 +1,7 @@
 name: NEX wide portrait and audio packet verification on ARM
 on:
   push:
-    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro, beta/lumen-tejido, beta/lumen-matiz, beta/lumen-tablado, beta/lumen-viaje, beta/lumen-ambiente]
+    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro, beta/lumen-tejido, beta/lumen-matiz, beta/lumen-tablado, beta/lumen-viaje, beta/lumen-ambiente, beta/lumen-acabado]
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,6 +46,8 @@ jobs:
           python tests/acting_volume.py "$EXE" | tee output/inertia.json
       - name: Exercise both NEX camera solvers before model provisioning
         run: |
+          python tests/acting_contact_bound.py | tee output/spill-guards.json
+          python tests/acting_finish.py "$EXE" | tee output/finish-solver.json
           python tests/acting_journey.py "$EXE" | tee output/edit-solver.json
           python tests/acting_ambient.py "$EXE" | tee output/ambient-solver.json
           python tests/acting_coast.py "$EXE" | tee output/waves.json
@@ -155,7 +157,7 @@ jobs:
           assert audit['reference_pixels'] and audit['mae_after']<audit['mae_before']
           PY
       - name: Register a neutral mouth and compare a 14-second smile with its own control
-        if: github.ref == 'refs/heads/beta/lumen-matiz' || github.ref == 'refs/heads/beta/lumen-tablado' || github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente'
+        if: github.ref == 'refs/heads/beta/lumen-matiz' || github.ref == 'refs/heads/beta/lumen-tablado' || github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado'
         run: |
           python tests/acting_contact.py "$EXE" | tee output/contact-geometry.json
           python tests/acting_package.py --target linux-arm64 | tee output/package.json
@@ -167,7 +169,7 @@ jobs:
           python -I -B "$kit/tools/acting/package_cine.py" --verify
           weights="$RUNNER_TEMP/models"
           line='der17 alerta izq15 dudax2 frente sonrie cuerdas largo gesto'
-          frames=0,28,98,130,212,222,225,226,228,238,279
+          frames=0,28,98,130,152,153,154,212,222,225,226,228,238,279
           mkdir -p output/mouth
           "$kit/actua" shot -r | tee output/mouth/inspection.json
           "$kit/matiz" shot | tee output/mouth/plan.json
@@ -175,20 +177,23 @@ jobs:
           cp key/rest.png output/mouth/
           "$kit/actua" shot short -a -m key -f 0,23,76,130 --weights "$weights" | tee output/mouth/short.json
           "$kit/dirige" shot/noche "$line" --cine --weights "$weights" -o smiling | tee output/mouth/control.json
+          cp smiling/film.mp4 output/mouth/original.mp4
+          cp smiling/frame_153.png output/mouth/original-153.png
           "$kit/dirige" shot/noche "$line" --cine --weights "$weights" -m key --cache reuse --foto "$frames" -o partial | tee output/mouth/preview.json
           /usr/bin/time -v -o output/mouth/take.time "$kit/dirige" shot/noche "$line" --cine --weights "$weights" -m key --cache reuse -o contact | tee output/mouth/take.json
-          "$kit/plano" shot/noche contact -ft -o stage | tee output/mouth/wide.json
-          cp smiling/film.mp4 output/mouth/original.mp4
           cp contact/film.mp4 output/mouth/face.mp4
+          cp contact/frame_153.png output/mouth/face-153.png
+          "$kit/plano" shot/noche contact -ft -o stage | tee output/mouth/wide.json
           cp stage/film.mp4 output/mouth/jazz.mp4
           cp partial/frame_*.png output/mouth/
           python tests/acting_movie.py "$EXE" shot/noche "$line" contact --preview partial | tee output/mouth/direction.json
+          python tests/acting_contact_bound.py smiling contact | tee output/mouth/bounds.json
           python tests/acting_contact_movie.py smiling contact | tee output/mouth/compare.json
           python tests/acting_wide_export.py --source contact/film.mp4 --film stage | tee output/mouth/export.json
           python tests/acting_contact_guard.py shot/noche key contact | tee output/mouth/guards.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - name: Light the instrument on the same clock as the corneal reflections
-        if: github.ref == 'refs/heads/beta/lumen-tablado' || github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente'
+        if: github.ref == 'refs/heads/beta/lumen-tablado' || github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado'
         run: |
           kit=runtime/nex
           mkdir -p output/stage
@@ -200,7 +205,7 @@ jobs:
           python tests/acting_stage_guard.py shot/noche contact fly proof lit | tee output/stage/resume.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - name: Cut between three locations with one performance and sound clock
-        if: github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente'
+        if: github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado'
         run: |
           kit=runtime/nex
           mkdir -p output/journey
@@ -223,7 +228,7 @@ jobs:
           python tests/acting_journey_projection.py "$EXE" shot/noche contact lit route sea | tee output/journey/projection.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - name: Bounce the set onto the moving face and compare both decoded films
-        if: github.ref == 'refs/heads/beta/lumen-ambiente'
+        if: github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado'
         run: |
           kit=runtime/nex
           mkdir -p output/ambient
@@ -235,6 +240,28 @@ jobs:
           python tests/acting_ambient_movie.py "$EXE" shot/noche contact sea ambient | tee output/ambient/movie.json
           python tests/acting_wide_export.py --source contact/film.mp4 --film ambient | tee output/ambient/export.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
+      - name: Verify the decoded smile, hair and gaze with the full set of predecessors
+        if: github.ref == 'refs/heads/beta/lumen-acabado'
+        run: |
+          kit=runtime/nex
+          mkdir -p output/finish
+          beacon=2,365,64,160,204,345
+          "$kit/plano" shot/noche contact -qjv sets --faro "$beacon" -m -c finish-cache -o quick | tee output/finish/preview.json
+          /usr/bin/time -v -o output/finish/film.time "$kit/plano" shot/noche contact --acabado --tablado --desde sets/1 sets/2 --faro "$beacon" -c finish-cache -o finished | tee output/finish/run.json
+          cp finished/film.mp4 finished/result.json finished/frame_{028,091,153,238,279}.png output/finish/
+          python tests/acting_finish_guard.py shot/noche contact finish-cache quick finished -j -d sets/1 sets/2 --faro "$beacon" | tee output/finish/guard.json
+          python tests/acting_finish_movie.py "$EXE" shot/noche contact ambient finished --club | tee output/finish/movie.json
+          python tests/acting_wide_export.py --source contact/film.mp4 --film finished | tee output/finish/export.json
+          python -I -B "$kit/tools/acting/package_cine.py" --verify
+      - name: Reject partial evidence on the material branch
+        if: github.ref == 'refs/heads/beta/lumen-acabado'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for name in ('mouth/bounds','mouth/compare','stage/audit','journey/audit','ambient/movie','finish/movie','finish/export'):
+              assert json.loads(Path('output',name+'.json').read_bytes()),name
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

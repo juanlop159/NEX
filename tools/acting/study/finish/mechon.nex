@@ -1,0 +1,26 @@
+# Response to an angular drive at the side of the skull.
+# Inputs in degrees at 20 fps. Output in horizontal eye separations.
+fn main() {
+    let n=arg(0);
+    assert(n==160 || n==280);
+    let x=0; let v=0; let dt=1/120;
+    let prev=0; let frame=0;
+    while frame<n {
+        let yaw=arg(frame+1);
+        assert(abs(yaw)<=20);
+        let next=.107*sin(yaw*.017453292519943295);
+        let j=1;
+        while j<=6 {
+            let target=prev+(next-prev)*j/6;
+            # Damped attachment with the root prescribed by the head.
+            let a=784*(target-x)-47.6*v;
+            v=v+dt*a;
+            x=x+dt*v;
+            j=j+1;
+        }
+        print(x);
+        prev=next;
+        frame=frame+1;
+    }
+    return 0;
+}

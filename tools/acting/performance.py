@@ -296,16 +296,27 @@ def render(a,start,programs):
             local=displacement(uv,optical,acting.offsets,acting.packets[k])
         features=(aligned_features(expression,local,pose,field,closed) if align
                   else expression.features(local,pose,field,closed))
-        if lips:
+        def expose_face(surface):
+            rgb=decode(surface)
+            linear=light_frame(rgb,head,uv,normal,s)
+            inside=interpolate(protect[...,None],(uv[...,0]-1)*.5,(uv[...,1]-1)*.5)
+            support=full(inside)[...,0]
+            shadow=1-smooth(linear.mean(axis=2)/.11)
+            linear+=np.clip(rgb,0,1)**2.2*(shadow*support)[...,None]*np.array([.116,.089,.076],dtype='f')
+            if vivid:
+                latitude(linear,head,uv)
+            return linear,support
+
+        # The residual decoder, the emissive light estimator and highlight
+        # recovery all consult neighbours. A latent edit mask by itself is
+        # insufficient. Resolve both alternatives through the last spatial
+        # filter, then restrict the result in moving head coordinates.
+        linear,support=expose_face(features)
+        if lips and lips.amount[k]!=1:
+            from contact import confine
             lips.apply(k,features,uv,local,optical,pose,field,rest)
-        rgb=decode(features)
-        linear=light_frame(rgb,head,uv,normal,s)
-        inside=interpolate(protect[...,None],(uv[...,0]-1)*.5,(uv[...,1]-1)*.5)
-        support=full(inside)[...,0]
-        shadow=1-smooth(linear.mean(axis=2)/.11)
-        linear+=np.clip(rgb,0,1)**2.2*(shadow*support)[...,None]*np.array([.116,.089,.076],dtype='f')
-        if vivid:
-            latitude(linear,head,uv)
+            modified,_=expose_face(features)
+            confine(linear,modified,full(uv),optical['mouth'])
         if rays is not None:
             glints(linear,uv,optical,style,pose,s,rays[k],vivid)
         else:
