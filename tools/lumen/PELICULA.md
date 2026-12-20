@@ -1,5 +1,7 @@
 # Ventana y película lagrimal
 
+Para dirigir los ojos durante un giro y comparar tres tiempos de entrada con sonido, consulta [Ensayar la mirada](MIRADA.md).
+
 Prueba experimental para una [toma nocturna](TOMA.md) terminada. El reflejo de la ventana fija ahora tiene una trayectoria de sombra distinta a la del foco móvil. El pase habitual de [ojos](OJOS.md) sigue siendo el control recomendado. Las pérdidas de mirada y de continuidad que se detallan abajo impiden promover la opción.
 
 ## Ver una diferencia en el mismo instante

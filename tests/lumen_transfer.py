@@ -11,12 +11,13 @@ from lumen_pupil_motion import inspect,obs
 from lumen_shape import CAST,matches,measure,packed
 
 
-def check(exe,job):
-    paths=[job/tag/'turn' for tag in ('eyes','wet')]
+def check(exe,job,sight=False):
+    paths=[job/tag/'turn' for tag in ('eyes','sight' if sight else 'wet')]
     docs,proofs=zip(*(inspect(folder) for folder in paths))
     a,b=(d['identity']['continuity'] for d in docs)
     assert a['input']=='decoded-h264' and not any(a.get(k) for k in ('wet','cornea','skin','lids_only'))
     assert b['wet'] and b['cornea'] and docs[1]['lens']['film']=='nex-tear/2'
+    assert b.get('fixation')==(dict(start=-1,stop=-1,reflection=100) if sight else None)
     assert docs[1]['identity']==dict(docs[0]['identity'],continuity=b)
     assert docs[1]['audio']==docs[0]['audio']
     assert all(a[k]==b[k] for k in ('input','parent','frames','control','nex'))
@@ -70,8 +71,9 @@ if __name__=='__main__':
     p.add_argument('nex',type=Path)
     p.add_argument('job',type=Path)
     p.add_argument('--gate',action='store_true')
+    p.add_argument('--sight',action='store_true',help='use scene directions in sight/turn')
     args=p.parse_args()
-    report=check(args.nex.resolve(),args.job)
+    report=check(args.nex.resolve(),args.job,args.sight)
     print(json.dumps(report,allow_nan=False,separators=(',',':')))
     if args.gate and (report['gaze']['worse'] or any(r['new_miss'] for r in report['shape'].values())):
         raise SystemExit(3)

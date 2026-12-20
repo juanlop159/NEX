@@ -54,13 +54,14 @@ def fixture(exe):
         raise AssertionError('accepted invalid length')
 
 
-def inspect(exe,n):
-    docs=[json.loads(p.read_bytes()) for p in sorted((HERE/'measurements/wet').glob('*.json'))]
+def inspect(exe,n,sight=False):
+    folder=HERE/'measurements'/('sight' if sight else 'wet')
+    docs=[json.loads(p.read_bytes()) for p in sorted(folder.glob('*.json'))]
     for d in docs:
         baseline(d)
     gaze=review(exe,docs)
     assert set(gaze)==set(CAST)
-    losses=brief({m:report(exe,None,m,None,True) for m in ('png','mp4')},True)
+    losses=brief({m:report(exe,None,m,None,not sight,sight) for m in ('png','mp4')},not sight,sight)
     marks={name:set() for name in CAST}
     reasons=[]
     for name,pair in gaze.items():
@@ -86,6 +87,7 @@ if __name__=='__main__':
     p.add_argument('nex',type=Path)
     p.add_argument('--frames',type=int,default=20)
     p.add_argument('--details',action='store_true')
+    p.add_argument('--sight',action='store_true',help='inspect the corrected camera and lamps')
     p.add_argument('--gate',action='store_true')
     args=p.parse_args()
     if not 1<=args.frames<=60:
@@ -93,7 +95,7 @@ if __name__=='__main__':
     exe=args.nex.resolve()
     if not args.gate:
         fixture(exe)
-    out,reasons=inspect(exe,args.frames)
+    out,reasons=inspect(exe,args.frames,args.sight)
     if args.details:
         out['reasons']=reasons
     print(json.dumps(out,separators=(',',':')))

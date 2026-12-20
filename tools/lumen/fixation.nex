@@ -1,0 +1,72 @@
+# Move a pair of gaze vectors and two lights into the SAME frame as
+# the camera. Mesh.screen applies the portrait's roll AFTER head motion.
+# Undo it before the nod and yaw. The artist controls a separate cue.
+use "../../lib/json.nex";
+fn ease(x) {
+    let t=max(0,min(1,x));
+    return t*t*t*(10+t*(6*t-15));
+}
+fn main(){
+    let job=json_parse(read("fixation.json"));
+    assert(len(job)==6);
+    let frames=job[0];let roll=job[1];let tilt=job[2];
+    let first=job[3];let last=job[4];let role=job[5];
+    assert(len(frames)>=1 && len(frames)<=280 && len(tilt)==2);
+    assert(abs(roll)<=3.142 && (role==0 || role==1));
+    assert(first==floor(first) && last==floor(last));
+    assert((first==0-1 && last==0-1) || (first>=0 && first+8<=last && last<len(frames)));
+    let r=.017453292519943295;
+    let active=0;
+    let k=0;
+    while k<len(frames) {
+        let p=frames[k];assert(len(p)==21);
+        let a=r*p[1];let b=r*p[2];let c=r*p[3]+roll;
+        assert(abs(p[1])<=39 && abs(p[2])<=15 && abs(p[3])<=15);
+        assert((p[0]==0 || p[0]==1) && p[4]>=0 && p[4]<=1);
+        let out=array(17);
+        let weight=0;
+        if k>=first && k<=last {
+            assert(p[0]==role);
+            weight=ease((k-first)/4)*ease((last-k)/4);
+            if p[4]<=.04 && weight==1 {active=active+1;}
+        }
+        out[16]=weight;
+        let j=0;
+        while j<2 {
+            let i=5+3*j;
+            let x=p[i];let y=p[i+1];let z=p[i+2];
+            assert(abs(x*x+y*y+z*z-1)<.000001 && z>.25);
+            # Aim parallel to the optical axis of this orthographic
+            # camera. Interpolate unit directions before projecting.
+            let dx=x*(1-weight)-sin(a)*cos(b)*weight;
+            let dy=y*(1-weight)-sin(b)*weight;
+            let dz=z*(1-weight)+cos(a)*cos(b)*weight;
+            let n=sqrt(dx*dx+dy*dy+dz*dz);
+            let t=tilt[j];
+            assert(abs(t)<=3.142);
+            out[3*j]=(dx*cos(t)+dy*sin(t))/n;
+            out[3*j+1]=(dy*cos(t)-dx*sin(t))/n;
+            out[3*j+2]=dz/n;
+            # Lamp input is the frontal result of scatter.nex.
+            # Keep its width and recover strength before foreshortening.
+            let m=11+j*5;
+            let u=p[m];let v=p[m+1];let w=p[m+2];
+            assert(abs(u*u+v*v+w*w-1)<.000001 && w>0 && p[m+3]>=0 && p[m+4]>0);
+            let h=u*cos(c)+v*sin(c);
+            let l=v*cos(c)-u*sin(c);
+            let d=sin(b)*l+cos(b)*w;
+            let depth=sin(a)*h+cos(a)*d;
+            let start=6+5*j;
+            out[start]=cos(a)*h-sin(a)*d;
+            out[start+1]=cos(b)*l-sin(b)*w;
+            out[start+2]=depth;
+            out[start+3]=p[m+3]*(.12+.88*max(0,depth))/(.12+.88*w);
+            out[start+4]=p[m+4];
+            j=j+1;
+        }
+        print(out);
+        k=k+1;
+    }
+    assert(first<0 || active>0);
+    return 0;
+}

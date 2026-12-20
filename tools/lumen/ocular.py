@@ -126,11 +126,16 @@ def stamp(a,hashes):
     if wet:
         require(a.cornea,'wet pass needs corneal rays')
         files.extend([HERE/'tear.nex',HERE/'tear.py',HERE.parent/'beacon/lighting.py'])
+    cue=getattr(a,'mirada',None)
+    if cue:
+        require(wet,'directed gaze requires a wet surface')
+        files.extend([HERE/'fixation.nex',HERE/'fixation.py'])
     return dict(version='nex-eyes/1',nex=digest(a.nex),parent=digest(a.source/'result.json'),
                 control=digest(a.control/'result.json'),driver=digest(ROOT/'ojos'),
                 input='decoded-h264' if a.video else 'rgb',frames=content(hashes),
                 lids_only=a.lids_only,master=a.master,skin=a.skin,cornea=a.cornea,
-                programs={p.name:digest(p) for p in files},**({'wet':True} if wet else {}))
+                programs={p.name:digest(p) for p in files},**({'wet':True} if wet else {}),
+                **({'fixation':cue} if cue else {}))
 
 
 def packets(movie):
@@ -193,7 +198,7 @@ def revise(a,temp):
         require(not a.pause or a.pause<280-first,'pause beyond end')
         if a.cornea:
             from cap import Cornea
-            lens=Cornea(a.nex,temp,chart,rows,load,wet=proof.get('wet',False))
+            lens=Cornea(a.nex,temp,chart,rows,load,wet=proof.get('wet',False),cue=proof.get('fixation'))
             if first:
                 require(work.get('lens')==lens.proof,'different cornea on resume')
             work['lens']=lens.proof
