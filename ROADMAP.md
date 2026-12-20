@@ -375,3 +375,9 @@ Keep it opt-in. MP4 transfer between Nai takes is 114/120 against a
 an additional Ubuntu-generated actor. Preserve the recovered reflection
 while separating the apparent pupil from highlight bias. Recheck return
 motion, each individual miss and raw RGB across hosts.
+
+The [camera rehearsal](tools/lumen/MIRADA.md) preserves stereo timing
+across three looks. Corrected axes reach 118/120 across Nai's MP4 takes.
+Keep the option experimental. Luz loses frames 153, 174 and 184 against
+the control. Direct gaze still exposes a grey iris at high yaw. Check
+the visible iris and near lid on each actor before tuning gaze strength.

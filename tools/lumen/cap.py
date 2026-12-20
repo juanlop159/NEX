@@ -16,11 +16,11 @@ INDEX=1.34
 SCALE=1.69
 
 
-def chief(nex,tmp,rig,rows,mode='run'):
+def chief(nex,tmp,rig,rows,mode='run',angles=None):
     path=[]
     for row in rows:
         for i,eye in enumerate(rig['eyes']):
-            path.append([*row[44+3*i:47+3*i],row[1],row[34],eye[4]])
+            path.append([*row[44+3*i:47+3*i],row[1],row[34],eye[4] if angles is None else angles[i]])
     (tmp/'chief.json').write_text(json.dumps([path,DEPTH,INDEX],allow_nan=False))
     lines=subprocess.check_output([nex.resolve(),mode,HERE/'chief.nex'],
                                  cwd=tmp,env=ENV,timeout=60).splitlines()
@@ -127,7 +127,8 @@ def coordinates(field,eye,radius,ctrl,wet=False):
     return pts,q,b,rays
 
 
-def illuminate(old,field,grid,hit,reflection,eye,row,lights,material,film=None,window=None):
+def illuminate(old,field,grid,hit,reflection,eye,row,lights,material,film=None,window=None,
+               exposure=1.,shift=0.):
     pts,q,b,_=grid
     x,y,nx,ny,nz,ci=hit.T
     valid=ci>0
@@ -162,6 +163,21 @@ def illuminate(old,field,grid,hit,reflection,eye,row,lights,material,film=None,w
     fibres=1+detail*seen*smooth((.94-q0*q0-abs(b0))/.48)
     pigment=(.063*pupil*scatter*band*shade*fibres)[:,None]*tint**1.72
     pigment+=.0016
+    if shift>0:
+        # The socket darkens the nasal corner and the upper edge.
+        # Carry the warm lid bounce into the revealed white, with the
+        # actor's measured high frequencies in the head chart. A fresh
+        # white must not inherit a dark circle at the previous gaze.
+        texture,valid_tex=tile.sample(q,b)
+        reflected=np.clip(film[2]/np.maximum(gray(film[2])[:,None],.04),.4,1.65)
+        warmth=(.15+.32*q*q+.21*smooth((b+.05)/.86))*film[3]
+        color=1+warmth[:,None]*(reflected-1)
+        bend=np.sqrt(np.maximum(0,1-(q/1.14)**2-(b*eye[3]/(1.14*eye[2]))**2))
+        shade2=(.58+.42*bend)*(.48+.52*shade)
+        shade2*=.64+.36*smooth((lower-b)/.52)
+        white=energy*falloff*shade2*(1+.36*texture*valid_tex)
+        base+=shift*(white[:,None]*color-base)
+        pigment*=1+shift*.19*pupil[:,None]
     rgb=base+(pigment-base)*mask[:,None]
     # Only rays reaching a finite source add light. The inherited
     # portrait already contains its ambient reflections.
@@ -181,16 +197,33 @@ def illuminate(old,field,grid,hit,reflection,eye,row,lights,material,film=None,w
     sample=old+(rgb-old)*mix[:,None]+coat*gloss[:,None]
     if film is not None:
         from tear import transmit
-        sample=transmit(film,old,coat,rgb,hit,mask,q,b,eye,top,lower,gate,radius)
+        sample=transmit(film,old,coat*exposure,rgb,hit,mask,q,b,eye,top,lower,gate,radius,shift)
     return np.clip(sample.reshape(4,-1,3).mean(0),0,1)
 
 
 class Cornea:
-    def __init__(self,nex,tmp,chart,rows,load,wet=False):
+    def __init__(self,nex,tmp,chart,rows,load,wet=False,cue=None):
         self.nex,self.tmp,self.chart,self.rows=nex,tmp,chart,rows
         self.wet=wet
-        self.controls=chief(nex,tmp,chart.rig,rows)
-        self.light=lamps(nex,tmp,rows)
+        self.angles=[e[4] for e in chart.rig['eyes']]
+        self.exposure=1.
+        self.disks=None
+        self.shifts=np.zeros((len(rows),2))
+        if cue is None:
+            self.light=lamps(nex,tmp,rows)
+            self.controls=chief(nex,tmp,chart.rig,rows)
+        else:
+            from fixation import setup
+            from eyelid import disks
+            require(wet,'directed gaze needs independent lamps')
+            aimed,self.light,self.angles,weight=setup(nex,tmp,rows,chart.rig,chart.role,cue)
+            self.exposure=cue['reflection']/100
+            self.controls=chief(nex,tmp,chart.rig,aimed,angles=self.angles)
+            self.disks=disks(nex,chart.rig,chart.style,aimed)
+            for i,eye in enumerate(chart.rig['eyes']):
+                cols=slice(44+3*i,46+3*i)
+                travel=np.linalg.norm(aimed[:,cols]-rows[:,cols],axis=1)*1.14*eye[2]
+                self.shifts[:,i]=smooth(travel/chart.style['eyes'][i][2])
         start=next(k for k,r in enumerate(rows) if r[0]==chart.role)
         end=next((k for k in range(start,len(rows)) if rows[k,0]!=chart.role),len(rows))
         front=[k for k in range(start,end) if abs(rows[k,1])<5 and rows[k,11]<=.04]
@@ -204,6 +237,11 @@ class Cornea:
                         samples_per_pixel=4,emitters=2)
         if self.wet:
             self.proof['film']='nex-tear/2'
+        if cue is not None:
+            from chart import content
+            self.proof['fixation']=dict(version='nex-fixation/1',cue=cue,
+                axes=content(self.controls.tolist()),lights=content(self.light.tolist()),
+                angles=self.angles,envelope=content(weight.tolist()))
 
     def frame(self,k,rgb,disks):
         row=self.rows[k]
@@ -213,7 +251,9 @@ class Cornea:
         controls=self.controls[k]
         grids=[coordinates(field,e,f[0],c,self.wet) for e,f,c in zip(eyes,self.fits,controls)]
         hits,lights=trace(self.nex,self.tmp,[g[-1] for g in grids],controls,
-                          stage=(self.light[k],[e[4] for e in eyes]),separate=self.wet)
+                          stage=(self.light[k],self.angles),separate=self.wet)
+        if self.disks is not None:
+            disks=self.disks[k]
         dst=expose_globe(rgb,field,self.chart.rig,disks,row,self.chart.style)
         films=[None,None]
         window=None
@@ -221,8 +261,8 @@ class Cornea:
             from tear import prepare,window_shadow
             window=window_shadow(self.chart.body,row)
             films=prepare(self.nex,self.tmp,dst,field,grids,eyes,controls)
-        for g,d,refl,e,fit,film in zip(grids,hits,lights,eyes,self.fits,films):
+        for g,d,refl,e,fit,film,shift in zip(grids,hits,lights,eyes,self.fits,films,self.shifts[k]):
             old=(dst[g[0]].astype('f')/255)**2.2
-            new=illuminate(old,field,g,d,refl,e,row,self.light[k],fit,film,window)
+            new=illuminate(old,field,g,d,refl,e,row,self.light[k],fit,film,window,self.exposure,shift)
             dst[g[0]]=np.rint(255*new**(1/2.2)).astype('uint8')
         return dst,int((dst!=rgb).any(axis=-1).sum())

@@ -70,15 +70,25 @@ def matches(distance, target):
     return distance[:,target] < np.delete(distance,target,axis=1).min(1)
 
 
-def collect(folders, take, medium, wet=False):
+def stages(wet=False,sight=False):
+    assert not (wet and sight)
+    if sight:
+        return ('eyes','wet','sight')
+    return ('eyes','emitter','wet') if wet else ('eyes','lens','emitter')
+
+
+def collect(folders, take, medium, wet=False,sight=False):
     from lumen_pupil_motion import inspect, schedule, obs
     root = SCRIPT.parent/'measurements'
-    tags = ('emitter','wet') if wet else ('cornea','emitter')
+    tags = stages(wet,sight)[1:] if wet or sight else ('cornea','emitter')
     records = [json.loads((root/tag/f'{take}-{medium}.json').read_bytes()) for tag in tags]
     assert all(d['take']==take and d['medium']==medium for d in records)
     assert records[0]['observed'][0] == records[1]['observed'][0]
     docs, proofs = zip(*(inspect(folder/take/'turn') for folder in folders))
-    assert [bool(d['identity']['continuity'].get('wet')) for d in docs]==[False,False,wet]
+    links=[d['identity']['continuity'] for d in docs]
+    assert [bool(a.get('wet')) for a in links]==[False,sight,wet or sight]
+    assert [a.get('fixation') for a in links]==[None,None,
+            dict(start=-1,stop=-1,reflection=100) if sight else None]
     mask = schedule(docs[:2], proofs[0])
     assert np.array_equal(mask, schedule(docs[::2], proofs[0]))
     select = np.flatnonzero(mask)
@@ -106,7 +116,7 @@ def collect(folders, take, medium, wet=False):
     return np.array(blocks,dtype='<f4'), select, proofs
 
 
-def packed(medium,wet=False):
+def packed(medium,wet=False,sight=False):
     root = SCRIPT.parent/'measurements'
     fixture = root/'shape'
     expected = json.loads((fixture/f'{medium}.json').read_bytes())
@@ -116,14 +126,15 @@ def packed(medium,wet=False):
     data = path.read_bytes()
     assert hashlib.sha256(data).hexdigest()==expected['sha256']
     rows = np.frombuffer(data,'<f4').reshape(6,3,132,69)
-    if wet:
-        # Reuse the exact published control and emitter observations.
-        # Store only the new pass. The full triple still has a single hash.
-        patch = root/'wet-study'/f'{medium}.f32'
+    # Each revision appends its own observations. Keep the original
+    # control and the preceding pass, and validate every intermediate hash.
+    for tag in (('wet','sight') if sight else ('wet',) if wet else ()):
+        study=root/(tag+'-study')
+        patch = study/f'{medium}.f32'
         assert patch.stat().st_size==size//3
         new = np.frombuffer(patch.read_bytes(),'<f4').reshape(6,1,132,69)
         rows = np.concatenate([rows[:,::2],new],axis=1)
-        expected = json.loads((root/'wet-study'/f'{medium}.json').read_bytes())
+        expected = json.loads((study/f'{medium}.json').read_bytes())
         assert hashlib.sha256(rows.tobytes()).hexdigest()==expected['sha256']
     assert np.isfinite(rows).all()
     assert np.all((rows[...,1::2]>=0)&(rows[...,1::2]<=704))
@@ -132,7 +143,7 @@ def packed(medium,wet=False):
     assert len(ticks)==132 and len(ticks[ticks<82])==72 and ticks[72]==146
     for take in CAST:
         proof = expected['proof'][take]
-        tags = ('emitter','wet') if wet else ('cornea','emitter')
+        tags = stages(wet,sight)[1:] if wet or sight else ('cornea','emitter')
         for idx,tag in enumerate(tags,1):
             doc = json.loads((root/tag/f'{take}-{medium}.json').read_bytes())
             assert doc['observed']==[proof[i][medium] for i in (0,idx)]
@@ -141,15 +152,15 @@ def packed(medium,wet=False):
     return rows, ticks, expected
 
 
-def report(nex, folders, medium, keep, wet=False):
+def report(nex, folders, medium, keep, wet=False,sight=False):
     if folders:
-        blocks, masks, proofs = zip(*(collect(folders,n,medium,wet) for n in CAST))
+        blocks, masks, proofs = zip(*(collect(folders,n,medium,wet,sight) for n in CAST))
         rows = np.array(blocks)
         ticks = masks[0]
         assert all(np.array_equal(m,ticks) for m in masks)
         evidence = dict(zip(CAST,proofs))
     else:
-        rows, ticks, expected = packed(medium,wet)
+        rows, ticks, expected = packed(medium,wet,sight)
         evidence = expected['proof']
     assert np.all(rows[...,0]==rows[0,0,:,0])
     out = {}
@@ -174,7 +185,7 @@ def report(nex, folders, medium, keep, wet=False):
             if keep:
                 np.save(keep/f'{medium}-{key}.npy',all_scores,allow_pickle=False)
             result = out[key] = {}
-            tags = ('eyes','emitter','wet') if wet else ('eyes','lens','emitter')
+            tags = stages(wet,sight)
             for tag,score in zip(tags,all_scores):
                 slots = score[:,target,0].astype(int)
                 assert np.all(score[:,:,0]==slots[:,None])
@@ -197,10 +208,10 @@ def report(nex, folders, medium, keep, wet=False):
     return result
 
 
-def brief(data,wet=False):
+def brief(data,wet=False,sight=False):
     # List every new miss, including cases where other fixes mask the loss.
     report = {}
-    tags = ('eyes','emitter','wet') if wet else ('eyes','lens','emitter')
+    tags = stages(wet,sight)
     for medium,d in data.items():
         cases = d['cases']
         scores = {}
@@ -222,7 +233,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('nex',type=Path)
     p.add_argument('--takes',nargs=3,type=Path,metavar=('EYES','PREVIOUS','CANDIDATE'))
-    p.add_argument('--wet',action='store_true',help='compare eyes, emitter, wet instead of eyes, lens, emitter')
+    group=p.add_mutually_exclusive_group()
+    group.add_argument('--wet',action='store_true',help='compare eyes, emitter, wet instead of eyes, lens, emitter')
+    group.add_argument('--sight',action='store_true',help='compare eyes, wet, corrected camera and lights')
     p.add_argument('--keep',type=Path)
     p.add_argument('--details',action='store_true')
     p.add_argument('--gate',action='store_true')
@@ -232,8 +245,8 @@ def main():
         fixture(exe)
     if args.keep:
         args.keep.mkdir()
-    data = {k:report(exe,args.takes,k,args.keep,args.wet) for k in ('png','mp4')}
-    short = brief(data,args.wet)
+    data = {k:report(exe,args.takes,k,args.keep,args.wet,args.sight) for k in ('png','mp4')}
+    short = brief(data,args.wet,args.sight)
     print(json.dumps(data if args.details else short, allow_nan=False, separators=(',',':')))
     if args.gate and any(summary['new_miss'] for summary in short.values()):
         raise SystemExit(3)

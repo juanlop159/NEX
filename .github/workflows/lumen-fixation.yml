@@ -1,0 +1,112 @@
+name: NEX camera, stage lighting and sound
+on:
+  push:
+    branches: [beta/lumen-mirada]
+    paths: ['.github/workflows/lumen-fixation.yml', 'tools/lumen/fixation.*', 'tests/lumen_sight.py']
+  workflow_dispatch:
+    inputs:
+      replay:
+        type: boolean
+        default: false
+        description: Use the retained Iria and Eli scene
+permissions:
+  contents: read
+  actions: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  EXE: bin/nex-linux-amd64
+jobs:
+  optics:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check both engines and reconstruct the measured alerts
+        shell: bash
+        run: |
+          mkdir -p bin evidence
+          git rev-parse HEAD > evidence/commit.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version > evidence/codec.txt
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_fixation.py "$EXE" | tee evidence/rays.json
+          python tests/lumen_tear.py "$EXE" | tee evidence/tear.txt
+          python tests/lumen_moment.py "$EXE" | tee evidence/moment.txt
+          python tests/lumen_shape.py "$EXE" --sight | tee evidence/shape.json
+          python tests/lumen_focus.py "$EXE" --sight --details | tee evidence/alerts.json
+      - name: Verify the Ubuntu ARM64 movie from run 50574183579
+        if: github.event_name == 'push' || inputs.replay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/juanlop159/NEX/actions/artifacts/17347416601/zip > input.zip
+          echo '987b58c430a688a18c56eba499b4e75aca5c09be4ee12af27d34b86f58bd211e  input.zip' | sha256sum -c -
+          unzip -q input.zip -d parent
+          test "$(cat parent/NEX/NEX/output/commit.txt)" = 7f56831a2201541ce25e6560be390e98a03dbeef
+      - name: Resume three movies and compare the preview, stems and all 840 RGB frames
+        if: github.event_name == 'push' || inputs.replay
+        shell: bash
+        run: |
+          scene=parent/NEX/NEX/output/set
+          cast=parent/_temp/cast
+          ctrl=$scene/scene/control
+          args=("$scene" --video --cache "$cast" --nex "$EXE")
+          ./ensayo "${args[@]}" 156 -o evidence/timing
+          python tests/lumen_ensayo.py evidence/timing | tee evidence/timing.json
+          for tag in scene matte camera; do
+            flags=(--mirada escena)
+            case "$tag" in
+              matte) flags+=(--reflejo 0) ;;
+              camera) flags=(--mirada camara@146-166) ;;
+            esac
+            dir=evidence/$tag
+            mkdir "$dir"
+            call=(./ojos "${args[@]}" "${flags[@]}" -o "$tag")
+            /usr/bin/time -v -o "$dir/start.txt" "${call[@]}" --pause 43 > "$dir/start.json"
+            cp "$tag/turn/progress.json" "$dir/pause.json"
+            sha256sum "$tag"/turn/frame_*.png > "$dir/first.sha256"
+            test "$(wc -l < "$dir/first.sha256")" -eq 43
+            if ./ojos "${args[@]}" --mirada escena --reflejo 55 -o "$tag" --resume 2> "$dir/negative.log"; then exit 1; fi
+            grep -F 'changed resume request' "$dir/negative.log"
+            cmp "$tag/turn/progress.json" "$dir/pause.json"
+            /usr/bin/time -v -o "$dir/end.txt" "${call[@]}" --resume > "$dir/end.json"
+            sha256sum -c "$dir/first.sha256"
+            python tests/lumen_eyes.py "$EXE" --job "$tag" "$ctrl" "$scene/turn" --checkpoint "$dir/pause.json" | tee "$dir/check.txt"
+            python tools/lumen/print_audio.py "$tag/kit" > "$dir/audio.json"
+            python tools/lumen/print_audio.py "$tag/kit" --verify > "$dir/verify.json"
+            cmp "$dir/audio.json" "$dir/verify.json"
+            case "$tag" in
+              scene) preview=evidence/timing/escena ;;
+              camera) preview=evidence/timing/camara ;;
+              matte)
+                preview="$dir/preview"
+                ./muestra "${args[@]}" 156 "${flags[@]}" --frames 21 -o "$preview"
+                ;;
+            esac
+            python tests/lumen_moment.py "$EXE" --job "$preview" "$tag/turn" "$ctrl" 156 --frames 21 | tee "$dir/window.json"
+            cp -R "$tag/kit" "$dir/"
+            python tests/lumen_rgb.py "$tag/turn" "$dir/archive" --write
+          done
+          python tests/lumen_sight.py "$EXE" "$ctrl" "$cast" scene/turn matte/turn camera/turn | tee evidence/optics.json
+          for tag in scene matte camera; do
+            cmp "tools/lumen/measurements/sight-study/$tag.sha256" "evidence/$tag/archive/rgb.sha256"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sight-${{ github.sha }}
+          path: evidence/
+          retention-days: 4
+          if-no-files-found: error

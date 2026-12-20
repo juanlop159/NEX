@@ -63,7 +63,7 @@ def prepare(nex,tmp,rgb,field,grids,eyes,controls):
     return films
 
 
-def transmit(film,old,coat,target,hit,mask,q,b,eye,top,lower,gate,radius):
+def transmit(film,old,coat,target,hit,mask,q,b,eye,top,lower,gate,radius,shift=0.):
     gain,view,rim,ok=film
     # Continue the reflected ray to a plane slightly above the cornea.
     # This is a local lid approximation. It clips the upper reflection
@@ -82,6 +82,10 @@ def transmit(film,old,coat,target,hit,mask,q,b,eye,top,lower,gate,radius):
     # the moving aperture. An occluded emitter must not reappear in it.
     iris=gate*mask
     weight=gate*(.10+.44*mask)*(.55+.45*hit[:,5]**2)
+    # A second direction can leave a second pupil in the baked plate.
+    # Recover the sclera inside the aperture in proportion to actual
+    # iris travel, without shifting the surrounding skin or lids.
+    weight+=shift*(gate-weight)*(.96+.04*mask)
     diffuse=old*(1-.79*iris*(1-gain))[:,None]
     mixed=diffuse+(target-diffuse)*weight[:,None]
     mixed+=coat*(np.sqrt(gate)*exposed*(.54+.46*mask))[:,None]

@@ -24,6 +24,8 @@ def parse():
     p.add_argument('--cache',type=Path,default=Path('reparto'))
     p.add_argument('--video',action='store_true',help='explicitly use kit/film.mp4 and re-encode')
     mode=p.add_mutually_exclusive_group()
+    from fixation import options,parse as cue
+    options(p,mode)
     mode.add_argument('--lids-only',action='store_true',help='leave open eyes alone')
     mode.add_argument('--skin',action='store_true',help='estimate surface relief from seven views of the first shot')
     mode.add_argument('--cornea',action='store_true',help='refract the iris and reflect stage lights on open eyes')
@@ -34,6 +36,7 @@ def parse():
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
     p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
     a=p.parse_args()
+    cue(p,a)
     a.cornea=a.cornea or a.wet
     if not __debug__ or not a.nex.is_file() or a.nex.is_symlink() or not os.access(a.nex,os.X_OK):
         p.error('build NEX with --scene and enable assertions')
