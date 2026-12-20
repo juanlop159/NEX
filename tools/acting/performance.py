@@ -1,5 +1,6 @@
 """Read-only night assets, editable NEX acting cues and a shared picture/sound clock."""
 from pathlib import Path
+import hashlib
 import runpy
 import subprocess
 import sys
@@ -173,6 +174,7 @@ def render(a,start,programs):
         model=Volume(head,protect,a.source/'assets/actor/subject.png')
         motion=response(a.nex,signals[:,4])[:-1]
         volume=model.audit(signals[:-1,4],motion)
+        volume['maps']={}
         worst=volume['minimum']
     else:
         worst=min(head.project(angle)[2] for angle in np.unique(signals[:-1,4]))
@@ -191,7 +193,13 @@ def render(a,start,programs):
         transport=None
         if volume is not None:
             uv,normal,step=model.project(s[4],motion[k])
-            transport=[volume['field'],volume['motion'][k]]
+            # Different spring histories eventually produce exactly the same
+            # sampling grid. Key the decoder by those bytes, never a threshold.
+            grid=hashlib.sha256(uv.tobytes()).hexdigest()
+            volume['maps'][str(k)]=grid
+            # The fold margin is part of the frame record even when the
+            # inverse grid rounds to the same float32 coordinates.
+            transport=[grid,step]
         else:
             uv,normal,step=head.project(s[4])
         dest=a.out/f'frame_{k:03d}.png'

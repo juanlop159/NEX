@@ -229,7 +229,8 @@ def audit(a):
         assert bool(doc['volume'])==bool(changed['volume'])
         def same_history(k):
             a,b=doc['volume'],changed['volume']
-            return not a or (a['field']==b['field'] and a['motion'][k]==b['motion'][k])
+            return not a or (a['maps'][str(k)]==b['maps'][str(k)] and
+                             doc['frames'][k]['step']==changed['frames'][k]['step'])
         expected=[k for k,(u,v) in enumerate(zip(doc['frames'],changed['frames'],strict=True))
                   if u['signal']==v['signal'] and u['controls']==v['controls'] and same_history(k)]
         assert 0<len(expected)<n and expected==changed['reused']

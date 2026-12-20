@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import runpy
 from pathlib import Path
 import subprocess
 import sys
@@ -32,6 +33,15 @@ def cli(nex,*args,refuse=False):
 
 
 def plans(nex,tmp):
+    check=runpy.run_path(str(ROOT/'rueda'))['require_fit']
+    check(dict(accepted=True))
+    for reason,token in [('no frontal face','frente'),('no eye pair','ojos'),('bad fit','ajustar')]:
+        try:
+            check(dict(accepted=False,reason=reason))
+        except ValueError as exc:
+            assert token in str(exc) and 'foto/subject.png' in str(exc)
+        else:
+            raise AssertionError('unfitted portrait passed')
     absent=tmp/'absent'
     args=['Nai',LINE,'--weights',absent]
     info=cli(nex,*args,'--volumen')

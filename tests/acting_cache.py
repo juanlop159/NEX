@@ -38,8 +38,8 @@ def cases(p):
         assert bit is expected and (address(align=bit)!=slot)==expected
     assert len({address(tick=5),address(row=row+.1),address(signal=signal+.2),
                 address(ray=np.ones(16)),address(drops=np.zeros(5)),address(align=True),
-                address(transport=['a',[0.,0.,0.]]),address(transport=['a',[0.,.1,0.]]),
-                address(transport=['b',[0.,0.,0.]]),slot})==10
+                address(transport=['a'*64,.5]),address(transport=['b'*64,.5]),
+                address(transport=['b'*64,np.nextafter(.5,1.)]),slot})==10
     assert not c.load(slot,p/'skip',4)
     c.save(slot,source,4)
     reject(c.save,slot,source,4)

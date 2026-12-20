@@ -1,5 +1,6 @@
 """Audit the motion kernel, a control film and a head-driven performance."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -132,7 +133,13 @@ def movie(nex,source,base,film):
     model=Volume(head,protect,source/'assets/actor/subject.png')
     motion=np.asarray(doc['volume']['motion'])
     np.testing.assert_allclose(motion,oracle(signals[:,4])[:-1],atol=1e-12,rtol=0)
-    assert model.audit(signals[:-1,4],motion)==doc['volume']
+    truth=model.audit(signals[:-1,4],motion)
+    grids={}
+    for k,(s,lag) in enumerate(zip(signals[:-1],motion,strict=True)):
+        uv,_,step=model.project(s[4],lag)
+        assert step==doc['frames'][k]['step']
+        grids[str(k)]=hashlib.sha256(uv.tobytes()).hexdigest()
+    assert dict(truth,maps=grids)==doc['volume']
     summary=metrics(head,model,rig,signals[:-1],motion)
     assert summary['volume']['min_scale']==doc['minimum_step']
     for key in ('worst_lateral','rms_lateral'):

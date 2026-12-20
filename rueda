@@ -41,6 +41,14 @@ def plan(a):
                 side=a.side,rain=a.rain,volume=a.volumen,plan=cue,unet=58)
 
 
+def require_fit(geometry):
+    if geometry['accepted'] is not True:
+        tips={'no frontal face':'el rostro no se detectó de frente',
+              'no eye pair':'no se pudieron ubicar los dos ojos'}
+        cause=tips.get(geometry.get('reason'),'no se pudo ajustar el rostro')
+        raise ValueError(f'{cause}. Se conservó foto/subject.png. Prueba otra semilla o pide un primer plano en una carpeta nueva.')
+
+
 def run(a,request):
     from performance import digest,require,manifest,fingerprint,publish
     start=time.monotonic()
@@ -80,10 +88,11 @@ def run(a,request):
         with tempfile.TemporaryDirectory() as td:
             expected,_=runpy.run_path(str(ROOT/'retrato'))['plan'](a.nex,a.person,a.seed,Path(td))
         require(face['version']=='nex-portrait/1' and face['receipt']==digest(photo/'actor.json')
-                and face['geometry']['accepted'] is True and face['unet']==actor['unet']==20
+                and face['unet']==actor['unet']==20
                 and actor['backend']==backend and actor['job']==expected
                 and digest(plain(photo/'subject.png'))==face['image_sha256']==actor['image_sha256']
-                and digest(plain(photo/'subject.f32'))==actor['sha256'],'unfitted or different portrait')
+                and digest(plain(photo/'subject.f32'))==actor['sha256'],'different portrait')
+        require_fit(face['geometry'])
         if budget:
             stage('nocturno',photo,'--'+backend,'38','--preparar','--place='+a.place,'--side',str(a.side),
                   *(['--rain'] if a.rain else []),'-o',night)
