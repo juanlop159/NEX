@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Plan or produce a directed portrait, a night set and a single final movie."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+sys.path.insert(0,str(ROOT/'tools/acting'))
+PIER='empty pier at night, warm distant lights over dark water'
+
+
+def plain(path):
+    for p in (path.absolute(),*path.absolute().parents):
+        if p.is_symlink() and not (sys.platform=='darwin' and str(p) in ('/tmp','/var')):
+            raise ValueError('linked path')
+    return path.resolve()
+
+
+def plan(a):
+    from performance import compile_take,require
+    from worker import parse_job
+    require(a.place.isascii() and a.place.isprintable() and 2<=len(a.place.strip())<=64
+            and not set('<>&').intersection(a.place),'expected a short English location')
+    with tempfile.TemporaryDirectory() as td:
+        portrait=runpy.run_path(str(ROOT/'retrato'))['plan']
+        job,subject=portrait(a.nex,a.person,a.seed,Path(td))
+    parse_job(job)
+    cue=compile_take(a.nex,a.line.strip(' ').lower(),a.side,job['seed'],a.rain)[0]
+    return dict(version='nex-shoot-plan/1',subject=subject,seed=job['seed'],place=a.place,
+                side=a.side,rain=a.rain,volume=a.volumen,plan=cue,unet=58)
+
+
+def run(a,request):
+    from performance import digest,require,manifest,fingerprint,publish
+    start=time.monotonic()
+    a.out,a.weights=plain(a.out),plain(a.weights)
+    require(a.weights.is_dir() and a.out.parent.is_dir() and not a.out.is_relative_to(a.weights)
+            and not a.weights.is_relative_to(a.out),'use separate weights and output folders')
+    require(shutil.which('ffmpeg'),'ffmpeg required for film')
+    backend=a.backend
+    budget=getattr(a,backend)
+    require((a.reanudar and budget in (38,0)) or (not a.reanudar and budget==58),
+            'use 58 for a new shoot or --reanudar with 38 after portrait or 0 after night')
+    if not a.reanudar:
+        a.out.mkdir()
+    spec=a.out/'request.json'
+    def recipe():
+        return dict(request=request,backend=backend,launcher=digest(ROOT/'rueda'),
+                    programs=fingerprint(a.nex))
+    bound=recipe()
+    if not a.reanudar:
+        publish(spec,bound)
+    plain(spec)
+    with spec.open('rb') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        require(manifest(spec)==bound,'different request, backend or renderer')
+        photo,night,film,cache=[plain(a.out/name) for name in ('foto','noche','toma','cache')]
+        result=plain(a.out/'result.json')
+        require(not result.exists() and not film.exists() and photo.exists()==(budget<58)
+                and night.exists()==(budget==0) and (not cache.exists() or budget==0),
+                'unexpected stages or wrong remaining budget')
+        def stage(name,*args):
+            cmd=[sys.executable,'-B',ROOT/name,'--nex',a.nex,'--weights',a.weights,*args]
+            subprocess.run(cmd,check=True,stdout=sys.stderr)
+        if budget==58:
+            stage('retrato','--seed',str(request['seed']),'--'+backend,'20','-o',photo,'--',a.person)
+        face=manifest(photo/'result.json')
+        actor=manifest(photo/'actor.json')
+        with tempfile.TemporaryDirectory() as td:
+            expected,_=runpy.run_path(str(ROOT/'retrato'))['plan'](a.nex,a.person,a.seed,Path(td))
+        require(face['version']=='nex-portrait/1' and face['receipt']==digest(photo/'actor.json')
+                and face['geometry']['accepted'] is True and face['unet']==actor['unet']==20
+                and actor['backend']==backend and actor['job']==expected
+                and digest(plain(photo/'subject.png'))==face['image_sha256']==actor['image_sha256']
+                and digest(plain(photo/'subject.f32'))==actor['sha256'],'unfitted or different portrait')
+        if budget:
+            stage('nocturno',photo,'--'+backend,'38','--preparar','--place='+a.place,'--side',str(a.side),
+                  *(['--rain'] if a.rain else []),'-o',night)
+        assets=manifest(night/'result.json')
+        require(assets['version']=='nex-night-assets/1' and assets['parent']==face['receipt']
+                and all(assets[k]==request[k] for k in ('place','side','rain','seed'))
+                and assets['unet']==38 and assets['frames']==[] and assets['exports'] is None
+                and not (night/'film.mp4').exists(),'different night or unexpected movie')
+        stage('dirige',night,request['plan']['line'],'--reflejos','--parpado','--cache',cache,
+              *(['--volumen'] if a.volumen else []),'-o',film)
+        take=manifest(film/'result.json')
+        require(take['source']==digest(night/'result.json') and take['parent']==face['receipt']
+                and take['programs']==bound['programs'] and recipe()==bound and take['backend']==backend
+                and take['plan']==request['plan'] and take['plan']['unet']==0 and not take['preview']
+                and take['reflections'] and take['eyelid'] and bool(take['volume'])==a.volumen
+                and take['exports']['film.mp4']==digest(film/'film.mp4'),'different final performance')
+        report=dict(version='nex-shoot/1',request=digest(spec),unet=58,spent=budget,
+                    stages={p.name:digest(p/'result.json') for p in (photo,night,film)},
+                    frames=len(take['frames']),reused=len(take['reused']),mp4=take['exports']['film.mp4'],
+                    seconds=time.monotonic()-start)
+        publish(result,report)
+        return dict(unet=58,spent=budget,frames=report['frames'],reused=report['reused'],movie='toma/film.mp4')
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('person',help='cast name or short English portrait description')
+    p.add_argument('line',help='e.g. izq19 duda der18 sonrie frente calma piano')
+    p.add_argument('--seed',type=int)
+    p.add_argument('--place',default=PIER)
+    p.add_argument('--rain',action='store_true')
+    p.add_argument('--side',type=int,choices=(-1,1),default=1)
+    p.add_argument('--volumen',action='store_true')
+    p.add_argument('--reanudar',action='store_true',help='resume after foto (38) or noche (0)')
+    p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    p.add_argument('-o','--out',type=Path)
+    group=p.add_mutually_exclusive_group()
+    for k in ('cpu','metal','cuda'):
+        group.add_argument('--'+k,type=int,choices=[58,38,0])
+    a=p.parse_args()
+    a.backend=next((k for k in ('cpu','metal','cuda') if getattr(a,k) is not None),None)
+    if not __debug__ or not a.nex.is_file() or not os.access(a.nex,os.X_OK):
+        p.error('build NEX with --scene and enable assertions')
+    if bool(a.backend)!=bool(a.out) or (a.reanudar and not a.out):
+        p.error('provide both backend and output or neither for a plan')
+    try:
+        a.nex=plain(a.nex)
+        request=plan(a)
+        data=run(a,request) if a.out else request
+        print(json.dumps(data,allow_nan=False,separators=(',',':')))
+    except (ValueError,TypeError,KeyError,IndexError,OSError,ImportError,subprocess.SubprocessError) as exc:
+        p.error(str(exc))
+
+
+if __name__=='__main__':
+    main()

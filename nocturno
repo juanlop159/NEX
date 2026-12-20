@@ -65,7 +65,7 @@ def shoot(a,work):
     prior=a.source/'result.json'
     require(prior.is_file() and not prior.is_symlink(),'missing or linked portrait')
     previous=manifest(prior)
-    another=previous['version']=='nex-night/1'
+    another=previous['version'] in ('nex-night/1','nex-night-assets/1')
     require(another or previous['version']=='nex-portrait/1','expected retrato or nocturno')
     reuse=a.cost==0
     require((another and a.cost in (0,20)) or (not another and a.cost==38),
@@ -104,7 +104,7 @@ def shoot(a,work):
     alignment=align(a.nex,actor,face) if a.alinear else None
     a.seed=job['seed']
     a.voice,a.turn,a.baseline,a.preview,a.mp4=5,2.5,False,None,True
-    clock=timeline(a)
+    clock=None if a.preparar else timeline(a)
     blink=lids(face['rig'],text,2)
     spec=location(face,text,a.place,1+(a.seed+699)%2147483605,True,1)
     matte(a.nex,spec)
@@ -122,21 +122,29 @@ def shoot(a,work):
     production=dict(fit=face,pose=blink,scene=spec)
     publish(work/'production.json',production)
     a.out=work
-    result=render(a,production,target,clock)
+    # Check the same anchors as a regular night, without synthesizing a
+    # placeholder movie when the caller has its own performance and clock.
+    if a.preparar:
+        result=dict(parent=target[4],frames=[],exports=None,audio=None)
+    else:
+        result=render(a,production,target,clock)
     spent=sum(r['unet'] for r in a.log if not r['cached'])
     require(spent==a.cost and result['parent']==doc['receipt'] and src==programs(),'night provenance')
-    result.update(alignment=alignment,version='nex-night/1',programs=src,stages=a.log,unet=spent,
+    version='nex-night-assets/1' if a.preparar else 'nex-night/1'
+    result.update(alignment=alignment,version=version,programs=src,stages=a.log,unet=spent,
                   seed=a.seed,place=a.place,side=a.side,rain=a.rain,
-                  production=digest(work/'production.json'),cue=digest(work/'cue.json'),
+                  production=digest(work/'production.json'),cue=None if a.preparar else digest(work/'cue.json'),
                   seconds=time.monotonic()-start,rss_bytes=rss())
     publish(work/'result.json',result)
-    return dict(unet=spent,frames=len(result['frames']),parent=result['parent'],mp4=result['exports']['film.mp4'])
+    return dict(unet=spent,frames=len(result['frames']),parent=result['parent'],
+                mp4=None if a.preparar else result['exports']['film.mp4'])
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('source',type=Path,help='a verified retrato or previous nocturno')
     p.add_argument('--place',help='brief English description of a night setting')
+    p.add_argument('--preparar',action='store_true',help='prepare verified assets for dirige without a movie')
     p.add_argument('--alinear',action='store_true',help='test bilateral registration on cool irises')
     p.add_argument('--rain',action='store_true')
     p.add_argument('--side',type=int,choices=(-1,1))
@@ -150,7 +158,7 @@ def main():
     a=p.parse_args()
     a.backend=next(k for k in ('cpu','metal','cuda') if getattr(a,k) is not None)
     a.cost=getattr(a,a.backend)
-    if not __debug__ or not shutil.which('ffmpeg') or not a.nex.is_file() or not os.access(a.nex,os.X_OK):
+    if not __debug__ or (not a.preparar and not shutil.which('ffmpeg')) or not a.nex.is_file() or not os.access(a.nex,os.X_OK):
         p.error('build NEX with --scene and enable assertions and ffmpeg')
     if a.place is not None and (not a.place.isascii() or not a.place.isprintable() or not 2<=len(a.place.strip())<=64 or set('<>&').intersection(a.place)):
         p.error('provide a brief English location')

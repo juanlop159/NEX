@@ -45,11 +45,11 @@ class Frames:
                 'different checkpoint source or renderer')
         self.identity=key(data)
 
-    def slot(self,tick,row,signal,ray,drops,align=False):
+    def slot(self,tick,row,signal,ray,drops,align=False,transport=None):
         if self.folder is None:
             return None
         # A change of instrument or a later gesture can reuse identical visual inputs.
-        binding=key([self.identity,tick,align,row.tolist(),signal.tolist(),
+        binding=key([self.identity,tick,align,transport,row.tolist(),signal.tolist(),
                      ray.tolist() if ray is not None else None,
                      hashlib.sha256(drops.tobytes()).hexdigest() if drops is not None else None])
         return self.folder/f'{tick:03d}-{binding}'
