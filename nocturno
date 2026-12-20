@@ -71,6 +71,9 @@ def shoot(a,work):
     require((another and a.cost in (0,20)) or (not another and a.cost==38),
             'expected 38 steps for a first night, 20 for a new location or 0 to relight')
     if reuse:
+        require(not a.contorno or previous.get('contour') is not None,
+                'changing the contour needs a new location pass')
+        a.contorno=previous.get('contour') is not None
         require(a.place is None,'a new location needs 20 steps')
         a.place=previous['place']
         if a.side is None:
@@ -113,6 +116,12 @@ def shoot(a,work):
         require(previous['parent']==doc['receipt'] and previous['stages'][1]['receipt']==digest(pose/'pose.json'),
                 'different eyelid source')
     stage(a,pose,NEURAL/'portrait_cast.py',blink,actor)
+    contour=None
+    if a.contorno:
+        from contour import adapt
+        spec,contour=adapt(a.nex,actor,pose,face['rig'],spec)
+        if reuse:
+            require(previous['contour']==contour,'different measured contour')
     if reuse:
         copy_asset(stored/'scene',scene,('scene.json','scene.f32','scene.png'))
         require(previous['stages'][2]['receipt']==digest(scene/'scene.json'),'different night scene')
@@ -131,6 +140,8 @@ def shoot(a,work):
     spent=sum(r['unet'] for r in a.log if not r['cached'])
     require(spent==a.cost and result['parent']==doc['receipt'] and src==programs(),'night provenance')
     version='nex-night-assets/1' if a.preparar else 'nex-night/1'
+    if contour is not None:
+        result['contour']=contour
     result.update(alignment=alignment,version=version,programs=src,stages=a.log,unet=spent,
                   seed=a.seed,place=a.place,side=a.side,rain=a.rain,
                   production=digest(work/'production.json'),cue=None if a.preparar else digest(work/'cue.json'),
@@ -144,6 +155,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('source',type=Path,help='a verified retrato or previous nocturno')
     p.add_argument('--place',help='brief English description of a night setting')
+    p.add_argument('--contorno',action='store_true',help='measure the hair and coat outline before generating the scene')
     p.add_argument('--preparar',action='store_true',help='prepare verified assets for dirige without a movie')
     p.add_argument('--alinear',action='store_true',help='test bilateral registration on cool irises')
     p.add_argument('--rain',action='store_true')

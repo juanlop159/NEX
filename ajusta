@@ -60,6 +60,7 @@ def edit(a):
             and actor['backend']==bound['backend']==take['backend']
             and actor['job']['prompt']=='natural color photograph, '+req['subject']+
                 ', head and shoulders, direct gaze, diffuse daylight, 85mm lens'
+            and bool(base.get('contour')) is req['contour']
             and all(base[k]==req[k] for k in ('place','side','seed','rain')),
             'different portrait or location')
     require(take['version']=='nex-directed/1' and not take['preview']

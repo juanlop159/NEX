@@ -130,6 +130,13 @@ def identity(a):
     blink=lids(face['rig'],text,2)
     spec=location(face,text,prior['place'],1+(job['seed']+699)%2147483605,True,1)
     stage(req,pose,NEURAL/'portrait_cast.py',blink,actor)
+    if prior.get('contour') is not None:
+        from contour import adapt
+        spec,check=adapt(a.nex,actor,pose,face['rig'],spec)
+        require(check==prior['contour'],'different contour measurement')
+    production=a.source/'production.json'
+    require(manifest(production)['scene']==spec and prior['production']==digest(production),
+            'different scene production')
     stage(req,scene,NEURAL/'recast.py',spec,actor)
     for prev,item in zip(prior['stages'],req.log,strict=True):
         require(item['cached'] and all(item[k]==prev[k] for k in ('stage','receipt','image','unet')),
