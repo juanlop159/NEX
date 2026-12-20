@@ -8,6 +8,8 @@ Beta para tomas terminadas de una sola persona. Pide a tu agente que lea [Rueda]
 
 [Original cuadrado](measurements/panorama/jazz-source.png) · [Variante de pelo](measurements/panorama/jazz-top.png) · [Medidas completas](measurements/panorama/results.json)
 
+Para elegir los giros y el parpadeo automáticamente y corregir residuos entre los rizos, prueba [Fibra](FIBER.md).
+
 ## Ejecutar desde la raíz
 
 Usa el binario compilado con `sh build.sh --scene`, las dependencias de [Rueda](RUEDA.md), FFmpeg y ffprobe. Para generar la actuación inicial necesitas los [pesos compatibles](../neural/README.md) y aceptar sus licencias. Con una actuación existente empieza en `./plano`. En Linux ARM cambia `--metal` por `--cpu`. La receta requiere la misma versión del motor y el mismo entorno que produjo la toma.

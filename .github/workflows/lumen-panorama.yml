@@ -1,7 +1,7 @@
 name: NEX wide portrait and audio packet verification on ARM
 on:
   push:
-    branches: [beta/lumen-panorama]
+    branches: [beta/lumen-panorama, beta/lumen-hebra]
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,6 +45,8 @@ jobs:
       - name: Exercise both NEX camera solvers before model provisioning
         run: |
           python tests/acting_panorama.py "$EXE" | tee output/plans.json
+          python tests/acting_fiber.py "$EXE" | tee output/fiber-solver.json
+          python tests/acting_fiber_identity.py --self-test | tee output/fiber-guards.json
           python tests/acting_contour.py "$EXE" | tee output/contour.json
           python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
           python tests/acting_shoot.py "$EXE"
@@ -72,6 +74,24 @@ jobs:
           python tests/acting_wide_export.py --source shot/toma/film.mp4 --film wide | tee output/export.json
           python tests/acting_wide_export.py --source shot/toma/film.mp4 --work mux-check | tee output/rejections.json
           python tests/acting_wide_guard.py "$EXE" shot/noche shot/toma photos ready | tee output/guards.json
+      - name: Reproject a colour-line matte and verify the full turn
+        run: |
+          ./plano shot -fm -c strands -o stills | tee output/strand-photos.json
+          /usr/bin/time -v -o output/fiber.time ./plano shot -f -c strands -o fiber | tee output/strand-result.json
+          cp fiber/result.json output/fiber.json
+          cp fiber/film.mp4 output/fiber.mp4
+          cp fiber/frame_023.png output/strand.png
+          python tests/acting_fiber.py "$EXE" --preview shot/noche shot/toma stills fiber strands | tee output/selection.json
+          python tests/acting_panorama.py "$EXE" --match shot/noche shot/toma stills fiber | tee output/strand-geometry.json
+          python tests/acting_fiber_identity.py "$EXE" shot/noche shot/toma wide fiber | tee output/fiber-audit.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          audit=json.loads(Path('output/fiber-audit.json').read_text())
+          assert audit['frames']==160 and audit['changed_frames'] and audit['outside']==0
+          before,after=json.loads(Path('output/strand-geometry.json').read_text())['min_contrast']
+          assert after>before
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

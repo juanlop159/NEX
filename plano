@@ -39,7 +39,8 @@ def signature(nex):
     import cv2
     import numpy as np
     import PIL
-    files=[ROOT/'plano',ROOT/'entrega',HERE/'panorama.nex',HERE/'panorama.py',HERE/'wide_export.py']
+    files=[ROOT/'plano',ROOT/'entrega',HERE/'panorama.nex',HERE/'panorama.py',HERE/'wide_export.py',
+           HERE/'fiber.nex',HERE/'fiber.py']
     return dict(renderer=fingerprint(nex),tools={p.name:digest(p) for p in files},
                 host=[platform.system(),platform.machine(),np.__version__,cv2.__version__,PIL.__version__])
 
@@ -106,14 +107,35 @@ def produce(a,view,recipe,install):
     return dict(frames=len(frames),reused=len(hits),unet=0,mp4=movie and movie['mp4'])
 
 
+def moments(view):
+    # Keep the two extreme poses, the first lid closure and its context.
+    rows=view.doc['frames']
+    end=len(rows)-1
+    turns=view.turns
+    pivots={0,end,int(turns.argmin()),int(turns.argmax())}
+    blink=next((k for k,row in enumerate(rows) if row['controls'][8]>=.86),None)
+    if blink is not None:
+        pivots.update(k for k in range(blink-1,blink+3) if 0<=k<=end)
+    for k in [*view.doc['plan']['beats'],*[i*end//9 for i in range(1,9)]]:
+        if len(pivots)>=8:
+            break
+        if 0<=k<=end:
+            pivots.add(k)
+    return sorted(pivots)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('source',type=Path,help='rueda output or prepared night with a matching take')
     p.add_argument('film',type=Path,nargs='?',help='dirige --cine movie when providing a night')
     p.add_argument('--foco',type=numbers,default=[0,0,0],help='important plate region X,Y,R in pixels')
-    p.add_argument('--foto',type=numbers,help='select up to 16 frames for preview')
-    p.add_argument('--pelo',action='store_true',help='experimental spill cleanup in the first 56 rows')
-    p.add_argument('--cache',type=Path,help='save or resume checked frames')
+    still=p.add_mutually_exclusive_group()
+    still.add_argument('-m','--muestra',action='store_true',help='preview eight frames around the turns and first blink')
+    still.add_argument('--foto',type=numbers,help='select up to 16 frames for preview')
+    edge=p.add_mutually_exclusive_group()
+    edge.add_argument('-f','--fibra',action='store_true',help='experimental local hair transmission in portrait coordinates')
+    edge.add_argument('--pelo',action='store_true',help='experimental spill cleanup in the first 56 rows')
+    p.add_argument('-c','--cache',type=Path,help='save or resume checked frames')
     p.add_argument('-o','--out',type=Path,help='new output folder')
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
     p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
@@ -121,7 +143,7 @@ def main():
     a.start=time.monotonic()
     if not __debug__ or not a.nex.is_file() or not os.access(a.nex,os.X_OK) or a.nex.is_symlink():
         p.error('build NEX with --scene and enable assertions')
-    if not a.out and (a.foto or a.cache):
+    if not a.out and (a.foto or a.muestra or a.cache):
         p.error('export options need a new output')
     if len(a.foco)!=3 or max(a.foco[:2])>=512 or (a.foco!=[0,0,0] and not 24<=a.foco[2]<=360):
         p.error('use X,Y in 0..511 and radius in 24..360')
@@ -149,11 +171,20 @@ def main():
         nex=a.nex.resolve()
         programs=signature(nex)
         view=View(nex,night,take,a.foco)
+        view.fiber=None
+        payload=None
+        if a.fibra:
+            from fiber import prepare
+            view.fiber,payload=prepare(nex,night/'assets/actor/subject.png',view.plate.alpha,view.eyes)
+        if a.muestra:
+            a.foto=moments(view)
         require(not a.foto or max(a.foto)<view.n,'frame outside source timeline')
         recipe=dict(version='nex-wide-plan/1',source=view.source,film=view.movie,programs=programs,
-                    focus=a.foco,camera=view.camera,borde=a.pelo,correction=view.correction,
+                    focus=a.foco,camera=view.camera,borde=a.pelo,fiber=payload,correction=view.correction,
                     frames=view.n,fps=20,size=[896,504],unet=0)
         result=dict(camera=view.camera,correction=view.correction,frames=view.n,unet=0,size=[896,504])
+        if a.fibra:
+            result['fiber']=payload
         if a.out:
             install=runpy.run_path(str(ROOT/'entrega'))['publish']
             with tempfile.TemporaryDirectory(dir=out.parent) as tmp:

@@ -1,0 +1,52 @@
+# Each group is four RGB triples: observed, dark, bright, gate.
+# Solve C = (1-t)F + tB for the light fraction on the local colour line.
+# Return both transmission and attenuation of contaminated reflected light.
+fn ramp(x) {
+    let u=max(0,min(1,x));
+    return u*u*(3-2*u);
+}
+fn solve(p) {
+    let out=array(len(p)/4);
+    let i=0;
+    while i<len(p) {
+        let vote=p[i+9];
+        if vote>0 {
+            let energy=0; let dot=0; let gap=0;
+            let j=0;
+            while j<3 {
+                let axis=p[i+6+j]-p[i+3+j];
+                dot=dot+axis*(p[i+j]-p[i+3+j]);
+                energy=energy+axis*axis;
+                gap=gap+axis;
+                j=j+1;
+            }
+            if gap>165 && energy>0 && dot>0 {
+                let t=min(1,dot/energy);
+                let residual=0;
+                j=0;
+                while j<3 {
+                    let e=p[i+j]-p[i+3+j]-t*(p[i+6+j]-p[i+3+j]);
+                    residual=residual+e*e;
+                    j=j+1;
+                }
+                let weight=vote*ramp((gap-165)/150)*ramp((65-sqrt(residual))/45);
+                # A dim patch of reflected studio light can have a small
+                # fractional coverage and a large contribution in linear RGB.
+                let light=floor(weight*t+.5);
+                let loss=floor(weight*(1-t)*ramp(t/.45)*.94+.5);
+                let k=i/4;
+                out[k]=light;
+                out[k+1]=min(255-light,loss);
+                out[k+2]=floor(weight+.5);
+            }
+        }
+        i=i+12;
+    }
+    return out;
+}
+fn main() {
+    let im=image_read("samples.png");
+    assert(im[0]>=4 && im[0]<=1024 && im[0]%4==0 && im[1]>=1 && im[1]<=1024);
+    png("fractions.png",im[0]/4,im[1],solve(im[2]));
+    return 0;
+}

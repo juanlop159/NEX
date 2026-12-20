@@ -105,6 +105,7 @@ class View:
         self.plate=Backdrop(night/'assets',face['rig'],meta['contour'])
         head,protect=rigged_head(target[2],matte(nex,scene))
         self.model=Volume(head,protect,actor)
+        self.fiber=None
         self.motion=response(nex,signals[:,4])[:-1]
         self.signals=signals[:-1]
         self.turns=self.signals[:,4]
@@ -306,6 +307,23 @@ class Lens:
         dest[opaque]=actor[:H,self.square][opaque]
         out=rgb8(np.maximum(canvas,0)**(1/2.2))
         require(np.array_equal(out[:,self.region][opaque],old[:H,self.square][opaque]),'changed opaque actor')
+        if view.fiber is not None:
+            from fiber import transmit
+            uv,_,_=view.model.project(view.turns[k],view.motion[k])
+            field=cv2.remap(view.fiber,full(uv)[:H,self.square]-.5,None,cv2.INTER_LINEAR,
+                            borderMode=cv2.BORDER_REPLICATE)
+            rain=0 if self.rain is None else weather[:H,self.square]
+            active=transmit(dest,self.base[:,self.region],area[:,:,0],field,rain)
+            require(int(active.sum())<=H*W//20,'uncertain projected hair support')
+            if self.rain is not None and active.any():
+                # Foreground rain is unchanged. Rear drops become visible
+                # through the newly transparent area of the strands.
+                revised=a.copy()
+                revised[:H,self.square]=area[:,:,0]
+                delta=np.zeros_like(actor)
+                expose(delta,view.rain[k],float(view.signals[k,2]),revised)
+                dest[active]+=(delta[:H,self.square]-rain)[active]
+            out[:,self.region][active]=rgb8(np.maximum(dest[active],0)**(1/2.2))
         if self.trim is not None:
             uv,_,_=view.model.project(view.turns[k],view.motion[k])
             spill=cv2.remap(self.trim,full(uv[:29])[:56]-.5,None,cv2.INTER_LINEAR)

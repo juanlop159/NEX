@@ -4,6 +4,8 @@
 <p align="center"><b>Programa más allá de los límites.</b></p>
 <p align="center"><a href="README.md">English</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — versión de desarrollo</a></p>
 
+[Revisa el primer parpadeo y los giros](tools/acting/FIBER.md) con `./plano rodaje -fm -o fotos`. Selección de ocho cuadros y corrección experimental de la luz entre los rizos.
+
 [Abre el retrato a 16:9](tools/acting/PANORAMA.md) con `./plano rodaje`. Revisa el giro en fotos y exporta con los mismos ojos y audio sin repetir la difusión. Experimental.
 
 [Conserva al protagonista al cambiar de lugar](tools/acting/CONTORNO.md) con `./rueda` y `--cine --contorno`. Comprueba cuánto fondo se ve con `./encuadre rodaje/noche`. Experimental.
