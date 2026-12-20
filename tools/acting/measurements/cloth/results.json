@@ -1,0 +1,480 @@
+{
+  "parent": "59b6e68980a6689bc9af018ed1cfb1cc6e07f725",
+  "platform": "darwin-arm64",
+  "binary": "d1024a11ad16c9e17af7f446d7a7d55006585b190df9c55dec42591a377100ac",
+  "films": {
+    "anden": {
+      "actor": "f100924ea358c7fab043e5e6e7b70b3769c3aa78dbd8790e7dd4e6b002b19a1c",
+      "take": "30f9b28cebbd878e986b1f22a82b28ade0b93dc14ee433258cf3a77bee8adc53",
+      "night": "9e6c7803ee7a3dd766d2fddc990f14cbda6ec2a7e9d9b46363d64fbe1b7d1e4b",
+      "cloth": {
+        "full": 1244,
+        "pixels": 1252,
+        "sha256": "a94877087da37364117d2aea9bcf4ffbc5e291b509402bb2e66f0bfe7d6a6d0f",
+        "version": "nex-cloth/1"
+      },
+      "times": {
+        "fotos": {
+          "real_s": 5.3,
+          "rss_bytes": 294584320
+        },
+        "film": {
+          "real_s": 31.07,
+          "rss_bytes": 211582976
+        }
+      },
+      "mp4": {
+        "anden-plano": "af0c607f0e6c47ebb36ba5992d5286b697e0df825159e89a9097a6623206c597",
+        "anden-base": "2688c646c5c7134ba74f8dd119852ddd90807a7b2148aa7facbf3b85a8480432",
+        "anden": "2954b7f05520364507310581de88ed37330c14f1092c31473fe4b81289060b81"
+      },
+      "geometry": {
+        "frames": 160,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.98393188346943,
+          "left": 384,
+          "span": 512,
+          "target": null,
+          "top": 4,
+          "x": -32
+        },
+        "min_contrast": [
+          0.163604,
+          0.97684
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "audit": {
+        "frames": 160,
+        "changed_frames": 160,
+        "changed_pixels": 167840,
+        "peak_pixels": 1049,
+        "peak_limit": 8192,
+        "empty": false,
+        "outside": 0,
+        "eyes": [
+          131146,
+          152584
+        ],
+        "mouth": 447396,
+        "opaque": 27309648,
+        "aac_packets": 376,
+        "reference": [
+          {
+            "tick": 0,
+            "pixels": 1049,
+            "mae_before": 27.819510645058788,
+            "mae_after": 0.12043215761042263
+          },
+          {
+            "tick": 23,
+            "pixels": 1049,
+            "mae_before": 28.431839847473785,
+            "mae_after": 0.15919923736892277
+          },
+          {
+            "tick": 54,
+            "pixels": 1049,
+            "mae_before": 30.747060692723228,
+            "mae_after": 0.15379726723863998
+          },
+          {
+            "tick": 76,
+            "pixels": 1049,
+            "mae_before": 29.967588179218303,
+            "mae_after": 0.12774070543374644
+          },
+          {
+            "tick": 130,
+            "pixels": 1049,
+            "mae_before": 28.65395614871306,
+            "mae_after": 0.13536701620591038
+          },
+          {
+            "tick": 159,
+            "pixels": 1049,
+            "mae_before": 27.90435335239911,
+            "mae_after": 0.12043215761042263
+          }
+        ],
+        "reference_pixels": 6294,
+        "mae_before": 28.920718144264377,
+        "mae_after": 0.1361614235780108
+      }
+    },
+    "sala": {
+      "actor": "f100924ea358c7fab043e5e6e7b70b3769c3aa78dbd8790e7dd4e6b002b19a1c",
+      "take": "18fba229bf8e5e510032f4314bf248d615e86d218bb6c772d96600b2306d865f",
+      "night": "dec845b108a4c0b00bd44c1b9932d8c04c821fc9886635fb685a7487bbbde1cd",
+      "cloth": {
+        "full": 1244,
+        "pixels": 1252,
+        "sha256": "a94877087da37364117d2aea9bcf4ffbc5e291b509402bb2e66f0bfe7d6a6d0f",
+        "version": "nex-cloth/1"
+      },
+      "times": {
+        "fotos": {
+          "real_s": 5.18,
+          "rss_bytes": 227557376
+        },
+        "film": {
+          "real_s": 32.7,
+          "rss_bytes": 224067584
+        }
+      },
+      "mp4": {
+        "sala-plano": "a5bb63431702e48f6fc2d308c0f6fff7c17a27035ec186ca79c901659c3917db",
+        "sala-base": "f59faf586c4bdc334f9a50a23cafbf4b4e2c00573e0e093a80ab04a55d160a34",
+        "sala": "a1b82a0296d861337503471d0f41338d9c8d7f855115ba072c09800d5533e0ac"
+      },
+      "geometry": {
+        "frames": 160,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.919560256888783,
+          "left": 384,
+          "span": 512,
+          "target": null,
+          "top": 4,
+          "x": -32
+        },
+        "min_contrast": [
+          0.102645,
+          0.902011
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "audit": {
+        "frames": 160,
+        "changed_frames": 160,
+        "changed_pixels": 167840,
+        "peak_pixels": 1049,
+        "peak_limit": 8192,
+        "empty": false,
+        "outside": 0,
+        "eyes": [
+          131146,
+          152584
+        ],
+        "mouth": 447396,
+        "opaque": 27309648,
+        "aac_packets": 376,
+        "reference": [],
+        "reference_pixels": 0,
+        "mae_before": null,
+        "mae_after": null
+      }
+    },
+    "jazz": {
+      "actor": "00d9ae52e619fda63af9782615765285c928cc7d0fdf7329683ad1351cb8aeb0",
+      "take": "6353ffc55b0cecfdcb1fac0ce6f602baecb25529467d91a9e45eba1523b61317",
+      "night": "cb914944b7cac944b0e6f9eb5107ab0163995f9cf46d915bbaff560c53eaf3ef",
+      "cloth": {
+        "full": 1205,
+        "pixels": 1212,
+        "sha256": "8b44fb7625045506d06c869fee55de7b671fd714d690979bf29669b399efc8da",
+        "version": "nex-cloth/1"
+      },
+      "times": {
+        "fotos": {
+          "real_s": 4.17,
+          "rss_bytes": 268976128
+        },
+        "film": {
+          "real_s": 26.0,
+          "rss_bytes": 242827264
+        }
+      },
+      "mp4": {
+        "jazz-plano": "65687f2247c356ccce7a9445985ee8a2d5cd19bd14ed7d6c4839e32adc4a73b9",
+        "jazz-base": "a80d57ddad5a0c2dd1a5deee15bc0952dfa9ff72a402bb123345c3286870c16a",
+        "jazz": "c9e4f725038e1d93e3faf5cf5cff15602f95a84a56a91f569e214f7bfb139d40"
+      },
+      "geometry": {
+        "frames": 160,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.9866469956449623,
+          "left": 384,
+          "span": 512,
+          "target": null,
+          "top": 4,
+          "x": -32
+        },
+        "min_contrast": [
+          0.078563,
+          0.98109
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "audit": {
+        "frames": 160,
+        "changed_frames": 160,
+        "changed_pixels": 142493,
+        "peak_pixels": 893,
+        "peak_limit": 8192,
+        "empty": false,
+        "outside": 0,
+        "eyes": [
+          142186,
+          152759
+        ],
+        "mouth": 397505,
+        "opaque": 30120088,
+        "aac_packets": 376,
+        "reference": [
+          {
+            "tick": 0,
+            "pixels": 891,
+            "mae_before": 28.655069210624767,
+            "mae_after": 0.10475121586232697
+          },
+          {
+            "tick": 23,
+            "pixels": 892,
+            "mae_before": 28.860239162929744,
+            "mae_after": 0.1031390134529148
+          },
+          {
+            "tick": 54,
+            "pixels": 891,
+            "mae_before": 26.778900112233444,
+            "mae_after": 0.15488215488215487
+          },
+          {
+            "tick": 76,
+            "pixels": 888,
+            "mae_before": 26.942942942942942,
+            "mae_after": 0.14414414414414414
+          },
+          {
+            "tick": 130,
+            "pixels": 890,
+            "mae_before": 28.340449438202246,
+            "mae_after": 0.10599250936329588
+          },
+          {
+            "tick": 159,
+            "pixels": 891,
+            "mae_before": 28.655069210624767,
+            "mae_after": 0.10475121586232697
+          }
+        ],
+        "reference_pixels": 5343,
+        "mae_before": 28.0394909227026,
+        "mae_after": 0.11959573273441887
+      }
+    },
+    "ines": {
+      "actor": "d78dda3ac8d4f47d2d6c6857e1aef7687852396b83005d13e3e2d3b4c66653bf",
+      "take": "05a31e871f33ad4e0713c15491a495b563aa1087b79d128a802ad20bb28c4450",
+      "night": "b8a27ed8431b186732e7b621139faf34dc34d492c4fb1bbfbbf51e4bfc8919ba",
+      "cloth": {
+        "full": 0,
+        "pixels": 0,
+        "sha256": "8a39d2abd3999ab73c34db2476849cddf303ce389b35826850f9a700589b4a90",
+        "version": "nex-cloth/1"
+      },
+      "times": {
+        "fotos": {
+          "real_s": 3.89,
+          "rss_bytes": 245760000
+        },
+        "film": {
+          "real_s": 37.12,
+          "rss_bytes": 197885952
+        }
+      },
+      "mp4": {
+        "ines-plano": "315477d9761cb242ecc4a17d810c1f4601564f99056d1e989c154f4e34a69e36",
+        "ines-base": "d7ecbf6fe385e26aad796768e593f21b8f09c33e39cedf34359dc12145fb02be",
+        "ines": "d7ecbf6fe385e26aad796768e593f21b8f09c33e39cedf34359dc12145fb02be"
+      },
+      "geometry": {
+        "frames": 280,
+        "photos": 8,
+        "camera": {
+          "contrast": 0.9620305559353242,
+          "left": 384,
+          "span": 512,
+          "target": null,
+          "top": 4,
+          "x": 0
+        },
+        "min_contrast": [
+          0.187521,
+          0.936781
+        ],
+        "min_focus": [
+          null,
+          null
+        ]
+      },
+      "audit": {
+        "frames": 280,
+        "changed_frames": 0,
+        "changed_pixels": 0,
+        "peak_pixels": 0,
+        "peak_limit": 8192,
+        "empty": true,
+        "outside": 0,
+        "eyes": [
+          311923,
+          282070
+        ],
+        "mouth": 1036950,
+        "opaque": 58248184,
+        "aac_packets": 658,
+        "reference": [],
+        "reference_pixels": 0,
+        "mae_before": null,
+        "mae_after": null
+      }
+    }
+  },
+  "images": {
+    "anden-before.png": "579b20a6722ebdcdd68b056bb88047e4f59db4a6a3b708f6fc55370371eeca0c",
+    "anden-after.png": "08828fc7a3de14da391de2a386d4dd8aa79915fc766925bbfaf2d2f1a078dfd1",
+    "jazz-before.png": "78b2a47edb583a050050e630ad96d60d6a9166905a4060585735c8bee2956b3f",
+    "jazz-after.png": "7ac5ed286e25effa854f6087e430342d447b57e138c04bb46dc5fded83ccb42d"
+  },
+  "files": {
+    "plano": "b5ca2c2e9468b956b9b2e1deb225dac80c75dc43d024a1e90d13e51d8f6d882c",
+    "tools/acting/cloth.py": "ebb2ba4cda4e153ee1f264610578928506227534250c748fedc627935dc1b04c",
+    "tools/acting/cloth.nex": "379b788ffbcb8d7be456a0ce9d27946131ae4398098f95c0d53cb1767e7e6076",
+    "tools/acting/panorama.py": "7547179c9c015f840ca10dad3721134d56c65d8db61560dd1d5efc57088e55be",
+    "tests/acting_cloth.py": "e5e432d587771ef1595d0283aa4ff42407b889471a4d1408f7b2627cf13921bd",
+    "tests/acting_cloth_reference.py": "ae5a023c2fcda17a72fec9ac9ac4480b5270e0bbc7f1c8d8f157d59cd66a5583",
+    "tests/acting_cloth_movie.py": "9cdd316bb15548d21e66a17f98250d8166868ff87a05de978ffd891bf7869bca"
+  },
+  "tokens": {
+    "tokens": {
+      "./plano estacion -ftmr 235956 -o fotos": 13,
+      "./plano estacion --fibra --tejido --reloj 23:59:56 --esfera 324,174,98 --foto 0,23,53,54,55,56,76,159 -o fotos": 49
+    },
+    "encoding": "o200k_base",
+    "matched": 8,
+    "cache_refusals": 3
+  },
+  "parche": {
+    "before": {
+      "png": {
+        "mae": 59.669270833333336,
+        "changed": 2560,
+        "peak": 95,
+        "different_ticks": 160
+      },
+      "h264": {
+        "mae": 59.92109375,
+        "changed": 2560,
+        "peak": 96,
+        "different_ticks": 160
+      },
+      "samples": [
+        [
+          27.5,
+          33.0,
+          39.5
+        ],
+        [
+          83.0,
+          91.5,
+          104.0
+        ]
+      ]
+    },
+    "after": {
+      "png": {
+        "mae": 0.0,
+        "changed": 0,
+        "peak": 0,
+        "different_ticks": 0
+      },
+      "h264": {
+        "mae": 0.8325520833333333,
+        "changed": 2117,
+        "peak": 5,
+        "different_ticks": 160
+      },
+      "samples": [
+        [
+          86.0,
+          0.0,
+          9.0
+        ],
+        [
+          86.0,
+          0.0,
+          9.0
+        ]
+      ]
+    },
+    "dial": {
+      "anden": {
+        "max_deg": 0.45083661988979884,
+        "frame": 67,
+        "mean_deg": 0.17994311059151258,
+        "deg_per_frame": 0.300112705702964,
+        "limit_deg": 3.0
+      },
+      "sala": {
+        "max_deg": 0.3122918276870905,
+        "frame": 14,
+        "mean_deg": 0.23679398168693827,
+        "deg_per_frame": 0.3001413307828854,
+        "limit_deg": 3.0
+      }
+    }
+  },
+  "escenarios": {
+    "matched": [
+      131146,
+      152584,
+      447396,
+      4662490
+    ],
+    "frames": 160,
+    "actor": "f100924ea358c7fab043e5e6e7b70b3769c3aa78dbd8790e7dd4e6b002b19a1c",
+    "different_plate": true
+  },
+  "numerico2": {
+    "packets": 1027,
+    "engines": 2,
+    "mirrored_scenes": 6
+  },
+  "guards": {
+    "allowed": 2,
+    "empty": true,
+    "refusals": [
+      "no improvement",
+      "no improvement",
+      "outside portrait",
+      "above garment",
+      "above garment",
+      "opaque actor",
+      "unanchored",
+      "unanchored",
+      "unanchored",
+      "excessive area",
+      "AAC payload",
+      "AAC clock"
+    ]
+  },
+  "opciones": {
+    "variants": [
+      "solo",
+      "borde"
+    ],
+    "matched": 8
+  }
+}

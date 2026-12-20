@@ -1,0 +1,49 @@
+# Opacity evidence for an interior strip of missing cloth.
+# Each sample packs observed RGB, nearest fabric, left, right, exterior, then
+# horizontal gap, vertical reach (interocular units / 255) and a valid bit.
+fn weight(x) {
+    let t=max(0,min(1,x));
+    return t*t*(3-2*t);
+}
+
+fn distance(p,i,offset) {
+    let j=0; let sum=0;
+    while j<3 {
+        let v=p[i+j]-p[i+j+offset];
+        sum=sum+v*v;
+        j=j+1;
+    }
+    return sqrt(sum);
+}
+
+fn cloth(p) {
+    let out=array(len(p)/6);
+    let i=0;
+    while i<len(p) {
+        if p[i+17]==255 {
+            # At a seam the closest spatial match may be the other
+            # material. Compare it with both sides of the same scanline.
+            let fabric=min(distance(p,i,3),min(distance(p,i,6),distance(p,i,9)));
+            let wall=distance(p,i,12);
+            # Ambiguous colour or a gap open to the skyline is not evidence.
+            let margin=weight((wall-fabric-24)/62);
+            let far=weight((wall-64)/70);
+            let width=weight((182-p[i+15])/32);
+            let reach=weight((168-p[i+16])/36);
+            let k=i/6;
+            out[k]=floor(255*margin*far*width*reach+.5);
+            out[k+1]=floor(255*margin+.5);
+            out[k+2]=floor(255*far+.5);
+        }
+        i=i+18;
+    }
+    return out;
+}
+
+fn main() {
+    let im=image_read("banks.png");
+    assert(im[0]>=6 && im[0]<=768 && im[0]%6==0);
+    assert(im[1]>=1 && im[1]<=256);
+    png("cloth.png",im[0]/6,im[1],cloth(im[2]));
+    return 0;
+}

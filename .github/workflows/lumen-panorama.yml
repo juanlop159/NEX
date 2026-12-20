@@ -1,7 +1,7 @@
 name: NEX wide portrait and audio packet verification on ARM
 on:
   push:
-    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro]
+    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro, beta/lumen-tejido]
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,6 +48,8 @@ jobs:
         run: |
           python tests/acting_panorama.py "$EXE" | tee output/plans.json
           python tests/acting_fiber.py "$EXE" | tee output/fiber-solver.json
+          python tests/acting_cloth.py "$EXE" | tee output/cloth-solver.json
+          python tests/acting_cloth_movie.py --self-test | tee output/cloth-guards.json
           python tests/acting_fiber_identity.py --self-test | tee output/fiber-guards.json
           python tests/acting_dial.py "$EXE" | tee output/dial-solver.json
           python tests/acting_dial_movie.py --self-test | tee output/dial-guards.json
@@ -60,7 +62,7 @@ jobs:
           line='der17 alerta izq15 duda frente sonrie cuerdas'
           subject=Luz
           set_args=(--place 'small jazz club stage, grand piano, amber lamps, midnight')
-          if [[ "$GITHUB_REF" == refs/heads/beta/lumen-esfera || "$GITHUB_REF" == refs/heads/beta/lumen-reflejo-giro ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/beta/lumen-esfera || "$GITHUB_REF" == refs/heads/beta/lumen-reflejo-giro || "$GITHUB_REF" == refs/heads/beta/lumen-tejido ]]; then
             subject='adult woman, short curly black hair, red scarf, dark wool coat'
             line='izq16 duda der17 alerta frente calma piano'
             set_args=(--rain --side -1 --place 'railway station, brass clock, amber light, midnight')
@@ -103,7 +105,7 @@ jobs:
           assert after>before
           PY
       - name: Check the projected dial across midnight in all PNG and H.264 frames
-        if: github.ref == 'refs/heads/beta/lumen-esfera' || github.ref == 'refs/heads/beta/lumen-reflejo-giro'
+        if: github.ref == 'refs/heads/beta/lumen-esfera' || github.ref == 'refs/heads/beta/lumen-reflejo-giro' || github.ref == 'refs/heads/beta/lumen-tejido'
         run: |
           ./plano shot -fmr 235956 -c track -o instants | tee output/instants.json
           /usr/bin/time -v -o output/dial.time ./plano shot -fr 235956 -c track -o dial | tee output/dial-run.json
@@ -126,6 +128,28 @@ jobs:
             --weights "$RUNNER_TEMP/models" --nex "$EXE" -o previous | tee output/previous.json
           cp previous/film.mp4 output/previous.mp4
           python tests/acting_turn_eyes.py "$EXE" shot/noche previous shot/toma | tee output/turn-eyes.json
+      - name: Compare recovered cloth with a replay before background compositing
+        if: github.ref == 'refs/heads/beta/lumen-tejido'
+        run: |
+          python tests/acting_cloth_reference.py "$EXE" shot/noche shot/toma original \
+            --weights "$RUNNER_TEMP/models" --frames 0,23,54,76,130,159 | tee output/opaque.json
+          ./plano shot -r 235956 -o plain | tee output/plain.json
+          ./plano shot -ftmr 235956 -c weave -o inspection | tee output/cloth-preview.json
+          /usr/bin/time -v -o output/cloth.time ./plano shot -ftr 235956 -c weave -o coat | tee output/cloth-run.json
+          cp coat/result.json output/cloth.json
+          cp coat/film.mp4 output/cloth.mp4
+          cp original/frame_076.png output/opaque.png
+          cp coat/frame_076.png output/cloth.png
+          python tests/acting_panorama.py "$EXE" --match shot/noche shot/toma inspection coat | tee output/cloth-geometry.json
+          python tests/acting_cloth_movie.py "$EXE" shot/noche shot/toma plain dial coat \
+            --reference original | tee output/cloth-audit.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          audit=json.loads(Path('output/cloth-audit.json').read_text())
+          assert audit['frames']==160 and audit['changed_frames'] and audit['outside']==0
+          assert audit['reference_pixels'] and audit['mae_after']<audit['mae_before']
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
