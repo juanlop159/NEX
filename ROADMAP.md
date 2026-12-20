@@ -391,3 +391,12 @@ poses, the frozen regression suite and host parity before enabling it by default
 control frames and the 15 new blink hashes on both hosts. Address Iria's
 second fold, Inés's exposed lower iris and Ciro's straight release. Repeat
 blinded evaluation on other shot timings before considering promotion.
+
+[Bundled night take](tools/lumen/MIRADA.md#prueba-sin-descargar-modelos) uses
+eleven pinned inputs from run 50574183579. Compare the lossless sheet with
+both full RGB takes and retain every independent eye and sound check. A
+separate penumbra pilot won 7 of 9 development pairs and 6 of 9 held-out
+pairs in two blind synthetic reviews of still sequences. It lost all three
+pairs for Luz, failing the per-actor criterion. Keep it out of the renderer.
+Check the duplicate lash on Nai and the flash on reopening before another
+blind test with a new motion path and new actors.

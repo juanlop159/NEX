@@ -1,0 +1,58 @@
+{
+  "control": "4fda14bfb632ea813a2a50555508a61cf4defd0b420b280acf8f743f0c841fc5",
+  "host": {
+    "threads": 4,
+    "torch": "2.8.0+cpu"
+  },
+  "identity": {
+    "backend": "cpu",
+    "base": "5f3a43e191a66ed9160111519daf2e66dfe2f098861a8c41810ddf9b00ec1c76",
+    "hidden": 79,
+    "mask": "579e53c152c5d2578e6f62ccb4fdacf154bc2499d88ac9d6baed80612ec2a7b0",
+    "nex": "2fd65babf0ce1380bfd88d8d8dd5a0309e6146b8532f247bddc123927c0126cf",
+    "plate": "bc29633a1885b63c8a3397ecd7f96f76e2dc87d13fb1855b974c22272f0e7128",
+    "request": {
+      "job": {
+        "guidance": 5.2,
+        "height": 512,
+        "negative": "deformed face, duplicate eyes, double face, extra ear, illustration, lettering, open mouth, blur, watermark",
+        "prompt": "close up portrait of one adult man with short dark brown hair, short beard, charcoal wool coat, three quarter view facing left, anatomically correct, realistic skin and hair texture, film photograph, night",
+        "regions": [],
+        "seed": 8391,
+        "steps": 16,
+        "width": 768
+      },
+      "start": 7,
+      "yaw": -32
+    },
+    "source": {
+      "base": "15cf2902b508f664822d72d8823576e6e69541bab93da6b6e9aeae928749a898",
+      "mesh.py": "9ed7511bde6aba5de044d06579fc532c9449b368f0bb3b84a531b8053bb55a99",
+      "sculpt.py": "7f27688405e8df37febff4b95303c51f7e701d9685661b84ff138843ff7edf3f",
+      "shell.nex": "169ac2aa6bf4bdcb76d34866ff9f29bdf2439dfd8e7a6ce99067ab25fa9de988"
+    },
+    "version": "nex-orbit-key/1",
+    "weights": {
+      "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+      "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+      "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+    }
+  },
+  "locked": 5165,
+  "matte": "e579659e03f50be0320489ef4e8c09239da491b18d5cd72cc0f941d2ad6eb3f5",
+  "plate_steps": 58,
+  "png": "7b5ef250d641810bd68f640978b00f6406a9a78d1faa9d617f661d9a069e9155",
+  "rss_bytes": 2570661888,
+  "seconds": 950.9367085810002,
+  "sha256": "9c68a58bc7aaaf118e754dd68d733118a488b2ddced3e0d880f665f5212fde72",
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "cca900c05c16f1d105d7c2a27b40e9347b3a77f4a35ec73cc1536a8dbe93f2e8",
+      "positive_prompt_sha256": "19c9272e2666c34bff236e92c6af978f237e8e0f53574a008b62522154a5740c",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 67
+}

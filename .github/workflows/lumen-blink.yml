@@ -1,11 +1,10 @@
 name: NEX blink material
 on:
   push:
-    branches: [beta/lumen-pestanas]
+    branches: [beta/lumen-pestanas, beta/lumen-umbral]
     paths: ['.github/workflows/lumen-blink.yml', 'muestra', 'ojos', 'tools/lumen/**', 'tests/lumen_*.py']
   workflow_dispatch:
 permissions:
-  actions: read
   contents: read
 env:
   NEX_NO_UPDATE: '1'
@@ -37,25 +36,25 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_review_sheet.py "$EXE" | tee evidence/layout.json
+          python tests/lumen_reuse.py | tee evidence/guards.json
           python tests/lumen_lashes.py "$EXE" | tee evidence/schedule.json
           python tests/lumen_moment.py "$EXE" | tee evidence/windows.log
           python tests/lumen_cues.py "$EXE" | tee evidence/cues.json
           python tests/lumen_linear.py | tee evidence/linear.json
-      - name: Check the archived Ubuntu ARM64 input before opening it
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check the pinned Ubuntu ARM64 input and the compact command
         run: |
-          gh api repos/juanlop159/NEX/actions/artifacts/17347416601/zip > input.zip
-          echo '987b58c430a688a18c56eba499b4e75aca5c09be4ee12af27d34b86f58bd211e  input.zip' | sha256sum -c -
-          unzip -q input.zip -d parent
-          test "$(cat parent/NEX/NEX/output/commit.txt)" = 7f56831a2201541ce25e6560be390e98a03dbeef
+          (cd tools/lumen/iria && echo '86248fb6aeced557b427541f88fce319aad2f007dce54319d19ae42bf51a9121  SHA256SUMS' | sha256sum -c - && sha256sum -c SHA256SUMS)
+          ./muestra --demo -o demo | tee evidence/demo.json
       - name: Render both takes and interrupt between two closed frames
         run: |
-          scene=parent/NEX/NEX/output/set
-          cast=parent/_temp/cast
+          scene=tools/lumen/iria/set
+          cast=tools/lumen/iria/cast
           ctrl=$scene/scene/control
           args=("$scene" --video --cache "$cast" --nex "$EXE" --mirada 'cerca@acento,cerca@regreso:65')
-          /usr/bin/time -v -o evidence/pairs.time ./muestra "${args[@]}" cierres -o evidence/pairs | tee evidence/pairs.json
+          /usr/bin/time -v -o evidence/pairs.time python tests/lumen_reuse.py --job "$EXE" "$scene" "$cast" cierres evidence/pairs | tee evidence/pairs.json
+          python tests/lumen_reuse.py --job "$EXE" "$scene" "$cast" partitura evidence/score | tee evidence/score.json
+          diff -r demo evidence/pairs
           /usr/bin/time -v -o evidence/base.time ./ojos "${args[@]}" -o base
           python tests/lumen_eyes.py "$EXE" --job base "$ctrl" "$scene/turn" | tee evidence/legacy.log
           /usr/bin/time -v -o evidence/start.time ./ojos "${args[@]}" --pestanas --pause 71 -o blink
@@ -70,6 +69,7 @@ jobs:
           cmp evidence/audio.json evidence/verify.json
           python tests/lumen_rgb.py blink/turn evidence/archive --write --base base/turn | tee evidence/reconstruct.json
           python tests/lumen_lashes.py "$EXE" --jobs base blink "$ctrl" "$cast" "$scene/kit" --checkpoint evidence/pause.json --pairs evidence/pairs | tee evidence/checks.jsonl
+          python tests/lumen_review_sheet.py "$EXE" --job evidence/pairs base/turn blink/turn | tee evidence/regions.json
           python tests/lumen_lashes.py "$EXE" --host evidence/archive | tee evidence/host.json
       - uses: actions/upload-artifact@v4
         if: always()

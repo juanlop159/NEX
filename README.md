@@ -4,6 +4,8 @@
 <p align="center"><b>Program beyond limits.</b></p>
 <p align="center"><a href="README.es.md">Español</a> · <a href="LICENSE">Apache 2.0</a> · <a href="https://github.com/juanlop159/NEX/releases">FORGE 0.0.11 — development preview</a></p>
 
+[Try the night scene with sound](tools/lumen/MIRADA.md#prueba-sin-descargar-modelos) on this beta branch. With Go 1.23, Python 3.11, NumPy, Pillow, OpenCV and FFmpeg with ffprobe installed, run `sh build.sh --scene` and `./muestra --demo -o pairs`. Open `pairs/ojos.png` and compare both clips in `pairs/70`. This edits a bundled synthetic performance without downloading model weights.
+
 ## Development atlas
 
 [![Evidence-linked NEX development register](assets/atlas.png)](ROADMAP.md)

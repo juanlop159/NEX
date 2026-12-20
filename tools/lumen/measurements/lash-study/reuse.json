@@ -1,0 +1,91 @@
+{
+  "host": "Apple M4, darwin-arm64",
+  "source": "Ubuntu ARM64 run 50574183579, Iria and Eli",
+  "compiler_sha256": "33b13ce935868b59bd51a4fa97e3ea031a62ea5ec128d8ad46ea5bd7161ddf4b",
+  "control_commit": "2a1c281620736f37b34bdd5d2b3b330f0c34ecb5",
+  "task": "./muestra set cierres --video --cache cast --mirada cerca@acento,cerca@regreso:65 -o pares",
+  "order": [
+    "control",
+    "reuse",
+    "reuse",
+    "control",
+    "control",
+    "reuse"
+  ],
+  "scope": "CLI wall clock and peak RSS per process via /usr/bin/time -l on shared host. Call counts in separate runs. Both versions timed before adding the command shortcut.",
+  "control": {
+    "runs": [
+      {
+        "seconds": 36.75,
+        "rss_bytes": 258506752
+      },
+      {
+        "seconds": 40.09,
+        "rss_bytes": 270630912
+      },
+      {
+        "seconds": 47.21,
+        "rss_bytes": 243466240
+      }
+    ],
+    "median_seconds": 40.09,
+    "max_rss_bytes": 270630912,
+    "instrumented_calls": {
+      "calibrate": 2,
+      "cornea": 90,
+      "lid": 30,
+      "audio": 6
+    }
+  },
+  "reuse": {
+    "runs": [
+      {
+        "seconds": 29.65,
+        "rss_bytes": 265437184
+      },
+      {
+        "seconds": 27.57,
+        "rss_bytes": 264896512
+      },
+      {
+        "seconds": 20.0,
+        "rss_bytes": 274923520
+      }
+    ],
+    "median_seconds": 27.57,
+    "max_rss_bytes": 274923520,
+    "instrumented_calls": {
+      "calibrate": 1,
+      "cornea": 45,
+      "lid": 30,
+      "audio": 3
+    }
+  },
+  "median_seconds_saved_pct": 31.23,
+  "verified_outputs_per_pair": 18,
+  "extra_modes_verified": [
+    "--lids-only",
+    "--skin"
+  ],
+  "review": {
+    "rows": 15,
+    "changed_pixels": 44520,
+    "source_pixels": 33454080,
+    "sheet_pixels": 517024,
+    "width": 428,
+    "height": 1208,
+    "sha256": "15109725592a50d2c87f224ec2b8ecd37d2e4d7256b16eff989eea895413a9cc",
+    "png_bytes": 461034,
+    "frame_pixels": 278784,
+    "changed_frame_pixels": 8363520,
+    "focus_only_pixels": 1672704
+  },
+  "commands_only": {
+    "encoding": "o200k_base",
+    "six_lines": 203,
+    "six_without_separators": 198,
+    "paired": 28,
+    "demo": 8,
+    "demo_invocation": "./muestra --demo -o pares"
+  }
+}

@@ -6,6 +6,8 @@
 
 [Lumen · beta de imagen, video y sonido](tools/lumen/README.md) incluye un visor local, instrucciones para asistentes y las pruebas con giros de cabeza bajo luz nocturna.
 
+[Prueba el giro nocturno con sonido](tools/lumen/MIRADA.md#prueba-sin-descargar-modelos) en esta beta. Con las dependencias de la guía instaladas, ejecuta `sh build.sh --scene` y `./muestra --demo -o pares`. Abre `pares/ojos.png` y los dos clips de `pares/70`. Se usa una actuación sintética incluida en la rama.
+
 ## Atlas de desarrollo
 
 [![Registro de desarrollo de NEX con evidencia](assets/atlas.png)](ROADMAP.md)

@@ -2,6 +2,34 @@
 
 Beta para una [toma nocturna ya generada](TOMA.md). La opción habitual de [ojos](OJOS.md) sigue disponible. Si la prioridad es un rostro convincente, empieza por la mirada de escena. La mirada al objetivo todavía puede dejar una zona gris o parecer lateral.
 
+## Prueba sin descargar modelos
+
+Usa esta rama, Go 1.23, Python 3.11 con NumPy, Pillow y OpenCV, FFmpeg con H.264 y ALAC y ffprobe. Desde la raíz, con una carpeta de salida nueva, ejecuta en macOS Apple silicon o Linux x86-64 con terminal y permiso para ejecutar código.
+
+```sh
+sh build.sh --scene
+./muestra --demo -o pares
+```
+
+El ejemplo usa una escena sintética de Iria y Eli, de 14 segundos. Incluye [once archivos verificados](iria/SHA256SUMS) que ocupan 14 MB y proceden de [Ubuntu ARM64](https://github.com/juanlop159/NEX/actions/runs/50574183579). Se comparan dos tratamientos de los párpados, con el mismo giro, la misma mirada al acento de la música y la misma atenuación del reflejo al volver. No requiere pesos, una cuenta o una nueva difusión. Con las dependencias instaladas funciona sin red.
+
+Puedes pedirle esto a tu asistente con terminal.
+
+> Compila NEX con `sh build.sh --scene` y ejecuta `./muestra --demo -o pares`. Revisa primero `pares/ojos.png`. Localiza un parpadeo que delate la animación. Devuelve los dos clips con sonido de ese par y señala el cuadro exacto en `ojos.json`.
+
+![Comparación a resolución original, tres cierres con cinco instantes cada uno](measurements/lash-study/ojos.png)
+
+A la izquierda se ve el control. A la derecha, las pestañas experimentales. Lee de arriba abajo. Cada bloque mantiene un encuadre fijo mientras la cabeza gira. En la toma de ejemplo los bloques corresponden a los cuadros 19, 70 y 170. En `ojos.json`, `focus` indica la carpeta y `tick` el cuadro de la película a 20 fps, empezando por cero. Los extremos derechos e inferiores del recorte son exclusivos. Para juzgar la transición, el resto de la cara y la mezcla abre los clips completos.
+
+[Mediciones del piloto](measurements/lash-study/reuse.json) en Apple M4
+
+- El [programa NEX](blink_sheet.nex) encuadra los cambios RGB antes de comprimir. Los 44 520 píxeles modificados de los 15 pares aparecen en la hoja de 428 × 1208 sin reescalar. Los 120 cuadros de los seis clips suman 33 454 080 píxeles. La hoja omite el resto de la escena y los instantes idénticos.
+- La orden de la demo usa 8 tokens de texto con `o200k_base`. La orden explícita usa 28 y el bloque de seis órdenes usa 203 con los cinco saltos de línea o 198 sin ellos. El ejemplo fija la escena y los parámetros. Aquí se excluyen los adjuntos, la conversación y la respuesta.
+- La revisión de cierres reutiliza los 45 cuadros abiertos y tres mezclas solo dentro de la misma ejecución. Comprueba la luz de cada gesto, los materiales comunes y las huellas de entrada y salida. Una partitura que cambia la mirada conserva dos cálculos separados.
+- En tres ejecuciones alternadas por versión, la mediana del comando explícito bajó de 40.09 a 27.57 s. El pico RSS más alto subió de 258.1 a 262.2 MiB. Los 18 archivos multimedia resultaron idénticos byte por byte. Es una medición en una máquina compartida.
+
+La demo equivale a la orden de abajo usando `tools/lumen/iria/set` y `tools/lumen/iria/cast`. Para cambiar la mirada o elegir otro instante, usa directamente los argumentos de la toma. Para comprobar el origen contra una copia conservada del artefacto 17347416601 usa `python3 tests/lumen_sample.py scene.zip`. Esta comprobación adicional necesita el ZIP original de GitHub.
+
 ## Cierres
 
 Pide a un asistente con terminal que compare los parpadeos durante el giro y al regresar al personaje. Para reproducir la prueba con una [toma portátil de Iria y Eli](https://github.com/juanlop159/NEX/actions/runs/50574183579), usa la carpeta de la escena como `set` y la de reparto como `cast`. En una sesión nueva con este código y el entorno de Toma ejecuta lo siguiente.
