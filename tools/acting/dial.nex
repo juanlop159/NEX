@@ -1,0 +1,109 @@
+# Headless platform clock. Draw enamel, minute track and turned brass once.
+# An absolute 20 Hz timeline makes any order of stills reproducible.
+use "../../lib/json.nex";
+use "../../art/sketch/font.nex";
+
+fn dial_ink(n) {
+    let ink=array(n*n);
+    let font=font_new();
+    let r=n*.5;
+    let i=1;
+    while i<=60 {
+        let a=6.283185307179586*i/60;
+        let u=sin(a); let v=0-cos(a);
+        let start=.785;
+        let width=.0056;
+        if i%5==0 {
+            start=.735; width=.014;
+            let s=text(i/5);
+            let cap=.169*r;
+            let x=r+.596*r*u-.5*len(s)*.81*cap;
+            draw_text(ink,n,n,font,s,x,r+.596*r*v+.50*cap,cap,0,.0128*r,.81);
+        }
+        stroke(ink,n,n,r+r*start*u,r+r*start*v,r+r*.818*u,r+r*.818*v,r*width);
+        i=i+1;
+    }
+    return ink;
+}
+
+fn code8(x) {return min(255,max(0,floor(x+.5)));}
+fn lobe(x) {
+    let t=max(x,0); t=t*t; t=t*t; t=t*t;
+    return t*t;
+}
+fn dial_face(n,warm) {
+    let ink=dial_ink(n);
+    let rgb=array(n*n*3);
+    let y=0;
+    while y<n {
+        let x=0;
+        let v=(2*y+1)/n-1;
+        while x<n {
+            let i=y*n+x; let u=(2*x+1)/n-1;
+            let r=sqrt(u*u+v*v);
+            let key=(0-.6*u-.8*v);
+            let red=18; let green=16; let blue=14;
+            if r<.842 {
+                # Ambient occlusion near the inner lip and slight falloff.
+                let shade=1-.085*r*r+.036*key-.24*exp((r-.842)*61);
+                let band=v+.22*u+.48;
+                let glare=13*exp(0-38*band*band);
+                let pigment=(1-ink[i])*shade;
+                red=26+pigment*(195+18*warm)+glare;
+                green=26+pigment*(197-4*warm)+glare;
+                blue=24+pigment*(184-40*warm)+glare;
+            } else {
+                if r<.992 {
+                    # A convex rim between two turned steps. Sample the
+                    # normal against a warm strip light and a cool fill.
+                    let f=(r-.919)*15;
+                    let z=sqrt(max(0,1-f*f));
+                    let q=f*key/r;
+                    let sun=lobe(.82*z+.572*q);
+                    let fill=lobe(.62*z-.784*q);
+                    let polish=sin(650*r+u*3);
+                    let value=.27+.15*key+.16*z+.32*sun+.09*fill+.028*polish;
+                    if r<.859 || r>.981 {value=value*.49;}
+                    if (r>.864 && r<.878) || (r>.958 && r<.966) {value=value*1.26;}
+                    red=15+222*value+40*sun;
+                    green=13+149*value+76*sun+16*fill;
+                    blue=14+68*value+82*sun+35*fill;
+                }
+            }
+            rgb[3*i]=code8(red);
+            rgb[3*i+1]=code8(green);
+            rgb[3*i+2]=code8(blue);
+            x=x+1;
+        }
+        y=y+1;
+    }
+    png("face.png",n,n,rgb);
+    return 0;
+}
+
+fn main() {
+    let request=json_parse(read("dial.json"));
+    assert(len(request)==4);
+    let start=request[0]; let frames=request[1];
+    let size=request[2]; let warm=request[3];
+    assert(start==floor(start) && start>=0 && start<86400);
+    assert(frames==160 || frames==280);
+    assert(size==0 || size==128 || size==384);
+    assert(warm==0 || warm==1);
+    if size>0 {dial_face(size,warm);}
+    let k=0;
+    while k<frames {
+        let ticks=(start*20+k)%1728000;
+        let hand=array(8);
+        hand[0]=k; hand[1]=ticks;
+        let j=0; let period=864000;
+        while j<3 {
+            let angle=6.283185307179586*(ticks%period)/period;
+            hand[2+j*2]=sin(angle); hand[3+j*2]=0-cos(angle);
+            if j==0 {period=72000;} else {period=1200;}
+            j=j+1;
+        }
+        print(hand); k=k+1;
+    }
+    return 0;
+}

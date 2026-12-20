@@ -1,7 +1,7 @@
 name: NEX wide portrait and audio packet verification on ARM
 on:
   push:
-    branches: [beta/lumen-panorama, beta/lumen-hebra]
+    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera]
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,15 +47,23 @@ jobs:
           python tests/acting_panorama.py "$EXE" | tee output/plans.json
           python tests/acting_fiber.py "$EXE" | tee output/fiber-solver.json
           python tests/acting_fiber_identity.py --self-test | tee output/fiber-guards.json
+          python tests/acting_dial.py "$EXE" | tee output/dial-solver.json
+          python tests/acting_dial_movie.py --self-test | tee output/dial-guards.json
           python tests/acting_contour.py "$EXE" | tee output/contour.json
           python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
           python tests/acting_shoot.py "$EXE"
           python tests/neural_provision.py --download "$RUNNER_TEMP/models"
-      - name: Generate the original performance at the verified jazz seed
+      - name: Generate the original performance from text
         run: |
           line='der17 alerta izq15 duda frente sonrie cuerdas'
-          /usr/bin/time -v -o output/film.time ./rueda Luz "$line" --seed 5957 \
-            --place 'small jazz club stage, grand piano, amber lamps, midnight' \
+          subject=Luz
+          set_args=(--place 'small jazz club stage, grand piano, amber lamps, midnight')
+          if [[ "$GITHUB_REF" == refs/heads/beta/lumen-esfera ]]; then
+            subject='adult woman, short curly black hair, red scarf, dark wool coat'
+            line='izq16 duda der17 alerta frente calma piano'
+            set_args=(--rain --side -1 --place 'railway station, brass clock, amber light, midnight')
+          fi
+          /usr/bin/time -v -o output/film.time ./rueda "$subject" "$line" --seed 5957 "${set_args[@]}" \
             --cine --contorno --cpu 58 --weights "$RUNNER_TEMP/models" -o shot | tee output/run.json
           python tests/acting_shoot.py "$EXE" --result shot | tee output/verified.json
           cp shot/toma/film.mp4 shot/toma/result.json shot/toma/resonance.wav output/
@@ -92,6 +100,16 @@ jobs:
           before,after=json.loads(Path('output/strand-geometry.json').read_text())['min_contrast']
           assert after>before
           PY
+      - name: Check the projected dial across midnight in all PNG and H.264 frames
+        if: github.ref == 'refs/heads/beta/lumen-esfera'
+        run: |
+          ./plano shot -fmr 235956 -c track -o instants | tee output/instants.json
+          /usr/bin/time -v -o output/dial.time ./plano shot -fr 235956 -c track -o dial | tee output/dial-run.json
+          cp dial/result.json output/dial.json
+          cp dial/film.mp4 output/dial.mp4
+          cp dial/frame_080.png output/midnight.png
+          python tests/acting_panorama.py "$EXE" --match shot/noche shot/toma instants dial | tee output/dial-geometry.json
+          python tests/acting_dial_movie.py "$EXE" shot/noche shot/toma fiber dial | tee output/dial-audit.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

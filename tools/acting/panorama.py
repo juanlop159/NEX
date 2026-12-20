@@ -106,6 +106,7 @@ class View:
         head,protect=rigged_head(target[2],matte(nex,scene))
         self.model=Volume(head,protect,actor)
         self.fiber=None
+        self.clock=None
         self.motion=response(nex,signals[:,4])[:-1]
         self.signals=signals[:-1]
         self.turns=self.signals[:,4]
@@ -274,7 +275,8 @@ class Lens:
         old=view.frame(k)
         actor=self.linear[old]
         a=view.mask(k)
-        canvas=self.base.copy()
+        base=self.base if view.clock is None else view.clock.paint(self.base,k)
+        canvas=base.copy()
         layer=np.zeros((H,W),'f')
         layer[:,self.region]=a[:H,self.square]
         left=self.x>0
@@ -291,7 +293,7 @@ class Lens:
             expose(canvas[:,side],self.rain[k],float(view.signals[k,2]),layer[:,side])
         # The PNG is already premultiplied over the original night with
         # its weather exposed. Exchange only the transmitted background.
-        delta=self.base[:,self.region]-view.plate.background[:H,self.square]
+        delta=base[:,self.region]-view.plate.background[:H,self.square]
         area=layer[:,self.region,None]
         mixed=actor[:H,self.square]+delta*(1-area)
         # Do not amplify 8-bit rounding noise when a bright background
@@ -313,7 +315,7 @@ class Lens:
             field=cv2.remap(view.fiber,full(uv)[:H,self.square]-.5,None,cv2.INTER_LINEAR,
                             borderMode=cv2.BORDER_REPLICATE)
             rain=0 if self.rain is None else weather[:H,self.square]
-            active=transmit(dest,self.base[:,self.region],area[:,:,0],field,rain)
+            active=transmit(dest,base[:,self.region],area[:,:,0],field,rain)
             require(int(active.sum())<=H*W//20,'uncertain projected hair support')
             if self.rain is not None and active.any():
                 # Foreground rain is unchanged. Rear drops become visible
@@ -329,7 +331,7 @@ class Lens:
             spill=cv2.remap(self.trim,full(uv[:29])[:56]-.5,None,cv2.INTER_LINEAR)
             band=out[:56,self.region]
             m=spill[:,self.square,None]*area[:56]
-            sky=self.base[:56,self.region].copy()
+            sky=base[:56,self.region].copy()
             if self.rain is not None:
                 sky+=weather[:56,self.square]
             band[:]=rgb8((self.linear[band]*(1-m)+sky*m)**(1/2.2))
