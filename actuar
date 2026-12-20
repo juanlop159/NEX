@@ -20,6 +20,7 @@ from chart import Chart,HERE,Image,content,control,digest,m,np,require
 from finish import export,validate
 from jaw import JawMesh,weights,programs,CenteredJaw,influence,lower_face
 from light import Material
+from silhouette import relight
 from night import Night
 from eyelid import Eyelids
 from cap import Cornea
@@ -94,6 +95,14 @@ def render(a):
     ident=dict(version='nex-ensemble/1',directed=not a.natural,compiler=digest(a.nex),original=j['source'],
                eyes=digest(a.eyes/'turn/result.json'),jaw=digest(a.jaw/'result.json'),
                script=digest(Path(__file__)))
+    if a.solapa:
+        # The two passes must differ only in angular support. Do not mix
+        # original sets, decoders, compiler versions or different actors.
+        whole=receipt(a.entero)
+        require('arc' not in whole['identity'] and 'arc' in j and
+                dict(whole['identity'],arc=j['arc'])==j and whole['audio']['stems']==ref['audio']['stems'],
+                'expected matching unrestricted jaw')
+        ident.update(whole=digest(a.entero/'result.json'),silhouette=digest(HERE/'silhouette.py'))
     a.out.mkdir()
     items=[]
     changed=[]
@@ -111,6 +120,7 @@ def render(a):
             arc=influence(a.nex)
             require(j['arc']==content(arc.tolist()),'different lateral weight')
             ident['arc']=j['arc']
+            unrestricted=JawMesh(body.mesh,gain)
             body.mesh=CenteredJaw(body.mesh,gain,arc)
         else:
             body.mesh=JawMesh(body.mesh,gain)
@@ -139,6 +149,12 @@ def render(a):
                 require(item['role']==row[0] and item['yaw']==row[1],'different shot')
             before=raw(source,ref,k)
             after=raw(a.jaw,jaw,k)
+            if a.solapa:
+                record=whole['frames'][k]
+                require(record['yaw']==row[1] and record['role']==row[0],'different full pose')
+                face=raw(a.entero,whole,k)
+                if int(row[0])!=0 or row[1]==0:
+                    require(np.array_equal(face,before),'different stationary pose')
             if not a.natural:
                 assert eyes['frames'][k]['eyes']['input']==night['frames'][k]['sha256']
                 assert eyes['frames'][k]['eyes']['changed']==int((expected!=base).any(-1).sum())
@@ -152,7 +168,8 @@ def render(a):
                 painted,_=material.frame(after,k)
                 lit,_=view.frame(painted,row,k)
                 if a.solapa:
-                    lit=lower_face(chart,row,base,lit)
+                    limited=lower_face(chart,row,base,lit)
+                    lit=relight(chart,material,view,k,row,arc,face,unrestricted,limited)
                 if a.natural:
                     pixels=lit
                 elif row[11]<=.04:
@@ -178,6 +195,9 @@ def render(a):
             ident['script']==digest(Path(__file__)),'programs changed')
     for label,folder in [('original',source),('eyes',a.eyes/'turn'),('jaw',a.jaw)]:
         validate(folder/'result.json',ident[label])
+    if a.solapa:
+        validate(a.entero/'result.json',ident['whole'])
+        validate(HERE/'silhouette.py',ident['silhouette'])
     output=dict(identity=ident,frames=items,**media,master=dict(sha256=movie,**proof),
                 audit=dict(changed=changed,first_row=first,eye_px=eye_px,unet=0,
                            seconds=time.monotonic()-start,rss=m.rss()))
@@ -193,6 +213,7 @@ def main():
     parser.add_argument('--cache',type=Path,default=Path('reparto'))
     parser.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
     parser.add_argument('--solapa',action='store_true',help='limit added rotation to the center of the jaw')
+    parser.add_argument('--entero',type=Path,help='reuse the full jaw lighting source with --solapa')
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--contraplano',action='store_true',help='direct both actors with mirrored finite marks')
     mode.add_argument('--menton',type=Path,help='reuse a full jaw pass and preserve the original night gaze')
@@ -206,6 +227,10 @@ def main():
         parser.error('need NEX and a new output directory')
     a.natural=not (a.contraplano or a.pases)
     inputs=[a.scene,a.cache,*(a.pases or [a.menton or a.weights])]
+    if a.entero and not a.solapa:
+        parser.error('--entero requires --solapa')
+    if a.solapa:
+        inputs.append(a.entero or a.weights)
     for path in [*inputs,a.out]:
         if any(p.is_symlink() for p in [path.absolute(),*path.absolute().parents]
                if not (sys.platform=='darwin' and str(p) in ('/tmp','/var'))):
@@ -230,6 +255,10 @@ def main():
         subprocess.run([sys.executable,HERE/'jaw.py',*common,'--weights',a.weights,'-o',a.jaw,
                         *(['--solapa'] if a.solapa else [])],
                        check=True,stdout=sys.stderr)
+    if a.solapa and not a.entero:
+        a.entero=a.out/'entero'
+        subprocess.run([sys.executable,HERE/'jaw.py',a.scene,'--cache',a.cache,'--nex',a.nex,
+                        '--weights',a.weights,'-o',a.entero],check=True,stdout=sys.stderr)
     a.out=a.out/'final'
     render(a)
 

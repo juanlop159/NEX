@@ -1,0 +1,42 @@
+# Correct local compression of a ray bundle on the receding eye.
+# J maps screen pixels into the actor's tangent plane. P removes the
+# natural foreshortening of that plane as seen by the dome camera.
+use "../../lib/json.nex";
+fn main() {
+    let rows=json_parse(read("bundle.json"));
+    assert(len(rows)>0 && len(rows)<=560);
+    let i=0;
+    while i<len(rows) {
+        let row=rows[i];
+        assert(len(row)==7);
+        let x=row[4];let y=row[5];let z=row[6];
+        assert(z>=.1 && abs(x*x+y*y+z*z-1)<.000001);
+        let u=1-x*x/(1+z);let v=0-x*y/(1+z);let w=1-y*y/(1+z);
+        let a=u*row[0]+v*row[2];let b=u*row[1]+v*row[3];
+        let c=v*row[0]+w*row[2];let d=v*row[1]+w*row[3];
+        let det=a*d-b*c;
+        assert(det>.00000001 && det<10000);
+        let xx=a*a+b*b;let yy=c*c+d*d;let xy=a*c+b*d;
+        let gap=sqrt((xx-yy)*(xx-yy)+4*xy*xy);
+        let high=(xx+yy+gap)*.5;
+        let low=det*det/high;
+        # Correct only excess compression. Keep the smaller scale fixed.
+        # Smoothly engage on turns, bound magnification near silhouette seams.
+        let t=max(0,min(1,(1-z)/.12));
+        let gain=t*t*(3-2*t)*min(1/3,1-sqrt(low/high));
+        let result=array(4);
+        result[0]=1;result[3]=1;
+        if gap>high*.00000001 {
+            # P^-1 (I - gain * projector(B B^T)) P, B = P J
+            let h=(xx-low)/gap;let k=xy/gap;let l=(yy-low)/gap;
+            let e=h*u+k*v;let f=h*v+k*w;let g=k*u+l*v;let j=k*v+l*w;
+            result[0]=1-gain*(w*e-v*g)/z;
+            result[1]=0-gain*(w*f-v*j)/z;
+            result[2]=0-gain*(u*g-v*e)/z;
+            result[3]=1-gain*(u*j-v*f)/z;
+        }
+        print(result);
+        i=i+1;
+    }
+    return 0;
+}

@@ -10,6 +10,8 @@
 
 [Preview the profile lighting experiment](tools/lumen/PERFIL.md) with `./muestra --demo --perfil 100 -o turn`. Shape measurements regress on this setting. The standard demo keeps its original lighting.
 
+[From one line to a finished kit](tools/lumen/ESTRENO.md) with `./estreno`. Check the budget first, then deliver the final performance, four stills, stereo tracks and an optional lossless master. Compare the separate `./iris` camera experiment on the same cast.
+
 [Finish a night performance with `./actuar set -o cine`](tools/lumen/ACTUAR.md) from a complete NEX take. Keep the original gaze or direct a reverse shot with jaw rotation and synchronized sound.
 
 [Direct a night conversation](tools/lumen/PUNTO.md) with `./ojos --muelle --contraplano -o cine`. The cast and sound are bundled. Gaze and jaw motion are experimental.

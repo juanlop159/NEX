@@ -38,6 +38,10 @@ En la primera prueba, el ensamble dirigido se detuvo al detectar una diferencia 
 
 Para comprobar sólo la geometría, `python3 tests/lumen_collar.py bin/nex-darwin-arm64` usa los dos motores y las dos mallas incluidas en el proyecto. La prueba completa de la ropa se hizo en Apple M4. Los movimientos de cuello, prendas y accesorios no se simulan de manera independiente.
 
-### Límite conocido en el andén
+### Iluminación de la boca y control de vestuario
 
-La prueba de regresión de Mara con la opción experimental `--solapa` falla en `tests/lumen_actuar.py` en la toma de referencia. La primera fila con cambios en la película se desplaza de 254 a 263. Se conserva el control exacto de la fila 254 y los 98 cuadros de giro. Usa la versión sin `--solapa` para reproducir la actuación original del andén. Falta validar si ese cambio preserva el contorno de todas las caras.
+En `4500f89`, la primera fila con cambios pasó de 254 a 263 en la toma original de Mara. El primer cambio del control era un solo nivel de color en un píxel del cuadro 191. La luz difusa de la mandíbula completa alcanzaba el labio aun cuando la geometría superior permanecía quieta.
+
+Esta rama calcula la iluminación en dos proyecciones de la misma toma. Una conserva la rotación de la cara y la otra atenúa la de los laterales. [La combinación](silhouette.py) usa la profundidad de la cabeza, la nariz, el labio y los meridianos de [collar.nex](collar.nex). La proyección ocular sigue siendo independiente. Se conserva la primera fila 254 y los 98 cuadros en la prueba original de Mara tanto con la mirada natural como con la dirigida. El arete se conserva y la solapa queda a un píxel o menos del control en los tres cuadros de Luz.
+
+El coste adicional es un pase completo de mandíbula y una segunda evaluación de la luz en los cuadros de giro. Se reutiliza el reparto sin repetir la difusión. Cuando guardes los dos pases puedes ejecutar `./actuar set --solapa --menton cine/menton --entero cine/entero -o repeticion`. Para dirigir la mirada sustituye `--menton cine/menton` por `--pases dirigido/ojos cine/menton`. Si omites `--entero`, el pase se vuelve a calcular con los pesos locales. Las dos proyecciones tienen que coincidir en toma, actor, intensidad, ejecutable y versiones de los programas.
