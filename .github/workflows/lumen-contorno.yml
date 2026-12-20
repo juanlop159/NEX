@@ -1,7 +1,7 @@
 name: NEX night silhouettes and zero-step relighting on ARM
 on:
   push:
-    branches: [beta/lumen-contorno]
+    branches: [beta/lumen-contorno, beta/lumen-iris-bordes]
   workflow_dispatch:
 permissions:
   contents: read
@@ -49,6 +49,10 @@ jobs:
           python tests/acting_location_edit.py "$EXE"
           python tests/acting_contour.py "$EXE" | tee output/contour.json
           python tests/acting_framing.py "$EXE" | tee output/framing.json
+      - name: Replay the inconclusive ARM portrait and its mirror on both engines
+        run: |
+          python tests/acting_iris_edges.py "$EXE" | tee output/edges.json
+          python tests/acting_iris_plate.py "$EXE" tools/acting/measurements/iris_edges output/optics | tee output/plate.json
       - name: Check requests, invalid inputs and checkpoints before fetching weights
         run: |
           python -m pip install --no-cache-dir torch==2.8.0 safetensors==0.6.2 packaging==25.0
@@ -76,6 +80,13 @@ jobs:
           cp control/film.mp4 output/control.mp4
           python tests/acting_movie.py "$EXE" classic "$line" control | tee output/control.json
           python tests/acting_contour.py "$EXE" --compare classic shot/noche control shot/toma | tee output/pair.json
+      - name: Verify bilateral registration, closed frames and sound against the same take
+        run: |
+          line='izq15 duda der12 alerta frente calma pad'
+          /usr/bin/time -v -o output/eyes.time ./dirige shot/noche "$line" --weights "$RUNNER_TEMP/models" \
+            --parpado --volumen --reflejos --cache shot/cache -o baseline
+          cp baseline/film.mp4 output/baseline.mp4
+          python tests/acting_iris.py "$EXE" --compare shot/noche baseline shot/toma | tee output/eyes.json
       - name: Move the key light and verify the edit with zero additional U-Net calls
         run: |
           /usr/bin/time -v -o output/relight.time ./ajusta shot --side -1 --cpu 0 \
