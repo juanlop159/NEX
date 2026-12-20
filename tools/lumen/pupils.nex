@@ -1,0 +1,55 @@
+# Paired residuals on the neutral material, in thousandths of a pixel.
+# One row per output tick. A two-value row declares a different actor
+# or a blink. An observation missing from either side blocks comparison.
+use "../../lib/json.nex";
+fn main() {
+    let data=json_parse(read("pupils.json"));
+    assert(len(data)==280);
+    let g=array(28);
+    let i=0;
+    while i<len(data) {
+        let p=data[i];
+        assert((len(p)==2 || len(p)==10) && p[0]==i);
+        if len(p)==2 {
+            assert(p[1]==0);
+        } else {
+            assert(p[1]==1 || p[1]==2);
+            let k=2;
+            while k<10 {
+                assert(floor(p[k])==p[k] && abs(p[k])<=512000);
+                k=k+1;
+            }
+            let eye=0;
+            while eye<2 {
+                let off=7*(2*(p[1]-1)+eye);
+                let j=2+2*eye;
+                let x=p[j]; let y=p[j+1];
+                let a=p[j+4]; let b=p[j+5];
+                let old=sqrt(x*x+y*y);
+                let now=sqrt(a*a+b*b);
+                g[off+0]=g[off+0]+1;g[off+1]=g[off+1]+old;g[off+2]=g[off+2]+now;
+                g[off+3]=g[off+3]+a;g[off+4]=g[off+4]+b;
+                if now-old>g[off+5] || g[off+0]==1 {
+                    g[off+5]=now-old;g[off+6]=i;
+                }
+                eye=eye+1;
+            }
+        }
+        i=i+1;
+    }
+    # Print count, old/new mean, signed new X/Y, worst delta and tick.
+    i=0;
+    while i<4 {
+        let result=array(7);
+        let j=0;
+        while j<7 {result[j]=g[i*7+j];j=j+1;}
+        if result[0]>0 {
+            j=1;
+            while j<5 {result[j]=floor(result[j]/result[0]+.5);j=j+1;}
+            result[5]=floor(result[5]+.5);
+        }
+        print(result);
+        i=i+1;
+    }
+    return 0;
+}

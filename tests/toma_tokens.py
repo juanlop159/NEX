@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 import time
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -22,19 +23,32 @@ def proof(root,master,warm=True):
     kit=root/'kit'
     delivery=read(kit/'manifest.json')
     assert delivery['receipt']==sha(root/'turn/result.json')
-    files={p.name:sha(p) for p in kit.iterdir() if p.name!='manifest.json'}
+    # print.mkv is created after the signed-off delivery. Validate it
+    # independently without changing the original nine/ten-file contract.
+    extra=kit/'print.mkv'
+    if os.path.lexists(extra):
+        sys.path.insert(0,str(ROOT/'tools/lumen'))
+        from print_audio import verify
+        verified=verify(kit,extra)
+        assert verified['frames']==280 and verified['samples']==672000
+    assert all(p.is_file() and not p.is_symlink() for p in kit.iterdir())
+    files={p.name:sha(p) for p in kit.iterdir() if p.name not in ('manifest.json','print.mkv')}
     assert len(files)==9+int(master) and files==delivery['sha256']
     counts=[]
     for folder in (root/'scene/control',root/'scene/final',root/'turn'):
         data=read(folder/'result.json')
-        assert len(data['frames'])==280
+        assert len(data['frames'])==280 and sum(r['count'] for r in data['runs'])==280
         if warm:
             assert all(r['unet']==0 for r in data['runs'])
         frame_sha=hashlib.sha256()
         for k,f in enumerate(data['frames']):
             assert f['tick']==k and f['sha256']==sha(folder/f'frame_{k:03d}.png')
             frame_sha.update(bytes.fromhex(f['sha256']))
+        for name in ('film.mp4','film.avi'):
+            assert data['exports'][name]==sha(folder/name)
         assert data['audio']['stems']=={p:files[p+'.wav'] for p in ('accent','air','music','resonance')}
+        for p in data['audio']['stems']:
+            assert sha(folder/(p+'.wav'))==files[p+'.wav']
         counts.append(frame_sha.hexdigest())
     return dict(media=files,frame_sets=counts,photos=delivery['photos'],nex=delivery['render_nex'])
 
@@ -79,7 +93,10 @@ def compare(a):
         for i,cmd in enumerate(commands):
             r=subprocess.run(['bash','--noprofile','--norc','-c',cmd],cwd=cwd,env=env,
                              capture_output=True,text=True,timeout=3600)
-            assert r.returncode==0 and not r.stderr,(cmd,r.stderr)
+            assert r.returncode==0,(cmd,r.stderr)
+            # The warm renderer reports rejected cast candidates on stderr.
+            # Bill that output as a separate text stream on both routes.
+            diagnostics=r.stderr.rstrip('\n')
             reply=r.stdout.rstrip('\n')
             d=json.loads(reply)
             if i==0:
@@ -89,7 +106,8 @@ def compare(a):
             if i==len(commands)-1:
                 assert d['files']==9+int(a.master)
             messages.append(dict(command=cmd,reply=reply,
-                input=len(codec.encode_ordinary(cmd)),output=len(codec.encode_ordinary(reply))))
+                diagnostics=diagnostics,input=len(codec.encode_ordinary(cmd)),
+                output=len(codec.encode_ordinary(reply)),stderr=len(codec.encode_ordinary(diagnostics))))
         if key=='stages':
             root=cwd/'set'
             root.mkdir()
@@ -100,7 +118,7 @@ def compare(a):
             expected=result
         assert result==expected,'different frames or delivered media'
         def total(seq):
-            return sum(x['input']+x['output'] for x in seq)
+            return sum(x['input']+x['output']+x['stderr'] for x in seq)
         results[key]=dict(messages=messages,with_plan=total(messages),render=total(messages[1:]),
                           seconds=time.monotonic()-start)
     assert results['stages']['messages'][0]['reply']==results['toma']['messages'][0]['reply']
