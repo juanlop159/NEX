@@ -77,12 +77,21 @@ def metrics(head,model,rig,signals,motion):
     features=(abs(u)<.75)&(v>-.38)&(v<1.25)
     shoulder=y>lip+1.14*d
     records=[]
+    # A reduced pivot radius looked more frontal despite a nominally equal
+    # yaw. Require the original displacement on the central face.
+    centre=features&(y<lip+.50*d)
+    outside=(abs(u)>=1.78)&(y<lip)
+    drift=0.
+
     for s,lag in zip(signals,motion,strict=True):
         angle=np.radians(s[4])
         before=(float(np.cos(angle))-1)*(x-head.pivot)*head.weight+float(np.sin(angle))*head.depth
         after=model.delta(s[4],lag)
         bend=after-model.delta(s[4],np.zeros(3))
         assert not bend[features].any()
+        drift=max(drift,float(np.max(abs(after[centre]-before[centre]))))
+        assert drift<1e-5
+        assert np.allclose(after[outside],before[outside],rtol=0,atol=1e-5)
         assert not after[shoulder].any()
         fields=[]
         for flow in [before,after]:
@@ -92,7 +101,7 @@ def metrics(head,model,rig,signals,motion):
                            np.square(slope[lateral]-1).mean(),abs(flow).max()])
         records.append(fields)
     t=np.array(records)
-    out={}
+    out=dict(central_drift_px=drift)
     for i,name in enumerate(('control','volume')):
         c=t[:,i,:]
         out[name]=dict(min_scale=float(c[:,0].min()),max_scale=float(c[:,1].max()),

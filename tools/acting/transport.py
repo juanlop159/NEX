@@ -56,7 +56,7 @@ def guides(path,u,v,d):
 class Volume:
     def __init__(self,head,protect,path):
         a,b=head.rig['eyes']
-        mx,my=head.rig['mouth'][:2]
+        my=head.rig['mouth'][1]
         d=b[0]-a[0]
         self.head,self.d=head,d
         u=(head.x-.5*(a[0]+b[0]))/d
@@ -65,25 +65,19 @@ class Volume:
         # The silhouette is a conservative support, not a hair segmentation.
         weight=head.weight
         depth=head.depth
-        # Keep the pivot nearer the face. The same yaw still rotates normals
-        # and nose relief. Extend the brow depth over the crown, then release
-        # the centre of the jaw into the stationary collar.
-        depth=depth-.69*d*weight
-        band=np.exp(-.5*((v+.25)/.12)**2)
-        crown=(depth*band).sum(0)/np.maximum(band.sum(0),1.e-5)
-        crown=cv2.GaussianBlur(crown[None,:],(0,1),d*.07)
-        cap=smooth((-v-.21)/.62)
-        depth=depth+cap*(crown*protect-depth)
-        neck=1-smooth((lip-.59)/.54)
-        chin=1-smooth((np.abs((head.x-mx)/d)-.40)/.66)
-        anchor=neck*(1-smooth((lip-.08)/.58)*(1-chin))
-        weight=weight*anchor
-        depth=depth*anchor
-        self.z=depth
-        self.offset=(head.x-head.pivot)*weight
-        self.fiber=guides(path,u,v,d)*protect
+        # Preserve the original relief between the eyes, nose and lips.
+        # Redistribute lateral strain by smoothing the outer scalp in the
+        # neutral frame. Fade at the temples and pin the collar.
+        neck=1-smooth((lip-.54)/.58)
+        taper=smooth((abs(u)-.75)/.32)*smooth((1.77-abs(u))/.36)
+        def sides(field):
+            mean=cv2.GaussianBlur(field,(0,1),d*.082)
+            return (field+taper*(mean-field))*neck
+        self.z=sides(depth)
+        self.offset=sides((head.x-head.pivot)*weight)
+        self.fiber=guides(path,u,v,d)*protect*neck
         t=smooth((v+1.35)/2.33)*3
-        self.shape=np.stack([self.fiber*d*np.maximum(0,1-abs(t-i)) for i in (1,2,3)],axis=0)
+        self.shape=np.stack([self.fiber*(.85*d)*np.maximum(0,1-abs(t-i)) for i in (1,2,3)],axis=0)
 
     def delta(self,yaw,lag):
         theta=np.deg2rad(float(yaw))
@@ -107,7 +101,6 @@ class Volume:
             digest.update(f.tobytes())
         return dict(field=digest.hexdigest(),motion=motion.tolist(),peak_bend_px=peak,
                     guide_cells=int((self.fiber>.5).sum()),minimum=minimum,maximum=maximum)
-
 
     def project(self,yaw,lag):
         head=self.head
