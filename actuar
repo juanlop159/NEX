@@ -18,13 +18,13 @@ from types import SimpleNamespace
 
 from chart import Chart,HERE,Image,content,control,digest,m,np,require
 from finish import export,validate
-from jaw import JawMesh,weights,programs
+from jaw import JawMesh,weights,programs,CenteredJaw,influence,lower_face
 from light import Material
 from night import Night
 from eyelid import Eyelids
 from cap import Cornea
 from master import encode
-from ocular import inspect_take,stamp
+from ocular import Geometry,inspect_take,stamp
 
 
 LEAD='p8/3/0@acento,p8/3/0@regreso:65'
@@ -106,7 +106,14 @@ def render(a):
         assert digest(chart.path)==settings['subject']
         gain=weights(a.nex,body.lip,body.mesh.gain,j['amount'])
         assert j['rings']==content(gain.tolist())
-        body.mesh=JawMesh(body.mesh,gain)
+        require(('arc' in j)==a.solapa,'different collar support')
+        if a.solapa:
+            arc=influence(a.nex)
+            require(j['arc']==content(arc.tolist()),'different lateral weight')
+            ident['arc']=j['arc']
+            body.mesh=CenteredJaw(body.mesh,gain,arc)
+        else:
+            body.mesh=JawMesh(body.mesh,gain)
         material=Material(a.nex,chart,rows,settings['tint'] is not None)
         stack.callback(material.close)
         assert material.tint==settings['tint'] and material.noise==settings['noise']
@@ -116,8 +123,12 @@ def render(a):
         def load(k):
             return raw(prior,night,k)
         if not a.natural:
-            lids=Eyelids(a.nex,chart,rows,load,lashes=True)
-            lens=Cornea(a.nex,tmp(),chart,rows,load,wet=True,cue=q['fixation'])
+            # Closed-lid samples fit a separate UV projection. Even a small
+            # change in the jaw can perturb that fit elsewhere in the face.
+            optics=Geometry(a.nex,a.cache,identity,specs,0,settings['subject'])
+            stack.callback(optics.close)
+            lids=Eyelids(a.nex,optics,rows,load,lashes=True)
+            lens=Cornea(a.nex,tmp(),optics,rows,load,wet=True,cue=q['fixation'])
             assert lens.proof==eyes['lens']
         for k,row in enumerate(rows):
             name=f'frame_{k:03d}.png'
@@ -140,6 +151,8 @@ def render(a):
             else:
                 painted,_=material.frame(after,k)
                 lit,_=view.frame(painted,row,k)
+                if a.solapa:
+                    lit=lower_face(chart,row,base,lit)
                 if a.natural:
                     pixels=lit
                 elif row[11]<=.04:
@@ -179,6 +192,7 @@ def main():
     parser.add_argument('scene',type=Path)
     parser.add_argument('--cache',type=Path,default=Path('reparto'))
     parser.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    parser.add_argument('--solapa',action='store_true',help='limit added rotation to the center of the jaw')
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--contraplano',action='store_true',help='direct both actors with mirrored finite marks')
     mode.add_argument('--menton',type=Path,help='reuse a full jaw pass and preserve the original night gaze')
@@ -213,7 +227,8 @@ def main():
         else:
             subprocess.run([sys.executable,ROOT/'ojos',*common,'--master','--pestanas',
                             '--mirada',LEAD,'--respuesta',REPLY,'-o',a.eyes],check=True,stdout=sys.stderr)
-        subprocess.run([sys.executable,HERE/'jaw.py',*common,'--weights',a.weights,'-o',a.jaw],
+        subprocess.run([sys.executable,HERE/'jaw.py',*common,'--weights',a.weights,'-o',a.jaw,
+                        *(['--solapa'] if a.solapa else [])],
                        check=True,stdout=sys.stderr)
     a.out=a.out/'final'
     render(a)
