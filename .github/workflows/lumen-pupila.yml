@@ -1,0 +1,86 @@
+name: NEX binocular gaze and reverse shot
+on:
+  push:
+    branches: [beta/lumen-pupila]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  EXE: bin/nex-linux-amd64
+jobs:
+  gaze:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build both engines and test the binocular projection
+        run: |
+          mkdir -p bin evidence
+          git rev-parse HEAD > evidence/commit.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_binocular.py "$EXE" | tee evidence/geometry.json
+          python tests/lumen_point_cli.py "$EXE"
+          python tests/lumen_score.py "$EXE"
+      - name: Render a camera control and recover a marked take
+        run: |
+          ./ojos tools/lumen/vera/set --video --cache tools/lumen/vera/cast --pestanas --nex "$EXE" \
+            --mirada camara@acento,camara@regreso:65 --respuesta camara@regreso:65 -o control
+          ./ojos --muelle --fijar 8 --nex "$EXE" -o cine --pause 57
+          cp cine/turn/progress.json evidence/pause.json
+          if ./ojos --muelle --fijar 9 --nex "$EXE" -o cine --resume >evidence/refusal.txt 2>&1; then exit 1; fi
+          grep -F 'changed resume request' evidence/refusal.txt
+          cmp evidence/pause.json cine/turn/progress.json
+          ./ojos --muelle --fijar 8 --nex "$EXE" -o cine --resume
+          python tests/lumen_point.py "$EXE" --jobs control cine --checkpoint evidence/pause.json > evidence/rgb.json
+          ./fiel cine > evidence/master.json
+          ./fiel cine --verify > evidence/verify.json
+          cmp evidence/master.json evidence/verify.json
+      - name: Reverse shot and six synchronized previews
+        run: |
+          ./ojos --muelle --contraplano --nex "$EXE" -o reverse
+          python tests/lumen_point.py "$EXE" --jobs control reverse --side 3 > evidence/reverse.json
+          cp control/kit/film.mp4 evidence/control.mp4
+          for take in cine reverse; do
+            opts=(--fijar 8)
+            if [[ "$take" == reverse ]]; then opts=(--contraplano); fi
+            cp "$take/kit/film.mp4" "evidence/$take.mp4"
+            cp "$take/turn/result.json" "evidence/$take-result.json"
+            for actor in vera eli; do
+              ./muestra --muelle "${opts[@]}" --actor "$actor" --nex "$EXE" -o "$take-$actor"
+            done
+            for k in 57 156 221; do
+              actor=vera
+              if [[ "$k" == 221 ]]; then actor=eli; fi
+              dir="$take-$actor/$k/gesto"
+              python tests/lumen_moment.py "$EXE" --job "$dir" "$take/turn" tools/lumen/vera/set/scene/control "$k" --frames 21
+              cp "$dir/focus.png" "evidence/$take-$k.png"
+            done
+          done
+      - name: Replay recorded Mac measurements separately from the Ubuntu render
+        run: |
+          python tests/lumen_point_review.py "$EXE" --contraplano --gate | tee evidence/mac-reverse.json
+          python tests/lumen_point_review.py "$EXE" | tee evidence/mac-point.json
+          echo 'Fixed center mark regresses on Mara in MP4. Do not promote that variant.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: binocular-evidence
+          path: evidence
+          retention-days: 7

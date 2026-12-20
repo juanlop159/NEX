@@ -238,6 +238,7 @@ class Cornea:
         self.wet=wet
         self.angles=[e[4] for e in chart.rig['eyes']]
         self.exposure=np.ones(len(rows))
+        self.radii=None
         self.disks=None
         self.shifts=np.zeros((len(rows),2))
         if cue is None:
@@ -249,6 +250,9 @@ class Cornea:
             require(wet,'directed gaze needs independent lamps')
             aimed,self.light,self.angles,weight,self.exposure=project(
                 nex,tmp,rows,chart.rig,chart.role,cue,style=chart.style)
+            if 'points' in cue:
+                from fixation import accommodate
+                self.radii=accommodate(nex,tmp,rows,aimed,self.angles,weight,cue)
             self.controls=chief(nex,tmp,chart.rig,aimed,angles=self.angles)
             self.disks=disks(nex,chart.rig,chart.style,aimed)
             for i,eye in enumerate(chart.rig['eyes']):
@@ -269,6 +273,8 @@ class Cornea:
             self.proof['fixation']=dict(version='nex-fixation/1',cue=cue,
                 axes=content(self.controls.tolist()),lights=content(self.light.tolist()),
                 angles=self.angles,envelope=content(weight.tolist()))
+            if self.radii is not None:
+                self.proof['fixation']['pupil']=content(self.radii.tolist())
             if 'score' in cue:
                 self.proof['fixation']['radiance']=content(self.exposure.tolist())
 
@@ -283,6 +289,9 @@ class Cornea:
                           stage=(self.light[k],self.angles),separate=self.wet)
         if self.disks is not None:
             disks=self.disks[k]
+        if self.radii is not None:
+            row=row.copy()
+            row[19]=self.radii[k]
         dst=expose_globe(rgb,field,self.chart.rig,disks,row,self.chart.style)
         films=[None,None]
         window=None

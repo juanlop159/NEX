@@ -27,10 +27,15 @@ def verified(p,name,pin):
 
 def pier(argv,*,preview):
     import argparse
+    from fixation import dialogue,mark_option
     p=argparse.ArgumentParser(allow_abbrev=False,description='Vera and Eli on the pier')
     p.add_argument('--nex')
     p.add_argument('-o','--out',required=True)
     p.add_argument('--lateral',type=int,metavar='1..100',help='use verified side texture')
+    eyes=p.add_mutually_exclusive_group()
+    mark_option(eyes)
+    eyes.add_argument('--contraplano',action='store_true',
+                      help='face the partner across the cut with mirrored marks at depth 8')
     if preview:
         p.add_argument('--actor',choices=['vera','eli'],default='vera')
     else:
@@ -43,10 +48,17 @@ def pier(argv,*,preview):
         job.append('--nex='+args.nex)
     if args.lateral is not None:
         job+=['--lateral',str(args.lateral)]
+    lead,reply=(SCORES['iria'],SCORES['eli']) if args.fijar is None else dialogue(p,args.fijar)
+    if args.contraplano:
+        lead,reply='p8/3/0@acento,p8/3/0@regreso:65','p8/-3/0@regreso:65'
     if preview:
-        return job+['lateral','--actor',args.actor,'--mirada',SCORES['eli'] if args.actor=='eli' else SCORES['iria']]
+        pointed=args.fijar is not None or args.contraplano
+        if pointed and args.lateral is not None:
+            p.error('use separate previews for --lateral and gaze marks')
+        moment='partitura' if pointed else 'lateral'
+        return job+[moment,'--actor',args.actor,'--mirada',reply if args.actor=='eli' else lead]
     if args.pause is not None:
         job+=['--pause',str(args.pause)]
     if args.resume:
         job.append('--resume')
-    return job+['--mirada',SCORES['iria'],'--respuesta',SCORES['eli']]
+    return job+['--mirada',lead,'--respuesta',reply]

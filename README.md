@@ -10,6 +10,8 @@
 
 [Preview the profile lighting experiment](tools/lumen/PERFIL.md) with `./muestra --demo --perfil 100 -o turn`. Shape measurements regress on this setting. The standard demo keeps its original lighting.
 
+[Direct a night conversation](tools/lumen/PUNTO.md) with `./ojos --muelle --contraplano -o cine`. The cast and sound are bundled. Gaze and jaw motion are experimental.
+
 [Try the pier turn](tools/lumen/LATERAL.md) with `./muestra --muelle --lateral 100 -o vera`. For both actors, run `./ojos --muelle --lateral 100 -o cine` and `./fiel cine` to preserve the revised RGB frames and stereo mix. This beta has a measured regression in the compressed film.
 
 ## Development atlas

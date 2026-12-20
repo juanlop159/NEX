@@ -6,9 +6,61 @@ fn ease(x) {
     let t=max(0,min(1,x));
     return t*t*t*(10+t*(6*t-15));
 }
+# Fixed mark in the shot. Screen x is right, y is down, and depth
+# points toward the camera from the neutral eye plane in baseline units.
+fn eye_marks(job) {
+    assert(len(job[6])==2 && job[6][0]>0 && job[6][0]<10 && job[6][1]>0 && job[6][1]<10);
+    let targets=job[8];let cues=job[7][1];
+    assert(len(targets)==len(cues));
+    let i=0;let used=0;
+    while i<len(targets) {
+        let t=targets[i];
+        if len(t)>0 {
+            assert(len(t)==3 && cues[i][2]==0);
+            let x=t[0];let y=t[1];let d=t[2];
+            assert(floor(x)==x && floor(y)==y && floor(d)==d);
+            assert(abs(x)<=4 && abs(y)<=2 && d>=5 && d<=80);
+            assert(4*(x*x+y*y)<=d*d);used=used+1;
+        }
+        i=i+1;
+    }
+    assert(used>0);
+    return 0;
+}
+
+# Undo Mesh.screen, then invert the head transform about the ear pivot.
+# Return [midpoint x,y,z, inverse distance scale] in homogeneous form.
+# Subtracting each eye origin *after* blending keeps both axes concurrent.
+fn binocular(p,mark,roll,a,b,cueRoll,weight) {
+    let x=mark[0]*cos(roll)+mark[1]*sin(roll)-p[21];
+    let y=mark[1]*cos(roll)-mark[0]*sin(roll)-p[22]-.42;
+    let z=mark[2]+.94;
+    let u=x*cos(cueRoll)+y*sin(cueRoll);
+    let v=y*cos(cueRoll)-x*sin(cueRoll);
+    let ty=.42+v*cos(b)-z*sin(b);
+    let depth=v*sin(b)+z*cos(b);
+    let tx=u*cos(a)-depth*sin(a);
+    let tz=u*sin(a)+depth*cos(a)-.94;
+    assert(tz>0 && p[7]>.25 && p[10]>.25);
+    # Recover the original shared target without dividing by disparity.
+    let lx=p[5]/p[7];let rx=p[8]/p[10];
+    let ly=p[6]/p[7];let ry=p[9]/p[10];
+    assert(lx>rx && abs(ly-ry)<.000002);
+    let sx=(lx+rx)/2;let sy=(ly+ry)/2;
+    let start=(1-weight)/sqrt(1+sx*sx+sy*sy);
+    let end=weight/sqrt(tx*tx+ty*ty+tz*tz);
+    let result=array(4);
+    result[0]=start*sx+end*tx;
+    result[1]=start*sy+end*ty;
+    result[2]=start+end*tz;
+    result[3]=start*(lx-rx)+end;
+    return result;
+}
+
 fn main(){
-    let job=json_parse(read("fixation.json"));
-    assert(len(job)==6 || len(job)==7 || len(job)==8);
+    let source=read("fixation.json");
+    let job=json_parse(source);
+    assert(len(job)==6 || len(job)==7 || len(job)==8 || len(job)==9);
     let frames=job[0];let roll=job[1];let tilt=job[2];
     let first=job[3];let last=job[4];let role=job[5];
     assert(len(frames)>=1 && len(frames)<=280 && len(tilt)==2);
@@ -21,8 +73,20 @@ fn main(){
     let total=0;
     let ambient=0;
     let pos=0;
-    if len(job)==8 {
+    let marked=len(job)==9;
+    if len(job)>=8 {
         assert(first==0-1 && last==0-1 && len(job[7])==2);
+        if marked {
+            # The generic reader converts booleans, null and objects.
+            # Marked tracks admit only arrays of numbers.
+            let at=0;
+            while at<len(source) {
+                let ch=source[at];
+                assert(ch!=116 && ch!=102 && ch!=110 && ch!=34 && ch!=123);
+                at=at+1;
+            }
+            eye_marks(job);
+        }
         count=18;
         let score=job[7][1];ambient=job[7][0];
         total=len(score);
@@ -40,12 +104,15 @@ fn main(){
     }
     let k=0;
     while k<len(frames) {
-        let p=frames[k];assert(len(p)==21);
+        let p=frames[k];
+        if marked {
+            assert(len(p)==23 && abs(p[21])<=1 && abs(p[22])<=1);
+        } else {assert(len(p)==21);}
         let a=r*p[1];let b=r*p[2];let c=r*p[3]+roll;
         assert(abs(p[1])<=39 && abs(p[2])<=15 && abs(p[3])<=15);
         assert((p[0]==0 || p[0]==1) && p[4]>=0 && p[4]<=1);
         let out=array(count);
-        let weight=0;
+        let weight=0;let event=pos;
         let partial=len(job)==7;
         let left=first;let right=last;let lamp=ambient;
         if pos<total {
@@ -83,6 +150,10 @@ fn main(){
             weight=weight/sqrt(1+bound/(.55*.55));
         }
         out[16]=weight;
+        let point=array(0);
+        if marked && weight>0 && len(job[8][event])>0 {
+            point=binocular(p,job[8][event],roll,a,b,r*p[3],weight);
+        }
         let j=0;
         while j<2 {
             let i=5+3*j;
@@ -93,7 +164,11 @@ fn main(){
             let dx=x*(1-weight)-sin(a)*cos(b)*weight;
             let dy=y*(1-weight)-sin(b)*weight;
             let dz=z*(1-weight)+cos(a)*cos(b)*weight;
+            if len(point)>0 {
+                dx=point[0]+(.5-j)*point[3];dy=point[1];dz=point[2];
+            }
             let n=sqrt(dx*dx+dy*dy+dz*dz);
+            if len(point)>0 {assert(dz>.25*n);}
             let t=tilt[j];
             assert(abs(t)<=3.142);
             out[3*j]=(dx*cos(t)+dy*sin(t))/n;
