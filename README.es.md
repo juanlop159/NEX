@@ -6,6 +6,8 @@
 
 [Lumen · beta de imagen, video y sonido](tools/lumen/README.md) incluye un visor local, instrucciones para asistentes y las pruebas con giros de cabeza bajo luz nocturna.
 
+[Termina la actuación con `./actuar set -o cine`](tools/lumen/ACTUAR.md) a partir de una toma local de NEX. Elige entre la mirada original y el contraplano, con movimiento de mandíbula y audio sincronizado.
+
 [Dirige una conversación nocturna](tools/lumen/PUNTO.md) con `./ojos --muelle --contraplano -o cine`. La demo incluye el reparto y el audio. La mirada y la mandíbula siguen en pruebas.
 
 [Prueba el giro nocturno con sonido](tools/lumen/MIRADA.md#prueba-sin-descargar-modelos) en esta beta. Con las dependencias de la guía instaladas, ejecuta `sh build.sh --scene` y `./muestra --demo -o pares`. Abre `pares/ojos.png` y los dos clips de `pares/70`. Se usa una actuación sintética incluida en la rama.
