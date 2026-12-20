@@ -8,6 +8,8 @@
 
 [Direct both sides of the cut](tools/lumen/MIRADA.md#plano-y-contraplano) with `./ojos --demo -o duo` and open `duo/kit/film.mp4`. Review the reverse angle with `./muestra --demo --actor eli -o eli`.
 
+[Preview the profile lighting experiment](tools/lumen/PERFIL.md) with `./muestra --demo --perfil 100 -o turn`. Shape measurements regress on this setting. The standard demo keeps its original lighting.
+
 ## Development atlas
 
 [![Evidence-linked NEX development register](assets/atlas.png)](ROADMAP.md)

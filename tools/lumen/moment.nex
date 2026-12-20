@@ -8,7 +8,7 @@ fn main() {
     let mode=spec[3];let tick=spec[4];let n=spec[5];
     assert(len(rows)==280 && (role==0 || role==1));
     assert(n==floor(n) && n>=1 && n<=60 && cue>=0 && cue<672000);
-    assert(mode==0 || mode==1 || mode==2 || mode==3 || mode==4);
+    assert(mode==0 || mode==1 || mode==2 || mode==3 || mode==4 || mode==5);
     let left=tick;
     if mode==4 {
         assert(left==floor(left) && left>=0 && n>=9 && left+n<=280);
@@ -31,16 +31,25 @@ fn main() {
             }
         }
         if r[0]==role {
-            if mode==1 && r[2]<=.04 && abs(r[1])>best {best=abs(r[1]);tick=k;}
+            if (mode==1 || mode==5) && r[2]<=.04 && abs(r[1])>best {best=abs(r[1]);tick=k;}
             if mode==2 && r[2]>best {best=r[2];tick=k;}
         }
         k=k+1;
     }
-    if mode==1 {assert(best>=15);}
+    if mode==1 || mode==5 {assert(best>=15);}
     if mode==2 {assert(best>=.90);}
     assert(tick>=0 && tick<280 && floor(tick)==tick);
     let first=max(0,min(280-n,tick-floor(n/2)));
     if mode==4 {first=left;}
+    if mode==5 {
+        # Stay in the chosen shot. Borrow context from the opposite end
+        # when maximum yaw falls next to a cut.
+        let low=tick;let high=tick+1;
+        while low>0 && rows[low-1][0]==role {low=low-1;}
+        while high<280 && rows[high][0]==role {high=high+1;}
+        assert(high-low>=n);
+        first=max(low,min(high-n,first));
+    }
     let out=array(3);
     out[0]=first;out[1]=tick;out[2]=first+n;
     print(out);
