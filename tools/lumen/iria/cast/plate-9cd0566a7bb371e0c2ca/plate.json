@@ -1,0 +1,352 @@
+{
+  "backend": "cpu",
+  "host": {
+    "threads": 4,
+    "torch": "2.8.0+cpu"
+  },
+  "info": {
+    "actor": "62eeafb375b8c411f21b58f0868de866fe140a686fe89daeaaeca82162656f89",
+    "fit": {
+      "boxes": {
+        "eyes": [
+          [
+            379.5,
+            224.5,
+            65,
+            426
+          ],
+          [
+            259.0,
+            237.0,
+            70,
+            379
+          ],
+          [
+            262.5,
+            236.5,
+            63,
+            158
+          ],
+          [
+            379.0,
+            225.0,
+            60,
+            103
+          ]
+        ],
+        "face": [
+          318.5,
+          268.5,
+          321,
+          70
+        ],
+        "models": {
+          "haarcascade_eye.xml": "71cc64fc305a355dc60067880f6fbbd43dd155bd63ee3844661a1bda34b2fd8c",
+          "haarcascade_eye_tree_eyeglasses.xml": "e32f9c67935c33e9d1331eb14fa58554ff17835c03742663bcb97a892e936a57",
+          "haarcascade_frontalface_alt2.xml": "7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4",
+          "haarcascade_frontalface_default.xml": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0"
+        },
+        "observer": "4.13.0"
+      },
+      "measured": [
+        [
+          262.5,
+          236.5,
+          379.0,
+          225.0,
+          23.94,
+          22.8,
+          328.11,
+          306.475,
+          2.8020872274143303,
+          -0.09871244635193133
+        ],
+        [
+          264.597,
+          238.83,
+          50.820989999999995
+        ],
+        [
+          381.097,
+          226.165,
+          35.50650000000002
+        ],
+        [
+          334.5615,
+          370.66650000000004,
+          62.39
+        ]
+      ],
+      "rig": {
+        "eyes": [
+          [
+            262.5,
+            236.5,
+            23.94,
+            8.019900000000002,
+            -0.0983936850562033
+          ],
+          [
+            379.0,
+            225.0,
+            22.8,
+            7.638000000000001,
+            -0.0983936850562033
+          ]
+        ],
+        "job": {
+          "guidance": 5.5,
+          "height": 512,
+          "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+          "prompt": "centered closeup photo, adult woman, short silver curls, warm amber eyes, prominent cheekbones, midnight blue jacket, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+          "regions": [],
+          "seed": 8631,
+          "steps": 20,
+          "width": 512
+        },
+        "mouth": [
+          334.5615,
+          370.66650000000004,
+          51.726,
+          -0.0983936850562033
+        ],
+        "nose": [
+          328.11,
+          306.475
+        ]
+      },
+      "style": {
+        "eyes": [
+          [
+            264.47118,
+            237.64170000000001,
+            12.116
+          ],
+          [
+            380.97118,
+            225.57085,
+            12.116
+          ]
+        ],
+        "locks": [],
+        "pigment": [
+          0.89,
+          0.73,
+          0.51,
+          0.39
+        ],
+        "seed": 8631
+      },
+      "subject": "7161a4d6afa4020fdbf398dc158904d74e41d693134ba9cd6a7581a40e87cb5b",
+      "wardrobe": {
+        "coverage": 0.0,
+        "matched": false,
+        "requested": "blue"
+      }
+    },
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "people, crowd, face, arms, hands, sharp foreground objects, white wall, daylight, monochrome, illustration, border, logo, watermark",
+      "prompt": "distant defocused background, rainy Tokyo railway platform, amber lamps, cool blue shadows, wet ground, night, soft bokeh, cinematic photograph, 85mm f1.4",
+      "regions": [],
+      "seed": 9372,
+      "steps": 20,
+      "width": 768
+    },
+    "lids": {
+      "closed": {
+        "guidance": 7.0,
+        "height": 512,
+        "negative": "open eyes, eyeballs, iris, pupils, gaze, looking at camera, wide awake, eye contact, eyeshadow, makeup, tears, drawing, painting, scars, text",
+        "prompt": "close up film still of a sleeping adult with closed eyes, both eyes shut tight, dark curved eyelashes touching cheeks, peaceful deep sleep, photorealistic",
+        "regions": [],
+        "seed": 9317,
+        "steps": 18,
+        "width": 512
+      },
+      "eyes": [
+        [
+          262.5,
+          236.5,
+          37.3464,
+          24.8976
+        ],
+        [
+          379.0,
+          225.0,
+          35.568000000000005,
+          23.712000000000003
+        ]
+      ],
+      "peaks": [
+        54,
+        79,
+        132
+      ]
+    },
+    "offset": 0,
+    "pose": "c9d23cb74bcfe6c03832e2bebb44842229dd299a5b43b956c76cabedee8bcb1c",
+    "support": {
+      "band": 32,
+      "job": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+        "prompt": "centered closeup photo, adult woman, short silver curls, warm amber eyes, prominent cheekbones, midnight blue jacket, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+        "regions": [],
+        "seed": 8631,
+        "steps": 20,
+        "width": 512
+      },
+      "outline": [
+        [
+          246.19,
+          23.38
+        ],
+        [
+          190.27,
+          65.32
+        ],
+        [
+          166.97,
+          139.88
+        ],
+        [
+          165.8,
+          251.72
+        ],
+        [
+          177.46,
+          314.63
+        ],
+        [
+          208.91,
+          392.8
+        ],
+        [
+          227.55,
+          445.23
+        ],
+        [
+          164.64,
+          479.01
+        ],
+        [
+          52.8,
+          512.0
+        ],
+        [
+          512.0,
+          512.0
+        ],
+        [
+          476.86,
+          479.01
+        ],
+        [
+          413.95,
+          445.23
+        ],
+        [
+          432.59,
+          392.8
+        ],
+        [
+          464.04,
+          314.63
+        ],
+        [
+          475.7,
+          251.72
+        ],
+        [
+          474.53,
+          139.88
+        ],
+        [
+          451.23,
+          65.32
+        ],
+        [
+          395.31,
+          23.38
+        ]
+      ],
+      "shift": [
+        0,
+        0
+      ]
+    }
+  },
+  "locked": 1679,
+  "mask": "0718194e974f01ca53edd94e33b469f66df1f7523849993e19551221ab7ea8f3",
+  "nex": "2fd65babf0ce1380bfd88d8d8dd5a0309e6146b8532f247bddc123927c0126cf",
+  "png": "902fa82888cbf34c7b78f81a72f6a9ecfbfa948c8c0ca76695497dc62a9d18b0",
+  "rss_bytes": 2609143808,
+  "seconds": 785.533677073,
+  "sha256": "ee3f48bd5782ab23dffb794b357d23e9b754bd37afe4fb809d5d7eee7c8a63bd",
+  "source": {
+    "parent": "f05174b892a25ad0bf9e9bca0e498a1409322d602c5665723335c03ca6eca888",
+    "shot.py": "e539e29e6f38e70e10ab4989bf7957755841638014e73a16a9af5c4d0604294e",
+    "trim.py": "2866f54c82ba7e2888d40236c61dd87c610c7be310fb554463a4f8d00c3fc3c4",
+    "wide.py": "5fb2b753a9ded01e9c9f39833ac8ea818249e57e6a55e8580c38e41f95609edd"
+  },
+  "spec": {
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "people, crowd, face, arms, hands, sharp foreground objects, white wall, daylight, monochrome, illustration, border, logo, watermark",
+      "prompt": "distant defocused background, rainy Tokyo railway platform, amber lamps, cool blue shadows, wet ground, night, soft bokeh, cinematic photograph, 85mm f1.4",
+      "regions": [],
+      "seed": 9372,
+      "steps": 20,
+      "width": 768
+    },
+    "role": {
+      "attempts": 4,
+      "blink": 3,
+      "name": "iria",
+      "seed": 8631,
+      "side": 1,
+      "text": "adult woman, short silver curls, warm amber eyes, prominent cheekbones, midnight blue jacket",
+      "trim": false
+    }
+  },
+  "stages": [
+    {
+      "cached": false,
+      "image": "7161a4d6afa4020fdbf398dc158904d74e41d693134ba9cd6a7581a40e87cb5b",
+      "receipt": "62eeafb375b8c411f21b58f0868de866fe140a686fe89daeaaeca82162656f89",
+      "rss_bytes": 2391465984,
+      "seconds": 224.813530248,
+      "stage": "0/actor",
+      "unet": 20
+    },
+    {
+      "cached": false,
+      "image": "3b09b6e52577645a42043be0ca1110e7a69e2ff27e3e1ca1cf75b48abc110f12",
+      "receipt": "c9d23cb74bcfe6c03832e2bebb44842229dd299a5b43b956c76cabedee8bcb1c",
+      "rss_bytes": 2429411328,
+      "seconds": 203.310838021,
+      "stage": "lids-23de653069f8749f",
+      "unet": 18
+    }
+  ],
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "553af449fc54c4faadde6d0c7d04546ea65c57d058db98afd8ee3780bc73c539",
+      "positive_prompt_sha256": "8ce6cecff990ebac65e3c23447a241761398bac11d0a30c24c7d41bb4175c540",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 58,
+  "version": "nex-wide/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

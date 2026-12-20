@@ -1,0 +1,458 @@
+{
+  "backend": "cpu",
+  "host": {
+    "threads": 4,
+    "torch": "2.8.0+cpu"
+  },
+  "info": {
+    "actor": "e520bd0e928d1e95f9cb7409b20f60062bf61be4175e3dd8275a8538846282c3",
+    "fit": {
+      "boxes": {
+        "eyes": [
+          [
+            264.5,
+            216.5,
+            65,
+            71
+          ],
+          [
+            372.0,
+            195.0,
+            88,
+            31
+          ],
+          [
+            374.5,
+            197.5,
+            55,
+            69
+          ],
+          [
+            267.5,
+            216.5,
+            51,
+            40
+          ],
+          [
+            371.0,
+            187.0,
+            114,
+            9
+          ]
+        ],
+        "face": [
+          324.0,
+          238.0,
+          314,
+          45
+        ],
+        "models": {
+          "haarcascade_eye.xml": "71cc64fc305a355dc60067880f6fbbd43dd155bd63ee3844661a1bda34b2fd8c",
+          "haarcascade_eye_tree_eyeglasses.xml": "e32f9c67935c33e9d1331eb14fa58554ff17835c03742663bcb97a892e936a57",
+          "haarcascade_frontalface_alt2.xml": "7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4",
+          "haarcascade_frontalface_default.xml": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0"
+        },
+        "observer": "4.13.0"
+      },
+      "measured": [
+        [
+          264.5,
+          216.5,
+          374.5,
+          197.5,
+          24.7,
+          21.45,
+          331.66,
+          278.5,
+          2.623375796178344,
+          -0.17272727272727273
+        ],
+        [
+          269.45,
+          218.7,
+          15.637464999999994
+        ],
+        [
+          374.5,
+          200.8,
+          25.342170000000003
+        ],
+        [
+          340.267,
+          327.23,
+          38.166999999999994
+        ]
+      ],
+      "rig": {
+        "eyes": [
+          [
+            264.5,
+            216.5,
+            24.7,
+            8.2745,
+            -0.17103962546892382
+          ],
+          [
+            374.5,
+            197.5,
+            21.45,
+            7.1857500000000005,
+            -0.17103962546892382
+          ]
+        ],
+        "job": {
+          "guidance": 5.5,
+          "height": 512,
+          "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+          "prompt": "centered closeup photo, adult man with short dark brown hair, short beard, charcoal wool coat, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+          "regions": [],
+          "seed": 2654,
+          "steps": 20,
+          "width": 512
+        },
+        "mouth": [
+          340.267,
+          327.23,
+          48.84,
+          -0.17103962546892382
+        ],
+        "nose": [
+          331.66,
+          278.5
+        ]
+      },
+      "style": {
+        "eyes": [
+          [
+            269.15299999999996,
+            217.578,
+            11.44
+          ],
+          [
+            374.5,
+            199.11700000000002,
+            11.44
+          ]
+        ],
+        "locks": [],
+        "pigment": [
+          0.89,
+          0.73,
+          0.51,
+          0.39
+        ],
+        "seed": 2654
+      },
+      "subject": "10af6738f3aaa4d1c4322aca74d7bcc145671f8503018acf71f88943caefbc0c",
+      "wardrobe": null
+    },
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "people, crowd, face, arms, hands, sharp foreground objects, white wall, daylight, monochrome, illustration, border, logo, watermark",
+      "prompt": "distant defocused background, rainy Tokyo railway platform, amber lamps, cool blue shadows, wet ground, night, soft bokeh, cinematic photograph, 85mm f1.4",
+      "regions": [],
+      "seed": 3395,
+      "steps": 20,
+      "width": 768
+    },
+    "lids": {
+      "closed": {
+        "guidance": 7.0,
+        "height": 512,
+        "negative": "open eyes, eyeballs, iris, pupils, gaze, looking at camera, wide awake, eye contact, eyeshadow, makeup, tears, drawing, painting, scars, text",
+        "prompt": "close up film still of a sleeping adult with closed eyes, both eyes shut tight, dark curved eyelashes touching cheeks, peaceful deep sleep, photorealistic",
+        "regions": [],
+        "seed": 9317,
+        "steps": 18,
+        "width": 512
+      },
+      "eyes": [
+        [
+          264.5,
+          216.5,
+          25.688,
+          18.278
+        ],
+        [
+          374.5,
+          197.5,
+          22.308,
+          15.873
+        ]
+      ],
+      "peaks": [
+        54,
+        79,
+        132
+      ]
+    },
+    "offset": 22,
+    "pose": "a1f8fc6ddd5ac197c69689fa0a384e2b88eb248e45b89dd94d9db28b509e8170",
+    "support": {
+      "band": 16,
+      "job": {
+        "guidance": 5.5,
+        "height": 512,
+        "negative": "child, cropped face, side view, glasses, teeth, open mouth, closed eyes, group, deformed eyes, heavy makeup, painting, illustration, plastic skin, text, logo",
+        "prompt": "centered closeup photo, adult man with short dark brown hair, short beard, charcoal wool coat, facing the camera, both eyes open, lips closed, head and shoulders, soft window light, detailed skin, cinematic 85mm color film",
+        "regions": [],
+        "seed": 2654,
+        "steps": 20,
+        "width": 512
+      },
+      "outline": [
+        [
+          230.48,
+          44.52
+        ],
+        [
+          225.48,
+          66.78
+        ],
+        [
+          205.48,
+          89.04
+        ],
+        [
+          205.48,
+          111.3
+        ],
+        [
+          214.48,
+          133.57
+        ],
+        [
+          212.48,
+          155.83
+        ],
+        [
+          216.48,
+          178.09
+        ],
+        [
+          218.67,
+          200.35
+        ],
+        [
+          218.67,
+          222.61
+        ],
+        [
+          218.67,
+          244.87
+        ],
+        [
+          218.67,
+          267.13
+        ],
+        [
+          236.48,
+          289.39
+        ],
+        [
+          242.48,
+          311.65
+        ],
+        [
+          245.48,
+          333.91
+        ],
+        [
+          230.48,
+          356.17
+        ],
+        [
+          220.48,
+          378.43
+        ],
+        [
+          223.48,
+          400.7
+        ],
+        [
+          196.48,
+          422.96
+        ],
+        [
+          138.48,
+          445.22
+        ],
+        [
+          94.48,
+          467.48
+        ],
+        [
+          52.48,
+          489.74
+        ],
+        [
+          0,
+          512.0
+        ],
+        [
+          512,
+          512.0
+        ],
+        [
+          512,
+          489.74
+        ],
+        [
+          512,
+          467.48
+        ],
+        [
+          512,
+          445.22
+        ],
+        [
+          512,
+          422.96
+        ],
+        [
+          512,
+          400.7
+        ],
+        [
+          481.52,
+          378.43
+        ],
+        [
+          475.52,
+          356.17
+        ],
+        [
+          463.52,
+          333.91
+        ],
+        [
+          448.52,
+          311.65
+        ],
+        [
+          452.52,
+          289.39
+        ],
+        [
+          454.52,
+          267.13
+        ],
+        [
+          464.52,
+          244.87
+        ],
+        [
+          463.52,
+          222.61
+        ],
+        [
+          465.52,
+          200.35
+        ],
+        [
+          452.52,
+          178.09
+        ],
+        [
+          452.52,
+          155.83
+        ],
+        [
+          451.52,
+          133.57
+        ],
+        [
+          446.52,
+          111.3
+        ],
+        [
+          435.52,
+          89.04
+        ],
+        [
+          413.52,
+          66.78
+        ],
+        [
+          401.52,
+          44.52
+        ]
+      ],
+      "shift": [
+        0,
+        0
+      ]
+    }
+  },
+  "locked": 1750,
+  "mask": "18686861e9f3887de8c08c5bbcb12ddb374ca7c65f1f26beef99646e38f6deeb",
+  "nex": "2fd65babf0ce1380bfd88d8d8dd5a0309e6146b8532f247bddc123927c0126cf",
+  "png": "42cf2ca902dd1b2dcc90b800cb9e94b79ff32581ad981fb91b8056f634f24096",
+  "rss_bytes": 2620055552,
+  "seconds": 784.605107739,
+  "sha256": "f6552bdf22160642cd9be48b70f463b0e603c7ecc8fbe61bafea56ce3477f4c5",
+  "source": {
+    "parent": "f05174b892a25ad0bf9e9bca0e498a1409322d602c5665723335c03ca6eca888",
+    "shot.py": "e539e29e6f38e70e10ab4989bf7957755841638014e73a16a9af5c4d0604294e",
+    "trim.py": "2866f54c82ba7e2888d40236c61dd87c610c7be310fb554463a4f8d00c3fc3c4",
+    "wide.py": "5fb2b753a9ded01e9c9f39833ac8ea818249e57e6a55e8580c38e41f95609edd"
+  },
+  "spec": {
+    "job": {
+      "guidance": 5.5,
+      "height": 512,
+      "negative": "people, crowd, face, arms, hands, sharp foreground objects, white wall, daylight, monochrome, illustration, border, logo, watermark",
+      "prompt": "distant defocused background, rainy Tokyo railway platform, amber lamps, cool blue shadows, wet ground, night, soft bokeh, cinematic photograph, 85mm f1.4",
+      "regions": [],
+      "seed": 3395,
+      "steps": 20,
+      "width": 768
+    },
+    "role": {
+      "attempts": 2,
+      "blink": 3,
+      "name": "eli",
+      "seed": 2654,
+      "side": -1,
+      "text": "adult man with short dark brown hair, short beard, charcoal wool coat",
+      "trim": true
+    }
+  },
+  "stages": [
+    {
+      "cached": false,
+      "image": "10af6738f3aaa4d1c4322aca74d7bcc145671f8503018acf71f88943caefbc0c",
+      "receipt": "e520bd0e928d1e95f9cb7409b20f60062bf61be4175e3dd8275a8538846282c3",
+      "rss_bytes": 2455773184,
+      "seconds": 225.34499313000015,
+      "stage": "0/actor",
+      "unet": 20
+    },
+    {
+      "cached": false,
+      "image": "c9d49ba6203e3e4e444ed49b9d391487bb3d18055c72e8981b2b0c1eb9cbb934",
+      "receipt": "a1f8fc6ddd5ac197c69689fa0a384e2b88eb248e45b89dd94d9db28b509e8170",
+      "rss_bytes": 2388660224,
+      "seconds": 203.1578369890001,
+      "stage": "lids-f79adc49d7fa2ba2",
+      "unet": 18
+    }
+  ],
+  "tokenization": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "553af449fc54c4faadde6d0c7d04546ea65c57d058db98afd8ee3780bc73c539",
+      "positive_prompt_sha256": "8ce6cecff990ebac65e3c23447a241761398bac11d0a30c24c7d41bb4175c540",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "unet": 58,
+  "version": "nex-wide/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}

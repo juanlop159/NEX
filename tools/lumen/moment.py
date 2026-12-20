@@ -3,6 +3,7 @@ from fractions import Fraction
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 from types import SimpleNamespace
 import wave
@@ -174,10 +175,11 @@ def produce(a,tmp):
         if a.skin:
             from surface_detail import Detail
             surface=Detail(a.nex,tmp,chart,rows,images.__getitem__)
+        lens=None
         for tag,job in variants:
-            lens=None
+            replay=blinks and job is a
             proofs=[stamp(job,{str(k):hashes[k] for k in group}) for group in groups]
-            if job.cornea:
+            if job.cornea and not replay:
                 from cap import Cornea
                 lens=Cornea(job.nex,tmp,chart,rows,images.__getitem__,wet=proofs[0].get('wet',False),
                             cue=proofs[0].get('fixation'))
@@ -186,11 +188,17 @@ def produce(a,tmp):
                 stage=tmp/str(focus)/tag
                 stage.mkdir(parents=True)
                 inputs={str(k):hashes[k] for k in group}
+                shared=None
+                if replay:
+                    label=variants[0][0]
+                    shared=(stage.parent/label,receipts[focus,label])
+                lids=baseline if blinks and not replay else painter
                 receipts[focus,tag]=render(job,stage,record,source,rows,idx,block,images,
-                                           inputs,proof,scripts,baseline if tag=='base' else painter,lens,surface)
+                                           inputs,proof,scripts,lids,lens,surface,shared)
     finally:
         chart.close()
     changed=[]
+    changes=[]
     for first,focus,stop in blocks:
         if paired:
             base=receipts[focus,variants[0][0]]
@@ -205,6 +213,12 @@ def produce(a,tmp):
                 require(all(first<k<stop-1 and rows[k,0]==idx and rows[k,11]<=.04 for k in delta),
                         'changed an endpoint, blink or another actor')
             changed.append(len(delta))
+            changes.append((focus,delta))
+    if blinks:
+        from blink_sheet import sheet
+        sheet(a.nex,tmp,[tag for tag,_ in variants],receipts,changes)
+        for name in ('ojos.png','ojos.json'):
+            os.link(tmp/name,a.out/name)
     for (focus,tag),receipt in receipts.items():
         dest=a.out/str(focus)/tag if paired else a.out
         if paired:
@@ -216,10 +230,41 @@ def produce(a,tmp):
     return dict(at=focus,frames=a.frames,samples=a.frames*2400,unet=0)
 
 
-def render(a,tmp,record,source,rows,idx,block,images,inputs,proof,scripts,painter,lens,surface):
+def common(method):
+    # The same decoded inputs and score (including per-cue reflectance)
+    # must drive both variants. Only the closed-lid method may differ.
+    result=dict(method)
+    result.pop('pestanas',None)
+    programs=dict(result.pop('programs'))
+    for name in ('lash.nex','lashes.py'):
+        programs.pop(name,None)
+    if not result['skin'] and not result['cornea']:
+        for name in ('light.py','chart.py'):
+            programs.pop(name,None)
+    return dict(result,programs=programs)
+
+
+def render(a,tmp,record,source,rows,idx,block,images,inputs,proof,scripts,painter,lens,surface,shared=None):
     first,focus,stop=block
+    if shared:
+        folder,ref=shared
+        require(a.moment=='cierres' and (ref['first'],ref['focus'],ref['stop'])==block and
+                ref['source']==source and ref['inputs']==inputs and ref['programs']==scripts and
+                common(ref['method'])==common(proof),'different blink controls')
     rgb={}
     for k in range(first,stop):
+        path=tmp/f'part_{k-first:03d}.png'
+        if shared and (rows[k,0]!=idx or rows[k,11]<=.04):
+            # Reuse the finished raster, never the mutable lamp or head fields.
+            # Verify the decoded RGB against the first pass before encoding.
+            prior=folder/path.name
+            require(not prior.is_symlink() and prior.is_file() and k!=focus,'invalid shared frame')
+            os.link(prior,path)
+            with Image.open(path,formats=['PNG']) as image:
+                require(image.mode=='RGB' and image.size==(704,396),'invalid shared image')
+                rgb[str(k)]=hashlib.sha256(image.tobytes()).hexdigest()
+            require(rgb[str(k)]==ref['rgb'][str(k)],'changed shared frame')
+            continue
         pixels=images[k]
         if rows[k,0]==idx and (not a.lids_only or painter.motion[k,1]>=0):
             if a.cornea and rows[k,11]<=.04:
@@ -229,12 +274,16 @@ def render(a,tmp,record,source,rows,idx,block,images,inputs,proof,scripts,painte
             if a.skin:
                 pixels,_=surface.frame(k,pixels)
         rgb[str(k)]=hashlib.sha256(pixels.tobytes()).hexdigest()
-        path=tmp/f'part_{k-first:03d}.png'
         Image.fromarray(pixels).save(path,compress_level=2)
         if k==focus:
             os.link(path,tmp/'focus.png')
     path=validate(a.media/'resonance.wav',record['audio']['stems']['resonance'])
-    extract(a.nex,path,tmp/'mix.wav',first,stop)
+    if shared:
+        # The published mixes remain independently editable files.
+        shutil.copyfile(validate(folder/'mix.wav',ref['files']['mix.wav']),tmp/'mix.wav')
+        validate(tmp/'mix.wav',ref['files']['mix.wav'])
+    else:
+        extract(a.nex,path,tmp/'mix.wav',first,stop)
     encode(tmp,stop-first)
     validate(path,record['audio']['stems']['resonance'])
     if a.video:
