@@ -7,6 +7,8 @@ Use it alongside this measurable development register.
 
 The public register is maintained in [roadmap.json](roadmap.json). Its generated [interactive atlas](docs/index.html) and SVG share one source. Each gate states its bounded scope, prerequisites and evidence or plan. Counts are not overall completion estimates. The historical roadmap below is retained for context.
 
+The [hair transmission beta](tools/acting/FIBER.md) measures clear gaps over 1,040 frames and checks a protected face over 1,200 frames. Open work includes garment edges, silver highlights, side lighting and semantics of generated details.
+
 The [wide shot beta](tools/acting/PANORAMA.md) keeps the existing performance and AAC timeline in a 16:9 frame. Remaining work includes hair edges, believable background extensions and continuous motion evaluation.
 
 The [night contour beta](tools/acting/CONTORNO.md) measures foreground boundaries, occlusion and edit costs. Remaining gates include readable locations, profile anatomy and external reproduction.
