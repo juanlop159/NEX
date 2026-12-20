@@ -1,7 +1,7 @@
 name: NEX night lighting and assistant delivery
 on:
   push:
-    branches: [beta/lumen-nocturna, beta/lumen-relieve]
+    branches: [beta/lumen-nocturna, beta/lumen-relieve, beta/lumen-cornea]
     paths: ['.github/workflows/lumen-night.yml']
   workflow_dispatch:
 permissions:
@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         # The independent x86-64 film replay is already queued for this beta.
-        runner: ${{ fromJSON(github.ref == 'refs/heads/beta/lumen-relieve' && '["ubuntu-24.04-arm"]' || '["ubuntu-24.04","ubuntu-24.04-arm"]') }}
+        runner: ${{ fromJSON((github.ref == 'refs/heads/beta/lumen-relieve' || github.ref == 'refs/heads/beta/lumen-cornea') && '["ubuntu-24.04-arm"]' || '["ubuntu-24.04","ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 100
     steps:
@@ -85,7 +85,11 @@ jobs:
         run: |
           test ! -e "$RUNNER_TEMP/cast"
           shoot() {
-            ./toma 'Nai Eli tren+asiente+pulso+bruma' --cache "$RUNNER_TEMP/cast" --weights "$RUNNER_TEMP/models" "$@"
+            if [ "$GITHUB_REF" = refs/heads/beta/lumen-cornea ]; then
+              ./toma 'Iria Eli tren+asiente+pulso+bruma' --new 'adult woman, short silver curls, warm amber eyes, prominent cheekbones, midnight blue jacket' --seed 8631 --cache "$RUNNER_TEMP/cast" --weights "$RUNNER_TEMP/models" "$@"
+            else
+              ./toma 'Nai Eli tren+asiente+pulso+bruma' --cache "$RUNNER_TEMP/cast" --weights "$RUNNER_TEMP/models" "$@"
+            fi
           }
           shoot > output/plan.json
           shoot --cpu 292 -o output/set --pause 43 > output/paused.json
@@ -98,6 +102,13 @@ jobs:
           python tools/lumen/print_audio.py output/set/kit > output/file.json
           python tools/lumen/print_audio.py output/set/kit --verify > output/read.json
           cmp output/read.json output/file.json
+      - name: Compare refracted and ordinary eyes on a new actor
+        if: matrix.runner == 'ubuntu-24.04-arm' && github.ref == 'refs/heads/beta/lumen-cornea'
+        run: |
+          cast="$RUNNER_TEMP/cast"
+          ./ojos output/set --cache "$cast" -o output/eyes > output/eyes.json
+          python tests/lumen_eyes.py "$EXE" --job output/eyes output/set/scene/control output/set/turn
+          bash tests/lumen_cornea_job.sh "$EXE" output/set "$cast" output/eyes output/lens
       - name: Compare eye and material passes on the new uncompressed take
         if: matrix.runner == 'ubuntu-24.04-arm' && github.ref == 'refs/heads/beta/lumen-relieve'
         shell: bash
@@ -135,7 +146,8 @@ jobs:
             output/set/kit/
             output/eyes/turn/result.json
             output/eyes/turn/film.mp4
-            output/eyes/turn/frame_158.png
+            output/eyes/turn/frame_*.png
+            output/lens/
             output/skin/kit/
             output/skin/turn/result.json
             output/skin/turn/frame_061.png

@@ -6,7 +6,7 @@ import numpy as np
 
 from chart import HERE, full, require, smooth
 from continuity import ENV, vector
-from eyelid import Patch,local
+from eyelid import Patch,expose_globe,local
 from light import blur,gray
 from night import lamps
 
@@ -88,14 +88,29 @@ def fit(samples,eye,style,side):
     return float(radius),tint.astype('f'),tile,offset
 
 
+def footprint(q,b,pts,r,h):
+    # Four pixel quadrants in the camera plane. Transport them with the
+    # local screen-to-eye Jacobian, including shear on the receding side.
+    i,j=pts
+    def taps(v,unit):
+        y,x=v.shape
+        du=(v[i,np.minimum(j+1,x-1)]-v[i,np.maximum(j-1,0)])*.125
+        dv=(v[np.minimum(i+1,y-1),j]-v[np.maximum(i-1,0),j])*.125
+        # Do not integrate across a mesh seam into another surface.
+        ok=np.maximum(abs(du),abs(dv))*unit<=1.
+        return v[pts]+np.stack([-du-dv,du-dv,-du+dv,du+dv])*ok
+    return taps(q,r).ravel(),taps(b,h).ravel()
+
+
 def coordinates(field,eye,radius,ctrl):
     r,h=eye[2:4]
     q,b=local(field,eye)
     pts=np.nonzero((abs(q)<1.05)&(abs(b)<1.17))
-    a=np.stack((q[pts]*r,b[pts]*h),1)
+    q,b=footprint(q,b,pts,r,h)
+    a=np.stack((q*r,b*h),1)
     center=ctrl[:2]*1.14*r
     rays=(a-center)/(SCALE*radius)+ctrl[6:8]
-    return pts,q[pts],b[pts],rays
+    return pts,q,b,rays
 
 
 def illuminate(old,field,grid,hit,ctrl,eye,row,lights,material,sky):
@@ -116,9 +131,10 @@ def illuminate(old,field,grid,hit,ctrl,eye,row,lights,material,sky):
     key,fill=lights
     skin=(b>lower+.1)&(abs(q)<.65)
     require(skin.any(),'missing exposure rim')
+    old=np.tile(old,(4,1))
     value=gray(old)
     local_light=np.median(value[skin])
-    visible=1-.70*field[pts][:,6]
+    visible=np.tile(1-.70*field[pts][:,6],4)
     energy=(.039+.26*min(.57,local_light)+.10*key[3]*visible+.055*fill[3])
     falloff=(1-.57*q*q)*shade
     sclera=energy*falloff*np.clip(.75+.25*value/np.maximum(energy*falloff,.015),.7,1.23)
@@ -161,10 +177,13 @@ def illuminate(old,field,grid,hit,ctrl,eye,row,lights,material,sky):
     strip=np.exp(-.5*((sy+.26)/.23)**2)
     reflection+=((.047*strip+.43*pane)*horizon)[:,None]*sky
     coat=reflection*(visible*(.58+.42*shade)*valid*np.minimum(2.1,fresnel/.021))[:,None]
-    # Keep some of the original iris' texture under the optical layer.
-    # Couple the coating to the aperture regardless of the iris colour.
-    mix=gate*(.43+.40*mask)
-    return np.clip(old+(rgb-old)*mix[:,None]+coat*gate[:,None],0,1)
+    # Preserve local contrast and the registered limbus. Reduce the
+    # diffusion layer at grazing angles. Do not paint a second white spot
+    # over an existing reflection. Integrate radiance before encoding.
+    mix=gate*(.12+.34*mask)*(.35+.65*ci**2)
+    gloss=gate*(1-smooth((value-.14)/.35))
+    sample=old+(rgb-old)*mix[:,None]+coat*gloss[:,None]
+    return np.clip(sample.reshape(4,-1,3).mean(0),0,1)
 
 
 class Cornea:
@@ -181,9 +200,10 @@ class Cornea:
         eyes=zip(chart.rig['eyes'],chart.style['eyes'])
         self.fits=[fit(samples,e,a,i) for i,(e,a) in enumerate(eyes)]
         self.proof=dict(views=ticks,radii=[f[0] for f in self.fits],
-                        tint=[f[1].tolist() for f in self.fits],index=INDEX,depth=DEPTH,scale=SCALE)
+                        tint=[f[1].tolist() for f in self.fits],index=INDEX,depth=DEPTH,scale=SCALE,
+                        samples_per_pixel=4)
 
-    def frame(self,k,rgb):
+    def frame(self,k,rgb,disks):
         row=self.rows[k]
         require(row[0]==self.chart.role and row[11]<=.04,'expected an open aperture')
         field=full(self.chart.sample(row))
@@ -194,9 +214,9 @@ class Cornea:
         scene=rgb[::6,::6][field[::6,::6,5]<.03]
         require(len(scene)>40,'missing night background')
         sky=.64*np.array([.69,.83,1.])+.36*np.percentile(scene,92,axis=0)/210
-        dst=rgb.copy()
+        dst=expose_globe(rgb,field,self.chart.rig,disks,row,self.chart.style)
         for g,d,c,e,fit in zip(grids,hits,controls,eyes,self.fits):
-            old=(rgb[g[0]].astype('f')/255)**2.2
+            old=(dst[g[0]].astype('f')/255)**2.2
             new=illuminate(old,field,g,d,c,e,row,self.light[k],fit,sky)
             dst[g[0]]=np.rint(255*new**(1/2.2)).astype('uint8')
         return dst,int((dst!=rgb).any(axis=-1).sum())

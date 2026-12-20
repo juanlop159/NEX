@@ -143,6 +143,16 @@ def alerts(detail):
     return dict(checked=8*len(detail),worse=out)
 
 
+def baseline(doc):
+    # Every recorded lens observation must start at the exact point
+    # where its corresponding ordinary eye pass ended, including masks.
+    path=HERE/'measurements/eyes'/(doc['take']+'-'+doc['medium']+'.json')
+    old=json.loads(path.read_bytes())
+    assert all(doc[k]==old[k] for k in ('take','actor','medium'))
+    assert all(doc[k][0]==old[k][1] for k in ('video','observed'))
+    assert all(row[:6]==prior[:2]+prior[6:] for row,prior in zip(doc['rows'],old['rows'],strict=True))
+
+
 if __name__=='__main__':
     if not __debug__:
         raise SystemExit('enable assertions')
@@ -150,7 +160,9 @@ if __name__=='__main__':
     p.add_argument('nex',type=Path)
     p.add_argument('--details',action='store_true')
     p.add_argument('--gate',action='store_true',help='exit 3 if any mean increases')
-    p.add_argument('--records',type=Path)
+    group=p.add_mutually_exclusive_group()
+    group.add_argument('--records',type=Path)
+    group.add_argument('--cornea',action='store_true',help='replay the paired cornea measurements')
     p.add_argument('--measure',nargs=5,metavar=('NAME','JOB','CONTROL','NIGHT','CACHE'))
     p.add_argument('--decoded',type=Path,help='original decoded MP4 observations')
     pair=p.add_mutually_exclusive_group()
@@ -169,12 +181,15 @@ if __name__=='__main__':
     else:
         if args.decoded or args.sibling or args.shots or args.lens:
             p.error('--decoded, --sibling, --lens and --shots require --measure')
-        folder=args.records or HERE/'measurements/eyes'
+        folder=args.records or HERE/('measurements/cornea' if args.cornea else 'measurements/eyes')
         docs=[json.loads(f.read_bytes()) for f in sorted(folder.glob('*.json'))]
         if not args.records:
             assert {d['take'] for d in docs}=={'nai','ubuntu','vera','ines','ciro','luz'}
             assert all([s[0] for s in d['summary']]==[68,68,64,64] for d in docs)
     detail=review(exe,docs)
+    if args.cornea:
+        for doc in docs:
+            baseline(doc)
     if args.measure:
         args.records.mkdir()
         for doc in docs:

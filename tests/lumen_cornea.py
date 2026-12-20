@@ -9,7 +9,7 @@ import numpy as np
 
 from lumen_eyes import Geometry,Image,control,digest,m,HERE,reject
 from chart import full
-from cap import chief,trace,DEPTH,INDEX
+from cap import chief,trace,footprint,DEPTH,INDEX
 from ocular import packets
 
 
@@ -44,6 +44,16 @@ def project(xy,ctrl,depth,index):
 
 
 def fixture(exe):
+    # Orthographic and sheared charts, including a seam and a corner.
+    y,x=np.mgrid[:7,:8].astype(float)
+    i,j=np.array([2,4]),np.array([3,5])
+    q,b=footprint((x+2*y)/20,(.5*x-y)/9,(i,j),20,9)
+    for n,(dx,dy) in enumerate([(-.25,-.25),(.25,-.25),(-.25,.25),(.25,.25)]):
+        np.testing.assert_allclose(q.reshape(4,2)[n]*20,j+dx+2*(i+dy),rtol=0,atol=1e-13)
+        np.testing.assert_allclose(b.reshape(4,2)[n]*9,.5*(j+dx)-i-dy,rtol=0,atol=1e-13)
+    x[2,4]=1000
+    q,b=footprint(x,y,(np.array([2,0]),np.array([3,0])),1,1)
+    assert np.all(q[::2]==3) and np.max(abs(q[1::2]))<=.25
     rng=np.random.default_rng(9140)
     with tempfile.TemporaryDirectory() as folder:
         tmp=Path(folder)
@@ -98,6 +108,7 @@ def audit(exe,ctrl,cache,old,new,cp):
     parent,child=[m.manifest(p/'result.json') for p in (old,new)]
     a,b=[o['identity']['continuity'] for o in (parent,child)]
     assert b['cornea'] and not b['skin'] and not b['lids_only']
+    assert child['lens']['samples_per_pixel']==4
     assert not any(a.get(k) for k in ('cornea','skin','lids_only'))
     assert all(a[k]==b[k] for k in ('input','parent','control','frames','version'))
     assert child['identity']==dict(parent['identity'],continuity=b)

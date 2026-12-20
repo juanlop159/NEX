@@ -1,7 +1,7 @@
 name: NEX eye geometry and Ubuntu film revision
 on:
   push:
-    branches: [beta/lumen-parpado, beta/lumen-relieve]
+    branches: [beta/lumen-parpado, beta/lumen-relieve, beta/lumen-cornea]
     paths: ['.github/workflows/lumen-eyes.yml']
   workflow_dispatch:
     inputs:
@@ -21,7 +21,7 @@ jobs:
   verify:
     if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,7 +106,7 @@ jobs:
           python tools/lumen/print_audio.py relief/kit --verify > "$dir/read.json"
           cmp "$dir/print.json" "$dir/read.json"
           cp -R relief/kit "$dir/"
-          cp relief/turn/result.json relief/turn/frame_{000,061,158,169,170,194}.png "$dir/"
+          cp relief/turn/result.json relief/turn/frame_{000,061,158,169,170,182,194}.png "$dir/"
           python - <<'PY' > "$dir/rgb.sha256"
           from pathlib import Path
           from PIL import Image
@@ -118,6 +118,12 @@ jobs:
                   assert im.mode == 'RGB'
                   print(sha256(im.tobytes()).hexdigest(), path.name)
           PY
+      - name: Archive exact RGB changes for both optical passes on the same film
+        if: github.ref == 'refs/heads/beta/lumen-cornea' && (github.event_name == 'push' || inputs.replay)
+        run: |
+          python tests/lumen_rgb.py relief/turn evidence/relief --base job/turn --write
+          python tests/lumen_skin_trace.py "$EXE" parent/NEX/NEX/output/set parent/_temp/cast relief/turn > evidence/skin-trace.json
+          bash tests/lumen_cornea_job.sh "$EXE" parent/NEX/NEX/output/set parent/_temp/cast job evidence/lens --video
       - uses: actions/upload-artifact@v4
         if: always()
         with:

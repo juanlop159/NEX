@@ -214,7 +214,7 @@ def revise(a,temp):
                 # Use a single iris solution. The contact and release of the
                 # two eyelids retain the exact same material as the control.
                 if a.cornea and rows[k,11]<=.04:
-                    pixels,change=lens.frame(k,original)
+                    pixels,change=lens.frame(k,original,painter.disks[k])
                 else:
                     pixels,change=painter.frame(k,original)
                 if a.skin:

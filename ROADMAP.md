@@ -344,3 +344,13 @@ the lost matches at frames 148–150, 156–157 and 154–157 before promotion.
 Require a fresh actor outside this tuning set, independent visual review,
 cold Ubuntu evidence and the original strict audio checks. Port surface
 mixing to NEX against the hosted per-pixel oracle.
+
+### Eye optics across a turn
+
+[Corneal refraction](tools/lumen/CORNEA.md) adds a hosted spherical cap
+and a four-sample eye pass. Keep it opt-in. On the six existing takes,
+15 of 48 gaze comparisons still regress. Require both eyes, stable return
+motion and independent edge coverage, plus a fresh actor on Ubuntu.
+Verify raw RGB across architectures separately from each workflow's
+result. The two #201 relief replays differ from M4 on 1 and 12 frames.
+Locate the first differing intermediate before changing the renderer.
