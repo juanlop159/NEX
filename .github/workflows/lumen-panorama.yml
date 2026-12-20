@@ -1,7 +1,7 @@
 name: NEX wide portrait and audio packet verification on ARM
 on:
   push:
-    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro, beta/lumen-tejido, beta/lumen-matiz]
+    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro, beta/lumen-tejido, beta/lumen-matiz, beta/lumen-tablado]
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,6 +46,7 @@ jobs:
           python tests/acting_volume.py "$EXE" | tee output/inertia.json
       - name: Exercise both NEX camera solvers before model provisioning
         run: |
+          python tests/acting_stage.py "$EXE" | tee output/stage-solver.json
           python tests/acting_panorama.py "$EXE" | tee output/plans.json
           python tests/acting_fiber.py "$EXE" | tee output/fiber-solver.json
           python tests/acting_cloth.py "$EXE" | tee output/cloth-solver.json
@@ -151,7 +152,7 @@ jobs:
           assert audit['reference_pixels'] and audit['mae_after']<audit['mae_before']
           PY
       - name: Register a neutral mouth and compare a 14-second smile with its own control
-        if: github.ref == 'refs/heads/beta/lumen-matiz'
+        if: github.ref == 'refs/heads/beta/lumen-matiz' || github.ref == 'refs/heads/beta/lumen-tablado'
         run: |
           python tests/acting_contact.py "$EXE" | tee output/contact-geometry.json
           python tests/acting_package.py --target linux-arm64 | tee output/package.json
@@ -182,6 +183,18 @@ jobs:
           python tests/acting_contact_movie.py smiling contact | tee output/mouth/compare.json
           python tests/acting_wide_export.py --source contact/film.mp4 --film stage | tee output/mouth/export.json
           python tests/acting_contact_guard.py shot/noche key contact | tee output/mouth/guards.json
+          python -I -B "$kit/tools/acting/package_cine.py" --verify
+      - name: Light the instrument on the same clock as the corneal reflections
+        if: github.ref == 'refs/heads/beta/lumen-tablado'
+        run: |
+          kit=runtime/nex
+          mkdir -p output/stage
+          "$kit/plano" shot/noche contact -ftj --cache fly --foto 0,28,91,98,238,279 -o proof | tee output/stage/photos.json
+          /usr/bin/time -v -o output/stage/wide.time "$kit/plano" shot/noche contact -ftj --cache fly -o lit | tee output/stage/wide.json
+          python tests/acting_stage_movie.py contact stage lit | tee output/stage/audit.json
+          python tests/acting_wide_export.py --source contact/film.mp4 --film lit | tee output/stage/export.json
+          python tests/acting_stage_guard.py shot/noche contact fly proof lit | tee output/stage/resume.json
+          cp lit/film.mp4 lit/result.json proof/frame_*.png output/stage/
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - uses: actions/upload-artifact@v4
         if: always()

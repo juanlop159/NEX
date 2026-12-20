@@ -1,0 +1,41 @@
+# Wing lighting for an instrument on a neutral cyclorama. The same
+# finite key drives the corneal half-vectors in light.nex. No frame
+# integration, random state or input from the actor's yaw.
+use "../../lib/json.nex";
+
+fn fold(x) {
+    let p=x*.094+1.1*sin(.021*x)+.62*cos(.037*x);
+    return 8.8*cos(p)+2.3*sin(2*p+.7)+1.5*cos(.17*x)+3.2*sin(.039*x);
+}
+fn main() {
+    let signals=json_parse(read("stage.json"));
+    assert(len(signals)==160 || len(signals)==280);
+    # Metric cross-section of a hanging cloth and its projected normal.
+    # Attenuate the returning light in the valleys between folds.
+    let i=0;
+    while i<896 {
+        let x=i+.5;
+        let z=fold(x);
+        let dx=fold(x+.5)-fold(x-.5);
+        let nz=1/sqrt(1+dx*dx);
+        let col=array(4);
+        col[0]=z; col[1]=0-dx*nz; col[2]=nz;
+        col[3]=exp(.042*(z-16));
+        print(col);
+        i=i+1;
+    }
+    # Screen-space travel in units of the original plate width.
+    let k=0;
+    while k<len(signals) {
+        let s=signals[k];
+        assert(len(s)==5 && abs(s[0])<=1.4 && abs(s[1])<=.5);
+        assert(s[2]>=0 && s[2]<=1 && s[3]>=.3 && s[3]<=.53 && abs(s[4])<=20);
+        let r=sqrt(s[0]*s[0]+s[1]*s[1]+.87*.87);
+        let row=array(4);
+        row[0]=k; row[1]=s[0]/r; row[2]=.87/r;
+        row[3]=s[2];
+        print(row);
+        k=k+1;
+    }
+    return 0;
+}
