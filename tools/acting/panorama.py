@@ -76,7 +76,7 @@ def regular(path,signature=None):
 
 
 class View:
-    def __init__(self,nex,night,take,focus):
+    def __init__(self,nex,night,take,focus,stills=None):
         self.night,self.take=night,take
         self.exe=nex
         self.source=digest(regular(night/'result.json'))
@@ -84,7 +84,7 @@ class View:
         meta,stages,face,alignment,scene,target=identity(SimpleNamespace(nex=nex,source=night))
         require(layered(meta.get('contour')),'requires a measured --contorno night')
         self.doc=doc=manifest(take/'result.json')
-        require(doc['version']=='nex-directed/1' and not doc['preview'] and doc['reflections']
+        require(doc['version']=='nex-directed/1' and doc['preview'] is (stills is not None) and doc['reflections']
                 and doc['eyelid'] and doc['volume'] and doc['iris']
                 and doc['source']==self.source and doc['parent']==meta['parent']
                 and doc['stages']==stages and doc['programs']==fingerprint(nex)
@@ -94,12 +94,26 @@ class View:
         self.n=plan['frames']
         regular(take/'cue.json',doc['cue'])
         require(plan==doc['plan'] and timing==doc['timing'] and cue==manifest(take/'cue.json')
-                and self.n in (160,280) and len(doc['frames'])==self.n,'different direction')
-        self.original=regular(take/'film.mp4',doc['exports']['film.mp4'])
-        for stem in ('resonance','accent','air','music'):
-            regular(take/(stem+'.wav'),doc['audio']['stems'][stem])
+                and self.n in (160,280),'different direction')
+        if stills is None:
+            indices=list(range(self.n))
+            self.original=regular(take/'film.mp4',doc['exports']['film.mp4'])
+            for stem in ('resonance','accent','air','music'):
+                regular(take/(stem+'.wav'),doc['audio']['stems'][stem])
+        else:
+            require(1<=len(stills)<=16 and len(set(stills))==len(stills)
+                    and all(type(k) is int and 0<=k<self.n for k in stills)
+                    and doc['exports'] is None and doc['audio'] is None
+                    and not (take/'film.mp4').exists(),'invalid still set')
+            indices=stills
+            self.original=None
+        require(len(doc['frames'])==len(indices),'different direction')
+        self.records=dict(zip(indices,doc['frames'],strict=True))
         actor=night/'assets/actor/subject.png'
-        _,_,eyes=register(nex,actor,target[2],face['style'],alignment)
+        optical,pigment,eyes=register(nex,actor,target[2],face['style'],alignment)
+        from gesture import Gesture,enabled
+        expected=Gesture(nex,timing,actor,optical,pigment,rows).info if enabled(plan['line']) else None
+        require(doc.get('gesture')==expected,'different expression controls')
         require(doc['iris']==eyes,'different eyes')
         self.eyes=eyes['apertures']
         self.plate=Backdrop(night/'assets',face['rig'],meta['contour'])
@@ -115,9 +129,9 @@ class View:
         self.turns=self.signals[:,4]
         checked=self.model.audit(self.turns,self.motion)
         self.maps=doc['volume']['maps']
-        require(dict(checked,maps=self.maps)==doc['volume'] and len(self.maps)==self.n
+        require(dict(checked,maps=self.maps)==doc['volume'] and set(self.maps)==set(map(str,indices))
                 and checked['minimum']==doc['minimum_step'],'different trajectories')
-        for k,f in enumerate(doc['frames']):
+        for k,f in self.records.items():
             require(f['tick']==k and f['controls']==rows[k].tolist() and
                     f['signal']==signals[k].tolist(),'different frame controls')
         self.rain=shower(nex,self.n,.36) if meta['rain'] else None
@@ -125,7 +139,11 @@ class View:
         ticks={0,int(self.turns.argmin()),int(self.turns.argmax())}
         for u in self.motion.T:
             ticks.update((int(u.argmin()),int(u.argmax())))
-        cover=np.maximum.reduce([self.mask(k) for k in sorted(ticks)])
+        # The camera needs the full motion envelope even for one still.
+        # Missing stills only contribute freshly projected geometry here.
+        cover=np.maximum.reduce([self.mask(k) if k in self.records else
+                                 self._coverage(self.model.project(self.turns[k],self.motion[k])[0])
+                                 for k in sorted(ticks)])
         center=sum(q[0] for q in face['rig']['eyes'])/2
         self.inputs=[grid(cover*255),attention(self.plate.background,night),center,focus]
         self.camera=solve(nex,self.inputs)
@@ -152,7 +170,10 @@ class View:
     def mask(self,k):
         uv,_,step=self.model.project(self.turns[k],self.motion[k])
         require(hashlib.sha256(uv.tobytes()).hexdigest()==self.maps[str(k)]
-                and self.doc['frames'][k]['step']==step,'different head projection')
+                and self.records[k]['step']==step,'different head projection')
+        return self._coverage(uv)
+
+    def _coverage(self,uv):
         lookup=full(uv)
         a=cv2.remap(self.plate.alpha,lookup-.5,None,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
         # Test the projected support used by the iris shader, not a fixed
@@ -163,7 +184,7 @@ class View:
         return a
 
     def frame(self,k):
-        record=self.doc['frames'][k]
+        record=self.records[k]
         path=regular(self.take/f'frame_{k:03d}.png',record['sha256'])
         with Image.open(path,formats=['PNG']) as im:
             require(im.mode=='RGB' and im.size==(512,512),'invalid square PNG')

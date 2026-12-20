@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Replay a trusted completed Cine shoot with automatic facial phrasing."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+import tempfile
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+plain=runpy.run_path(str(ROOT/'rueda'))['plain']
+
+
+def script(root,exe):
+    # Treat the previous program as data. Use the current director, never
+    # instructions, filenames, binaries or model paths supplied by a receipt.
+    from performance import compile_take,digest,manifest,require
+    def file(name):
+        path=plain(root/name)
+        require(path.is_file(),'missing '+name)
+        return path
+    receipt=file('result.json')
+    stamp=digest(receipt)
+    report=manifest(receipt)
+    require(report['version']=='nex-shoot/1' and report['request']==digest(file('request.json'))
+            and report['stages']=={k:digest(file(k+'/result.json')) for k in ('foto','noche','toma')},
+            'changed or incomplete shoot')
+    request=manifest(file('request.json'))['request']
+    night=manifest(file('noche/result.json'))
+    take=manifest(file('toma/result.json'))
+    plan=request['plan']
+    require(request['version']=='nex-shoot-plan/1' and request['contour'] and request['iris']
+            and request['volume'] and night['programs']['nex']==digest(exe)
+            and take['source']==report['stages']['noche'] and take['plan']==plan
+            and take['parent']==night['parent'] and take['version']=='nex-directed/1'
+            and report['mp4']==take['exports']['film.mp4']==digest(file('toma/film.mp4')),
+            'use a complete Cine shoot from the same binary')
+    require(isinstance(plan['line'],str) and isinstance(take['audio']['stems'],dict),'invalid shoot')
+    for name,expected in take['audio']['stems'].items():
+        require(name in ('music','accent','air','resonance') and expected==digest(file('toma/'+name+'.wav')),
+                'changed audio')
+    require(set(take['audio']['stems'])=={'music','accent','air','resonance'},'missing audio')
+    words=plan['line'].split()
+    require(words and words[-1] not in ('act','gesto','original'),'expected an unmodified direction')
+    if words[-1]=='vivo':
+        words.pop()
+    line=' '.join([*words,'gesto'])
+    updated,_,_,_,cue=compile_take(exe,line,night['side'],night['seed'],night['rain'])
+    require(updated==dict(plan,line=line) and cue==manifest(file('toma/cue.json'))
+            and take['cue']==digest(file('toma/cue.json')),'different score')
+    return dict(source=stamp,plan=updated,stems=take['audio']['stems'])
+
+
+def run(a,exe):
+    from performance import manifest,require,publish
+    source=plain(a.source)
+    root=plain(source/'rodaje') if (source/'rodaje').exists() else source
+    def verify():
+        if root!=source:
+            job=manifest(plain(source/'job.json'))
+            require(job['version']=='nex-cine/1' and job['request']==manifest(plain(root/'request.json'))['request'],
+                    'original project does not match shoot')
+        return script(root,exe)
+    info=verify()
+    line=info['plan']['line']
+    summary=dict(line=line,frames=info['plan']['frames'],unet=0)
+    if not a.out:
+        require(not (a.foto is not None or a.senal or a.ancho or a.weights),'export options require a new output')
+        return summary
+    dest=plain(a.out)
+    require(dest.parent.is_dir() and not dest.exists() and not dest.is_relative_to(source),
+            'expected a new output outside the original')
+    if a.foto is not None:
+        indices=runpy.run_path(str(ROOT/'dirige'))['indices'](a.foto)
+        require(len(indices)<=16 and max(indices)<summary['frames'],'expected 1 to 16 frames inside the take')
+    preview=['--foto',a.foto] if a.foto is not None else []
+    weights=['--weights',str(plain(a.weights))] if a.weights is not None else []
+    def invoke(command,*args):
+        p=subprocess.run([sys.executable,ROOT/command,*args,*preview],stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE,timeout=1800)
+        if p.returncode:
+            raise ValueError((p.stderr.decode(errors='replace').strip() or command).splitlines()[-1])
+        result=json.loads(p.stdout)
+        require(result['unet']==0,'unexpected model pass')
+        return result
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        stage=Path(tmp)/'stage'
+        stage.mkdir()
+        take=stage/'toma'
+        result=invoke('dirige',root/'noche',line,'--cine',*weights,'-o',take)
+        report=manifest(take/'result.json')
+        require(report['plan']==info['plan'] and report['gesture']['version']=='nex-gesture/1',
+                'wrong take')
+        if not preview:
+            require(report['audio']['stems']==info['stems'],'different mix')
+        wide=None
+        if a.ancho or a.senal:
+            wide=invoke('plano',root/'noche',take,'-fts' if a.senal else '-ft',
+                        *(['--boceto'] if preview else []),'-o',stage/'ancho')
+            require(wide['frames']==result['frames'],'incomplete wide export')
+        require(verify()==info,'input changed during replay')
+        summary.update(frames=result['frames'],preview=bool(preview),
+                       movie=None if preview else ('ancho/film.mp4' if wide else 'toma/film.mp4'))
+        publish(stage/'result.json',dict(version='nex-retake/1',**info,**summary,take=result,wide=wide))
+        runpy.run_path(str(ROOT/'entrega'))['publish'](stage,dest)
+    return summary
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('source',type=Path,help='Cine project or completed rodaje')
+    p.add_argument('out',nargs='?',type=Path,help='new folder, omit to plan')
+    view=p.add_mutually_exclusive_group()
+    view.add_argument('-s','--senal',action='store_true',help='also build the wide wet platform and signal')
+    view.add_argument('-a','--ancho',action='store_true',help='also build the wide camera')
+    p.add_argument('-f','--foto',help='only these frame indices, comma separated')
+    p.add_argument('--weights',type=Path,help='folder of verified decoder weights')
+    args=p.parse_args()
+    cpu={'aarch64':'arm64','x86_64':'amd64'}.get(platform.machine(),platform.machine())
+    exe=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu)
+    if not __debug__ or not exe.is_file() or exe.is_symlink() or not os.access(exe,os.X_OK):
+        p.error('use the matching scene executable with assertions enabled')
+    try:
+        print(json.dumps(run(args,exe),separators=(',',':')))
+    except (argparse.ArgumentTypeError,TypeError,IndexError,KeyError,OSError,ValueError,ImportError,RecursionError,
+            subprocess.SubprocessError) as exc:
+        p.error(str(exc))
