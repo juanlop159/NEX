@@ -20,7 +20,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 'nex-cine-kit/1'
 TARGETS = ('darwin-arm64', 'linux-amd64', 'linux-arm64')
-COMMANDS = set('viaje actua matiz cine rueda dirige ajusta retrato nocturno encuadre plano entrega'.split())
+COMMANDS = set('accion viaje actua matiz cine rueda dirige ajusta retrato nocturno encuadre plano entrega'.split())
 
 # Enumerate the runtime, including files read by source fingerprints. A new
 # study, private local asset or checkpoint must never enter a kit by glob.
@@ -28,7 +28,7 @@ FILES = {
     '': 'LICENSE NOTICE art/sketch/font.nex tools/creator_sd15_prompt.nex tools/beacon/cast.json',
     'tools/lumen': 'portrait.nex registration.nex',
     'tools/acting': '''
-        CINE.md package_cine.py aperture.nex release_lips.nex counterpose.py contact.py checkpoints.py cloth.nex cloth.py dial.nex dial.py direct.nex
+        CINE.md package_cine.py delivery.py shutter.nex shutter.py aperture.nex release_lips.nex counterpose.py contact.py checkpoints.py cloth.nex cloth.py dial.nex dial.py direct.nex
         eyelid.py fiber.nex fiber.py framing.nex gesture.nex gesture.py glints.py inertia.nex cascade.nex iris.nex light.nex
         panorama.nex panorama.py platform_light.nex platform_light.py stage_light.nex stage_light.py journey.nex journey.py coast.nex coast.py ambient.nex ambient.py finish.py finish.nex performance.py registration.py revise.nex transport.py wide_export.py
         measurements/iris_edges/subject.png measurements/iris_edges/origin.json''',

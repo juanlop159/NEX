@@ -26,6 +26,23 @@ python3 -I -B tools/acting/package_cine.py --verify
 
 El plan, la música y la prueba óptica requieren Python 3.11, NumPy, Pillow y OpenCV. Usa un entorno aislado. Para un rodaje completo necesitas FFmpeg con H.264 y AAC, ffprobe y los modelos por separado. En Apple silicon se probó MLX 0.32.2. El flujo de Linux especifica PyTorch 2.8.0, safetensors 0.6.2 y packaging 25.0. No descargues pesos ni instales dependencias sin autorización. Las [instrucciones sobre pesos y licencias](https://github.com/juanlop159/NEX/blob/545abd9c42d4013b3e6c991194137904276b50ec/tools/neural/README.md#prepare-the-worker) distinguen SD 1.5 bajo CreativeML Open RAIL-M y TAESD bajo MIT. El sondeo comprueba tres pesos y dos archivos del tokenizador. La disponibilidad de memoria, almacenamiento y tiempo depende del ejecutor.
 
+## Acción · Video, audio y fotos para un asistente
+
+Si ya existe un rodaje Cine de confianza, pide «Entrega el plano final, una foto de cada mirada y la mezcla. Conserva el tiempo de cada indicación y verifica el archivo». Con el mismo ejecutable, los recursos locales de decodificación y un destino nuevo fuera del kit y de las entradas, el asistente puede ejecutar una sola orden.
+
+```sh
+./accion ../p/rodaje ../final
+```
+
+Se requiere un rodaje completo con contorno aplicado, iris y volumen, antes de añadir gesto. Se conserva la partitura. El asistente recibe un JSON corto con la duración en cuadros, los índices de foto desde cero y el gasto adicional de U-Net. Si aparece `review`, hay instantes con riesgo de cierre ocular o desvío de pose. Inspecciona siempre el resultado. Entrega `film.mp4` (896 × 504 a 20 fps), `mix.wav` (48 kHz estéreo), cada `<índice>.png` y `result.json`. La mezcla conserva los bytes de resonance.wav. Las fotos proceden del plano antes de comprimir. No se retoca la cara.
+
+- Se puede indicar `--weights CARPETA`, una clave previa `-m CLAVE` y `-c CACHE` para recuperar cuadros del actor. La cámara se vuelve a calcular. El rodaje inicial y la clave cuestan inferencia. La retoma usa el decodificador, composición y cámara. No sintetiza video por difusión temporal.
+- Se admiten `-s` (señal en un andén compatible), `-j` (escenario), `-v LUGARES` o `-d NOCHE1 NOCHE2` y `--faro` con los mismos requisitos de plano. Las opciones de valor variable se ponen al final. Cada salida es exclusiva. Deja espacio temporal para las dos secuencias PNG y sus mezclas.
+- Para aprovechar una actuación terminada con `dirige -g` y una línea con gesto, usa `./accion ../noche ../final -t ../actuacion`. Este camino no necesita pesos. Mantén el mismo ejecutable, la noche y los archivos originales.
+- Para comprobar una entrega en otro ejecutor con el kit de esa revisión, Python, NumPy, Pillow, OpenCV, FFmpeg y ffprobe, usa `./accion --check ../final --sha "$HUELLA"`. HUELLA es el SHA-256 de result.json obtenido por un canal confiable. No hacen falta pesos ni la noche. Sin huella externa sólo se comprueba la coherencia interna. Los hashes no son firmas.
+
+NEX escoge entre hasta 17 instantes cercanos a cada indicación dentro del mismo plano. Valora el ojo más débil, el cierre, la estabilidad y la desviación del giro. Una mejora marginal deja el centro intacto. Python mide los píxeles en los mapas proyectados y conserva la tabla de candidatos. Esta regla no determina identidad facial, atractivo ni emoción. El receptor repite la elección sobre esas mediciones, compara cada foto con su tiempo del video, contrasta la mezcla con el AAC y verifica sus paquetes y tiempos. La comprobación íntegra de todos los PNG frente a H.264 ocurre al crear el plano. El receptor no dispone de esos PNG descartados.
+
 ## Conservar la dirección y ensayar el audio
 
 ```sh

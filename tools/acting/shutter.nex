@@ -1,0 +1,43 @@
+# One still per directed beat. Rows: signed tick, closure, pose error,
+# local degrees per frame, then (edge support, tonal span, clipping) x2.
+# All rows are from the same side of the cut as the requested beat.
+use "../../lib/json.nex";
+fn detail(edge,span,clip) {
+    assert(edge>=0 && edge<=255 && span>=0 && span<=255 && clip>=0 && clip<=1);
+    return (.55*min(edge/22,1)+.45*min(span/105,1))*(1-clip);
+}
+fn choose(rows) {
+    let best=-100; let index=-1; let dist=10; let center=0;
+    assert(len(rows)>0 && len(rows)<=17);
+    let i=0; let prev=-9;
+    while i<len(rows) {
+        let r=rows[i]; assert(len(r)==10);
+        let t=r[0]; let lid=r[1]; let pose=r[2]; let speed=r[3];
+        assert(t==floor(t) && t>prev && t<=8);
+        prev=t;
+        if t==0 {center=1;}
+        assert(lid>=0 && lid<=1 && pose>=0 && pose<=90 && speed>=0 && speed<=90);
+        let l=detail(r[4],r[5],r[6]); let z=detail(r[7],r[8],r[9]);
+        # The worse eye has a veto. A specular point cannot rescue a blink.
+        let quality=.8*min(l,z)+.2*max(l,z);
+        let score=quality-.007*abs(t)-.04*pose-.08*speed-2*lid;
+        if t==0 {score=score+.01;}
+        if lid>.18 || pose>2.5 {score=score-20;}
+        if score>best || (score==best && abs(t)<dist) {
+            best=score; index=i; dist=abs(t);
+        }
+        i=i+1;
+    }
+    assert(center==1 && index>=0);
+    return index;
+}
+fn main() {
+    let beats=json_parse(read("eyes.json"));
+    assert(len(beats)>=1 && len(beats)<=7);
+    let i=0;
+    while i<len(beats) {
+        print(choose(beats[i]));
+        i=i+1;
+    }
+    return 0;
+}
