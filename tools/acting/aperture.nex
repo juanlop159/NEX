@@ -1,0 +1,19 @@
+# Mouth support in the actor's tangent plane. One cell per SD latent.
+fn main() {
+    let x=arg(0); let y=arg(1); let r=arg(2); let angle=arg(3);
+    assert(r>=24 && r<=104 && abs(angle)<=.5);
+    let c=cos(angle); let s=sin(angle);
+    let result=array(4096);
+    let k=0;
+    while k<4096 {
+        let dx=8*(k%64)+4-x;
+        let dy=8*floor(k/64)+4-y;
+        let u=(dx*c+dy*s)/(1.76*r);
+        let v=((dy*c-dx*s)/r-.26)/.865;
+        let f=max(0,min(1,(1-u*u-v*v)/.49));
+        result[k]=f*f*(3-2*f);
+        k=k+1;
+    }
+    print(result);
+    return 0;
+}

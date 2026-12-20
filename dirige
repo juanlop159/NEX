@@ -36,6 +36,7 @@ def main():
     p.add_argument('--reflejos',action='store_true',help='experimental finite corneal lights')
     p.add_argument('--parpado',action='store_true',help='experimental partial eyelid registration')
     p.add_argument('--volumen',action='store_true',help='turn the jaw independently and drive hair from head motion')
+    p.add_argument('-m','--matiz',type=Path,help='verified mouth key for a gesto take with --cine')
     p.add_argument('--iris',action='store_true',help='check both pupil centres against the neutral portrait')
     p.add_argument('--cine',action='store_true',help='enable eye registration, eyelid, glints and volume together')
     p.add_argument('--audio',action='store_true',help='only render the four WAV stems, no model weights')
@@ -51,6 +52,8 @@ def main():
         p.error('build NEX with --scene and enable assertions')
     a.nex=a.nex.resolve()
     a.line=a.line.strip(' ').lower()
+    if a.matiz and (not a.cine or a.line.split(' ')[-1] not in ('gesto','act')):
+        p.error('--matiz needs --cine and a direction ending in gesto or act')
     if a.iris and (a.audio or not a.out):
         p.error('--iris and --cine need a visual output')
     if a.cache and (a.audio or not a.out):
@@ -65,6 +68,8 @@ def main():
             print(json.dumps(compile_take(a.nex,a.line,1,1,False)[0],separators=(',',':')))
             return
         inputs=([a.source] if a.source else [])+([] if a.audio else [a.weights])
+        if a.matiz:
+            inputs.append(a.matiz)
         for path in [*inputs,a.out]+([a.cache] if a.cache else []):
             for item in (path.absolute(),*path.absolute().parents):
                 if item.is_symlink() and not (sys.platform=='darwin' and str(item) in ('/tmp','/var')):
@@ -77,7 +82,7 @@ def main():
         if a.cache:
             a.cache=a.cache.resolve()
             if not a.cache.parent.is_dir() or any(a.cache.is_relative_to(d) or d.is_relative_to(a.cache)
-                                                  for d in (a.source,a.weights,out)):
+                                                  for d in [*(p.resolve() for p in inputs),out]):
                 p.error('keep cache separate from inputs and output')
         a.mp4=True
         if not a.audio and not a.preview and not shutil.which('ffmpeg'):

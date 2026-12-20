@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Plan or create a reusable mouth pose for a completed smiling Cine actor."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+import tempfile
+
+ROOT=Path(__file__).resolve().parent
+sys.dont_write_bytecode=True
+os.environ['NEX_NO_UPDATE']='1'
+plain=runpy.run_path(str(ROOT/'rueda'))['plain']
+
+
+def run(a):
+    from performance import identity,require,digest
+    from counterpose import BUDGET,request,generate
+    a.source=plain(a.source)
+    for name in ('rodaje','noche'):
+        if (a.source/name).is_dir():
+            a.source=plain(a.source/name)
+    stamp=digest(plain(a.source/'result.json'))
+    _,_,face,_,_,target=identity(a)
+    actor=a.source/'assets/actor'
+    if not a.out:
+        require(a.backend is None and not a.weights,'use a new output to generate')
+        request(a.nex,actor,face,a.seed)
+        return dict(unet=0,budget=BUDGET,backend=target[-1],seed=a.seed)
+    require(a.backend==target[-1] and a.budget==BUDGET,'choose the original renderer and exactly 16 evaluations')
+    a.weights=plain(a.weights or Path.home()/'nex-sd15-pesos')
+    dest=plain(a.out)
+    require(dest.parent.is_dir() and not dest.exists() and
+            not any(dest.is_relative_to(p) for p in (a.source,a.weights,plain(a.project))),
+            'use a new folder outside the inputs')
+    with tempfile.TemporaryDirectory(dir=dest.parent) as td:
+        stage=Path(td)/'key'
+        stage.mkdir()
+        status=generate(a,actor,face,stage)
+        require(stamp==digest(a.source/'result.json'),'night changed')
+        runpy.run_path(str(ROOT/'entrega'))['publish'](stage,dest)
+    return status
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('source',type=Path,help='completed Cine project, shoot or prepared night')
+    p.add_argument('out',nargs='?',type=Path,help='omit to plan')
+    p.add_argument('--seed',type=int,default=5403)
+    p.add_argument('--weights',type=Path)
+    group=p.add_mutually_exclusive_group()
+    for key in ('cpu','metal','cuda'):
+        group.add_argument('--'+key,type=int,metavar='16')
+    a=p.parse_args()
+    a.project=a.source
+    a.backend=next((k for k in ('cpu','metal','cuda') if getattr(a,k) is not None),None)
+    a.budget=getattr(a,a.backend) if a.backend else None
+    cpu={'aarch64':'arm64','x86_64':'amd64'}.get(platform.machine(),platform.machine())
+    a.nex=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu)
+    if not __debug__ or not a.nex.is_file() or a.nex.is_symlink() or not os.access(a.nex,os.X_OK):
+        p.error('build NEX with --scene and enable assertions')
+    try:
+        result=run(a)
+        print(json.dumps(result,separators=(',',':')))
+    except (TypeError,IndexError,KeyError,OSError,ValueError,ImportError,RecursionError,subprocess.SubprocessError) as exc:
+        p.error(str(exc))
+    if result.get('review'):
+        p.exit(1,'Mouth still has a bright band. Inspect rest.png. Further generation requires a new budget.\n')

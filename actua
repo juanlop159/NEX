@@ -98,6 +98,8 @@ def run(a,exe):
     from performance import manifest,require,publish
     source=plain(a.source)
     root=plain(source/'rodaje') if (source/'rodaje').exists() else source
+    if a.matiz:
+        require(a.out and not a.revisa,'--matiz needs an output')
     if a.revisa:
         require(not (a.out or a.foto is not None or a.ancho or a.senal or a.weights),
                 'review cannot render')
@@ -120,6 +122,13 @@ def run(a,exe):
     dest=plain(a.out)
     require(dest.parent.is_dir() and not dest.exists() and not dest.is_relative_to(source),
             'expected a new output outside the original')
+    key=[]
+    if a.matiz:
+        folder=plain(a.matiz)
+        require(not dest.is_relative_to(folder),'keep output separate from key')
+        key=['--matiz',str(folder)]
+        summary.pop('check_mouth',None)
+        summary['matiz']=True
     if a.foto is not None:
         indices=runpy.run_path(str(ROOT/'dirige'))['indices'](a.foto)
         require(len(indices)<=16 and max(indices)<summary['frames'],'expected 1 to 16 frames inside the take')
@@ -137,10 +146,11 @@ def run(a,exe):
         stage=Path(tmp)/'stage'
         stage.mkdir()
         take=stage/'toma'
-        result=invoke('dirige',root/'noche',line,'--cine',*weights,'-o',take)
+        result=invoke('dirige',root/'noche',line,'--cine',*weights,*key,'-o',take)
         report=manifest(take/'result.json')
         require(report['plan']==info['plan'] and report['gesture']['version']=='nex-gesture/1',
                 'wrong take')
+        require(bool(report.get('matiz'))==bool(a.matiz),'wrong mouth treatment')
         if not preview:
             require(report['audio']['stems']==info['stems'],'different mix')
         wide=None
@@ -163,6 +173,7 @@ if __name__=='__main__':
     view=p.add_mutually_exclusive_group()
     view.add_argument('-s','--senal',action='store_true',help='also build the wide wet platform and signal')
     view.add_argument('-a','--ancho',action='store_true',help='also build the wide camera')
+    p.add_argument('-m','--matiz',type=Path,help='reusable mouth key from matiz')
     p.add_argument('-r','--revisa',action='store_true',help='check for a bright mouth band in a night, shoot or project')
     p.add_argument('-f','--foto',help='only these frame indices, comma separated')
     p.add_argument('--weights',type=Path,help='folder of verified decoder weights')

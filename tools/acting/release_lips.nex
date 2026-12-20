@@ -1,0 +1,31 @@
+# A held smile is a new resting state at the end of the shot. When a
+# different intention follows it, close again before its first beat.
+fn ease(t) {
+    let x=max(0,min(1,t));
+    return x*x*x*(10+x*(6*x-15));
+}
+fn main() {
+    let n=arg(0); let count=arg(1);
+    assert((n==160 || n==280) && count>=1 && count<=n/40 && count==floor(count));
+    let out=array(n);
+    let j=0; let end=0;
+    while j<count {
+        let p=2+5*j;
+        let a=20*arg(p); let b=20*arg(p+1); let c=20*arg(p+2); let d=20*arg(p+3);
+        let smile=arg(p+4);
+        assert(a>=end && b-a>=5 && c>=b && d-c>=5 && d<=n && smile>=0 && smile<=1);
+        if smile>0 {
+            let i=0;
+            while i<n {
+                let open=ease((i-a)/(b-a));
+                if j+1<count { open=open*(1-ease((i-c)/(d-c))); }
+                out[i]=max(out[i],open);
+                i=i+1;
+            }
+        }
+        end=d;
+        j=j+1;
+    }
+    print(out);
+    return 0;
+}

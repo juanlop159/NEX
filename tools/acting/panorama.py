@@ -114,6 +114,11 @@ class View:
         from gesture import Gesture,enabled
         expected=Gesture(nex,timing,actor,optical,pigment,rows).info if enabled(plan['line']) else None
         require(doc.get('gesture')==expected,'different expression controls')
+        if 'matiz' in doc or (take/'matiz').exists() or (take/'matiz').is_symlink():
+            from contact import Contact
+            require(expected and 'matiz' in doc and
+                    Contact(nex,take/'matiz',actor.parent,face,timing).info==doc['matiz'],
+                    'different mouth key or direction')
         require(doc['iris']==eyes,'different eyes')
         self.eyes=eyes['apertures']
         self.plate=Backdrop(night/'assets',face['rig'],meta['contour'])
