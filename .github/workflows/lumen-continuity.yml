@@ -1,0 +1,100 @@
+name: Lumen continuity and native audio
+on:
+  push:
+    branches: [beta/lumen-continuity]
+    paths: ['.github/workflows/lumen-continuity.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  compare:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build the scene runtime and check the source
+        run: |
+          mkdir evidence
+          git rev-parse HEAD > evidence/commit.txt
+          uname -m > evidence/host.txt
+          sha256sum tests/axis_check.py tests/axis_measure.py tests/orbit_measure.py tools/axis/study/measure.json > evidence/inputs.sha256
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o evidence/host ./cmd/nex
+          evidence/host version
+          evidence/host run tests/i64.nex
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg clang nasm
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          python tests/lumen_conversion.py tools/axis/study > evidence/distro.json
+          python tests/creator_pcm_check.py tools/axis/study --verify tools/beacon/study/pcm.json
+      - name: Compare 1120 rays and project five identical lossless inputs
+        run: python tests/lumen_socket.py evidence/host --out evidence/eyes > evidence/sockets.json
+      - name: Render the same decoded shot and regenerate four NEX stems
+        run: python tests/lumen_replay.py evidence/host evidence/replay
+      - name: Build the unmodified FFmpeg 8.1 release for the native host
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fSL --proto '=https' --proto-redir '=https' --retry 2 -o ffmpeg-8.1.tar.xz https://ffmpeg.org/releases/ffmpeg-8.1.tar.xz
+          echo 'b072aed6871998cce9b36e7774033105ca29e33632be5b6347f3206898e0756a  ffmpeg-8.1.tar.xz' | sha256sum -c -
+          tar -xJf ffmpeg-8.1.tar.xz
+          cd ffmpeg-8.1
+          ./configure --cc=clang --disable-doc --disable-debug --disable-ffplay --disable-ffprobe \
+            --disable-autodetect --disable-network --disable-everything \
+            --enable-protocol=file,pipe --enable-demuxer=pcm_f32le,mov --enable-parser=aac,h264 \
+            --enable-decoder=pcm_f32le,aac,aac_fixed,h264 --enable-encoder=pcm_f32le,wrapped_avframe,pcm_s16le,rawvideo \
+            --enable-muxer=pcm_f32le,framehash,pcm_s16le,yuv4mpegpipe \
+            --enable-filter=anull,null,aresample,scale,format,aformat,select,trim,atrim
+          make -j"$(nproc)" ffmpeg > build.log
+          ./ffmpeg -version > "$GITHUB_WORKSPACE/evidence/version.txt"
+          sha256sum ffmpeg > "$GITHUB_WORKSPACE/evidence/ffmpeg.sha256"
+      - name: Isolate AAC decoding and conversion on the same float stream
+        run: |
+          export PATH="$RUNNER_TEMP/ffmpeg-8.1:$PATH"
+          python tests/lumen_audio.py tools/axis/study > evidence/native.json
+          python tests/lumen_conversion.py tools/axis/study > evidence/float.json
+          python tests/creator_pcm_check.py tools/axis/study --verify tools/beacon/study/pcm.json
+      - name: Keep historical native audio test and complete PCM equality
+        if: success() || failure()
+        run: |
+          export PATH="$RUNNER_TEMP/ffmpeg-8.1:$PATH"
+          sha256sum -c evidence/inputs.sha256
+          python tests/axis_check.py evidence/host --probe
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          def native(file):
+              return json.loads(Path(file).read_bytes())['decoders']['native']
+          assert native('evidence/native.json') == native('tools/lumen/study/audio-m4.json')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: continuity-${{ matrix.runner }}-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            evidence/*.json
+            evidence/*.txt
+            evidence/*.sha256
+            evidence/eyes/*.png
+            evidence/replay/*.png
+            evidence/replay/*.mp4
+            evidence/replay/*.wav
+            evidence/replay/*.mkv
+            evidence/replay/*.json
