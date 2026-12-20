@@ -32,9 +32,46 @@ fn instrument(w) {
     if w=="cuerdas" || w=="pluck" { return 1; }
     assert(w=="pad"); return 2;
 }
+# Preserve every blink but protect the approach and first fixation of an
+# alert. At 20 Hz the old eyelid occupies [peak-2,peak+3]. Leave a margin
+# on release. Prefer a delayed blink to an interruption on approach.
+fn available(k,beats,releases) {
+    let i=0;
+    while i<len(beats) {
+        if beats[i]>0 && k>=beats[i]-6 && k<=releases[i]+6 {return 0;}
+        i=i+1;
+    }
+    return 1;
+}
+fn blink_schedule(peaks,ticks,beats,releases) {
+    let i=0; let low=4; let result=array(len(peaks));
+    while i<len(peaks) {
+        let high=ticks-6;
+        if i+1<len(peaks) {high=peaks[i+1]-8;}
+        let original=peaks[i]; let found=0; let sign=1;
+        while sign>=0-1 && found==0 {
+            let step=0;
+            while step<=18 && found==0 {
+                let k=original+sign*step;
+                if k>=low && k<=high && available(k,beats,releases)==1 {
+                    result[i]=k; found=1;
+                }
+                step=step+1;
+            }
+            sign=sign-2;
+        }
+        assert(found==1);
+        low=result[i]+8;
+        i=i+1;
+    }
+    return result;
+}
+
 fn main() {
     let raw=read("direction.txt"); assert(len(raw)>0 && len(raw)<=192);
     let words=sc_words(raw); let n=len(words); assert(n>=3);
+    let vivo=words[n-1]=="vivo";
+    if vivo { n=n-1; assert(n>=3); }
     let ticks=160;
     if words[n-1]=="largo" || words[n-1]=="long" { ticks=280; n=n-1; }
     let count=(n-1)/2;
@@ -55,6 +92,7 @@ fn main() {
     }
     let header=array(4); header[0]=ticks; header[1]=20; header[2]=voice; header[3]=count;
     print(header);
+    let beats=array(count); let releases=array(count);
     let start=0; let sum=0; i=0;
     while i<count {
         sum=sum+length[i];
@@ -70,11 +108,21 @@ fn main() {
         if tag[i]==1 { c[5]=2; c[6]=0-.62; pitch=58; level=.14; }
         if tag[i]==2 { c[5]=0-1; c[6]=.31; c[7]=.81; pitch=69; level=.17; }
         if tag[i]==3 { c[5]=0-3; c[6]=.85; pitch=74; level=.20; }
+        if tag[i]==3 {
+            beats[i]=start+3+ramp;
+            releases[i]=min(beats[i]+10,end-3-ramp);
+        }
         print(c);
         let note=array(6); note[0]=start+3+ramp; note[1]=pitch;
         note[2]=min(36,end-note[0]); note[3]=level; note[4]=yaw[i]/32; note[5]=voice;
         print(note);
         start=end; i=i+1;
+    }
+    if vivo {
+        let choices=json_parse(read("blinks.json"));
+        let index=0;
+        if ticks==280 {index=1;}
+        print(blink_schedule(choices[index],ticks,beats,releases));
     }
     return 0;
 }

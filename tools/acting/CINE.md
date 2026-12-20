@@ -74,3 +74,25 @@ La primera orden solo imprime la cámara y los anclajes. La última reutiliza lo
 Si no se reconoce la perspectiva, añade por ejemplo `--poste 132,317,10 --horizonte 272,247` para esta composición. Son coordenadas de la panorámica de 896 × 504 medidas desde la esquina superior izquierda. Indica el pie del poste y radio de lente, luego el punto de fuga. Usa otra caché al cambiar anclajes. La cámara reserva el lado libre completo para esta luz. El reloj y la señal se excluyen.
 
 Con el código fuente puedes cotejar el plano original `-ft` y la nueva toma con `python3 tests/acting_platform_movie.py ../ancho ../anden`. En la ejecución local de Eli quedaron iguales los 41 287 680 píxeles del área de retrato en PNG y los 376 paquetes AAC. La compresión H.264 puede cambiar los píxeles. El verificador comprueba en ambas versiones de la imagen que se distinguieron el emisor rojo, el reflejo y la luz en tránsito. No juzga la anatomía ni la naturalidad de la actuación.
+
+## Mantener la mirada durante una alerta
+
+Añade una sola palabra al final de la dirección, después de `largo` si lo utilizas.
+
+```sh
+./cine Eli 'izq15 duda der12 alerta frente calma pad vivo' --place 'night train platform, wet pavement, red signal light' --rain -o ../v
+./cine ../v -a
+./cine ../v --cpu 58 --weights "$NEX_WEIGHTS"
+./plano ../v/rodaje -fts -o ../v-ande
+```
+
+Si ya tienes una noche guardada con el mismo ejecutable y los estados necesarios, puedes ensayar el gesto sin difundir otra foto. Usa el mismo equipo de ejecución que creó esa noche. El siguiente ejemplo parte del proyecto inicial `../p` y sólo necesita los pesos verificados del decodificador para la actuación.
+
+```sh
+./dirige ../p/rodaje/noche 'izq15 duda der12 alerta frente calma pad vivo' --cine --weights "$NEX_WEIGHTS" -o ../gesto
+./plano ../p/rodaje/noche ../gesto -fts -o ../gesto-ancho
+```
+
+El programa protege la llegada a `alerta` o `alert`. Si un cierre interfiere, busca otro momento en los siguientes 18 cuadros y después en los anteriores. Conserva el número de parpadeos y un intervalo mínimo de ocho cuadros entre sus picos. La luz de la piel entra en una curva gradual alrededor del nivel 220 de 255 antes de añadir lluvia y reflejos de los ojos. Con `--cine`, la porción visible del iris conserva más textura mientras avanza el párpado. No reutilices un plan guardado con un código distinto. El plan identifica su versión de los programas.
+
+[Ver el caso de Eli, los cuadros y las mediciones](https://github.com/juanlop159/NEX/tree/beta/lumen-latitud/tools/acting/study/platform). El diagnóstico exige primero reproducir el defecto en la toma de control. Las ventanas de píxeles de esa prueba son específicas de esa composición. En otros encuadres se deben medir por separado.
