@@ -1,0 +1,62 @@
+# Project the two iris discs through the SAME gaze that lit the actor.
+# Estimate a passive card from the open wall, the two original lights and
+# the turning head. No feedback from rendered pixels or threshold flags.
+use "../../lib/json.nex";
+
+fn smooth01(t) {
+    let s=min(1,max(0,t));
+    return s*s*(3-2*s);
+}
+
+fn eye(out,j,box,p) {
+    # aperture half-width, roll, iris radius, neutral orbital normal
+    assert(len(box)==6);
+    let w=box[0]; let roll=box[1]; let r=box[2];
+    assert(w>=4 && w<=80 && abs(roll)<=1 && r>=1 && r<w);
+    let a=box[3]; let b=box[4]; let c=box[5];
+    assert(abs(a*a+b*b+c*c-1)<.0001 && c>0);
+    let rad=.017453292519943295;
+    let theta=p[0]*rad; let az=p[1]*rad; let el=p[2]*rad;
+    # Offset scales with half-width. The projected radii use the iris.
+    let u=1.14*w*sin(az); let v=1.14*w*sin(el);
+    out[j]=cos(roll)*u-sin(roll)*v;
+    out[j+1]=sin(roll)*u+cos(roll)*v;
+    out[j+2]=r*cos(az);
+    out[j+3]=r*cos(el);
+    let x=a*cos(theta)+c*sin(theta);
+    let z=c*cos(theta)-a*sin(theta);
+    let h=p[3]; let y=p[4];
+    let key=max(0,(x*h+b*y+.87*z)/sqrt(h*h+y*y+.87*.87));
+    let fill=max(0,(.54*z-1.63*x-.66*b)/sqrt(1.63*1.63+.66*.66+.54*.54));
+    let direct=(.53+.56*p[5])*key+.84*(.52*fill+.25*fill*fill*fill*fill);
+    let shade=smooth01((.445-direct)/.36);
+    let room=.2126*p[6]+.7152*p[7]+.0722*p[8];
+    let gain=.96*shade*max(0,z)*room/(room+.024);
+    let k=0;
+    while k<3 {
+        let tint=.75+.25*(p[6+k]+.01)/(room+.01);
+        out[j+4+k]=min(.95,gain*min(1.2,tint));
+        k=k+1;
+    }
+    return 0;
+}
+
+fn main() {
+    let data=json_parse(read("bounce.json"));
+    assert(len(data)==2 && len(data[0])==2);
+    let rows=data[1]; assert(len(rows)>0 && len(rows)<=280);
+    let i=0;
+    while i<len(rows) {
+        let p=rows[i]; assert(len(p)==9);
+        assert(abs(p[0])<=20 && abs(p[1])<=30 && abs(p[2])<=20);
+        assert(abs(p[3])<=1.4 && abs(p[4])<=.5 && p[5]>=0 && p[5]<=1);
+        let k=6;
+        while k<9 {assert(p[k]>=0 && p[k]<=1); k=k+1;}
+        let out=array(14);
+        eye(out,0,data[0][0],p);
+        eye(out,7,data[0][1],p);
+        print(out);
+        i=i+1;
+    }
+    return 0;
+}

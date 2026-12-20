@@ -35,7 +35,7 @@ def run(a,exe):
     plain=replay['plain']
     source=plain(a.source)
     if a.check:
-        require(not any((a.out,a.take,a.matiz,a.weights,a.cache,a.viaje,a.desde,a.faro,a.senal,a.tablado)),
+        require(not any((a.out,a.take,a.matiz,a.weights,a.cache,a.viaje,a.desde,a.faro,a.senal,a.tablado,a.rebote)),
                 'use --check FOLDER [--sha HASH]')
         return check(exe,source,a.sha)
     require(a.out and not a.sha,'provide a new output folder')
@@ -83,9 +83,9 @@ def run(a,exe):
         if not a.take:
             call('dirige','-gr',source,*direct,'-o',take)
         wide=work/'wide'
-        call('plano',night,take,'-q',*camera,'-o',wide)
+        call('plano',night,take,'-l' if a.rebote else '-q',*camera,'-o',wide)
         stage=work/'export'
-        result=bundle(exe,night,take,wide,stage,prior)
+        result=bundle(exe,night,take,wide,stage,prior,bounce=a.rebote)
         if prior:
             require(replay['script'](source,exe)==prior,'changed shoot')
         runpy.run_path(str(ROOT/'entrega'))['publish'](stage,out)
@@ -104,6 +104,7 @@ def main():
     sets.add_argument('-v','--viaje',type=Path)
     sets.add_argument('-d','--desde',nargs='+',type=Path)
     p.add_argument('--faro')
+    p.add_argument('-l','--rebote',action='store_true',help='follow performed gaze in the eye reflections and fill')
     light=p.add_mutually_exclusive_group()
     light.add_argument('-s','--senal',action='store_true')
     light.add_argument('-j','--tablado',action='store_true')
