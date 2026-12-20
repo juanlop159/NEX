@@ -40,8 +40,9 @@ def signature(nex):
     import numpy as np
     import PIL
     files=[ROOT/'plano',ROOT/'entrega',HERE/'panorama.nex',HERE/'panorama.py',HERE/'wide_export.py',
-           HERE/'fiber.nex',HERE/'fiber.py']
-    return dict(renderer=fingerprint(nex),tools={p.name:digest(p) for p in files},
+           HERE/'fiber.nex',HERE/'fiber.py',HERE/'dial.nex',HERE/'dial.py']
+    return dict(renderer=fingerprint(nex),dial_font=digest(ROOT/'art/sketch/font.nex'),
+                tools={p.name:digest(p) for p in files},
                 host=[platform.system(),platform.machine(),np.__version__,cv2.__version__,PIL.__version__])
 
 
@@ -128,6 +129,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('source',type=Path,help='rueda output or prepared night with a matching take')
     p.add_argument('film',type=Path,nargs='?',help='dirige --cine movie when providing a night')
+    p.add_argument('-r','--reloj',nargs='?',const='auto',help='set HH:MM:SS or infer midnight/noon from place')
+    p.add_argument('--esfera',type=numbers,help='manual dial centre and radius X,Y,R in scene pixels')
     p.add_argument('--foco',type=numbers,default=[0,0,0],help='important plate region X,Y,R in pixels')
     still=p.add_mutually_exclusive_group()
     still.add_argument('-m','--muestra',action='store_true',help='preview eight frames around the turns and first blink')
@@ -145,6 +148,8 @@ def main():
         p.error('build NEX with --scene and enable assertions')
     if not a.out and (a.foto or a.muestra or a.cache):
         p.error('export options need a new output')
+    if a.esfera is not None and a.reloj is None:
+        p.error('--esfera requires --reloj')
     if len(a.foco)!=3 or max(a.foco[:2])>=512 or (a.foco!=[0,0,0] and not 24<=a.foco[2]<=360):
         p.error('use X,Y in 0..511 and radius in 24..360')
     if a.foto and (len(set(a.foto))!=len(a.foto) or len(a.foto)>16 or max(a.foto)>=280):
@@ -176,15 +181,21 @@ def main():
         if a.fibra:
             from fiber import prepare
             view.fiber,payload=prepare(nex,night/'assets/actor/subject.png',view.plate.alpha,view.eyes)
+        clock=None
+        if a.reloj is not None:
+            from dial import dial
+            view.clock,clock=dial(nex,view,a.reloj,a.esfera)
         if a.muestra:
             a.foto=moments(view)
         require(not a.foto or max(a.foto)<view.n,'frame outside source timeline')
         recipe=dict(version='nex-wide-plan/1',source=view.source,film=view.movie,programs=programs,
-                    focus=a.foco,camera=view.camera,borde=a.pelo,fiber=payload,correction=view.correction,
+                    focus=a.foco,camera=view.camera,borde=a.pelo,fiber=payload,clock=clock,correction=view.correction,
                     frames=view.n,fps=20,size=[896,504],unet=0)
         result=dict(camera=view.camera,correction=view.correction,frames=view.n,unet=0,size=[896,504])
         if a.fibra:
             result['fiber']=payload
+        if clock is not None:
+            result['clock']=clock
         if a.out:
             install=runpy.run_path(str(ROOT/'entrega'))['publish']
             with tempfile.TemporaryDirectory(dir=out.parent) as tmp:

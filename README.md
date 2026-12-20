@@ -10,6 +10,8 @@
 
 [Preview the profile lighting experiment](tools/lumen/PERFIL.md) with `./muestra --demo --perfil 100 -o turn`. Shape measurements regress on this setting. The standard demo keeps its original lighting.
 
+[Set a station clock and check the night turn](tools/acting/DIAL.md) with `./plano shot -fmr 235956 -o stills`. This beta reuses the performance and sound. A supported dial or explicit anchor is required.
+
 [Check the first blink and both turns](tools/acting/FIBER.md) with `./plano shot -fm -o stills`. Experimental hair compositing in NEX, with eight selected frames per preview.
 
 [Open a finished portrait to 16:9](tools/acting/PANORAMA.md) with `./plano rodaje`. Preview the turn, reuse the same eyes and audio, then export without another diffusion pass. Experimental.

@@ -1,0 +1,323 @@
+{
+  "audit-anden": {
+    "frames": 160,
+    "clock": {
+      "amber": true,
+      "anchor": "detected",
+      "face": "a7e234c5c73021ace4da8874637761b58dde746b5d9ec2245d7b77d198cadba2",
+      "plate": [
+        324,
+        174,
+        98
+      ],
+      "screen": [
+        708.0,
+        170.0,
+        98.0
+      ],
+      "start": 86396,
+      "trajectory": "131698a8f77c383d43fda47ade4cc4fc1119835bdd5ed6137bfb93a9723eb325",
+      "version": "nex-dial/1"
+    },
+    "changed_pixels": 14597319,
+    "peak_pixels": 91253,
+    "outside": 0,
+    "eyes": [
+      131146,
+      152584
+    ],
+    "mouth": 447396,
+    "face": 11450310,
+    "opaque": 27309648,
+    "actor_changes": 0,
+    "png": {
+      "max_deg": 0.41646203217521816,
+      "frame": 67,
+      "mean_deg": 0.17787808226928714,
+      "deg_per_frame": 0.29994136664670845,
+      "limit_deg": 2.0
+    },
+    "h264": {
+      "max_deg": 0.4313581277984895,
+      "frame": 71,
+      "mean_deg": 0.17730548882106198,
+      "deg_per_frame": 0.3001189245812898,
+      "limit_deg": 3.0
+    },
+    "aac_packets": 376
+  },
+  "audit-sala": {
+    "frames": 160,
+    "clock": {
+      "amber": true,
+      "anchor": "detected",
+      "face": "a7e234c5c73021ace4da8874637761b58dde746b5d9ec2245d7b77d198cadba2",
+      "plate": [
+        272,
+        193,
+        131
+      ],
+      "screen": [
+        656.0,
+        189.0,
+        131.0
+      ],
+      "start": 36632,
+      "trajectory": "5154777718a6de49752f63ef61a6d52be2082db735b83777a8aa46b3fc270153",
+      "version": "nex-dial/1"
+    },
+    "changed_pixels": 25015672,
+    "peak_pixels": 156384,
+    "outside": 0,
+    "eyes": [
+      131146,
+      152584
+    ],
+    "mouth": 447396,
+    "face": 11450310,
+    "opaque": 27309648,
+    "actor_changes": 0,
+    "png": {
+      "max_deg": 0.2798559784156964,
+      "frame": 106,
+      "mean_deg": 0.22518878453806845,
+      "deg_per_frame": 0.3000831560426648,
+      "limit_deg": 2.0
+    },
+    "h264": {
+      "max_deg": 0.3122918276870905,
+      "frame": 14,
+      "mean_deg": 0.23244516993354908,
+      "deg_per_frame": 0.30014763381234927,
+      "limit_deg": 3.0
+    },
+    "aac_packets": 376
+  },
+  "dial": {
+    "samples": 1760,
+    "directions": 5280,
+    "anchors": [
+      [
+        123,
+        121,
+        87
+      ],
+      [
+        355,
+        323,
+        116
+      ]
+    ],
+    "identical_face": true
+  },
+  "guardias": {
+    "synthetic_rgb": {
+      "max_deg": 0.06735278275402834,
+      "frame": 20,
+      "mean_deg": 0.005076995627711867,
+      "deg_per_frame": 0.3000042249890106,
+      "limit_deg": 2.0
+    },
+    "synthetic_420": {
+      "max_deg": 0.8135081737087262,
+      "frame": 23,
+      "mean_deg": 0.4947188103466269,
+      "deg_per_frame": 0.30143565986002907,
+      "limit_deg": 3.0
+    },
+    "refusals": [
+      "missing red hand",
+      "wrong angle",
+      "wrong angle",
+      "wrong speed",
+      "outside dial",
+      "changed feature",
+      "changed feature",
+      "changed face",
+      "changed opaque actor",
+      "changed feature",
+      "changed feature",
+      "changed face",
+      "changed opaque actor"
+    ]
+  },
+  "reanuda": {
+    "stopped": 23,
+    "wrong_rejected": true,
+    "files": 161,
+    "frames": 160,
+    "reused": 23,
+    "unet": 0,
+    "mp4": "69ab639b80c881d043a1e0f57716b89a7ab7b7fff10bf43fa329bb1e82ff9ebe"
+  },
+  "estatico": {
+    "frames": 160,
+    "shift": -32,
+    "iris": "within_radius",
+    "closed": [
+      54,
+      55,
+      79,
+      80,
+      132,
+      133
+    ],
+    "yaw": [
+      -16.0,
+      17.0
+    ],
+    "eye_pixels": [
+      131146,
+      152584
+    ],
+    "mouth_pixels": 447396,
+    "opaque_pixels": 27309648,
+    "changes": 0
+  },
+  "capilar": {
+    "frames": 160,
+    "changed_frames": 160,
+    "unchanged_frames": 0,
+    "empty": false,
+    "changed_pixels": 528458,
+    "peak_pixels": 3447,
+    "peak_limit": 22579,
+    "first_frame": 0,
+    "last_frame": 159,
+    "first_row": 0,
+    "last_row": 322,
+    "outside": 0,
+    "eyes": [
+      131146,
+      152584
+    ],
+    "mouth": 447396,
+    "closed": [
+      54,
+      55,
+      79,
+      80,
+      132,
+      133
+    ],
+    "aac_packets": 376
+  },
+  "abreviado": {
+    "tokens": {
+      "./plano estacion -fmr -o fotos": 10,
+      "./plano estacion --fibra --reloj 00:00:00 --esfera 324,174,98 --foto 0,23,53,54,55,56,76,159 -o fotos": 46
+    },
+    "inference": "o200k_base",
+    "media": {
+      "anden": [
+        {
+          "image": "7b5b462ff3807471fdab768ce1fea5ff45b577b2a6c5c68a2c87425107467ea6",
+          "center_rgb": [
+            31.5,
+            31.3,
+            31.1
+          ],
+          "wall_rgb": [
+            171.6,
+            171.4,
+            171.2
+          ]
+        },
+        {
+          "image": "f59a2a433fbb4de610d6ef21690e6befd61bfa33e321500d129d87a32fb5ef88",
+          "center_rgb": [
+            20.0,
+            23.4,
+            27.7
+          ],
+          "wall_rgb": [
+            71.2,
+            81.4,
+            94.5
+          ]
+        },
+        {
+          "image": "8a52a53e2e8ee2841385af9e977b3e69e5accc99e2b14a4aedc9ac59d31eb839",
+          "center_rgb": [
+            200.5,
+            181.7,
+            140.5
+          ],
+          "wall_rgb": [
+            92.8,
+            84.4,
+            85.3
+          ]
+        }
+      ],
+      "sala": [
+        {
+          "image": "6d86aa879827d3123442aa876d0d3b83fc9820dda5cff747d81726b716445034",
+          "center_rgb": [
+            31.2,
+            26.0,
+            19.8
+          ],
+          "wall_rgb": [
+            203.0,
+            202.7,
+            202.8
+          ]
+        },
+        {
+          "image": "8811e0fb07b9800974560a650d8f157ea33502010be27e76e077257a1bd878ce",
+          "center_rgb": [
+            16.9,
+            18.1,
+            18.7
+          ],
+          "wall_rgb": [
+            100.0,
+            105.8,
+            113.8
+          ]
+        },
+        {
+          "image": "2c4535394e104bd7e75b6e19f951ed8f816b803cd045bfc8c2f79e42e267c815",
+          "center_rgb": [
+            197.2,
+            178.5,
+            138.0
+          ],
+          "wall_rgb": [
+            114.8,
+            103.8,
+            101.0
+          ]
+        }
+      ]
+    },
+    "matched": 13
+  },
+  "film-anden": {
+    "wall_s": 24.28,
+    "max_rss_bytes": 290357248
+  },
+  "film-sala": {
+    "wall_s": 24.03,
+    "max_rss_bytes": 273580032
+  },
+  "segunda": {
+    "wall_s": 62.45,
+    "max_rss_bytes": 1339539456
+  },
+  "images": {
+    "sala-base.png": "2a0221692d25bac4f1bd43a7a35e9e04a7bea243e5979fa2324aca66291f8735",
+    "sala.png": "a59800762aa3153b94ee4887c3015278fb2c756fea2b6b1a3cf892ae880e5582",
+    "anden.png": "41f90388524b0e84676f840b3bf49fb0f8e4cbebd8220fe21d13a27f6f3c1cb5"
+  },
+  "platform": "darwin-arm64",
+  "parent": "30f398670429fa620596bf71d14a5a12549a44f8",
+  "binary": "d1024a11ad16c9e17af7f446d7a7d55006585b190df9c55dec42591a377100ac",
+  "plano": "337b9f894abc0f3f467929f24aea2c28939595883deb9797a49b1fe41a03d8d9",
+  "tools/acting/dial.nex": "0d3b8d283b3392fc1f29c8c2d17475cf23b1807b7bb8700358ce58473a194802",
+  "tools/acting/dial.py": "55cbbf7775deb3cb2a6b033571551261cf1ab0a1ec258e8a9805604b060a977a",
+  "tools/acting/panorama.py": "e9b47712581adb551f827220be07eaee0c0b57d9768adbc9ef3b0b0a417e882b",
+  "tests/acting_dial_movie.py": "a6ebe38fff1b5a72474ea484475962ec5b7ceb5a3d7c4eaf42128ef6d553ed6c",
+  "tests/acting_dial.py": "d5948184a1633379872ce13e88c00ac6a5410caff9ae01441e8f90b9172a55af"
+}
