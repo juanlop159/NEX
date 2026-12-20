@@ -42,7 +42,8 @@ def run(a):
         call(folder,*place,mode,60,'--weights',weights,error='budget exceeds requested work')
         call(folder,*place,'--metal' if mode!='--metal' else '--cpu',20,error='budget must match')
         assert not folder.exists()
-        folder.symlink_to(a.folder,target_is_directory=True)
+        folder.symlink_to(a.folder.resolve(),target_is_directory=True)
+        assert folder.is_dir() and folder.samefile(a.folder)
         call(folder,error='linked path')
     assert stamps()==original
     print(json.dumps(dict(files=len(original),rejected=rejected)))

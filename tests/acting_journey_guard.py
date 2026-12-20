@@ -36,7 +36,8 @@ def check(a):
         reject('different camera or source',*cmd,'-d',a.station)
         reject('overlapping paths',*cmd,'-d',a.station,a.station)
         redirect=Path(td)/'alias'
-        redirect.symlink_to(a.station,target_is_directory=True)
+        redirect.symlink_to(a.station.resolve(),target_is_directory=True)
+        assert redirect.is_dir() and redirect.samefile(a.station)
         reject('linked path',*cmd,'-d',redirect)
     print(json.dumps(dict(ticks=ticks,rejected=failures)))
 
