@@ -11,7 +11,7 @@ import numpy as np
 from lumen_eyes import Geometry, Image, HERE, audio, control, digest, m
 from chart import full
 from ocular import packets
-from surface_detail import deposit, footprint, poses
+from surface_detail import band, deposit, footprint, poses
 
 
 def fixture(nex):
@@ -54,7 +54,22 @@ def fixture(nex):
         out=deposit(nex,tmp,signal,coords)
         assert np.array_equal(out,deposit(nex,tmp,signal,coords,'interpret'))
         assert np.allclose(out,ref,rtol=2e-7,atol=1e-7)
+        # A coverage boundary in constant light must not become a crease.
+        support=rng.uniform(.5,2,size=(96,96)).astype('f')
+        support[:30,:32]=0
+        def response(log):
+            return band(np.stack([support*log,support*log**2,support],-1))
+        flat=response(4.)
+        assert not flat[:30,:32].any() and flat[...,2].max()==1
+        assert np.max(abs(flat[...,0]))<1.e-5
+        # A constant offset in log light leaves registered detail intact.
+        pattern=rng.normal(4.,.025,size=support.shape).astype('f')
+        actual=response(pattern)
+        assert np.max(abs(actual[...,0]))>.025
+        assert np.allclose(actual,response(pattern+.8),rtol=0,atol=1.e-5)
+        assert np.array_equal(band(np.zeros_like(flat)),np.zeros_like(flat))
         print('PASS four Jacobians, first-shot isolation, 238 deposits, two engines',keys)
+        print('PASS flat field, exposure shift and missing samples')
 
 
 def mask(field,rig):

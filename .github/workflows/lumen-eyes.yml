@@ -100,6 +100,8 @@ jobs:
           /usr/bin/time -v ./ojos "${args[@]}" --skin --resume > "$dir/complete.json"
           sha256sum -c "$dir/prefix.sha256"
           python tests/lumen_skin.py "$EXE" --job "$scene/scene/control" "$cast" job relief "$dir/pause.json" | tee "$dir/audit.json"
+          python tests/lumen_transport.py "$EXE" "$scene/scene/control" "$cast" job relief > "$dir/registration-png.json"
+          python tests/lumen_transport.py "$EXE" "$scene/scene/control" "$cast" job relief --delivery > "$dir/registration-mp4.json"
           python tools/lumen/print_audio.py relief/kit > "$dir/print.json"
           python tools/lumen/print_audio.py relief/kit --verify > "$dir/read.json"
           cmp "$dir/print.json" "$dir/read.json"

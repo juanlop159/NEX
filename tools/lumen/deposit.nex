@@ -1,5 +1,5 @@
 # Register an observation in neutral material coordinates. Channels carry
-# light-independent contrast, its second moment and an observation weight.
+# log luminance, its second moment and an observation weight.
 fn load(name,n) {
     assert(n>0 && n<=1048576 && file_size(name)==4*n);
     return tensor_widen(read_range(name,0,4*n),0,"F32",n);

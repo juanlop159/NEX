@@ -9,7 +9,6 @@ from chart import HERE, full, require, smooth
 from continuity import ENV, vector
 from eyelid import local
 from light import blur, gray, sample, support
-from night import lamps
 
 
 def poses(nex,tmp,rows,role,mode='run'):
@@ -63,27 +62,37 @@ def deposit(nex,tmp,signal,chart,mode='run'):
     return data
 
 
-def contrast(rgb):
-    # Separate surface markings from changes in exposure and gross shading.
-    log=np.log(32.+gray(rgb.astype('f')))
-    return .085*np.tanh((blur(log,.50)-blur(log,3.8))/.085)
+def band(moment):
+    # Filter after registration. A pixel-sized kernel in the image would
+    # represent a different patch of skin each time the face turns.
+    total,_,mass=moment.transpose(2,0,1)
+    def normalized(radius):
+        return blur(total,radius)/np.maximum(blur(mass,radius),1.e-4)
+    value=np.clip(normalized(.60)-normalized(3.5),-.12,.12)
+    weight=smooth((blur(mass,2)-.08)/.5)*smooth((mass-.05)/.5)
+    return np.stack([value,value*value,np.ones_like(value)],-1)*weight[...,None]
+
+
+def observe(nex,tmp,rgb,coords):
+    return band(deposit(nex,tmp,np.log(32.+gray(rgb.astype('f'))),coords))
 
 
 class Detail:
     def __init__(self,nex,tmp,chart,rows,load):
         self.nex,self.tmp,self.chart,self.rows=nex,tmp,chart,rows
         self.views=poses(nex,tmp,rows,chart.role)
-        self.light=lamps(nex,tmp,rows)
         total=np.zeros((512,512,3),'f')
+        front=np.zeros_like(total)
         hits=np.zeros(total.shape[:2],'f')
         for k in self.views:
             require(rows[k,0]==chart.role and rows[k,11]<=.04,'invalid source pose')
             field=full(chart.sample(rows[k]))
             mask=region(field,chart.rig)
             coords=np.dstack((field[...,2:4],mask))
-            moment=deposit(nex,tmp,contrast(load(k)),coords)
-            # Do not let magnified observations win by producing more samples.
-            total+=moment/np.maximum(1.,moment[...,2:])
+            moment=observe(nex,tmp,load(k),coords)
+            # Each view has at most one vote, regardless of magnification.
+            total+=moment
+            front+=moment/(1+(rows[k,1]/10)**2)
             hits+=(moment[...,2]>.20)
         first,second,mass=total.transpose(2,0,1)
         mean=first/np.maximum(mass,.01)
@@ -92,15 +101,14 @@ class Detail:
         trust=smooth((mass-1.3)/2.9)*smooth((hits-1)/2)*(1-smooth((scatter-.018)/.033))
         self.covered=int((trust>.5).sum())
         require(self.covered>128,'insufficient multi-view coverage')
-        height=mean-blur(mean,3.6)
-        # A second pass should not keep deepening freckles or creases.
-        # Measure contrast in material coordinates so the gain doesn't
-        # oscillate with focus or contrast changes in individual frames.
-        rms=np.sqrt(blur(height*height,7))
-        strength=.18+.70*(1-smooth((rms-.008)/.022))
-        dy,dx=np.gradient(blur(height,.66))
-        texture=np.stack([height,dx,dy],-1)*(trust*strength)[...,None]
-        texture.astype('<f4').tofile(tmp/'surface.f32')
+        # A softer area benefits from the less foreshortened observations.
+        # Strong markings instead keep the consensus of all seven angles.
+        frontal=front[...,0]/np.maximum(front[...,2],.01)
+        strong=smooth((np.sqrt(blur(mean*mean,7))-.008)/.018)
+        target=(1-strong)*1.01*frontal+strong*.70*mean
+        current=(1-strong)*.95+strong*.70
+        self.atlas=np.stack([target,current,trust],-1).astype('<f4')
+        self.atlas.tofile(tmp/'surface.f32')
 
     def frame(self,k,rgb):
         row=self.rows[k]
@@ -112,17 +120,19 @@ class Detail:
         mask=region(field,self.chart.rig)
         x,y,w,h=cv2.boundingRect((mask>0).astype('uint8'))
         require(w*h>0,'empty detail footprint')
-        win=np.s_[y:y+h,x:x+w]
+        # Include the neighbours needed to differentiate the chart at
+        # the bounding box. They have zero coverage.
+        win=np.s_[max(0,y-1):y+h+1,max(0,x-1):x+w+1]
         coords=np.dstack((field[win][...,2:4],mask[win]))
         raw=rgb[win].astype('f')
-        relief=sample(self.nex,self.tmp,np.zeros_like(raw),coords)
-        height,dx,dy=relief.transpose(2,0,1)
-        # Treat the consistent log-contrast band as shallow relief, not
-        # measured depth. Direction comes from the two current area lights.
-        light=self.light[k]
-        lx,ly=(light[:,:2]*light[:,3:4]).sum(0)
-        shade=height-.57*(lx*dx+ly*dy)
-        change=.071*np.tanh(shade/.062)*amount*(1-.41*field[win][...,6])
+        # Subtract detail already present under this frame's illumination.
+        # Leave the broad lighting and the chroma of the original in place.
+        now=observe(self.nex,self.tmp,raw,coords)
+        goal,current,trust=self.atlas.transpose(2,0,1)
+        delta=(goal*now[...,2]-current*now[...,0])*trust
+        np.repeat(delta[...,None],3,axis=2).astype('<f4').tofile(self.tmp/'surface.f32')
+        shade=sample(self.nex,self.tmp,np.zeros_like(raw),coords)[...,0]
+        change=.051*np.tanh(shade/.051)*amount*(1-.41*field[win][...,6])
         value=gray(raw)
         lift=np.expm1(change)*(value+32)
         out=rgb.copy()
