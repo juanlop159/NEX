@@ -1,0 +1,14 @@
+# Lateral influence of the extra jaw rotation in the shell's 321 meridians.
+# Coordinates are normalized by each row's width, independent of focal length.
+fn main() {
+    let arc=array(321);
+    let i=0;
+    while i<=320 {
+        let u=abs(sin((i-160)*.015));
+        let t=max(0,min(1,(u-.27)/.54));
+        arc[i]=1-t*t*(3-2*t);
+        i=i+1;
+    }
+    print(arc);
+    return 0;
+}

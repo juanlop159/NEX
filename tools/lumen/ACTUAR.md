@@ -2,6 +2,8 @@
 
 Una IA con terminal puede terminar una actuación de NEX con la mandíbula unida al giro de la cabeza. La orden más corta conserva el brillo y la dirección de los ojos de la toma nocturna. El contraplano permite que la mirada de ambos personajes converja hacia marcas simétricas al oír el acento y al regresar al plano.
 
+Si la ropa o los aretes acompañan el giro, prueba [la protección lateral](SOLAPA.md) con `./actuar set --solapa -o cine`. Es una opción experimental.
+
 ## Desde texto
 
 Usa una copia de la rama `beta/lumen-ensamble`. Instala los [requisitos de Toma](TOMA.md) en un equipo autorizado con Go, Python 3.11, NumPy, Pillow, OpenCV, FFmpeg y ffprobe, el motor neuronal y los pesos verificados. Los pesos tienen sus propias condiciones de uso. Para ejecutar en Linux con PyTorch sustituye `--metal` por `--cpu`. La validación de este ensamble se hizo en Apple silicon con MLX.

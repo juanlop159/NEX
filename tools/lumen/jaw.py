@@ -41,6 +41,37 @@ class JawMesh(Mesh):
         return self.rotation.rotate(yaw)
 
 
+def influence(exe,engine='run'):
+    raw=subprocess.check_output([exe,engine,HERE/'collar.nex'],env=ENV,timeout=30)
+    arc=np.asarray(vector(raw.strip(),321))
+    require(arc.shape==(321,) and np.all((arc>=0)&(arc<=1)),'invalid jaw support')
+    return arc
+
+
+class CenteredJaw(JawMesh):
+    """Turn the chin without transferring the entire angle to the lateral neckline."""
+    def __init__(self,mesh,gain,arc):
+        super().__init__(mesh,gain)
+        self.turn=mesh.gain[:,None]+(gain-mesh.gain)[:,None]*arc
+
+    def rotate(self,yaw):
+        require(np.isfinite(yaw) and abs(yaw)<=39,'pose out of range')
+        a=np.deg2rad(yaw)*self.turn
+        c,s=np.cos(a),np.sin(a)
+        return self.x*c+self.z*s,self.z*c-self.x*s,c,s
+
+
+def lower_face(chart,row,base,lit):
+    # Do not introduce decoder rounding or exposure changes in the upper face.
+    # The support starts at the measured lip, before the first moving ring.
+    from chart import full,smooth
+    uv=full(chart.sample(row)[...,:2])
+    body=chart.body
+    _,v=body.mesh.local(uv[...,0]+body.offset,uv[...,1])
+    support=smooth((v-body.lip)/.20)[...,None]
+    return np.rint(base+support*(lit.astype(float)-base)).astype('uint8')
+
+
 def inputs(a):
     root=a.scene/'scene/control'
     doc,specs,rows,cue=control(a.nex,root)
@@ -69,7 +100,7 @@ def inputs(a):
 
 
 def programs():
-    return {file:digest(HERE/file) for file in ('jaw.py','jaw.nex','chart.py','casting.py','finish.py')}
+    return {file:digest(HERE/file) for file in ('jaw.py','jaw.nex','collar.nex','chart.py','casting.py','finish.py')}
 
 
 def render(a):
@@ -84,7 +115,12 @@ def render(a):
         gain=weights(a.nex,player.mesh.lip,mesh.gain,a.amount)
         identity=dict(version='nex-jaw/1',source=digest(root/'result.json'),programs=programs(),
                       original=original,role=role,amount=a.amount,rings=content(gain.tolist()))
-        player.mesh.mesh=JawMesh(mesh,gain)
+        if a.solapa:
+            arc=influence(a.nex)
+            identity['arc']=content(arc.tolist())
+            player.mesh.mesh=CenteredJaw(mesh,gain,arc)
+        else:
+            player.mesh.mesh=JawMesh(mesh,gain)
         state=m.checkpoint(a,identity,list(range(280)))
         frames=state['frames']
         first=len(frames)
@@ -125,6 +161,7 @@ def main():
     cpu={'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
     p.add_argument('--nex',type=Path,default=HERE.parents[1]/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
     p.add_argument('--actor')
+    p.add_argument('--solapa',action='store_true',help='taper the extra rotation at the collar')
     p.add_argument('--amount',type=int,default=100,help='rotation support, 0 to 100')
     p.add_argument('--pause',type=int)
     p.add_argument('--resume',action='store_true')
