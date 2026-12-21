@@ -1,0 +1,41 @@
+# Calibrate two eyelid lines in the learned closed pose.
+# One median profile per eye, -1 to 4 lid half-heights, 8 samples per unit.
+fn main() {
+  let data=read("fold.u8"); assert(len(data)==82);
+  let e=0;
+  while e<2 {
+    let p=e*41+8;
+    let i=2;
+    let best=0; let center=0;
+    while i<=21 {
+      let k=p+i;
+      let line=(data[k-1]+2*data[k]+data[k+1])/4;
+      let above=(data[k-6]+data[k-5])/2;
+      let below=(data[k+5]+data[k+6])/2;
+      # Require contrast on both sides. A one-sided step can be the brow.
+      let score=min(above,below)-line;
+      if score>best {
+        best=score; center=i;
+      }
+      i=i+1;
+    }
+    if best>0 {
+      let j=max(2,center-2); let last=min(21,center+2);
+      while j<=last {
+        if data[p+j]<data[p+center] { center=j; }
+        j=j+1;
+      }
+    }
+    let a=max(0,min(1,(best-6)/12));
+    let ramp=max(0,min(1,(center-10)/5));
+    let confidence=a*a*(3-2*a)*ramp*ramp*(3-2*ramp);
+    let origin=center/8;
+    # Long closures can land well below the lower lid. Keep smaller
+    # observed offsets, and put a hard bound on any realignment.
+    let lift=confidence*min(1.4,max(0,origin-0.98));
+    let row=array(4); row[0]=origin; row[1]=best;
+    row[2]=lift; row[3]=confidence; print(row);
+    e=e+1;
+  }
+  return 0;
+}

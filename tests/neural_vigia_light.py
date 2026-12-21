@@ -66,6 +66,8 @@ def audit(exe,folder,out):
     assert doc['take']==sha(read(folder/'take.json')) and doc['nex']==take['nex']
     assert doc['version']=='nex-faro/1' and doc['unet']==0 and not doc['preview']
     assert doc['light']==sha(read(LIGHT)) and doc['driver']==sha(read(ROOT/'faro'))
+    if 'panel' in doc:
+        assert doc['panel']==sha(read(LIGHT.with_name('penumbra_light.nex')))
     assert doc['side'] in (-1,1) and doc['wav']==take['wav']==sha(read(out/'mix.wav'))==sha(read(folder/'mix.wav'))
     assert sha(read(folder/'film.mp4'))==take['movie']
     assert sha(read(out/'film.mp4'))==doc['movie']!=take['movie']

@@ -64,6 +64,13 @@ def header(take, exe):
         assert all(type(row['support']) is int and 0 <= row['support'] <= 512**2
                    for row in take['records'])
         assert max(row['support'] for row in take['records'])>0
+    if 'penumbra' in take:
+        assert take['detail'] is True and len(take['penumbra']) == 2
+        for origin, depth, lift, q in take['penumbra']:
+            assert all(map(finite,(origin,depth,lift,q)))
+            assert 0<=origin<=2.625 and 0<=depth<=255 and 0<=q<=1
+            assert lift==q*min(1.4,max(0,origin-.98))
+        sources += ('penumbra.py','penumbra_fold.nex')
     assert take['sources'] == {s:sha(read(HERE/s)) for s in sources}, 'source mismatch'
 
 

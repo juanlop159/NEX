@@ -138,5 +138,8 @@ class Surface:
             guide=sample(self.reference,source[m]-.5+.95*diff,j,self.table)
             # Preserve non-negative post-ReLU state.
             surface[j,i]=old+alpha[m,None]*(np.maximum(guide,0)-old)
+        if getattr(self.stage,'correct_lids',False) and self.stage.blink>0:
+            from penumbra import native
+            native(self.stage,surface,self.table)
         proof['support']=int(m.sum())
         return self.readout(surface)

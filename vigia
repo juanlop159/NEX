@@ -55,6 +55,12 @@ def main():
     p.add_argument('-f','--frames',type=samples,help='preview selected frames without audio or video')
     p.add_argument('-n','--night',action='store_true',
                    help='render with native detail and finish with Faro, in take/ and night/')
+    p.add_argument('-x','--close',action='store_true',
+                   help='request a frontal close-up when generating a new portrait')
+    p.add_argument('-a','--audit',action='store_true',
+                   help='check both movies, write audit.json and return a compact receipt with -n or -p')
+    p.add_argument('-p','--penumbra',action='store_true',
+                   help='register each eyelid and finish under a broad panel. Frame previews omit lighting')
     p.add_argument('-d','--detail',action='store_true',help='track skin features at native spacing')
     p.add_argument('-q','--brief',action='store_true',help='return just the schedule and cost when planning')
     p.add_argument('--control',action='store_true',help='measure the old neck at the same angle')
@@ -84,12 +90,19 @@ def main():
     if not 1<=abs(a.yaw)<=12 or not 2<=a.cue<=18:
         p.error('invalid yaw or signal time')
     if a.bank:
-        if a.reuse or a.cast or a.bank_only or any(k is not None for k in (a.seed,a.scene_seed,a.side)):
+        if a.reuse or a.cast or a.close or a.bank_only or any(k is not None for k in (a.seed,a.scene_seed,a.side)):
             p.error('a replay cannot change its cast, scene or bank')
     elif len(a.cast)!=2:
         p.error('provide an actor and place, or use -k BANK')
     else:
         a.person,a.place = a.cast
+    if a.penumbra:
+        if a.night or a.bank_only:
+            p.error('choose penumbra or night, with a rendered take')
+        a.detail = True
+        a.night = not a.frames
+    if a.audit and not a.night:
+        p.error('audit requires two movies, use -n or -p without frame selection')
     if a.night:
         if a.frames or a.bank_only:
             p.error('night requires a full take')
@@ -111,12 +124,23 @@ def main():
                 specs,a.side = meta['specs'],meta['side']
             else:
                 specs = orilla['plan'](a,tmp)
+                if a.close:
+                    subprocess.run([a.nex,'run',ROOT/'tools/neural/penumbra_camera.nex'],
+                                   cwd=tmp,timeout=30,check=True,stdout=subprocess.PIPE)
+                    specs[0]['prompt']=(tmp/'close.txt').read_text('ascii')
+                    orilla['parse_job'](specs[0])
             night_side = -1 if a.side<0 else 1
             if not a.backend:
                 clock(a,tmp)
                 schedule = dict(unet=a.budget,frames=a.frames or (0 if a.bank_only else 80))
+                if a.close:
+                    schedule['close'] = True
                 if not a.bank_only:
                     schedule.update(fps=20,yaw=a.yaw,cue=a.cue,blink=a.cue+6)
+                    if a.audit:
+                        schedule['audit'] = True
+                    if a.penumbra:
+                        schedule['penumbra'] = True
                     if a.detail:
                         schedule['detail'] = True
                     if a.night:
@@ -144,7 +168,22 @@ def main():
                 film(a,tmp,a.bank or a.out)
             if a.night:
                 subprocess.run([sys.executable,'-B',ROOT/'faro',a.out,'-s',str(night_side),'--rim',a.bank or a.out,
-                                '--nex',a.nex,'-o',destination/'night'],check=True,stdout=subprocess.PIPE,timeout=600)
+                                *(['-p'] if a.penumbra else []),'--nex',a.nex,'-o',destination/'night'],check=True,stdout=subprocess.PIPE,timeout=600)
+            if a.audit:
+                # Keep the independent verifier in a separate interpreter.
+                # Never emit a success marker when a render or a check fails.
+                audit=[sys.executable,'-B',ROOT/'tests/neural_faceta_session.py',
+                       a.nex.resolve(),'--session',destination.resolve()]
+                if a.bank:
+                    audit.extend(['--bank',a.bank.resolve()])
+                data=subprocess.check_output(audit,timeout=900)
+                report=json.loads(data)
+                if report['take']['reported_unet']!=a.budget or not report['take']['bank_checked']:
+                    raise ValueError('audit does not match the requested budget and bank')
+                with (destination/'audit.json').open('xb') as log:
+                    log.write(data)
+                print(f'{a.budget} {time.monotonic()-start:.2f}s night/film.mp4 audit.json')
+                return
             print(f'{a.budget} {time.monotonic()-start:.2f}s '+
                   ('bank.json' if a.bank_only else 'take.json' if a.frames else
                    'night/film.mp4' if a.night else 'film.mp4'))

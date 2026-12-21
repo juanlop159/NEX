@@ -72,12 +72,15 @@ def check_session(exe,session,bank):
     assert rim['mask']==meta['files']['component.png']==sha(bank/'component.png')
     assert rim['sources']=={name:sha(HERE/name) for name in ('faceta_rim.py','faceta_rim.nex')}
     assert set(rim['sides'])=={'left','right'}
+    assert ('penumbra' in d)==('panel' in light)
     original=check_take(raw,exe,bank)
     finish=check_light(exe,raw,night)
     with tempfile.TemporaryDirectory(prefix='faceta-pair-') as work:
         tmp=Path(work)
         test=tmp/'preview'
         argv=['faro',raw,'--rim',bank,'-s',str(light['side']),'-f0,12,41,79','-o',test]
+        if 'panel' in light:
+            argv.append('-p')
         call(argv,exe,tmp)
         proof=json.loads((test/'light.json').read_text())
         assert proof['rim']==rim and proof['preview'] and not (test/'film.mp4').exists()

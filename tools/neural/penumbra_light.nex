@@ -1,0 +1,16 @@
+# Response to a large lateral emitter and a diffuse bounce.
+# Input is the fraction of wrapped direct light on a visible surface.
+# A smooth penumbra separates two exposure plateaus. Its first and
+# second derivatives vanish where the source enters or leaves the horizon.
+fn main() {
+  let n=arg(0);
+  assert(n>=64 && n<=8192 && floor(n)==n);
+  let out=array(n+1); let i=0;
+  while i<=n {
+    let u=max(0,min(1,(i/n-0.37)/0.30));
+    let q=u*u*u*(10+u*(6*u-15));
+    out[i]=0.12+0.76*q;
+    i=i+1;
+  }
+  print(out); return 0;
+}

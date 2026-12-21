@@ -47,6 +47,12 @@ def film(a, tmp, bank):
         doc.update(detail=True)
         for name in ('faceta_detail.py','faceta.nex','faceta_plate.nex'):
             doc['sources'][name]=digest(HERE/name)
+    if a.penumbra:
+        from penumbra import locate
+        stage.fold=locate(stage,surface)
+        doc.update(penumbra=stage.fold)
+        for name in ('penumbra.py','penumbra_fold.nex'):
+            doc['sources'][name]=digest(HERE/name)
     for i in a.frames or range(80):
         dest = a.out/f'frame_{i:03}.png'
         field,row = stage.frame(track[i])

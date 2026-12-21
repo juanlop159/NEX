@@ -132,6 +132,7 @@ class Stage:
         if not self.control:
             flow = hinge(flow,grid,self.jaw,degrees)
         self.current = flow
+        self.blink = blink
         movement = lookup(flow,self.x,self.y)
         x = self.x+movement[...,0]
         y = self.y
@@ -141,7 +142,11 @@ class Stage:
         u,v,lx,ly,mask = coordinates(x,y,self.rig,row)
         main = feature(self.keys[2],u,v)
         if blink>0:
-            lx,ly,mask = cover_lids(x,y,self.lids,blink)
+            if getattr(self,'correct_lids',False):
+                from penumbra import sweep
+                lx,ly,mask = sweep(x,y,self.lids,blink,self.fold)
+            else:
+                lx,ly,mask = cover_lids(x,y,self.lids,blink)
             m = mask>0
             lid = feature(self.keys[-1],lx[m],ly[m])
             main[m] += mask[m,None]*(lid-main[m])
