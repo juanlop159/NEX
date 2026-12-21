@@ -29,7 +29,9 @@ def locate(stage, surface):
     require(len(pairs)==2 and all(0<=o<=2.625 and 0<=v<=255 and 0<=d<=1.4 and 0<=q<=1
                                   for o,v,d,q in pairs),'invalid eyelid fit')
     stage.correct_lids=any(row[3]>0 for row in pairs)
-    if not stage.correct_lids:
+    if stage.correct_lids:
+        stage.margins=margins(stage,surface,pairs)
+    else:
         stage.lid_features=None
     return pairs
 
@@ -67,6 +69,7 @@ def sweep(x,y,fits,amount,lines):
         b=np.where(m,b+confidence*(y+c*offset-b),b)
     return a,b,previous+active*(gate-previous)
 
+
 def native(stage, surface, table):
     from vigia_motion import lookup
     from faceta_detail import sample
@@ -94,3 +97,76 @@ def native(stage, surface, table):
     data=sample(stage.lid_features.transpose(1,0,2),b[m]-.5,a[m]-.5,table)
     old=surface[j,i]
     surface[j,i]=old+alpha[m,None]*(np.maximum(data,0)-old)
+    transport(stage,surface,table,x,y,u,v,np.clip(motion[...,2]*8,0,1))
+
+
+def margins(stage,surface,pairs):
+    # Find the steep upper transition of this actor's open lash line.
+    # Keep its curvature and the contrast of the actual closed pose.
+    closed=surface.readout(stage.lid_features)
+    from faceta_detail import luma
+    dark=luma(closed)
+    stage.open_features=surface.reference
+    tracks=[]
+    for (ex,ey,r,h,roll),(origin,depth,lift,q) in zip(stage.lids,pairs):
+        c,s=math.cos(roll),math.sin(roll)
+        v,u=np.mgrid[-16:29,-24:25].astype('f')
+        x,y=u*r/18,v*h/8
+        a,b=ex-.5+c*x-s*y,ey-.5+s*x+c*y
+        start=cv2.remap(surface.reference_luma,a,b,cv2.INTER_LINEAR)
+        end=cv2.remap(dark,a,b,cv2.INTER_LINEAR)
+        # Search only above the eye center. Skip columns with weak contrast.
+        slope=start[:15]-start[3:18]
+        k=np.argmax(slope,axis=0)
+        line=k+3
+        edge=cv2.GaussianBlur((line.astype('f')-16)[None,:],(7,1),1.6)[0]/8
+        strength=255*slope[k,np.arange(len(k))]
+        support=cv2.GaussianBlur(ease((strength-4)/24)[None,:],(5,1),1.)[0]
+        seam=np.argmin(end[24:41],axis=0)+24
+        seam=cv2.GaussianBlur((seam.astype('f')-16)[None,:],(15,1),3.)[0]/8
+        # A well-defined lid supplied by the closed pose takes precedence.
+        center=np.s_[15:34]
+        signal=float(np.median((end[16,:]-np.min(end[24:41,:],axis=0))[center]))*255
+        power=float(np.median(strength[center]))
+        need=q*float(ease((power-46)/28)*ease((power-signal)/26))
+        tracks.append((edge,support,seam,need))
+    return tracks
+
+
+def transport(stage,surface,table,x,y,u,v,visibility):
+    from faceta_detail import sample
+    z=stage.blink
+    for (ex,ey,r,h,roll),(_,_,lift,_),(edge,support,seam,need) in zip(stage.lids,stage.fold,stage.margins):
+        if not need:
+            continue
+        c,s=math.cos(roll),math.sin(roll)
+        t=((u-ex)*c+(v-ey)*s)/r
+        j=((v-ey)*c-(u-ex)*s)/h
+        valid=(abs(t)<1.52)&(j>-2.15)&(j<2.55)&(visibility>0)
+        col=t[valid]; row=j[valid]
+        def curve(values):
+            return np.interp(col*18+24,np.arange(49),values).astype('f')
+        start=curve(edge)
+        # Regularize the measured crease near the corner where hair
+        # and the eye socket can also produce a local intensity minimum.
+        finish=.66*curve(seam)+.34*seam[24]-lift-.27*col**2
+        center=start+(finish-start)*(1-(1-z)**1.55)
+        d=(row-center)*h
+        w=need*visibility[valid]*ease((1.52-abs(col))/.53)*ease(z/.46)
+        i,j=x[valid],y[valid]
+        old=surface[j,i]
+        def read(src,at):
+            a,b=ex-.5+c*r*col-s*at,ey-.5+s*r*col+c*at
+            return np.maximum(sample(src.transpose(1,0,2),b,a,table),0)
+        # Move the upper lid as far as its original lash position. Keep
+        # the lower lid and the eye corners coupled to the existing pose.
+        y0=h*curve(seam)+d
+        skin=read(stage.lid_features,y0)
+        g=ease((row+2.15)/.73)*ease((1.0+1.7*ease((z-.55)/.25)-d/h)/.96)
+        g*=ease((2.55-row)/.65)
+        skinMix=w*g
+        value=old+skinMix[:,None]*(skin-old)
+        top=read(stage.open_features,h*start+2.6*d)
+        amount=w*curve(support)*ease((1.24-abs(col))/.42)
+        band=np.exp(-.5*(d/1.44)**2)
+        surface[j,i]=value+(.74*amount*band)[:,None]*(top-value)

@@ -34,6 +34,16 @@ def load_bank(folder, nex, backend=None):
         from penumbra_zoom import validate
         if validate(meta,folder,nex):
             pictures.add('wide.png')
+        zoomed=bool(meta['camera']['zoom'])
+        for step,item in enumerate(meta['scene']['trace'],1):
+            t=max(0.,min(1.,(17-step)/3))
+            blend=float(step<=7) if zoomed else t*t*(3-2*t)
+            context=2 if step<=(7 if zoomed else 16) else 1
+            require(isinstance(item,dict) and item.get('step')==step and
+                    item.get('context')==context and item.get('projection')==blend and
+                    all(isinstance(item.get(key),str) and len(item[key])==64 and
+                        all(x in '0123456789abcdef' for x in item[key]) for key in ('raw','state')) and
+                    (blend!=0 or item['raw']==item['state']),'inconsistent scene schedule')
     require(set(stamps)==pictures|{'fit.json','poses.f32'} and
             all(isinstance(v,str) and len(v)==64 for v in stamps.values()),'invalid file inventory')
     for name in pictures:

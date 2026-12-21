@@ -37,6 +37,7 @@ FILES = {
         optics.py production.py sample.json shoot.py stages.py take.py''',
     'tools/soundstage': 'camera.py direct.nex direction.py film.py platform.json rain.nex sound.nex train.json',
     'tools/neural': '''
+        penumbra.py penumbra_camera.nex penumbra_light.nex penumbra_fold.nex penumbra_zoom.py penumbra_zoom.nex
         faceta_detail.py faceta.nex faceta_plate.nex faceta_rim.py faceta_rim.nex
         vigia_bank.py vigia_motion.py vigia_replay.py vigia_film.py vigia_clock.nex vigia_jaw.nex vigia_direction.nex vigia_light.nex
         dupla.nex dupla_light.nex dupla.py orilla.nex orilla_clock.nex orilla_film.py orilla_moon.nex
@@ -51,6 +52,7 @@ FILES = {
         portraits/sol-1721.json portraits/sol-lids.json portraits/sol-rig.json portraits/sol-style.json
         scenes/sol-midnight.json''',
     'tests': '''
+        neural_penumbra.py neural_penumbra_blink.py neural_penumbra_pair.py neural_penumbra_recovery.py
         neural_faceta_isolation.py neural_faceta_photometry.py neural_faceta_sampling.py neural_faceta_rim.py neural_faceta_texture.py neural_faceta_session.py
         neural_vigia_delivery.py neural_vigia_motion.py neural_vigia_replay.py
         neural_vigia_fields.py neural_vigia_cues.py neural_vigia_light.py

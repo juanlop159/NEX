@@ -132,7 +132,9 @@ class Stage:
         if not self.control:
             flow = hinge(flow,grid,self.jaw,degrees)
         self.current = flow
-        self.blink = blink
+        # Preserve the original pose exactly at sub-quantum opacity.
+        # Do not move the registration or the hidden field on the tail.
+        self.blink = blink if blink*255 >= 1 else 0.
         movement = lookup(flow,self.x,self.y)
         x = self.x+movement[...,0]
         y = self.y
@@ -141,7 +143,7 @@ class Stage:
         row = np.array([gaze,.39*breath,brow,0,0,.08*breath,0,0,0,0],dtype='f')
         u,v,lx,ly,mask = coordinates(x,y,self.rig,row)
         main = feature(self.keys[2],u,v)
-        adjust=blink>0 and getattr(self,'correct_lids',False)
+        adjust=self.blink>0 and getattr(self,'correct_lids',False)
         default=cover_lids(x,y,self.lids,blink) if blink>0 else None
         slot = min(3,max(0,math.floor((degrees+12)/6)))
         t = (degrees-ANGLES[slot])/6
