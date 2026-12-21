@@ -67,6 +67,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('take',type=Path)
     p.add_argument('-s','--side',type=int,choices=(-1,1),default=-1,help='key on screen left (-1) or right (1)')
+    p.add_argument('--rim',type=Path,help='check the bank and repair supported neutral double contours')
     p.add_argument('-o','--out',type=Path,required=True)
     p.add_argument('-f','--frames',help='preview ascending frame indices without exporting a movie')
     arch = {'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
@@ -90,6 +91,26 @@ def main():
                    unet=0,preview=a.frames is not None,light=digest(SOURCE),driver=digest(Path(__file__)),records=[])
         cv2.setNumThreads(1)
         with tempfile.TemporaryDirectory(prefix='faro-') as directory:
+            rim = None
+            if a.rim:
+                from faceta_rim import Rim
+                bank = a.rim/'bank.json'
+                mask = a.rim/'component.png'
+                require(not a.rim.is_symlink() and not a.out.resolve().is_relative_to(a.rim.resolve())
+                        and not bank.is_symlink() and bank.is_file() and digest(bank)==doc['bank'],
+                        'wrong rim bank')
+                meta = json.loads(bank.read_bytes())
+                require(meta['eye']==doc['eye'] and meta['nex']==doc['nex'] and
+                        not mask.is_symlink() and mask.is_file() and digest(mask)==meta['files']['component.png'],
+                        'wrong rim mask')
+                first = a.take/'frame_000.png'
+                require(not first.is_symlink() and digest(first)==doc['records'][0]['png'],
+                        'changed registration image')
+                with Image.open(first) as initial:
+                    require(initial.size==(512,512) and initial.mode=='RGB','invalid registration image')
+                    rim=Rim(a.nex.resolve(),Path(directory),doc['eye'],a.rim,np.asarray(initial))
+                out['rim']=dict(bank=doc['bank'],mask=digest(mask),sides=rim.report,
+                                sources={k:digest(HERE/k) for k in ('faceta_rim.nex','faceta_rim.py')})
             fields = {}
             for i in frames:
                 row=doc['records'][i]
@@ -104,7 +125,8 @@ def main():
                 angle=doc['records'][i]['event'][0]
                 with Image.open(a.take/name) as im:
                     require(im.mode=='RGB' and im.size==(512,512),'invalid source image')
-                    pixels=finish(np.asarray(im),fields[angle][1])
+                    rgb=np.asarray(im)
+                    pixels=finish(rim.apply(rgb,angle) if rim else rgb,fields[angle][1])
                 Image.fromarray(pixels).save(a.out/name,compress_level=2)
                 out['records'].append(dict(tick=i,angle=angle,png=digest(a.out/name)))
         if a.frames is None:

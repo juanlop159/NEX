@@ -57,7 +57,14 @@ def header(take, exe):
     x,y,d = take['eye']
     assert all(map(finite, (x,y,d))) and 0 <= x < 512 and 0 <= y < 512 and 24 <= d <= 192
     assert take['nex'] == sha(read(exe)), 'NEX executable mismatch'
-    assert take['sources'] == {s:sha(read(HERE/s)) for s in SOURCES}, 'source mismatch'
+    sources = SOURCES
+    if 'detail' in take:
+        assert take['detail'] is True
+        sources += ('faceta_detail.py','faceta.nex','faceta_plate.nex')
+        assert all(type(row['support']) is int and 0 <= row['support'] <= 512**2
+                   for row in take['records'])
+        assert max(row['support'] for row in take['records'])>0
+    assert take['sources'] == {s:sha(read(HERE/s)) for s in sources}, 'source mismatch'
 
 
 def check_bank(bank, take, folder):

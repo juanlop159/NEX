@@ -1,0 +1,28 @@
+# Frontal support for decoder transfer, measured in interocular distances.
+# The expression and silhouettes keep the primary pose solver.
+fn ease(x) {
+  let t=min(1,max(0,x)); return t*t*(3-2*t);
+}
+fn main() {
+  let cx=arg(0); let cy=arg(1); let d=arg(2);
+  let mx=arg(3); let my=arg(4); let w=arg(5);
+  assert(cx>=64 && cx<=448 && cy>=64 && cy<=448 && d>=32 && d<=192);
+  assert(abs(cx-mx)<=0.55*d && my>cy && my<cy+2*d);
+  assert(w>=0.18*d && w<=0.8*d);
+  let j=0;
+  while j<128 {
+    let row=array(128); let i=0;
+    while i<128 {
+      let x=i*4+2; let y=j*4+2;
+      let u=(x-cx)/d; let v=(y-cy)/d;
+      let orbit=abs(abs(u)-0.5);
+      let support=ease((1.06-u*u/1.44-v*v/2.24)/0.49);
+      let eyes=ease((0.61-orbit)/0.18)*ease((0.47-abs(v+0.05))/0.16);
+      let lip=ease((1.9-abs(x-mx)/w)/0.55)*ease((0.51-abs(y-my)/d)/0.25);
+      row[i]=support*(1-eyes)*(1-lip);
+      i=i+1;
+    }
+    print(row); j=j+1;
+  }
+  return 0;
+}
