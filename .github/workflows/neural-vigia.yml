@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/neural-vigia.yml'
       - 'vigia'
+      - 'faro'
       - 'tools/acting/package_cine.py'
       - 'tools/neural/vigia*'
       - 'tools/neural/orilla*'
@@ -53,6 +54,7 @@ jobs:
           cd "$RUNNER_TEMP/isolated/nex"
           python -I -B tools/acting/package_cine.py --verify
           python tests/neural_vigia_cues.py "$EXE" | tee "$GITHUB_WORKSPACE/output/cues.json"
+          python tests/neural_vigia_light.py "$EXE" | tee "$GITHUB_WORKSPACE/output/planes.json"
           python tests/neural_vigia_fields.py "$EXE" | tee "$GITHUB_WORKSPACE/output/fields.txt"
           python tests/neural_vigia_replay.py "$EXE" | tee "$GITHUB_WORKSPACE/output/refusals.json"
       - name: Prepare the ephemeral CPU worker
@@ -81,6 +83,8 @@ jobs:
           cmp "$d/full/mix.wav" "$d/control/mix.wav"
           python tests/neural_vigia_delivery.py "$d/control" --bank "$d/full" --nex "$EXE" | tee "$d/control.json"
           python tests/neural_vigia_motion.py "$d/control" "$d/full" --symmetric > "$d/motion.json"
+          ./faro "$d/full" -o "$d/night" | tee "$d/night.txt"
+          python tests/neural_vigia_light.py "$EXE" --pair "$d/full" "$d/night" | tee "$d/night.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

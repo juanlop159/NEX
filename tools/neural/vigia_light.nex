@@ -1,0 +1,34 @@
+# A directional night key on the projected NEX surface.
+# 128x128 orthographic z-buffer. Units are interocular distances / 8192.
+fn main() {
+  let d=arg(0); let side=arg(1);
+  assert(d>=32 && d<=192 && abs(side)==1);
+  let raw=read("depth.u16"); assert(len(raw)==32768);
+  let z=array(16384); let i=0;
+  while i<16384 {
+    z[i]=(raw[2*i]+256*raw[2*i+1])/8192; i=i+1;
+  }
+  let row=0;
+  while row<128 {
+    let out=array(256); let col=0;
+    while col<128 {
+      i=row*128+col;
+      if z[i]>0 && row>0 && col>0 && row<127 && col<127 {
+        let edge=min(min(z[i-1],z[i+1]),min(z[i-128],z[i+128]));
+        if edge>0 {
+          # Camera faces +z, image y increases down. Normalize before dotting.
+          let x=(z[i-1]-z[i+1])*d/8;
+          let y=(z[i-128]-z[i+128])*d/8;
+          let r=1/sqrt(1+x*x+y*y);
+          let ndotl=(side*0.81*x-0.37*y+0.45)*r;
+          let wrap=max(0,min(1,(ndotl+0.22)/1.22));
+          let w=min(1,max(0,(r-0.14)/0.47)); w=w*w*(3-2*w);
+          out[2*col]=w; out[2*col+1]=w*wrap;
+        }
+      }
+      col=col+1;
+    }
+    print(out); row=row+1;
+  }
+  return 0;
+}
