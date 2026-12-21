@@ -1,0 +1,31 @@
+# A bounded, separable camera transform for both DPM++ history channels.
+# The measured face rectangle gives scale and pivot only. No pixel colors.
+fn cubic(x) {
+  let t=abs(x);
+  if t<1 {return 1+t*t*(1.5*t-2.5);}
+  if t<2 {return 2+t*(-4+t*(2.5-0.5*t));}
+  return 0;
+}
+fn axis(center,goal,zoom) {
+  let i=0;
+  let start=max(0,min(512-512/zoom,center-goal/zoom));
+  while i<64 {
+    let x=(start+(8*i+4)/zoom)/8-0.5;
+    let k=floor(x)-1;
+    let row=array(64);
+    let j=0;
+    while j<4 {
+      let ix=max(0,min(63,k+j));
+      row[ix]=row[ix]+cubic(x-k-j);
+      j=j+1;
+    }
+    print(row); i=i+1;
+  }
+}
+fn main() {
+  let x=arg(0);let y=arg(1);let w=arg(2);
+  assert(w>=140 && w<248 && x>=w/2 && x<=512-w/2);
+  assert(y>=w/2 && y<=512-w/2);
+  let zoom=min(1.75,264/w);
+  axis(x,256,zoom);axis(y,216,zoom);return 0;
+}

@@ -1,0 +1,10 @@
+# Alternative camera direction for a new portrait. Never crop a rendered frame.
+fn main() {
+  let s=read("description.txt");
+  assert(len(s)>0 && len(s)<=98);
+  let text=concat("front-facing closeup headshot photo of ",s);
+  text=concat(text,", direct eye contact, face centered in frame, soft daylight, 85mm lens");
+  assert(len(text)<=256);
+  write_text("close.txt",text);
+  return 0;
+}

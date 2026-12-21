@@ -64,6 +64,13 @@ def header(take, exe):
         assert all(type(row['support']) is int and 0 <= row['support'] <= 512**2
                    for row in take['records'])
         assert max(row['support'] for row in take['records'])>0
+    if 'penumbra' in take:
+        assert take['detail'] is True and len(take['penumbra']) == 2
+        for origin, depth, lift, q in take['penumbra']:
+            assert all(map(finite,(origin,depth,lift,q)))
+            assert 0<=origin<=2.625 and 0<=depth<=255 and 0<=q<=1
+            assert lift==q*min(1.4,max(0,origin-.98))
+        sources += ('penumbra.py','penumbra_fold.nex')
     assert take['sources'] == {s:sha(read(HERE/s)) for s in sources}, 'source mismatch'
 
 
@@ -71,7 +78,20 @@ def check_bank(bank, take, folder):
     raw = read(bank/'bank.json')
     assert sha(raw) == take['bank'], 'bank receipt mismatch'
     meta = json.loads(raw, object_pairs_hook=unique)
-    assert meta['version'] == 'nex-vigia-bank/1'
+    if meta['version']=='nex-vigia-bank/1':
+        assert 'camera' not in meta and meta['sources']['vigia_bank.py']=='5b4aa2f2a79523b957c3e1d38f64adfccd9109931aef59e036fc99efacc59c8f'
+    else:
+        assert meta['version']=='nex-vigia-bank/2'
+        for name in ('vigia_bank.py','penumbra_zoom.py','penumbra_zoom.nex','penumbra_camera.nex'):
+            assert meta['sources'][name]==sha(read(HERE/name))
+        camera=meta['camera']
+        lens=camera['zoom']
+        if lens is None:
+            assert camera['original']==meta['prefix']
+        else:
+            assert camera['close'] is True and lens['source']==camera['original']
+            assert lens['result']==meta['prefix']!=camera['original']
+            assert meta['files']['wide.png']==sha(read(bank/'wide.png'))
     assert all(meta[k] == take[k] for k in ('nex','backend','eye'))
     assert type(meta['reused']) is bool and meta['unet'] == (54 if meta['reused'] else 70)
     assert take['unet'] == (meta['unet'] if folder.resolve() == bank.resolve() else 0)

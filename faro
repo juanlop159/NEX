@@ -47,10 +47,31 @@ def linear(values):
     return np.where(x<=.04045,x/12.92,((x+.055)/1.055)**2.4)
 
 
-def finish(pixels,field):
+PANEL = HERE/'penumbra_light.nex'
+
+
+def response(nex,tmp):
+    raw=subprocess.check_output([nex,'run',PANEL,'4096'],cwd=tmp,timeout=30)
+    table=vector(raw.strip(),4097).astype('f')
+    require(np.isfinite(table).all() and (np.diff(table)>=0).all()
+            and 0<table[0]<table[-1]<1,'invalid panel')
+    return table
+
+
+def exposure(w,k,table):
+    # Unpremultiply coverage before applying the angular response.
+    # Otherwise the visibility ramp becomes an artificial dark rim.
+    u=np.clip(k/np.maximum(w,1.e-7),0,1)*(len(table)-1)
+    i=np.minimum(u.astype(np.int32),len(table)-2)
+    return w*(table[i]+(u-i).astype('f')*(table[i+1]-table[i]))
+
+
+def finish(pixels,field,table=None):
     # A broad source. Preserve the authored darks, soften competing highlights.
     weights = cv2.resize(field,(512,512),interpolation=cv2.INTER_LINEAR)
     w,k = weights[...,:1],weights[...,1:]
+    if table is not None:
+        k=exposure(w,k,table)
     base = linear(pixels)
     sky = np.array([.58,.65,.76],dtype='f')
     shade = np.array([.46,.59,.78],dtype='f')
@@ -67,6 +88,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('take',type=Path)
     p.add_argument('-s','--side',type=int,choices=(-1,1),default=-1,help='key on screen left (-1) or right (1)')
+    p.add_argument('-p','--penumbra',action='store_true',help='use a lateral panel and bounced fill')
     p.add_argument('--rim',type=Path,help='check the bank and repair supported neutral double contours')
     p.add_argument('-o','--out',type=Path,required=True)
     p.add_argument('-f','--frames',help='preview ascending frame indices without exporting a movie')
@@ -91,6 +113,10 @@ def main():
                    unet=0,preview=a.frames is not None,light=digest(SOURCE),driver=digest(Path(__file__)),records=[])
         cv2.setNumThreads(1)
         with tempfile.TemporaryDirectory(prefix='faro-') as directory:
+            table = None
+            if a.penumbra:
+                table=response(a.nex.resolve(),Path(directory))
+                out['panel']=digest(PANEL)
             rim = None
             if a.rim:
                 from faceta_rim import Rim
@@ -126,7 +152,7 @@ def main():
                 with Image.open(a.take/name) as im:
                     require(im.mode=='RGB' and im.size==(512,512),'invalid source image')
                     rgb=np.asarray(im)
-                    pixels=finish(rim.apply(rgb,angle) if rim else rgb,fields[angle][1])
+                    pixels=finish(rim.apply(rgb,angle) if rim else rgb,fields[angle][1],table)
                 Image.fromarray(pixels).save(a.out/name,compress_level=2)
                 out['records'].append(dict(tick=i,angle=angle,png=digest(a.out/name)))
         if a.frames is None:

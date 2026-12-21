@@ -19,16 +19,27 @@ from production import lids
 
 ANGLES = (-12,-6,0,6,12)
 SIZE = (6,64,64,4)
-VERSION = 'nex-vigia-bank/1'
+LEGACY = 'nex-vigia-bank/1'
+VERSION = 'nex-vigia-bank/2'
+# The exact pre-camera writer shipped in Vigía and Faceta. All other
+# files in the v1 contract must still match the active runtime byte for byte.
+V1_WRITER = '5b4aa2f2a79523b957c3e1d38f64adfccd9109931aef59e036fc99efacc59c8f'
 
 
-def provenance(backend):
+def provenance(backend, version=VERSION):
     files = ('vigia_bank.py','orilla_state.py','orilla_scene.py','orilla_moon.py','orilla_moon.nex',
              'orilla.nex','orilla_neck.py','head_turn.py','head.nex','articulation.py','dupla.py',
              'dupla_light.nex','depth_keys.py','worker.py','sample.nex','render.py',
              '../casting/production.py','../casting/fit.nex','../casting/fit.py','../casting/contour.py',
              'sd15_mlx.py' if backend=='metal' else 'sd15_torch.py')
-    return {f:digest(HERE/f) for f in files}
+    sources = {f:digest(HERE/f) for f in files}
+    if version==LEGACY:
+        sources['vigia_bank.py']=V1_WRITER
+    else:
+        require(version==VERSION,'unknown bank version')
+        for f in ('penumbra_camera.nex','penumbra_zoom.nex','penumbra_zoom.py'):
+            sources[f]=digest(HERE/f)
+    return sources
 
 
 def mode(backend):
@@ -78,9 +89,18 @@ def build(a, specs, tmp):
     host = model(ids)
     if states is None:
         states = prepare(host,main,sig,output)
-    component,eye,_ = locate(host,states,specs[0],a.nex,output)
+    camera=dict(close=a.close,original=fingerprint(states),zoom=None)
+    if a.close:
+        from penumbra_zoom import register
+        states,component,eye,camera['zoom']=register(host,states,specs[0],a.nex,output,tmp)
+    else:
+        component,eye,_ = locate(host,states,specs[0],a.nex,output)
     fields = controls(a.nex,tmp,component,eye)
-    x, record, cache = background(host,samplers,states,fields,exposure(main,a.side))
+    solver=background
+    if camera['zoom']:
+        from penumbra_zoom import expose
+        solver=expose
+    x, record, cache = solver(host,samplers,states,fields,exposure(main,a.side))
     offset, record['moon'] = illuminate(a,tmp,eye,host,x,fields[0])
     front = x+offset
     Image.fromarray(rgb8(host.decode(front)[0])).save(output/'scene.png')
@@ -128,5 +148,8 @@ def build(a, specs, tmp):
                 files={name:digest(output/name) for name in
                        ('fit.json','component.png','scene.png','rest.png','estimate.png','poses.f32')},
                 seconds=time.monotonic()-start,rss_bytes=rss())
+    data['camera']=camera
+    if camera['zoom']:
+        data['files']['wide.png']=digest(output/'wide.png')
     publish(output/'bank.json',data)
     return data

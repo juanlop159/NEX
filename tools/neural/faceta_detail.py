@@ -124,7 +124,9 @@ class Surface:
         if m.any():
             i,j=self.i[m],self.j[m]
             old=surface[j,i]
-            x0,y0,step,guide=register(self.reference_luma,luma(self.readout(surface)),self.stage.eye,self.stage.current)
+            carrier=surface if self.stage.tracking is None else self.expand(self.stage.tracking)
+            x0,y0,step,guide=register(self.reference_luma,luma(self.readout(carrier)),self.stage.eye,self.stage.current)
+            del carrier
             # Keep part of the local geometric derivative even on a good match.
             from articulation import interpolate
             def material(t):
@@ -138,5 +140,8 @@ class Surface:
             guide=sample(self.reference,source[m]-.5+.95*diff,j,self.table)
             # Preserve non-negative post-ReLU state.
             surface[j,i]=old+alpha[m,None]*(np.maximum(guide,0)-old)
+        if getattr(self.stage,'correct_lids',False) and self.stage.blink>0:
+            from penumbra import native
+            native(self.stage,surface,self.table)
         proof['support']=int(m.sum())
         return self.readout(surface)
