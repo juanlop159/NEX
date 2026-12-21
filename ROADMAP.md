@@ -7,6 +7,8 @@ Use it alongside this measurable development register.
 
 The public register is maintained in [roadmap.json](roadmap.json). Its generated [interactive atlas](docs/index.html) and SVG share one source. Each gate states its bounded scope, prerequisites and evidence or plan. Counts are not overall completion estimates. The historical roadmap below is retained for context.
 
+The [Faceta beta](tools/neural/faceta-study/README.md) tests whether skin texture follows a head turn. Compare [the harbor](tools/neural/faceta-study/muelle.mp4) and [the station](tools/neural/faceta-study/anden.mp4). Both portraits pass the local texture test before relighting. Both still fail parts of it at night.
+
 The [Vigía study](tools/neural/vigia-study/README.md) turns a short Spanish or English cue into a four-second portrait with stereo sound. It measures decoder-only replay, blink detail and two light directions on projected depth. [Watch the harbor](tools/neural/vigia-study/muelle.mp4) or [the station](tools/neural/vigia-study/anden.mp4).
 
 The [Orilla study](tools/neural/orilla-study/README.md) follows one text-only adult portrait into a harbor scene. The beta measures eye detail, moonlight, skull motion, prefix reuse and a stereo cue over 24 frames. Short turns still show a rigid jaw and silhouette artifacts. Track full CPU generation separately from the M4 run.
