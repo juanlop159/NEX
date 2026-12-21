@@ -1,0 +1,31 @@
+# Closed-loop exposure compensation in the four-channel decoder input.
+# base and seen contain only 64 by 64 RGB averages. No reference artwork.
+fn main() {
+  let cy=arg(0); let d=arg(1);
+  assert(cy>=64 && cy<=448 && d>=32 && d<=256);
+  let base=read("base.u8"); let seen=read("seen.u8"); let keep=read("keep.u8");
+  assert(len(base)==12288 && len(seen)==12288 && len(keep)==4096);
+  let out=array(16384); let i=0;
+  while i<4096 {
+    let p=keep[i]/255; let y=(8*floor(i/64)+4-cy)/d;
+    let sky=max(0,min(1,0.5-1.25*y)); sky=sky*sky*(3-2*sky);
+    let a=base[3*i]/255; let b=base[3*i+1]/255; let c=base[3*i+2]/255;
+    let gray=0.2126*a+0.7152*b+0.0722*c;
+    # A dim, cool, partially desaturated environment with softer light on skin.
+    let mix=0.38+0.53*sky;
+    let rr=(a*(1-mix)+gray*mix)*(0.64-0.38*sky);
+    let gg=(b*(1-mix)+gray*mix)*(0.76-0.36*sky);
+    let bb=(c*(1-mix)+gray*mix)*(0.92-0.26*sky);
+    let r=p*0.79*a+(1-p)*rr-seen[3*i]/255;
+    let g=p*0.90*b+(1-p)*gg-seen[3*i+1]/255;
+    let h=p*1.03*c+(1-p)*bb-seen[3*i+2]/255;
+    # Same TAESD response basis as dupla_light.nex. Relax one correction.
+    let j=4*i;
+    out[j]  =0.63*(1.716056*r+0.833561*g-0.295463*h);
+    out[j+1]=0.63*(0-0.087551*r+4.696007*g-2.457851*h);
+    out[j+2]=0.63*(0-3.617939*r+3.393781*g-0.059245*h);
+    out[j+3]=0.63*(0-0.778560*r+2.795350*g-3.272340*h);
+    i=i+1;
+  }
+  print(out); return 0;
+}

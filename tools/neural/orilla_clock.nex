@@ -1,0 +1,38 @@
+# One 16 fps head turn, stereo clock at 48 kHz. Three original notes.
+use "../../lib/score_render.nex";
+
+fn note(buf,pitch,kind,span,tick,level,pan) {
+  let clip=audio_voice(kind,mu_freq(pitch,440),span,1,48000);
+  return audio_mix(buf,clip,tick*3000,level*sr_pan_left(pan),level*sr_pan_right(pan));
+}
+
+fn main() {
+  let degrees=arg(0); let sound=arg(1);
+  assert(abs(degrees)>=1 && abs(degrees)<=14 && floor(degrees)==degrees);
+  assert(sound==0 || sound==1);
+  let n=24; let t=array(n); let i=0;
+  while i<n {
+    let u=i/(n-1);
+    t[i]=u*u*u*(10-15*u+6*u*u);
+    i=i+1;
+  }
+  print(t);
+  if sound==0 { return 0; }
+  let pan=degrees/18; let dry=array(2*n*3000);
+  dry=note(dry,50,5,0.77,0,0.28,0-pan/2);
+  dry=note(dry,57,2,0.68,3,0.17,0);
+  dry=note(dry,76,3,0.17,11,0.063,pan);
+  let wet=audio_reverb(dry,48000,0.61,0.37,0.84,0.24,0);
+  let level=sr_db(0-18-audio_lufs(wet,48000)); assert(level>0 && level<32);
+  let mix=audio_limit(audio_mix(array(len(dry)),wet,0,level,level),48000,0-2,3);
+  assert(len(mix)==144000);
+  i=0;
+  while i<14400 {
+    let u=i/14400;
+    let j=143998-2*i;
+    let w=u*u*(3-2*u);
+    mix[j]=mix[j]*w; mix[j+1]=mix[j+1]*w;
+    i=i+1;
+  }
+  wav("mix.wav",48000,mix); print(audio_lufs(mix,48000)); return 0;
+}

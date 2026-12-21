@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Orilla. Plan or render a fictional adult portrait at a location."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+os.environ['NEX_NO_UPDATE'] = '1'
+sys.path.insert(0, str(ROOT/'tools/neural'))
+from dupla import DAY, jobs
+from worker import parse_job
+
+PLACES = {
+    'muelle': 'night harbor, moonlit blue sea, moored fishing boats, distant gold pier lights reflected in dark water, night photography',
+    'faroles': 'empty cobblestone street at night, wet paving stones, glowing amber street lanterns, rain, night photography',
+    'anden': 'dark railway platform at midnight, passing train with bright golden windows, blue shadows, night photography',
+}
+
+
+def plan(a, tmp):
+    catalog = runpy.run_path(str(ROOT/'dupla'))['SCENES']
+    text, seed, side = catalog.get(a.place.casefold(), (a.place, 5581, 1))
+    backdrop = PLACES.get(a.place.casefold(), a.place)
+    first, subject = runpy.run_path(str(ROOT/'retrato'))['plan'](a.nex, a.person, a.seed, tmp)
+    seeds = [first['seed'], a.scene_seed if a.scene_seed is not None else seed]
+    a.side = side if a.side is None else a.side
+    limit = 256 - len(jobs(subject, DAY, 'X', [1, 2], 20)[1]['prompt']) + 1
+    if len(text) > limit:
+        raise ValueError(f'use at most {limit} ASCII characters for this location and subject')
+    specs = jobs(subject, DAY, text, seeds, 20)
+    specs.append(dict(specs[1], prompt=backdrop))
+    parse_job(specs[-1])
+    return specs
+
+
+def check_codecs():
+    if not shutil.which('ffmpeg'):
+        raise ValueError('turn requires ffmpeg with libx264 and AAC')
+    available = subprocess.check_output(['ffmpeg', '-nostdin', '-v', 'error', '-encoders'],
+                                        text=True, timeout=15)
+    names = {row.split()[1] for row in available.splitlines() if len(row.split()) >= 2}
+    if not {'libx264', 'aac'} <= names:
+        raise ValueError('turn requires ffmpeg with libx264 and AAC')
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    p.add_argument('person', help='cast name or short English description')
+    p.add_argument('place', help='muelle, faroles, anden or a short English location')
+    p.add_argument('--seed', type=int)
+    p.add_argument('--scene-seed', type=int)
+    p.add_argument('--side', type=int, choices=(-1,0,1))
+    motion = p.add_mutually_exclusive_group()
+    motion.add_argument('-n','--noche', type=int, help='shorthand for --luna --cuello --giro DEGREES')
+    motion.add_argument('--giro', type=int, help='1..14 or -14..-1 degrees, 24 frames, 92 extra calls')
+    p.add_argument('--luna', action='store_true', help='use three decoder feedback passes for moonlight')
+    p.add_argument('--cuello', action='store_true', help='extend --giro to hair and jaw')
+    p.add_argument('--compare', action='store_true', help='add daylight and a geometric control')
+    p.add_argument('-r','--reuse', type=Path, help='reuse a trusted unfinished portrait from a prior run')
+    p.add_argument('-o','--out', type=Path)
+    p.add_argument('--weights', type=Path, default=Path.home()/'nex-sd15-pesos')
+    cpu = {'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(), platform.machine())
+    p.add_argument('--nex', type=Path, default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    group = p.add_mutually_exclusive_group()
+    for letter, engine in [('m','metal'),('c','cpu'),('g','cuda')]:
+        group.add_argument('-'+letter, '--'+engine, type=int, help='exact U-Net calls')
+    a = p.parse_args()
+    if a.noche is not None:
+        a.giro, a.cuello, a.luna = a.noche, True, True
+    a.budget = (20 if a.reuse else 36) + (24 if a.compare else 0)
+    if a.cuello and a.giro is None:
+        p.error('--cuello requires --giro')
+    if a.giro is not None:
+        if not 1 <= abs(a.giro) <= 14:
+            p.error('absolute turn must be 1..14 degrees')
+        a.budget += 92
+    a.backend = next((k for k in ('metal','cpu','cuda') if getattr(a,k) is not None), None)
+    if bool(a.out) != bool(a.backend) or (a.backend and getattr(a,a.backend) != a.budget):
+        p.error(f'provide a fresh output and exactly {a.budget} calls or neither to plan')
+    if not __debug__ or not a.nex.is_file() or a.nex.is_symlink():
+        p.error('requires a trusted NEX build and enabled assertions')
+    a.nex = a.nex.resolve()
+    try:
+        with tempfile.TemporaryDirectory(prefix='orilla-') as folder:
+            tmp = Path(folder)
+            specs = plan(a, tmp)
+            if not a.backend:
+                print(json.dumps(dict(unet=a.budget, specs=specs, side=a.side, reuse=bool(a.reuse), giro=a.giro,
+                                      luna=a.luna, cuello=a.cuello),
+                                 separators=(',',':')))
+                return
+            if (not a.weights.is_dir() or not a.out.parent.is_dir() or a.out.exists()
+                    or a.out.is_symlink() or a.out.resolve().is_relative_to(a.weights.resolve())
+                    or (a.reuse and a.out.resolve().is_relative_to(a.reuse.resolve()))):
+                p.error('expected weights and a separate new destination')
+            if a.giro:
+                check_codecs()
+            from orilla_scene import shoot
+            r = shoot(a, specs, tmp)
+            print(f'{r["unet"]} {r["seconds"]:.1f}s scene.png' + (' turn.mp4' if a.giro else ''))
+    except (ValueError, OSError, ImportError, subprocess.SubprocessError) as error:
+        p.error(str(error))
+
+
+if __name__ == '__main__':
+    main()
