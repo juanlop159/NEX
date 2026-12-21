@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Vigía. Plan a four-second response to sound, or render at an exact U-Net budget."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+os.environ['NEX_NO_UPDATE'] = '1'
+sys.path.insert(0,str(ROOT/'tools/neural'))
+from vigia_bank import build
+from vigia_film import clock, film
+from vigia_replay import load_bank
+
+
+def samples(text):
+    values = [int(t) for t in text.split(',')]
+    if sorted(set(values))!=values or min(values)<0 or max(values)>=80:
+        raise ValueError('expected ascending ticks in 0..79')
+    return values
+
+
+def direction(nex, line):
+    import unicodedata
+    # Normalize accents and case only. NEX owns the grammar and timing.
+    text = ''.join(ch for ch in unicodedata.normalize('NFD',line.casefold())
+                   if not unicodedata.combining(ch)).strip().removesuffix('.')
+    if not text.isascii() or not text.isprintable() or not 1<=len(text)<=160:
+        raise ValueError('expected a short bilingual cue')
+    with tempfile.TemporaryDirectory(prefix='vigia-cue-') as directory:
+        tmp = Path(directory)
+        (tmp/'scene.txt').write_text(text,encoding='ascii')
+        p = subprocess.run([nex,'run',ROOT/'tools/neural/vigia_direction.nex'],
+                           cwd=tmp,capture_output=True,timeout=25)
+        if p.returncode:
+            raise ValueError('unsupported cue. Try "Eli en el muelle oye una campana a la derecha y vuelve"')
+        yaw,cue = map(int,p.stdout.strip()[1:-1].split())
+        return [(tmp/name).read_text('ascii') for name in ('who.txt','place.txt')],yaw,cue
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('cast',nargs='*',help='actor and place, as in ./orilla')
+    p.add_argument('-k','--bank',type=Path,help='replay a trusted bank using only its decoder')
+    p.add_argument('-r','--reuse',type=Path,help='reuse an unfinished Orilla portrait')
+    p.add_argument('-y','--yaw',type=int,help='signed degrees, -12..-1 or 1..12')
+    p.add_argument('-t','--cue',type=int,help='sound cue at frame 2..18')
+    p.add_argument('-f','--frames',type=samples,help='preview selected frames without audio or video')
+    p.add_argument('--control',action='store_true',help='measure the old neck at the same angle')
+    p.add_argument('--bank-only',action='store_true',help='stop after saving neural poses')
+    p.add_argument('--seed',type=int)
+    p.add_argument('--scene-seed',type=int)
+    p.add_argument('--side',type=int,choices=(-1,0,1))
+    p.add_argument('-o','--out',type=Path)
+    p.add_argument('--weights',type=Path,default=Path.home()/'nex-sd15-pesos')
+    arch = {'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+arch))
+    engines = p.add_mutually_exclusive_group()
+    for key,name in [('m','metal'),('c','cpu'),('g','cuda')]:
+        engines.add_argument('-'+key,'--'+name,type=int,help='exact U-Net calls')
+    a = p.parse_args()
+    if not __debug__ or not a.nex.is_file() or a.nex.is_symlink():
+        p.error('requires a trusted NEX binary and enabled assertions')
+    if not a.bank and len(a.cast)==1:
+        if a.cue is not None or a.yaw is not None:
+            p.error('use a sentence or explicit timing, not both')
+        try:
+            a.cast,a.yaw,a.cue = direction(a.nex.resolve(),a.cast[0])
+        except (ValueError,OSError,subprocess.SubprocessError) as error:
+            p.error(str(error))
+    a.cue = 6 if a.cue is None else a.cue
+    a.yaw = 6 if a.yaw is None else a.yaw
+    if not 1<=abs(a.yaw)<=12 or not 2<=a.cue<=18:
+        p.error('invalid yaw or signal time')
+    if a.bank:
+        if a.reuse or a.cast or a.bank_only or any(k is not None for k in (a.seed,a.scene_seed,a.side)):
+            p.error('a replay cannot change its cast, scene or bank')
+    elif len(a.cast)!=2:
+        p.error('provide an actor and place, or use -k BANK')
+    else:
+        a.person,a.place = a.cast
+    if a.bank_only and (a.frames or a.control):
+        p.error('bank-only cannot produce previews or controls')
+    a.budget = 0 if a.bank else 54 if a.reuse else 70
+    a.backend = next((k for k in ('metal','cpu','cuda') if getattr(a,k) is not None),None)
+    if bool(a.out)!=bool(a.backend) or a.backend and getattr(a,a.backend)!=a.budget:
+        p.error(f'provide a new output and exactly {a.budget} calls or neither to plan')
+    a.nex = a.nex.resolve()
+    start = time.monotonic()
+    try:
+        with tempfile.TemporaryDirectory(prefix='vigia-') as folder:
+            tmp = Path(folder)
+            orilla = runpy.run_path(str(ROOT/'orilla'))
+            if a.bank:
+                meta,_,_ = load_bank(a.bank,a.nex,a.backend)
+                specs,a.side = meta['specs'],meta['side']
+            else:
+                specs = orilla['plan'](a,tmp)
+            if not a.backend:
+                clock(a,tmp)
+                print(json.dumps(dict(version='nex-vigia-plan/1',unet=a.budget,side=a.side,
+                    actor=specs[0]['prompt'],location=specs[2]['prompt'],seeds=[s['seed'] for s in specs[:2]],
+                    yaw=a.yaw,cue=a.cue,blink=a.cue+6,control=a.control,bank_only=a.bank_only,
+                    frames=a.frames or (0 if a.bank_only else 80),fps=20),separators=(',',':')))
+                return
+            if (not a.weights.is_dir() or not a.out.parent.is_dir() or a.out.exists() or a.out.is_symlink()
+                    or any(a.out.resolve().is_relative_to(p.resolve()) for p in (a.bank,a.reuse,a.weights) if p)):
+                p.error('expected weights and a separate fresh destination')
+            if not a.bank_only and not a.frames:
+                orilla['check_codecs']()
+            if not a.bank:
+                build(a,specs,tmp)
+            if not a.bank_only:
+                film(a,tmp,a.bank or a.out)
+            print(f'{a.budget} {time.monotonic()-start:.2f}s '+
+                  ('bank.json' if a.bank_only else 'take.json' if a.frames else 'film.mp4'))
+    except (ValueError,KeyError,TypeError,IndexError,OSError,ImportError,subprocess.SubprocessError) as err:
+        p.error(str(err))
+
+
+if __name__=='__main__':
+    main()

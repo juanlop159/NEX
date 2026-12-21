@@ -1,0 +1,57 @@
+# One four-second action. Audio cues and motor response share a 48 kHz clock.
+use "../../lib/score_render.nex";
+
+fn ease(t) {
+  let u=max(0,min(1,t));
+  return u*u*u*(10+u*(6*u-15));
+}
+
+fn strike(bus,note,voice,duration,tick,gain,pan) {
+  let clip=audio_voice(voice,mu_freq(note,440),duration,1,48000);
+  return audio_mix(bus,clip,tick*2400,gain*sr_pan_left(pan),gain*sr_pan_right(pan));
+}
+
+fn main() {
+  let yaw=arg(0); let cue=arg(1); let music=arg(2);
+  assert(floor(yaw)==yaw && abs(yaw)>=1 && abs(yaw)<=12);
+  assert(cue>=2 && cue<=18 && floor(cue)==cue);
+  assert(music==0 || music==1);
+  let track=array(80*5); let i=0;
+  while i<80 {
+    let t=i-cue;
+    # Eye leads the head. The head settles as the gaze compensates.
+    let focus=ease((t-2)/2.5)-ease((t-43)/3.5);
+    let turn=ease((t-4)/19)-ease((t-45)/15);
+    let relax=0.035*(ease((t-17)/7)-ease((t-24)/11));
+    let angle=yaw*(turn-relax);
+    let blink=ease((t-3.7)/2.3)*(1-ease((t-6)/4.1));
+    let brow=0.3*(ease((t-3)/5)-ease((t-10)/14));
+    let breath=sin(6.283185307179586*i/79);
+    track[5*i]=angle;
+    track[5*i+1]=yaw*focus-angle+0.23*breath;
+    track[5*i+2]=blink;
+    track[5*i+3]=brow;
+    track[5*i+4]=breath;
+    i=i+1;
+  }
+  print(track);
+  if music==0 { return 0; }
+  let pan=0.71*yaw/abs(yaw);
+  let mix=array(2*192000);
+  mix=strike(mix,38,5,1.9,0,0.055,0-pan/4);
+  mix=strike(mix,74,3,0.42,cue,0.11,pan);
+  mix=strike(mix,81,3,0.27,cue+2,0.04,pan);
+  mix=strike(mix,57,5,1.08,cue+12,0.047,0);
+  mix=strike(mix,62,2,0.68,cue+25,0.06,pan/3);
+  mix=strike(mix,50,5,0.86,cue+42,0.08,0-pan/3);
+  let room=audio_reverb(mix,48000,0.54,0.37,0.82,0.21,0);
+  let gain=sr_db(0-18-audio_lufs(room,48000)); assert(gain>0 && gain<64);
+  let out=audio_limit(audio_mix(array(384000),room,0,gain,gain),48000,0-2,3);
+  assert(len(out)==384000);
+  i=0;
+  while i<12000 {
+    let k=383998-2*i; let f=ease(i/12000);
+    out[k]=out[k]*f; out[k+1]=out[k+1]*f; i=i+1;
+  }
+  wav("mix.wav",48000,out); print(audio_lufs(out,48000)); return 0;
+}

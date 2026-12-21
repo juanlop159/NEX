@@ -1,0 +1,38 @@
+# A small, closed bilingual grammar. Reject every unconsumed word.
+use "../../lib/score.nex";
+
+fn main() {
+  let raw=read("scene.txt"); assert(len(raw)>0 && len(raw)<=160);
+  let w=sc_words(raw); let n=len(w);
+  assert(n>=10 && n<=18);
+  let who=w[0]; let place=w[3];
+  assert(who=="eli" || who=="luz" || who=="nai" || who=="daro" || who=="ines");
+  let yaw=0; let cue=6; let i=0;
+  if w[1]=="en" {
+    assert(n>=12 && w[2]=="el");
+    assert(place=="muelle" || place=="anden");
+    assert(w[4]=="oye" || w[4]=="escucha");
+    assert(w[5]=="una" && w[6]=="campana" && w[7]=="a" && w[8]=="la");
+    if w[9]=="izquierda" { yaw=0-6; }
+    if w[9]=="derecha" { yaw=6; }
+    assert(w[10]=="y" && w[11]=="vuelve"); i=12;
+  } else {
+    assert(n>=13 && w[1]=="at" && w[2]=="the");
+    assert(place=="pier" || place=="station");
+    if place=="pier" { place="muelle"; } else { place="anden"; }
+    assert(w[4]=="hears" && w[5]=="a" && w[6]=="bell" && w[7]=="on" && w[8]=="the");
+    if w[9]=="left" { yaw=0-6; }
+    if w[9]=="right" { yaw=6; }
+    assert(w[10]=="and" && w[11]=="turns" && w[12]=="back"); i=13;
+  }
+  assert(yaw!=0);
+  if i<n {
+    assert(i+1==n);
+    assert(w[i]=="pronto" || w[i]=="temprano" || w[i]=="early" || w[i]=="tarde" || w[i]=="late");
+    cue=2;
+    if w[i]=="tarde" || w[i]=="late" { cue=16; }
+  }
+  write_text("who.txt",who); write_text("place.txt",place);
+  let out=array(2); out[0]=yaw; out[1]=cue;
+  print(out); return 0;
+}
