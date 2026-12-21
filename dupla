@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Plan a pair of portraits, or authorize a bounded offline shoot."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+WORKER = ROOT/'tools/neural/dupla.py'
+SCENES = {
+    'faroles': ('direct gaze on a rainy street at night, amber lanterns, soft side light', 5581, 1),
+    'muelle': ('direct gaze on a dark harbor at night, blue moonlight, warm lights on the pier', 8143, -1),
+    'anden': ('direct gaze on a railway platform at night, warm window light, dark blue shadows', 7201, 1),
+}
+sys.dont_write_bytecode = True
+os.environ['NEX_NO_UPDATE'] = '1'
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    p.add_argument('person', help='cast name or short ASCII description')
+    p.add_argument('scene', help='faroles, muelle, anden or short ASCII direction')
+    p.add_argument('--side', type=int, choices=(-1, 0, 1), help='-1 left, 0 off, 1 right')
+    p.add_argument('--seeds', nargs=2, type=int)
+    p.add_argument('--compare', action='store_true', help='also render controls for framing, projection and light')
+    cpu = {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(platform.machine(), platform.machine())
+    p.add_argument('--nex', type=Path, default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+cpu))
+    p.add_argument('--weights', type=Path, default=Path.home()/'nex-sd15-pesos')
+    p.add_argument('-o', '--out', type=Path)
+    group = p.add_mutually_exclusive_group()
+    for short, name in [('m', 'metal'), ('c', 'cpu'), ('g', 'cuda')]:
+        group.add_argument('-'+short, '--'+name, type=int, help='authorize exact U-Net call count')
+    args = p.parse_args()
+    selected = next((s for s in ('metal', 'cpu', 'cuda') if getattr(args, s) is not None), None)
+    scene, seed, key = SCENES.get(args.scene.casefold(), (args.scene, 5581, 0))
+    side = key if args.side is None else args.side
+    budget = (82 if side else 68) if args.compare else 34
+    if not __debug__ or not args.nex.is_file() or args.nex.is_symlink():
+        p.error('requires a trusted local NEX build and enabled assertions')
+    if bool(args.out) != bool(selected) or (selected and getattr(args, selected) != budget):
+        p.error(f'provide a new output with a backend and exactly {budget} calls, or omit all to plan')
+    try:
+        with tempfile.TemporaryDirectory(prefix='dupla-plan-') as folder:
+            plan = runpy.run_path(str(ROOT/'retrato'))['plan']
+            first, person = plan(args.nex.resolve(), args.person, None, Path(folder))
+        seeds = args.seeds or [first['seed'], seed]
+        sys.path.insert(0, str(WORKER.parent))
+        from dupla import jobs, DAY
+        specs = jobs(person, DAY, scene, seeds, 20)
+        if not selected:
+            print(json.dumps(dict(jobs=specs, fork=6, side=side, unet=budget), separators=(',', ':')))
+            return
+        out = args.out.resolve()
+        weights = args.weights.resolve()
+        if (args.out.is_symlink() or out.exists() or not out.parent.is_dir()
+                or not weights.is_dir() or out.is_relative_to(weights)):
+            p.error('expected existing weights and a separate fresh output')
+        command = [sys.executable, '-B', str(WORKER), '--backend', selected, '--nex', args.nex.resolve(),
+                   '--weights', weights, '--out', out, '--side', str(side), '--seeds', *map(str, seeds)]
+        if args.compare:
+            command.append('--compare')
+        subprocess.run([*command, '--', person, scene], check=True, stdout=subprocess.DEVNULL)
+        proof = json.loads((out/'dupla.json').read_bytes())
+        if proof['jobs'] != specs or proof['unet'] != budget or proof['fork'] != 6 or proof['side'] != side:
+            p.error('execution did not match plan')
+        print(f'{budget} {proof["seconds"]:.1f}s ' + ' '.join(k+'.png' for k in sorted(proof['images'])))
+    except (ValueError, OSError, subprocess.SubprocessError) as e:
+        p.error(str(e))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,24 @@
+# Broad key and cool fill in latent space, calibrated against the pinned
+# decoder with synthetic noise. Units are decoder response, not lux.
+fn main() {
+  let side=arg(0); assert(side==1 || side==0-1);
+  let field=array(64*64*4); let y=0;
+  while y<64 {
+    let x=0;
+    while x<64 {
+      let u=side*(x+0.5-32)/32;
+      let v=(y+0.5-24)/32;
+      let key=exp(0-3.4*(u-0.43)*(u-0.43)-1.8*v*v);
+      # Neutral exposure reduction plus warm key, with blue in the shadows.
+      let r=0.42*key-0.46; let g=0.34*key-0.43; let b=0.19*key-0.35;
+      let k=4*(64*y+x);
+      field[k]  =1.716056*r+0.833561*g-0.295463*b;
+      field[k+1]=0-0.087551*r+4.696007*g-2.457851*b;
+      field[k+2]=0-3.617939*r+3.393781*g-0.059245*b;
+      field[k+3]=0-0.778560*r+2.795350*g-3.272340*b;
+      x=x+1;
+    }
+    y=y+1;
+  }
+  print(field); return 0;
+}

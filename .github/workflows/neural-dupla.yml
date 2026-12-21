@@ -1,0 +1,68 @@
+name: Dupla paired portraits on Ubuntu
+on:
+  push:
+    branches: [beta/lumen-dupla]
+    paths:
+      - '.github/workflows/neural-dupla.yml'
+      - 'dupla'
+      - 'tests/neural_dupla*.py'
+      - 'tools/neural/dupla*'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  NEX_CPU_WEIGHTS: stream
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONUNBUFFERED: '1'
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+  EXE: bin/nex-linux-amd64
+jobs:
+  portraits:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check NEX plans, interpreter and VM before acquiring weights
+        run: |
+          mkdir -p output bin
+          git rev-parse HEAD | tee output/commit.txt
+          uname -sm | tee output/system.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sha256sum "$EXE" > output/binary.txt
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0
+          python tests/neural_dupla.py "$EXE" | tee output/projection.json
+          python tests/neural_dupla_plan.py "$EXE" | tee output/plans.json
+      - name: Prepare the ephemeral CPU worker
+        run: |
+          python -m pip install --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir safetensors==0.6.2 packaging==25.0
+          python tools/neural/probe.py --backend cpu --nex "$EXE" --runtime-only > output/runtime.json
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+          python tools/neural/probe.py --backend cpu --nex "$EXE" --weights "$RUNNER_TEMP/models" > output/probe.json
+      - name: Render both prompts and controls from noise, then check receipts
+        run: |
+          ./dupla Eli muelle --compare > output/plan.json
+          /usr/bin/time -v -o output/render.time ./dupla Eli muelle --compare -c82 \
+            --weights "$RUNNER_TEMP/models" -o output/portraits | tee output/run.txt
+          python tests/neural_dupla_audit.py "$EXE" output/portraits | tee output/audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dupla-cpu-${{ github.sha }}
+          path: output
+          retention-days: 14
+          if-no-files-found: error
