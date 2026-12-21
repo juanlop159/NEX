@@ -7,6 +7,8 @@ Use it alongside this measurable development register.
 
 The public register is maintained in [roadmap.json](roadmap.json). Its generated [interactive atlas](docs/index.html) and SVG share one source. Each gate states its bounded scope, prerequisites and evidence or plan. Counts are not overall completion estimates. The historical roadmap below is retained for context.
 
+The [Vigía study](tools/neural/vigia-study/README.md) turns a short Spanish or English cue into a four-second portrait with stereo sound. It measures decoder-only replay, blink detail and two light directions on projected depth. [Watch the harbor](tools/neural/vigia-study/muelle.mp4) or [the station](tools/neural/vigia-study/anden.mp4).
+
 The [Orilla study](tools/neural/orilla-study/README.md) follows one text-only adult portrait into a harbor scene. The beta measures eye detail, moonlight, skull motion, prefix reuse and a stereo cue over 24 frames. Short turns still show a rigid jaw and silhouette artifacts. Track full CPU generation separately from the M4 run.
 
 The [Dupla study](tools/neural/dupla-study/README.md) separates two centered text-to-image trajectories after six shared steps. Three synthetic subjects have independent-noise, common-framing and unlit controls. The registered nose and mouth errors stayed below 2% of eye separation in these three lit pairs. Eye texture degraded with directed light. Location fidelity, larger pose changes and external CPU generation remain open.

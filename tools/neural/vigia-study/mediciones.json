@@ -1,0 +1,438 @@
+{
+  "anden": {
+    "actor": "luz",
+    "bank_seconds": 87.22109870892018,
+    "light": {
+      "aac_sha256": "cd3182b4e917e46f6b9119419d3b1652665472e65531baebb13184bc384ac0da",
+      "after": {
+        "cheek": [
+          128.929,
+          168.882
+        ],
+        "lower_left": 2.879
+      },
+      "audio": {
+        "decoded_padding": 512,
+        "relative_error": [
+          0.02661363788703557,
+          0.019945576759317168
+        ],
+        "rms": [
+          3252.926467043112,
+          2593.1611280061416
+        ],
+        "samples": 192000
+      },
+      "before": {
+        "cheek": [
+          155.148,
+          161.58
+        ],
+        "lower_left": 4.367
+      },
+      "maps": 46,
+      "mp4": "8b181ce3e93a3d7c1021b4ab98a39cae02e5aff8923e4bb1aa38ab19b50bfbe5",
+      "side": 1,
+      "video": {
+        "blink_tick": 22,
+        "decoded": {
+          "eye_mae": [
+            27.835855855855854,
+            34.806306306306304
+          ],
+          "face_mae": 28.103052503052503
+        },
+        "distinct_decoded": 79,
+        "distinct_rgb": 79,
+        "max_mae": 1.4515800476074219,
+        "mean_mae": 1.320733658472697,
+        "photos": 80,
+        "png": {
+          "eye_mae": [
+            27.707027027027028,
+            34.66954954954955
+          ],
+          "face_mae": 28.215079365079365
+        },
+        "turn_tick": 51
+      }
+    },
+    "mlx_peak_bytes": 3633421034,
+    "original": {
+      "audio": {
+        "decoded_padding": 512,
+        "relative_error": [
+          0.02661363788703557,
+          0.019945576759317168
+        ],
+        "rms": [
+          3252.926467043112,
+          2593.1611280061416
+        ],
+        "samples": 192000
+      },
+      "bank_checked": true,
+      "control": false,
+      "cue": 16,
+      "cue_sample": 38400,
+      "duration_s": 4.0,
+      "fps": 20,
+      "maps_checked": 80,
+      "maps_replayed": 46,
+      "movie": "0ef05b97960307fd22a1b4d788a1db1c06674e17b9c0a33e3e39a13780ed20d2",
+      "negative_controls": 10,
+      "reported_unet": 0,
+      "requested_yaw": -6,
+      "video": {
+        "blink_tick": 22,
+        "decoded": {
+          "eye_mae": [
+            31.888648648648648,
+            33.15135135135135
+          ],
+          "face_mae": 27.332539682539682
+        },
+        "distinct_decoded": 80,
+        "distinct_rgb": 79,
+        "max_mae": 1.5232950846354167,
+        "mean_mae": 1.380828332901001,
+        "photos": 80,
+        "png": {
+          "eye_mae": [
+            31.743783783783783,
+            32.976216216216216
+          ],
+          "face_mae": 27.417032967032966
+        },
+        "turn_tick": 51
+      },
+      "wav": "cd8fce42137afbfff80fc61d1065f1bf98873bbc69df95406bc5e92f92bd1db5"
+    },
+    "remaster_rss": 105742336,
+    "remaster_seconds": 13.527472625020891,
+    "replay_rss": 426049536,
+    "replay_seconds": 121.39287479175255,
+    "reused": false,
+    "scene_seed": 7201,
+    "seed": 5957,
+    "unet": 70
+  },
+  "background": {
+    "between": {
+      "max": 0.0,
+      "max_frame": 0,
+      "mean": 0.0,
+      "median": 0.0,
+      "min": 0.0,
+      "min_frame": 0,
+      "n": 80
+    },
+    "candidate": {
+      "max": 0.0,
+      "max_frame": 0,
+      "mean": 0.0,
+      "median": 0.0,
+      "min": 0.0,
+      "min_frame": 0,
+      "n": 80
+    },
+    "control": {
+      "max": 0.0,
+      "max_frame": 0,
+      "mean": 0.0,
+      "median": 0.0,
+      "min": 0.0,
+      "min_frame": 0,
+      "n": 80
+    }
+  },
+  "blink": {
+    "changed": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "final": {
+      "brow": [
+        50.714646464646464,
+        50.58585858585859,
+        56.01010101010101,
+        50.69444444444444,
+        50.851010101010104,
+        53.65151515151515,
+        49.148989898989896
+      ],
+      "crease": [
+        72.5909090909091,
+        75.04545454545455
+      ],
+      "range": 6.861111111111114
+    },
+    "first": {
+      "brow": [
+        51.2020202020202,
+        51.02777777777778,
+        82.11616161616162,
+        90.68181818181819,
+        87.63636363636364,
+        81.93181818181819,
+        60.53030303030303
+      ],
+      "crease": [
+        72.5909090909091,
+        75.04545454545455
+      ],
+      "range": 39.65404040404041
+    },
+    "middle": {
+      "brow": [
+        50.714646464646464,
+        50.58585858585859,
+        56.01010101010101,
+        50.69444444444444,
+        50.851010101010104,
+        53.65151515151515,
+        49.148989898989896
+      ],
+      "crease": [
+        46.77272727272728,
+        59.95454545454544
+      ],
+      "range": 6.861111111111114
+    }
+  },
+  "files": {
+    "anden.mp4": "8b181ce3e93a3d7c1021b4ab98a39cae02e5aff8923e4bb1aa38ab19b50bfbe5",
+    "eli-000.png": "3225fe1e6476b9a2bad35e15d4be760286b40aabb80412bf738e0a4cd15b1429",
+    "eli-012.png": "9e4f672f2ed2420585c85e8a20f47c8572cea5839dba93e0c86641d8ba44b44a",
+    "eli-041.png": "5c75ef0eac9aeb935b0a8f3c03a0448b7293533d0515ac8f40f99d518a99ec76",
+    "luz-000.png": "a4a23ce5cf1ea509a27b7ab185b87eb2c784a44463a2c775ed2edd2b2780988b",
+    "luz-022.png": "303ef6a91bfb223921f9d82bbf4b7ce45c3a1092ac6cae9296b839b54d54ed04",
+    "luz-051.png": "41f470f53ca6f940398566770fbbb43d7e565ff12e0aca01a4567bd08c13ffe5",
+    "muelle.mp4": "30ba5906b7eafacc6fcb00fee0ac6f7539ccdb02466b190412b71590d88be3e9"
+  },
+  "fps": 20,
+  "frames": 80,
+  "motion": {
+    "candidate": {
+      "dx": {
+        "chin": 6,
+        "ear": 1,
+        "hair": 6,
+        "left_eye": 7,
+        "mouth": 8,
+        "nose": 8,
+        "right_eye": 6
+      },
+      "flagged": [
+        "ear"
+      ],
+      "frame": 25
+    },
+    "control": {
+      "dx": {
+        "chin": 0,
+        "ear": 1,
+        "hair": 6,
+        "left_eye": 7,
+        "mouth": 8,
+        "nose": 8,
+        "right_eye": 6
+      },
+      "flagged": [
+        "ear"
+      ],
+      "frame": 25
+    }
+  },
+  "muelle": {
+    "actor": "eli",
+    "bank_seconds": 109.08713358314708,
+    "light": {
+      "aac_sha256": "306af561fd6a5738b8ef67611e7309ad7cd2ebc9a6b9d9b27dfcf2a261bf0a45",
+      "after": {
+        "cheek": [
+          136.651,
+          136.432
+        ],
+        "lower_left": 107.095
+      },
+      "audio": {
+        "decoded_padding": 512,
+        "relative_error": [
+          0.037451816070519506,
+          0.020652605836136595
+        ],
+        "rms": [
+          2446.5076310352156,
+          3007.300924234394
+        ],
+        "samples": 192000
+      },
+      "before": {
+        "cheek": [
+          128.994,
+          164.592
+        ],
+        "lower_left": 131.884
+      },
+      "maps": 46,
+      "mp4": "30ba5906b7eafacc6fcb00fee0ac6f7539ccdb02466b190412b71590d88be3e9",
+      "side": -1,
+      "video": {
+        "blink_tick": 12,
+        "decoded": {
+          "eye_mae": [
+            32.62698412698413,
+            24.70626803042224
+          ],
+          "face_mae": 23.1484126984127
+        },
+        "distinct_decoded": 79,
+        "distinct_rgb": 79,
+        "max_mae": 1.4876480102539062,
+        "mean_mae": 1.3767680486043294,
+        "photos": 80,
+        "png": {
+          "eye_mae": [
+            32.60035842293907,
+            24.78389719381065
+          ],
+          "face_mae": 23.272663139329804
+        },
+        "turn_tick": 41
+      }
+    },
+    "mlx_peak_bytes": 3633420522,
+    "original": {
+      "audio": {
+        "decoded_padding": 512,
+        "relative_error": [
+          0.037451816070519506,
+          0.020652605836136595
+        ],
+        "rms": [
+          2446.5076310352156,
+          3007.300924234394
+        ],
+        "samples": 192000
+      },
+      "bank_checked": true,
+      "control": false,
+      "cue": 6,
+      "cue_sample": 14400,
+      "duration_s": 4.0,
+      "fps": 20,
+      "maps_checked": 80,
+      "maps_replayed": 46,
+      "movie": "f7b9885b88a53d1544488e77458119d063a73692dc341dc28acbd87064481641",
+      "negative_controls": 10,
+      "reported_unet": 0,
+      "requested_yaw": 6,
+      "video": {
+        "blink_tick": 12,
+        "decoded": {
+          "eye_mae": [
+            30.493599590373783,
+            29.03488067138736
+          ],
+          "face_mae": 25.21331569664903
+        },
+        "distinct_decoded": 79,
+        "distinct_rgb": 79,
+        "max_mae": 1.5785293579101562,
+        "mean_mae": 1.4585164070129395,
+        "photos": 80,
+        "png": {
+          "eye_mae": [
+            30.442652329749105,
+            28.88093364804616
+          ],
+          "face_mae": 25.362433862433864
+        },
+        "turn_tick": 41
+      },
+      "wav": "7d8accc44ec94587160a054542be79b61f57c7f0ebdf9d5bc0062d6f2760bada"
+    },
+    "remaster_rss": 107511808,
+    "remaster_seconds": 12.020267999731004,
+    "replay_rss": 545456128,
+    "replay_seconds": 34.9579560412094,
+    "reused": true,
+    "scene_seed": 8143,
+    "seed": 2654,
+    "unet": 54
+  },
+  "planes": {
+    "planes": 20,
+    "rejected": 3
+  },
+  "platform": "Apple M4",
+  "replay": {
+    "plans": {
+      "positive": 2,
+      "rejected": 17
+    },
+    "preview": {
+      "bank_bytes": 393216,
+      "decoder_bytes": 4895612,
+      "frames": [
+        "491880a09d2846917f14e28a4c189ef2c5c1a74c7c7d5f1d879e379a51307aeb",
+        "036ecec93eae9174bc3a802450666ff889744b71176c89aee31d24bdfa371ebe",
+        "8abb763face4e5cc9e783df1b1ddb8b6cf1386696ea2d5278be28110d901f32a",
+        "491880a09d2846917f14e28a4c189ef2c5c1a74c7c7d5f1d879e379a51307aeb"
+      ],
+      "unet": 0
+    },
+    "rejected": [
+      "length",
+      "bit",
+      "backend",
+      "mode",
+      "source",
+      "wrong executable",
+      "actor",
+      "eye",
+      "lost refinement",
+      "wrong pose",
+      "wrong eyelids",
+      "missing calls",
+      "nan",
+      "link"
+    ]
+  },
+  "runtime": "27a2cb83d38a640491f4bb9e6d87cc414079aaf6",
+  "source": "text",
+  "tokens": {
+    "equivalent": 4,
+    "input_tokens": {
+      "./vigia 'Eli at the pier hears a bell on the right and turns back.'": 19,
+      "./vigia 'Eli en el muelle oye una campana a la derecha y vuelve'": 20,
+      "./vigia 'adult man with short dark brown hair, short beard, charcoal wool coat' muelle --seed 2654 --scene-seed 8143 --side -1 --yaw 6 --cue 6": 45,
+      "./vigia Eli muelle": 6,
+      "./vigia Eli muelle -q": 8
+    },
+    "other_pairs": 2,
+    "output_tokens": {
+      "brief": 26,
+      "full": 122
+    },
+    "rejected": 9,
+    "schedule": {
+      "blink": 12,
+      "cue": 6,
+      "fps": 20,
+      "frames": 80,
+      "unet": 70,
+      "yaw": 6
+    },
+    "tokenizer": "o200k_base",
+    "version": "0.12.0"
+  },
+  "version": "nex-vigia-metal/1"
+}
