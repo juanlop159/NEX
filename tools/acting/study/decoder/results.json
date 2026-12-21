@@ -1,0 +1,573 @@
+{
+  "baseline": {
+    "frames": 280,
+    "reencoded": false,
+    "movies": [
+      "84c66846dba99add30a9ab802064ec713ba402b4bdd8d7926dec6e1d4be94536",
+      "a7ed12ff2e86f64f44ce6a72e53dc795d7337aae712344e9517320b15b57bd56"
+    ],
+    "audio": "6cda3954bd84ef71fc1a4a1a2cdd6145a58610ff2e75a8b485a7c1acdf74183b",
+    "bytes": [
+      1747269,
+      1745386
+    ],
+    "native": {
+      "lowest_frame": 202,
+      "lowest_area": 531,
+      "mae": [
+        {
+          "mean": 1.2003394081479026,
+          "worst": 1.3837687174479167
+        },
+        {
+          "mean": 1.1957141422090076,
+          "worst": 1.3768450419108074
+        }
+      ],
+      "audit": {
+        "control_min": [
+          531,
+          14
+        ],
+        "holds": {
+          "alert": {
+            "ticks": [
+              28,
+              42
+            ],
+            "max_area_ratio": 0.05655172413793103,
+            "min_area_ratio": 0.001375515818431912,
+            "height": [
+              0,
+              0
+            ]
+          },
+          "doubt": {
+            "ticks": [
+              98,
+              182
+            ],
+            "max_area_ratio": 0.22485207100591717,
+            "min_area_ratio": 0.0,
+            "height": [
+              0,
+              0
+            ]
+          },
+          "smile": {
+            "ticks": [
+              238,
+              252
+            ],
+            "max_area_ratio": 1.0043668122270741,
+            "min_area_ratio": 0.9899713467048711,
+            "height": [
+              15,
+              15
+            ]
+          }
+        },
+        "area_212_238": [
+          138,
+          138,
+          138,
+          138,
+          126,
+          124,
+          117,
+          107,
+          98,
+          98,
+          93,
+          101,
+          177,
+          231,
+          263,
+          332,
+          394,
+          444,
+          483,
+          537,
+          579,
+          611,
+          635,
+          659,
+          668,
+          685,
+          686
+        ],
+        "peak_area_step": 76
+      }
+    },
+    "scalar": {
+      "lowest_frame": 204,
+      "lowest_area": 526,
+      "mae": [
+        {
+          "mean": 1.8214943704150972,
+          "worst": 1.9572168986002605
+        },
+        {
+          "mean": 1.817302227020264,
+          "worst": 1.9515329996744792
+        }
+      ],
+      "failure": "('control not persistently smiling', 'scalar', array([526,  14]))"
+    }
+  },
+  "centered": {
+    "frames": 280,
+    "reencoded": true,
+    "movies": [
+      "e8b61693002f91d688ef1f4f8ced8ba6c6c2bc5049275d408f16a608b4c8481d",
+      "beec5a84df431fc9e4fd70730994f5d77305361868ee4dce48341358d80bfab6"
+    ],
+    "audio": "6cda3954bd84ef71fc1a4a1a2cdd6145a58610ff2e75a8b485a7c1acdf74183b",
+    "bytes": [
+      1749502,
+      1747374
+    ],
+    "native": {
+      "lowest_frame": 202,
+      "lowest_area": 541,
+      "mae": [
+        {
+          "mean": 1.4561660630362374,
+          "worst": 1.6826718648274739
+        },
+        {
+          "mean": 1.4513189633687338,
+          "worst": 1.6655845642089844
+        }
+      ],
+      "audit": {
+        "control_min": [
+          541,
+          14
+        ],
+        "holds": {
+          "alert": {
+            "ticks": [
+              28,
+              42
+            ],
+            "max_area_ratio": 0.09327846364883402,
+            "min_area_ratio": 0.006906077348066298,
+            "height": [
+              0,
+              0
+            ]
+          },
+          "doubt": {
+            "ticks": [
+              98,
+              182
+            ],
+            "max_area_ratio": 0.23313782991202345,
+            "min_area_ratio": 0.0,
+            "height": [
+              0,
+              1
+            ]
+          },
+          "smile": {
+            "ticks": [
+              238,
+              252
+            ],
+            "max_area_ratio": 1.0043103448275863,
+            "min_area_ratio": 0.9870317002881844,
+            "height": [
+              15,
+              15
+            ]
+          }
+        },
+        "area_212_238": [
+          138,
+          138,
+          138,
+          139,
+          139,
+          133,
+          116,
+          107,
+          104,
+          101,
+          86,
+          96,
+          183,
+          241,
+          275,
+          341,
+          396,
+          455,
+          488,
+          547,
+          591,
+          609,
+          636,
+          661,
+          683,
+          683,
+          685
+        ],
+        "peak_area_step": 87
+      }
+    },
+    "scalar": {
+      "lowest_frame": 202,
+      "lowest_area": 536,
+      "mae": [
+        {
+          "mean": 1.2598046484447663,
+          "worst": 1.4404017130533855
+        },
+        {
+          "mean": 1.2551761763436453,
+          "worst": 1.4298388163248699
+        }
+      ],
+      "audit": {
+        "control_min": [
+          536,
+          14
+        ],
+        "holds": {
+          "alert": {
+            "ticks": [
+              28,
+              42
+            ],
+            "max_area_ratio": 0.06986301369863014,
+            "min_area_ratio": 0.001375515818431912,
+            "height": [
+              0,
+              0
+            ]
+          },
+          "doubt": {
+            "ticks": [
+              98,
+              182
+            ],
+            "max_area_ratio": 0.22533136966126657,
+            "min_area_ratio": 0.0,
+            "height": [
+              0,
+              1
+            ]
+          },
+          "smile": {
+            "ticks": [
+              238,
+              252
+            ],
+            "max_area_ratio": 1.0085714285714287,
+            "min_area_ratio": 0.9899569583931134,
+            "height": [
+              15,
+              16
+            ]
+          }
+        },
+        "area_212_238": [
+          139,
+          139,
+          138,
+          140,
+          138,
+          131,
+          123,
+          107,
+          104,
+          102,
+          86,
+          98,
+          181,
+          235,
+          272,
+          345,
+          396,
+          453,
+          487,
+          544,
+          592,
+          608,
+          638,
+          664,
+          683,
+          690,
+          690
+        ],
+        "peak_area_step": 83
+      }
+    }
+  },
+  "contrast": {
+    "delivery": {
+      "ubuntu-native": {
+        "low": [
+          535,
+          14
+        ],
+        "idx": 202,
+        "passes": true
+      },
+      "ubuntu-scalar": {
+        "low": [
+          530,
+          14
+        ],
+        "idx": 202,
+        "failure": "('control not persistently smiling', 'h264', array([530,  14]))"
+      },
+      "ubuntu-accurate": {
+        "low": [
+          535,
+          14
+        ],
+        "idx": 202,
+        "passes": true
+      },
+      "mac-14-native": {
+        "low": [
+          531,
+          14
+        ],
+        "idx": 202,
+        "passes": true,
+        "bytes": [
+          1747269,
+          1745386
+        ]
+      },
+      "mac-14-scalar": {
+        "low": [
+          526,
+          14
+        ],
+        "idx": 204,
+        "failure": "('control not persistently smiling', 'h264', array([526,  14]))",
+        "bytes": [
+          1747269,
+          1745386
+        ]
+      },
+      "mac-10-native": {
+        "low": [
+          531,
+          14
+        ],
+        "idx": 204,
+        "passes": true,
+        "bytes": [
+          3316141,
+          3317828
+        ]
+      },
+      "mac-10-scalar": {
+        "low": [
+          526,
+          14
+        ],
+        "idx": 204,
+        "failure": "('control not persistently smiling', 'h264', array([526,  14]))",
+        "bytes": [
+          3316141,
+          3317828
+        ]
+      }
+    },
+    "bt709": {
+      "mac-709-native": {
+        "low": [
+          536,
+          14
+        ],
+        "idx": 202,
+        "passes": true,
+        "bytes": [
+          1744337,
+          1742537
+        ]
+      },
+      "mac-709-scalar": {
+        "low": [
+          527,
+          13
+        ],
+        "idx": 204,
+        "failure": "('control not persistently smiling', 'h264', array([527,  13]))",
+        "bytes": [
+          1744337,
+          1742537
+        ]
+      }
+    },
+    "center": {
+      "mac-center-native": {
+        "low": [
+          541,
+          14
+        ],
+        "idx": 202,
+        "passes": true,
+        "bytes": [
+          1749502,
+          1747374
+        ]
+      },
+      "mac-center-scalar": {
+        "low": [
+          536,
+          14
+        ],
+        "idx": 202,
+        "passes": true,
+        "bytes": [
+          1749502,
+          1747374
+        ]
+      }
+    },
+    "loss-14": {
+      "original": [
+        {
+          "bias": [
+            -0.1325,
+            -0.4351,
+            -0.1043
+          ],
+          "mae": 1.2003,
+          "rmse": 1.8785,
+          "worst": 1.38377
+        },
+        {
+          "bias": [
+            -1.7789,
+            -1.2318,
+            -1.3424
+          ],
+          "mae": 1.8215,
+          "rmse": 2.3927,
+          "worst": 1.95722
+        }
+      ],
+      "face": [
+        {
+          "bias": [
+            -0.1336,
+            -0.434,
+            -0.1035
+          ],
+          "mae": 1.1957,
+          "rmse": 1.8694,
+          "worst": 1.37685
+        },
+        {
+          "bias": [
+            -1.7799,
+            -1.2301,
+            -1.3418
+          ],
+          "mae": 1.8173,
+          "rmse": 2.3856,
+          "worst": 1.95153
+        }
+      ]
+    },
+    "loss-709": {
+      "original": [
+        {
+          "bias": [
+            -0.1402,
+            -0.4352,
+            -0.1473
+          ],
+          "mae": 1.212,
+          "rmse": 1.9113,
+          "worst": 1.38587
+        },
+        {
+          "bias": [
+            -2.1459,
+            -1.8241,
+            -1.9668
+          ],
+          "mae": 2.2343,
+          "rmse": 2.7612,
+          "worst": 2.39907
+        }
+      ],
+      "face": [
+        {
+          "bias": [
+            -0.1417,
+            -0.4349,
+            -0.1523
+          ],
+          "mae": 1.2071,
+          "rmse": 1.9011,
+          "worst": 1.37502
+        },
+        {
+          "bias": [
+            -2.1477,
+            -1.8237,
+            -1.9716
+          ],
+          "mae": 2.2323,
+          "rmse": 2.7556,
+          "worst": 2.38499
+        }
+      ]
+    },
+    "loss-center": {
+      "original": [
+        {
+          "bias": [
+            1.0271,
+            0.7287,
+            1.0581
+          ],
+          "mae": 1.4562,
+          "rmse": 2.0888,
+          "worst": 1.68267
+        },
+        {
+          "bias": [
+            -0.6193,
+            -0.0725,
+            -0.1872
+          ],
+          "mae": 1.2598,
+          "rmse": 1.9247,
+          "worst": 1.4404
+        }
+      ],
+      "face": [
+        {
+          "bias": [
+            1.0273,
+            0.7281,
+            1.0581
+          ],
+          "mae": 1.4513,
+          "rmse": 2.0806,
+          "worst": 1.66558
+        },
+        {
+          "bias": [
+            -0.6184,
+            -0.0723,
+            -0.1876
+          ],
+          "mae": 1.2552,
+          "rmse": 1.9158,
+          "worst": 1.42984
+        }
+      ]
+    }
+  }
+}

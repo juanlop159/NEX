@@ -102,15 +102,24 @@ def sound(a,cue):
                 accent_sample=cue['accent']*2400)
 
 
-def write_movie(a,n):
+def encode_mp4(folder, audio, output, *, portable):
+    # Encode from the original PNGs, without a second MJPEG generation.
+    # Some scalar YUV420 -> RGB paths truncate darker than SIMD. Center
+    # the error between decoders by one limited-range code. Leave black,
+    # peak white and both chroma planes unchanged before compression.
+    filters = (['-vf', "format=yuv420p,lutyuv=y='if(between(val,17,233),val+1,val)'"]
+               if portable else [])
+    subprocess.run(['ffmpeg','-nostdin','-v','error','-n','-framerate','20','-i','frame_%03d.png',
+                    '-i',audio,'-map','0:v','-map','1:a',*filters,'-c:v','libx264','-pix_fmt',
+                    'yuv420p','-crf','14','-preset','medium','-threads','3','-c:a','aac','-b:a',
+                    '256k','-movflags','+faststart',output],cwd=folder,check=True,timeout=300)
+
+
+def write_movie(a,n,*,portable=False):
     run(a.nex,['movie','.',20,n,'film.avi'],a.out)
     exports={'film.avi':digest(a.out/'film.avi')}
     if a.mp4:
-        # Encode from the original PNGs, without a second MJPEG generation.
-        subprocess.run(['ffmpeg','-nostdin','-v','error','-n','-framerate','20','-i','frame_%03d.png',
-                        '-i','resonance.wav','-map','0:v','-map','1:a','-c:v','libx264','-pix_fmt',
-                        'yuv420p','-crf','14','-preset','medium','-threads','3','-c:a','aac','-b:a',
-                        '256k','-movflags','+faststart','film.mp4'],cwd=a.out,check=True,timeout=300)
+        encode_mp4(a.out,'resonance.wav','film.mp4',portable=portable)
         exports['film.mp4']=digest(a.out/'film.mp4')
     return exports
 

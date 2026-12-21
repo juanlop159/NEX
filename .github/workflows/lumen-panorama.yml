@@ -1,7 +1,7 @@
 name: NEX wide portrait and audio packet verification on ARM
 on:
   push:
-    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro, beta/lumen-tejido, beta/lumen-matiz, beta/lumen-tablado, beta/lumen-viaje, beta/lumen-ambiente, beta/lumen-acabado, beta/lumen-raiz, beta/lumen-accion, beta/lumen-rebote, beta/lumen-enlace]
+    branches: [beta/lumen-panorama, beta/lumen-hebra, beta/lumen-esfera, beta/lumen-reflejo-giro, beta/lumen-tejido, beta/lumen-matiz, beta/lumen-tablado, beta/lumen-viaje, beta/lumen-ambiente, beta/lumen-acabado, beta/lumen-raiz, beta/lumen-accion, beta/lumen-rebote, beta/lumen-enlace, beta/lumen-codifica]
   workflow_dispatch:
 permissions:
   contents: read
@@ -164,7 +164,7 @@ jobs:
           assert audit['reference_pixels'] and audit['mae_after']<audit['mae_before']
           PY
       - name: Register a neutral mouth and compare a 14-second smile with its own control
-        if: github.ref == 'refs/heads/beta/lumen-matiz' || github.ref == 'refs/heads/beta/lumen-tablado' || github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace'
+        if: github.ref == 'refs/heads/beta/lumen-matiz' || github.ref == 'refs/heads/beta/lumen-tablado' || github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace' || github.ref == 'refs/heads/beta/lumen-codifica'
         run: |
           python tests/acting_contact.py "$EXE" | tee output/contact-geometry.json
           python tests/acting_package.py --target linux-arm64 | tee output/package.json
@@ -195,12 +195,13 @@ jobs:
           cp partial/frame_*.png output/mouth/
           python tests/acting_movie.py "$EXE" shot/noche "$line" contact --preview partial | tee output/mouth/direction.json
           python tests/acting_contact_bound.py smiling contact | tee output/mouth/bounds.json
+          python tests/acting_contact_portable.py smiling contact | tee output/mouth/decoders.json
           python tests/acting_contact_movie.py smiling contact | tee output/mouth/compare.json
           python tests/acting_wide_export.py --source contact/film.mp4 --film stage | tee output/mouth/export.json
           python tests/acting_contact_guard.py shot/noche key contact --weights "$weights" | tee output/mouth/guards.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - name: Light the instrument on the same clock as the corneal reflections
-        if: github.ref == 'refs/heads/beta/lumen-tablado' || github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace'
+        if: github.ref == 'refs/heads/beta/lumen-tablado' || github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace' || github.ref == 'refs/heads/beta/lumen-codifica'
         run: |
           kit=runtime/nex
           mkdir -p output/stage
@@ -212,7 +213,7 @@ jobs:
           python tests/acting_stage_guard.py shot/noche contact fly proof lit | tee output/stage/resume.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - name: Cut between three locations with one performance and sound clock
-        if: github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace'
+        if: github.ref == 'refs/heads/beta/lumen-viaje' || github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace' || github.ref == 'refs/heads/beta/lumen-codifica'
         run: |
           kit=runtime/nex
           mkdir -p output/journey
@@ -235,7 +236,7 @@ jobs:
           python tests/acting_journey_projection.py "$EXE" shot/noche contact lit route sea | tee output/journey/projection.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - name: Bounce the set onto the moving face and compare both decoded films
-        if: github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace'
+        if: github.ref == 'refs/heads/beta/lumen-ambiente' || github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace' || github.ref == 'refs/heads/beta/lumen-codifica'
         run: |
           kit=runtime/nex
           mkdir -p output/ambient
@@ -248,7 +249,7 @@ jobs:
           python tests/acting_wide_export.py --source contact/film.mp4 --film ambient | tee output/ambient/export.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - name: Verify the decoded smile, hair and gaze with the full set of predecessors
-        if: github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace'
+        if: github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace' || github.ref == 'refs/heads/beta/lumen-codifica'
         run: |
           kit=runtime/nex
           mkdir -p output/finish
@@ -261,7 +262,7 @@ jobs:
           python tests/acting_wide_export.py --source contact/film.mp4 --film finished | tee output/finish/export.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - name: Reject partial evidence on the material branch
-        if: github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace'
+        if: github.ref == 'refs/heads/beta/lumen-acabado' || github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace' || github.ref == 'refs/heads/beta/lumen-codifica'
         run: |
           python - <<'PY'
           import json
@@ -270,7 +271,7 @@ jobs:
               assert json.loads(Path('output',name+'.json').read_bytes()),name
           PY
       - name: Replay a verified take and follow rooted hair through the moving light
-        if: github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace'
+        if: github.ref == 'refs/heads/beta/lumen-raiz' || github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace' || github.ref == 'refs/heads/beta/lumen-codifica'
         run: |
           kit=runtime/nex
           mkdir -p output/cascade
@@ -300,7 +301,7 @@ jobs:
           assert read('export')['frames']==280 and read('movie')['active']>0
           PY
       - name: Deliver one still per gaze with checked WAV and H264 in the isolated kit
-        if: github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace'
+        if: github.ref == 'refs/heads/beta/lumen-accion' || github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace' || github.ref == 'refs/heads/beta/lumen-codifica'
         run: |
           kit=runtime/nex
           mkdir -p output/action
@@ -318,11 +319,11 @@ jobs:
           assert read('guards')['matched'] and read('guards')['refusals']==16
           PY
       - name: Follow moving eyes through two cuts and compare decoded sound and image
-        if: github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace'
+        if: github.ref == 'refs/heads/beta/lumen-rebote' || github.ref == 'refs/heads/beta/lumen-enlace' || github.ref == 'refs/heads/beta/lumen-codifica'
         run: |
           kit=runtime/nex
           mkdir -p output/bounce
-          camera=("$kit/plano" shot/noche hair -ljv sets --faro 2,365,64,160,204,345 -c reflect)
+          camera=("$kit/plano" shot/noche hair -ljv sets --faro "2,365,64,160,204,345" -c reflect)
           "${camera[@]}" --foto 0,28,77,91,98,153,225,238,279 -o select-bounce
           /usr/bin/time -v -o output/bounce/film.time "${camera[@]}" -o lit-eyes | tee output/bounce/film.json
           python tests/acting_bounce_movie.py "$EXE" shot/noche hair hair-wide lit-eyes --sets sets/1 sets/2 --beacon 2 365 64 160 204 345 --trace output/bounce/trace.json | tee output/bounce/movie.json
@@ -331,7 +332,7 @@ jobs:
           python tests/acting_action.py "$kit/accion" output/bounce/delivery --match hair lit-eyes | tee output/bounce/guards.json
           python -I -B "$kit/tools/acting/package_cine.py" --verify
       - name: Cut during a turn between independently directed performances
-        if: github.ref == 'refs/heads/beta/lumen-enlace'
+        if: github.ref == 'refs/heads/beta/lumen-enlace' || github.ref == 'refs/heads/beta/lumen-codifica'
         run: |
           kit=runtime/nex
           mkdir -p output/splice
