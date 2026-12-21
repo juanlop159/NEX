@@ -1,0 +1,56 @@
+# Two independent NHWC predictions. A stays untouched. B may borrow structure
+# inside a centered portrait, without freezing the DC component of its light.
+use "../../lib/taesd.nex";
+
+fn ramp(t) {
+  let u=max(0,min(1,t));
+  return u*u*(3-2*u);
+}
+
+fn main() {
+  let step=arg(0); let steps=arg(1); let light=arg(2);
+  assert(steps>=10 && steps<=32 && floor(steps)==steps);
+  assert(step>=0 && step<=steps && floor(step)==step && light>=0 && light<=1);
+  let n=64*64*4; let data=read("dupla.f32"); assert(len(data)==8*n);
+  let powers=ta_f32_powers(); let base=array(n); let delta=array(n);
+  # Exclusive summed-area table, four channels, with a zero row and column.
+  let sum=array(65*65*4); let i=0;
+  while i<n {
+    base[i]=ta_f32_at(data,4*(i+n),powers);
+    delta[i]=ta_f32_at(data,4*i,powers)-base[i];
+    let row=floor(i/256);
+    let j=i+4*row+264;
+    sum[j]=delta[i]+sum[j-4]+sum[j-260]-sum[j-264];
+    i=i+1;
+  }
+  let fade=0.72*ramp((0.85-step/steps)/0.30);
+  let y=0;
+  while y<64 {
+    let x=0; let dy=(y+0.5-28)/25;
+    let top=max(y-6,0); let bottom=min(y+7,64);
+    while x<64 {
+      let dx=(x+0.5-32)/21;
+      let mask=ramp((1-sqrt(dx*dx+dy*dy))/0.38);
+      let left=max(x-6,0); let right=min(x+7,64);
+      let c=0;
+      while c<4 {
+        let k=4*(64*y+x)+c;
+        if step==0 {
+          # Preserve unit variance for independent, zero mean, unit noise.
+          let w=0.992*mask;
+          base[k]=w*(base[k]+delta[k])+sqrt(1-w*w)*base[k];
+        } else {
+          let a=260*top+c; let b=260*bottom+c;
+          let total=sum[b+4*right]-sum[b+4*left]-sum[a+4*right]+sum[a+4*left];
+          let mean=total/((right-left)*(bottom-top));
+          base[k]=base[k]+fade*mask*(delta[k]-light*mean);
+        }
+        c=c+1;
+      }
+      x=x+1;
+    }
+    y=y+1;
+  }
+  nt_finite(base); print(base);
+  return 0;
+}

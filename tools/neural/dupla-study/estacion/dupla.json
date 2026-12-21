@@ -1,0 +1,352 @@
+{
+  "backend": "metal",
+  "fork": 6,
+  "host": {
+    "device": "Apple M4",
+    "mlx": "0.32.2",
+    "mlx_peak_bytes": 3633175274
+  },
+  "images": {
+    "day": "02c5ce7df007fa60ffc998576dc885fd951953a8bb4b0b2b1bbe1c3c50ede36c",
+    "free": "a77d4fed174f94b672f65255fb3d3c78d626c412a52a6c07cf791f7f4d0e9485",
+    "pair": "6ea9dfc7292d5928d8e6e4e3dc4ee0bda1781ab8d4cc1b21b533576b26973cc6",
+    "plain": "a05f1d25e13183d9be818f2518ac7099ea27921d8bd5b6a3fa4e7f6a3e86fd81",
+    "start": "b196e77aa28546ab0da61f8881a25daf34933b0f2952e7ab8dd3c9f00f7aac6e"
+  },
+  "independent_noise": [
+    "d8b99da144f8a65ef999e31ea601c736718be67b1ddf5ad8840547a6bd396651",
+    "087452c95123f7c128a2681fe1769b1c0a59b2bf7b696643aace0e3442e0ed64"
+  ],
+  "initial": {
+    "day": "7bf27c9d3d6b2d8d1843fe451c9e865c8bb3507cf92cdcb8ea9407793c179f8d",
+    "free": "94e24444ac44cef5c1f583312c0bd9a9804dc3634ebf75660229b8dc137e6c63",
+    "pair": "7fb066346bc21e86ae70866dc811b6cd41d3b80b682d44be0e246f4d5bb03e13",
+    "plain": "7fb066346bc21e86ae70866dc811b6cd41d3b80b682d44be0e246f4d5bb03e13",
+    "start": "7fb066346bc21e86ae70866dc811b6cd41d3b80b682d44be0e246f4d5bb03e13"
+  },
+  "jobs": [
+    {
+      "guidance": 6.5,
+      "height": 512,
+      "negative": "child, profile, looking away, hands, hat, glasses, group, cropped face, teeth, deformed eyes, closed eyes, anime, text, watermark, monochrome, makeup, face paint, heavy contrast, grain, oversaturated, green cast, neon eyes",
+      "prompt": "natural color photograph, adult Black woman with tightly curled black hair, indigo denim jacket, head and shoulders, direct gaze, diffuse daylight, 85mm lens",
+      "regions": [],
+      "seed": 9127,
+      "steps": 20,
+      "width": 512
+    },
+    {
+      "guidance": 6.5,
+      "height": 512,
+      "negative": "child, profile, looking away, hands, hat, glasses, group, cropped face, teeth, deformed eyes, closed eyes, anime, text, watermark, monochrome, makeup, face paint, heavy contrast, grain, oversaturated, green cast, neon eyes",
+      "prompt": "natural color photograph, adult Black woman with tightly curled black hair, indigo denim jacket, head and shoulders, direct gaze on a railway platform at night, warm window light, dark blue shadows, 85mm lens",
+      "regions": [],
+      "seed": 7201,
+      "steps": 20,
+      "width": 512
+    }
+  ],
+  "light": 1.0,
+  "nex_sha256": "d1024a11ad16c9e17af7f446d7a7d55006585b190df9c55dec42591a377100ac",
+  "rss_bytes": 1533706240,
+  "seconds": 96.7339254161343,
+  "side": 1,
+  "sources": {
+    "depth_keys.py": "28185cee28a93088d565810df6790e04a798734e7b5e60b6afd79ef0fe3ed06c",
+    "depth_take.py": "f6c4a527b84240a674223793352126ba10387cad02d2216ddc14ff23f35a9519",
+    "dupla.nex": "fd02740a74d28c23b5d8e05f9646ce2bae005393b4c44db49a456289fd395749",
+    "dupla.py": "f026141ee2b586e3f8fd587fbc83cd06b8f19aac675cacc264fcad9660652054",
+    "dupla_light.nex": "9d07ee602059e5557f1af477a5b3b4df50d940f160c1734d31a4a60a7d42b8c1",
+    "render.py": "e1f78741ca28b9bb03ceae538ad2e575038f3533ab555c9161cefda8acd3b740",
+    "sample.nex": "1ece9cb9d4f51f684699b7d907ea0417414a29ef9229327d2e2253af7efeb02b",
+    "sd15_mlx.py": "c69ff5c7ed926affcf7e92e52a4e43893874f19afbdb6c1129352abae994503c",
+    "worker.py": "0c04301581e612cfb909b705cc3682b0eee33761d7c6d5d988fb0e4cdd32afa9"
+  },
+  "tokenizer": [
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "1c85aba7e23b8645bdb2a4fa0c98daf4a55a0e00fa3f116de461f5ffd9b4a654",
+      "positive_prompt_sha256": "28d016c6361025783019ffa4baaebd24711e8fb04a03293d6255f8045312e603",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    },
+    {
+      "merges_sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "negative_prompt_sha256": "1c85aba7e23b8645bdb2a4fa0c98daf4a55a0e00fa3f116de461f5ffd9b4a654",
+      "positive_prompt_sha256": "a4fa220be6694b7ed728b2e736a80e7d45952f8c506a46707bbdf6fee7a74a82",
+      "tokenizer": "nex-clip-ascii/1",
+      "vocab_sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    }
+  ],
+  "trace": [
+    {
+      "lit": false,
+      "projected": false,
+      "raw_pair": null,
+      "seconds": 2.018563250079751,
+      "states": {
+        "day": "4fc3e75312ecd20ff249957a50a7085928aa33089218f7568946ce1b381cc3e5",
+        "free": "c3149f836c5308d4c8639a6a85d8817df18a85b23b54cbf0992f9ac123b0c9df"
+      },
+      "step": 1
+    },
+    {
+      "lit": false,
+      "projected": false,
+      "raw_pair": null,
+      "seconds": 2.0067477500997484,
+      "states": {
+        "day": "1ca425950a8754ebe242ce75e8dcb1cd38e9199f70a5336590d792cd9fe803a4",
+        "free": "8100fee4f78febbd247a63a577f1f9e468ccb7c246ca8b719799866d8cc3afab"
+      },
+      "step": 2
+    },
+    {
+      "lit": false,
+      "projected": false,
+      "raw_pair": null,
+      "seconds": 2.0141185419633985,
+      "states": {
+        "day": "36000dfad41ceb5619f73b1f14ff66cc1bfc61ebec38c8264f3282b3e83c0648",
+        "free": "342f360eabbd5eecfa1a3a0b98e3d1f715a9252054e40c740d387307577aae1c"
+      },
+      "step": 3
+    },
+    {
+      "lit": false,
+      "projected": false,
+      "raw_pair": null,
+      "seconds": 1.9018263751640916,
+      "states": {
+        "day": "481219921d97b0b393d0ace46299295db785542c4e642b2caa61198d5f9eebb7",
+        "free": "867484cea145be99d9ff2638121fec1993eddfb4e2f744f2025edcc2925a6a2d"
+      },
+      "step": 4
+    },
+    {
+      "lit": false,
+      "projected": false,
+      "raw_pair": null,
+      "seconds": 1.9092721669003367,
+      "states": {
+        "day": "2085250e71a68803174123583a06c869f70e6620770ee0badbecff9f5a914edc",
+        "free": "510fc69ca8183657efa2e6560cbfea9bd0009cd3cc1d78aa75225d44d651e9c9"
+      },
+      "step": 5
+    },
+    {
+      "lit": false,
+      "projected": false,
+      "raw_pair": null,
+      "seconds": 1.9307396663352847,
+      "states": {
+        "day": "b5828fc2f880f897df48b7e722a679c6b1b8cc06ccb125eae8c46585e565fc52",
+        "free": "2661974b716a0a5cace1607d379894d4fa000a950e9030a1b9511a6fd75227a6"
+      },
+      "step": 6
+    },
+    {
+      "lit": false,
+      "projected": true,
+      "raw_pair": "6ab913a33d885a8ec41e7ad0c2c190af2e5bdf3089ed171dbbf27d99ec5aa8da",
+      "seconds": 5.829839624930173,
+      "states": {
+        "day": "c0304fc04a66c911b306a29e86a5b5134b7cc02e179d4e6cf5425fb951338d5d",
+        "free": "94abd55f3eb94446e98482bed1dda8c9ac291aaca25c22a4a244e2c29b2a5bd4",
+        "pair": "86f23a4a47c2a49aeb2b58b10e32aaa454fbc181f97ec13e217628640dd10871",
+        "plain": "86f23a4a47c2a49aeb2b58b10e32aaa454fbc181f97ec13e217628640dd10871",
+        "start": "6ab913a33d885a8ec41e7ad0c2c190af2e5bdf3089ed171dbbf27d99ec5aa8da"
+      },
+      "step": 7
+    },
+    {
+      "lit": false,
+      "projected": true,
+      "raw_pair": "a20d0904d1c468c5cb3045128f9e4dc272b6d937e12b795489179a199ab8cec2",
+      "seconds": 5.859992540907115,
+      "states": {
+        "day": "6f6865460e20dbfcf810fabea55e0d2c810759ba642578863719d8b5f4e05517",
+        "free": "328b88ef973653c42cf823aca6293331fa50e23d89b8dfb3170f997e9b349918",
+        "pair": "601b92fbf85a2ba268b07daffe33fc8f3fb760336114ddfa0f12415cd31a256e",
+        "plain": "601b92fbf85a2ba268b07daffe33fc8f3fb760336114ddfa0f12415cd31a256e",
+        "start": "98fc6a6e2a0f384da699a53317b4185e053718fd3d2cc958587e36853d5b61b9"
+      },
+      "step": 8
+    },
+    {
+      "lit": true,
+      "projected": true,
+      "raw_pair": "36a13bc0930c020d60920b5a56aac6c98201323fda18d44aecb47d920efdf1b6",
+      "seconds": 5.917907082941383,
+      "states": {
+        "day": "5fcc7da1da6deef17febeafb31ed37e478d681c0c3a52cf9bcc4f49108ec9719",
+        "free": "d05b5b925e0c5336e4d946e95fe82b46e36be2f80e4f237f4ed0ab098ef77fe8",
+        "pair": "cd4b14b2c4be7eaece7c776940f8289a448f6f6d3f49b46547345537f6f4067a",
+        "plain": "e234c5b04113bd23149df2bf272896f18a2f44c2463b744cc2f1e0b65606936e",
+        "start": "00319a6c49bb40b8cd23d992b34787d6ca2f94d81226c2dd0375988095deda4d"
+      },
+      "step": 9
+    },
+    {
+      "lit": true,
+      "projected": true,
+      "raw_pair": "310bae27eeb4e21cae1bb67052b80be8a24eaa11966e1cdd796f60d19f017522",
+      "seconds": 5.715575334150344,
+      "states": {
+        "day": "6a01583adb06037beb93ef09cdae996fd1a50edd3efd3cf1488deb3241994927",
+        "free": "4e708dbcc9f84721c3f04785abb1ba5b26e0540352194fa069e61c7b41cb6b8b",
+        "pair": "aa14e6b5e519059766c3001b97d1fb4f2f54166871c05b7e30b46486ecb5a6ef",
+        "plain": "faf8696fa0d4a67709e03a40489aaffd5bced1a8132561d13790ce4b06d12596",
+        "start": "b7b173619ae6723950774d13a1167c5d7a9ba82dd8fc7bcf039f3694080fd5f7"
+      },
+      "step": 10
+    },
+    {
+      "lit": true,
+      "projected": true,
+      "raw_pair": "f93787faaeb3b7952590e2ac9704dd43bfda1a09ee951e1dfd086d5aff5d55fe",
+      "seconds": 5.664652042090893,
+      "states": {
+        "day": "e45f5b0867657553d49df9782dec55a8abd80e57a5e3eeb755d2c43d39b4c6a5",
+        "free": "ab59e4d32a4cf69ca961c719ab24a86f6a3337a50f8dbdee3761f126293f7f56",
+        "pair": "5634907996af9fb6f983f7cd8cb4ab94b55572cac72a3877342393bf04b404f4",
+        "plain": "c403b5c06d2b1173616a4ad82aba0d23e4d479cc7d2a5bd6f3bae235272622aa",
+        "start": "6b325a38e096698140d7a003feb77f83bee3f789043eec1ee2896f531fe3da6c"
+      },
+      "step": 11
+    },
+    {
+      "lit": true,
+      "projected": true,
+      "raw_pair": "3d8dc7ea5f02b3d8f88c0f1ebb707fe6be3fadfd8aa90836c8e6ceb55967d0bd",
+      "seconds": 5.659376749768853,
+      "states": {
+        "day": "944dc9fe8a80585ba23ffd3d73780c7f9143e9764aed55bffeb771c43f16b9b6",
+        "free": "75950e768f03ed616e12e8875fecb95f923a74a11cd42a63f8adc385299c695e",
+        "pair": "48806137d22f7cb90bae0518420362783b30149215b13f6c2fc0542a65ed7bee",
+        "plain": "a54f944c74fe27a21011f25a3fef97076197bac4648adf55556764533a60c3a3",
+        "start": "e1ff32749cefb96a033895e900e6895f2856b824c5dd213ee63f5d1001a0a0ff"
+      },
+      "step": 12
+    },
+    {
+      "lit": true,
+      "projected": true,
+      "raw_pair": "ab6dfa180feae8eddfb4b78b7113b108d8b7a9f8198ff4025e6affc3695a4afd",
+      "seconds": 5.640392125118524,
+      "states": {
+        "day": "44926e8bdd70481190df77225a68872e03047abaf11f4d6d7f8cdf95a6dac2b2",
+        "free": "34cb253af1ee96c5738ad476c84e071c6c6c0377b86f06d106655aa02421644d",
+        "pair": "c297f96be4bcf4890ec3901a0b10a60441e0aae67fa7d7fb388616806ac748fa",
+        "plain": "2e97290afd4b136fdcd5a53d996a536f983b106fe9a2e3b455243531e41c3a94",
+        "start": "1a5b1d9150a4b3db30128628f7468e95960c2af7a0a6d0786288799729a5d2e9"
+      },
+      "step": 13
+    },
+    {
+      "lit": true,
+      "projected": true,
+      "raw_pair": "93c8b2e002583230b4e7246ca7945443d0a356d2fba32db0c43bfa602e8e347d",
+      "seconds": 5.694265749771148,
+      "states": {
+        "day": "a1d1048fca9b80eda01f9f64f7a13c81f6d634ab4f5f93765de1cd25c748836e",
+        "free": "d8868843e1cefa20b5928be26edc2ec0fbc92b62a90b4318f44c4164f4a8cda1",
+        "pair": "91bdfb5230609689f75a03e70a1ebca005d2caa367d53ee4135d9f1b9aae16f7",
+        "plain": "66e8158e270e7b35f21998256c23594da4ceac0b6c9e8a9d430e3081d4d72140",
+        "start": "4bd3625d3129a991ec678a8ef6a130b203200f4e8a0d358159c85b15a8d409f3"
+      },
+      "step": 14
+    },
+    {
+      "lit": true,
+      "projected": true,
+      "raw_pair": "d1069d8e57d4b0a7b84c7f6d0240793340d4bab39f7168a7fed291dc1919fc72",
+      "seconds": 5.690809958148748,
+      "states": {
+        "day": "d56cbf0c1ccce71d18f1c53419dfbc6853702d84ef55cb9ed74e0752bb199813",
+        "free": "e5b65d77ec7f62cdd175aa83a7427ff082bf70d313f24bc4e64beb0348962e4a",
+        "pair": "951b7deedd30e74528a54b960aedd4acf5ebd22fd2c830eceff5e3086555eeec",
+        "plain": "82fd8da0114708758a0e513d48b91d561e8c77f82a89d3f8529a36ee4c44e5f0",
+        "start": "52170a11fa6d50ec27a86cf0033c838fc6cbe553fea25fbee1ec3589652c2643"
+      },
+      "step": 15
+    },
+    {
+      "lit": true,
+      "projected": true,
+      "raw_pair": "c2aa5b6d1be1839b9b9e4521acf03a5ddf4fd2f0cd5259c7c5af3c9dfb7587b6",
+      "seconds": 5.724346292205155,
+      "states": {
+        "day": "ba2f5aa752824ff1c1961f9088faca5e4ca1be8831392f512a75af5c7040f272",
+        "free": "c054a7df95ac2122ef5f6b8ea999373d56b4d7129a46169ce9a1e754704d2398",
+        "pair": "77ef4277e4a8894eb3f67c1090e8b28ab3dc6c70b11aeeb60e99e6d03e277087",
+        "plain": "303f5efa19cd522cd832c69c05a578d95d4e0d7686bd2464e63281e0e1bf6be7",
+        "start": "1c2b0e0413e12832100f48807ea5cc58ca376d36cda134112896542dc7797eaa"
+      },
+      "step": 16
+    },
+    {
+      "lit": false,
+      "projected": false,
+      "raw_pair": "b03da10c8f0da10f5e48f51c2a1d9e5647d6d47b31da69bf3e40dce379e534cd",
+      "seconds": 4.826385874766856,
+      "states": {
+        "day": "87da76bb0ddaffafcc5777d8fffe15047b38efb7ea4e33bc4bcb48d216c4f721",
+        "free": "91d747d9158ca58b5106c038a0c917f78c7714118bc491cb79a3cea723141d5a",
+        "pair": "b03da10c8f0da10f5e48f51c2a1d9e5647d6d47b31da69bf3e40dce379e534cd",
+        "plain": "db6f2616f3488eca92ed23c2eee04e1247a4e1947122f6985dc8bacf3a9dafd4",
+        "start": "a653a4d27725b2906cdd604defede69e792ead60e956d046ce433279f225da40"
+      },
+      "step": 17
+    },
+    {
+      "lit": false,
+      "projected": false,
+      "raw_pair": "bc16ac533f36c8f24d40cbedeca022ea6a14d5cc373541f741af23ef66c9ea68",
+      "seconds": 4.786371082998812,
+      "states": {
+        "day": "a3df041e9a91a5f3ea61fd23bd063456b383c1238b2d1514c9b031a2a7ab4b38",
+        "free": "937902c886ca572ce7644f132e573470af1cc75c49b3f5c0c8392b050f440e7d",
+        "pair": "bc16ac533f36c8f24d40cbedeca022ea6a14d5cc373541f741af23ef66c9ea68",
+        "plain": "dc4ad5bb7eabf01d0f763d02003522813a39f54e5db80d66dfaca1c83ddffd0c",
+        "start": "cf4a550a39f09eaf59bcd92ed621c026deda7e263028b2de70a9a666a335d75c"
+      },
+      "step": 18
+    },
+    {
+      "lit": false,
+      "projected": false,
+      "raw_pair": "a1a0fc2910fce5dca6619046d33f0a90047f49f17c6429fb0b12bda8de5cf70c",
+      "seconds": 4.969395958818495,
+      "states": {
+        "day": "822d3de2f23652c6a1060275991030a76ddd01a35ec160d012a83194e32866ef",
+        "free": "bb59a736edff7816ebdc8ba24f7fe6c58c0f8b0a7abea6a631b59338a61d31f1",
+        "pair": "a1a0fc2910fce5dca6619046d33f0a90047f49f17c6429fb0b12bda8de5cf70c",
+        "plain": "1137a88dd4765d554f34b8bb6c9f2139a7122109c0dfd6b908a6ba61bd822e1c",
+        "start": "dc8f65f2d74a5354a300f0a3ee29ff1a084b67a7d95c4f8e9091e010fd1129d5"
+      },
+      "step": 19
+    },
+    {
+      "lit": false,
+      "projected": false,
+      "raw_pair": "d38c6acccc4c690b05caf868f1a08bccaf3c51c4356821203a92ee2b17941a96",
+      "seconds": 4.995042082853615,
+      "states": {
+        "day": "810e79c3b2c28cc0d441384a7d57c54c4bfde24d7f18ea249056fe42c8d0cab7",
+        "free": "f26692d2d58e7ea527323a78c75e2a86df285183efefdb290853b2dc595f7bd2",
+        "pair": "d38c6acccc4c690b05caf868f1a08bccaf3c51c4356821203a92ee2b17941a96",
+        "plain": "80fbbc93b3490d50af3fe1fa95843ad7b6e777d2341aa0116f59d1104e53b2b2",
+        "start": "a46f6f16d55987ef6669ba68c57ef2e3b7771d6891fa1e0fe3cf1a5fa4db98b1"
+      },
+      "step": 20
+    }
+  ],
+  "unet": 82,
+  "version": "nex-dupla/1",
+  "weights": {
+    "clip-sd15": "d008943c017f0092921106440254dbbe00b6a285f7883ec8ba160c3faad88334",
+    "sd15-unet": "c83908253f9a64d08c25fc90874c9c8aef9a329ce1ca5fb909d73b0c83d1ea21",
+    "taesd_decoder": "f0fb51dd10d41c26612c070fa0b52ea0215a5ff90792134b4971109dd713c019"
+  }
+}
