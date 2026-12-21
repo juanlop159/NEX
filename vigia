@@ -53,6 +53,7 @@ def main():
     p.add_argument('-y','--yaw',type=int,help='signed degrees, -12..-1 or 1..12')
     p.add_argument('-t','--cue',type=int,help='sound cue at frame 2..18')
     p.add_argument('-f','--frames',type=samples,help='preview selected frames without audio or video')
+    p.add_argument('-q','--brief',action='store_true',help='return just the schedule and cost when planning')
     p.add_argument('--control',action='store_true',help='measure the old neck at the same angle')
     p.add_argument('--bank-only',action='store_true',help='stop after saving neural poses')
     p.add_argument('--seed',type=int)
@@ -105,10 +106,16 @@ def main():
                 specs = orilla['plan'](a,tmp)
             if not a.backend:
                 clock(a,tmp)
-                print(json.dumps(dict(version='nex-vigia-plan/1',unet=a.budget,side=a.side,
-                    actor=specs[0]['prompt'],location=specs[2]['prompt'],seeds=[s['seed'] for s in specs[:2]],
-                    yaw=a.yaw,cue=a.cue,blink=a.cue+6,control=a.control,bank_only=a.bank_only,
-                    frames=a.frames or (0 if a.bank_only else 80),fps=20),separators=(',',':')))
+                schedule = dict(unet=a.budget,frames=a.frames or (0 if a.bank_only else 80))
+                if not a.bank_only:
+                    schedule.update(fps=20,yaw=a.yaw,cue=a.cue,blink=a.cue+6)
+                    if a.control:
+                        schedule['control'] = True
+                if not a.brief:
+                    schedule.update(version='nex-vigia-plan/1',side=a.side,
+                        actor=specs[0]['prompt'],location=specs[2]['prompt'],seeds=[s['seed'] for s in specs[:2]],
+                        control=a.control,bank_only=a.bank_only)
+                print(json.dumps(schedule,separators=(',',':')))
                 return
             if (not a.weights.is_dir() or not a.out.parent.is_dir() or a.out.exists() or a.out.is_symlink()
                     or any(a.out.resolve().is_relative_to(p.resolve()) for p in (a.bank,a.reuse,a.weights) if p)):

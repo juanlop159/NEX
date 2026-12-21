@@ -73,8 +73,8 @@ def cover_lids(x,y,fits,amount):
         c,s = np.cos(roll),np.sin(roll)
         u,v = ((x-ex)*c+(y-ey)*s)/r, ((y-ey)*c-(x-ex)*s)/h
         arch = np.clip(1-(u/1.57)**2,0,1)
-        travel = h*1.38*(1-amount)*arch
-        aperture = ease((1.97-abs(u))/.53)*ease((3.25-abs(v))/.92)
+        travel = h*1.38*(1-amount)*arch*ease((v+1.13)/1.18)
+        aperture = ease((1.97-abs(u))/.53)*ease((v+1.37)/.66)*ease((2.05-v)/.64)
         edge = -.95*arch+1.92*amount + 2.*ease((amount-.57)/.36)
         w = aperture*ease((edge-v+.51)/.82)*ease(amount/.28)
         gate = np.maximum(gate,w)

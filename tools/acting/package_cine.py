@@ -51,6 +51,7 @@ FILES = {
         scenes/sol-midnight.json''',
     'tests': '''
         neural_vigia_delivery.py neural_vigia_motion.py neural_vigia_replay.py
+        neural_vigia_fields.py neural_vigia_cues.py
         acting_iris_plate.py sd15_prompt_input.py clip_sd15_tokenizer_check.py clip_sd15_check.py
         sd15_spatial_check.py taesd_check.py''',
 }

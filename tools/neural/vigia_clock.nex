@@ -20,15 +20,15 @@ fn main() {
   while i<80 {
     let t=i-cue;
     # Eye leads the head. The head settles as the gaze compensates.
-    let focus=ease((t-2)/2.5)-ease((t-43)/3.5);
+    let focus=ease((t-1)/2)-ease((t-43)/3.5);
     let turn=ease((t-4)/19)-ease((t-45)/15);
     let relax=0.035*(ease((t-17)/7)-ease((t-24)/11));
     let angle=yaw*(turn-relax);
-    let blink=ease((t-3.7)/2.3)*(1-ease((t-6)/4.1));
+    let blink=ease((t-4.3)/1.7)*(1-ease((t-6)/4.1));
     let brow=0.3*(ease((t-3)/5)-ease((t-10)/14));
     let breath=sin(6.283185307179586*i/79);
     track[5*i]=angle;
-    track[5*i+1]=yaw*focus-angle+0.23*breath;
+    track[5*i+1]=yaw*focus-angle+0.24*yaw*(ease((t-1)/2)-ease((t-4)/4))+0.23*breath;
     track[5*i+2]=blink;
     track[5*i+3]=brow;
     track[5*i+4]=breath;
