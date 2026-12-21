@@ -27,8 +27,15 @@ def clock(a, tmp, audio=False):
 def film(a, tmp, bank):
     start = time.monotonic()
     meta,rig,keys = load_bank(bank,a.nex,a.backend)
-    prepare,tail = decoder(a.weights/'taesd_decoder.safetensors',a.backend)
+    weight = a.weights/'taesd_decoder.safetensors'
+    if a.detail:
+        from faceta_detail import Surface
+        prepare,expand,readout = decoder(weight,a.backend,split=True)
+    else:
+        prepare,tail = decoder(weight,a.backend)
     stage = Stage(a,tmp,meta,rig,[prepare(z.copy()) for z in keys])
+    if a.detail:
+        surface = Surface(stage,expand,readout)
     if a.bank:
         a.out.mkdir(exist_ok=False)
     track,loudness = clock(a,a.out,not a.frames)
@@ -36,10 +43,14 @@ def film(a, tmp, bank):
                yaw=a.yaw,cue=a.cue,control=a.control,preview=bool(a.frames),eye=meta['eye'],
                bank=digest(bank/'bank.json'),nex=digest(a.nex),lids=stage.lids,
                sources={name:digest(HERE/name) for name in SOURCES},records=[])
+    if a.detail:
+        doc.update(detail=True)
+        for name in ('faceta_detail.py','faceta.nex','faceta_plate.nex'):
+            doc['sources'][name]=digest(HERE/name)
     for i in a.frames or range(80):
         dest = a.out/f'frame_{i:03}.png'
         field,row = stage.frame(track[i])
-        photo = rgb8(tail(field))
+        photo = rgb8(surface.render(field,row) if a.detail else tail(field))
         if not i:
             with Image.open(bank/'scene.png') as first:
                 require(np.array_equal(photo,np.asarray(first)),'opening diverged from sampling')

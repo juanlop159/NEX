@@ -53,6 +53,9 @@ def main():
     p.add_argument('-y','--yaw',type=int,help='signed degrees, -12..-1 or 1..12')
     p.add_argument('-t','--cue',type=int,help='sound cue at frame 2..18')
     p.add_argument('-f','--frames',type=samples,help='preview selected frames without audio or video')
+    p.add_argument('-n','--night',action='store_true',
+                   help='render with native detail and finish with Faro, in take/ and night/')
+    p.add_argument('-d','--detail',action='store_true',help='track skin features at native spacing')
     p.add_argument('-q','--brief',action='store_true',help='return just the schedule and cost when planning')
     p.add_argument('--control',action='store_true',help='measure the old neck at the same angle')
     p.add_argument('--bank-only',action='store_true',help='stop after saving neural poses')
@@ -87,8 +90,12 @@ def main():
         p.error('provide an actor and place, or use -k BANK')
     else:
         a.person,a.place = a.cast
-    if a.bank_only and (a.frames or a.control):
-        p.error('bank-only cannot produce previews or controls')
+    if a.night:
+        if a.frames or a.bank_only:
+            p.error('night requires a full take')
+        a.detail = True
+    if a.bank_only and (a.frames or a.control or a.detail):
+        p.error('bank-only cannot produce previews, controls or detail')
     a.budget = 0 if a.bank else 54 if a.reuse else 70
     a.backend = next((k for k in ('metal','cpu','cuda') if getattr(a,k) is not None),None)
     if bool(a.out)!=bool(a.backend) or a.backend and getattr(a,a.backend)!=a.budget:
@@ -104,11 +111,16 @@ def main():
                 specs,a.side = meta['specs'],meta['side']
             else:
                 specs = orilla['plan'](a,tmp)
+            night_side = -1 if a.side<0 else 1
             if not a.backend:
                 clock(a,tmp)
                 schedule = dict(unet=a.budget,frames=a.frames or (0 if a.bank_only else 80))
                 if not a.bank_only:
                     schedule.update(fps=20,yaw=a.yaw,cue=a.cue,blink=a.cue+6)
+                    if a.detail:
+                        schedule['detail'] = True
+                    if a.night:
+                        schedule['night'] = night_side
                     if a.control:
                         schedule['control'] = True
                 if not a.brief:
@@ -122,12 +134,20 @@ def main():
                 p.error('expected weights and a separate fresh destination')
             if not a.bank_only and not a.frames:
                 orilla['check_codecs']()
+            if a.night:
+                destination = a.out
+                destination.mkdir()
+                a.out = destination/'take'
             if not a.bank:
                 build(a,specs,tmp)
             if not a.bank_only:
                 film(a,tmp,a.bank or a.out)
+            if a.night:
+                subprocess.run([sys.executable,'-B',ROOT/'faro',a.out,'-s',str(night_side),'--rim',a.bank or a.out,
+                                '--nex',a.nex,'-o',destination/'night'],check=True,stdout=subprocess.PIPE,timeout=600)
             print(f'{a.budget} {time.monotonic()-start:.2f}s '+
-                  ('bank.json' if a.bank_only else 'take.json' if a.frames else 'film.mp4'))
+                  ('bank.json' if a.bank_only else 'take.json' if a.frames else
+                   'night/film.mp4' if a.night else 'film.mp4'))
     except (ValueError,KeyError,TypeError,IndexError,OSError,ImportError,subprocess.SubprocessError) as err:
         p.error(str(err))
 

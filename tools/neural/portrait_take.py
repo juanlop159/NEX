@@ -25,7 +25,7 @@ class Capture(FeatureGuide):
         return field
 
 
-def decoder(path,backend):
+def decoder(path,backend,*,split=False):
     """Cache up to TAESD layer 17. Re-run the final learned residual block per tick."""
     require(digest(path)==WEIGHTS['taesd_decoder'],'wrong TAESD decoder')
     cap = Capture(0,backend=='metal')
@@ -37,8 +37,10 @@ def decoder(path,backend):
         model = cap.adapt(Decoder)(path)
         def full(z):
             return np.asarray(model(mx.array(z[None]))[0]).astype('f')
+        def tensor(field):
+            return mx.array(field[None])
         def start(field):
-            return up(mx.array(field[None]))
+            return up(tensor(field))
         def relu(x):
             return mx.maximum(0,x)
         def end(x):
@@ -50,25 +52,35 @@ def decoder(path,backend):
         model = cap.adapt(Decoder)(path,backend)
         def full(z):
             return model(torch.from_numpy(z[None]).to(backend))[0].cpu().numpy()
+        def tensor(field):
+            return torch.from_numpy(field).to(backend).permute(2,0,1)[None]
         def start(field):
-            t = torch.from_numpy(field).to(backend).permute(2,0,1)[None]
+            t = tensor(field)
             return torch.nn.functional.interpolate(t,scale_factor=2)
         def relu(x):
             return x.relu()
         def end(x):
             return x[0].permute(1,2,0).cpu().numpy()
-    def tail(field):
+    def residual(field):
         def conv(x,key):
             return Decoder.conv(model,x,key)
         x = conv(start(field),'17')
         h = relu(conv(x,'18.conv.0'))
         h = relu(conv(h,'18.conv.2'))
-        return end(conv(relu(x+conv(h,'18.conv.4')),'19'))
+        return relu(x+conv(h,'18.conv.4'))
+    def tail(field):
+        return end(Decoder.conv(model,residual(field),'19'))
+    def expand(field):
+        return end(residual(field))
+    def readout(field):
+        return end(Decoder.conv(model,tensor(field),'19'))
     def prepare(z):
         rgb = full(z)
         field = cap.field
         require(np.array_equal(rgb,tail(field)),'cached decoder diverges from full TAESD')
         return field
+    if split:
+        return prepare,expand,readout
     return prepare,tail
 
 

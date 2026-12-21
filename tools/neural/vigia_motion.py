@@ -131,6 +131,7 @@ class Stage:
         grid, proof, flow = self.mesh(degrees)
         if not self.control:
             flow = hinge(flow,grid,self.jaw,degrees)
+        self.current = flow
         movement = lookup(flow,self.x,self.y)
         x = self.x+movement[...,0]
         y = self.y

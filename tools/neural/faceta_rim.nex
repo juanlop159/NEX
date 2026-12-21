@@ -1,0 +1,85 @@
+# One oriented strip per side, aligned to the exterior of the head mask.
+# Lock a single contiguous arc only if the warm contour is followed by
+# a narrow neutral band and a distinct, horizontally coherent exterior.
+fn ramp(x) {
+  let a=max(0,min(1,x));
+  return a*a*(3-2*a);
+}
+fn main() {
+  let d=arg(0); let n=arg(1); let w=arg(2); let border=arg(3);
+  assert(d>=32 && d<=192 && n>=1 && n<=512 && border>=6 && w<=256);
+  let raw=read("rim.rgb");
+  assert(len(raw)==n*w*3 && w>border+0.42*d);
+  let skin=array(n); let solid=array(n); let dark=array(n);
+  let y=0;
+  while y<n {
+    let i=0; let s=-1; let offset=w*y;
+    while i<=border {
+      let k=3*(offset+i); let red=raw[k];
+      if red>=90 && red-raw[k+1]>20 && red-raw[k+2]>24 { s=i; }
+      i=i+1;
+    }
+    skin[y]=s;
+    if s>=1 && s<=border-0.025*d {
+      let lo=255; let hi=0; let neutral=0; let count=0; let sum=0;
+      i=s+floor(0.04*d);
+      while i<=s+0.11*d {
+        let k=3*(offset+i); let a=raw[k]; let b=raw[k+1]; let c=raw[k+2];
+        let v=(a+b+c)/3;
+        if max(a,max(b,c))-min(a,min(b,c))<22 { neutral=neutral+1; }
+        lo=min(lo,v); hi=max(hi,v); sum=sum+v; count=count+1;
+        i=i+1;
+      }
+      if neutral>=0.8*count && hi-lo<55 && sum/count<138 {
+        solid[y]=1;
+        let l=255; let h=0; let bg=0; let m=0;
+        i=border+floor(0.18*d);
+        while i<=border+0.38*d {
+          let k=3*(offset+i); let v=(raw[k]+raw[k+1]+raw[k+2])/3;
+          l=min(l,v); h=max(h,v); bg=bg+v; m=m+1;
+          i=i+1;
+        }
+        if h-l<40 && bg/m-sum/count>34 { dark[y]=1; }
+      }
+    }
+    y=y+1;
+  }
+  let first=0; let last=-1; let best=0; let support=0;
+  y=0;
+  while y<n {
+    if solid[y]>0 {
+      let start=y; let end=y; let mass=0; let hits=0; let more=1;
+      while more>0 && y<n && y<=end+2 {
+        if solid[y]>0 {
+          if abs(skin[y]-skin[end])>0.06*d { more=0; } else {
+            end=y; mass=mass+1; hits=hits+dark[y];
+          }
+        }
+        y=y+more;
+      }
+      if mass>best && hits>=0.18*d && hits>=0.3*mass && mass>=0.38*d {
+        first=start; last=end; best=mass; support=hits;
+      }
+    } else { y=y+1; }
+  }
+  let info=array(4); info[0]=first; info[1]=last; info[2]=best; info[3]=support; print(info);
+  y=0;
+  while y<n {
+    let row=array(w);
+    if last>=0 && y>=first && y<=last+0.07*d {
+      let s=skin[min(last,y)];
+      if y<=last && solid[y]==0 {
+        s=max(skin[y-1],skin[y+1]);
+      }
+      if y>last { s=max(s,border-0.03*d); }
+      let fade=ramp((y-first)/(0.09*d))*ramp((last+0.07*d-y)/(0.06*d));
+      let i=0;
+      while i<w {
+        row[i]=fade*ramp((i-s)/(0.032*d))*ramp((border+0.19*d-i)/(0.065*d));
+        i=i+1;
+      }
+    }
+    print(row); y=y+1;
+  }
+  return 0;
+}
