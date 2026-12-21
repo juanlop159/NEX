@@ -337,7 +337,7 @@ def render(a,start,programs):
         audio=exports=None
     else:
         audio=sound(a,cue)
-        exports=write_movie(a,n)
+        exports=write_movie(a,n,portable=True)
     require(programs==fingerprint(a.nex) and stamp==digest(a.source/'result.json')
             and digest(path)==WEIGHTS['taesd_decoder'],'program, source or decoder changed')
     report=dict(version='nex-directed/1',source=stamp,parent=prior['parent'],stages=assets,
