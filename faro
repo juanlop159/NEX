@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Relight a verified Vigía performance with its own projected depths, no new diffusion."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
+
+import cv2
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+os.environ['NEX_NO_UPDATE']='1'
+sys.path.insert(0,str(ROOT/'tools/neural'))
+from dupla import HERE, digest, publish, require, rss, vector
+from head_turn import project
+
+SOURCE = HERE/'vigia_light.nex'
+
+
+def light(nex,tmp,eye,row,side):
+    angle = row['event'][0]
+    cfg = SimpleNamespace(nex=nex,width=512,height=512)
+    grid,receipt = project(cfg,tmp,dict(start=[*eye,0],finish=[*eye,angle]),1.)
+    require(row['projection']==receipt,'surface does not match the performance')
+    z = grid[...,6]
+    require(np.isfinite(z).all() and z.min()>=0 and z.max()<8,'invalid surface')
+    (tmp/'depth.u16').write_bytes(np.rint(z*8192).astype('<u2').tobytes())
+    raw = subprocess.check_output([nex,'run',SOURCE,str(eye[2]),str(side)],cwd=tmp,timeout=30)
+    result = np.array([vector(line,256) for line in raw.splitlines()],dtype='f').reshape(128,128,2)
+    w,k = result.transpose(2,0,1)
+    require(np.isfinite(result).all() and w.max()<=1 and k.min()>=0 and (w>=k).all() and k.max()>0,
+            'invalid lighting')
+    return cv2.GaussianBlur(result,(0,0),eye[2]/42)
+
+
+def linear(values):
+    x=values.astype('f')/255
+    return np.where(x<=.04045,x/12.92,((x+.055)/1.055)**2.4)
+
+
+def finish(pixels,field):
+    # A broad source. Preserve the authored darks, soften competing highlights.
+    weights = cv2.resize(field,(512,512),interpolation=cv2.INTER_LINEAR)
+    w,k = weights[...,:1],weights[...,1:]
+    base = linear(pixels)
+    sky = np.array([.58,.65,.76],dtype='f')
+    shade = np.array([.46,.59,.78],dtype='f')
+    key = np.array([.82,.72,.58],dtype='f')
+    x = base*((1-w)*sky+w*shade+k*key)
+    peak = x.max(axis=2,keepdims=True)
+    excess = np.maximum(peak-.57,0)
+    x *= (np.minimum(peak,.57)+excess/(1+2.2*excess))/np.maximum(peak,1.e-8)
+    encoded = np.where(x<=.0031308,12.92*x,1.055*x**(1/2.4)-.055)
+    return np.rint(255*np.clip(encoded,0,1)).astype('uint8')
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    p.add_argument('take',type=Path)
+    p.add_argument('-s','--side',type=int,choices=(-1,1),default=-1,help='key on screen left (-1) or right (1)')
+    p.add_argument('-o','--out',type=Path,required=True)
+    p.add_argument('-f','--frames',help='preview ascending frame indices without exporting a movie')
+    arch = {'x86_64':'amd64','aarch64':'arm64'}.get(platform.machine(),platform.machine())
+    p.add_argument('--nex',type=Path,default=ROOT/'bin'/('nex-'+platform.system().lower()+'-'+arch))
+    a = p.parse_args()
+    start = time.monotonic()
+    try:
+        frames = [int(s) for s in a.frames.split(',')] if a.frames is not None else list(range(80))
+        require(sorted(set(frames))==frames and 0<=frames[0]<=frames[-1]<80,'invalid preview')
+        require(not a.out.is_symlink() and not a.out.exists() and a.out.parent.is_dir() and
+                not a.out.resolve().is_relative_to(a.take.resolve()),'use a fresh, separate destination')
+        require(a.nex.is_file() and not a.nex.is_symlink() and not a.take.is_symlink(),'invalid input')
+        doc = json.loads((a.take/'take.json').read_bytes())
+        require(doc['version']=='nex-vigia/1' and not doc['preview'] and doc['nex']==digest(a.nex)
+                and doc['count']==80 and doc['fps']==20 and len(doc['records'])==80,'expected a full Vigia take')
+        for name,proof in [('mix.wav',doc['wav']),('film.mp4',doc['movie'])]+[
+                (f'frame_{i:03}.png',doc['records'][i]['png']) for i in frames]:
+            path = a.take/name
+            require(path.is_file() and not path.is_symlink() and digest(path)==proof,'changed '+name)
+        out = dict(version='nex-faro/1',take=digest(a.take/'take.json'),nex=doc['nex'],side=a.side,
+                   unet=0,preview=a.frames is not None,light=digest(SOURCE),driver=digest(Path(__file__)),records=[])
+        cv2.setNumThreads(1)
+        with tempfile.TemporaryDirectory(prefix='faro-') as directory:
+            fields = {}
+            for i in frames:
+                row=doc['records'][i]
+                require(row['tick']==i and row['projection']['yaw']==row['event'][0],'inconsistent tick')
+                angle = row['event'][0]
+                if angle not in fields:
+                    fields[angle] = (row['projection'],light(a.nex.resolve(),Path(directory),doc['eye'],row,a.side))
+                require(row['projection']==fields[angle][0],'inconsistent projection')
+            a.out.mkdir()
+            for i in frames:
+                name=f'frame_{i:03}.png'
+                angle=doc['records'][i]['event'][0]
+                with Image.open(a.take/name) as im:
+                    require(im.mode=='RGB' and im.size==(512,512),'invalid source image')
+                    pixels=finish(np.asarray(im),fields[angle][1])
+                Image.fromarray(pixels).save(a.out/name,compress_level=2)
+                out['records'].append(dict(tick=i,angle=angle,png=digest(a.out/name)))
+        if a.frames is None:
+            shutil.copyfile(a.take/'mix.wav',a.out/'mix.wav')
+            subprocess.run(['ffmpeg','-nostdin','-v','error','-n','-framerate','20','-i','frame_%03d.png',
+                            '-i',(a.take/'film.mp4').resolve(),'-map','0:v:0','-map','1:a:0','-c:v','libx264',
+                            '-threads','2','-preset','fast','-crf','15','-pix_fmt','yuv420p','-c:a','copy',
+                            '-movflags','+faststart','film.mp4'],cwd=a.out,timeout=180,check=True)
+            out.update(movie=digest(a.out/'film.mp4'),wav=digest(a.out/'mix.wav'))
+        out.update(maps=len(fields),seconds=time.monotonic()-start,rss_bytes=rss())
+        publish(a.out/'light.json',out)
+        print(f"0 {out['seconds']:.2f}s {len(frames)} frames")
+    except (OSError,ValueError,IndexError,KeyError,TypeError,subprocess.SubprocessError) as err:
+        p.error(str(err))
+
+
+if __name__=='__main__':
+    main()

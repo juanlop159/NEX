@@ -1,0 +1,33 @@
+# Extend the posterior skull toward the neck. Grid units are four pixels.
+# The mouth axis and separation of the eyes set the jaw's pivot and width.
+fn ramp(t) {
+  let w=min(1,max(0,t)); return w*w*(3-2*w);
+}
+fn main() {
+  let cx=arg(0); let cy=arg(1); let d=arg(2);
+  let mx=arg(3); let my=arg(4); let width=arg(5); let roll=arg(6);
+  assert(cx>=64 && cx<=448 && cy>=64 && cy<=448 && d>=32 && d<=192);
+  assert(abs(mx-cx)<=0.55*d && my>cy && my<cy+2*d);
+  assert(width>=0.18*d && width<=0.8*d && abs(roll)<=0.55);
+  let c=cos(roll); let s=sin(roll); let row=0;
+  while row<128 {
+    let values=array(128*3);
+    let col=0;
+    while col<128 {
+      let x=4*col+2-mx; let y=4*row+2-my;
+      let u=(x*c+y*s)/d; let v=(y*c-x*s)/d;
+      # In front of the cervical axis the chin follows the lower jaw.
+      # Fade across the underside of the chin, before the collar.
+      let span=1.65*width/d+0.21-0.27*ramp((v-0.44)/0.89);
+      let radial=ramp((1.11-abs(u)/span)/0.43);
+      let w=ramp((v-0.09)/0.52)*ramp((1.47-v)/0.54)*radial;
+      let z=0.86-0.21*min(1,u*u/(span*span))-0.12*ramp((v-0.48)/0.64);
+      values[3*col]=w;
+      values[3*col+1]=w*d*z;
+      values[3*col+2]=w*(x*c+y*s);
+      col=col+1;
+    }
+    print(values); row=row+1;
+  }
+  return 0;
+}

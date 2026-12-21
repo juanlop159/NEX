@@ -20,7 +20,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 'nex-cine-kit/1'
 TARGETS = ('darwin-arm64', 'linux-amd64', 'linux-arm64')
-COMMANDS = set('enlace accion viaje actua matiz cine rueda dirige ajusta retrato nocturno encuadre plano entrega'.split())
+COMMANDS = set('faro vigia orilla dupla enlace accion viaje actua matiz cine rueda dirige ajusta retrato nocturno encuadre plano entrega'.split())
 
 # Enumerate the runtime, including files read by source fingerprints. A new
 # study, private local asset or checkpoint must never enter a kit by glob.
@@ -37,6 +37,9 @@ FILES = {
         optics.py production.py sample.json shoot.py stages.py take.py''',
     'tools/soundstage': 'camera.py direct.nex direction.py film.py platform.json rain.nex sound.nex train.json',
     'tools/neural': '''
+        vigia_bank.py vigia_motion.py vigia_replay.py vigia_film.py vigia_clock.nex vigia_jaw.nex vigia_direction.nex vigia_light.nex
+        dupla.nex dupla_light.nex dupla.py orilla.nex orilla_clock.nex orilla_film.py orilla_moon.nex
+        orilla_moon.py orilla_neck.py orilla_scene.py orilla_state.py
         acuity.py articulation.py attention.nex attention.py breeze.nex chord.py continuity.nex
         continuity_take.py depth_keys.py depth_take.py detail.nex digit.nex digit.py eyepose.py
         features.py flow.py fusion.json fusion.nex head.nex head_turn.py joint.nex latent_mix.json
@@ -47,6 +50,8 @@ FILES = {
         portraits/sol-1721.json portraits/sol-lids.json portraits/sol-rig.json portraits/sol-style.json
         scenes/sol-midnight.json''',
     'tests': '''
+        neural_vigia_delivery.py neural_vigia_motion.py neural_vigia_replay.py
+        neural_vigia_fields.py neural_vigia_cues.py neural_vigia_light.py
         acting_iris_plate.py sd15_prompt_input.py clip_sd15_tokenizer_check.py clip_sd15_check.py
         sd15_spatial_check.py taesd_check.py''',
 }

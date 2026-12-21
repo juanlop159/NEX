@@ -1,0 +1,96 @@
+name: Vigia text to sound and motion on Ubuntu
+on:
+  push:
+    branches: [beta/lumen-vigia]
+    paths:
+      - '.github/workflows/neural-vigia.yml'
+      - 'vigia'
+      - 'faro'
+      - 'tools/acting/package_cine.py'
+      - 'tools/neural/vigia*'
+      - 'tools/neural/orilla*'
+      - 'tests/neural_vigia*.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  NEX_CPU_WEIGHTS: stream
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONUNBUFFERED: '1'
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+  EXE: bin/nex-linux-amd64
+jobs:
+  portraits:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build and unpack a clean CPU kit before acquiring weights
+        run: |
+          mkdir -p output bin
+          git rev-parse HEAD | tee output/commit.txt
+          uname -sm | tee output/system.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sha256sum "$EXE" > output/binary.txt
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          echo "$NEX_CPU_WEIGHTS" > output/cpu-weights.txt
+          python tools/acting/package_cine.py --target linux-amd64 -o "$RUNNER_TEMP/vigia.tar.gz" | tee output/package.json
+          mkdir "$RUNNER_TEMP/isolated"
+          tar -xzf "$RUNNER_TEMP/vigia.tar.gz" -C "$RUNNER_TEMP/isolated"
+          cd "$RUNNER_TEMP/isolated/nex"
+          python -I -B tools/acting/package_cine.py --verify
+          python tests/neural_vigia_cues.py "$EXE" | tee "$GITHUB_WORKSPACE/output/cues.json"
+          python tests/neural_vigia_light.py "$EXE" | tee "$GITHUB_WORKSPACE/output/planes.json"
+          python tests/neural_vigia_fields.py "$EXE" | tee "$GITHUB_WORKSPACE/output/fields.txt"
+          python tests/neural_vigia_replay.py "$EXE" | tee "$GITHUB_WORKSPACE/output/refusals.json"
+      - name: Prepare the ephemeral CPU worker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir safetensors==0.6.2 packaging==25.0
+          python tools/neural/probe.py --backend cpu --nex "$EXE" --runtime-only > output/runtime.json
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+          python tools/neural/probe.py --backend cpu --nex "$EXE" --weights "$RUNNER_TEMP/models" > output/probe.json
+      - name: Render all 80 frames from text and replay with the decoder alone
+        run: |
+          cd "$RUNNER_TEMP/isolated/nex"
+          d="$GITHUB_WORKSPACE/output"
+          weights="$RUNNER_TEMP/models"
+          /usr/bin/time -v -o "$d/full.time" ./vigia 'Eli en el muelle oye una campana a la derecha y vuelve' \
+            -c70 --weights "$weights" -o "$d/full" | tee "$d/full.txt"
+          python tests/neural_vigia_delivery.py "$d/full" --bank "$d/full" --nex "$EXE" | tee "$d/delivery.json"
+          python tests/neural_vigia_replay.py "$EXE" --bank "$d/full" --weights "$weights" --out "$d/preview" | tee "$d/replay.json"
+          for i in 000 012 036 079; do cmp "$d/preview/frame_$i.png" "$d/full/frame_$i.png"; done
+          mkdir "$RUNNER_TEMP/decoder"
+          cp "$weights/taesd_decoder.safetensors" "$RUNNER_TEMP/decoder/"
+          /usr/bin/time -v -o "$d/control.time" ./vigia -k "$d/full" -c0 --control \
+            --weights "$RUNNER_TEMP/decoder" -o "$d/control" | tee "$d/control.txt"
+          cmp "$d/full/mix.wav" "$d/control/mix.wav"
+          python tests/neural_vigia_delivery.py "$d/control" --bank "$d/full" --nex "$EXE" | tee "$d/control.json"
+          python tests/neural_vigia_motion.py "$d/control" "$d/full" --symmetric > "$d/motion.json"
+          ./faro "$d/full" -o "$d/night" | tee "$d/night.txt"
+          python tests/neural_vigia_light.py "$EXE" --pair "$d/full" "$d/night" | tee "$d/night.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vigia-cpu-${{ github.sha }}
+          path: |
+            output
+            !output/**/*.f32
+          retention-days: 14
+          if-no-files-found: error
