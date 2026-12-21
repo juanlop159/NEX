@@ -1,0 +1,81 @@
+name: Orilla portrait, head turn and sound on Ubuntu
+on:
+  push:
+    branches: [beta/lumen-orilla]
+    paths:
+      - '.github/workflows/neural-orilla.yml'
+      - 'orilla'
+      - 'tests/neural_orilla*.py'
+      - 'tools/neural/orilla*'
+      - 'tools/neural/portrait_take.py'
+      - 'tools/neural/head_turn.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NEX_NO_UPDATE: '1'
+  NEX_CPU_WEIGHTS: stream
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONUNBUFFERED: '1'
+  OMP_NUM_THREADS: '4'
+  MKL_NUM_THREADS: '4'
+  EXE: bin/nex-linux-amd64
+jobs:
+  portraits:
+    if: github.repository == 'juanlop159/NEX' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check NEX plans, interpreter and VM before acquiring weights
+        run: |
+          mkdir -p output bin
+          git rev-parse HEAD | tee output/commit.txt
+          uname -sm | tee output/system.txt
+          CGO_ENABLED=0 go build -tags=nexscene -trimpath -o "$EXE" ./cmd/nex
+          sha256sum "$EXE" > output/binary.txt
+          python -m pip install --no-cache-dir numpy==2.2.6 pillow==11.3.0 opencv-python-headless==4.13.0.92
+          echo "$NEX_CPU_WEIGHTS" > output/cpu-weights.txt
+          python tests/neural_orilla_replay.py "$EXE" | tee output/replay.json
+          python tests/neural_orilla_plan.py "$EXE" | tee output/plans.json
+      - name: Prepare the ephemeral CPU worker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python tests/neural_orilla_edges.py --self-test | tee output/edges.json
+          python -m pip install --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir safetensors==0.6.2 packaging==25.0
+          python tools/neural/probe.py --backend cpu --nex "$EXE" --runtime-only > output/runtime.json
+          python tests/neural_provision.py --download "$RUNNER_TEMP/models"
+          python tools/neural/probe.py --backend cpu --nex "$EXE" --weights "$RUNNER_TEMP/models" > output/probe.json
+      - name: Generate from noise and then reuse an unfinished latent
+        run: |
+          ./orilla Eli muelle --compare > output/plan.json
+          /usr/bin/time -v -o output/still.time ./orilla Eli muelle --compare -c60 \
+            --weights "$RUNNER_TEMP/models" -o output/still | tee output/still.txt
+          python tests/neural_orilla_audit.py "$EXE" output/still 60 | tee output/still.json
+          /usr/bin/time -v -o output/turn.time ./orilla Eli muelle -r output/still --giro 12 -c112 \
+            --weights "$RUNNER_TEMP/models" -o output/clip | tee output/clip.txt
+          cmp output/still/scene.png output/clip/scene.png
+          python tests/neural_orilla_audit.py "$EXE" output/clip 112 --reuse output/still | tee output/clip.json
+          python tests/neural_orilla_turn.py output/clip --nex "$EXE" | tee output/movie.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orilla-cpu-${{ github.sha }}
+          path: |
+            output
+            !output/**/prefix.f32
+          retention-days: 14
+          if-no-files-found: error

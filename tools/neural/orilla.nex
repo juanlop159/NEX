@@ -1,0 +1,41 @@
+# One portrait coverage byte per 8x8 block, in row-major order.
+# Compute the spatial controls once and share them across solver steps.
+fn smooth(t) {
+  let u=max(0,min(1,t)); return u*u*(3-2*u);
+}
+fn main() {
+  let cx=arg(0); let cy=arg(1); let d=arg(2);
+  assert(cx>=64 && cx<=448 && cy>=64 && cy<=448 && d>=32 && d<=256);
+  let data=read("cover.u8"); assert(len(data)==4096);
+  let keep=array(4096); let fresh=array(4096); let light=array(4096);
+  let total=0; let i=0;
+  while i<4096 {
+    assert(data[i]<=64); total=total+data[i];
+    let x=i%64; let y=floor(i/64); let v=0;
+    let a=0;
+    while a<3 {
+      let b=0;
+      while b<3 {
+        let r=max(0,min(63,y+a-1)); let c=max(0,min(63,x+b-1));
+        v=v+(2-abs(a-1))*(2-abs(b-1))*data[64*r+c];
+        b=b+1;
+      }
+      a=a+1;
+    }
+    let m=smooth((0.55*data[i]/64+0.45*v/1024-0.22)/0.62);
+    keep[i]=m; fresh[i]=sqrt(1-m*m);
+    # Reduce exposure loss around the eye pair before the last independent steps.
+    let u=(abs(8*x+4-cx)-0.5*d)/(0.38*d);
+    let w=(8*y+4-cy)/(0.26*d);
+    light[i]=0.72-0.25*exp(0-u*u-w*w);
+    i=i+1;
+  }
+  assert(total>4096 && total<258048);
+  let ramp=array(40); let s=1;
+  while s<=20 {
+    ramp[2*s-2]=smooth((17-s)/3);
+    ramp[2*s-1]=smooth((s-6)/8);
+    s=s+1;
+  }
+  print(keep); print(fresh); print(light); print(ramp); return 0;
+}
