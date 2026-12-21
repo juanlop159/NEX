@@ -76,6 +76,16 @@ def broken(bank,nex,tmp):
     reject('mode',lambda d:d.update(mode='other'))
     reject('source',lambda d:d['sources'].clear())
     reject('wrong executable',lambda d:d.update(nex='0'*64))
+    reject('unknown bank version',lambda d:d.update(version='nex-vigia-bank/999'))
+    if 'camera' in meta:
+        reject('version downgrade',lambda d:d.update(version='nex-vigia-bank/1'))
+        reject('wrong prefix',lambda d:d['camera'].update(original='0'*64))
+        if meta['camera']['zoom']:
+            reject('wrong projection',lambda d:d['camera']['zoom'].update(kernel='0'*64))
+            reject('wrong face',lambda d:d['camera']['zoom']['face'].__setitem__(0,0))
+            reject('wrong image',lambda d:d['files'].update({'wide.png':'0'*64}))
+    else:
+        reject('unversioned camera',lambda d:d.update(camera={}))
     reject('actor',lambda d:d['specs'][0].update(seed=-1))
     reject('eye',lambda d:d['eye'].__setitem__(1,0))
     reject('lost refinement',lambda d:d['poses'][0]['states'].pop())

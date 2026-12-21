@@ -78,7 +78,20 @@ def check_bank(bank, take, folder):
     raw = read(bank/'bank.json')
     assert sha(raw) == take['bank'], 'bank receipt mismatch'
     meta = json.loads(raw, object_pairs_hook=unique)
-    assert meta['version'] == 'nex-vigia-bank/1'
+    if meta['version']=='nex-vigia-bank/1':
+        assert 'camera' not in meta and meta['sources']['vigia_bank.py']=='5b4aa2f2a79523b957c3e1d38f64adfccd9109931aef59e036fc99efacc59c8f'
+    else:
+        assert meta['version']=='nex-vigia-bank/2'
+        for name in ('vigia_bank.py','penumbra_zoom.py','penumbra_zoom.nex','penumbra_camera.nex'):
+            assert meta['sources'][name]==sha(read(HERE/name))
+        camera=meta['camera']
+        lens=camera['zoom']
+        if lens is None:
+            assert camera['original']==meta['prefix']
+        else:
+            assert camera['close'] is True and lens['source']==camera['original']
+            assert lens['result']==meta['prefix']!=camera['original']
+            assert meta['files']['wide.png']==sha(read(bank/'wide.png'))
     assert all(meta[k] == take[k] for k in ('nex','backend','eye'))
     assert type(meta['reused']) is bool and meta['unet'] == (54 if meta['reused'] else 70)
     assert take['unet'] == (meta['unet'] if folder.resolve() == bank.resolve() else 0)
