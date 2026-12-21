@@ -18,7 +18,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parents[1]/'tools/neural'
 COUNT, RATE, FPS = 24, 48000, 16
 SAMPLES = COUNT*RATE//FPS
-SOURCES = ('orilla_clock.nex', 'orilla_film.py', 'head.nex', 'head_turn.py', 'articulation.py','portrait_take.py')
+SOURCES = ('orilla_clock.nex', 'orilla_film.py', 'head.nex', 'head_turn.py', 'articulation.py','portrait_take.py','orilla_neck.py')
 
 
 def sha(data):
@@ -173,7 +173,7 @@ def audit(folder, exe):
     driver = 'sd15_mlx.py' if actor['backend'] == 'metal' else 'sd15_torch.py'
     state = ('orilla_state.py', 'sample.nex', 'render.py', 'worker.py', 'depth_keys.py', driver)
     scene = ('orilla.nex', 'orilla_scene.py', 'dupla.py', 'dupla_light.nex', 'depth_take.py',
-             '../casting/fit.nex', '../casting/fit.py', '../casting/contour.py')
+             '../casting/fit.nex', '../casting/fit.py', '../casting/contour.py','orilla_moon.nex','orilla_moon.py')
     for receipt, files in ((turn, SOURCES), (job, scene), (actor, state)):
         assert receipt['sources'] == {s:sha(read(HERE/s)) for s in files}
     assert job['fit'] == sha(read(folder/'fit.json'))

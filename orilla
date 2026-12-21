@@ -58,7 +58,11 @@ def main():
     p.add_argument('--seed', type=int)
     p.add_argument('--scene-seed', type=int)
     p.add_argument('--side', type=int, choices=(-1,0,1))
-    p.add_argument('--giro', type=int, help='1..14 or -14..-1 degrees, 24 frames, 92 extra calls')
+    motion = p.add_mutually_exclusive_group()
+    motion.add_argument('-n','--noche', type=int, help='shorthand for --luna --cuello --giro DEGREES')
+    motion.add_argument('--giro', type=int, help='1..14 or -14..-1 degrees, 24 frames, 92 extra calls')
+    p.add_argument('--luna', action='store_true', help='use three decoder feedback passes for moonlight')
+    p.add_argument('--cuello', action='store_true', help='extend --giro to hair and jaw')
     p.add_argument('--compare', action='store_true', help='add daylight and a geometric control')
     p.add_argument('-r','--reuse', type=Path, help='reuse a trusted unfinished portrait from a prior run')
     p.add_argument('-o','--out', type=Path)
@@ -69,7 +73,11 @@ def main():
     for letter, engine in [('m','metal'),('c','cpu'),('g','cuda')]:
         group.add_argument('-'+letter, '--'+engine, type=int, help='exact U-Net calls')
     a = p.parse_args()
+    if a.noche is not None:
+        a.giro, a.cuello, a.luna = a.noche, True, True
     a.budget = (20 if a.reuse else 36) + (24 if a.compare else 0)
+    if a.cuello and a.giro is None:
+        p.error('--cuello requires --giro')
     if a.giro is not None:
         if not 1 <= abs(a.giro) <= 14:
             p.error('absolute turn must be 1..14 degrees')
@@ -85,7 +93,8 @@ def main():
             tmp = Path(folder)
             specs = plan(a, tmp)
             if not a.backend:
-                print(json.dumps(dict(unet=a.budget, specs=specs, side=a.side, reuse=bool(a.reuse), giro=a.giro),
+                print(json.dumps(dict(unet=a.budget, specs=specs, side=a.side, reuse=bool(a.reuse), giro=a.giro,
+                                      luna=a.luna, cuello=a.cuello),
                                  separators=(',',':')))
                 return
             if (not a.weights.is_dir() or not a.out.parent.is_dir() or a.out.exists()

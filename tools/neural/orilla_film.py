@@ -11,18 +11,22 @@ from dupla import HERE, digest, fingerprint, publish, require, rgb8, vector
 from head_turn import project, displacement, resample
 from orilla_state import advance
 from portrait_take import decoder
+from orilla_neck import extend
 
 
-def guide_features(reference, current, flow):
+def guide_features(reference, current, flow, grid):
     # Decoder features have four samples along each axis of a latent cell.
     # Keep the independently refined view on newly visible or hidden patches.
     source, visibility = resample(reference, flow, 2)
     q = np.clip(visibility[...,1:2]*8, 0, 1)
     alpha = .97*q*q*(3-2*q)
+    # Interpolation across the occlusion boundary must not reopen hidden cells.
+    hidden = (grid[...,6] > 0) & (grid[...,4] == 0)
+    alpha[hidden.repeat(2, axis=0).repeat(2, axis=1)] = 0
     return current + alpha*(source-current)
 
 
-def render(a, tmp, host, sampler, eye, checkpoint, anchor):
+def render(a, tmp, host, sampler, eye, checkpoint, anchor, lighting):
     output = a.out
     prog = HERE/'orilla_clock.nex'
     ratios, loudness = subprocess.check_output([a.nex,'run',prog,str(a.giro),'1'],
@@ -49,6 +53,8 @@ def render(a, tmp, host, sampler, eye, checkpoint, anchor):
             detail = reference
         else:
             flow = displacement(origin, grid, head)
+            if a.cuello:
+                flow = extend(flow, grid, eye, proof['yaw'])
             # Transport a four-channel noisy field AND its clean multistep
             # prediction, never a decoded frame. Use the same source every time.
             state = np.concatenate([raw[0], history[0]], axis=-1)
@@ -59,7 +65,7 @@ def render(a, tmp, host, sampler, eye, checkpoint, anchor):
                 x, prev = advance(host, sampler, 1, step, x, prev)
                 trace.append(fingerprint(x))
                 calls += 1
-            detail = guide_features(reference, prepare(x[0]), flow)
+            detail = guide_features(reference, prepare((x+lighting)[0]), flow, grid)
             Image.fromarray(rgb8(tail(detail))).save(dest)
         records.append(dict(tick=frame, sample=frame*3000, projection=proof,
                             refinements=trace, features=fingerprint(detail), png=digest(dest)))
@@ -70,9 +76,9 @@ def render(a, tmp, host, sampler, eye, checkpoint, anchor):
            '-threads','2','-preset','fast','-crf','15','-pix_fmt','yuv420p','-c:a','aac',
            '-b:a','192k','-movflags','+faststart','turn.mp4']
     subprocess.run(cmd, cwd=output, check=True, timeout=120)
-    files = ['orilla_clock.nex','orilla_film.py','head.nex','head_turn.py','articulation.py','portrait_take.py']
+    files = ['orilla_clock.nex','orilla_film.py','head.nex','head_turn.py','articulation.py','portrait_take.py','orilla_neck.py']
     doc = dict(version='nex-orilla-turn/1', fps=16, rate=48000, samples=72000,
-               unet=calls, head=head, signature=[fingerprint(z) for z in checkpoint],
+               unet=calls, head=head, neck=a.cuello, signature=[fingerprint(z) for z in checkpoint],
                lufs=float(loudness), records=records, wav=digest(output/'mix.wav'),
                movie=digest(movie), sources={s:digest(HERE/s) for s in files})
     publish(output/'turn.json', doc)

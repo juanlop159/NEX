@@ -49,6 +49,8 @@ jobs:
           echo "$NEX_CPU_WEIGHTS" > output/cpu-weights.txt
           python tests/neural_orilla_replay.py "$EXE" | tee output/replay.json
           python tests/neural_orilla_plan.py "$EXE" | tee output/plans.json
+          python tests/neural_orilla_neck.py "$EXE" | tee output/neck.txt
+          python tests/neural_orilla_moon.py "$EXE" | tee output/moon.json
       - name: Prepare the ephemeral CPU worker
         run: |
           sudo apt-get update -qq
@@ -61,11 +63,11 @@ jobs:
           python tools/neural/probe.py --backend cpu --nex "$EXE" --weights "$RUNNER_TEMP/models" > output/probe.json
       - name: Generate from noise and then reuse an unfinished latent
         run: |
-          ./orilla Eli muelle --compare > output/plan.json
-          /usr/bin/time -v -o output/still.time ./orilla Eli muelle --compare -c60 \
+          ./orilla Eli muelle --luna --compare > output/plan.json
+          /usr/bin/time -v -o output/still.time ./orilla Eli muelle --luna --compare -c60 \
             --weights "$RUNNER_TEMP/models" -o output/still | tee output/still.txt
           python tests/neural_orilla_audit.py "$EXE" output/still 60 | tee output/still.json
-          /usr/bin/time -v -o output/turn.time ./orilla Eli muelle -r output/still --giro 12 -c112 \
+          /usr/bin/time -v -o output/turn.time ./orilla Eli muelle --luna -r output/still --cuello --giro 6 -c112 \
             --weights "$RUNNER_TEMP/models" -o output/clip | tee output/clip.txt
           cmp output/still/scene.png output/clip/scene.png
           python tests/neural_orilla_audit.py "$EXE" output/clip 112 --reuse output/still | tee output/clip.json

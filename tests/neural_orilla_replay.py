@@ -48,6 +48,12 @@ def budgets(nex, tmp):
         for offset in (-1, 1):
             run(*args, engine+str(calls+offset), '-o', 'shot', error=f'exactly {calls} calls')
         run(*args, engine+str(calls), '-o', 'shot', error='expected weights')
+    explicit = run('--giro', '6', '--cuello', '--luna', '-r', 'prior')
+    assert explicit == run('-n6', '-r', 'prior') and explicit['unet'] == 112
+    assert run('-n-6')['giro'] == -6
+    run('--cuello', error='requires --giro')
+    run('--giro', '6', '-n6', error='not allowed with argument')
+    run('-n0', error='absolute turn')
     for yaw in ('0', '-15', '15'):
         run('--giro', yaw, error='absolute turn')
     run('-o', 'shot', error='exactly 36 calls')
@@ -56,7 +62,7 @@ def budgets(nex, tmp):
     run('--scene-seed', '2654', error='distinct seeds')
     assert not list(tmp.iterdir()), 'unexpected output from planning or rejection'
     return job, dict(plans=len(cases), budget_rejects=2*len(cases)+3,
-                     missing_weights=len(cases), seed_rejects=1, turn_rejects=3)
+                     missing_weights=len(cases), seed_rejects=1, turn_rejects=6, alias=True)
 
 
 def codecs():

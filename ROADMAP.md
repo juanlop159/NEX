@@ -7,6 +7,8 @@ Use it alongside this measurable development register.
 
 The public register is maintained in [roadmap.json](roadmap.json). Its generated [interactive atlas](docs/index.html) and SVG share one source. Each gate states its bounded scope, prerequisites and evidence or plan. Counts are not overall completion estimates. The historical roadmap below is retained for context.
 
+The [Orilla study](tools/neural/orilla-study/README.md) follows one text-only adult portrait into a harbor scene. The beta measures eye detail, moonlight, skull motion, prefix reuse and a stereo cue over 24 frames. Short turns still show a rigid jaw and silhouette artifacts. Track full CPU generation separately from the M4 run.
+
 The [Dupla study](tools/neural/dupla-study/README.md) separates two centered text-to-image trajectories after six shared steps. Three synthetic subjects have independent-noise, common-framing and unlit controls. The registered nose and mouth errors stayed below 2% of eye separation in these three lit pairs. Eye texture degraded with directed light. Location fidelity, larger pose changes and external CPU generation remain open.
 
 The [Cine kit](tools/acting/CINE.md) tests source-bound plans independently of the host binary. One isolated Metal shoot reproduced the audition exactly. Track cross-architecture execution separately from the Linux build and package checks.

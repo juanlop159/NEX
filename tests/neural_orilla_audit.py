@@ -35,6 +35,10 @@ def verify_trace(d, n):
     total = (0 if d['reused'] else 16) + (24 if len(trials)>1 else 0) + 20 + (92 if turn else 0)
     assert type(d['unet']) is int and d['unet'] == total == n
     for result in trials.values():
+        assert type(d['moon']) is bool and ('moon' in result) == d['moon']
+        if d['moon']:
+            assert len(result['moon']) == 3
+            assert all(re.fullmatch('[a-f0-9]{64}', s) for s in result['moon'])
         rows = result['trace']
         assert len(rows) == 20 and len({r['state'] for r in rows}) == 20
         for i, row in enumerate(rows, 1):
@@ -54,7 +58,7 @@ def verify(nex, folder, source, n, tmp):
     assert d['side'] in (-1, 0, 1)
     assert d['actor']['weights'] == WEIGHTS and d['rss_bytes'] > 0
     names = ['orilla.nex','orilla_scene.py','dupla.py','dupla_light.nex','depth_take.py',
-             '../casting/fit.nex','../casting/fit.py','../casting/contour.py']
+             '../casting/fit.nex','../casting/fit.py','../casting/contour.py','orilla_moon.nex','orilla_moon.py']
     assert d['sources'] == {s:digest(HERE/s) for s in names}
     assert len(d['specs']) == len(d['proof']) == 3
     first, second, location = d['specs']

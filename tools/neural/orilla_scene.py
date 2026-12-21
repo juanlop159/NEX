@@ -88,20 +88,25 @@ def shoot(a, specs, tmp):
         fields = controls(a.nex, tmp, cover, eye)
         x, result, checkpoint = background(host, samplers, states, fields, light)
         result.update(field=fingerprint(fields[0]), cells=int((fields[0] == 1).sum()))
+        lighting = np.zeros_like(x)
+        if a.luna:
+            from orilla_moon import illuminate
+            lighting, result['moon'] = illuminate(a, tmp, eye, host, x, fields[0])
+            x = x+lighting
         results[name] = result
         Image.fromarray(rgb8(host.decode(x)[0])).save(a.out/(name+'.png'))
         pictures.append(name+'.png')
         if a.giro and name == 'scene':
             from orilla_film import render
-            turn = render(a, tmp, host, samplers[1], eye, checkpoint, x)
+            turn = render(a, tmp, host, samplers[1], eye, checkpoint, x, lighting)
     unet = (0 if a.reuse else 16) + (4 if a.compare else 0) + sum(len(q['trace']) for q in results.values())
     if turn:
         unet += turn['unet']
     require(unet == a.budget, 'unexpected call count')
     sources = ['orilla.nex','orilla_scene.py','dupla.py','dupla_light.nex','depth_take.py',
-               '../casting/fit.nex','../casting/fit.py','../casting/contour.py']
+               '../casting/fit.nex','../casting/fit.py','../casting/contour.py','orilla_moon.nex','orilla_moon.py']
     receipt = dict(version='nex-orilla/1', specs=specs, proof=proofs, actor=sig,
-                   side=a.side, eye=eye, unet=unet, reused=bool(a.reuse), turn=turn,
+                   side=a.side, eye=eye, moon=a.luna, unet=unet, reused=bool(a.reuse), turn=turn,
                    prefix=fingerprint(states), noise=fingerprint(samplers[1].noise),
                    sources={s: digest(HERE/s) for s in sources}, fit=digest(a.out/'fit.json'),
                    images={n:digest(a.out/n) for n in pictures}, results=results,

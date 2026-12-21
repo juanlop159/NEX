@@ -5,9 +5,9 @@ import subprocess
 
 import tiktoken
 
-short = './orilla Eli muelle -r actor --giro 12 -m112 -o clip'
+short = './orilla Eli muelle -r actor -n6 -m112 -o clip'
 full = ("./orilla 'adult man with short dark brown hair, short beard, charcoal wool coat' "
-        "muelle --seed 2654 --scene-seed 8143 --side -1 --reuse actor --giro 12 --metal 112 --out clip")
+        "muelle --seed 2654 --scene-seed 8143 --side -1 --reuse actor --luna --cuello --giro 6 --metal 112 --out clip")
 plans, rows = [], []
 enc = tiktoken.get_encoding('o200k_base')
 for line, suffix in ((short, 3), (full, 4)):
