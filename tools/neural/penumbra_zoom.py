@@ -82,3 +82,36 @@ def validate(meta,folder,nex):
         require(box==proof['face'] and fingerprint(kernel(nex,Path(tmp),box))==proof['kernel'],
                 'camera projection mismatch')
     return True
+
+
+def expose(host,samplers,states,fields,light):
+    """Resolve the enlarged latent in the scene trajectory before pose sampling."""
+    import time
+    from orilla_state import advance
+    a,b=samplers
+    mask,fresh,gain,clock=fields
+    x=(mask*a.noise+fresh*b.noise)*float(b.grid[0])
+    prev=np.zeros_like(x)
+    initial=fingerprint(x)
+    trace=[]
+    for i,(_,intensity) in enumerate(clock):
+        begin=time.monotonic()
+        index=2 if i<7 else 1
+        x,prev=advance(host,b,index,i,x,prev)
+        raw=fingerprint(x)
+        if i<7:
+            offset=light*gain*float(intensity)
+            if i<6:
+                target,history=states[i,0:1],states[i,1:2]
+            else:
+                # Fresh full-resolution noise, at the next sigma. The camera
+                # transform blurs the original independent noise samples.
+                history=states[-1,1:2]
+                target=history+a.noise*float(b.grid[i+1])
+            x=x*(1-mask)+(target+offset)*mask
+            prev=prev*(1-mask)+(history+offset)*mask
+        if i==15:
+            checkpoint=x.copy(),prev.copy()
+        trace.append(dict(step=i+1,context=index,projection=float(i<7),raw=raw,
+                          state=fingerprint(x),seconds=time.monotonic()-begin))
+    return x,dict(initial=initial,trace=trace),checkpoint

@@ -141,25 +141,33 @@ class Stage:
         row = np.array([gaze,.39*breath,brow,0,0,.08*breath,0,0,0,0],dtype='f')
         u,v,lx,ly,mask = coordinates(x,y,self.rig,row)
         main = feature(self.keys[2],u,v)
-        if blink>0:
-            if getattr(self,'correct_lids',False):
-                from penumbra import sweep
-                lx,ly,mask = sweep(x,y,self.lids,blink,self.fold)
-            else:
-                lx,ly,mask = cover_lids(x,y,self.lids,blink)
-            m = mask>0
-            lid = feature(self.keys[-1],lx[m],ly[m])
-            main[m] += mask[m,None]*(lid-main[m])
+        adjust=blink>0 and getattr(self,'correct_lids',False)
+        default=cover_lids(x,y,self.lids,blink) if blink>0 else None
         slot = min(3,max(0,math.floor((degrees+12)/6)))
         t = (degrees-ANGLES[slot])/6
         joint,weight = self.neighboring(slot,u,v,t)
         # More independent information near the receding cheek. Keep the
         # learned lid closure and neutral background out of this mixture.
-        mix = .23*abs(degrees)/12*weight*(1-mask)
-        value = main+mix[...,None]*(joint-main)
         hidden = (grid[...,6]>0)&(grid[...,4]==0)
-        if hidden.any():
-            patch = hidden.repeat(2,axis=0).repeat(2,axis=1)
-            value[patch] = self.keys[slot][patch]*(1-t)+self.keys[slot+1][patch]*t
+        def pose(base,alpha,cover):
+            if cover is not None:
+                sx,sy,alpha=cover
+                m=alpha>0
+                lid=feature(self.keys[-1],sx[m],sy[m])
+                base[m]+=alpha[m,None]*(lid-base[m])
+            mix=.23*abs(degrees)/12*weight*(1-alpha)
+            data=base+mix[...,None]*(joint-base)
+            if hidden.any():
+                patch=hidden.repeat(2,axis=0).repeat(2,axis=1)
+                data[patch]=self.keys[slot][patch]*(1-t)+self.keys[slot+1][patch]*t
+            return data
+        # A blink must not move neighboring skin through the registration
+        # estimator. Use its original guide on the five affected ticks.
+        self.tracking=None
+        if adjust:
+            from penumbra import sweep
+            self.tracking=pose(main.copy(),mask,default)
+            default=sweep(x,y,self.lids,blink,self.fold)
+        value=pose(main,mask,default)
         return value, dict(projection=proof,flow=fingerprint(flow),keys=[ANGLES[slot],ANGLES[slot+1]],
                            weight=t,hidden=int(hidden.sum()),features=fingerprint(value))

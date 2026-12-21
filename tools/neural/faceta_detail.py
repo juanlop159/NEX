@@ -124,7 +124,9 @@ class Surface:
         if m.any():
             i,j=self.i[m],self.j[m]
             old=surface[j,i]
-            x0,y0,step,guide=register(self.reference_luma,luma(self.readout(surface)),self.stage.eye,self.stage.current)
+            carrier=surface if self.stage.tracking is None else self.expand(self.stage.tracking)
+            x0,y0,step,guide=register(self.reference_luma,luma(self.readout(carrier)),self.stage.eye,self.stage.current)
+            del carrier
             # Keep part of the local geometric derivative even on a good match.
             from articulation import interpolate
             def material(t):

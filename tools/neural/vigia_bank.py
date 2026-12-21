@@ -96,7 +96,11 @@ def build(a, specs, tmp):
     else:
         component,eye,_ = locate(host,states,specs[0],a.nex,output)
     fields = controls(a.nex,tmp,component,eye)
-    x, record, cache = background(host,samplers,states,fields,exposure(main,a.side))
+    solver=background
+    if camera['zoom']:
+        from penumbra_zoom import expose
+        solver=expose
+    x, record, cache = solver(host,samplers,states,fields,exposure(main,a.side))
     offset, record['moon'] = illuminate(a,tmp,eye,host,x,fields[0])
     front = x+offset
     Image.fromarray(rgb8(host.decode(front)[0])).save(output/'scene.png')
